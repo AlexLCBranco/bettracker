@@ -282,7 +282,8 @@ export function BetTable({ days, selected, select, settle, annotating, annotate,
   const th = 'sticky top-14 z-[2] bg-zinc-950 px-2 py-2 text-[11px] font-medium text-zinc-500 shadow-[inset_0_-1px_0_rgb(39_39_42)]';
   const row = { open, toggle, selected, multi, desc, whatIf, select, settle, annotating, annotate, rollover };
   const weeks = weekly ? weekTotals(days) : null;
-  const netText = (n: DayNet) => (unitsView && n.units != null ? formatUnits(n.units, true) : formatMoney(n.value, n.money, true));
+  // 2026-11-28: a hypothetical day net shows its units with the money beside it, whatever the view
+  const netText = (n: DayNet) => (n.money === 'hypothetical' && n.units != null ? <UnitsAndMoney units={n.units} money={n.value} type={n.money} signed /> : unitsView && n.units != null ? formatUnits(n.units, true) : formatMoney(n.value, n.money, true));
   const netTone = (n: DayNet) => (n.money === 'hypothetical' ? HYPO : n.value > 0 ? 'text-emerald-400' : n.value < 0 ? 'text-red-400' : 'text-zinc-400');
 
   return (

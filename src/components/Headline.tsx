@@ -48,6 +48,11 @@ function NetGroup({ g, many }: { g: HeadlineGroup; many: boolean }) {
         <span className={`text-3xl font-bold tabular-nums leading-none ${tone(s.netProfit)}`} data-testid={many ? `stat-net-${g.money}-value` : 'stat-net-value'}>
           {fmt(s.netProfit, true)}
         </span>
+        {g.moneySummary && (
+          <span className={`text-sm font-semibold tabular-nums leading-none ${tone(g.moneySummary.netProfit)} opacity-70`} data-testid={many ? `stat-net-${g.money}-money` : 'stat-net-money'}>
+            {formatMoney(g.moneySummary.netProfit, g.money, true)}
+          </span>
+        )}
         <Spark values={g.curve} />
       </div>
       <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-zinc-400">
@@ -77,6 +82,7 @@ function NetGroup({ g, many }: { g: HeadlineGroup; many: boolean }) {
           <b className="font-semibold tabular-nums text-zinc-200" data-testid={many ? undefined : 'stat-wagered-value'}>
             {fmt(s.totalWagered)}
           </b>
+          {g.moneySummary && <span className="text-zinc-500"> · {formatMoney(g.moneySummary.totalWagered, g.money)}</span>}
         </span>
         {/* BT-33: bonus spent and the real money it turned into, as short labels */}
         {(s.bonusSpent > 0 || s.bonusPending > 0) && (

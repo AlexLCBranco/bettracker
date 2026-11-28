@@ -76,7 +76,7 @@ test('BT-38: unit size → quick-add "H$1,5u" → U shows units, nothing moves; 
   await expect(page.getByTestId('stats')).toHaveAttribute('data-units', 'true');
   await expect(page.getByTestId('stat-net-value')).toHaveText('+1,5u');
   await expect(page.getByTestId('stat-roi')).toContainText('+100.0%');
-  await expect(page.getByTestId(`day-net-hypothetical`).first()).toHaveText(/u$/);
+  await expect(page.getByTestId(`day-net-hypothetical`).first().getByTestId('units')).toHaveText(/u$/);
   expect(await layout(row)).toEqual(money);
 
   // remembered across a reload; U again goes back to money

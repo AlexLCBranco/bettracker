@@ -15,6 +15,8 @@ export interface HeadlineGroup {
   curve: number[];
   /** True when the figures are units (BT-38): every bet has a unit size and one money type. */
   units: boolean;
+  /** 2026-11-28: hypothetical money counted in units also keeps its money figures, shown beside the units. */
+  moneySummary?: Summary | null;
 }
 
 /** The bets of a scope split by money type: one group, or real and hypothetical side by side for "All". */
@@ -28,9 +30,11 @@ export function moneyGroups(bets: Bet[], scope: MoneyScope): { money: HeadlineGr
 /** The tiles' figures per money group; in the units view a group falls back to money when it cannot be counted in units. */
 export function headline(bets: Bet[], scope: MoneyScope, unitsView: boolean): HeadlineGroup[] {
   return moneyGroups(bets, scope).map(({ money, bets: g }) => {
-    const u = unitsView ? asUnitBets(g) : null;
+    // 2026-11-28: hypothetical money is always counted in units (when every bet has a unit size), money beside it
+    const hypo = money === 'hypothetical';
+    const u = unitsView || hypo ? asUnitBets(g) : null;
     const counted = u ?? g;
-    return { money, summary: summarize(counted), curve: cumulativeProfit(counted).map((p) => p.cumulative), units: !!u };
+    return { money, summary: summarize(counted), curve: cumulativeProfit(counted).map((p) => p.cumulative), units: !!u, moneySummary: hypo && u ? summarize(g) : null };
   });
 }
 

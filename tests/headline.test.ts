@@ -72,3 +72,22 @@ describe('BT-63 vs previous', () => {
     expect(vsText({ money: 'real', units: false, summary: s({ roi: null }), previous: s({ roi: 0.1 }) }, 'roi')).toBeNull();
   });
 });
+
+describe('headline: hypothetical in units with money beside (2026-11-28)', () => {
+  it('counts H$ in units whatever the view, keeping the money figures; real stays money', async () => {
+    const { headline } = await import('@/lib/headline');
+    const { bet } = await import('./helpers');
+    const bets = [bet({ money: 'hypothetical', unitSize: 100, stake: 150, odds: 2, result: 'won' }), bet({ money: 'real', unitSize: 100, stake: 80, odds: 2, result: 'won' })];
+    const [real, hypo] = headline(bets, 'both', false);
+    expect(real).toMatchObject({ money: 'real', units: false, moneySummary: null });
+    expect(hypo).toMatchObject({ money: 'hypothetical', units: true });
+    expect(hypo!.summary.netProfit).toBe(1.5);
+    expect(hypo!.moneySummary!.netProfit).toBe(150);
+  });
+  it('an H$ bet with no unit size keeps the group in money only', async () => {
+    const { headline } = await import('@/lib/headline');
+    const { bet } = await import('./helpers');
+    const [hypo] = headline([bet({ money: 'hypothetical', unitSize: null, stake: 100, result: 'won' })], 'hypothetical', false);
+    expect(hypo).toMatchObject({ units: false, moneySummary: null });
+  });
+});

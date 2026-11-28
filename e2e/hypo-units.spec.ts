@@ -44,6 +44,16 @@ test('H$ rows show units and money in both views; R$ rows stay money', async ({ 
     await expect(dutch.getByTestId('units')).toHaveText('1u');
     await expect(dutch.getByTestId('money')).toHaveText(/^H\$\s100,00$/);
   }
+  // the NET tile and the day total show H$ in units with the money beside them
+  await page.evaluate(() => localStorage.setItem('bettracker:money-scope', 'hypothetical'));
+  await page.reload();
+  await page.getByLabel('Search bets').fill(tag);
+  await page.getByLabel('Search bets').blur();
+  await expect(page.getByTestId('stat-net-value')).toHaveText('+1,5u');
+  await expect(page.getByTestId('stat-net-money')).toHaveText(/^\+H\$\s150,00$/);
+  const day = page.getByTestId('day-net-hypothetical').first();
+  await expect(day.getByTestId('units')).toHaveText('+1,5u');
+  await expect(day.getByTestId('money')).toHaveText(/^\+H\$\s150,00$/);
   // real money keeps money only (money view)
   await openBets(page, tag, 'money');
   const real = page.locator(`[data-bet-id="${r.id}"]`).getByTestId('stake');

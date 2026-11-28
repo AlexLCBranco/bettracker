@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-11-28
+- Units: the NET tile and day totals show hypothetical units with the money beside them (v0.92.0)
+  The Bets page NET figure, its Wagered line and each day total read in units for H$, with the money next to them.
 - Units: hypothetical bets show units with the money beside them (v0.91.0)
   On the Bets page every H$ bet, dutch and rollover shows its stake and +/- as "1u  H$ 100,00"; the Stake cell takes "2u", and a money stake typed for H$ previews its units ("H$ 150,00 = 1,5u").
 - Units: restore the hypothetical bets the rescale cut to a third; the bulk rescale is gone (v0.90.0)
