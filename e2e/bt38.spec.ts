@@ -68,8 +68,10 @@ test('BT-38: unit size → quick-add "H$1,5u" → U shows units, nothing moves; 
 
   await page.keyboard.press('u');
   await expect((await viewMenu(page)).getByRole('radio', { name: 'Units' })).toHaveAttribute('aria-checked', 'true');
-  await expect(row.getByTestId('stake')).toHaveText('1,5u');
-  await expect(row.getByTestId('profit')).toHaveText('+1,5u');
+  // hypothetical rows show units with the money beside them (2026-11-28)
+  await expect(row.getByTestId('stake').getByTestId('units')).toHaveText('1,5u');
+  await expect(row.getByTestId('stake').getByTestId('money')).toHaveText(/H\$\s150,00/);
+  await expect(row.getByTestId('profit').getByTestId('units')).toHaveText('+1,5u');
   // the strip shows only this bet (search): counted in units; ROI unchanged
   await expect(page.getByTestId('stats')).toHaveAttribute('data-units', 'true');
   await expect(page.getByTestId('stat-net-value')).toHaveText('+1,5u');

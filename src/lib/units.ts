@@ -96,3 +96,6 @@ export function readUnitSizes(raw: unknown): UnitSizes {
   return out;
 }
 
+
+/** 2026-11-28: the typing preview of a hypothetical stake typed as money: "H$ 150,00 = 1,5u". */
+export const moneyPreview = (amount: number, unitSize: number, money: Money, fmt: (n: number, m: Money) => string) => `${fmt(amount, money)} = ${formatUnits(amount / unitSize)}`;

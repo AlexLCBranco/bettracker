@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-11-28
+- Units: hypothetical bets show units with the money beside them (v0.91.0)
+  On the Bets page every H$ bet, dutch and rollover shows its stake and +/- as "1u  H$ 100,00"; the Stake cell takes "2u", and a money stake typed for H$ previews its units ("H$ 150,00 = 1,5u").
 - Units: restore the hypothetical bets the rescale cut to a third; the bulk rescale is gone (v0.90.0)
   The Bets page offers to put back the 56 hypothetical bets that "Rescale bets" divided by about 3 (old → new shown first), and changing a unit size never rewrites a bet again.
 - Units: set 1u from the top bar menu on any page (v0.89.0)

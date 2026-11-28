@@ -5,7 +5,7 @@ import { normalize } from '@/lib/autocomplete';
 import { emptyLeg, formToBet, newForm } from '@/lib/form';
 import { formatMoney, formatOdds } from '@/lib/money';
 import { parseQuickAdd, quickAddLegs, splitQuickAddText } from '@/lib/quickadd';
-import { previewText, unitsToMoney } from '@/lib/units';
+import { moneyPreview, previewText, unitsToMoney } from '@/lib/units';
 import { newRolloverId } from '@/lib/rollover';
 import { isUndoKey } from '@/lib/undo';
 import { useApp } from './AppProvider';
@@ -36,8 +36,10 @@ export function QuickAdd() {
   // BT-38: a stake typed in units ("1,5u") shows what it is in money before Enter, or why it cannot be read
   const unitPreview = useMemo(() => {
     const p = parseQuickAdd(line);
-    if (!p.units || p.stake == null) return null;
+    if (p.stake == null) return null;
     const money = p.money ?? defaults.money;
+    // 2026-11-28: a hypothetical stake typed as money shows what it is in units
+    if (!p.units) return money === 'hypothetical' && units.unitSizes.hypothetical && p.stake > 0 ? { ok: true as const, text: moneyPreview(p.stake, units.unitSizes.hypothetical, money, formatMoney) } : null;
     const r = unitsToMoney(p.stake, money, units.unitSizes);
     return r.ok ? { ok: true as const, text: previewText(p.stake, r.amount, money, formatMoney) } : { ok: false as const, text: r.error };
   }, [line, defaults.money, units.unitSizes]);

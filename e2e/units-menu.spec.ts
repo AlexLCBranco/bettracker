@@ -83,5 +83,5 @@ test('the top bar menu sets 1u right on the Bets page, and the row then shows un
   await box.press('Enter');
   await menu.getByTestId('unit-offer').getByRole('button', { name: 'Apply to older bets' }).click();
   await expect.poll(async () => (await betsTagged(request, tag))[0]?.unitSize).toBe(100);
-  await expect(row.getByTestId('stake')).toHaveText('1u');
+  await expect(row.getByTestId('stake').getByTestId('units')).toHaveText('1u');
 });

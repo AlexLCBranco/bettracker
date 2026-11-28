@@ -16,7 +16,7 @@ import { useCashoutMode } from './useCashoutMode';
 import { RESULT_LABEL, RESULTS, type Bet, type BetInput, type Leg, type Result, type WouldHave } from '@/lib/types';
 import { WouldaChip } from './Woulda';
 import { useUnitsView } from './Money';
-import { asUnitBets, formatUnits, toUnits } from '@/lib/units';
+import { asUnitBets, formatUnits, readStake, toUnits } from '@/lib/units';
 import type { Field } from '@/lib/autocomplete';
 import { useApp } from './AppProvider';
 import { Autocomplete } from './Autocomplete';
@@ -51,8 +51,26 @@ const QUICK_RESULTS: { r: Result; key: string; cls: string }[] = [
 export function ProfitText({ value, pending, money = 'real', unitSize, units, muted }: { value: number; pending?: boolean; money?: MoneyScope; unitSize?: number | null; units?: number | null; muted?: boolean }) {
   const [view] = useUnitsView();
   if (pending) return <span className="text-zinc-500">-</span>;
-  const u = view ? (units !== undefined ? units : toUnits(value, unitSize)) : null;
-  return <span className={`font-semibold ${muted ? 'text-zinc-400' : value > 0 ? 'text-emerald-400' : value < 0 ? 'text-red-400' : 'text-zinc-400'}`}>{u != null ? formatUnits(u, true) : formatMoney(value, money, true)}</span>;
+  // 2026-11-28: hypothetical money always shows its units, with the money beside them
+  const both = money === 'hypothetical';
+  const u = view || both ? (units !== undefined ? units : toUnits(value, unitSize)) : null;
+  return (
+    <span className={`font-semibold ${muted ? 'text-zinc-400' : value > 0 ? 'text-emerald-400' : value < 0 ? 'text-red-400' : 'text-zinc-400'}`}>
+      {u != null && both ? <UnitsAndMoney units={u} money={value} type="hypothetical" signed /> : u != null ? formatUnits(u, true) : formatMoney(value, money, true)}
+    </span>
+  );
+}
+
+/** 2026-11-28: a hypothetical amount as "1u" with its money beside it, small and muted: "1u  H$ 100,00". */
+export function UnitsAndMoney({ units, money, type, signed }: { units: number; money: number; type: MoneyScope; signed?: boolean }) {
+  return (
+    <span className="whitespace-nowrap" data-testid="units-and-money">
+      <span data-testid="units">{formatUnits(units, signed)}</span>
+      <span className="ml-1.5 text-[11px] font-normal text-zinc-500" data-testid="money">
+        {formatMoney(money, type, signed)}
+      </span>
+    </span>
+  );
 }
 
 /** BT-29: the odds tier as a small chip ("Semi"); "Banked Semi" on a banked bet or an open shot. None under 1.10. */
@@ -506,7 +524,7 @@ function DutchGroup({ bets, dutchId, open, toggle, selected, multi, desc, select
   const s = dutchSummary(bets);
   // BT-38: the units view, when every split has a unit size
   const [unitsView] = useUnitsView();
-  const ub = unitsView ? asUnitBets(bets) : null;
+  const ub = unitsView || bets[0]!.money === 'hypothetical' ? asUnitBets(bets) : null;
   const us = ub ? dutchSummary(ub) : null;
   const tone = groupTone(s.outcome);
   const money = bets[0]!.money;
@@ -555,7 +573,7 @@ function DutchGroup({ bets, dutchId, open, toggle, selected, multi, desc, select
           {annotating === key && <Annotator kind="dutch" bets={bets} onClose={() => annotate(null)} />}
         </td>
         <td className={NUM} data-testid="dutch-stake" data-col="stake">
-          <span className={MONEY_TEXT[money] || 'text-zinc-200'}>{us ? formatUnits(us.stake) : formatMoney(s.stake, money)}</span>
+          <span className={MONEY_TEXT[money] || 'text-zinc-200'}>{us && money === 'hypothetical' ? <UnitsAndMoney units={us.stake} money={s.stake} type={money} /> : us ? formatUnits(us.stake) : formatMoney(s.stake, money)}</span>
         </td>
         <td className={`${NUM} text-zinc-200`} data-testid="dutch-odds" data-col="odds" title="Combined odds: 1 / Σ(1/odds)">
           {formatOdds(s.combinedOdds, 2)}
@@ -649,7 +667,7 @@ function RolloverGroup({ bets: raw, rolloverId, open, toggle, selected, multi, d
   const bets = s.bets;
   // BT-38: the units view, when every bet of the chain has a unit size
   const [unitsView] = useUnitsView();
-  const ub = unitsView ? asUnitBets(raw) : null;
+  const ub = unitsView || raw[0]!.money === 'hypothetical' ? asUnitBets(raw) : null;
   const us = ub ? chainSummary(ub) : null;
   const tone = groupTone(chainPending(s.outcome) ? 'pending' : (s.outcome as GroupOutcome));
   const money = bets[0]!.money;
@@ -756,7 +774,7 @@ function RolloverGroup({ bets: raw, rolloverId, open, toggle, selected, multi, d
           )}
         </td>
         <td className={NUM} data-testid="rollover-stake" data-col="stake" title="The first bet's stake: the rolled stakes are the same money">
-          <span className={MONEY_TEXT[money] || 'text-zinc-200'}>{us ? formatUnits(us.stake) : formatMoney(s.stake, money)}</span>
+          <span className={MONEY_TEXT[money] || 'text-zinc-200'}>{us && money === 'hypothetical' ? <UnitsAndMoney units={us.stake} money={s.stake} type={money} /> : us ? formatUnits(us.stake) : formatMoney(s.stake, money)}</span>
         </td>
         <td className={`${NUM} text-zinc-200`} data-testid="rollover-odds" data-col="odds" title={s.baseStake !== s.stake ? `The bets' odds multiplied, the dutch split counted on the whole dutch's stake (${formatMoney(s.baseStake, money)})` : "The bets' odds multiplied (a void counts 1.00)"}>
           {formatOdds(s.odds, 2)}
@@ -966,12 +984,19 @@ interface Split {
 }
 
 function BetRow({ b, open, toggle, selected, multi, desc, select, settle, split, link, annotating, annotate, rollover }: { b: Bet; split?: Split; link?: ChainLink } & RowProps) {
-  const { update, remove, openEdit, openNew, names, bets: allBets, gameLinks } = useApp();
+  const { update, remove, openEdit, openNew, names, bets: allBets, gameLinks, units } = useApp();
   // BT-38: amounts in units when the view is on and the bet has a unit size
   const [unitsView] = useUnitsView();
   const inUnits = unitsView && b.unitSize ? (n: number, signed = false) => formatUnits(n / b.unitSize!, signed) : undefined;
   // an edit in a cell is one undo step (Ctrl+Z)
   const save = (patch: Partial<BetInput>) => update(b.id, patch, {}).catch(() => undefined);
+  // 2026-11-28: the Stake cell takes units too ("1u", "0,5u"), at the bet's own unit size (else the current one)
+  const stakeFromCell = (v: string, bet: Bet): Partial<BetInput> => {
+    const r = readStake(v, bet.money, bet.unitSize ? { ...units.unitSizes, [bet.money]: bet.unitSize } : units.unitSizes);
+    if (!r?.ok || !(r.amount > 0)) return { stake: bet.stake };
+    // a bet with no unit size takes the one its units were read with
+    return r.units != null && !bet.unitSize ? { stake: r.amount, unitSize: units.unitSizes[bet.money] } : { stake: r.amount };
+  };
   const saveLeg = (i: number, patch: Partial<Leg>) => save({ legs: b.legs.map((l, j) => (j === i ? { ...l, ...patch } : l)) });
 
   const nested = !!split;
@@ -1130,7 +1155,7 @@ function BetRow({ b, open, toggle, selected, multi, desc, select, settle, split,
           {losses.length > 0 && <LossLine entries={losses} />}
           {annotating === key && <Annotator kind="bet" bet={b} group={split?.group ?? [b]} onClose={() => annotate(null)} />}
         </td>
-        <Cell kind="number" testId="stake" value={String(b.stake)} display={inUnits ? inUnits(b.stake) : formatMoney(b.stake, b.money)} extraClass={MONEY_TEXT[b.money] || undefined} title={[b.money !== 'real' ? MONEY_TITLE[b.money] : '', returns].filter(Boolean).join(' · ') || undefined} label="Stake" onSave={(v) => save({ stake: parseNumber(v) ?? b.stake })} right />
+        <Cell kind="number" testId="stake" value={String(b.stake)} display={b.money === 'hypothetical' && b.unitSize ? <UnitsAndMoney units={b.stake / b.unitSize} money={b.stake} type={b.money} /> : inUnits ? inUnits(b.stake) : formatMoney(b.stake, b.money)} extraClass={MONEY_TEXT[b.money] || undefined} title={[b.money !== 'real' ? MONEY_TITLE[b.money] : '', returns].filter(Boolean).join(' · ') || undefined} label="Stake" onSave={(v) => save(stakeFromCell(v, b))} right />
         <Cell kind="odds" testId="odds" value={formatOdds(b.odds)} label="Odds" onSave={(v) => save({ odds: oddsFromText(v) ?? b.odds })} right />
         <td className={NUM} data-testid="profit" data-col="profit">
           <ProfitText value={profit(b)} pending={pending} money={profitMoney(b.money)} unitSize={b.unitSize} />
@@ -1552,7 +1577,7 @@ type CellProps = {
   value: string;
   label: string;
   onSave(v: string): unknown;
-  display?: string;
+  display?: ReactNode;
   right?: boolean;
   /** Render without its own <td> (inside the Bet cell). */
   bare?: boolean;

@@ -123,3 +123,12 @@ describe('storing', () => {
     expect(readUnitSizes(null)).toEqual({ real: null, bonus: null, hypothetical: null });
   });
 });
+
+describe('moneyPreview (2026-11-28)', () => {
+  it('shows a hypothetical money stake in units', async () => {
+    const { moneyPreview } = await import('@/lib/units');
+    const { formatMoney } = await import('@/lib/money');
+    expect(moneyPreview(150, 100, 'hypothetical', formatMoney)).toMatch(/^H\$\s150,00 = 1,5u$/);
+    expect(moneyPreview(47.41, 100, 'hypothetical', formatMoney)).toMatch(/= 0,47u$/);
+  });
+});

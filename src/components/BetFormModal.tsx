@@ -17,7 +17,7 @@ import { toneOf, type LabelTone } from '@/lib/labelTone';
 import { MoneySelect } from './Money';
 import { OddsInput } from './OddsInput';
 import { WhatIfPreview } from './WhatIf';
-import { previewText, readStake } from '@/lib/units';
+import { moneyPreview, previewText, readStake } from '@/lib/units';
 
 /** The full bet form, as a modal. New bets, edits and duplicates. */
 export function BetFormModal() {
@@ -116,7 +116,9 @@ function FormBody() {
   // BT-38: "1,5u" is units: the money it makes is shown over the field's right end, never moving the form
   const typed = readStake(f.stake, f.money, units.unitSizes);
   const stake = typed?.ok ? typed.amount : null;
-  const unitHint = typed && (!typed.ok ? { ok: false, text: typed.error } : typed.units != null ? { ok: true, text: previewText(typed.units, typed.amount, typed.money, formatMoney) } : null);
+  // 2026-11-28: a hypothetical stake typed as money shows what it is in units: "H$ 150,00 = 1,5u"
+  const hypoSize = typed?.ok && typed.units == null && typed.money === 'hypothetical' ? units.unitSizes.hypothetical : null;
+  const unitHint = typed && (!typed.ok ? { ok: false, text: typed.error } : typed.units != null ? { ok: true, text: previewText(typed.units, typed.amount, typed.money, formatMoney) } : hypoSize && typed.amount > 0 ? { ok: true, text: moneyPreview(typed.amount, hypoSize, typed.money, formatMoney) } : null);
   const odds = oddsFromText(f.odds);
   const legsEstimate = f.type === 'combination' ? legsOdds(f.legs) : null;
   // BT-33: a bonus bet returns its winnings only
