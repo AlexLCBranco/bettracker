@@ -4,6 +4,7 @@ import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { MONEY, type Bet, type BetInput, type Leg, type Money } from '../types';
 import { readUnitSizes, type UnitSettings } from '../units';
+import type { RestoreItem } from '../repairRescale';
 import { readLabelTones, type LabelTones } from '../labelTone';
 import type { ImportBet } from '../transfer';
 import type { EntryInput, MoneyEntry } from '../bankroll';
@@ -665,23 +666,19 @@ export async function deleteGameLink(l: Pick<GameLink, 'game' | 'date' | 'site'>
 }
 
 /**
- * Rescale (2026-11-28): every bet of a money type not at unit size `to` keeps its units at `to`: stake and cash-out
- * × to / its unit size (`from` when it has none). That type's bankroll entries scale by to / from. Returns the bets changed.
+ * One-time repair (2026-11-28, src/lib/repairRescale.ts): writes each bet's original stake and cash-out back, only
+ * while the bet is still exactly as the bad rescale left it (that write time, that stake and cash-out). Returns how
+ * many bets were restored.
  */
-export async function rescaleUnits(money: Money, from: number, to: number): Promise<number> {
+export async function restoreRescaled(items: RestoreItem[], writeAt: string): Promise<number> {
+  if (!items.length) return 0;
   const now = new Date().toISOString();
-  const [bets] = await (await db()).batch(
-    [
-      {
-        sql: `UPDATE bets SET stake = ROUND(stake * ?1 / COALESCE(unit_size, ?2), 2),
-                cashout = CASE WHEN cashout IS NULL THEN NULL ELSE ROUND(cashout * ?1 / COALESCE(unit_size, ?2), 2) END,
-                unit_size = ?1, updated_at = ?3
-              WHERE money = ?4 AND (unit_size IS NULL OR unit_size <> ?1)`,
-        args: [to, from, now, money],
-      },
-      { sql: 'UPDATE money_entries SET amount = ROUND(amount * ?1 / ?2, 2), updated_at = ?3 WHERE money = ?4 AND ?1 <> ?2', args: [to, from, now, money] },
-    ],
+  const rs = await (await db()).batch(
+    items.map((it) => ({
+      sql: "UPDATE bets SET stake = ?, cashout = ?, updated_at = ? WHERE id = ? AND money = 'hypothetical' AND updated_at = ? AND stake = ? AND cashout IS ?",
+      args: [it.restored.stake, it.restored.cashout, now, it.id, writeAt, it.now.stake, it.now.cashout],
+    })),
     'write',
   );
-  return bets!.rowsAffected;
+  return rs.reduce((n, r) => n + r.rowsAffected, 0);
 }

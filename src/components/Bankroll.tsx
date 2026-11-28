@@ -9,7 +9,6 @@ import { formatDate, formatDayMonth, parseDateInput, todayISO } from '@/lib/date
 import { formatMoney, parseNumber } from '@/lib/money';
 import { formatPercent } from '@/lib/stats';
 import { MONEY, type Money } from '@/lib/types';
-import { RESCALABLE, rescaleTargets } from '@/lib/units';
 import { useApp } from './AppProvider';
 import { Autocomplete } from './Autocomplete';
 import { DateField } from './BetFormModal';
@@ -332,39 +331,28 @@ function L({ label, children }: { label: string; children: ReactNode }) {
 /**
  * BT-38: the unit size per money type: a fixed amount per unit (not a share of the bankroll). Saved on Enter or when
  * the field is left; clearing it removes the unit size. The first time a type gets one, an offer (once) to give it to
- * that type's older bets too. Rescale (2026-11-28): when the hypothetical size changes, an offer to rescale its bets.
+ * that type's older bets too. Changing it later never rewrites any bet (a bulk rescale, 2026-11-28, was removed the
+ * same day after it cut every hypothetical stake to a third).
  * Shared by the Bankroll page card and the top bar's view menu (2026-11-28).
  */
 function useUnitSizes() {
-  const { units, saveUnits, applyUnits, rescaleUnits, bets, entries, notify } = useApp();
+  const { units, saveUnits, applyUnits, bets, notify } = useApp();
   const [draft, setDraft] = useState<Record<Money, string>>(() => Object.fromEntries(MONEY.map((m) => [m, units.unitSizes[m] == null ? '' : String(units.unitSizes[m])])) as Record<Money, string>);
   const [offer, setOffer] = useState<Money | null>(null);
-  const [rescale, setRescale] = useState<{ money: Money; from: string } | null>(null);
   const older = (m: Money) => bets.filter((b) => b.money === m && b.unitSize == null).length;
-  const targets = (m: Money) => (units.unitSizes[m] ? rescaleTargets(bets, m, units.unitSizes[m]!) : []);
-  /** What 1u was for bets with no unit size: the size before, else their most common stake. */
-  const fromGuess = (m: Money, before: number | null) => {
-    if (before) return before;
-    const counts = new Map<number, number>();
-    for (const b of bets) if (b.money === m && b.unitSize == null) counts.set(b.stake, (counts.get(b.stake) ?? 0) + 1);
-    return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? units.unitSizes[m] ?? null;
-  };
 
   const commit = async (m: Money) => {
     const text = draft[m].trim();
     const value = text ? parseNumber(text) : null;
     if (text && !(value != null && value > 0)) return notify('A unit size is an amount above 0, e.g. 100', 'error');
     if (value === units.unitSizes[m]) return;
-    const before = units.unitSizes[m];
-    const first = before == null && value != null && !units.offered.includes(m);
+    const first = units.unitSizes[m] == null && value != null && !units.offered.includes(m);
     const wantsOffer = first && older(m) > 0;
     // the offer is made once: a type with no older bets is marked as offered at once
     const offered = first && !wantsOffer ? [...units.offered, m] : units.offered;
     await saveUnits({ unitSizes: { ...units.unitSizes, [m]: value }, offered }).catch(() => undefined);
     notify(value == null ? `${MONEY_LABEL[m]}: no unit size` : `${MONEY_LABEL[m]}: 1u = ${formatMoney(value, m)}`);
     if (wantsOffer) setOffer(m);
-    else if (value != null && before != null && RESCALABLE.includes(m) && rescaleTargets(bets, m, value).length) setRescale({ money: m, from: String(before) });
-    else if (rescale?.money === m) setRescale(null);
   };
   const answer = async (m: Money, apply: boolean) => {
     setOffer(null);
@@ -376,20 +364,8 @@ function useUnitSizes() {
     });
     if (n != null) notify(`${n} older ${MONEY_LABEL[m]} ${n === 1 ? 'bet' : 'bets'} now count 1u = ${formatMoney(units.unitSizes[m] ?? 0, m)}`);
   };
-  const doRescale = async () => {
-    if (!rescale) return;
-    const from = parseNumber(rescale.from.trim());
-    if (!(from != null && from > 0)) return notify('What 1u was before: an amount above 0, e.g. 100', 'error');
-    const m = rescale.money;
-    setRescale(null);
-    const n = await rescaleUnits(m, from).catch((e: Error) => {
-      notify(e.message, 'error');
-      return null;
-    });
-    if (n != null) notify(`${n} ${MONEY_LABEL[m]} ${n === 1 ? 'bet' : 'bets'} rescaled to 1u = ${formatMoney(units.unitSizes[m] ?? 0, m)}`);
-  };
 
-  /** The "1u =" box of one money type, with its "Rescale N bets…" link. */
+  /** The "1u =" box of one money type. */
   const field = (m: Money, label: string, inputLabel: string) => (
     <label key={m} className="flex flex-col gap-0.5">
       <span className={`text-[11px] ${MONEY_TEXT[m] || 'text-zinc-500'}`}>{label}</span>
@@ -408,36 +384,11 @@ function useUnitSizes() {
           }
         }}
       />
-      {RESCALABLE.includes(m) && targets(m).length > 0 && !rescale && !offer && (
-        <button type="button" className="text-left text-[11px] text-sky-400 hover:underline" onClick={() => setRescale({ money: m, from: String(fromGuess(m, null) ?? '') })} data-testid="rescale-open">
-          Rescale {targets(m).length} {targets(m).length === 1 ? 'bet' : 'bets'}…
-        </button>
-      )}
     </label>
   );
 
   const panels = (
     <>
-      {rescale && units.unitSizes[rescale.money] != null && (
-        <div className="mt-3 flex flex-wrap items-center gap-2 rounded-md border border-sky-800 bg-sky-950/40 px-3 py-2 text-xs text-sky-100" role="alertdialog" aria-label="Rescale bets to the unit size" data-testid="unit-rescale">
-          <span>
-            Rescale the {targets(rescale.money).length} {MONEY_LABEL[rescale.money]} {targets(rescale.money).length === 1 ? 'bet' : 'bets'} to 1u = {formatMoney(units.unitSizes[rescale.money]!, rescale.money)}? Each keeps its units, so its stake, cash-out and profit change with it
-            {entries.some((e) => e.money === rescale.money) ? `; ${MONEY_LABEL[rescale.money]} bankroll entries scale too` : ''}.
-          </span>
-          {targets(rescale.money).some((b) => b.unitSize == null) && (
-            <label className="flex items-center gap-1">
-              <span>Bets with no unit size were 1u =</span>
-              <input className="field w-20 py-0.5 tabular-nums" inputMode="decimal" value={rescale.from} aria-label="Old unit size" onChange={(e) => setRescale({ ...rescale, from: e.target.value })} />
-            </label>
-          )}
-          <button className="btn btn-primary text-xs" onClick={() => void doRescale()}>
-            Rescale bets
-          </button>
-          <button className="btn text-xs" onClick={() => setRescale(null)}>
-            Keep amounts
-          </button>
-        </div>
-      )}
       {offer && (
         <div className="mt-3 flex flex-wrap items-center gap-2 rounded-md border border-sky-800 bg-sky-950/40 px-3 py-2 text-xs text-sky-100" role="alertdialog" aria-label="Apply unit size to older bets" data-testid="unit-offer">
           <span>

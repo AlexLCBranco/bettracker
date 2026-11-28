@@ -11,6 +11,7 @@ import { Autocomplete } from '@/components/Autocomplete';
 import { BetTable } from '@/components/BetTable';
 import { DateField } from '@/components/BetFormModal';
 import { DataTransfer } from '@/components/DataTransfer';
+import { RestoreRescale } from '@/components/RestoreRescale';
 import { useMoneyScope, useUnitsView } from '@/components/Money';
 import { isTyping, isUndoKey } from '@/components/Shell';
 import { useSettle } from '@/components/useSettle';
@@ -430,6 +431,7 @@ function Bets() {
   return (
     <div className="space-y-3">
       <h1 className="sr-only">Bets</h1>
+      <RestoreRescale />
       <Headline groups={head} betCount={headCount} totalCount={totalCount} toSettle={counts.settle} openSettle={() => setTab('settle')} unitsView={unitsView} period={<PeriodSwitch value={custom ? 'custom' : period} onChange={pickPeriod} />} />
 
       {/* BT-57: Search stays visible; the other filters open from one button, and each one in use is a chip */}

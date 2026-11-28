@@ -96,15 +96,3 @@ export function readUnitSizes(raw: unknown): UnitSizes {
   return out;
 }
 
-/**
- * Rescale (2026-11-28): hypothetical money is only a way of counting units, so when its unit size changes the bets
- * can follow it: each keeps its units and its amounts become units × the new size. A bet with no unit size counts as
- * placed at `from` (what 1u was before). Real and bonus money never rescale: those amounts were really staked.
- */
-export const RESCALABLE: Money[] = ['hypothetical'];
-
-/** An amount of a bet placed at `unitSize` (or `from` when it has none), at the new unit size `to`. */
-export const rescaledAmount = (amount: number, unitSize: number | null | undefined, from: number, to: number): number => round2((amount * to) / (unitSize && unitSize > 0 ? unitSize : from));
-
-/** The bets a rescale to `to` would change: that money type's bets not already at `to`. */
-export const rescaleTargets = <T extends Pick<Bet, 'money' | 'unitSize'>>(bets: T[], money: Money, to: number): T[] => bets.filter((b) => b.money === money && b.unitSize !== to);
