@@ -1,6 +1,6 @@
 // Rescale (2026-11-28): changing the hypothetical unit size offers to rescale the hypothetical bets, each keeping its
 // units. Local only: on the live site it would rewrite the owner's real hypothetical bets.
-import { betsTagged, createBet, expect, test } from './helpers';
+import { betsTagged, createBet, expect, test, viewMenu } from './helpers';
 import type { APIRequestContext } from '@playwright/test';
 import type { UnitSettings } from '../src/lib/units';
 
@@ -57,4 +57,28 @@ test('"Keep amounts" leaves the bets; "Rescale N bets…" brings the offer back'
 test('the API rescales hypothetical money only', async ({ request }) => {
   const res = await request.post('/api/units/rescale', { data: { money: 'real', from: 100 } });
   expect(res.status()).toBe(400);
+});
+
+test('the top bar menu sets 1u right on the Bets page, and the row then shows units', async ({ page, request, tag }) => {
+  await putUnits(request, { unitSizes: { ...original!.unitSizes, hypothetical: null }, offered: original!.offered.filter((m) => m !== 'hypothetical') });
+  const b = await createBet(request, { stake: 100, money: 'hypothetical', betText: `${tag} menu` });
+  expect(b.unitSize).toBeNull();
+  await page.goto('/');
+  await page.evaluate(() => {
+    localStorage.setItem('bettracker:money-scope', 'hypothetical');
+    localStorage.setItem('bettracker:units-view', 'units');
+  });
+  await page.reload();
+  await page.getByLabel('Search bets').fill(tag);
+  const row = page.locator(`[data-bet-id="${b.id}"]`);
+  // no unit size yet: units view still shows money, and the menu says why
+  await expect(row.getByTestId('stake')).toHaveText(/H\$\s100,00/);
+  const menu = await viewMenu(page);
+  await expect(menu.getByTestId('menu-units-bare')).toContainText('no unit size');
+  const box = menu.getByLabel('One unit Hypothetical');
+  await box.fill('100');
+  await box.press('Enter');
+  await menu.getByTestId('unit-offer').getByRole('button', { name: 'Apply to older bets' }).click();
+  await expect.poll(async () => (await betsTagged(request, tag))[0]?.unitSize).toBe(100);
+  await expect(row.getByTestId('stake')).toHaveText('1u');
 });

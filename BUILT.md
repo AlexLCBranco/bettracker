@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-11-28
+- Units: set 1u from the top bar menu on any page (v0.89.0)
+  The Money/units menu ("Hypothetical H$ ▾") now has the "1u =" box and its offers, and says when bets still show in money because they have no unit size.
 - Units: hypothetical bets follow a new unit size (v0.88.0)
   Changing the Hypothetical unit size on the Bankroll page offers to rescale those bets so each keeps its units (1u at H$ 100 becomes 1u at H$ 50), with a "Rescale N bets…" link to do it later.
 

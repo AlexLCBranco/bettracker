@@ -5,6 +5,7 @@ import type { MoneyScope } from '@/lib/money';
 import { isMoneyScope, MONEY_SCOPE_LABEL, MONEY_SCOPES } from '@/lib/scope';
 import { MONEY, type Money } from '@/lib/types';
 import { MONEY_OPTION_LABEL, MONEY_TITLE } from './moneyStyle';
+import { MenuUnitSizes } from './Bankroll';
 
 /** Real (R$), bonus (B$, BT-33) or hypothetical (H$) money for a bet or a dutch (BT-14). */
 export function MoneySelect({ value, onChange, className = 'field', disabled }: { value: Money; onChange(m: Money): void; className?: string; disabled?: boolean }) {
@@ -172,6 +173,8 @@ export function ViewMenu({ scope, onScope, units, onUnits }: { scope: MoneyScope
               }}
             />
           </div>
+          {/* 2026-11-28: what 1u is, set right here (the Bankroll page has the same boxes) */}
+          <MenuUnitSizes scope={scope} />
         </div>
       )}
     </div>
