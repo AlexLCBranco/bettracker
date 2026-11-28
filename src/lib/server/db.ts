@@ -663,3 +663,25 @@ export async function deleteGameLink(l: Pick<GameLink, 'game' | 'date' | 'site'>
   const r = await (await db()).execute({ sql: 'DELETE FROM game_links WHERE game = ? AND game_date = ? AND site = ?', args: [l.game, l.date, l.site] });
   return r.rowsAffected > 0;
 }
+
+/**
+ * Rescale (2026-11-28): every bet of a money type not at unit size `to` keeps its units at `to`: stake and cash-out
+ * × to / its unit size (`from` when it has none). That type's bankroll entries scale by to / from. Returns the bets changed.
+ */
+export async function rescaleUnits(money: Money, from: number, to: number): Promise<number> {
+  const now = new Date().toISOString();
+  const [bets] = await (await db()).batch(
+    [
+      {
+        sql: `UPDATE bets SET stake = ROUND(stake * ?1 / COALESCE(unit_size, ?2), 2),
+                cashout = CASE WHEN cashout IS NULL THEN NULL ELSE ROUND(cashout * ?1 / COALESCE(unit_size, ?2), 2) END,
+                unit_size = ?1, updated_at = ?3
+              WHERE money = ?4 AND (unit_size IS NULL OR unit_size <> ?1)`,
+        args: [to, from, now, money],
+      },
+      { sql: 'UPDATE money_entries SET amount = ROUND(amount * ?1 / ?2, 2), updated_at = ?3 WHERE money = ?4 AND ?1 <> ?2', args: [to, from, now, money] },
+    ],
+    'write',
+  );
+  return bets!.rowsAffected;
+}

@@ -111,6 +111,8 @@ interface AppCtx {
   setLabelTone(label: string, tone: LabelTone): Promise<void>;
   /** Gives the older bets of a money type (no unit size) its current unit size; returns how many changed. */
   applyUnits(money: Money): Promise<number>;
+  /** Hypothetical bets follow the current unit size, keeping their units (`from` = 1u for bets with none); returns how many changed. */
+  rescaleUnits(money: Money, from: number): Promise<number>;
   /** BT-42: game page links (Hoops Junkie / Sofascore), by game and game date. */
   gameLinks: GameLink[];
   /** Saves a pasted address for a game; returns an error text when it cannot be saved. */
@@ -554,6 +556,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
     },
     [write],
   );
+  const rescaleUnits = useCallback(
+    async (money: Money, from: number) => {
+      const { updated } = await write<{ updated: number }>('/api/units/rescale', { method: 'POST', body: JSON.stringify({ money, from }) });
+      const [b, e] = await Promise.all([api<Bet[]>('/api/bets'), api<MoneyEntry[]>('/api/money')]);
+      setBets(b);
+      setEntries(e);
+      return updated;
+    },
+    [write],
+  );
 
   const addGameLink = useCallback(
     async (game: string, date: string, url: string) => {
@@ -593,6 +605,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     labelTones,
     setLabelTone,
     applyUnits,
+    rescaleUnits,
     bets,
     loaded,
     saving,
