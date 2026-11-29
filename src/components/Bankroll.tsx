@@ -365,12 +365,12 @@ function useUnitSizes() {
     if (n != null) notify(`${n} older ${MONEY_LABEL[m]} ${n === 1 ? 'bet' : 'bets'} now count 1u = ${formatMoney(units.unitSizes[m] ?? 0, m)}`);
   };
 
-  /** The "1u =" box of one money type. */
-  const field = (m: Money, label: string, inputLabel: string) => (
-    <label key={m} className="flex flex-col gap-0.5">
+  /** The "1u =" box of one money type; `inline`: label and box on one line (the Bets page headline). */
+  const field = (m: Money, label: string, inputLabel: string, inline = false) => (
+    <label key={m} className={inline ? 'flex items-center gap-1.5' : 'flex flex-col gap-0.5'}>
       <span className={`text-[11px] ${MONEY_TEXT[m] || 'text-zinc-500'}`}>{label}</span>
       <input
-        className="field w-28 tabular-nums"
+        className={inline ? 'field w-20 px-1.5 py-0.5 text-xs tabular-nums' : 'field w-28 tabular-nums'}
         inputMode="decimal"
         placeholder="not set"
         value={draft[m]}
@@ -439,6 +439,24 @@ export function MenuUnitSizes({ scope }: { scope: Money | 'both' }) {
           {bare} {bare === 1 ? 'bet has' : 'bets have'} no unit size, so {bare === 1 ? 'it shows' : 'they show'} in money.
         </p>
       )}
+      {panels}
+    </div>
+  );
+}
+
+/**
+ * 2026-11-28: the H$ unit size always at hand in the Bets page headline (Bankroll tile): every H$ bet's money is its
+ * units times this. Remounted (keyed) when the saved size changes, so the box shows it once loaded.
+ */
+export function HeadlineUnitSize() {
+  const { units } = useApp();
+  return <HeadlineUnitSizeBox key={String(units.unitSizes.hypothetical)} />;
+}
+function HeadlineUnitSizeBox() {
+  const { field, panels } = useUnitSizes();
+  return (
+    <div className="flex flex-col items-end" data-testid="headline-unit-size" title="Hypothetical: money per unit. Every H$ bet shows its units times this.">
+      {field('hypothetical', '1u = H$', 'Hypothetical unit size', true)}
       {panels}
     </div>
   );

@@ -7,7 +7,7 @@ import { sparkPath, type HeadlineGroup } from '@/lib/headline';
 import { formatMoney } from '@/lib/money';
 import { formatPercent } from '@/lib/stats';
 import { formatUnits } from '@/lib/units';
-import { BankrollBar } from './Bankroll';
+import { BankrollBar, HeadlineUnitSize } from './Bankroll';
 import { segmentText, type Segment } from '@/lib/bestWorst';
 
 const tone = (n: number) => (n > 0 ? 'text-emerald-400' : n < 0 ? 'text-red-400' : 'text-zinc-100');
@@ -130,7 +130,7 @@ export function Headline({ groups, betCount, totalCount, toSettle, openSettle, u
           {betCount} of {totalCount} {totalCount === 1 ? 'bet' : 'bets'}
         </p>
       </Tile>
-      <Tile label="Bankroll" testId="stat-bankroll" className="flex-1">
+      <Tile label="Bankroll" testId="stat-bankroll" className="flex-1" right={<HeadlineUnitSize />}>
         <div className="mt-1">
           <BankrollBar tile />
         </div>

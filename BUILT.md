@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-11-28
+- Units: the H$ 1u box sits in the Bets page headline (v0.94.0)
+  The Bankroll tile has a "1u = H$" box at its top right; changing it changes every H$ bet's money at once.
 - Units: hypothetical money follows the current 1u (v0.93.0)
   An H$ bet shows its units times today's 1u everywhere (a 0,1u bet reads H$ 10,00 at 1u = H$ 100); nothing stored changes.
 - Units: the NET tile and day totals show hypothetical units with the money beside them (v0.92.0)

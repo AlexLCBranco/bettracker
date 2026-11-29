@@ -95,3 +95,19 @@ test('H$ money follows today\'s 1u: a bet placed at 1u = 1000 shows at 1u = 100;
   await expect(row.getByTestId('stake').getByTestId('units')).toHaveText('2u');
   await expect(row.getByTestId('stake').getByTestId('money')).toHaveText(/^H\$\s200,00$/);
 });
+
+test('the H$ 1u box in the headline: set to 50, a 1u bet reads H$ 50,00 (stored bet untouched)', async ({ page, request, tag }) => {
+  const h = await createBet(request, { stake: 100, odds: 2, money: 'hypothetical', unitSize: 100, betText: `${tag} headline unit` });
+  await openBets(page, tag, 'money');
+  const box = page.getByTestId('stat-bankroll').getByLabel('Hypothetical unit size');
+  await expect(box).toHaveValue('100');
+  await box.fill('50');
+  await box.press('Enter');
+  const row = page.locator(`[data-bet-id="${h.id}"]`);
+  await expect(row.getByTestId('stake').getByTestId('units')).toHaveText('1u');
+  await expect(row.getByTestId('stake').getByTestId('money')).toHaveText(/^H\$\s50,00$/);
+  await expect.poll(async () => (await units(request)).unitSizes.hypothetical).toBe(50);
+  expect((await betsTagged(request, tag))[0]).toMatchObject({ stake: 100, unitSize: 100 });
+  await page.reload();
+  await expect(page.getByTestId('stat-bankroll').getByLabel('Hypothetical unit size')).toHaveValue('50');
+});
