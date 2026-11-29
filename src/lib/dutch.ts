@@ -5,6 +5,7 @@ import { formatDate, parseDateInput, todayISO } from './dates';
 import { profit } from './money';
 import { chainAsBet, chainPending, chainsOf, chainSummary } from './rollover';
 import type { Bet, BetInput, Leg, Money, Result, Situation } from './types';
+import { NO_UNITS, type UnitSizes } from './units';
 import { validateBet } from './validate';
 
 export type BetRow = { kind: 'bet'; bet: Bet } | { kind: 'dutch'; dutchId: string; bets: Bet[] } | { kind: 'rollover'; rolloverId: string; bets: Bet[] };
@@ -403,7 +404,7 @@ export async function logDraft(
 
 export interface DutchEditPlan {
   /** Splits that still exist: saved over their bet, result, cash-out, analysis and leg results kept. */
-  updates: { id: string; patch: BetInput }[];
+  updates: { id: string; patch: Omit<BetInput, 'unitSize'> & { unitSize?: number | null } }[];
   /** Splits added in the edit: new pending bets in the same dutch. */
   creates: BetInput[];
   /** Bets whose split was removed. */
@@ -415,7 +416,7 @@ export interface DutchEditPlan {
  * cash-out, analysis and the results of legs that are still there are kept), a new row adds a pending bet, a removed
  * row deletes its bet.
  */
-export function planDutchEdit(d: DutchDraft, original: Bet[], lastBook: string, dutchId: string, today = todayISO()): { ok: true; plan: DutchEditPlan } | { ok: false; error: string } {
+export function planDutchEdit(d: DutchDraft, original: Bet[], lastBook: string, dutchId: string, today = todayISO(), sizes: UnitSizes = NO_UNITS): { ok: true; plan: DutchEditPlan } | { ok: false; error: string } {
   const v = draftToBets(d, lastBook, dutchId, today);
   if (!v.ok) return v;
   const byId = new Map(original.map((b) => [b.id, b]));
@@ -431,7 +432,12 @@ export function planDutchEdit(d: DutchDraft, original: Bet[], lastBook: string, 
       const same = old.legs.find((o) => isLeg(o.selection, l.selection)) ?? (old.legs.length === input.legs.length ? old.legs[k] : undefined);
       return { ...l, result: same?.result ?? 'pending', actual: same?.actual ?? '' };
     });
-    plan.updates.push({ id: old.id, patch: { ...input, result: old.result, cashout: old.cashout, preAnalysis: old.preAnalysis, liveAnalysis: old.liveAnalysis, postAnalysis: old.postAnalysis, label: old.label, legs } });
+    // units: the same money keeps the bet's own unit size (left out, so it isn't cleared); a new money type takes
+    // that type's unit size now, like the bet form
+    const { unitSize: _drop, ...rest } = input;
+    void _drop;
+    const unit = old.money === input.money ? {} : { unitSize: sizes[input.money] };
+    plan.updates.push({ id: old.id, patch: { ...rest, ...unit, result: old.result, cashout: old.cashout, preAnalysis: old.preAnalysis, liveAnalysis: old.liveAnalysis, postAnalysis: old.postAnalysis, label: old.label, legs } });
   }
   const kept = new Set(d.rows.map((r) => r.betId).filter(Boolean));
   plan.deletes = original.filter((b) => !kept.has(b.id)).map((b) => b.id);

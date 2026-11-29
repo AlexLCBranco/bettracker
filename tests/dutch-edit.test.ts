@@ -20,6 +20,28 @@ describe('editDutchDraft', () => {
   });
 });
 
+describe('planDutchEdit and unit sizes', () => {
+  const sizes = { real: null, bonus: null, hypothetical: 100 };
+  it('the same money keeps each bet its own unit size (the patch leaves it out, so saving never clears it)', () => {
+    const b = dutchBets('d1', [
+      { odds: 2, stake: 50, money: 'hypothetical', unitSize: 10, legs: [leg({ selection: 'Home', game: 'A vs B', market: '1X2' })] },
+      { odds: 2, stake: 50, money: 'hypothetical', unitSize: 10, legs: [leg({ selection: 'Away', game: 'A vs B', market: '1X2' })] },
+    ]);
+    const v = planDutchEdit(editDutchDraft(b), b, '', 'd1', TODAY, sizes);
+    if (!v.ok) throw new Error(v.error);
+    for (const u of v.plan.updates) expect('unitSize' in u.patch).toBe(false);
+  });
+  it('a new money type takes the unit size of that type now', () => {
+    const b = dutchBets('d1', [
+      { odds: 2, stake: 50, legs: [leg({ selection: 'Home', game: 'A vs B', market: '1X2' })] },
+      { odds: 2, stake: 50, legs: [leg({ selection: 'Away', game: 'A vs B', market: '1X2' })] },
+    ]);
+    const v = planDutchEdit({ ...editDutchDraft(b), money: 'hypothetical' }, b, '', 'd1', TODAY, sizes);
+    if (!v.ok) throw new Error(v.error);
+    expect(v.plan.updates.map((u) => u.patch.unitSize)).toEqual([100, 100]);
+  });
+});
+
 describe('planDutchEdit', () => {
   const bets = () =>
     dutchBets('d1', [
