@@ -496,6 +496,10 @@ test('dutch of combinations: shared leg, estimated and typed total, logged as co
     ['won', 'won', 'won'],
   ]);
   await expect(item).toHaveCount(0);
+  // both splits won: the dutch is labelled "Double win"
+  await page.getByRole('tab', { name: 'All' }).click();
+  await expect(item.getByTestId('multi-win-chip')).toHaveText('Double win');
+  await page.getByRole('tab', { name: /To settle/ }).click();
   await page.keyboard.press('z');
   await expect.poll(state).toEqual([
     ['pending', 'pending', 'pending'],

@@ -21,7 +21,7 @@ import type { Field } from '@/lib/autocomplete';
 import { useApp } from './AppProvider';
 import { Autocomplete } from './Autocomplete';
 import { OddsInput } from './OddsInput';
-import { comboHits, dutchHits, missesTitle } from '@/lib/hits';
+import { comboHits, dutchHits, missesTitle, multiWinLabel } from '@/lib/hits';
 import { tidyText } from '@/lib/tidy';
 import { DutchSettleButtons } from './DutchSettle';
 import { GameTarget } from './GameEditor';
@@ -542,6 +542,8 @@ function DutchGroup({ bets, dutchId, open, toggle, selected, multi, desc, select
   const winners = settle.winners(dutchId);
   const book = shared(bets, (b) => b.book);
   const label = sharedLabel(bets);
+  // two or more splits hit: "Double win"
+  const multiWin = multiWinLabel(bets);
   // BT-44: the whole dutch is a no brainer
   const nb = isNoBrainer(bets);
   const toggleNB = useToggleNoBrainer();
@@ -556,6 +558,11 @@ function DutchGroup({ bets, dutchId, open, toggle, selected, multi, desc, select
         <td className={`${CELL} ${nb ? NB_TINT : ''}`} data-no-brainer={nb || undefined}>
           <div className={`${TEXT} flex items-center gap-1.5`} data-testid="bet-text" title={names}>
             <span data-testid="type">Dutch ×{bets.length}</span>
+            {multiWin && (
+              <span className="ml-1.5 inline-block whitespace-nowrap rounded bg-emerald-400/20 px-1 align-[1px] text-[10px] font-bold uppercase leading-4 tracking-wide text-emerald-200" title={`${dutchHits(bets).hits} splits of this dutch won`} data-testid="multi-win-chip">
+                {multiWin}
+              </span>
+            )}
             {nb && <NoBrainerChip />}
             {label && <LabelChip label={label} />}
             <DescriptionMark rowKey={key} bets={bets} control={desc} />

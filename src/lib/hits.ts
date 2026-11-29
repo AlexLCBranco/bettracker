@@ -131,3 +131,9 @@ export function comboHits(b: Bet): DutchHits | null {
   const tone: HitTone = pending ? 'pending' : splits === 0 ? 'void' : hits === splits ? 'all' : hits > 0 ? 'some' : 'none';
   return { hits, splits, pending, misses, tone };
 }
+
+/** A dutch with two or more splits hit (won or half won): "Double win", "Triple win", "4× win"; else null. */
+export function multiWinLabel(bets: Bet[]): string | null {
+  const n = dutchHits(bets).hits;
+  return n < 2 ? null : n === 2 ? 'Double win' : n === 3 ? 'Triple win' : `${n}× win`;
+}

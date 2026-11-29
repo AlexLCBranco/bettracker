@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-11-29
+- Dutches: a "Double win" label when two splits win (v0.97.0)
+  A dutch with two of its splits won (or half won) shows a green DOUBLE WIN chip next to "Dutch ×n"; three show TRIPLE WIN.
 - Dutches and units: one total stake box when logging, units like every other bet (v0.96.0)
   Log dutch takes a total stake too (money or units like 10u) and splits it by the odds; editing a dutch no longer wipes its unit size, so H$ dutches show units.
 - Edit dutch: set the total stake, the splits follow the odds (v0.95.0)
