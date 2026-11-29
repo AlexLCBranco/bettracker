@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { Field } from '@/lib/autocomplete';
 import { logDraft, planDutchEdit, resolvedBooks, resolvedPicks, type DraftLeg, type DutchDraft, type DutchDraftRow, type PickField, type ResolvedPick } from '@/lib/dutch';
-import { outcomeTable } from '@/lib/dutching';
+import { outcomeTable, splitTotal } from '@/lib/dutching';
 import { formatMoney, formatOdds, oddsFromText, parseNumber } from '@/lib/money';
 import { SITUATIONS, type Bet } from '@/lib/types';
 import { clashText, teamClashes } from '@/lib/clash';
@@ -29,6 +29,10 @@ function Body() {
   /** BT-12: editing a logged dutch: selections, odds and stakes become editable, splits can be added and removed. */
   const edit = dutchForm!.edit;
   const [d, setD] = useState<DutchDraft>(() => dutchForm!.draft);
+  /** Edit: the dutch's total stake is what you set; each split's stake follows from it and the odds. Until the total,
+   *  an odds or the splits change, the logged stakes stay as they are. */
+  const [editTotal, setEditTotal] = useState(() => Math.round(dutchForm!.draft.rows.reduce((s, r) => s + r.stake, 0) * 100) / 100);
+  const [resplit, setResplit] = useState(false);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const first = useRef<HTMLInputElement>(null);
@@ -47,15 +51,28 @@ function Body() {
 
   const books = resolvedBooks(d.rows, defaults.book);
   const picks = { game: resolvedPicks(d, 'game'), market: resolvedPicks(d, 'market') };
-  const setRow = (i: number, patch: Partial<DutchDraftRow>) => setD((x) => ({ ...x, rows: x.rows.map((r, j) => (j === i ? { ...r, ...patch } : r)) }));
-  const addRow = () => setD((x) => ({ ...x, rows: [...x.rows, { selection: '', legs: [{ selection: '', odds: null }], odds: NaN, stake: NaN, book: null }] }));
-  const removeRow = (i: number) => setD((x) => ({ ...x, rows: x.rows.filter((_, j) => j !== i) }));
-  const numbersOk = d.rows.every((r) => r.odds > 1 && r.stake > 0);
-  const total = numbersOk ? d.rows.reduce((s, r) => s + r.stake, 0) : NaN;
+  const setRow = (i: number, patch: Partial<DutchDraftRow>) => {
+    if ('odds' in patch) setResplit(true);
+    setD((x) => ({ ...x, rows: x.rows.map((r, j) => (j === i ? { ...r, ...patch } : r)) }));
+  };
+  const addRow = () => {
+    setResplit(true);
+    setD((x) => ({ ...x, rows: [...x.rows, { selection: '', legs: [{ selection: '', odds: null }], odds: NaN, stake: NaN, book: null }] }));
+  };
+  const removeRow = (i: number) => {
+    setResplit(true);
+    setD((x) => ({ ...x, rows: x.rows.filter((_, j) => j !== i) }));
+  };
+  // edit: the stakes the splits get from the total (NaN while it or an odds can't be used)
+  const split = edit && resplit ? splitTotal(editTotal, d.rows.map((r) => r.odds)) : null;
+  const stakes = edit && resplit ? d.rows.map((_, i) => split?.[i] ?? NaN) : d.rows.map((r) => r.stake);
+  const rowsNow = d.rows.map((r, i) => ({ ...r, stake: stakes[i]! }));
+  const numbersOk = rowsNow.every((r) => r.odds > 1 && r.stake > 0);
+  const total = numbersOk ? rowsNow.reduce((s, r) => s + r.stake, 0) : NaN;
   const combined = numbersOk ? 1 / d.rows.reduce((s, r) => s + 1 / r.odds, 0) : NaN;
   const outcomes = !numbersOk ? [] : outcomeTable(
     Math.round(total * 100) / 100,
-    d.rows.map((r) => r.stake),
+    stakes,
     d.rows.map((r) => r.odds),
     d.shared.length > 0,
   );
@@ -66,7 +83,7 @@ function Body() {
   const isCombo = (i: number) => d.rows[i]!.legs.length + d.shared.length >= 2;
 
   const saveEdit = async (e: NonNullable<typeof edit>) => {
-    const v = planDutchEdit(d, e.bets, defaults.book, e.dutchId);
+    const v = planDutchEdit({ ...d, rows: rowsNow }, e.bets, defaults.book, e.dutchId);
     if (!v.ok) {
       setError(v.error);
       return;
@@ -219,8 +236,8 @@ function Body() {
                         <td className="w-28 px-3 py-1.5">
                           <EditOdds value={r.odds} onValue={(n) => setRow(i, { odds: n ?? NaN })} label={`Selection ${i + 1} odds`} />
                         </td>
-                        <td className="w-28 px-3 py-1.5">
-                          <EditStake value={r.stake} onValue={(n) => setRow(i, { stake: n })} label={`Selection ${i + 1} stake`} />
+                        <td className="w-28 px-3 py-1.5 text-right tabular-nums text-zinc-300" data-testid="dutch-split-stake" title="Follows from the total stake and the odds">
+                          {Number.isFinite(stakes[i]) ? formatMoney(stakes[i]!, d.money) : '-'}
                         </td>
                       </>
                     ) : (
@@ -308,7 +325,7 @@ function Body() {
           <tfoot>
             <tr className="text-xs text-zinc-400">
               <td className="py-2 pr-3">
-                {d.rows.length} bets · combined odds
+                {d.rows.length} bets · combined odds{edit && ' · total stake'}
                 {edit && (
                   <button type="button" className="btn ml-3 py-0.5 text-xs" onClick={addRow}>
                     + Add split
@@ -318,15 +335,28 @@ function Body() {
               <td className="px-3 py-2 text-right tabular-nums" data-testid="dutch-form-odds">
                 {numbersOk ? formatOdds(combined, 2) : '-'}
               </td>
-              <td className="px-3 py-2 text-right tabular-nums" data-testid="dutch-form-total">
-                {numbersOk ? formatMoney(total, d.money) : '-'}
-              </td>
+              {edit ? (
+                <td className="w-28 px-3 py-2" title="The dutch's total stake: each split's stake follows from it and the odds">
+                  <EditStake
+                    value={editTotal}
+                    onValue={(n) => {
+                      setEditTotal(n);
+                      setResplit(true);
+                    }}
+                    label="Total stake"
+                  />
+                </td>
+              ) : (
+                <td className="px-3 py-2 text-right tabular-nums" data-testid="dutch-form-total">
+                  {numbersOk ? formatMoney(total, d.money) : '-'}
+                </td>
+              )}
               <td colSpan={edit ? 4 : 3} />
             </tr>
           </tfoot>
         </table>
         <p className="text-xs text-zinc-500">
-          {edit && 'Saving updates the bets in place: results already set stay. A removed split deletes its bet; an added split is a new pending bet. '}
+          {edit && 'Set the total stake: each split gets the share that makes every selection return the same. Saving updates the bets in place: results already set stay. A removed split deletes its bet; an added split is a new pending bet. '}
           Each selection is saved as its own pending bet (a selection with legs as a combination bet at its total odds), linked as one dutch. A book, game or market you pick is copied to the rows below
           it until you change those.
         </p>

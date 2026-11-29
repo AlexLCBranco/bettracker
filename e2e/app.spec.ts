@@ -914,18 +914,20 @@ test('BT-12: edit a logged dutch: change odds and stake, add a split, remove a s
   const dialog = page.getByRole('dialog', { name: 'Edit dutch' });
   await expect(dialog.getByLabel('Selection 1 name')).toHaveValue('Home');
   await expect(dialog.getByLabel('Selection 1 odds')).toHaveValue('2.00');
-  await expect(dialog.getByLabel('Selection 2 stake')).toHaveValue('25');
+  // the total is the box; the split stakes follow from it and the odds
+  await expect(dialog.getByLabel('Total stake')).toHaveValue('75');
+  await expect(dialog.getByTestId('dutch-split-stake')).toHaveText(['R$ 50,00', 'R$ 25,00']);
+  await expect(dialog.getByLabel('Selection 1 stake')).toHaveCount(0);
   await expect(dialog.getByLabel('Placed date')).toHaveValue('01/01/2000');
-  // split 1: odds "+150" (= 2.50) and stake 60
+  // split 1: odds "+150" (= 2.50)
   await dialog.getByLabel('Selection 1 odds').fill('+150');
-  await dialog.getByLabel('Selection 1 stake').fill('60');
-  // remove split 2 (Draw), add Away @3.5 for 20
+  // remove split 2 (Draw), add Away @3.5, total 80: 46.67 @2.5 and 33.33 @3.5 both return R$ 116,67
   await dialog.getByRole('button', { name: 'Remove selection 2' }).click();
   await dialog.getByRole('button', { name: '+ Add split' }).click();
   await dialog.getByLabel('Selection 2 name').fill('Away');
   await dialog.getByLabel('Selection 2 odds').fill('3.5');
-  await dialog.getByLabel('Selection 2 stake').fill('20');
-  await expect(dialog.getByTestId('dutch-form-total')).toHaveText('R$ 80,00');
+  await dialog.getByLabel('Total stake').fill('80');
+  await expect(dialog.getByTestId('dutch-split-stake')).toHaveText(['R$ 46,67', 'R$ 33,33']);
   await dialog.getByRole('button', { name: 'Save changes' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByRole('status')).toContainText('Dutch saved: 1 updated, 1 added, 1 removed');
@@ -939,8 +941,8 @@ test('BT-12: edit a logged dutch: change odds and stake, add a split, remove a s
         .sort();
     })
     .toEqual([
-      ['home', 'Home', 2.5, 60, 'won', `${tag} A vs B`],
-      ['new', 'Away', 3.5, 20, 'pending', `${tag} A vs B`],
+      ['home', 'Home', 2.5, 46.67, 'won', `${tag} A vs B`],
+      ['new', 'Away', 3.5, 33.33, 'pending', `${tag} A vs B`],
     ]);
   // History: still one dutch row, new total, Home still won
   await expect(row.getByTestId('dutch-stake')).toHaveText('R$ 80,00');

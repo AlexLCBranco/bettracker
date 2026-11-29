@@ -2,6 +2,10 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
+## 2026-11-29
+- Edit dutch: set the total stake, the splits follow the odds (v0.95.0)
+  The Edit dutch form has one Total stake box; each split's stake is worked out from it and the odds so every selection returns the same.
+
 ## 2026-11-28
 - Units: the H$ 1u box sits in the Bets page headline (v0.94.0)
   The Bankroll tile has a "1u = H$" box at its top right; changing it changes every H$ bet's money at once.

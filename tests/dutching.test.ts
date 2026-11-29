@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dutch, type DutchResult } from '@/lib/dutching';
+import { dutch, splitTotal, type DutchResult } from '@/lib/dutching';
 
 const ok = (r: ReturnType<typeof dutch>): DutchResult => {
   if ('error' in r) throw new Error(r.error);
@@ -53,5 +53,20 @@ describe('dutch', () => {
     expect(dutch(100, [2])).toEqual({ error: 'too-few' });
     expect(dutch(100, [2, 1])).toEqual({ error: 'odds' });
     expect(dutch(100, [2, NaN])).toEqual({ error: 'odds' });
+  });
+});
+
+describe('splitTotal (edit dutch: the total is what you set, splits follow the odds)', () => {
+  it('splits the total so each split returns the same', () => {
+    const s = splitTotal(100, [4.1, 3.25])!;
+    expect(s[0]! + s[1]!).toBeCloseTo(100, 10);
+    expect(s).toEqual([44.22, 55.78]);
+  });
+  it('one split takes the whole total', () => expect(splitTotal(80, [2.5])).toEqual([80]));
+  it('null while the total or an odds is unusable', () => {
+    expect(splitTotal(NaN, [2, 3])).toBeNull();
+    expect(splitTotal(0, [2, 3])).toBeNull();
+    expect(splitTotal(100, [2, NaN])).toBeNull();
+    expect(splitTotal(100, [])).toBeNull();
   });
 });

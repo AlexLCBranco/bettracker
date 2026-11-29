@@ -120,3 +120,12 @@ export function formatAmerican(decimal: number): string {
 
 /** The single odds a set of splits behaves like as an equal-return dutch: 1 / Σ(1/odds). */
 export const combinedOdds = (odds: number[]): number => 1 / odds.reduce((s, o) => s + 1 / o, 0);
+
+/** Edit dutch: the stake on each split from the dutch's total, as an equal-return dutch at R$ 0,01. One split takes
+ *  the whole total. null while the total or any odds can't be used. */
+export function splitTotal(total: number, odds: number[]): number[] | null {
+  if (!(total > 0) || !Number.isFinite(total) || !odds.length || odds.some((o) => !(o > 1) || !Number.isFinite(o))) return null;
+  if (odds.length === 1) return [Math.round(total * 100) / 100];
+  const r = dutch(total, odds);
+  return 'error' in r ? null : r.stakes;
+}
