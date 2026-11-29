@@ -13,7 +13,7 @@ import { todayISO } from '@/lib/dates';
 import { withTone, type LabelTone, type LabelTones } from '@/lib/labelTone';
 import { ticketMoney, type BatchInput, type PPBatch, type PPLeg } from '@/lib/pp';
 import { revertPatch, UndoHistory, type UndoStep } from '@/lib/undo';
-import { NO_UNITS, type UnitSettings } from '@/lib/units';
+import { atCurrentUnit, NO_UNITS, toStoredPatch, type UnitSettings } from '@/lib/units';
 import { addLink, type GameLink } from '@/lib/gameLinks';
 
 /** How a write goes into the undo history: false keeps it out (a step recorded elsewhere covers it). */
@@ -170,13 +170,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const labelTonesRef = useRef(labelTones);
   const [moneyForm, setMoneyForm] = useState<MoneyFormRequest | null>(null);
   const betsRef = useRef(bets);
+  // 2026-11-28: hypothetical bets show their money at today's 1u (display only; `bets` above stays as stored)
+  const hypoUnit = units.unitSizes.hypothetical;
+  const hypoUnitRef = useRef(hypoUnit);
+  const shown = useMemo(() => bets.map((b) => atCurrentUnit(b, hypoUnit)), [bets, hypoUnit]);
   const names = useMemo(() => betNames(bets), [bets]);
   const namesRef = useRef(names);
   const [updates] = useState(latestGate);
   useEffect(() => {
     betsRef.current = bets;
     namesRef.current = names;
-  }, [bets, names]);
+    hypoUnitRef.current = hypoUnit;
+  }, [bets, names, hypoUnit]);
   const formKey = useRef(0);
 
   // Every write goes through the gate, so a reload never puts back (or wipes out) what this page just changed.
@@ -350,8 +355,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const updateRef = useRef<AppCtx['update'] | null>(null);
   const update = useCallback(
     async (id: string, raw: Partial<BetInput>, undo: UndoAs = false) => {
-      const patch = tidyPatch(raw, namesRef.current);
+      // typed against the shown bet: amounts go back to the stored bet's scale (its units stay what was typed)
+      const shownPatch = tidyPatch(raw, namesRef.current);
       const before = betsRef.current.find((b) => b.id === id);
+      const patch = before ? toStoredPatch(shownPatch, before, hypoUnitRef.current) : shownPatch;
       // optimistic: show the change at once, put it back if the server refuses
       // (legs patched from the settle queue get the bet's existing leg ids until the server answers)
       // (updatedAt too: a bet cashed out today stays on the Pending / To settle tabs, view.ts)
@@ -360,7 +367,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       // the undo step is there at once (Z right after works); writes go in order, so its revert follows this edit
       let failed = false;
       if (undo && before) {
-        const back = revertPatch(before, patch);
+        const back = revertPatch(atCurrentUnit(before, hypoUnitRef.current), shownPatch);
         history.record({ label: undo.label ?? `Edited: ${describe(before)}`, key: undo.key ?? keyOf(before, betsRef.current), revert: () => (failed ? undefined : updateRef.current?.(id, back).catch(() => undefined)) });
       }
       try {
@@ -442,7 +449,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
   const today = todayISO();
   // BT-30: placed PP tickets are money too
-  const bankroll = useMemo(() => computeBankroll(entries, bets, today, ticketMoney(batches)), [entries, bets, today, batches]);
+  const bankroll = useMemo(() => computeBankroll(entries, shown, today, ticketMoney(batches)), [entries, shown, today, batches]);
 
   const batchesRef = useRef(batches);
   useEffect(() => {
@@ -514,8 +521,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const index = useMemo(() => buildIndex(bets), [bets]);
   const suggestFor = useCallback((field: Field, query: string, sport?: string) => suggest(index, field, query, { sport }), [index]);
-  const defaults = useMemo(() => lastUsed(bets), [bets]);
-  const presets = useMemo(() => stakePresets(bets), [bets]);
+  const defaults = useMemo(() => lastUsed(shown), [shown]);
+  const presets = useMemo(() => stakePresets(shown), [shown]);
 
   const saveUnits = useCallback(
     async (next: UnitSettings) => {
@@ -601,7 +608,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setLabelTone,
     applyUnits,
     restoreRescale,
-    bets,
+    bets: shown,
     loaded,
     saving,
     loadError,

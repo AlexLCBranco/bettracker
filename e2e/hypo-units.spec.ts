@@ -78,3 +78,20 @@ test('quick-add previews a money stake for H$ in units: "H$ 150,00 = 1,5u"', asy
   await expect(page.getByTestId('unit-preview')).toHaveText(/^H\$\s150,00 = 1,5u$/);
   await page.getByLabel('Quick add').fill('');
 });
+
+test('H$ money follows today\'s 1u: a bet placed at 1u = 1000 shows at 1u = 100; edits keep their units', async ({ page, request, tag }) => {
+  const h = await createBet(request, { stake: 100, odds: 2, money: 'hypothetical', unitSize: 1000, betText: `${tag} old unit` });
+  await openBets(page, tag, 'money');
+  const row = page.locator(`[data-bet-id="${h.id}"]`);
+  await expect(row.getByTestId('stake').getByTestId('units')).toHaveText('0,1u');
+  await expect(row.getByTestId('stake').getByTestId('money')).toHaveText(/^H\$\s10,00$/);
+  // the stored bet is untouched
+  expect((await betsTagged(request, tag))[0]).toMatchObject({ stake: 100, unitSize: 1000 });
+  // "2u" typed at today's 1u is stored at the bet's own unit size: still 2u
+  await row.getByRole('button', { name: 'Edit Stake' }).dblclick();
+  await row.getByRole('textbox').fill('2u');
+  await row.getByRole('textbox').press('Enter');
+  await expect.poll(async () => (await betsTagged(request, tag))[0]?.stake).toBe(2000);
+  await expect(row.getByTestId('stake').getByTestId('units')).toHaveText('2u');
+  await expect(row.getByTestId('stake').getByTestId('money')).toHaveText(/^H\$\s200,00$/);
+});

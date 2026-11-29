@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-11-28
+- Units: hypothetical money follows the current 1u (v0.93.0)
+  An H$ bet shows its units times today's 1u everywhere (a 0,1u bet reads H$ 10,00 at 1u = H$ 100); nothing stored changes.
 - Units: the NET tile and day totals show hypothetical units with the money beside them (v0.92.0)
   The Bets page NET figure, its Wagered line and each day total read in units for H$, with the money next to them.
 - Units: hypothetical bets show units with the money beside them (v0.91.0)

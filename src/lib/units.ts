@@ -99,3 +99,28 @@ export function readUnitSizes(raw: unknown): UnitSizes {
 
 /** 2026-11-28: the typing preview of a hypothetical stake typed as money: "H$ 150,00 = 1,5u". */
 export const moneyPreview = (amount: number, unitSize: number, money: Money, fmt: (n: number, m: Money) => string) => `${fmt(amount, money)} = ${formatUnits(amount / unitSize)}`;
+
+/**
+ * 2026-11-28: a hypothetical bet's money follows the current H$ unit size: its units (stake / the unit size it was
+ * placed with) times today's 1u. Display only: the stored stake and unit size never change. Other bets, H$ bets
+ * without a unit size, or no current H$ unit size: the bet as it is.
+ */
+export function atCurrentUnit<T extends Pick<Bet, 'money' | 'stake' | 'cashout' | 'unitSize'>>(b: T, current: number | null): T {
+  if (b.money !== 'hypothetical' || !b.unitSize || !current || b.unitSize === current) return b;
+  const k = current / b.unitSize;
+  return { ...b, stake: round2(b.stake * k), cashout: b.cashout == null ? null : round2(b.cashout * k), unitSize: current };
+}
+
+/**
+ * An edit typed against the shown bet (atCurrentUnit) turned back into the stored bet's scale, so a stake or cash-out
+ * typed at today's 1u keeps its units. A patch that sets the unit size or the money type itself is kept as it is.
+ */
+export function toStoredPatch<P extends { stake?: number; cashout?: number | null; unitSize?: number | null; money?: Money }>(patch: P, stored: Pick<Bet, 'money' | 'unitSize'>, current: number | null): P {
+  if (stored.money !== 'hypothetical' || !stored.unitSize || !current || stored.unitSize === current) return patch;
+  if (patch.unitSize !== undefined || (patch.money !== undefined && patch.money !== stored.money)) return patch;
+  const k = stored.unitSize / current;
+  const out = { ...patch };
+  if (out.stake !== undefined) out.stake = round2(out.stake * k);
+  if (out.cashout != null) out.cashout = round2(out.cashout * k);
+  return out;
+}
