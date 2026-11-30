@@ -85,7 +85,7 @@ describe('BT-54: a dutch as a rollover leg', () => {
     expect(item).toMatchObject({ rolloverId: 'ro-1', legs: 2, amount: s.banked });
   });
 
-  it('a dutch that returned less than its stake ends the shot (cannot be banked)', () => {
+  it('a dutch that returned less than its stake, the shot still up, can be banked (rolls what it returned on)', () => {
     const c = [
       bet({ id: 'F', rolloverId: 'ro-2', stake: 100, odds: 1.3, result: 'won', banked: true, createdAt: at(0) }),
       bet({ id: 'A', rolloverId: 'ro-2', dutchId: 'd2', stake: 100, odds: 1.2, result: 'won', createdAt: at(1) }),
@@ -94,8 +94,10 @@ describe('BT-54: a dutch as a rollover leg', () => {
     const s = chainSummary(c);
     expect(s.outcome).toBe('won');
     expect(s.profit).toBe(20);
-    expect(canBank(c[1]!, c)).toBe(false);
+    expect(canBank(c[1]!, c)).toBe(true);
     expect(collapseRollovers(c)[0]).toMatchObject({ result: 'won' });
+    const banked = c.map((b) => (b.dutchId ? { ...b, banked: true } : b));
+    expect(chainSummary(banked)).toMatchObject({ outcome: 'open', banked: 120 });
   });
 
   it('BT-39 still holds: a shot banked from one split of an outside dutch keeps its dutch row', () => {

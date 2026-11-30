@@ -137,6 +137,14 @@ const legLost = (leg: Bet[]) => (leg.length === 1 ? leg[0]!.result === 'lost' : 
 /** A leg whose payout can roll on: a bankable bet, or a settled dutch that returned more than its stake. */
 const legBankable = (leg: Bet[]) => (leg.length === 1 ? bankableResult(leg[0]!) : !legPending(leg) && Math.round((legReturned(leg) - legStake(leg)) * 100) > 0);
 
+/**
+ * A chain's last leg whose payout can roll on. Alone (a shot's first leg) it must be bankable on its own; after other
+ * legs it only has to return something (a cash-out below its own stake too): whether the shot as a whole is up is
+ * checked on the chain (canBank needs it won).
+ */
+const lastLegRollable = (leg: Bet[], legs: number) =>
+  legs === 1 ? legBankable(leg) : !legPending(leg) && !legLost(leg) && Math.round(legReturned(leg) * 100) > 0;
+
 const legBanked = (leg: Bet[]) => leg.some((b) => b.banked);
 
 export type ChainOutcome = 'pending' | 'open' | 'won' | 'lost' | 'even';
@@ -194,7 +202,7 @@ export function chainSummary(raw: Bet[], all: Bet[] = raw): ChainSummary {
   if (bets.some((b) => b.result === 'pending')) return { ...base, outcome: 'pending' };
   const end = counted.at(-1)!;
   const lastLeg = legs.at(-1)!;
-  if (legBanked(lastLeg) && legBankable(lastLeg) && upto < 0) {
+  if (legBanked(lastLeg) && lastLegRollable(lastLeg, legs.length) && upto < 0) {
     return { ...base, outcome: 'open', banked: round2(legReturned(lastLeg)), needs: neededOdds(odds) };
   }
   const net = round2(legReturned(end) - stake);
@@ -264,7 +272,10 @@ export const bankableResult = (b: Pick<Bet, 'result' | 'stake' | 'cashout'>) =>
 /** What a bet pays back in total (stake + profit). */
 export const payoutOf = (b: Bet) => round2(returned(b));
 
-/** Can this bet be banked: a won or positive cash-out bet (a dutch split too), or such a last bet of a closed chain. */
+/**
+ * Can this bet be banked: a won or positive cash-out bet (a dutch split too), or the last bet of a closed chain that is up
+ * overall and whose last leg returned something (a cash-out below that bet's own stake still rolls on).
+ */
 export function canBank(b: Bet, chain: Bet[] = []): boolean {
   // BT-33: a bonus bet's payout is its winnings only, in real money: it cannot roll on as the same money
   // BT-35: a ladder's rungs are never banked (a won rung rides on by itself)
@@ -272,8 +283,9 @@ export function canBank(b: Bet, chain: Bet[] = []): boolean {
   // BT-54: a split of a dutch leg banks the whole dutch: what it returned rolls on, whichever split won
   if (b.banked || b.money === 'bonus' || b.ladder) return false;
   if (!b.rolloverId) return bankableResult(b);
-  const lastLeg = chainLegs(chain).at(-1);
-  if (!lastLeg?.some((x) => x.id === b.id) || legBanked(lastLeg) || !legBankable(lastLeg)) return false;
+  const legs = chainLegs(chain);
+  const lastLeg = legs.at(-1);
+  if (!lastLeg?.some((x) => x.id === b.id) || legBanked(lastLeg) || !lastLegRollable(lastLeg, legs.length)) return false;
   return chainSummary(chain).outcome === 'won';
 }
 

@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-11-29
+- Rollovers: bank a shot that is up even when its last cash-out lost (v0.97.1)
+  A shot whose last bet cashed out below its own stake, but above the first stake, now shows Bank and rolls the cash-out on.
 - Dutches: a "Double win" label when two splits win (v0.97.0)
   A dutch with two of its splits won (or half won) shows a green DOUBLE WIN chip next to "Dutch ×n"; three show TRIPLE WIN.
 - Dutches and units: one total stake box when logging, units like every other bet (v0.96.0)

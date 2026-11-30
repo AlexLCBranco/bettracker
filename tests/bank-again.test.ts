@@ -61,3 +61,30 @@ describe('bank again', () => {
     expect(bankAgainNeeds([bet({ rolloverId: 'r', odds: 1.2, result: 'won', ladder, createdAt: at(0) })])).toBeNull();
   });
 });
+
+describe('a shot whose last cash-out lost on its own stake but is up overall', () => {
+  /** The owner's screenshot: Bet 1 won @ 1.63 on 1000 (banked), Bet 2 cashed out 1250 on 1630: the shot is up 250. */
+  const shot = () => [
+    bet({ rolloverId: 'c', stake: 1000, odds: 1.63, result: 'won', banked: true, createdAt: at(0) }),
+    bet({ rolloverId: 'c', stake: 1630, odds: 1.25, result: 'cash-out', cashout: 1250, createdAt: at(1) }),
+  ];
+  it('can be banked, and then rolls the 1250 on', () => {
+    const c = shot();
+    expect(chainSummary(c).outcome).toBe('won');
+    expect(canBank(c[1]!, c)).toBe(true);
+    c[1] = { ...c[1]!, banked: true };
+    const s = chainSummary(c);
+    expect(s.outcome).toBe('open');
+    expect(s.banked).toBe(1250);
+    expect(s.odds).toBeCloseTo(1.25, 10);
+  });
+  it('not when the shot is down overall', () => {
+    const c = shot();
+    c[1] = { ...c[1]!, cashout: 900 };
+    expect(canBank(c[1]!, c)).toBe(false);
+  });
+  it('a lone losing cash-out still cannot be banked', () => {
+    const b = bet({ stake: 100, odds: 2, result: 'cash-out', cashout: 80 });
+    expect(canBank(b)).toBe(false);
+  });
+});
