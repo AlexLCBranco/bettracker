@@ -39,3 +39,21 @@ body {
     @apply rounded border border-zinc-700 bg-zinc-900 px-1.5 py-0.5 font-mono text-xs text-zinc-300;
   }
 }
+
+/* The injury chip: its bandage wobbles on hover, and the chip winces when clicked. */
+@keyframes injury-wince {
+  0%, 100% { transform: translateX(0) rotate(0); }
+  20% { transform: translateX(-2px) rotate(-4deg); }
+  40% { transform: translateX(2px) rotate(3deg); }
+  60% { transform: translateX(-1px) rotate(-2deg); }
+  80% { transform: translateX(1px) rotate(1deg); }
+}
+@keyframes injury-throb {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.25) rotate(-12deg); }
+}
+.injury-wince { animation: injury-wince 0.45s ease-in-out; }
+.injury-chip:hover .injury-bandage { animation: injury-throb 0.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .injury-wince, .injury-chip:hover .injury-bandage { animation: none; }
+}

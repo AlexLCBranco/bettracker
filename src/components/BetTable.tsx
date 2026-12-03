@@ -564,7 +564,7 @@ function DutchGroup({ bets, dutchId, open, toggle, selected, multi, desc, select
               </span>
             )}
             {nb && <NoBrainerChip />}
-            {label && <LabelChip label={label} />}
+            {label && <LabelChip label={label} bets={bets} />}
             <DescriptionMark rowKey={key} bets={bets} control={desc} />
             {live && <LiveTag bets={bets} />}
           </div>
@@ -1121,7 +1121,7 @@ function BetRow({ b, open, toggle, selected, multi, desc, select, settle, split,
                 </span>
               )}
               {b.noBrainer && !nested && <NoBrainerChip />}
-              {chip && <LabelChip label={chip} />}
+              {chip && <LabelChip label={chip} bets={[b]} />}
               {/* BT-52: a dutch split or a chain's bet has its own notes, opened by hand (the switch opens its row's) */}
               <DescriptionMark rowKey={key} bets={[b]} control={desc} byHand={nested || !!link} />
               <WouldaChip bet={b} fmt={inUnits} />

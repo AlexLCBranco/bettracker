@@ -3,18 +3,52 @@
 // BT-27: the label chip, the line of losing legs, and the small inline editor (T, or "+ label / result") that sets a
 // bet's label and what actually happened on each leg. Enter saves, Esc closes without saving.
 
-import { useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useMemo, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { distinctLegs, knownLegResults, parseSoloLine, planActuals, sharedLabel, soloLine, type LegEdit, type LossEntry } from '@/lib/actuals';
 import { normalize } from '@/lib/autocomplete';
 import type { Bet, Result } from '@/lib/types';
+import { INJURY_LABEL, injuryTally, injuryTitle, isInjuryLabel } from '@/lib/injury';
+import { formatMoney } from '@/lib/money';
 import { nextTone, TONE_CHIP, TONE_COLOUR, toneOf, type LabelTone } from '@/lib/labelTone';
 import { useApp } from './AppProvider';
 import { Autocomplete } from './Autocomplete';
 
 /** Small uppercase chip on the bet text's line; inline-block, so it wraps whole and never adds height to the line.
  *  Red for a negative label, green for a positive one, grey for a neutral one; clicking it moves the label (every bet
- *  with it) to the next tone. */
-export function LabelChip({ label }: { label: string }) {
+ *  with it) to the next tone. The injury label ("injury", "injured", "lesão"...) gets its own chip instead. */
+export function LabelChip({ label, bets }: { label: string; bets?: Bet[] }) {
+  if (bets?.length && isInjuryLabel(label)) return <InjuryChip bets={bets} />;
+  return <ToneChip label={label} />;
+}
+
+/** The injury label's own chip: a bandage, a word of comfort and the injury tally on hover, a wince on click. */
+export function InjuryChip({ bets }: { bets: Bet[] }) {
+  const { bets: all } = useApp();
+  const tally = useMemo(() => injuryTally(all), [all]);
+  const [wince, setWince] = useState(0);
+  const title = injuryTitle(bets, tally, (n) => formatMoney(n));
+  return (
+    <button
+      type="button"
+      key={wince}
+      className={`injury-chip ml-1.5 inline-flex items-center gap-0.5 whitespace-nowrap rounded-full bg-gradient-to-r from-rose-500/25 via-orange-300/20 to-rose-500/25 pl-0.5 pr-1.5 align-[1px] text-[10px] font-bold uppercase leading-4 tracking-wide text-rose-100 ring-1 ring-rose-400/40 hover:brightness-125 ${wince ? 'injury-wince' : ''}`}
+      title={title}
+      aria-label={`Injury. ${title}`}
+      data-testid="injury-chip"
+      onClick={(e) => {
+        e.stopPropagation();
+        setWince((w) => w + 1);
+      }}
+    >
+      <span className="injury-bandage inline-block" aria-hidden>
+        🩹
+      </span>
+      Injury
+    </button>
+  );
+}
+
+function ToneChip({ label }: { label: string }) {
   const { labelTones, setLabelTone } = useApp();
   const tone = toneOf(labelTones, label);
   const other = nextTone(tone);
@@ -186,7 +220,17 @@ export function Annotator(props: Props) {
           </label>
         </>
       )}
-      {currentLabel.trim() && <ToneToggle tone={tone} onChange={setPick} />}
+      <InjuryButton
+        on={isInjuryLabel(currentLabel)}
+        onClick={() => {
+          const next = isInjuryLabel(currentLabel) ? '' : INJURY_LABEL;
+          if (soloBet) {
+            const { actual } = parseSoloLine(line);
+            setLine([actual, next ? `#${next}` : ''].filter(Boolean).join(' '));
+          } else setLabel(next);
+        }}
+      />
+      {currentLabel.trim() && !isInjuryLabel(currentLabel) && <ToneToggle tone={tone} onChange={setPick} />}
       <span className="flex items-center gap-1">
         <button type="submit" className="btn btn-primary py-0.5 text-xs">
           Save
@@ -196,6 +240,25 @@ export function Annotator(props: Props) {
         </button>
       </span>
     </form>
+  );
+}
+
+/** One click sets (or clears) the injury label. */
+function InjuryButton({ on, onClick }: { on: boolean; onClick(): void }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      className={`rounded border px-1.5 py-0.5 text-xs ${on ? 'border-rose-400/50 bg-rose-500/20 text-rose-100' : 'border-zinc-700 text-zinc-400 hover:text-white'}`}
+      title={on ? 'Clear the injury label' : 'Label it an injury: someone got hurt and took the bet with them'}
+      data-testid="injury-button"
+      onClick={(e) => {
+        e.preventDefault();
+        onClick();
+      }}
+    >
+      🩹 Injury
+    </button>
   );
 }
 

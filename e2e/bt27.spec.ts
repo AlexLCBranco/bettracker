@@ -54,6 +54,28 @@ test('BT-27: T on a solo row: "24 pts #label" saves the actual and the label; Es
   await box.press('Enter');
   await expect(otherRow.getByTestId('label-chip')).toHaveText(label);
 
+  // the injury button swaps the label for the injury chip, keeping what happened; again clears it
+  await otherRow.hover();
+  await otherRow.getByRole('button', { name: 'Label and actual result' }).click();
+  await box.fill('hurt in the 2nd');
+  await page.getByTestId('injury-button').click();
+  await expect(box).toHaveValue('hurt in the 2nd #injury');
+  await expect(page.getByTestId('injury-button')).toHaveAttribute('aria-pressed', 'true');
+  await box.press('Enter');
+  await expect.poll(async () => (await betsTagged(request, tag)).find((b) => b.id === other.id)!.label).toBe('injury');
+  const injury = otherRow.getByTestId('injury-chip');
+  await expect(injury).toHaveText('🩹Injury');
+  await expect(injury).toHaveAttribute('title', /bet an injury has taken out/);
+  await expect(otherRow.getByTestId('label-chip')).toHaveCount(0);
+  await injury.click();
+  await expect(otherRow.getByTestId('injury-chip')).toHaveClass(/injury-wince/);
+  expect((await betsTagged(request, tag)).find((b) => b.id === other.id)!.label).toBe('injury'); // the click changes nothing
+  await otherRow.hover();
+  await otherRow.getByRole('button', { name: 'Label and actual result' }).click();
+  await page.getByTestId('injury-button').click();
+  await expect(box).toHaveValue('hurt in the 2nd');
+  await box.press('Escape');
+
   // settling never opens the editor
   await otherRow.getByTestId('bet-sub').click();
   await page.keyboard.press('w');

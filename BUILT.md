@@ -2,6 +2,10 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
+## 2026-12-03
+- Labels: an injury label (v0.98.0)
+  The 🩹 Injury button in the label editor (or #injury) gives a bet its own bandage chip, with a word of comfort and what injuries have cost you on hover.
+
 ## 2026-11-29
 - Rollovers: bank a shot that is up even when its last cash-out lost (v0.97.1)
   A shot whose last bet cashed out below its own stake, but above the first stake, now shows Bank and rolls the cash-out on.
