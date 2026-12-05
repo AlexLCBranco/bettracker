@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-05
+- Filters: From / To go by game date (v0.99.1)
+  The date range on the Bets page and the Analytics period now pick bets by the day their game is played, matching the log.
 - Bets: the log is grouped by game date (v0.99.0)
   On the All and Banked tabs a bet sits under the day its game is played, latest game first, and a row only shows "game …" when its game is on another day than its header.
 

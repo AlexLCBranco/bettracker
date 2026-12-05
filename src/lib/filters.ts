@@ -24,6 +24,9 @@ export const NO_FILTERS: Filters = { from: '', to: '', book: '', sport: '', type
 
 const typeOf = (b: Bet): TypeFilter => (b.dutchId ? 'dutch' : b.type);
 
+/** From / To go by the game date (the bet date when it has none), like the Bets log. */
+const gameDay = (b: Bet) => b.gameDate || b.placedDate;
+
 /** The bets matching every filter. A dutch matches as a whole when any of its bets matches. */
 export function filterBets(bets: Bet[], f: Filters): Bet[] {
   const book = normalize(f.book);
@@ -31,8 +34,8 @@ export function filterBets(bets: Bet[], f: Filters): Bet[] {
   const text = normalize(f.text);
   const matched = bets.filter(
     (b) =>
-      (!f.from || b.placedDate >= f.from) &&
-      (!f.to || b.placedDate <= f.to) &&
+      (!f.from || gameDay(b) >= f.from) &&
+      (!f.to || gameDay(b) <= f.to) &&
       (!book || normalize(b.book) === book) &&
       (!sport || b.legs.some((l) => normalize(l.sport) === sport)) &&
       (!f.type || typeOf(b) === f.type) &&

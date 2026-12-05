@@ -86,10 +86,15 @@ describe('validateBet (server side)', () => {
 
 describe('history filters', () => {
   const bets = [
-    bet({ book: 'Betano', placedDate: '2026-11-01', result: 'won', legs: [leg({ sport: 'Football' })] }),
-    bet({ book: 'Bet365', placedDate: '2026-11-10', situation: 'live', legs: [leg({ sport: 'Basketball', selection: 'Lakers' })] }),
-    bet({ book: 'Bet365', placedDate: '2026-11-20', type: 'combination', legs: [] }),
+    bet({ book: 'Betano', placedDate: '2026-11-01', gameDate: '2026-11-01', result: 'won', legs: [leg({ sport: 'Football' })] }),
+    bet({ book: 'Bet365', placedDate: '2026-11-10', gameDate: '2026-11-10', situation: 'live', legs: [leg({ sport: 'Basketball', selection: 'Lakers' })] }),
+    bet({ book: 'Bet365', placedDate: '2026-11-20', gameDate: '2026-11-20', type: 'combination', legs: [] }),
   ];
+  it('From / To go by the game date, not the day the bet was placed', () => {
+    const early = bet({ placedDate: '2026-11-01', gameDate: '2026-11-12' });
+    const late = bet({ placedDate: '2026-11-12', gameDate: '2026-11-20' });
+    expect(filterBets([early, late], { ...NO_FILTERS, from: '2026-11-10', to: '2026-11-15' })).toEqual([early]);
+  });
   it('filters by each field', () => {
     expect(filterBets(bets, { ...NO_FILTERS, from: '2026-11-05', to: '2026-11-15' })).toEqual([bets[1]]);
     expect(filterBets(bets, { ...NO_FILTERS, book: 'bet365' })).toHaveLength(2);
