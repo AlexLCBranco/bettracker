@@ -4,7 +4,7 @@ import { todayISO } from './dates';
 import { groupRows, rowBets, rowKey, type BetRow } from './dutch';
 import { chainSummary } from './rollover';
 import { settleQueue } from './settle';
-import { dayGroups, type DayGroup } from './table';
+import { dayGroups, rowDate, type DayGroup } from './table';
 import type { Bet } from './types';
 
 export const TABS = ['all', 'settle', 'upcoming', 'banked'] as const;
@@ -46,14 +46,16 @@ const keptRow = (r: BetRow, today: string) => rowBets(r).some((b) => cashedOutTo
 const dateOf = (r: BetRow) => (r.kind === 'bet' ? due(r.bet) : (r.bets.filter((b) => b.result === 'pending').map(due).sort()[0] ?? r.bets.map(due).sort().at(-1)!));
 
 /**
- * The table's days for a tab. All: every bet, newest first, under its bet date. To settle: the Settle queue (pending,
+ * The table's days for a tab. All: every bet, latest game first, under its game date. To settle: the Settle queue (pending,
  * game date today or earlier), oldest first, under its game date. Upcoming: every other pending row (no bet due yet),
- * soonest game first, under its game date. Banked: the open shots. A row is in one of To settle / Upcoming / Banked at
+ * soonest game first, under its game date. Banked: the open shots, by game date like All. A row is in one of To settle / Upcoming / Banked at
  * most. `keep`: To settle and Upcoming also keep the rows cashed out today, by their game date (off for the counts).
  */
 export function tabDays(bets: Bet[], tab: Tab, today: string, keep = true): DayGroup[] {
-  if (tab === 'all') return dayGroups(groupRows(bets));
-  if (tab === 'banked') return dayGroups(groupRows(bets).filter(isBankedRow));
+  // latest game first; the sort is stable, so a day keeps the newest-added bet on top
+  const latest = (rows: BetRow[]) => dayGroups([...rows].sort((a, b) => rowDate(b).localeCompare(rowDate(a))));
+  if (tab === 'all') return latest(groupRows(bets));
+  if (tab === 'banked') return latest(groupRows(bets).filter(isBankedRow));
   // a rollover's pending bet is queued on its own; the tab shows its whole shot
   const chain = (id: string) => bets.filter((b) => b.rolloverId === id);
   const queue: BetRow[] = settleQueue(bets, today).map((it) =>

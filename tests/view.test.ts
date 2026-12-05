@@ -44,10 +44,18 @@ describe('tabs', () => {
   const old = bet({ placedDate: '2026-11-19', gameDate: '2026-11-19' });
   const bets = [future, d1, d2, won, old];
 
-  it('All: every row under its bet date, newest first', () => {
+  it('All: every row under its game date, latest game first', () => {
     const days = tabDays(bets, 'all', TODAY);
-    expect(days.map((d) => d.date)).toEqual(['2026-11-22', '2026-11-21', '2026-11-20', '2026-11-19']);
+    expect(days.map((d) => d.date)).toEqual(['2026-11-25', '2026-11-21', '2026-11-20', '2026-11-19']);
     expect(rowKeys(days)).toEqual([`bet:${future.id}`, 'dutch:d', `bet:${won.id}`, `bet:${old.id}`]);
+  });
+
+  it('All: a bet added last for an earlier game goes under that game day, not on top', () => {
+    const late = bet({ placedDate: '2026-11-23', gameDate: '2026-11-19' });
+    const days = tabDays([late, ...bets], 'all', TODAY);
+    expect(days.map((d) => d.date)).toEqual(['2026-11-25', '2026-11-21', '2026-11-20', '2026-11-19']);
+    // the newest-added stays first within its day
+    expect(days.at(-1)!.rows.map((r) => (r.kind === 'bet' ? r.bet.id : ''))).toEqual([late.id, old.id]);
   });
 
   it('Upcoming: pending rows with no bet due yet, soonest game first, under the game date', () => {

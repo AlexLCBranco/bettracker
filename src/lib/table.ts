@@ -11,7 +11,9 @@ import { asUnitBets } from './units';
 
 /** The day a table row sits under: a bet's date, a dutch's earliest, a rollover's latest (it sits where its newest bet is). */
 export const rowDate = (r: BetRow): string =>
-  r.kind === 'bet' ? r.bet.placedDate : r.kind === 'dutch' ? r.bets.map((b) => b.placedDate).sort()[0]! : r.bets.map((b) => b.placedDate).sort().at(-1)!;
+  r.kind === 'bet' ? gameDay(r.bet) : r.kind === 'dutch' ? r.bets.map(gameDay).sort()[0]! : r.bets.map(gameDay).sort().at(-1)!;
+/** A bet's game date (its bet date when it has none). */
+const gameDay = (b: Bet) => b.gameDate || b.placedDate;
 
 export interface DayNet {
   money: Money;

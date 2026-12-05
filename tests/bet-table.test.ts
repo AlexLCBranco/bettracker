@@ -7,14 +7,14 @@ import { bet, dutchBets, leg } from './helpers';
 describe('day groups', () => {
   it('a header per day, a dutch counted once, net per money scope (pending left out)', () => {
     const bets = [
-      bet({ placedDate: '2026-11-22', result: 'won', stake: 100, odds: 2 }),
-      bet({ placedDate: '2026-11-22', result: 'lost', stake: 30, money: 'hypothetical' }),
-      bet({ placedDate: '2026-11-22', result: 'pending', stake: 500 }),
+      bet({ gameDate: '2026-11-22', result: 'won', stake: 100, odds: 2 }),
+      bet({ gameDate: '2026-11-22', result: 'lost', stake: 30, money: 'hypothetical' }),
+      bet({ gameDate: '2026-11-22', result: 'pending', stake: 500 }),
       ...dutchBets('d1', [
-        { placedDate: '2026-11-22', result: 'won', stake: 50, odds: 3 },
-        { placedDate: '2026-11-22', result: 'lost', stake: 50, odds: 3 },
+        { gameDate: '2026-11-22', result: 'won', stake: 50, odds: 3 },
+        { gameDate: '2026-11-22', result: 'lost', stake: 50, odds: 3 },
       ]),
-      bet({ placedDate: '2026-11-21', result: 'pending' }),
+      bet({ gameDate: '2026-11-21', result: 'pending' }),
     ];
     const days = dayGroups(groupRows(bets));
     expect(days.map((d) => [d.date, d.count])).toEqual([

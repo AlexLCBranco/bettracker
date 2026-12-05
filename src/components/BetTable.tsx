@@ -358,11 +358,11 @@ export function BetTable({ days, selected, select, settle, annotating, annotate,
                     </tr>
                   )}
                   {r.kind === 'bet' ? (
-                    <BetRow b={r.bet} {...row} />
+                    <BetRow b={r.bet} day={d.date} {...row} />
                   ) : r.kind === 'dutch' ? (
-                    <DutchGroup dutchId={r.dutchId} bets={r.bets} {...row} />
+                    <DutchGroup dutchId={r.dutchId} bets={r.bets} day={d.date} {...row} />
                   ) : (
-                    <RolloverGroup rolloverId={r.rolloverId} bets={r.bets} {...row} />
+                    <RolloverGroup rolloverId={r.rolloverId} bets={r.bets} day={d.date} {...row} />
                   )}
                   {/* BT-47: the description, opened under its row (under a dutch's or chain's last line) */}
                   {desc.isOpen(rowKey(r), rowBets(r)) && <DescriptionRow rowKey={rowKey(r)} bets={rowBets(r)} cols={COLS} control={desc} />}
@@ -500,7 +500,8 @@ function shared(bets: Bet[], pick: (b: Bet) => string) {
   return vals.length === 1 ? vals[0]! : vals.length > 1 ? 'Mixed' : '';
 }
 
-type RowProps = { open: Set<string>; toggle(id: string): void; selected: string | null; multi: ReadonlySet<string>; desc: DescriptionControl; whatIf?: WhatIfControl; select(key: string): void; settle: Settler; annotating: string | null; annotate(key: string | null): void; rollover: Rollover };
+/** `day`: the date of the day header the row is under (a game date): a bet shows its game date only when it is another day. */
+type RowProps = { day?: string; open: Set<string>; toggle(id: string): void; selected: string | null; multi: ReadonlySet<string>; desc: DescriptionControl; whatIf?: WhatIfControl; select(key: string): void; settle: Settler; annotating: string | null; annotate(key: string | null): void; rollover: Rollover };
 
 /** BT-27: "+ label / result", faint, on row hover (T on the selected row does the same). */
 function AnnotateButton({ onClick }: { onClick(): void }) {
@@ -520,7 +521,7 @@ function AnnotateButton({ onClick }: { onClick(): void }) {
   );
 }
 
-function DutchGroup({ bets, dutchId, open, toggle, selected, multi, desc, select, settle, annotating, annotate, rollover }: { bets: Bet[]; dutchId: string } & RowProps) {
+function DutchGroup({ bets, dutchId, day, open, toggle, selected, multi, desc, select, settle, annotating, annotate, rollover }: { bets: Bet[]; dutchId: string } & RowProps) {
   const { removeDutch, openDutch, names: nameCasing, gameLinks } = useApp();
   const s = dutchSummary(bets);
   // BT-38: the units view, when every split has a unit size
@@ -574,7 +575,7 @@ function DutchGroup({ bets, dutchId, open, toggle, selected, multi, desc, select
               sport && { text: sport, node: sport },
               marketsPart(legMarkets(legs)),
               books.length > 0 && { text: books.join(', '), node: books.join(', ') },
-              placed !== game && { text: `game ${formatDayMonth(game)}`, node: <span data-testid="game-date">game {formatDayMonth(game)}</span> },
+              game !== (day ?? placed) && { text: `game ${formatDayMonth(game)}`, node: <span data-testid="game-date">game {formatDayMonth(game)}</span> },
               resultLinePart(dutchResultLine(bets)),
             ]}
           />
@@ -634,6 +635,7 @@ function DutchGroup({ bets, dutchId, open, toggle, selected, multi, desc, select
         <BetRow
           key={b.id}
           b={b}
+          day={day}
           open={open}
           toggle={toggle}
           selected={selected}
@@ -668,7 +670,7 @@ const CHAIN_LABEL: Record<ChainOutcome, string> = { pending: 'Pending', open: 'O
  * first stake) with its bets under it, like a dutch's splits. An open shot shows what is banked and the odds the next
  * bet needs, with Add leg and Close.
  */
-function RolloverGroup({ bets: raw, rolloverId, open, toggle, selected, multi, desc, whatIf = NO_WHATIF, select, settle, annotating, annotate, rollover }: { bets: Bet[]; rolloverId: string } & RowProps) {
+function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, multi, desc, whatIf = NO_WHATIF, select, settle, annotating, annotate, rollover }: { bets: Bet[]; rolloverId: string } & RowProps) {
   const { names: nameCasing, remove, undoGroup, bets: allBets, units } = useApp();
   // BT-39: a shot banked from a dutch split counts the whole dutch's stake in its odds
   const s = chainSummary(raw, allBets);
@@ -923,6 +925,7 @@ function RolloverGroup({ bets: raw, rolloverId, open, toggle, selected, multi, d
         <BetRow
           key={b.id}
           b={b}
+          day={day}
           open={open}
           toggle={toggle}
           selected={selected}
@@ -991,7 +994,7 @@ interface Split {
   pick: { n: number; on: boolean; toggle(): void } | null;
 }
 
-function BetRow({ b, open, toggle, selected, multi, desc, select, settle, split, link, annotating, annotate, rollover }: { b: Bet; split?: Split; link?: ChainLink } & RowProps) {
+function BetRow({ b, day, open, toggle, selected, multi, desc, select, settle, split, link, annotating, annotate, rollover }: { b: Bet; split?: Split; link?: ChainLink } & RowProps) {
   const { update, remove, openEdit, openNew, names, bets: allBets, gameLinks, units } = useApp();
   // BT-38: amounts in units when the view is on and the bet has a unit size
   const [unitsView] = useUnitsView();
@@ -1140,7 +1143,7 @@ function BetRow({ b, open, toggle, selected, multi, desc, select, settle, split,
                   })(),
               solo ? leg0?.market && !nested && { text: leg0.market, node: <Cell bare inline kind="text" field="market" sport={leg0.sport} value={leg0.market} label="Market" onEdit={onEdit} onSave={(v) => saveLeg(0, { market: v })} /> } : marketsPart(legMarkets(b.legs)),
               (!nested || b.book !== split.book) && { text: b.book, node: <span data-testid="book"><Cell bare inline kind="text" field="book" value={b.book} label="Book" empty="no book" onEdit={onEdit} onSave={(v) => save({ book: v })} /></span> },
-              b.placedDate !== b.gameDate && {
+              b.gameDate !== (day ?? b.placedDate) && {
                 text: `game ${formatDayMonth(b.gameDate)}`,
                 node: (
                   <span data-testid="game-date">

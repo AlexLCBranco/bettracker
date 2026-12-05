@@ -27,11 +27,11 @@ describe('BT-58 weeks (Monday to Sunday)', () => {
 
   it('one subtotal after the last day of each week shown, newest first', () => {
     const bets = [
-      bet({ placedDate: '2026-11-25', result: 'won', stake: 100, odds: 2 }),
-      bet({ placedDate: '2026-11-23', result: 'lost', stake: 30 }),
-      bet({ placedDate: '2026-11-22', result: 'won', stake: 10, odds: 3, money: 'hypothetical' }),
-      bet({ placedDate: '2026-11-22' }),
-    ].sort((a, b) => b.placedDate.localeCompare(a.placedDate));
+      bet({ gameDate: '2026-11-25', result: 'won', stake: 100, odds: 2 }),
+      bet({ gameDate: '2026-11-23', result: 'lost', stake: 30 }),
+      bet({ gameDate: '2026-11-22', result: 'won', stake: 10, odds: 3, money: 'hypothetical' }),
+      bet({ gameDate: '2026-11-22' }),
+    ].sort((a, b) => b.gameDate.localeCompare(a.gameDate));
     const days = dayGroups(groupRows(bets));
     expect(days.map((d) => d.date)).toEqual(['2026-11-25', '2026-11-23', '2026-11-22']);
     const w = weekTotals(days);

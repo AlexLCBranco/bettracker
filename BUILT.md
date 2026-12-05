@@ -2,6 +2,10 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
+## 2026-12-05
+- Bets: the log is grouped by game date (v0.99.0)
+  On the All and Banked tabs a bet sits under the day its game is played, latest game first, and a row only shows "game …" when its game is on another day than its header.
+
 ## 2026-12-03
 - Labels: an injury label (v0.98.0)
   The 🩹 Injury button in the label editor (or #injury) gives a bet its own bandage chip, with a word of comfort and what injuries have cost you on hover.

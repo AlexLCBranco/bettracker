@@ -1084,8 +1084,8 @@ test('BT-17–22: combo rows with legs and counts, same styling on every row, ti
   await expect(s.getByTestId('profit')).toHaveText('+H$ 99,24');
   await expect(c.getByTestId('several-games')).toHaveAttribute('title', new RegExp(`${tag}Lakers @ ${tag}Nets`));
 
-  // BT-21: game date only when it differs from the bet date
-  await expect(s.getByTestId('game-date')).toHaveText('game 2 Jan 2000');
+  // the game date is the day header's, so it is not repeated on the row
+  await expect(s.getByTestId('game-date')).toHaveCount(0);
   await expect(c.getByTestId('game-date')).toHaveCount(0);
   await expect(dutch.getByTestId('game-date')).toHaveCount(0);
 
@@ -1110,7 +1110,7 @@ test('BT-23 / BT-26: bets grouped by day, one pill per row, the muted line, spli
   await page.setViewportSize({ width: 1366, height: 900 });
   const book = `${tag} Book`;
   const day = { placedDate: '2000-01-03', gameDate: '2000-01-03', book };
-  await createBet(request, { ...day, betText: `${tag} solo won`, stake: 100, odds: 2, result: 'won', gameDate: '2000-01-04', legs: [{ sport: 'NBA', game: 'Celtics vs Warriors', selection: 'Celtics' }] });
+  await createBet(request, { ...day, betText: `${tag} solo won`, stake: 100, odds: 2, result: 'won', placedDate: '2000-01-02', legs: [{ sport: 'NBA', game: 'Celtics vs Warriors', selection: 'Celtics' }] });
   await createBet(request, { ...day, betText: `${tag} paper`, stake: 50, result: 'lost', money: 'hypothetical' });
   const d = `${tag}-d`.replace(/[^A-Za-z0-9_-]/g, '');
   for (const [sel, result] of [['Home', 'won'], ['Away', 'lost']] as const)
@@ -1163,9 +1163,9 @@ test('BT-23 / BT-26: bets grouped by day, one pill per row, the muted line, spli
   await expect(bet('open combo').getByTestId('result-sub')).toHaveText('1 of 2 legs hit');
   await expect(bet('solo won').getByTestId('result-sub')).toHaveCount(0);
 
-  // game: "Away @ Home", a +1 chip, "+ add game", the game date when it is another day
+  // game: "Away @ Home", a +1 chip, "+ add game"; placed the day before, it is under its game day with no date of its own
   await expect(bet('solo won').getByRole('button', { name: 'Edit Game', exact: true })).toHaveText('Celtics @ Warriors');
-  await expect(bet('solo won').getByTestId('game-date')).toHaveText('game 4 Jan 2000');
+  await expect(bet('solo won').getByTestId('game-date')).toHaveCount(0);
   await expect(bet('lost combo').getByTestId('combo-games')).toHaveText('Celtics @ Warriors+1');
   await expect(bet('paper').getByRole('button', { name: 'Edit Game', exact: true })).toHaveText('+ add game');
 
