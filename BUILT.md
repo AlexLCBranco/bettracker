@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-05
+- Bet form: the stake starts at 1u (v0.100.0)
+  A new bet opens with "1u" in the stake when its money type has a unit size; typing replaces it.
 - Filters: From / To go by game date (v0.99.1)
   The date range on the Bets page and the Analytics period now pick bets by the day their game is played, matching the log.
 - Bets: the log is grouped by game date (v0.99.0)

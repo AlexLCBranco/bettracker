@@ -167,11 +167,19 @@ export function duplicateForm(b: Bet, today = todayISO()): BetForm {
   };
 }
 
-/** After "Save and add another": keep book, sport, dates, type and situation; clear the rest. */
-export function nextForm(f: BetForm): BetForm {
+/** 2026-12-05: a new bet's stake starts at 1u when its money type has a unit size (else empty: "1u" would not save). */
+export const defaultStake = (money: Money, sizes: UnitSizes): string => (sizes[money] ? '1u' : '');
+
+/** The money type changed: a stake still at its default follows the new type's default. */
+export function withMoney(f: BetForm, money: Money, sizes: UnitSizes): BetForm {
+  return { ...f, money, stake: f.stake === defaultStake(f.money, sizes) ? defaultStake(money, sizes) : f.stake };
+}
+
+/** After "Save and add another": keep book, sport, dates, type and situation; clear the rest (stake back to its default). */
+export function nextForm(f: BetForm, sizes: UnitSizes = NO_UNITS): BetForm {
   return {
     ...f,
-    stake: '',
+    stake: defaultStake(f.money, sizes),
     odds: '',
     result: 'pending',
     cashout: '',

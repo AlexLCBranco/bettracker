@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { formatDate, parseDateInput } from '@/lib/dates';
-import { editPatch, emptyLeg, formFromBet, formToBet, legsOdds, newForm, nextForm, overridesLegs, withLegs, type BetForm, type LegForm } from '@/lib/form';
+import { defaultStake, editPatch, emptyLeg, formFromBet, formToBet, legsOdds, newForm, nextForm, withMoney, overridesLegs, withLegs, type BetForm, type LegForm } from '@/lib/form';
 import { formatMoney, formatOdds, MONEY_SYMBOL, oddsFromText, parseNumber, profitMoney, winReturn } from '@/lib/money';
 import { MONEY_OPTION_LABEL, MONEY_TEXT } from './moneyStyle';
 import { BalanceHint } from './Bankroll';
@@ -33,8 +33,14 @@ function FormBody() {
   const editing: Bet | null = req?.mode === 'edit' ? req.bet : null;
   // BT-29: adding the next bet of a rollover shot: stake and money are fixed (a different stake is not a rollover)
   const rollover = req?.mode === 'new' ? req.rollover : undefined;
+  // 2026-12-05: a new bet starts at 1u when its money type has a unit size
+  // (a prefill that brings its own stake keeps it)
+  const newFormWithStake = (prefill: Partial<BetForm> = {}) => {
+    const n = { ...newForm(defaults), ...prefill };
+    return prefill.stake ? n : { ...n, stake: defaultStake(n.money, units.unitSizes) };
+  };
   const [f, setF] = useState<BetForm>(() =>
-    editing ? formFromBet(editing) : { ...newForm(defaults), ...(req?.mode === 'new' ? req.prefill : {}), ...(rollover ? { stake: String(rollover.stake), money: rollover.money } : {}) },
+    editing ? formFromBet(editing) : { ...newFormWithStake(req?.mode === 'new' ? req.prefill : {}), ...(rollover ? { stake: String(rollover.stake), money: rollover.money } : {}) },
   );
   // a bet in a rollover keeps the shot's money
   const moneyLocked = !!rollover || !!editing?.rolloverId;
@@ -92,7 +98,7 @@ function FormBody() {
       setTonePick(null);
       if (!rollover) notify(editing ? 'Bet updated' : 'Bet saved');
       if (another && !editing && !rollover) {
-        setF(nextForm(f));
+        setF(nextForm(f, units.unitSizes));
         setOddsOverride(false);
         stakeRef.current?.focus();
       } else closeForm();
@@ -249,7 +255,7 @@ function FormBody() {
                 {MONEY_OPTION_LABEL[f.money]}
               </span>
             ) : (
-              <MoneySelect value={f.money} onChange={(m) => set('money', m)} />
+              <MoneySelect value={f.money} onChange={(m) => setF((x) => withMoney(x, m, units.unitSizes))} />
             )}
           </L>
           <L label="Book">
