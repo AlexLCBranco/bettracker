@@ -6,6 +6,7 @@ import { defaultStake, editPatch, emptyLeg, formFromBet, formToBet, legsOdds, ne
 import { formatMoney, formatOdds, MONEY_SYMBOL, oddsFromText, parseNumber, profitMoney, winReturn } from '@/lib/money';
 import { MONEY_OPTION_LABEL, MONEY_TEXT } from './moneyStyle';
 import { BalanceHint } from './Bankroll';
+import { soloSettle } from '@/lib/actuals';
 import { BET_TYPES, RESULT_LABEL, RESULTS, SITUATIONS, type Bet } from '@/lib/types';
 import { clashText, teamClashes } from '@/lib/clash';
 import { quickAddLegs } from '@/lib/quickadd';
@@ -120,6 +121,7 @@ function FormBody() {
   };
 
   // BT-38: "1,5u" is units: the money it makes is shown over the field's right end, never moving the form
+  const settleAs = f.type === 'solo' ? soloSettle(f.selection, f.actual, f.result) : null;
   const typed = readStake(f.stake, f.money, units.unitSizes);
   const stake = typed?.ok ? typed.amount : null;
   // 2026-11-28: a hypothetical stake typed as money shows what it is in units: "H$ 150,00 = 1,5u"
@@ -376,7 +378,15 @@ function FormBody() {
           </L>
           {f.type === 'solo' && (
             <L label="What happened">
-              <input className="field" value={f.actual} onChange={(e) => set('actual', e.target.value)} placeholder="24 pts" aria-label="What happened" />
+              <span className="relative block">
+                <input className="field" value={f.actual} onChange={(e) => set('actual', e.target.value)} placeholder="24 pts" aria-label="What happened" />
+                {/* 2026-12-05: a selection that is a line ("Shai 30+") offers to settle the bet from what happened */}
+                {settleAs && (
+                  <button type="button" tabIndex={-1} className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded border border-zinc-700 bg-zinc-900 px-1.5 text-[11px] text-zinc-300 hover:text-white" title={`${f.selection} with ${f.actual}: set the result to ${RESULT_LABEL[settleAs]}`} onClick={() => set('result', settleAs)} data-testid="settle-from-actual">
+                    Settle: {RESULT_LABEL[settleAs]}
+                  </button>
+                )}
+              </span>
             </L>
           )}
         </div>

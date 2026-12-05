@@ -4,9 +4,9 @@
 // bet's label and what actually happened on each leg. Enter saves, Esc closes without saving.
 
 import { useMemo, useState, type FormEvent, type KeyboardEvent } from 'react';
-import { distinctLegs, knownLegResults, parseSoloLine, planActuals, sharedLabel, soloLine, type LegEdit, type LossEntry } from '@/lib/actuals';
+import { distinctLegs, knownLegResults, parseSoloLine, planActuals, sharedLabel, soloLine, soloSettle, type LegEdit, type LossEntry } from '@/lib/actuals';
 import { normalize } from '@/lib/autocomplete';
-import type { Bet, Result } from '@/lib/types';
+import { RESULT_LABEL, type Bet, type Result } from '@/lib/types';
 import { INJURY_LABEL, injuryTally, injuryTitle, isInjuryLabel } from '@/lib/injury';
 import { formatMoney } from '@/lib/money';
 import { nextTone, TONE_CHIP, TONE_COLOUR, toneOf, type LabelTone } from '@/lib/labelTone';
@@ -111,6 +111,9 @@ export function Annotator(props: Props) {
   // the label's tone, once picked here (null: the label's own, red unless it was made positive)
   const [pick, setPick] = useState<LabelTone | null>(null);
   const currentLabel = soloBet ? parseSoloLine(line).label : label;
+  // 2026-12-05: a pending solo bet whose selection is a line can also be settled from what happened (opt-in)
+  const settleAs = soloBet ? soloSettle(soloBet.legs[0]?.selection ?? '', parseSoloLine(line).actual, soloBet.result) : null;
+  const [settle, setSettle] = useState(false);
   const tone = pick ?? toneOf(labelTones, currentLabel);
   const [legs, setLegs] = useState<LegField[]>(() => {
     if (soloBet) return [];
@@ -141,6 +144,11 @@ export function Annotator(props: Props) {
     const labelFor = props.kind === 'dutch' ? props.bets.map((b) => b.id) : [props.bet.id];
     if (pick && newLabel.trim() && pick !== toneOf(labelTones, newLabel)) void setLabelTone(newLabel, pick);
     const plan = planActuals(group, { legs: edits, ...(labelChanged ? { label: newLabel, labelFor } : {}) });
+    if (soloBet && settle && settleAs) {
+      const p = plan.find((x) => x.id === soloBet.id);
+      if (p) p.patch.result = settleAs;
+      else plan.push({ id: soloBet.id, patch: { result: settleAs } });
+    }
     props.onClose();
     if (!plan.length) return;
     void undoGroup('Label / actual result saved', undefined, () => Promise.all(plan.map((p) => update(p.id, p.patch, {}))))
@@ -231,6 +239,18 @@ export function Annotator(props: Props) {
         }}
       />
       {currentLabel.trim() && !isInjuryLabel(currentLabel) && <ToneToggle tone={tone} onChange={setPick} />}
+      {settleAs && (
+        <button
+          type="button"
+          className={`rounded border px-1.5 py-0.5 text-[11px] ${settle ? 'border-emerald-600 text-emerald-300' : 'border-zinc-700 text-zinc-400 hover:text-white'}`}
+          aria-pressed={settle}
+          title={`${soloBet!.legs[0]?.selection}: also set the result to ${RESULT_LABEL[settleAs]} on save`}
+          onClick={() => setSettle((s) => !s)}
+          data-testid="settle-from-actual"
+        >
+          {settle ? '✓ ' : ''}Settle: {RESULT_LABEL[settleAs]}
+        </button>
+      )}
       <span className="flex items-center gap-1">
         <button type="submit" className="btn btn-primary py-0.5 text-xs">
           Save

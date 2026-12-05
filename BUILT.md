@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-05
+- Bets: settle a solo bet from its selection and what happened (v0.101.0)
+  With a line in Selection ("Shai 30+", "over 29.5") and a number in What happened, the bet form and the row's T editor offer "Settle: Lost" (or Won/Void); nothing settles unless it is clicked.
 - Bet form: the stake starts at 1u (v0.100.0)
   A new bet opens with "1u" in the stake when its money type has a unit size; typing replaces it.
 - Filters: From / To go by game date (v0.99.1)

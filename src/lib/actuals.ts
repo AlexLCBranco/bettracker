@@ -47,6 +47,14 @@ export function inferLegResult(selection: string, actual: string): Result | null
 }
 
 /**
+ * 2026-12-05: a pending solo bet whose selection is a line ("Shai 30+", "over 24.5") can be settled from what
+ * happened, as an option the owner clicks (never on its own). The result it would get, or null.
+ */
+export function soloSettle(selection: string, actual: string, result: Result): Result | null {
+  return result === 'pending' && actual.trim() ? inferLegResult(selection, actual) : null;
+}
+
+/**
  * Each leg's result as far as it can be told. `siblings`: the other bets of its dutch (none for a plain bet).
  * Solo legs and legs with a result keep it.
  */
