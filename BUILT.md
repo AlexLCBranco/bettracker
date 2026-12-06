@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-06
+- BT-72 — Analytics: drawdown on the profit chart (v0.104.0)
+  The profit chart shades its worst drop from a peak and says under it how big it was, from which day to which, and how far below the peak things are now.
 - BT-71 — Analytics: "Needs" column (break-even win rate) in the breakdowns (v0.103.0)
   Each breakdown row shows the win rate it needs to break even after its win rate, which turns green above it and red below (gap on hover).
 - BT-69 — Analytics: Calendar tab (net per day in a month grid) (v0.102.0)

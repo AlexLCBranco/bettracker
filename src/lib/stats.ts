@@ -109,3 +109,33 @@ export function cumulativeProfit(bets: Bet[]): { date: string; profit: number; c
       return { date, profit: round2(p), cumulative: round2(running) };
     });
 }
+
+export interface Drawdown {
+  /** How far below the peak, as a positive amount. */
+  amount: number;
+  /** The peak's date, or null when the peak is the start (0, before the first settled day). */
+  from: string | null;
+  /** The lowest point's date. */
+  to: string;
+}
+
+/**
+ * BT-72: the worst drop from a peak of the cumulative profit (null when it never fell below a peak), and how far the
+ * last point is under its peak now (0 at a new high). The curve starts at 0, so a first losing day is a drop.
+ */
+export function drawdown(points: { date: string; cumulative: number }[]): { max: Drawdown | null; current: number } {
+  let peak = 0;
+  let peakDate: string | null = null;
+  let max: Drawdown | null = null;
+  for (const p of points) {
+    if (p.cumulative >= peak) {
+      peak = p.cumulative;
+      peakDate = p.date;
+      continue;
+    }
+    const amount = round2(peak - p.cumulative);
+    if (!max || amount > max.amount) max = { amount, from: peakDate, to: p.date };
+  }
+  const last = points.at(-1);
+  return { max, current: last ? round2(Math.max(0, peak - last.cumulative)) : 0 };
+}

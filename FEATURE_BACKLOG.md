@@ -6,21 +6,6 @@ Items are grouped in batches (`**Batch:**` line, set in Claude chat): one Claude
 
 ## Ready
 
-### BT-72 — Analytics: drawdown on the profit chart
-**In short:** The profit chart on Analytics also shows the worst drop from a peak and how far below the peak things are now.
-**Batch:** A
-
-From the session, 2026-12-05, owner: "ok". The cumulative profit chart already exists (`ProfitChart`,
-`cumulativeProfit` in `src/lib/stats`): this only adds the drawdown reading to it.
-
-- A pure function beside `cumulativeProfit`: max drawdown (amount, from which day to which day) and current
-  drawdown (amount under the last peak, 0 at a new high).
-- On the chart: the max-drawdown stretch shaded faintly, and one line under the chart, e.g.
-  "Worst drop: −R$ 840,00 (12/11 → 19/11) · Now: R$ 120,00 under the peak" or "Now: at a new high".
-  Follows the period switch and the money scope like the chart does; units when `$ | u` is on u.
-- Tests: unit (always rising → no drawdown, one dip, two dips picks the deeper, ends in a dip, empty); e2e that the
-  line shows for throwaway bets.
-
 Words the owner uses (keep them in the UI):
 - **PP**: one combination ticket aiming at total odds of about 20, placed with bonus money. (What the letters stand
   for was never said: do not expand them.)

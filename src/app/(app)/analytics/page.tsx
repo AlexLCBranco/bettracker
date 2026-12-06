@@ -156,7 +156,7 @@ function Analytics() {
           {/* BT-26: moved here from the dashboard */}
           <section className="card p-5">
             <h2 className="mb-3 font-semibold">Performance Over Time</h2>
-            <ProfitChart bets={money} money={scope} />
+            <ProfitChart bets={bets} money={scope} units={!!unitBets} />
           </section>
 
           <section className="card p-5">
