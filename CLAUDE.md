@@ -87,3 +87,30 @@ When an item ships, in the same commit: cut it from `FEATURE_BACKLOG.md`, add it
 Every backlog item's first line under its `### BT-n — title` heading is `**In short:** <one plain sentence>`.
 Guard: `scripts/check-lists.mjs` (run by `npm run check-version`) fails if an ID is planned and built, repeats, or
 package.json's version has no `BUILT.md` entry.
+
+## Batches: one session builds one batch (owner's rule, 2026-12-05; same text in every repo)
+
+Why: a session that builds many items fills its context, gets summarised, forgets its own earlier decisions and
+costs the owner far more usage. Short sessions are cheaper and make fewer mistakes.
+- "build the backlog" / "next batch": build the top batch only, then stop. "build Batch X": that batch only.
+  "next": the top item only. "build <ID>": that item only.
+- Every item under Ready in `FEATURE_BACKLOG.md` has a `**Batch:** <letter>` line right under its `**In short:**`
+  line. Batches are chosen in Claude chat when the spec is written (2 to 4 items that touch the same part of the
+  app). The items of a batch sit together in the file, in build order. Never change a batch letter or move an item
+  between batches. An item with no `**Batch:**` line is a batch of its own. Items outside Ready have no batch.
+- "The top batch" is the batch of the first item under Ready that is not blocked. One session builds one batch and
+  nothing else. When the batch is closed out, stop, even if the owner's first message said "build the backlog" and
+  even if there is room left. The report names the batches still waiting.
+- Blocked items in the batch are skipped as usual (or unblock themselves, where this file has that rule) and stay
+  in the backlog with their batch letter.
+- Never work through an auto-compact. If the session's context is past about half, or it has been summarised once,
+  finish the item in hand, close out what is finished, stop, and say which items of the batch are left.
+- One item at a time: finish an item and commit it (code, version bump, lists) before touching the next. Never
+  leave edits of the next item in the tree while testing or pushing the one before.
+- Tests while building an item: only that item's own tests. The repo's full check (everything this file asks for
+  before a push) runs once per batch, on a clean tree, before the push.
+- Never start a test command in watch mode. Give every test command a time limit of 10 minutes; if it is still
+  running then, stop it, find out why, and say so in the report.
+- Closeout, once per batch: full check, one push, one live version check if the repo has a live site (inside the
+  Vercel budget, where this file has one), the lists and the report as this file asks, then a report to the owner
+  of at most ten lines.

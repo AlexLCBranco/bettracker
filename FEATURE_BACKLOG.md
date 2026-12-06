@@ -2,11 +2,13 @@
 
 Planned work only, nothing built. Shipped items move to `BUILT.md` (rules: CLAUDE.md, "Feature backlog, built list and ideas").
 Item IDs are BT-1, BT-2, ... (never reused; BT is this repo's prefix, unique across the owner's repos).
+Items are grouped in batches (`**Batch:**` line, set in Claude chat): one Claude Code session builds one batch, top batch first (rules: CLAUDE.md, "Batches").
 
 ## Ready
 
 ### BT-69 — Analytics: Calendar tab (net per day in a month grid)
 **In short:** A new Calendar tab on Analytics shows one month as a grid, each day green or red with what was made or lost.
+**Batch:** A
 
 From the owner, 2026-12-05: he saw screenshots of a desktop tracker with "the amount made or lost in a little
 calendar view" and wants that in Analytics, "in a smooth way". Everything below the first bullet is the session's
@@ -40,8 +42,52 @@ proposal, not confirmed line by line by the owner: he judges it live.
   time zones like the other date tests; e2e: throwaway bets on two days show the right net and colour, clicking a day
   lands on the Bets page with only that day's bets, month arrows and the address stay in step.
 
+### BT-71 — Analytics: "Needs" column (break-even win rate) in the breakdowns
+**In short:** Each breakdown row shows the win rate it needs to break even next to the win rate it has.
+**Batch:** A
+
+From the session, 2026-12-05, owner: "ok". Why: net and ROI on a few dozen bets are mostly luck; "I win 49% where
+the odds need 53%" is readable at once, most of all on the Odds breakdown with the shot bands (BT-61).
+
+- New column "Needs" right after Win rate on every Overview breakdown: the average of 1 / odds over the same bets
+  the row's win rate counts (won + lost only; a dutch is one bet at its combined odds, as in the Dutches tab), as a
+  percentage. Example: odds 1.90 → needs 52.6%.
+- The Win rate cell is green when above Needs, red when below, with the gap on hover ("3.4 points under").
+  Small-sample rows (BT-65) stay faded with no colour. No settled bets → "-".
+- Sortable like the other columns; table alignment unchanged (owner rule: alignment always holds).
+- Tests: unit (single bet, mixed odds, a dutch, voids and cash-outs left out, empty row → "-"); e2e that the column
+  shows and colours a known set of throwaway bets.
+
+### BT-72 — Analytics: drawdown on the profit chart
+**In short:** The profit chart on Analytics also shows the worst drop from a peak and how far below the peak things are now.
+**Batch:** A
+
+From the session, 2026-12-05, owner: "ok". The cumulative profit chart already exists (`ProfitChart`,
+`cumulativeProfit` in `src/lib/stats`): this only adds the drawdown reading to it.
+
+- A pure function beside `cumulativeProfit`: max drawdown (amount, from which day to which day) and current
+  drawdown (amount under the last peak, 0 at a new high).
+- On the chart: the max-drawdown stretch shaded faintly, and one line under the chart, e.g.
+  "Worst drop: −R$ 840,00 (12/11 → 19/11) · Now: R$ 120,00 under the peak" or "Now: at a new high".
+  Follows the period switch and the money scope like the chart does; units when `$ | u` is on u.
+- Tests: unit (always rising → no drawdown, one dip, two dips picks the deeper, ends in a dip, empty); e2e that the
+  line shows for throwaway bets.
+
+Words the owner uses (keep them in the UI):
+- **PP**: one combination ticket aiming at total odds of about 20, placed with bonus money. (What the letters stand
+  for was never said: do not expand them.)
+- **Batch**: a set of PPs built and placed together from one pool of legs. He ran several batches a week, with
+  about 100 PPs open at once.
+- **Tiers** of legs inside a batch, by his confidence: **Major-major** (the no-brainer, around odds 2, on every PP),
+  **Major** (next best, on many PPs; majors can have more than one level), **PP shot** (third tier, on a fixed
+  small number of PPs).
+- Why it exists: research, not profit. Every opinion gets a spot, and the results show whether what he believes
+  works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
+  in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
+
 ### BT-70 — Automatic nightly backup of the database
 **In short:** Every night the whole database is copied by itself to a private place, and a test proves a copy can be restored.
+**Batch:** B
 
 From the session, 2026-12-05, owner: "great idea". Why: all data is one free Turso database, the only copy
 besides a manual export (BT-3), and a bug already damaged data once (the unit rescale, v0.88–v0.90).
@@ -67,47 +113,6 @@ this repo. CI has no Turso secrets today (only `E2E_PASSWORD`).
   later is picked up without touching the script.
 - Manual, because only the owner can do it (one step at a time, say why): create the private repo, add the two
   Turso secrets to it, paste the workflow. Then trigger it once and check the first commit appears.
-
-### BT-71 — Analytics: "Needs" column (break-even win rate) in the breakdowns
-**In short:** Each breakdown row shows the win rate it needs to break even next to the win rate it has.
-
-From the session, 2026-12-05, owner: "ok". Why: net and ROI on a few dozen bets are mostly luck; "I win 49% where
-the odds need 53%" is readable at once, most of all on the Odds breakdown with the shot bands (BT-61).
-
-- New column "Needs" right after Win rate on every Overview breakdown: the average of 1 / odds over the same bets
-  the row's win rate counts (won + lost only; a dutch is one bet at its combined odds, as in the Dutches tab), as a
-  percentage. Example: odds 1.90 → needs 52.6%.
-- The Win rate cell is green when above Needs, red when below, with the gap on hover ("3.4 points under").
-  Small-sample rows (BT-65) stay faded with no colour. No settled bets → "-".
-- Sortable like the other columns; table alignment unchanged (owner rule: alignment always holds).
-- Tests: unit (single bet, mixed odds, a dutch, voids and cash-outs left out, empty row → "-"); e2e that the column
-  shows and colours a known set of throwaway bets.
-
-### BT-72 — Analytics: drawdown on the profit chart
-**In short:** The profit chart on Analytics also shows the worst drop from a peak and how far below the peak things are now.
-
-From the session, 2026-12-05, owner: "ok". The cumulative profit chart already exists (`ProfitChart`,
-`cumulativeProfit` in `src/lib/stats`): this only adds the drawdown reading to it.
-
-- A pure function beside `cumulativeProfit`: max drawdown (amount, from which day to which day) and current
-  drawdown (amount under the last peak, 0 at a new high).
-- On the chart: the max-drawdown stretch shaded faintly, and one line under the chart, e.g.
-  "Worst drop: −R$ 840,00 (12/11 → 19/11) · Now: R$ 120,00 under the peak" or "Now: at a new high".
-  Follows the period switch and the money scope like the chart does; units when `$ | u` is on u.
-- Tests: unit (always rising → no drawdown, one dip, two dips picks the deeper, ends in a dip, empty); e2e that the
-  line shows for throwaway bets.
-
-Words the owner uses (keep them in the UI):
-- **PP**: one combination ticket aiming at total odds of about 20, placed with bonus money. (What the letters stand
-  for was never said: do not expand them.)
-- **Batch**: a set of PPs built and placed together from one pool of legs. He ran several batches a week, with
-  about 100 PPs open at once.
-- **Tiers** of legs inside a batch, by his confidence: **Major-major** (the no-brainer, around odds 2, on every PP),
-  **Major** (next best, on many PPs; majors can have more than one level), **PP shot** (third tier, on a fixed
-  small number of PPs).
-- Why it exists: research, not profit. Every opinion gets a spot, and the results show whether what he believes
-  works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
-  in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
 ## Held (needs the owner's "go"; never built from "build the backlog")
 
