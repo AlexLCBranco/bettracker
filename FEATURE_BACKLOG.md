@@ -18,35 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-70 — Automatic nightly backup of the database
-**In short:** Every night the whole database is copied by itself to a private place, and a test proves a copy can be restored.
-**Batch:** B
-
-From the session, 2026-12-05, owner: "great idea". Why: all data is one free Turso database, the only copy
-besides a manual export (BT-3), and a bug already damaged data once (the unit rescale, v0.88–v0.90).
-Checked 2026-12-05: this repo is **public**, so a backup must never be committed here or uploaded as an artifact of
-this repo. CI has no Turso secrets today (only `E2E_PASSWORD`).
-
-- `scripts/backup.ts` (in this repo, so it is tested): reads every table that exists (ask the database for its table
-  list, do not hard-code: today `bets`, `legs`, `meta`, `money_entries`, `pp_batches`, `pp_legs`, `pp_tickets`,
-  `game_links`) through `TURSO_DATABASE_URL` / `TURSO_AUTH_TOKEN` and writes one `backup.json` (schema + rows, rows in
-  a stable order so an unchanged database gives an identical file). Read-only: it never writes to the database.
-- `scripts/restore.ts`: loads a `backup.json` into an EMPTY database only (refuses when any table has rows, no
-  force flag).
-- Where the copies live: a new **private** repo `bettracker-backups`, holding one small workflow that runs nightly
-  (and on demand), checks out this public repo, runs `scripts/backup.ts`, and commits `backup.json` to itself when
-  it changed. Git history is the archive: every past night can be brought back. Give the owner the workflow file
-  ready to paste.
-- GitHub switches scheduled workflows off after about 60 days without repo activity (verify the current rule): the
-  workflow also commits a `last-run.txt` once a week so it never goes quiet, and the workflow failing sends
-  GitHub's normal failure e-mail.
-- Tests (all automatic, local, no Vercel requests): fill a throwaway SQLite database with every kind of row (solo,
-  combo with legs, dutch, ladder, cash-out, bonus and hypothetical money, a PP batch) → backup → restore into a
-  fresh database → backup again → the two files are identical; restore refuses a non-empty database; a table added
-  later is picked up without touching the script.
-- Manual, because only the owner can do it (one step at a time, say why): create the private repo, add the two
-  Turso secrets to it, paste the workflow. Then trigger it once and check the first commit appears.
-
 ## Held (needs the owner's "go"; never built from "build the backlog")
 
 ### BT-46 — Day header opens that day's gauntlet whiteboard page

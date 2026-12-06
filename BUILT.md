@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-06
+- BT-70 — Automatic nightly backup of the database (scripts only; the site stays v0.104.0)
+  scripts/backup.ts copies every table to one backup.json and scripts/restore.ts loads one into an empty database; the nightly workflow for a private bettracker-backups repo is in scripts/backup-workflow.yml.
 - BT-72 — Analytics: drawdown on the profit chart (v0.104.0)
   The profit chart shades its worst drop from a peak and says under it how big it was, from which day to which, and how far below the peak things are now.
 - BT-71 — Analytics: "Needs" column (break-even win rate) in the breakdowns (v0.103.0)

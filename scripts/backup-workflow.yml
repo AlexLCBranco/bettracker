@@ -1,0 +1,54 @@
+# BT-70: the nightly backup. This file belongs in the PRIVATE repo AlexLCBranco/bettracker-backups at
+# .github/workflows/backup.yml, NOT in this public repo (a backup must never be committed here).
+# It checks out the public bettracker repo, runs scripts/backup.ts against Turso (secrets TURSO_DATABASE_URL and
+# TURSO_AUTH_TOKEN on the backups repo), and commits backup.json to the backups repo when it changed. Git history is
+# the archive: `git show <commit>:backup.json` brings back any night; scripts/restore.ts loads one into an empty
+# database. A failed run sends GitHub's normal failure e-mail.
+# GitHub disables scheduled workflows after 60 days without activity in PUBLIC repos (docs, checked 2026-12-06); this
+# repo is private, but it still commits last-run.txt every Monday so it never goes quiet if that ever changes.
+name: Nightly backup
+
+on:
+  schedule:
+    - cron: '23 5 * * *' # 05:23 UTC = 02:23 in São Paulo
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with:
+          repository: AlexLCBranco/bettracker
+          path: app
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: app
+      - run: npx tsx scripts/backup.ts ../backup.json
+        working-directory: app
+        env:
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+      - name: Weekly heartbeat (Mondays)
+        run: '[ "$(date -u +%u)" = 1 ] && date -u +%F > last-run.txt || true'
+      - name: Commit when something changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add backup.json
+          if [ -f last-run.txt ]; then git add last-run.txt; fi
+          if git diff --cached --quiet; then echo "no change"; exit 0; fi
+          git commit -m "backup $(date -u +%F)"
+          git push
