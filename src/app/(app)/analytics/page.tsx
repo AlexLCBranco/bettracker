@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useMemo, useState, type ReactNode } from 'react';
 import { useApp } from '@/components/AppProvider';
 import { ProfitText } from '@/components/BetTable';
-import { breakdown, comboReport, DIMENSION_LABEL, DIMENSIONS, isSmallSample, SMALL_SAMPLE, sortRows, type Dimension, type Row, type SortKey } from '@/lib/analytics';
+import { breakdown, vsNeeds, comboReport, DIMENSION_LABEL, DIMENSIONS, isSmallSample, SMALL_SAMPLE, sortRows, type Dimension, type Row, type SortKey } from '@/lib/analytics';
 import { formatDate } from '@/lib/dates';
 import { dutchHitReport } from '@/lib/hits';
 import { dutchStats } from '@/lib/dutchStats';
@@ -36,6 +36,8 @@ const COLUMNS: { key: SortKey; label: string; title?: string }[] = [
   { key: 'profit', label: 'Profit', title: 'Settled bets only' },
   { key: 'roi', label: 'ROI', title: 'Profit / settled stake' },
   { key: 'winRate', label: 'Win rate', title: 'Won / (won + lost)' },
+  // BT-71
+  { key: 'needs', label: 'Needs', title: 'Win rate needed to break even: the average of 1 / odds over the same bets (a dutch at its combined odds)' },
 ];
 
 const tone = (n: number | null) => (n == null || n === 0 ? 'text-zinc-400' : n > 0 ? 'text-emerald-400' : 'text-red-400');
@@ -459,6 +461,7 @@ function BreakdownRow({ r, maxAbsProfit, scope, fmt, units, open }: { r: Row; ma
   const width = maxAbsProfit > 0 ? (Math.abs(r.profit) / maxAbsProfit) * 100 : 0;
   // BT-65: a small sample keeps its numbers but loses its colours, and says so on hover and by the count
   const small = isSmallSample(r);
+  const vs = vsNeeds(r);
   return (
     <tr
       className={`border-b border-zinc-900 ${small ? 'opacity-60' : ''} ${open ? 'cursor-pointer hover:bg-zinc-900' : ''}`}
@@ -490,8 +493,13 @@ function BreakdownRow({ r, maxAbsProfit, scope, fmt, units, open }: { r: Row; ma
         <ProfitText value={r.profit} money={scope} units={units ? r.profit : null} muted={small} />
       </td>
       <td className={`px-3 py-2 text-right tabular-nums ${small ? 'text-zinc-400' : tone(r.roi)}`} data-testid="cell-roi">{formatPercent(r.roi, true)}</td>
-      <td className="px-3 py-2 text-right tabular-nums" data-testid="cell-winrate">
-        {formatPercent(r.winRate)} <span className="text-xs text-zinc-500">{r.wins}W/{r.losses}L</span>
+      {/* BT-71: green above the break-even rate, red below; a small sample stays uncoloured */}
+      <td className="px-3 py-2 text-right tabular-nums" data-testid="cell-winrate" data-vs={vs && !small ? vs.tone : undefined} title={vs?.text}>
+        <span className={small || !vs ? '' : vs.tone === 'above' ? 'text-emerald-400' : vs.tone === 'below' ? 'text-red-400' : ''}>{formatPercent(r.winRate)}</span>{' '}
+        <span className="text-xs text-zinc-500">{r.wins}W/{r.losses}L</span>
+      </td>
+      <td className="px-3 py-2 text-right tabular-nums text-zinc-300" data-testid="cell-needs">
+        {formatPercent(r.needs)}
       </td>
       <td className="py-2 pl-3" aria-hidden>
         <div className="h-2 w-full rounded-full bg-zinc-900">

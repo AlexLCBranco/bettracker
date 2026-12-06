@@ -137,7 +137,7 @@ describe('a chain is ONE bet in counts and one money item', () => {
     expect(s.netProfit).toBe(0);
     expect(s.wins).toBe(0);
     expect(s.winRate).toBeNull();
-    expect(countBets(c)).toEqual({ count: 1, pending: 1, wins: 0, losses: 0 });
+    expect(countBets(c)).toMatchObject({ count: 1, pending: 1, wins: 0, losses: 0 });
   });
 
   it('lost chain: one loss of the first stake', () => {
@@ -246,7 +246,7 @@ describe("a dutch split's win banked for a rollover", () => {
   const leg2 = (result: Bet['result']) => bet({ id: 'L2', rolloverId: 'ro-d', stake: 100, odds: 1.5, result, createdAt: at(2) });
 
   it("open: the dutch and its shot are ONE pending bet; the split's payout is not profit yet", () => {
-    expect(countBets([A, B])).toEqual({ count: 1, pending: 1, wins: 0, losses: 0 });
+    expect(countBets([A, B])).toMatchObject({ count: 1, pending: 1, wins: 0, losses: 0 });
     const s = summarize([A, B]);
     expect(s.totalWagered).toBe(100);
     expect(s.pendingAmount).toBe(100);
@@ -263,13 +263,13 @@ describe("a dutch split's win banked for a rollover", () => {
 
   it('shot won: one win, net = shot profit + the other splits (100 + -50)', () => {
     const bets = [A, B, leg2('won')];
-    expect(countBets(bets)).toEqual({ count: 1, pending: 0, wins: 1, losses: 0 });
+    expect(countBets(bets)).toMatchObject({ count: 1, pending: 0, wins: 1, losses: 0 });
     expect(summarize(bets)).toMatchObject({ totalWagered: 100, netProfit: 50, betCount: 1, winRate: 1 });
   });
 
   it('shot lost: one loss of the whole dutch stake', () => {
     const bets = [A, B, leg2('lost')];
-    expect(countBets(bets)).toEqual({ count: 1, pending: 0, wins: 0, losses: 1 });
+    expect(countBets(bets)).toMatchObject({ count: 1, pending: 0, wins: 0, losses: 1 });
     expect(summarize(bets).netProfit).toBe(-100);
   });
 

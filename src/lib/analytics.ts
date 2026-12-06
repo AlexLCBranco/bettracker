@@ -90,6 +90,11 @@ export interface Row {
   losses: number;
   /** wins / (wins + losses); null when there are none. */
   winRate: number | null;
+  /**
+   * BT-71: the win rate needed to break even: the average of 1 / odds over the bets the win rate counts (won + lost; a
+   * dutch once at its combined odds, a shot at its total odds); null when there are none.
+   */
+  needs: number | null;
   /** BT-61: a sub-row (Shot's finer ranges): its parent row's key. Sub-rows sort with their parent. */
   parent?: string;
 }
@@ -175,7 +180,7 @@ function aggregate(collapsed: Bet[], keyOf: (b: Bet) => { key: string; label: st
     const g = keyOf(b);
     let r = rows.get(g.key);
     if (!r) {
-      r = { key: g.key, label: g.label, bets: 0, pending: 0, wagered: 0, settledStake: 0, profit: 0, roi: null, wins: 0, losses: 0, winRate: null };
+      r = { key: g.key, label: g.label, bets: 0, pending: 0, wagered: 0, settledStake: 0, profit: 0, roi: null, wins: 0, losses: 0, winRate: null, needs: null };
       rows.set(g.key, r);
       members.set(g.key, []);
     }
@@ -199,6 +204,7 @@ function aggregate(collapsed: Bet[], keyOf: (b: Bet) => { key: string; label: st
       profit: round2(r.profit),
       roi: r.settledStake > 0 ? r.profit / r.settledStake : null,
       winRate: c.wins + c.losses > 0 ? c.wins / (c.wins + c.losses) : null,
+      needs: c.wins + c.losses > 0 ? c.implied / (c.wins + c.losses) : null,
     };
   });
 }
@@ -252,7 +258,7 @@ export function inGroup(fn: (b: Bet) => { key: string }, d: Dimension, key: stri
   return key.includes(':') ? sub === key : oddsBand(b.odds).key === key;
 }
 
-export type SortKey = 'natural' | 'bets' | 'wagered' | 'profit' | 'roi' | 'winRate';
+export type SortKey = 'natural' | 'bets' | 'wagered' | 'profit' | 'roi' | 'winRate' | 'needs';
 
 /** Rows sorted by a column (missing ROI / win rate last); sub-rows stay under their parent, in their own order. */
 export function sortRows(rows: Row[], sort: SortKey): Row[] {
@@ -325,4 +331,12 @@ export function comboReport(bets: Bet[]): ComboReport {
     .map((m) => ({ ...m, winRate: m.won + m.lost > 0 ? m.won / (m.won + m.lost) : null }))
     .sort((a, b) => b.lost - a.lost || b.won + b.lost - (a.won + a.lost) || a.label.localeCompare(b.label));
   return rep;
+}
+
+/** BT-71: how a row's win rate stands against the rate it needs: above, below or level (null without both). */
+export function vsNeeds(r: Pick<Row, 'winRate' | 'needs'>): { tone: 'above' | 'below' | 'level'; text: string } | null {
+  if (r.winRate == null || r.needs == null) return null;
+  const gap = Math.round((r.winRate - r.needs) * 1000) / 10;
+  if (gap === 0) return { tone: 'level', text: 'Level with the break-even rate' };
+  return { tone: gap > 0 ? 'above' : 'below', text: `${Math.abs(gap).toFixed(1)} points ${gap > 0 ? 'over' : 'under'}` };
 }

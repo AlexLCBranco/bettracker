@@ -38,7 +38,7 @@ describe('group outcome and counts', () => {
       ...dutchBets('e', [{ stake: 50, odds: 2, result: 'won' }, { stake: 50, result: 'lost' }]), // 0, neither
       ...dutchBets('p', [{ stake: 30, odds: 2, result: 'lost' }, { stake: 20, result: 'pending' }]), // -30 settled, pending
     ];
-    expect(countBets(bets)).toEqual({ count: 5, pending: 1, wins: 2, losses: 1 });
+    expect(countBets(bets)).toMatchObject({ count: 5, pending: 1, wins: 2, losses: 1 });
     const s = summarize(bets);
     expect(s).toMatchObject({ betCount: 5, pendingCount: 1, wins: 2, losses: 1, pendingAmount: 20, netProfit: 80, totalWagered: 360, settledStake: 340 });
     expect(s.winRate).toBeCloseTo(2 / 3);

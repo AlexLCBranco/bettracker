@@ -137,6 +137,8 @@ export interface Counts {
   pending: number;
   wins: number;
   losses: number;
+  /** BT-71: Σ 1 / odds over the wins and losses (a dutch at its combined odds, a shot at its total odds). */
+  implied: number;
 }
 
 /**
@@ -145,7 +147,7 @@ export interface Counts {
  * below 0, neither at exactly 0, and pending while any of its bets is pending.
  */
 export function countBets(bets: Bet[]): Counts {
-  const c: Counts = { count: 0, pending: 0, wins: 0, losses: 0 };
+  const c: Counts = { count: 0, pending: 0, wins: 0, losses: 0, implied: 0 };
   const chains = chainsOf(bets);
   const inChain = chainDutchIds(bets);
   for (const r of groupRows(bets)) {
@@ -157,12 +159,15 @@ export function countBets(bets: Bet[]): Counts {
       if (r.bet.result === 'pending') c.pending++;
       else if (r.bet.result === 'won') c.wins++;
       else if (r.bet.result === 'lost') c.losses++;
+      if (r.bet.result === 'won' || r.bet.result === 'lost') c.implied += 1 / r.bet.odds;
       continue;
     }
-    const o = r.kind === 'dutch' ? groupOutcome(r.bets.map((b) => (b.rolloverId ? chainAsBet(chains.get(b.rolloverId)!) : b))) : chainOutcomeForCount(r.bets);
+    const members = r.kind === 'dutch' ? r.bets.map((b) => (b.rolloverId ? chainAsBet(chains.get(b.rolloverId)!) : b)) : null;
+    const o = members ? groupOutcome(members) : chainOutcomeForCount(r.bets);
     if (o === 'pending') c.pending++;
     else if (o === 'won') c.wins++;
     else if (o === 'lost') c.losses++;
+    if (o === 'won' || o === 'lost') c.implied += members ? members.reduce((s, b) => s + 1 / b.odds, 0) : 1 / chainAsBet(r.bets).odds;
   }
   return c;
 }

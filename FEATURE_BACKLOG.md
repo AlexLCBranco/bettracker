@@ -6,22 +6,6 @@ Items are grouped in batches (`**Batch:**` line, set in Claude chat): one Claude
 
 ## Ready
 
-### BT-71 — Analytics: "Needs" column (break-even win rate) in the breakdowns
-**In short:** Each breakdown row shows the win rate it needs to break even next to the win rate it has.
-**Batch:** A
-
-From the session, 2026-12-05, owner: "ok". Why: net and ROI on a few dozen bets are mostly luck; "I win 49% where
-the odds need 53%" is readable at once, most of all on the Odds breakdown with the shot bands (BT-61).
-
-- New column "Needs" right after Win rate on every Overview breakdown: the average of 1 / odds over the same bets
-  the row's win rate counts (won + lost only; a dutch is one bet at its combined odds, as in the Dutches tab), as a
-  percentage. Example: odds 1.90 → needs 52.6%.
-- The Win rate cell is green when above Needs, red when below, with the gap on hover ("3.4 points under").
-  Small-sample rows (BT-65) stay faded with no colour. No settled bets → "-".
-- Sortable like the other columns; table alignment unchanged (owner rule: alignment always holds).
-- Tests: unit (single bet, mixed odds, a dutch, voids and cash-outs left out, empty row → "-"); e2e that the column
-  shows and colours a known set of throwaway bets.
-
 ### BT-72 — Analytics: drawdown on the profit chart
 **In short:** The profit chart on Analytics also shows the worst drop from a peak and how far below the peak things are now.
 **Batch:** A

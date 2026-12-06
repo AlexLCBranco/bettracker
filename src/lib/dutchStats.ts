@@ -71,7 +71,7 @@ interface Dutch {
 }
 
 function emptyRow(key: string, label: string): Row & { _settled: number } {
-  return { key, label, bets: 0, pending: 0, wagered: 0, settledStake: 0, profit: 0, roi: null, wins: 0, losses: 0, winRate: null, _settled: 0 };
+  return { key, label, bets: 0, pending: 0, wagered: 0, settledStake: 0, profit: 0, roi: null, wins: 0, losses: 0, winRate: null, needs: null, _settled: 0 };
 }
 
 function addTo(r: Row, d: Dutch) {
@@ -86,6 +86,8 @@ function addTo(r: Row, d: Dutch) {
   r.profit += d.money.reduce((s, b) => s + profit(b), 0);
   if (d.outcome === 'won') r.wins++;
   if (d.outcome === 'lost') r.losses++;
+  // BT-71: Σ 1 / combined odds, kept in needs until finish() averages it
+  if (d.outcome === 'won' || d.outcome === 'lost') r.needs = (r.needs ?? 0) + 1 / d.odds;
 }
 
 function finish(r: Row): Row {
@@ -102,6 +104,7 @@ function finish(r: Row): Row {
     profit: round2(r.profit),
     roi: r.settledStake > 0 ? r.profit / r.settledStake : null,
     winRate: wins + losses > 0 ? wins / (wins + losses) : null,
+    needs: wins + losses > 0 && r.needs != null ? r.needs / (wins + losses) : null,
   };
 }
 

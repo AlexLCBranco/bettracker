@@ -36,7 +36,7 @@ describe('BT-54: a dutch as a rollover leg', () => {
     const s = chainSummary(c);
     expect(s.outcome).toBe('pending');
     expect(s.odds).toBeCloseTo(1.3 / (1 / 2 + 1 / 2.2), 10);
-    expect(countBets(c)).toEqual({ count: 1, pending: 1, wins: 0, losses: 0 });
+    expect(countBets(c)).toMatchObject({ count: 1, pending: 1, wins: 0, losses: 0 });
     const rows = groupRows(c);
     expect(rows.map((r) => r.kind)).toEqual(['rollover']);
     expect(chainDutchIds(c)).toEqual(new Set(['dl']));
@@ -54,7 +54,7 @@ describe('BT-54: a dutch as a rollover leg', () => {
     expect(s.outcome).toBe('won');
     expect(s.odds).toBeCloseTo(1.3 * (ret / 130), 10);
     expect(s.profit).toBe(Math.round((ret - 100) * 100) / 100);
-    expect(countBets(c)).toEqual({ count: 1, pending: 0, wins: 1, losses: 0 });
+    expect(countBets(c)).toMatchObject({ count: 1, pending: 0, wins: 1, losses: 0 });
     const money = collapseRollovers(c);
     expect(money).toHaveLength(1);
     const sum = summarize(c);
@@ -66,7 +66,7 @@ describe('BT-54: a dutch as a rollover leg', () => {
     const s = chainSummary(c);
     expect(s.outcome).toBe('lost');
     expect(s.profit).toBe(-100);
-    expect(countBets(c)).toEqual({ count: 1, pending: 0, wins: 0, losses: 1 });
+    expect(countBets(c)).toMatchObject({ count: 1, pending: 0, wins: 0, losses: 1 });
     expect(collapseRollovers(c)[0]!.result).toBe('lost');
   });
 

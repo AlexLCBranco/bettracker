@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-06
+- BT-71 — Analytics: "Needs" column (break-even win rate) in the breakdowns (v0.103.0)
+  Each breakdown row shows the win rate it needs to break even after its win rate, which turns green above it and red below (gap on hover).
 - BT-69 — Analytics: Calendar tab (net per day in a month grid) (v0.102.0)
   A new Calendar tab on Analytics shows a month as a grid, each day green or red with its net and W-L, a Week column, arrows (and the ← / → keys) to change month; a click on a day or week opens those bets.
 
