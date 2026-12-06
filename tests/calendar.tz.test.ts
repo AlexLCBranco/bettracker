@@ -1,0 +1,126 @@
+// BT-69: the Analytics Calendar's month (runs in 3 time zones: dates are strings, never UTC maths).
+import { describe, expect, it } from 'vitest';
+import { addMonths, calendarMonth, isMonth, monthTitle } from '@/lib/calendar';
+import { todayISO } from '@/lib/dates';
+import { dateGroupRange, groupHref, matchGroup, parseGroups } from '@/lib/groupFilter';
+import { bet, dutchBets } from './helpers';
+
+const day = (m: ReturnType<typeof calendarMonth>, date: string) => m.weeks.flatMap((w) => w.days).find((d) => d.date === date)!;
+
+describe('calendarMonth', () => {
+  it('lays a month starting mid-week out in Monday-to-Sunday weeks', () => {
+    // December 2026 starts on a Tuesday and ends on a Thursday
+    const m = calendarMonth([], '2026-12', '2026-12-06');
+    expect(m.weeks[0]!.from).toBe('2026-11-30');
+    expect(m.weeks.at(-1)!.to).toBe('2027-01-03');
+    expect(m.weeks).toHaveLength(5);
+    expect(m.weeks.every((w) => w.days.length === 7)).toBe(true);
+    expect(day(m, '2026-11-30').inMonth).toBe(false);
+    expect(day(m, '2026-12-01').inMonth).toBe(true);
+    expect(day(m, '2026-12-06').isToday).toBe(true);
+  });
+
+  it('an empty month has no NaN: no net, no strength', () => {
+    const m = calendarMonth([], '2026-02', '2026-12-06');
+    expect(m.net).toBeNull();
+    expect(m.greenDays + m.redDays).toBe(0);
+    for (const d of m.weeks.flatMap((w) => w.days)) {
+      expect(d.net).toBeNull();
+      expect(d.roi).toBeNull();
+      expect(d.strength).toBe(0);
+    }
+  });
+
+  it('a bet placed at 03:00 counts on the day before (the 05:00 day end)', () => {
+    const date = todayISO(new Date(2026, 11, 6, 3, 0));
+    const m = calendarMonth([bet({ gameDate: date, placedDate: date, result: 'won', stake: 10, odds: 2 })], '2026-12', '2026-12-06');
+    expect(day(m, '2026-12-05').net).toBe(10);
+    expect(day(m, '2026-12-06').net).toBeNull();
+  });
+
+  it('net and colour strength per day, the month total and green / red days', () => {
+    const m = calendarMonth(
+      [
+        bet({ gameDate: '2026-12-02', result: 'won', stake: 100, odds: 2 }), // +100
+        bet({ gameDate: '2026-12-03', result: 'lost', stake: 30 }), // -30
+        bet({ gameDate: '2026-12-04', result: 'void', stake: 50 }), // 0
+      ],
+      '2026-12',
+      '2026-12-06',
+    );
+    expect(day(m, '2026-12-02')).toMatchObject({ net: 100, wins: 1, losses: 0, strength: 4 });
+    expect(day(m, '2026-12-03')).toMatchObject({ net: -30, wins: 0, losses: 1, strength: 2 });
+    expect(day(m, '2026-12-04')).toMatchObject({ net: 0, strength: 0 });
+    expect(m).toMatchObject({ net: 70, wins: 1, losses: 1, greenDays: 1, redDays: 1 });
+    expect(m.weeks[0]).toMatchObject({ net: 70, wins: 1, losses: 1 });
+  });
+
+  it('a dutch is one bet in the record, its money bet by bet', () => {
+    const m = calendarMonth(
+      dutchBets('d1', [
+        { gameDate: '2026-12-02', result: 'won', stake: 50, odds: 3 }, // +100
+        { gameDate: '2026-12-02', result: 'lost', stake: 50, odds: 3 }, // -50
+      ]),
+      '2026-12',
+      '2026-12-06',
+    );
+    expect(day(m, '2026-12-02')).toMatchObject({ bets: 1, wins: 1, losses: 0, net: 50, wagered: 100 });
+  });
+
+  it('a pending-only day has no net but counts its pending bets; a settled day can have pending too', () => {
+    const m = calendarMonth(
+      [bet({ gameDate: '2026-12-02' }), bet({ gameDate: '2026-12-03', result: 'won', stake: 10 }), bet({ gameDate: '2026-12-03' })],
+      '2026-12',
+      '2026-12-06',
+    );
+    expect(day(m, '2026-12-02')).toMatchObject({ net: null, pending: 1, bets: 1 });
+    expect(day(m, '2026-12-03')).toMatchObject({ net: 10, pending: 1, bets: 2 });
+  });
+
+  it('a lost bonus bet costs no real money; a won one pays its winnings', () => {
+    const m = calendarMonth(
+      [bet({ gameDate: '2026-12-02', money: 'bonus', result: 'lost', stake: 40 }), bet({ gameDate: '2026-12-03', money: 'bonus', result: 'won', stake: 40, odds: 2.5 })],
+      '2026-12',
+      '2026-12-06',
+    );
+    expect(day(m, '2026-12-02')).toMatchObject({ net: 0, wagered: 0 });
+    expect(day(m, '2026-12-03').net).toBe(60);
+  });
+});
+
+describe('month helpers', () => {
+  it('adds months across years and names them', () => {
+    expect(addMonths('2026-12', 1)).toBe('2027-01');
+    expect(addMonths('2026-01', -1)).toBe('2025-12');
+    expect(addMonths('2026-05', -17)).toBe('2024-12');
+    expect(monthTitle('2026-12')).toBe('December 2026');
+    expect(isMonth('2026-12')).toBe(true);
+    expect(isMonth('2026-13')).toBe(false);
+    expect(isMonth(null)).toBe(false);
+  });
+});
+
+describe('Day / Week filters (Bets page)', () => {
+  const bets = [bet({ id: 'a', gameDate: '2026-12-02' }), bet({ id: 'b', gameDate: '2026-12-06' }), bet({ id: 'c', gameDate: '2026-12-07' })];
+
+  it('round-trip through the address', () => {
+    expect(groupHref([{ kind: 'day', key: '2026-12-02' }])).toBe('/?day=2026-12-02');
+    expect(parseGroups(new URLSearchParams('week=2026-11-30'))).toEqual([{ kind: 'week', key: '2026-11-30' }]);
+  });
+
+  it('a day picks that day, a week Monday to Sunday, with a chip label', () => {
+    expect(matchGroup(bets, { kind: 'day', key: '2026-12-02' }).bets.map((b) => b.id)).toEqual(['a']);
+    const w = matchGroup(bets, { kind: 'week', key: '2026-11-30' });
+    expect(w.bets.map((b) => b.id)).toEqual(['a', 'b']);
+    expect(w.label).toMatch(/30 Nov.*6 Dec/);
+    expect(dateGroupRange({ kind: 'week', key: '2026-11-30' })).toEqual({ from: '2026-11-30', to: '2026-12-06' });
+    expect(dateGroupRange({ kind: 'day', key: 'nope' })).toBeNull();
+  });
+
+  it('a dutch spanning two days sits on its earliest day, as on the Calendar', () => {
+    const d = dutchBets('dx', [{ gameDate: '2026-12-02' }, { gameDate: '2026-12-03' }]);
+    expect(matchGroup(d, { kind: 'day', key: '2026-12-02' }).bets).toHaveLength(2);
+    expect(matchGroup(d, { kind: 'day', key: '2026-12-03' }).bets).toHaveLength(0);
+    expect(day(calendarMonth(d, '2026-12', '2026-12-06'), '2026-12-02').bets).toBe(1);
+  });
+});

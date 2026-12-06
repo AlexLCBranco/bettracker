@@ -2,6 +2,10 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
+## 2026-12-06
+- BT-69 — Analytics: Calendar tab (net per day in a month grid) (v0.102.0)
+  A new Calendar tab on Analytics shows a month as a grid, each day green or red with its net and W-L, a Week column, arrows (and the ← / → keys) to change month; a click on a day or week opens those bets.
+
 ## 2026-12-05
 - Bets: settle a solo bet from its selection and what happened (v0.101.0)
   With a line in Selection ("Shai 30+", "over 29.5") and a number in What happened, the bet form and the row's T editor offer "Settle: Lost" (or Won/Void); nothing settles unless it is clicked.

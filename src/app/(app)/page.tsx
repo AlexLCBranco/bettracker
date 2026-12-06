@@ -24,7 +24,7 @@ import { isDescriptionOpen, rowHasDescription } from '@/lib/descriptions';
 import { filterBets, NO_FILTERS, type Filters } from '@/lib/filters';
 import { filterChips, withoutChip, type FilterChip } from '@/lib/filterChips';
 import { keyHints } from '@/lib/keyHints';
-import { applyGroups, GROUP_LABEL, groupHref, matchGroup, parseGroups, withoutGroup, withoutGroups } from '@/lib/groupFilter';
+import { applyGroups, GROUP_LABEL, groupHref, hasDateGroup, matchGroup, parseGroups, withoutGroup, withoutGroups } from '@/lib/groupFilter';
 import { daysWithGame } from '@/lib/gamesInvolved';
 import type { GamesControl } from '@/components/BetTable';
 import { formatMoney } from '@/lib/money';
@@ -110,10 +110,20 @@ function Bets() {
   const scoped = useMemo(() => byMoney(all, scope), [all, scope]);
   // BT-56: the period picks the dates; typed From / To dates override it (the switch shows Custom)
   const [period, setPeriod] = usePeriod();
-  const custom = !!(fromText.trim() || toText.trim());
-  const range = useMemo(() => (custom ? { from: parseDateInput(fromText) ?? '', to: parseDateInput(toText) ?? '' } : periodRange(period, today)), [custom, fromText, toText, period, today]);
+  // BT-69: a Calendar day or week in the address picks its own dates (the switch shows Custom)
+  const dated = hasDateGroup(groups);
+  const custom = dated || !!(fromText.trim() || toText.trim());
+  const range = useMemo(
+    () => (dated ? { from: '', to: '' } : custom ? { from: parseDateInput(fromText) ?? '', to: parseDateInput(toText) ?? '' } : periodRange(period, today)),
+    [dated, custom, fromText, toText, period, today],
+  );
   const pickPeriod = (p: Period) => {
     setPeriod(p);
+    if (dated) {
+      const q = new URLSearchParams(params.toString());
+      q.delete('week');
+      router.replace(withoutGroup(q, 'day'), { scroll: false });
+    }
     setFromText('');
     setToText('');
   };

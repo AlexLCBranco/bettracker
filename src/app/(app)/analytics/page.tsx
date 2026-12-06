@@ -27,6 +27,8 @@ import { PeriodSwitch, usePeriod, useStoredFlag } from '@/components/Period';
 import { vsText } from '@/lib/headline';
 import { groupHref, type GroupKind } from '@/lib/groupFilter';
 import Link from 'next/link';
+import { CalendarView } from '@/components/CalendarView';
+import { isMonth } from '@/lib/calendar';
 
 const COLUMNS: { key: SortKey; label: string; title?: string }[] = [
   { key: 'bets', label: 'Bets' },
@@ -39,9 +41,9 @@ const COLUMNS: { key: SortKey; label: string; title?: string }[] = [
 const tone = (n: number | null) => (n == null || n === 0 ? 'text-zinc-400' : n > 0 ? 'text-emerald-400' : 'text-red-400');
 
 // BT-67: the page's sections as tabs; the chosen one is in the address (/analytics?tab=dutches)
-const TABS = ['overview', 'dutches', 'combinations', 'ladders', 'cashouts'] as const;
+const TABS = ['overview', 'calendar', 'dutches', 'combinations', 'ladders', 'cashouts'] as const;
 type Tab = (typeof TABS)[number];
-const TAB_LABEL: Record<Tab, string> = { overview: 'Overview', dutches: 'Dutches', combinations: 'Combinations', ladders: 'Ladders', cashouts: 'Cash-outs' };
+const TAB_LABEL: Record<Tab, string> = { overview: 'Overview', calendar: 'Calendar', dutches: 'Dutches', combinations: 'Combinations', ladders: 'Ladders', cashouts: 'Cash-outs' };
 const parseTab = (v: string | null): Tab => (TABS.includes(v as Tab) ? (v as Tab) : 'overview');
 
 export default function AnalyticsPage() {
@@ -74,6 +76,12 @@ function Analytics() {
   const unitBets = useMemo(() => (unitsView ? asUnitBets(money) : null), [unitsView, money]);
   const bets = unitBets ?? money;
   const fmt = (n: number, signed = false, m: MoneyScope = scope) => (unitBets ? formatUnits(n, signed) : formatMoney(n, m, signed));
+  // BT-69: the Calendar has its own month (in the address), over every bet of the money scope, not the period
+  const month = isMonth(params.get('month')) ? params.get('month')! : today.slice(0, 7);
+  const setMonth = (m: string | null) => router.replace(m ? `/analytics?tab=calendar&month=${m}` : '/analytics?tab=calendar', { scroll: false });
+  const calBets = useMemo(() => (unitsView ? asUnitBets(scoped) : null) ?? scoped, [unitsView, scoped]);
+  const calUnits = unitsView && calBets !== scoped;
+  const calFmt = (n: number, signed = false) => (calUnits ? formatUnits(n, signed) : formatMoney(n, scope, signed));
   const [dim, setDim] = useState<Dimension>('sport');
   const [sort, setSort] = useState<SortKey>('natural');
 
@@ -112,7 +120,8 @@ function Analytics() {
           <p className="text-sm text-zinc-400">Where your profit comes from. Profit, ROI and win rate count settled bets only.</p>
         </div>
         {/* BT-63: the same period switch as the Bets page, for the whole page */}
-        <PeriodSwitch value={period} onChange={setPeriod} />
+        {/* BT-69: the Calendar moves by month itself, so the period switch is hidden there */}
+        {tab !== 'calendar' && <PeriodSwitch value={period} onChange={setPeriod} />}
       </div>
 
       <div role="tablist" aria-label="Sections" className="flex items-center gap-1 border-b border-zinc-800">
@@ -199,6 +208,17 @@ function Analytics() {
 
           </section>
         </>
+      )}
+      {tab === 'calendar' && (
+        <CalendarView
+          bets={calBets}
+          month={month}
+          today={today}
+          setMonth={setMonth}
+          fmt={calFmt}
+          openDay={(d) => router.push(groupHref([{ kind: 'day', key: d }]))}
+          openWeek={(w) => router.push(groupHref([{ kind: 'week', key: w }]))}
+        />
       )}
       {tab === 'dutches' && (
         <>

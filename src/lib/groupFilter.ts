@@ -2,14 +2,17 @@
 // address (/?sport=Basketball, /?odds=Semi, /?nb=nb, /?label=trap, /?dutchSplits=3, /?bet=<id>) and selects with the
 // same grouping function the Analytics row used, so the Bets page counts what the row counted.
 
+import { addDays, formatDayHeader, formatDayMonth, isValidISODate } from './dates';
 import { DIMENSION_LABEL, DIMENSIONS, groupKeyFn, inGroup, ODDS_BANDS, type Dimension } from './analytics';
 import { normalize } from './autocomplete';
-import { withWholeGroups } from './dutch';
+import { groupRows, rowBets, withWholeGroups } from './dutch';
 import { dutchGroupKeys } from './dutchStats';
 import { collapseRollovers } from './rollover';
+import { rowDate } from './table';
 import type { Bet } from './types';
 
-export type GroupKind = Dimension | 'dutchSplits' | 'dutchOdds' | 'bet';
+// BT-69: 'day' / 'week' come from the Analytics Calendar (a day, or a week by its Monday)
+export type GroupKind = Dimension | 'dutchSplits' | 'dutchOdds' | 'bet' | 'day' | 'week';
 
 export interface GroupFilter {
   kind: GroupKind;
@@ -29,11 +32,13 @@ export const GROUP_PARAM: Record<GroupKind, string> = {
   dutchSplits: 'dutchSplits',
   dutchOdds: 'dutchOdds',
   bet: 'bet',
+  day: 'day',
+  week: 'week',
 };
 const KINDS = Object.keys(GROUP_PARAM) as GroupKind[];
 const TEXT_KINDS = new Set<GroupKind>(['sport', 'book', 'market', 'label']);
 
-export const GROUP_LABEL: Record<GroupKind, string> = { ...DIMENSION_LABEL, dutchSplits: 'Dutch splits', dutchOdds: 'Dutch odds', bet: 'Bet' };
+export const GROUP_LABEL: Record<GroupKind, string> = { ...DIMENSION_LABEL, dutchSplits: 'Dutch splits', dutchOdds: 'Dutch odds', bet: 'Bet', day: 'Day', week: 'Week' };
 
 // the "Not set" / "Mixed" / "No label" keys start with \u0000: written "~not-set" in the address
 const encodeKey = (k: string) => k.replace(/^\u0000/, '~');
@@ -78,6 +83,13 @@ export function withoutGroups(params: URLSearchParams): string {
  * the caller, as Bets filters do), and the row's label for the chip ("" when nothing matches).
  */
 export function matchGroup(bets: Bet[], g: GroupFilter): { bets: Bet[]; label: string } {
+  if (g.kind === 'day' || g.kind === 'week') {
+    const r = dateGroupRange(g);
+    if (!r) return { bets: [], label: '' };
+    // the rows the Bets table puts under those days (a dutch on its earliest day), as the Calendar counted them
+    const hit = groupRows(bets).filter((x) => rowDate(x) >= r.from && rowDate(x) <= r.to).flatMap(rowBets);
+    return { bets: hit, label: g.kind === 'day' ? formatDayHeader(r.from) : `${formatDayMonth(r.from)} – ${formatDayMonth(r.to)}` };
+  }
   if (g.kind === 'bet') {
     const hit = bets.filter((b) => b.id === g.key);
     return { bets: hit, label: hit[0] ? hit[0].betText || hit[0].legs.map((l) => l.selection).filter(Boolean).join(' + ') || 'one bet' : '' };
@@ -106,3 +118,12 @@ export function applyGroups(bets: Bet[], groups: GroupFilter[]): Bet[] {
 }
 
 export const isDimension = (k: GroupKind): k is Dimension => (DIMENSIONS as readonly string[]).includes(k);
+
+/** BT-69: the dates a Day or Week filter covers (a week from its Monday to its Sunday); null for a bad date. */
+export function dateGroupRange(g: GroupFilter): { from: string; to: string } | null {
+  if (!isValidISODate(g.key)) return null;
+  return { from: g.key, to: g.kind === 'week' ? addDays(g.key, 6) : g.key };
+}
+
+/** BT-69: a Day or Week filter picks its own dates, so the period does not apply while one is on. */
+export const hasDateGroup = (groups: GroupFilter[]) => groups.some((g) => g.kind === 'day' || g.kind === 'week');
