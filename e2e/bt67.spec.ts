@@ -6,7 +6,7 @@ test('BT-67: each Analytics tab shows its section and keeps it in the address', 
   await createBet(request, { betText: `${tag} rung 1`, stake: 100, odds: 1.5, result: 'won', rolloverId: `lad-${tag}`, banked: true, ladder: { goalRungs: 2, goalAmount: null, taken: false } });
   await page.goto('/analytics');
   const tabs = page.getByRole('tablist', { name: 'Sections' }).getByRole('tab');
-  await expect(tabs).toHaveText(['Overview', 'Dutches', 'Combinations', 'Ladders', 'Cash-outs']);
+  await expect(tabs).toHaveText(['Overview', 'Calendar', 'Dutches', 'Combinations', 'Ladders', 'Cash-outs']);
   await expect(page.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('heading', { name: 'Performance Over Time' })).toBeVisible();
   await expect(page.getByRole('tablist', { name: 'Break down by' })).toBeVisible();
