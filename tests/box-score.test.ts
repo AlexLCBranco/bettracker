@@ -1,7 +1,7 @@
 // BT-74: box score links worked out from a row's teams and game date.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { findNbaGame, gameMarks, googleMatchUrl, hoopsJunkieUrl, isFootball, nbaBoxScoreUrl, NO_SCHEDULE, slimSchedule, teamIndex, teamOf } from '@/lib/boxScore';
+import { findNbaGame, gameMarks, markGameKey, googleMatchUrl, hoopsJunkieUrl, isFootball, nbaBoxScoreUrl, NO_SCHEDULE, slimSchedule, teamIndex, teamOf } from '@/lib/boxScore';
 import { bet, leg } from './helpers';
 
 const schedule = slimSchedule(JSON.parse(readFileSync('tests/fixtures/nba-schedule.json', 'utf8')));
@@ -95,11 +95,17 @@ describe('a row’s marks', () => {
       ['BOX', 'Box score on NBA.com: DEN @ OKC'],
       ['HJ', 'Open DEN @ OKC on Hoops Junkie'],
     ]);
+    // each mark says which game it is for, however that game is typed or shown
+    expect(gameMarks([], [two], schedule, teams).map((m) => m.game)).toEqual([markGameKey('Cavaliers @ 76ers'), markGameKey('cavaliers vs 76ers'), markGameKey('Nuggets @ Thunder'), markGameKey('Nuggets vs Thunder')]);
     // a dutch whose splits all carry that text: each game once
     expect(gameMarks([], [two, two], schedule, teams)).toHaveLength(4);
     // one of the two is not a game that can be found: the other still gets its marks
     const half = bet({ gameDate: '2026-10-20', legs: [leg({ sport: 'NBA', game: 'Celtics @ Pistons, Somebody @ Nobody' })] });
     expect(gameMarks([], [half], schedule, teams).map((m) => m.mark)).toEqual(['BOX', 'HJ']);
+  });
+  it('a pasted link belongs to the whole game text: it names no single game', () => {
+    const link = { game: 'celtics vs pistons', date: '2026-10-20', site: 'hoopsjunkie', url: 'https://hoopsjunkie.io/mine' };
+    expect(gameMarks([link], [nba], schedule, teams).map((m) => m.game)).toEqual([undefined, markGameKey('Celtics @ Pistons')]);
   });
   it('a pasted link stays and shows first; its site is not added a second time', () => {
     const pasted = { game: 'celtics vs pistons', date: '2026-10-20', site: 'hoopsjunkie', url: 'https://hoopsjunkie.io/mine' };

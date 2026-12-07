@@ -15,6 +15,9 @@ test('BT-74: an NBA game gets BOX and HJ marks, football a Google search, an unk
   await createBet(request, { betText: '', dutchId: d, gameDate: '2026-10-03', stake: 60, odds: 2, legs: leg('Heat') });
   const split = await createBet(request, { betText: '', dutchId: d, gameDate: '2026-10-03', stake: 40, odds: 4, legs: leg('Raptors') });
 
+  // two games typed in one game box: each game is followed by its own marks
+  const two = await mk('Maxey 25+ and Jokic 10+ ast', 'Cavs @ Sixers / Nuggets @ OKC', 'NBA', '2026-10-22');
+
   await page.goto('/history');
   await page.getByLabel('Search bets').fill(tag);
   await page.getByLabel('Search bets').blur();
@@ -36,6 +39,15 @@ test('BT-74: an NBA game gets BOX and HJ marks, football a Google search, an unk
   ]);
   expect(await hrefs(foot)).toEqual([['GAME', 'https://www.google.com/search?q=Flamengo%20vs%20Palmeiras%20Dec%205%202026%20-ai']]);
   await expect(row(none).getByTestId('game-link')).toHaveCount(0);
+  const each = row(two).getByTestId('game-of-several');
+  await expect(each).toHaveCount(2);
+  await expect(each.nth(0)).toHaveText(/^Cavs @ Sixers\s*BOX\s*HJ$/);
+  await expect(each.nth(1)).toHaveText(/^Nuggets @ OKC\s*BOX\s*HJ$/);
+  expect(await each.nth(0).getByTestId('game-link').evaluateAll((as) => as.map((a) => a.getAttribute('href')))).toEqual(['https://www.nba.com/game/cle-vs-phi-0022600006/box-score', 'https://hoopsjunkie.io/games/2026-10-22/cle-vs-phi']);
+  expect(await each.nth(1).getByTestId('game-link').evaluateAll((as) => as.map((a) => a.getAttribute('href')))).toEqual(['https://www.nba.com/game/den-vs-okc-0022600007/box-score', 'https://hoopsjunkie.io/games/2026-10-22/den-vs-okc']);
+  // no marks left over at the end of the line, and the row is no taller
+  await expect(row(two).getByTestId('game-link')).toHaveCount(4);
+  expect((await row(two).boundingBox())!.height).toBe((await row(none).boundingBox())!.height);
   await expect(row(off).getByTestId('game-link')).toHaveCount(0);
   // a dutch: on its row, once (not again on each split)
   await expect(page.locator(`[data-dutch-id="${d}"]`).getByTestId('game-link')).toHaveText(['BOX', 'HJ']);

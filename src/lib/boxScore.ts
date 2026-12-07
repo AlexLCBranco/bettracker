@@ -5,7 +5,7 @@
 
 import { normalize } from './autocomplete';
 import { siteMark, siteName, type GameLink } from './gameLinks';
-import { gameTeams, isFootball, splitGames } from './tidy';
+import { gameTeams, isFootball, splitGames, tidyGame } from './tidy';
 import type { Bet } from './types';
 
 /** The feed cut down to what the links need (sent to the browser once). */
@@ -31,7 +31,12 @@ export interface GameMark {
   /** What the mark says ("BOX", "HJ", "GAME"). */
   mark: string;
   title: string;
+  /** The one game it was worked out for (`markGameKey`); a pasted link has none: it belongs to the whole game text. */
+  game?: string;
 }
+
+/** The key a worked-out mark's game goes by: its text however it was typed or is shown ("Celtics @ Kings", "celtics vs kings"). */
+export const markGameKey = (game: string) => normalize(tidyGame(game));
 
 /** The 30 teams, so matching works before (or without) the feed; the feed's own teams are added on top. */
 const TEAMS: [tricode: string, city: string, name: string][] = [
@@ -140,22 +145,22 @@ export function gameMarks(links: GameLink[], bets: Pick<Bet, 'legs' | 'gameDate'
   const out = links.map(pasted);
   const have = new Set(out.map((m) => m.site));
   const seen = new Set<string>();
-  const add = (m: GameMark, id: string) => {
+  const add = (m: GameMark, id: string, game: string) => {
     if (have.has(m.site) || seen.has(`${m.site}|${id}`)) return;
     seen.add(`${m.site}|${id}`);
-    out.push(m);
+    out.push({ ...m, game: markGameKey(game) });
   };
   for (const b of bets)
     for (const l of b.legs.flatMap((x) => splitGames(x.game).map((game) => ({ game, sport: x.sport })))) {
       const nba = findNbaGame(schedule, index, l.game, b.gameDate);
       if (nba) {
         const what = `${nba.away} @ ${nba.home}`;
-        add({ site: 'nba', url: nbaBoxScoreUrl(nba), mark: 'BOX', title: `Box score on NBA.com: ${what}` }, nba.id);
-        add({ site: 'hoopsjunkie', url: hoopsJunkieUrl(nba), mark: 'HJ', title: `Open ${what} on Hoops Junkie` }, nba.id);
+        add({ site: 'nba', url: nbaBoxScoreUrl(nba), mark: 'BOX', title: `Box score on NBA.com: ${what}` }, nba.id, l.game);
+        add({ site: 'hoopsjunkie', url: hoopsJunkieUrl(nba), mark: 'HJ', title: `Open ${what} on Hoops Junkie` }, nba.id, l.game);
         continue;
       }
       const sides = gameTeams(l.game);
-      if (sides.length === 2 && isFootball(l.sport)) add({ site: 'google', url: googleMatchUrl(sides[0]!, sides[1]!, b.gameDate), mark: 'GAME', title: `Search Google for ${sides[0]} vs ${sides[1]}` }, `${normalize(l.game)}|${b.gameDate}`);
+      if (sides.length === 2 && isFootball(l.sport)) add({ site: 'google', url: googleMatchUrl(sides[0]!, sides[1]!, b.gameDate), mark: 'GAME', title: `Search Google for ${sides[0]} vs ${sides[1]}` }, `${normalize(l.game)}|${b.gameDate}`, l.game);
     }
   return out;
 }

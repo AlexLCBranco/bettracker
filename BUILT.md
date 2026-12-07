@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-07
+- Two games in one game box: each game is followed by its own marks (v0.117.2)
+  The line now reads "Celtics @ Kings BOX HJ / Thunder @ Heat BOX HJ", so it is plain which game each mark opens.
 - Two games typed in one game box each get their BOX and HJ marks (v0.117.1)
   A bet or dutch whose game reads "Celtics @ Warriors / Nuggets @ Bulls" now shows the marks of both games (football: both GAME marks); nothing saved changed.
 - A label on a rollover or a dutch counts in the injury tally and the Analytics label breakdown, once (v0.117.0)

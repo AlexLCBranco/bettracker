@@ -22,13 +22,13 @@ import { useApp } from './AppProvider';
 import { Autocomplete } from './Autocomplete';
 import { OddsInput } from './OddsInput';
 import { comboHits, dutchHits, missesTitle, multiWinLabel } from '@/lib/hits';
-import { tidyText } from '@/lib/tidy';
+import { splitGames, tidyText } from '@/lib/tidy';
 import { DutchSettleButtons } from './DutchSettle';
 import { GameTarget } from './GameEditor';
 import { isNoBrainer, NB_TINT, NoBrainerButton, NoBrainerChip, useToggleNoBrainer } from './NoBrainer';
 import { MissionMark } from './MissionMark';
 import { linksForBets } from '@/lib/gameLinks';
-import { gameMarks, pasted, type GameMark } from '@/lib/boxScore';
+import { gameMarks, markGameKey, pasted, type GameMark } from '@/lib/boxScore';
 import { betTone, groupTone, resultTone, type Tone } from '@/lib/tone';
 import { TONE_BADGE, TONE_EDGE, TONE_INNER, TONE_RAIL, TONE_TEXT } from './tone';
 import { dayGames, type DayGame } from '@/lib/gamesInvolved';
@@ -174,13 +174,29 @@ function SubLine({ parts, children }: { parts: Part[]; children?: (onEdit: (on: 
 /** The game part: the first game, "+1" for the others; "+ add game" when there is none (BT-25). */
 function gamePart(bets: Bet[], names: Map<string, string>, links: GameMark[] = []): Part {
   const games = legGames(bets.flatMap((b) => b.legs), names);
+  // two games typed in one box ("A @ B / C @ D"): each game is followed by its own marks, so it is plain which is which
+  const parts = games.length ? splitGames(games[0]!) : [];
+  const several = parts.length > 1;
+  const of = (game: string) => (several ? links.filter((l) => l.game === markGameKey(game)) : []);
+  const placed = new Set(parts.flatMap(of));
+  const rest = links.filter((l) => !placed.has(l));
   return {
     text: games.join(', '),
     node: (
       <>
       <GameTarget bets={bets} hasGame={games.length > 0} inline className="text-zinc-300">
         <span data-testid={bets.length > 1 || bets[0]!.type === 'combination' ? 'combo-games' : undefined}>
-          {games[0]}
+          {several
+            ? parts.map((p, i) => (
+                <Fragment key={i}>
+                  {i > 0 && <span className="text-zinc-600"> / </span>}
+                  <span data-testid="game-of-several">
+                    {p}
+                    {of(p).length > 0 && <GameLinkMarks links={of(p)} />}
+                  </span>
+                </Fragment>
+              ))
+            : games[0]}
           {games.length > 1 && (
             <span className="ml-1 rounded bg-zinc-800 px-1 text-[10px] font-semibold text-zinc-300" title={games.join(', ')} data-testid="several-games">
               +{games.length - 1}
@@ -188,7 +204,7 @@ function gamePart(bets: Bet[], names: Map<string, string>, links: GameMark[] = [
           )}
         </span>
       </GameTarget>
-      {links.length > 0 && <GameLinkMarks links={links} />}
+      {rest.length > 0 && <GameLinkMarks links={rest} />}
       </>
     ),
   };
@@ -214,6 +230,7 @@ function GameLinkMarks({ links }: { links: GameMark[] }) {
           data-site={l.site}
           onClick={(e) => e.stopPropagation()}
           onDoubleClick={(e) => e.stopPropagation()}
+          onKeyDown={(e) => e.stopPropagation()}
         >
           {l.mark}
         </a>
