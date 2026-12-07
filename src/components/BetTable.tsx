@@ -301,7 +301,8 @@ export function BetTable({ days, selected, select, settle, annotating, annotate,
           <col className="w-[68px]" />
           <col className="w-[108px]" />
           <col className="w-[92px]" />
-          <col className="w-[272px]" />
+          {/* BT-73: wide enough for a pending combination dutch: its settle buttons and "+ label" */}
+          <col className="w-[304px]" />
         </colgroup>
         <thead>
           <tr className="text-left">
@@ -510,8 +511,11 @@ function shared(bets: Bet[], pick: (b: Bet) => string) {
 /** `day`: the date of the day header the row is under (a game date): a bet shows its game date only when it is another day. */
 type RowProps = { day?: string; open: Set<string>; toggle(id: string): void; selected: string | null; multi: ReadonlySet<string>; desc: DescriptionControl; whatIf?: WhatIfControl; select(key: string): void; settle: Settler; annotating: string | null; annotate(key: string | null): void; rollover: Rollover };
 
-/** BT-27: "+ label / result", faint, on row hover (T on the selected row does the same). */
-function AnnotateButton({ onClick }: { onClick(): void }) {
+/**
+ * BT-27: "+ label / result", faint, on row hover (T on the selected row does the same). `short` (BT-73, a pending
+ * dutch, next to its settle buttons): "+ label", whole, so the actions column stays as wide as it was.
+ */
+function AnnotateButton({ onClick, short }: { onClick(): void; short?: boolean }) {
   return (
     <button
       className="rounded px-1 py-0.5 text-[11px] text-zinc-500 hover:bg-zinc-800 hover:text-white"
@@ -523,7 +527,7 @@ function AnnotateButton({ onClick }: { onClick(): void }) {
         onClick();
       }}
     >
-      + label / result
+      {short ? '+ label' : '+ label / result'}
     </button>
   );
 }
@@ -657,7 +661,7 @@ function DutchGroup({ bets, dutchId, day, open, toggle, selected, multi, desc, s
               {/* a pending dutch shows its settle buttons: its no brainer toggle is in the ⋯ menu (and X) */}
               {!pending.length && <NoBrainerButton bets={bets} />}
               {/* BT-73: the label button is always there, pending or settled */}
-              <AnnotateButton onClick={annotateHere} />
+              <AnnotateButton onClick={annotateHere} short={pending.length > 0} />
               <IconButton label="Edit dutch" onClick={() => openDutch(editDutchDraft(bets), undefined, { dutchId, bets })}>
                 ✎
               </IconButton>

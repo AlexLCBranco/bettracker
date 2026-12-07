@@ -25,7 +25,10 @@ test('BT-73: label a pending dutch, write a dutch note, reload: both there, the 
   await dutch.hover();
   const button = dutch.getByRole('button', { name: 'Label and actual result' });
   await expect(button).toBeVisible();
-  await expect(button).toHaveText('+ label / result');
+  await expect(button).toHaveText('+ label');
+  // the table still fits: no sideways scroll, the ⋯ menu still in view
+  expect(await page.getByTestId('bet-table-scroll').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   expect((await dutch.boundingBox())!.height).toBe(before.height);
   expect(await button.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   await button.click();
