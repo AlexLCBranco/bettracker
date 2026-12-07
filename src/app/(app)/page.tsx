@@ -68,6 +68,7 @@ const HELP: [string, string][] = [
   ['Ctrl+Z or Z', 'Undo the last change: add, edit, delete, settle, ladder or rollover step'],
   ['N', 'New bet'],
   ['M', 'Insert money (bankroll)'],
+  ['O', 'Odds converter (top bar): type odds in any format, Esc clears'],
   ['Drag', 'Select several rows: drag a box over them (start outside the text)'],
   ['Ctrl+click', 'Add or remove a row; Shift+click selects a range'],
   ['Ctrl+A', 'Select every row shown; Esc clears'],

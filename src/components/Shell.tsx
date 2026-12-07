@@ -14,6 +14,7 @@ import { BankedBar } from './Banked';
 import { DutchFormModal } from './DutchFormModal';
 import { useMoneyScope, useUnitsView, ViewMenu } from './Money';
 import { QuickAdd } from './QuickAdd';
+import { focusOddsBox, ODDS_KEY, OddsBox } from './OddsBox';
 import { isUndoKey } from '@/lib/undo';
 import { CHANNEL, tabLock } from '@/lib/oneTab';
 
@@ -111,6 +112,11 @@ function Frame({ children }: { children: ReactNode }) {
         e.preventDefault();
         setUnitsView(!unitsView);
       }
+      // BT-77: O jumps to the odds converter
+      if (e.key.toLowerCase() === ODDS_KEY) {
+        e.preventDefault();
+        focusOddsBox();
+      }
       // BT-33: M inserts money
       if (e.key === 'm' || e.key === 'M') {
         e.preventDefault();
@@ -132,6 +138,8 @@ function Frame({ children }: { children: ReactNode }) {
           <div className="flex-1">
             <QuickAdd />
           </div>
+          {/* BT-77: odds in any format → decimal, as you type */}
+          <OddsBox />
           {/* BT-26: one money scope for every page; BT-60: it and the units view live in one menu */}
           <ViewMenu scope={scope} onScope={setScope} units={unitsView} onUnits={setUnitsView} />
           {/* BT-33: what you have now, per money type; BT-55: a tile on the Bets page instead */}

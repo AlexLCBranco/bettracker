@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-07
+- BT-77 — Odds converter in the top bar (v0.111.0)
+  A small Odds box in the top bar (key O) reads odds in any format as you type: -210 shows 1.48 Semi, and several separated by ; show each one and their product.
 - BT-74 — Box score links on games (v0.110.0)
   An NBA game in the Bets table gets a BOX mark (NBA.com's box score) and an HJ mark (Hoops Junkie) by itself, found from its teams and date; a football game gets a G mark that searches Google for the match.
 - BT-73 — A dutch has its own label and its own notes, above its splits (v0.109.0)

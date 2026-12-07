@@ -18,19 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-77 — Odds converter in the top bar
-**In short:** Type odds in any format (like -210) in a small box in the top bar and read the decimal odds at once.
-**Batch:** A
-
-From the owner, 2026-12-07: when he meets American odds like -210, the quickest way he has to see what they are is
-to open the Banked tab and type them into a banked bet's "what if". He wants that without the Banked page.
-- A small "Odds" box in the top bar, on every page, with a key to jump to it (pick a free one and list it under "?").
-- It reads every format the Betting Tool already reads (same parser) and shows, as he types, with no Enter: the
-  decimal odds (-210 → 1.48), the tier (Mini / Semi / Pepsi / Shot) and the American form when he typed decimal.
-- Several odds separated by ";" show each one and their product ("-210; 1,25 → 1.48 × 1.25 = 1.85 Shot").
-- Esc clears and leaves the box. It never changes a bet. The top bar keeps its height.
-- Tests: unit for the readout text (American, decimal, fractional, several at once); e2e: type -210, see 1.48.
-
 ### BT-75 — Copy a day's bets as cards (picture for the gauntlet whiteboard)
 **In short:** One button on a day copies that day's bets as a picture of neat small cards, ready to paste on the whiteboard.
 **Batch:** B
