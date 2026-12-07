@@ -68,6 +68,8 @@ async function fill() {
   await db.saveBatch(pp.value);
   await db.saveGameLink({ game: 'lal x bos', date: '2026-11-01', site: 'sofascore', url: 'https://www.sofascore.com/x' });
   await db.saveUnitSettings({ unitSizes: { real: 25, bonus: 10, hypothetical: null }, offered: ['real'] });
+  // BT-73: a dutch's own label and notes
+  await db.patchDutchNote('dutch-1', { label: 'good read', preAnalysis: 'both sides' });
 }
 
 describe('backup and restore', () => {
@@ -76,7 +78,7 @@ describe('backup and restore', () => {
     const src = open('source.db');
     const first = formatBackup(await takeBackup(src));
     const names = parseBackup(first).tables.map((t) => t.name);
-    expect(names).toEqual(expect.arrayContaining(['bets', 'legs', 'meta', 'money_entries', 'pp_batches', 'pp_legs', 'pp_tickets', 'game_links']));
+    expect(names).toEqual(expect.arrayContaining(['bets', 'legs', 'meta', 'money_entries', 'pp_batches', 'pp_legs', 'pp_tickets', 'game_links', 'dutch_notes']));
     for (const t of parseBackup(first).tables.filter((x) => x.name !== 'meta')) expect(t.rows.length, t.name).toBeGreaterThan(0);
 
     // an unchanged database gives an identical file (stable row order), and taking it changed nothing
