@@ -24,8 +24,14 @@ test('BT-55: the tiles hold the same values on every tab; All shows R$ and H$ si
   await expect(page.getByTestId('stat-open-amount')).toHaveText('R$ 50,00');
   await expect(page.getByTestId('stat-pending-value')).toHaveText('2');
   await expect(page.getByTestId('stat-to-settle')).toHaveText('1 to settle');
-  // the record says where the rest went: pending and settled as neither win nor loss
-  await expect(page.getByTestId('stat-record')).toHaveText('1W / 1L · 2 pending · 1 other');
+  // the record: wins, losses and pending; the bets settled as neither are one click away, by name
+  const record = page.getByTestId('stat-record');
+  await expect(record).toHaveText('1W / 1L · 2 pending');
+  await expect(page.getByTestId('stat-record-other')).toHaveCount(0);
+  await record.click();
+  await expect(page.getByTestId('stat-record-other')).toHaveText('1 void');
+  await record.click();
+  await expect(page.getByTestId('stat-record-other')).toHaveCount(0);
   await expect(page.getByTestId('stat-wagered')).toHaveText(/^5 of \d+ bets$/);
   const onAll = await values();
   for (const tab of [/To settle/, /Upcoming/, /Banked/]) {

@@ -2,8 +2,8 @@
 
 // BT-55: the Bets page's headline tiles: Net (with a sparkline and the small figures under it), Bankroll, Open.
 
-import type { ReactNode } from 'react';
-import { sparkPath, type HeadlineGroup } from '@/lib/headline';
+import { useState, type ReactNode } from 'react';
+import { otherText, sparkPath, type HeadlineGroup } from '@/lib/headline';
 import { formatMoney } from '@/lib/money';
 import { formatPercent } from '@/lib/stats';
 import { formatUnits } from '@/lib/units';
@@ -35,8 +35,42 @@ function Spark({ values }: { values: number[] }) {
   );
 }
 
-/** Bets that count toward neither the wins, the losses nor the pending. */
-const other = (s: HeadlineGroup['summary']) => s.betCount - s.wins - s.losses - s.pendingCount;
+/**
+ * "14W / 10L · 7 pending". The bets settled as neither a win nor a loss (void, cash-out, half results, a dutch that
+ * broke even) stay out of the line: a click on the record names them, another click hides them again.
+ */
+function WinLoss({ s, testId }: { s: HeadlineGroup['summary']; testId?: string }) {
+  const [open, setOpen] = useState(false);
+  const rest = otherText(s.other);
+  const text = `${s.wins}W / ${s.losses}L${s.pendingCount > 0 ? ` · ${s.pendingCount} pending` : ''}`;
+  if (!rest) {
+    return (
+      <span className="text-zinc-500" data-testid={testId}>
+        {text}
+      </span>
+    );
+  }
+  return (
+    <>
+      <button
+        type="button"
+        className="text-zinc-500 underline decoration-zinc-700 decoration-dotted underline-offset-2 hover:text-zinc-300"
+        aria-expanded={open}
+        title={open ? 'Hide the bets that are neither a win nor a loss' : 'Show the bets settled as neither a win nor a loss (void, cash-out, half results, a dutch that broke even)'}
+        onClick={() => setOpen((o) => !o)}
+        data-testid={testId}
+      >
+        {text}
+      </button>
+      {open && (
+        <span className="text-zinc-500">
+          {' · '}
+          <span data-testid={testId && `${testId}-other`}>{rest}</span>
+        </span>
+      )}
+    </>
+  );
+}
 
 /** One money group's Net: the big figure, the sparkline, then ROI, win rate, wagered and bonus as small text. */
 function NetGroup({ g, many }: { g: HeadlineGroup; many: boolean }) {
@@ -67,15 +101,7 @@ function NetGroup({ g, many }: { g: HeadlineGroup; many: boolean }) {
           <b className="font-semibold tabular-nums text-zinc-200" data-testid={many ? undefined : 'stat-winrate-value'}>
             {formatPercent(s.winRate)}
           </b>{' '}
-          <span className="text-zinc-500" data-testid={many ? undefined : 'stat-record'}>
-            {s.wins}W / {s.losses}L
-            {s.pendingCount > 0 && ` · ${s.pendingCount} pending`}
-            {other(s) > 0 && (
-              <span title="Settled as neither a win nor a loss: void, cash-out, half won or lost, or a dutch that broke even">
-                {` · ${other(s)} other`}
-              </span>
-            )}
-          </span>
+          <WinLoss s={s} testId={many ? undefined : 'stat-record'} />
         </span>
         <span data-testid={many ? undefined : 'stat-wagered-line'}>
           Wagered{' '}

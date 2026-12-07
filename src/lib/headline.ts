@@ -6,6 +6,7 @@ import { cumulativeProfit, summarize, type Summary } from './stats';
 import { asUnitBets, formatUnits } from './units';
 import { formatMoney } from './money';
 import type { Bet } from './types';
+import type { OtherCounts } from './dutch';
 
 export interface HeadlineGroup {
   /** The money its figures are in: "real" (real + bonus bets, as the Real scope counts), "bonus" or "hypothetical". */
@@ -36,6 +37,15 @@ export function headline(bets: Bet[], scope: MoneyScope, unitsView: boolean): He
     const counted = u ?? g;
     return { money, summary: summarize(counted), curve: cumulativeProfit(counted).map((p) => p.cumulative), units: !!u, moneySummary: hypo && u ? summarize(g) : null };
   });
+}
+
+const OTHER_ORDER = ['void', 'cash-out', 'half-won', 'half-lost', 'even'] as const;
+
+/** The bets that are neither a win, a loss nor pending, by name: "2 void · 1 cash-out"; "" with none. */
+export function otherText(other: OtherCounts): string {
+  return OTHER_ORDER.filter((k) => other[k])
+    .map((k) => `${other[k]} ${k === 'even' ? 'break-even' : k}`)
+    .join(' · ');
 }
 
 /** An SVG path for a sparkline of `values` in a w × h box (a flat line for one point); "" with none. */

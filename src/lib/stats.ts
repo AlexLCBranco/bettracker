@@ -1,4 +1,4 @@
-import { countBets } from './dutch';
+import { countBets, type OtherCounts } from './dutch';
 import { bonusSpentOf, profit, realStake } from './money';
 import { chainSummary, chainsOf, collapseRollovers } from './rollover';
 import type { Bet } from './types';
@@ -15,6 +15,8 @@ export interface Summary {
   wins: number;
   losses: number;
   pendingCount: number;
+  /** The bets that are neither a win, a loss nor pending, per result (see countBets). */
+  other: OtherCounts;
   /** What is riding on pending bets now (see ridingAmount): a shot at what it has grown to. */
   pendingAmount: number;
   settledStake: number;
@@ -67,7 +69,7 @@ export function summarize(bets: Bet[]): Summary {
       bonusWon += profit(b);
     }
   }
-  const { count, pending: pendingCount, wins, losses } = countBets(bets);
+  const { count, pending: pendingCount, wins, losses, other } = countBets(bets);
   return {
     netProfit: round2(netProfit),
     roi: settledStake > 0 ? netProfit / settledStake : null,
@@ -77,6 +79,7 @@ export function summarize(bets: Bet[]): Summary {
     wins,
     losses,
     pendingCount,
+    other,
     pendingAmount: ridingAmount(bets),
     settledStake: round2(settledStake),
     bonusSpent: round2(bonusSpent),

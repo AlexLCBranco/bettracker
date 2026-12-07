@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { headline, moneyGroups, sparkPath, vsText } from '@/lib/headline';
+import { headline, moneyGroups, otherText, sparkPath, vsText } from '@/lib/headline';
 import { filterBets, NO_FILTERS } from '@/lib/filters';
 import { tabBets, tabDays } from '@/lib/view';
 import { byMoney } from '@/lib/scope';
@@ -89,5 +89,36 @@ describe('headline: hypothetical in units with money beside (2026-11-28)', () =>
     const { bet } = await import('./helpers');
     const [hypo] = headline([bet({ money: 'hypothetical', unitSize: null, stake: 100, result: 'won' })], 'hypothetical', false);
     expect(hypo).toMatchObject({ units: false, moneySummary: null });
+  });
+});
+
+describe('the bets that are neither a win, a loss nor pending, by name', () => {
+  it('counts them per result, a break-even dutch once', () => {
+    const { summary: s } = headline(
+      [
+        bet({ result: 'won' }),
+        bet({ result: 'lost' }),
+        bet({ result: 'pending' }),
+        bet({ result: 'void' }),
+        bet({ result: 'void' }),
+        bet({ result: 'cash-out', cashout: 80 }),
+        bet({ result: 'half-won' }),
+        bet({ result: 'half-lost' }),
+        bet({ result: 'won', stake: 50, odds: 2, dutchId: 'even' }),
+        bet({ result: 'lost', stake: 50, odds: 2, dutchId: 'even' }),
+      ],
+      'real',
+      false,
+    )[0]!;
+    expect(s.other).toEqual({ void: 2, 'cash-out': 1, 'half-won': 1, 'half-lost': 1, even: 1 });
+    // they are exactly the bets the record leaves out
+    expect(Object.values(s.other).reduce((a, b) => a + b, 0)).toBe(s.betCount - s.wins - s.losses - s.pendingCount);
+    expect(otherText(s.other)).toBe('2 void · 1 cash-out · 1 half-won · 1 half-lost · 1 break-even');
+  });
+
+  it('has nothing to say when every bet is a win, a loss or pending', () => {
+    const { summary: s } = headline([bet({ result: 'won' }), bet({ result: 'pending' })], 'real', false)[0]!;
+    expect(s.other).toEqual({});
+    expect(otherText(s.other)).toBe('');
   });
 });
