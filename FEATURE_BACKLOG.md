@@ -56,6 +56,19 @@ in the game editor.
   change row height or alignment. The feed failing must not slow or break the Bets page.
 - Tests: unit for team matching and the addresses; e2e with a saved copy of the feed (no live request in tests).
 
+### BT-77 — Odds converter in the top bar
+**In short:** Type odds in any format (like -210) in a small box in the top bar and read the decimal odds at once.
+**Batch:** A
+
+From the owner, 2026-12-07: when he meets American odds like -210, the quickest way he has to see what they are is
+to open the Banked tab and type them into a banked bet's "what if". He wants that without the Banked page.
+- A small "Odds" box in the top bar, on every page, with a key to jump to it (pick a free one and list it under "?").
+- It reads every format the Betting Tool already reads (same parser) and shows, as he types, with no Enter: the
+  decimal odds (-210 → 1.48), the tier (Mini / Semi / Pepsi / Shot) and the American form when he typed decimal.
+- Several odds separated by ";" show each one and their product ("-210; 1,25 → 1.48 × 1.25 = 1.85 Shot").
+- Esc clears and leaves the box. It never changes a bet. The top bar keeps its height.
+- Tests: unit for the readout text (American, decimal, fractional, several at once); e2e: type -210, see 1.48.
+
 ### BT-75 — Copy a day's bets as cards (picture for the gauntlet whiteboard)
 **In short:** One button on a day copies that day's bets as a picture of neat small cards, ready to paste on the whiteboard.
 **Batch:** B
@@ -117,11 +130,3 @@ When gauntlet has it, this item is small:
 - The mark shows on every day: bettracker cannot tell which days have a page, gauntlet answers that after the
   click. No change to row height or alignment.
 - Tests: unit test for the address built from a date; e2e that the header's mark has the right href.
-
-### BT-77 — "What if" from the menu, without the Banked page
-**In short:** Try other odds on a bet and see the result, from a button that does not need the Banked list.
-From the owner, 2026-12-07: "a what if button on the menu for me to change odds without having to use the banked
-page". Today "what if" (BT-49) only exists on an open shot's row and in the top-bar Banked list.
-Blocked: which one does he mean? (a) "what if" in the top menu as a free calculator: type a stake, the odds so far
-and next-leg odds, no banked shot needed; (b) "what if" on any pending bet or dutch row: change its odds and see
-stakes, payout and tier without editing the bet; (c) something else.
