@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-07
+- A game typed with no spaces around the @ ("Spurs@Mavericks") is read as two teams (v0.115.2)
+  NBA games typed that way now get their BOX and HJ marks, and count as the same game as "Spurs @ Mavericks" everywhere; nothing saved changed.
 - The Google mark on a football game reads "GAME", not "G" (v0.115.1)
   The small search mark next to a football game now says GAME, so it no longer looks like a "G" (goal) typed in the bet.
 - BT-78 — Soccer games read "Home x Away", NBA stays "Away @ Home" (v0.115.0)

@@ -50,6 +50,9 @@ describe('BT-20: consistent text', () => {
       'A vs B',
     ]);
     expect(tidyGame('Saxony')).toBe('Saxony');
+    // typed with no spaces around the @ (owner, 2026-12-07): still two teams
+    expect(['Spurs@Mavericks', '76ers@Hawks', 'Jazz @Blazers', 'Jazz@ Blazers'].map(tidyGame)).toEqual(['Spurs vs Mavericks', '76ers vs Hawks', 'Jazz vs Blazers', 'Jazz vs Blazers']);
+    expect(gameTeams('Spurs@Mavericks')).toEqual(['Spurs', 'Mavericks']);
     expect(gameTeams('Celtics @ Warriors')).toEqual(['Celtics', 'Warriors']);
     expect(gameTeams('Celtics')).toEqual([]);
   });

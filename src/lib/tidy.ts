@@ -4,7 +4,8 @@
 //  - proper name casing: a name typed "Mccain" or "mccain" is written "McCain" once "McCain" has been seen
 
 /** "@", "v", "v.", "vs", "vs.", "x" between two names → " vs ". */
-const GAME_SEP = /\s+(?:@|vs?\.?|x)\s+/gi;
+// "@" splits with or without spaces around it ("Spurs@Mavericks"); the words need them ("Saxony", "Wolves")
+const GAME_SEP = /\s*@\s*|\s+(?:vs?\.?|x)\s+/gi;
 
 export function tidyGame(game: string): string {
   return game.trim().replace(GAME_SEP, ' vs ');

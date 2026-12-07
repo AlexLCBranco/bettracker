@@ -84,6 +84,9 @@ describe('a row’s marks', () => {
       ['HJ', 'https://hoopsjunkie.io/games/2026-10-20/bos-vs-det'],
     ]);
   });
+  it('an NBA game typed with no spaces around the @ ("Celtics@Pistons") gets its marks too', () => {
+    expect(marks([bet({ gameDate: '2026-10-20', legs: [leg({ sport: 'NBA', game: 'Celtics@Pistons' })] })]).map((x) => x[0])).toEqual(['BOX', 'HJ']);
+  });
   it('a pasted link stays and shows first; its site is not added a second time', () => {
     const pasted = { game: 'celtics vs pistons', date: '2026-10-20', site: 'hoopsjunkie', url: 'https://hoopsjunkie.io/mine' };
     expect(marks([nba], [pasted])).toEqual([
