@@ -43,3 +43,15 @@ export function oddsReadout(typed: string): OddsReadout | null {
   const product = Math.round(odds.reduce((a, b) => a * b, 1) * 100) / 100;
   return { text: `${odds.map((o) => formatOdds(o, 2)).join(' × ')} = ${withTier(product)}`, ok: true };
 }
+
+/**
+ * BT-79: the odds "Place this bet" puts in the New bet form: the decimal number the readout shows ("-210" → "1.48";
+ * several with ";" → their product, the number after "="). null while the box is empty or cannot be read.
+ */
+export function placeOdds(typed: string): string | null {
+  const parts = typed.split(';').map((p) => p.trim()).filter(Boolean);
+  if (!parts.length) return null;
+  const odds = parts.map((p) => oddsFromText(p));
+  if (odds.some((o) => o == null)) return null;
+  return formatOdds((odds as number[]).reduce((a, b) => a * b, 1), 2);
+}

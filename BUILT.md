@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-07
+- BT-79 — "Place this bet" on the Odds box (v0.114.0)
+  Type odds in the top bar's "Odds (O)" box and a "Place this bet" button shows next to the answer; it (or Enter) opens New bet with those odds filled in, from any page, and nothing is saved until you save the form.
 - BT-76 — Missions: bookmaker tasks that pay a bonus (v0.113.0)
   A Missions page tracks each task's progress from the real-money bets logged at that book, "Claim" on a done one puts its reward into the bankroll once, and bets that count show a small M mark.
 - BT-75 — Copy a day's bets as cards (v0.112.0)
