@@ -3,7 +3,7 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-07
-- Bets table: a pending dutch's label button fits (v0.111.1)
+- Bets table: a pending dutch's label button fits (v0.111.2)
   On a pending dutch the button reads "+ label" and the Actions column is a little wider, so the table never scrolls sideways.
 - BT-77 — Odds converter in the top bar (v0.111.0)
   A small Odds box in the top bar (key O) reads odds in any format as you type: -210 shows 1.48 Semi, and several separated by ; show each one and their product.

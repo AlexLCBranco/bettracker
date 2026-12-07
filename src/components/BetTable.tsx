@@ -302,7 +302,7 @@ export function BetTable({ days, selected, select, settle, annotating, annotate,
           <col className="w-[108px]" />
           <col className="w-[92px]" />
           {/* BT-73: wide enough for a pending combination dutch: its settle buttons and "+ label" */}
-          <col className="w-[304px]" />
+          <col className="w-[320px]" />
         </colgroup>
         <thead>
           <tr className="text-left">
