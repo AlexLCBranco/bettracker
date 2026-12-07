@@ -2,7 +2,7 @@
 // Which bets become which cards, and every text on them, is decided here (pure); CardsCopy.tsx only draws them.
 
 import { betLabel, dutchSummary, type BetRow, type GroupOutcome } from './dutch';
-import { dutchLabel, type DutchNotes } from './dutchNotes';
+import { dutchLabel, rolloverLabel, type DutchNotes } from './dutchNotes';
 import { formatMoney, formatOdds } from './money';
 import { chainPending, chainSummary, isLadder, type ChainOutcome } from './rollover';
 import { legGames } from './table';
@@ -139,7 +139,8 @@ export function rowCard(r: BetRow, o: CardOptions = {}): BetCard {
     stake: stakeText([s.bets[0]!], units),
     money: s.bets[0]!.money,
     pill: { label: CHAIN_LABEL[s.outcome], tone: groupTone(chainPending(s.outcome) ? 'pending' : (s.outcome as GroupOutcome)) },
-    label: labels.length === 1 ? labels[0]! : '',
+    // its own label, else the one label its bets carry
+    label: rolloverLabel(o.dutchNotes?.[r.rolloverId]).trim() || (labels.length === 1 ? labels[0]! : ''),
     noBrainer: nb,
     actual: '',
     lines: s.bets.map((b) => betLine(b, o)),

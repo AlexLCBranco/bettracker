@@ -39,6 +39,18 @@ export function planDutchLabel(note: DutchNote | undefined, bets: Bet[], typed: 
   return { label, clear: legacy ? bets.filter((b) => normalize(b.label) === normalize(legacy)).map((b) => b.id) : [] };
 }
 
+/**
+ * A rollover (or ladder) keeps its own label and notes in the same store, by its rollover id ("ro-…", never a dutch
+ * id). Its label is only what was typed on its row: the bets under it keep theirs, and are never rewritten.
+ */
+export const rolloverLabel = (note: DutchNote | undefined): string => note?.label ?? '';
+
+/** Saving a label typed on the rollover row: it goes on the rollover, no bet is touched. null = nothing changed. */
+export function planRolloverLabel(note: DutchNote | undefined, typed: string): { label: string; clear: string[] } | null {
+  const label = cleanLabel(typed);
+  return label === rolloverLabel(note).trim() ? null : { label, clear: [] };
+}
+
 const cleanLabel = (v: unknown) => (typeof v === 'string' ? v : '').replace(/\s+/g, ' ').trim().slice(0, 60);
 const cleanText = (v: unknown) => (typeof v === 'string' ? v : '').trim().slice(0, 20_000);
 const ID = /^[A-Za-z0-9_-]{1,100}$/;

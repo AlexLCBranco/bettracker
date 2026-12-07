@@ -35,7 +35,7 @@ import { dayGames, type DayGame } from '@/lib/gamesInvolved';
 import { betResultLine, betsText, blockAt, displayGame, dutchResultLine, legGames, legMarkets, recordText, weekTotals, type DayGroup, type DayNet } from '@/lib/table';
 import type { Settler } from './useSettle';
 import { losingLegs } from '@/lib/actuals';
-import { dutchLabel, dutchTexts } from '@/lib/dutchNotes';
+import { dutchLabel, dutchTexts, rolloverLabel } from '@/lib/dutchNotes';
 import { normalize } from '@/lib/autocomplete';
 import { Annotator, LabelChip, LossLine } from './Annotator';
 import { bankAgainNeeds, chainLegs, chainPending, chainSummary, firstFactor, goalText, isLadder, ladderOf, ladderProgress, ladderStrip, needsText, tierOf, type ChainOutcome } from '@/lib/rollover';
@@ -375,7 +375,13 @@ export function BetTable({ days, selected, select, settle, annotating, annotate,
                     <RolloverGroup rolloverId={r.rolloverId} bets={r.bets} day={d.date} {...row} />
                   )}
                   {/* BT-47: the description, opened under its row (under a dutch's or chain's last line) */}
-                  {r.kind === 'dutch' ? <DutchNotesRow dutchId={r.dutchId} bets={r.bets} control={desc} /> : desc.isOpen(rowKey(r), rowBets(r)) && <DescriptionRow rowKey={rowKey(r)} bets={rowBets(r)} cols={COLS} control={desc} />}
+                  {r.kind === 'dutch' ? (
+                    <DutchNotesRow dutchId={r.dutchId} bets={r.bets} control={desc} />
+                  ) : r.kind === 'rollover' ? (
+                    <RolloverNotesRow rolloverId={r.rolloverId} bets={r.bets} control={desc} />
+                  ) : (
+                    desc.isOpen(rowKey(r), rowBets(r)) && <DescriptionRow rowKey={rowKey(r)} bets={rowBets(r)} cols={COLS} control={desc} />
+                  )}
                   {/* a dutch and the shots its splits started are one bet: what they made together, under the block */}
                   {blockAt(d.rows, i)?.last && <BlockTotal dutch={blockAt(d.rows, i)!.lead.bets} shots={blockAt(d.rows, i)!.shots.map((s) => s.bets)} />}
                 </Fragment>
@@ -577,6 +583,15 @@ function DutchNotesRow({ dutchId, bets, control }: { dutchId: string; bets: Bet[
   return <DescriptionRow rowKey={key} bets={bets} cols={COLS} control={control} dutch={{ id: dutchId, name: `Dutch ×${bets.length}${game ? ` · ${tidyText(game, names)}` : ''}` }} />;
 }
 
+/** A rollover's (or ladder's) notes box: its own Pre / Live / Post first, headed by its name, then each bet's. */
+function RolloverNotesRow({ rolloverId, bets, control }: { rolloverId: string; bets: Bet[]; control: DescriptionControl }) {
+  const { dutchNotes } = useApp();
+  const key = `rollover:${rolloverId}`;
+  if (!control.isOpen(key, [dutchTexts(dutchNotes[rolloverId]), ...bets])) return null;
+  const name = isLadder(bets) ? `Ladder ×${bets.length}` : `Rollover ×${chainLegs(bets).length}`;
+  return <DescriptionRow rowKey={key} bets={bets} cols={COLS} control={control} dutch={{ id: rolloverId, kind: 'rollover', name }} />;
+}
+
 function DutchGroup({ bets, dutchId, day, open, toggle, selected, multi, desc, select, settle, annotating, annotate, rollover }: { bets: Bet[]; dutchId: string } & RowProps) {
   const { removeDutch, openDutch, names: nameCasing, gameLinks, dutchNotes, nba } = useApp();
   const s = dutchSummary(bets);
@@ -730,7 +745,7 @@ const CHAIN_LABEL: Record<ChainOutcome, string> = { pending: 'Pending', open: 'O
  * bet needs, with Add leg and Close.
  */
 function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, multi, desc, whatIf = NO_WHATIF, select, settle, annotating, annotate, rollover }: { bets: Bet[]; rolloverId: string } & RowProps) {
-  const { names: nameCasing, remove, undoGroup, bets: allBets, units } = useApp();
+  const { names: nameCasing, remove, undoGroup, bets: allBets, units, dutchNotes } = useApp();
   // BT-39: a shot banked from a dutch split counts the whole dutch's stake in its odds
   const s = chainSummary(raw, allBets);
   const bets = s.bets;
@@ -762,6 +777,12 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
   const strip = ladder ? ladderStrip(bets, (n) => formatMoney(n, money)) : '';
   const [goalOpen, setGoalOpen] = useState(false);
   const router = useRouter();
+  // the rollover's own label and notes (each bet under it keeps its own)
+  const label = rolloverLabel(dutchNotes[rolloverId]);
+  const annotateHere = () => {
+    select(key);
+    annotate(key);
+  };
   return (
     <>
       <tr className={`${ROW} ${GROUP_HEAD}`} data-testid="rollover-row" data-rollover-id={rolloverId} data-key={key} data-selected={isSel || undefined} data-multi={multi.has(key) || undefined} data-tone={tone} data-money={money} data-outcome={s.outcome} onClick={() => select(key)}>
@@ -799,8 +820,9 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
                 )}
               </>
             )}
+            {label && <LabelChip label={label} bets={raw} />}
             {live && <LiveTag bets={raw} />}
-            <DescriptionMark rowKey={key} bets={raw} control={desc} />
+            <DescriptionMark rowKey={key} bets={raw} control={desc} own={dutchTexts(dutchNotes[rolloverId])} />
           </div>
           <SubLine
             parts={[
@@ -841,6 +863,7 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
               onClose={() => setGoalOpen(false)}
             />
           )}
+          {annotating === key && <Annotator kind="rollover" rolloverId={rolloverId} bets={raw} onClose={() => annotate(null)} />}
         </td>
         <td className={NUM} data-testid="rollover-stake" data-col="stake" title="The first bet's stake: the rolled stakes are the same money">
           <span className={MONEY_TEXT[money] || 'text-zinc-200'}>{us && money === 'hypothetical' ? <UnitsAndMoney units={us.stake} money={s.stake} type={money} /> : us ? formatUnits(us.stake) : formatMoney(s.stake, money)}</span>
@@ -955,9 +978,12 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
                   Bank
                 </button>
               )}
+              {/* the label button, when the row has no settle or leg buttons to share the column with (always in the ⋯ menu, and T) */}
+              {!isOpen && !pendingBet && <AnnotateButton onClick={annotateHere} short />}
               <RowMenu
                 label={ladder ? 'More ladder actions' : 'More rollover actions'}
                 items={[
+                  { label: 'Label', icon: '#', onClick: annotateHere },
                   ...(bankable ? [{ label: 'Bank for rollover', icon: '⤴', onClick: () => rollover.bank(last) }] : []),
                   ...(isOpen && !ladder ? [{ label: 'Close shot', icon: '■', onClick: () => rollover.close(bets) }] : []),
                   ...(ladder ? [{ label: 'Set goal', icon: '◎', onClick: () => setGoalOpen(true) }] : []),

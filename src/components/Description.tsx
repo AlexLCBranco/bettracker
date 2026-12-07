@@ -114,8 +114,8 @@ interface Item extends Texts {
   name: string;
 }
 
-/** BT-73: `dutch`: the row is a dutch: its own notes come first, headed by its name, then each split's. */
-export function DescriptionRow({ rowKey, bets, cols, control, dutch }: { rowKey: string; bets: Bet[]; cols: number; control: DescriptionControl; dutch?: { id: string; name: string } }) {
+/** BT-73: `dutch`: the row is a dutch (or, `kind: 'rollover'`, a rollover or ladder): its own notes come first, headed by its name, then each split's (each bet's). */
+export function DescriptionRow({ rowKey, bets, cols, control, dutch }: { rowKey: string; bets: Bet[]; cols: number; control: DescriptionControl; dutch?: { id: string; name: string; kind?: 'dutch' | 'rollover' } }) {
   const { update, undoGroup, dutchNotes, saveDutchNote } = useApp();
   const own = dutch ? dutchTexts(dutchNotes[dutch.id]) : null;
   const items: Item[] = [...(dutch && own ? [{ id: DUTCH, name: dutch.name, ...own }] : []), ...bets.map((b) => ({ id: b.id, name: nameOf(b), ...notesOf(b) }))];
@@ -132,7 +132,7 @@ export function DescriptionRow({ rowKey, bets, cols, control, dutch }: { rowKey:
   const save = () => {
     const changes = descriptionChanges(state.current.bets, state.current.drafts);
     if (!changes.length) return;
-    void undoGroup(changes.length === 1 ? 'Notes edited' : `Notes edited (${changes.length})`, rowKey, () => Promise.all(changes.map((c) => (c.id === DUTCH ? saveDutchNote(dutch!.id, c.patch) : update(c.id, c.patch, {}).catch(() => undefined)))));
+    void undoGroup(changes.length === 1 ? 'Notes edited' : `Notes edited (${changes.length})`, rowKey, () => Promise.all(changes.map((c) => (c.id === DUTCH ? saveDutchNote(dutch!.id, c.patch, dutch!.kind) : update(c.id, c.patch, {}).catch(() => undefined)))));
   };
   const saveRef = useRef(save);
   useEffect(() => {

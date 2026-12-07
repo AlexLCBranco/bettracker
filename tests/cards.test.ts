@@ -87,6 +87,13 @@ describe('rows to cards', () => {
     expect(rowCard({ kind: 'dutch', dutchId: 'd', bets }, { dutchNotes: own }).label).toBe('own label');
   });
 
+  it("a rollover's label is its own, else the one label its bets carry", () => {
+    const bets = [bet({ rolloverId: 'ro-1', label: 'late scratch', result: 'won', banked: true }), bet({ rolloverId: 'ro-1', result: 'lost' })];
+    expect(rowCard({ kind: 'rollover', rolloverId: 'ro-1', bets }).label).toBe('late scratch');
+    const own = { 'ro-1': { dutchId: 'ro-1', label: 'injury', preAnalysis: '', liveAnalysis: '', postAnalysis: '' } };
+    expect(rowCard({ kind: 'rollover', rolloverId: 'ro-1', bets }, { dutchNotes: own }).label).toBe('injury');
+  });
+
   it('a settled dutch takes its pill from its net profit', () => {
     const won = [bet({ dutchId: 'd', result: 'won', odds: 3, stake: 50 }), bet({ dutchId: 'd', result: 'lost', stake: 50 })];
     expect(rowCard({ kind: 'dutch', dutchId: 'd', bets: won }).pill).toEqual({ label: 'Won', tone: 'win' });

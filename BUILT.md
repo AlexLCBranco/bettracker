@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-07
+- A rollover has its own label and its own notes, above its bets (v0.116.0)
+  A rollover or ladder row takes a label (T, "+ label" on a finished one, or Label in its ⋯ menu; the Injury button works) and its notes box starts with the rollover's own Pre / Live / Post, then each bet's.
 - A game typed with no spaces around the @ ("Spurs@Mavericks") is read as two teams (v0.115.2)
   NBA games typed that way now get their BOX and HJ marks, and count as the same game as "Spurs @ Mavericks" everywhere; nothing saved changed.
 - The Google mark on a football game reads "GAME", not "G" (v0.115.1)

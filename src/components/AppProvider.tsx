@@ -124,10 +124,10 @@ interface AppCtx {
   removeGameLink(link: GameLink): Promise<void>;
   /** BT-74: the NBA schedule (empty until it loads, or when the feed is down) and every way a team is typed. */
   nba: { schedule: NbaSchedule; teams: Map<string, string> };
-  /** BT-73: each dutch's own label and notes, by dutch id. */
+  /** BT-73: each dutch's own label and notes, by dutch id (a rollover's too, by its rollover id). */
   dutchNotes: DutchNotes;
   /** Changes the fields named; goes into the undo history (inside an undoGroup: part of that step). */
-  saveDutchNote(dutchId: string, patch: DutchNotePatch): Promise<void>;
+  saveDutchNote(dutchId: string, patch: DutchNotePatch, kind?: 'dutch' | 'rollover'): Promise<void>;
   /** BT-76: missions (a bookmaker's task that pays a bonus), and the active ones each bet counts toward. */
   missions: Mission[];
   missionMarks: Map<string, Mission[]>;
@@ -690,16 +690,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return restored;
   }, [write]);
 
-  const saveDutchNoteRef = useRef<((dutchId: string, patch: DutchNotePatch, undoable?: boolean) => Promise<void>) | null>(null);
+  const saveDutchNoteRef = useRef<((dutchId: string, patch: DutchNotePatch, kind?: 'dutch' | 'rollover', undoable?: boolean) => Promise<void>) | null>(null);
   const saveDutchNote = useCallback(
-    async (dutchId: string, patch: DutchNotePatch, undoable = true) => {
+    async (dutchId: string, patch: DutchNotePatch, kind: 'dutch' | 'rollover' = 'dutch', undoable = true) => {
       const before = dutchNotesRef.current;
       const back = revertDutchPatch(before[dutchId], dutchId, patch);
       const next = { ...before, [dutchId]: applyDutchPatch(before[dutchId], dutchId, patch) };
       dutchNotesRef.current = next;
       setDutchNotes(next);
       let failed = false;
-      if (undoable) history.record({ label: 'Dutch label / notes edited', key: `dutch:${dutchId}`, revert: () => (failed ? undefined : saveDutchNoteRef.current?.(dutchId, back, false)) });
+      if (undoable) history.record({ label: kind === 'rollover' ? 'Rollover label / notes edited' : 'Dutch label / notes edited', key: `${kind}:${dutchId}`, revert: () => (failed ? undefined : saveDutchNoteRef.current?.(dutchId, back, kind, false)) });
       try {
         await write<DutchNote>('/api/dutch-notes', { method: 'PUT', body: JSON.stringify({ dutchId, ...patch }) });
       } catch (e) {
@@ -747,7 +747,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const value: AppCtx = {
     nba,
     dutchNotes,
-    saveDutchNote: (id, patch) => saveDutchNote(id, patch),
+    saveDutchNote: (id, patch, kind) => saveDutchNote(id, patch, kind),
     gameLinks,
     addGameLink,
     removeGameLink,

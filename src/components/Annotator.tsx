@@ -5,7 +5,7 @@
 
 import { useMemo, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { distinctLegs, knownLegResults, parseSoloLine, planActuals, soloLine, soloSettle, type LegEdit, type LossEntry } from '@/lib/actuals';
-import { dutchLabel, planDutchLabel } from '@/lib/dutchNotes';
+import { dutchLabel, planDutchLabel, planRolloverLabel, rolloverLabel } from '@/lib/dutchNotes';
 import { normalize } from '@/lib/autocomplete';
 import { RESULT_LABEL, type Bet, type Result } from '@/lib/types';
 import { INJURY_LABEL, injuryTally, injuryTitle, isInjuryLabel } from '@/lib/injury';
@@ -86,7 +86,11 @@ export function LossLine({ entries }: { entries: LossEntry[] }) {
   );
 }
 
-type Props = { kind: 'bet'; bet: Bet; group: Bet[]; onClose(): void } | { kind: 'dutch'; dutchId: string; bets: Bet[]; onClose(): void };
+type Props =
+  | { kind: 'bet'; bet: Bet; group: Bet[]; onClose(): void }
+  | { kind: 'dutch'; dutchId: string; bets: Bet[]; onClose(): void }
+  // a rollover or ladder: its own label only (what happened is typed on each bet under it)
+  | { kind: 'rollover'; rolloverId: string; bets: Bet[]; onClose(): void };
 
 interface LegField {
   betId: string;
@@ -103,11 +107,12 @@ const MARK: Partial<Record<Result, string>> = { won: '✓', lost: '✗', 'half-w
 
 export function Annotator(props: Props) {
   const { update, suggestFor, notify, undoGroup, labelTones, setLabelTone, dutchNotes, saveDutchNote } = useApp();
-  const group = props.kind === 'dutch' ? props.bets : props.group;
+  const group = props.kind === 'bet' ? props.group : props.bets;
   const soloBet = props.kind === 'bet' && props.bet.type === 'solo' ? props.bet : null;
   // BT-73: a dutch's label is its own (a split's stays on its split)
-  const dutchNote = props.kind === 'dutch' ? dutchNotes[props.dutchId] : undefined;
-  const initialLabel = props.kind === 'dutch' ? dutchLabel(dutchNote, props.bets) : props.bet.label;
+  const groupId = props.kind === 'dutch' ? props.dutchId : props.kind === 'rollover' ? props.rolloverId : '';
+  const dutchNote = groupId ? dutchNotes[groupId] : undefined;
+  const initialLabel = props.kind === 'dutch' ? dutchLabel(dutchNote, props.bets) : props.kind === 'rollover' ? rolloverLabel(dutchNote) : props.bet.label;
 
   const [line, setLine] = useState(() => (soloBet ? soloLine(soloBet) : ''));
   const [label, setLabel] = useState(initialLabel);
@@ -120,7 +125,7 @@ export function Annotator(props: Props) {
   const tone = pick ?? toneOf(labelTones, currentLabel);
   const [legs, setLegs] = useState<LegField[]>(() => {
     if (soloBet) return [];
-    const entries = props.kind === 'dutch' ? distinctLegs(props.bets) : props.bet.legs.map((leg, index) => ({ betId: props.bet.id, index, leg }));
+    const entries = props.kind === 'dutch' ? distinctLegs(props.bets) : props.kind === 'rollover' ? [] : props.bet.legs.map((leg, index) => ({ betId: props.bet.id, index, leg }));
     return entries.map(({ betId, index, leg }) => {
       const b = group.find((x) => x.id === betId)!;
       return {
@@ -145,10 +150,10 @@ export function Annotator(props: Props) {
     } else edits = legs.map((l) => ({ betId: l.betId, index: l.index, actual: l.actual, ...(l.touched && l.result ? { result: l.result } : {}) }));
     const labelChanged = newLabel.trim() !== initialLabel.trim();
     // BT-73: a dutch's label is saved on the dutch; splits that only carried its old shared label hand it over
-    const dutchPlan = props.kind === 'dutch' ? planDutchLabel(dutchNote, props.bets, newLabel) : null;
-    const labelFor = props.kind === 'dutch' ? (dutchPlan?.clear ?? []) : [props.bet.id];
+    const dutchPlan = props.kind === 'dutch' ? planDutchLabel(dutchNote, props.bets, newLabel) : props.kind === 'rollover' ? planRolloverLabel(dutchNote, newLabel) : null;
+    const labelFor = props.kind === 'bet' ? [props.bet.id] : (dutchPlan?.clear ?? []);
     if (pick && newLabel.trim() && pick !== toneOf(labelTones, newLabel)) void setLabelTone(newLabel, pick);
-    const plan = planActuals(group, { legs: edits, ...(labelChanged ? { label: props.kind === 'dutch' ? '' : newLabel, labelFor } : {}) });
+    const plan = planActuals(group, { legs: edits, ...(labelChanged ? { label: props.kind === 'bet' ? newLabel : '', labelFor } : {}) });
     if (soloBet && settle && settleAs) {
       const p = plan.find((x) => x.id === soloBet.id);
       if (p) p.patch.result = settleAs;
@@ -156,8 +161,7 @@ export function Annotator(props: Props) {
     }
     props.onClose();
     if (!plan.length && !dutchPlan) return;
-    const dutchId = props.kind === 'dutch' ? props.dutchId : '';
-    void undoGroup('Label / actual result saved', undefined, () => Promise.all([...(dutchPlan ? [saveDutchNote(dutchId, { label: dutchPlan.label })] : []), ...plan.map((p) => update(p.id, p.patch, {}))]))
+    void undoGroup('Label / actual result saved', undefined, () => Promise.all([...(dutchPlan ? [saveDutchNote(groupId, { label: dutchPlan.label }, props.kind === 'rollover' ? 'rollover' : 'dutch')] : []), ...plan.map((p) => update(p.id, p.patch, {}))]))
       .then(() => notify('Saved'))
       .catch(() => undefined);
   };

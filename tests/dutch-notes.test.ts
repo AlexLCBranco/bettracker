@@ -1,6 +1,6 @@
 // BT-73: a dutch's own label and notes, apart from its splits'.
 import { describe, expect, it } from 'vitest';
-import { applyDutchPatch, dutchLabel, dutchTexts, emptyDutchNote, planDutchLabel, readDutchPatch, revertDutchPatch } from '@/lib/dutchNotes';
+import { applyDutchPatch, dutchLabel, dutchTexts, emptyDutchNote, planDutchLabel, planRolloverLabel, readDutchPatch, revertDutchPatch, rolloverLabel } from '@/lib/dutchNotes';
 import { buildExport, parseImport } from '@/lib/transfer';
 import { dutchBets } from './helpers';
 
@@ -28,6 +28,20 @@ describe('the dutch label', () => {
     expect(planDutchLabel(undefined, old, 'late scratch')).toBeNull();
     expect(planDutchLabel(undefined, old, 'injury')).toEqual({ label: 'injury', clear: old.map((b) => b.id) });
     expect(planDutchLabel(undefined, old, '')).toEqual({ label: '', clear: old.map((b) => b.id) });
+  });
+});
+
+describe('the rollover label', () => {
+  it('is only what was typed on the rollover: a label its bets share is theirs', () => {
+    expect(rolloverLabel(undefined)).toBe('');
+    expect(rolloverLabel({ ...emptyDutchNote('ro-1'), preAnalysis: 'x' })).toBe('');
+    expect(rolloverLabel({ ...emptyDutchNote('ro-1'), label: 'injury' })).toBe('injury');
+  });
+  it('saving it never touches a bet', () => {
+    expect(planRolloverLabel(undefined, '  bad   read ')).toEqual({ label: 'bad read', clear: [] });
+    expect(planRolloverLabel({ ...emptyDutchNote('ro-1'), label: 'bad read' }, 'bad read ')).toBeNull();
+    expect(planRolloverLabel({ ...emptyDutchNote('ro-1'), label: 'bad read' }, '')).toEqual({ label: '', clear: [] });
+    expect(planRolloverLabel(undefined, ' ')).toBeNull();
   });
 });
 

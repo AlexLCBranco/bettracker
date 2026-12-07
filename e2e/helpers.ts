@@ -78,7 +78,7 @@ export const test = base.extend<{ tag: string }>({
       const tagged = await betsTagged(request, tag);
       for (const b of tagged) ids.add(b.id);
       // BT-73: the label / notes of the dutches it made
-      for (const d of new Set(tagged.map((b) => b.dutchId).filter(Boolean))) await request.delete('/api/dutch-notes', { data: { dutchId: d } });
+      for (const d of new Set(tagged.flatMap((b) => [b.dutchId, b.rolloverId]).filter(Boolean))) await request.delete('/api/dutch-notes', { data: { dutchId: d } });
       await deleteIds(request, ids);
       // BT-76: its missions (tag in the book or task), before the entries: a claim's reward carries the tag in its book
       await deleteMissionIds(request, (await listMissions(request)).filter((m) => m.book.includes(tag) || m.task.includes(tag)).map((m) => m.id));
