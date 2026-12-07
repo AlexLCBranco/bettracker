@@ -1,5 +1,5 @@
 import { normalize } from './autocomplete';
-import { withWholeGroups } from './dutch';
+import { countedAs, withWholeGroups, type OtherKind } from './dutch';
 import type { Bet, BetType, Money, Result, Situation } from './types';
 
 /** "dutch" = bets logged as a dutch; "solo" = solo bets that are not part of one. */
@@ -18,9 +18,11 @@ export interface Filters {
   text: string;
   /** Real or hypothetical money only (BT-14); "" = both. */
   money: Money | '';
+  /** Only the bets the headline record counts under this name (void, cash-out, half results, break-even); "" = all. */
+  other: OtherKind | '';
 }
 
-export const NO_FILTERS: Filters = { from: '', to: '', book: '', sport: '', type: '', situation: '', result: '', text: '', money: '' };
+export const NO_FILTERS: Filters = { from: '', to: '', book: '', sport: '', type: '', situation: '', result: '', text: '', money: '', other: '' };
 
 const typeOf = (b: Bet): TypeFilter => (b.dutchId ? 'dutch' : b.type);
 
@@ -44,5 +46,6 @@ export function filterBets(bets: Bet[], f: Filters): Bet[] {
       (!f.money || b.money === f.money) &&
       (!text || [b.betText, b.preAnalysis, b.liveAnalysis, b.postAnalysis, ...b.legs.flatMap((l) => [l.game, l.market, l.selection])].some((s) => normalize(s).includes(text))),
   );
-  return withWholeGroups(bets, matched);
+  const whole = withWholeGroups(bets, matched);
+  return f.other ? countedAs(whole, f.other) : whole;
 }

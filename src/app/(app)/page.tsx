@@ -442,7 +442,7 @@ function Bets() {
     <div className="space-y-3">
       <h1 className="sr-only">Bets</h1>
       <RestoreRescale />
-      <Headline groups={head} betCount={headCount} totalCount={totalCount} toSettle={counts.settle} openSettle={() => setTab('settle')} unitsView={unitsView} period={<PeriodSwitch value={custom ? 'custom' : period} onChange={pickPeriod} />} />
+      <Headline groups={head} betCount={headCount} totalCount={totalCount} toSettle={counts.settle} openSettle={() => setTab('settle')} unitsView={unitsView} other={{ picked: f.other, pick: (k) => set('other', f.other === k ? '' : k) }} period={<PeriodSwitch value={custom ? 'custom' : period} onChange={pickPeriod} />} />
 
       {/* BT-57: Search stays visible; the other filters open from one button, and each one in use is a chip */}
       <div className="flex flex-wrap items-center gap-2" data-testid="filters">

@@ -25,6 +25,7 @@ export function filterChips(f: Filters, dates: { from: string; to: string }, gam
   if (f.type) out.push({ key: 'type', label: `Type: ${TYPE_LABEL[f.type] ?? f.type}` });
   if (f.situation) out.push({ key: 'situation', label: `Situation: ${SITUATION_LABEL[f.situation] ?? f.situation}` });
   if (f.result) out.push({ key: 'result', label: `Result: ${RESULT_LABEL[f.result]}` });
+  if (f.other) out.push({ key: 'other', label: `Counted as: ${f.other === 'even' ? 'Break-even' : RESULT_LABEL[f.other]}` });
   if (game) out.push({ key: 'game', label: `Game: ${game}` });
   return out;
 }

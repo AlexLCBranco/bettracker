@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-06
+- Bets headline: the names behind the record are clickable (v0.106.0)
+  Clicking "2 cash-out" (or void, half-won, half-lost, break-even) shows only those bets, with a "Counted as" chip to take it off.
 - Bets headline: the "other" count is hidden behind a click on the record (v0.105.0)
   The line under Net shows only wins, losses and pending; clicking it names the rest (void, cash-out, half-won, half-lost, break-even).
 - BT-70 — Automatic nightly backup of the database (scripts only; the site stays v0.104.0)

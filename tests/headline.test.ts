@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { headline, moneyGroups, otherText, sparkPath, vsText } from '@/lib/headline';
+import { headline, moneyGroups, otherParts, otherText, sparkPath, vsText } from '@/lib/headline';
 import { filterBets, NO_FILTERS } from '@/lib/filters';
 import { tabBets, tabDays } from '@/lib/view';
 import { byMoney } from '@/lib/scope';
@@ -114,6 +114,22 @@ describe('the bets that are neither a win, a loss nor pending, by name', () => {
     // they are exactly the bets the record leaves out
     expect(Object.values(s.other).reduce((a, b) => a + b, 0)).toBe(s.betCount - s.wins - s.losses - s.pendingCount);
     expect(otherText(s.other)).toBe('2 void · 1 cash-out · 1 half-won · 1 half-lost · 1 break-even');
+  });
+
+  it('a name picked from the record leaves exactly the bets it counted', () => {
+    const solo = bet({ result: 'void' });
+    // a dutch with a void split is a win or a loss, never "1 void"
+    const dutch = [bet({ result: 'void', dutchId: 'd' }), bet({ result: 'won', stake: 50, odds: 3, dutchId: 'd' })];
+    const even = [bet({ result: 'won', stake: 50, odds: 2, dutchId: 'even' }), bet({ result: 'lost', stake: 50, odds: 2, dutchId: 'even' })];
+    const all = [bet({ result: 'won' }), solo, ...dutch, ...even, bet({ result: 'cash-out', cashout: 80 })];
+    expect(headline(all, 'real', false)[0]!.summary.other).toEqual({ void: 1, even: 1, 'cash-out': 1 });
+    expect(filterBets(all, { ...NO_FILTERS, other: 'void' })).toEqual([solo]);
+    expect(filterBets(all, { ...NO_FILTERS, other: 'even' })).toEqual(even);
+    expect(filterBets(all, { ...NO_FILTERS, other: 'half-won' })).toEqual([]);
+    // the record of what is left is that name alone
+    const left = headline(filterBets(all, { ...NO_FILTERS, other: 'even' }), 'real', false)[0]!.summary;
+    expect([left.betCount, left.wins, left.losses, left.other]).toEqual([1, 0, 0, { even: 1 }]);
+    expect(otherParts(left.other)).toEqual([{ key: 'even', text: '1 break-even' }]);
   });
 
   it('has nothing to say when every bet is a win, a loss or pending', () => {

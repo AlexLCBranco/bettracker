@@ -143,7 +143,32 @@ export interface Counts {
   other: OtherCounts;
 }
 
-export type OtherCounts = Partial<Record<Exclude<Result, 'pending' | 'won' | 'lost'> | 'even', number>>;
+export type OtherKind = Exclude<Result, 'pending' | 'won' | 'lost'> | 'even';
+export type OtherCounts = Partial<Record<OtherKind, number>>;
+
+type Chains = ReturnType<typeof chainsOf>;
+
+/** A dutch row's bets as they are counted: a split that started a shot stands for its whole shot. */
+const dutchMembers = (bets: Bet[], chains: Chains) => bets.map((b) => (b.rolloverId ? chainAsBet(chains.get(b.rolloverId)!) : b));
+
+/** What a row counts as; null for a row that is not counted on its own (a shot counted with its dutch). */
+function rowOutcome(r: BetRow, chains: Chains, inChain: ReadonlySet<string>): Result | GroupOutcome | null {
+  // a shot started from a dutch split is counted with its dutch: dutch + shot are ONE bet (a dutch placed as a
+  // later leg, BT-54, is inside the shot and has no row of its own: the shot counts)
+  if (r.kind === 'rollover' && r.bets.some((b) => b.dutchId && !inChain.has(b.dutchId))) return null;
+  if (r.kind === 'bet') return r.bet.result;
+  return r.kind === 'dutch' ? groupOutcome(dutchMembers(r.bets, chains)) : chainOutcomeForCount(r.bets);
+}
+
+/** The bets countBets counts as `kind` (see Counts.other), each with the whole of its dutch or shot. */
+export function countedAs(bets: Bet[], kind: OtherKind): Bet[] {
+  const chains = chainsOf(bets);
+  const inChain = chainDutchIds(bets);
+  const hit = groupRows(bets)
+    .filter((r) => rowOutcome(r, chains, inChain) === kind)
+    .flatMap((r) => (r.kind === 'bet' ? [r.bet] : r.bets));
+  return withWholeGroups(bets, hit);
+}
 
 /**
  * Counts with a dutch as one bet. A plain bet is a win only when its result is won, a loss only when lost (half
@@ -156,25 +181,16 @@ export function countBets(bets: Bet[]): Counts {
   const chains = chainsOf(bets);
   const inChain = chainDutchIds(bets);
   for (const r of groupRows(bets)) {
-    // a shot started from a dutch split is counted with its dutch: dutch + shot are ONE bet (a dutch placed as a
-    // later leg, BT-54, is inside the shot and has no row of its own: the shot counts)
-    if (r.kind === 'rollover' && r.bets.some((b) => b.dutchId && !inChain.has(b.dutchId))) continue;
+    const o = rowOutcome(r, chains, inChain);
+    if (o === null) continue;
     c.count++;
-    if (r.kind === 'bet') {
-      if (r.bet.result === 'pending') c.pending++;
-      else if (r.bet.result === 'won') c.wins++;
-      else if (r.bet.result === 'lost') c.losses++;
-      else other(r.bet.result);
-      if (r.bet.result === 'won' || r.bet.result === 'lost') c.implied += 1 / r.bet.odds;
-      continue;
-    }
-    const members = r.kind === 'dutch' ? r.bets.map((b) => (b.rolloverId ? chainAsBet(chains.get(b.rolloverId)!) : b)) : null;
-    const o = members ? groupOutcome(members) : chainOutcomeForCount(r.bets);
     if (o === 'pending') c.pending++;
     else if (o === 'won') c.wins++;
     else if (o === 'lost') c.losses++;
-    else other('even');
-    if (o === 'won' || o === 'lost') c.implied += members ? members.reduce((s, b) => s + 1 / b.odds, 0) : 1 / chainAsBet(r.bets).odds;
+    else other(o);
+    if (o === 'won' || o === 'lost') {
+      c.implied += r.kind === 'bet' ? 1 / r.bet.odds : r.kind === 'dutch' ? dutchMembers(r.bets, chains).reduce((s, b) => s + 1 / b.odds, 0) : 1 / chainAsBet(r.bets).odds;
+    }
   }
   return c;
 }

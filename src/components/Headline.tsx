@@ -3,7 +3,8 @@
 // BT-55: the Bets page's headline tiles: Net (with a sparkline and the small figures under it), Bankroll, Open.
 
 import { useState, type ReactNode } from 'react';
-import { otherText, sparkPath, type HeadlineGroup } from '@/lib/headline';
+import { otherParts, sparkPath, type HeadlineGroup } from '@/lib/headline';
+import type { OtherKind } from '@/lib/dutch';
 import { formatMoney } from '@/lib/money';
 import { formatPercent } from '@/lib/stats';
 import { formatUnits } from '@/lib/units';
@@ -37,13 +38,14 @@ function Spark({ values }: { values: number[] }) {
 
 /**
  * "14W / 10L · 7 pending". The bets settled as neither a win nor a loss (void, cash-out, half results, a dutch that
- * broke even) stay out of the line: a click on the record names them, another click hides them again.
+ * broke even) stay out of the line: a click on the record names them, another click hides them again. Each name is a
+ * button: it filters the page to the bets it counted (again to take the filter off).
  */
-function WinLoss({ s, testId }: { s: HeadlineGroup['summary']; testId?: string }) {
+function WinLoss({ s, testId, other }: { s: HeadlineGroup['summary']; testId?: string; other?: OtherPick }) {
   const [open, setOpen] = useState(false);
-  const rest = otherText(s.other);
+  const rest = otherParts(s.other);
   const text = `${s.wins}W / ${s.losses}L${s.pendingCount > 0 ? ` · ${s.pendingCount} pending` : ''}`;
-  if (!rest) {
+  if (!rest.length) {
     return (
       <span className="text-zinc-500" data-testid={testId}>
         {text}
@@ -65,7 +67,22 @@ function WinLoss({ s, testId }: { s: HeadlineGroup['summary']; testId?: string }
       {open && (
         <span className="text-zinc-500">
           {' · '}
-          <span data-testid={testId && `${testId}-other`}>{rest}</span>
+          <span data-testid={testId && `${testId}-other`}>
+            {rest.map((p, i) => (
+              <span key={p.key}>
+                {i > 0 && ' · '}
+                <button
+                  type="button"
+                  className={`hover:text-zinc-200 hover:underline ${other?.picked === p.key ? 'font-semibold text-amber-300' : ''}`}
+                  aria-pressed={other?.picked === p.key}
+                  title={other?.picked === p.key ? 'Show every bet again' : 'Show only these bets'}
+                  onClick={() => other?.pick(p.key)}
+                >
+                  {p.text}
+                </button>
+              </span>
+            ))}
+          </span>
         </span>
       )}
     </>
@@ -73,7 +90,7 @@ function WinLoss({ s, testId }: { s: HeadlineGroup['summary']; testId?: string }
 }
 
 /** One money group's Net: the big figure, the sparkline, then ROI, win rate, wagered and bonus as small text. */
-function NetGroup({ g, many }: { g: HeadlineGroup; many: boolean }) {
+function NetGroup({ g, many, other }: { g: HeadlineGroup; many: boolean; other?: OtherPick }) {
   const s = g.summary;
   const fmt = fmtOf(g);
   return (
@@ -101,7 +118,7 @@ function NetGroup({ g, many }: { g: HeadlineGroup; many: boolean }) {
           <b className="font-semibold tabular-nums text-zinc-200" data-testid={many ? undefined : 'stat-winrate-value'}>
             {formatPercent(s.winRate)}
           </b>{' '}
-          <WinLoss s={s} testId={many ? undefined : 'stat-record'} />
+          <WinLoss s={s} testId={many ? undefined : 'stat-record'} other={other} />
         </span>
         <span data-testid={many ? undefined : 'stat-wagered-line'}>
           Wagered{' '}
@@ -122,6 +139,12 @@ function NetGroup({ g, many }: { g: HeadlineGroup; many: boolean }) {
   );
 }
 
+/** The record's name in use as a filter, and what a click on a name does (the same name again takes it off). */
+export interface OtherPick {
+  picked: OtherKind | '';
+  pick(k: OtherKind): void;
+}
+
 export interface HeadlineProps {
   groups: HeadlineGroup[];
   /** Bets counted (a dutch once) and the bets in this money scope. */
@@ -133,9 +156,10 @@ export interface HeadlineProps {
   unitsView: boolean;
   /** In the Net tile's corner: BT-56's period switch. */
   period?: ReactNode;
+  other?: OtherPick;
 }
 
-export function Headline({ groups, betCount, totalCount, toSettle, openSettle, unitsView, period }: HeadlineProps) {
+export function Headline({ groups, betCount, totalCount, toSettle, openSettle, unitsView, period, other }: HeadlineProps) {
   const many = groups.length > 1;
   const allUnits = groups.every((g) => g.units);
   const pending = groups.reduce((n, g) => n + g.summary.pendingCount, 0);
@@ -149,7 +173,7 @@ export function Headline({ groups, betCount, totalCount, toSettle, openSettle, u
       <Tile label="Net" testId="stat-net" className="min-w-[22rem] flex-[2]" right={period}>
         <div className={`mt-1 flex ${many ? 'gap-8' : ''}`}>
           {groups.map((g) => (
-            <NetGroup key={g.money} g={g} many={many} />
+            <NetGroup key={g.money} g={g} many={many} other={other} />
           ))}
         </div>
         <p className="mt-1 text-[11px] text-zinc-500" data-testid="stat-wagered">

@@ -6,7 +6,7 @@ import { cumulativeProfit, summarize, type Summary } from './stats';
 import { asUnitBets, formatUnits } from './units';
 import { formatMoney } from './money';
 import type { Bet } from './types';
-import type { OtherCounts } from './dutch';
+import type { OtherCounts, OtherKind } from './dutch';
 
 export interface HeadlineGroup {
   /** The money its figures are in: "real" (real + bonus bets, as the Real scope counts), "bonus" or "hypothetical". */
@@ -41,12 +41,16 @@ export function headline(bets: Bet[], scope: MoneyScope, unitsView: boolean): He
 
 const OTHER_ORDER = ['void', 'cash-out', 'half-won', 'half-lost', 'even'] as const;
 
-/** The bets that are neither a win, a loss nor pending, by name: "2 void · 1 cash-out"; "" with none. */
-export function otherText(other: OtherCounts): string {
-  return OTHER_ORDER.filter((k) => other[k])
-    .map((k) => `${other[k]} ${k === 'even' ? 'break-even' : k}`)
-    .join(' · ');
+/** The bets that are neither a win, a loss nor pending, by name ("2 void", "1 cash-out"), in a fixed order. */
+export function otherParts(other: OtherCounts): { key: OtherKind; text: string }[] {
+  return OTHER_ORDER.filter((k) => other[k]).map((k) => ({ key: k, text: `${other[k]} ${k === 'even' ? 'break-even' : k}` }));
 }
+
+/** The same as one text: "2 void · 1 cash-out"; "" with none. */
+export const otherText = (other: OtherCounts): string =>
+  otherParts(other)
+    .map((p) => p.text)
+    .join(' · ');
 
 /** An SVG path for a sparkline of `values` in a w × h box (a flat line for one point); "" with none. */
 export function sparkPath(values: number[], w: number, h: number): string {

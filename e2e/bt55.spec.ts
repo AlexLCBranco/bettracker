@@ -30,6 +30,19 @@ test('BT-55: the tiles hold the same values on every tab; All shows R$ and H$ si
   await expect(page.getByTestId('stat-record-other')).toHaveCount(0);
   await record.click();
   await expect(page.getByTestId('stat-record-other')).toHaveText('1 void');
+  // a name is a button: the table (and the tiles) show exactly those bets, with a chip to take it off
+  const rows = page.locator('[data-bet-id]');
+  await expect(rows).toHaveCount(5);
+  const name = page.getByTestId('stat-record-other').getByRole('button', { name: '1 void' });
+  await name.click();
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText(`${tag} void`);
+  await expect(name).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('filter-chip')).toHaveText(['Counted as: Void×']);
+  await expect(record).toHaveText('0W / 0L');
+  await name.click();
+  await expect(rows).toHaveCount(5);
+  await expect(page.getByTestId('filter-chip')).toHaveCount(0);
   await record.click();
   await expect(page.getByTestId('stat-record-other')).toHaveCount(0);
   await expect(page.getByTestId('stat-wagered')).toHaveText(/^5 of \d+ bets$/);
