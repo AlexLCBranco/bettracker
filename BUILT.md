@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-07
+- BT-74 — Box score links on games (v0.110.0)
+  An NBA game in the Bets table gets a BOX mark (NBA.com's box score) and an HJ mark (Hoops Junkie) by itself, found from its teams and date; a football game gets a G mark that searches Google for the match.
 - BT-73 — A dutch has its own label and its own notes, above its splits (v0.109.0)
   The dutch row always offers "+ label / result" (pending too) and its label is its own; its notes box starts with the dutch's own Pre / Live / Post, then each split's.
 

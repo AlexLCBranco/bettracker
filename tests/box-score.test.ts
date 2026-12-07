@@ -1,0 +1,105 @@
+// BT-74: box score links worked out from a row's teams and game date.
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { findNbaGame, gameMarks, googleMatchUrl, hoopsJunkieUrl, isFootball, nbaBoxScoreUrl, NO_SCHEDULE, slimSchedule, teamIndex, teamOf } from '@/lib/boxScore';
+import { bet, leg } from './helpers';
+
+const schedule = slimSchedule(JSON.parse(readFileSync('tests/fixtures/nba-schedule.json', 'utf8')));
+const teams = teamIndex(schedule.teams);
+
+describe('the feed', () => {
+  it('is cut down to teams and games; games with an undecided team are left out', () => {
+    expect(schedule.games).toHaveLength(7);
+    expect(schedule.games[0]).toEqual(['0022600001', '2026-10-20', 'BOS', 'DET']);
+    expect(schedule.teams.find((t) => t.tricode === 'PHI')).toEqual({ tricode: 'PHI', name: '76ers', city: 'Philadelphia', slug: 'sixers' });
+    expect(slimSchedule(null)).toEqual(NO_SCHEDULE);
+    expect(slimSchedule({ leagueSchedule: {} })).toEqual(NO_SCHEDULE);
+  });
+});
+
+describe('team names typed by hand', () => {
+  it.each([
+    ['Magic', 'ORL'], ['ORL', 'ORL'], ['orl', 'ORL'], ['Orlando', 'ORL'], ['Orlando Magic', 'ORL'],
+    ['Cavs', 'CLE'], ['Cavaliers', 'CLE'], ['CLE', 'CLE'], ['Cleveland', 'CLE'],
+    ['Sixers', 'PHI'], ['76ers', 'PHI'], ['Philly', 'PHI'], ['Wolves', 'MIN'], ['T-Wolves', 'MIN'], ['Timberwolves', 'MIN'],
+    ['Blazers', 'POR'], ['Trail Blazers', 'POR'], ['Mavs', 'DAL'], ['Dubs', 'GSW'], ['Golden State', 'GSW'], ['Knicks', 'NYK'], ['New York', 'NYK'],
+    ['Lakers', 'LAL'], ['LA Lakers', 'LAL'], ['Clippers', 'LAC'], ['L.A. Clippers', 'LAC'], ['Clips', 'LAC'], ['OKC', 'OKC'], ['Thunder', 'OKC'], ['Pels', 'NOP'], ['Spurs', 'SAS'], ['Grizz', 'MEM'], ['Nugs', 'DEN'], ['Wiz', 'WAS'],
+  ])('%s → %s', (typed, tri) => expect(teamOf(teams, typed)).toBe(tri));
+  it('all 30 teams are known by tricode and nickname even with no feed', () => {
+    const bare = teamIndex();
+    expect(new Set(bare.values()).size).toBe(30);
+    expect(teamOf(bare, 'Raptors')).toBe('TOR');
+  });
+  it('a city two teams share, or something that is no team, is nobody', () => {
+    expect(teamOf(teams, 'LA')).toBeNull();
+    expect(teamOf(teams, 'Los Angeles')).toBeNull();
+    expect(teamOf(teams, 'Flamengo')).toBeNull();
+    expect(teamOf(teams, '')).toBeNull();
+  });
+});
+
+describe('finding the game', () => {
+  const find = (game: string, date: string) => findNbaGame(schedule, teams, game, date);
+  it('by its two teams, either way round, on its date', () => {
+    const g = { id: '0022600006', date: '2026-10-22', away: 'CLE', home: 'PHI' };
+    expect(find('Cavs @ Sixers', '2026-10-22')).toEqual(g);
+    expect(find('76ers vs Cavaliers', '2026-10-22')).toEqual(g);
+    expect(find('PHI x CLE', '2026-10-22')).toEqual(g);
+  });
+  it('a late game is already the next day in Brazil: the day before is tried', () => {
+    expect(find('Nuggets @ Thunder', '2026-10-23')?.id).toBe('0022600007');
+    expect(find('Nuggets @ Thunder', '2026-10-22')?.id).toBe('0022600007');
+    expect(find('Nuggets @ Thunder', '2026-10-25')).toBeNull();
+  });
+  it('the same teams twice: the game of that date', () => {
+    expect(find('Nuggets vs Pacers', '2026-11-07')?.id).toBe('0022600189');
+  });
+  it('nothing for one team, a non-NBA team, or no game that day', () => {
+    expect(find('Celtics', '2026-10-20')).toBeNull();
+    expect(find('Celtics vs Flamengo', '2026-10-20')).toBeNull();
+    expect(find('Celtics vs Pistons', '2026-12-01')).toBeNull();
+    expect(findNbaGame(NO_SCHEDULE, teams, 'Celtics vs Pistons', '2026-10-20')).toBeNull();
+  });
+});
+
+describe('the addresses', () => {
+  const g = { id: '0022600001', date: '2026-10-20', away: 'BOS', home: 'DET' };
+  it('NBA.com box score, Hoops Junkie (calendarkit’s rule), Google for football (footykit FK-91)', () => {
+    expect(nbaBoxScoreUrl(g)).toBe('https://www.nba.com/game/bos-vs-det-0022600001/box-score');
+    expect(hoopsJunkieUrl(g)).toBe('https://hoopsjunkie.io/games/2026-10-20/bos-vs-det');
+    expect(googleMatchUrl('Flamengo', 'Palmeiras', '2026-12-05')).toBe('https://www.google.com/search?q=Flamengo%20vs%20Palmeiras%20Dec%205%202026%20-ai');
+  });
+  it('football by its sport', () => {
+    expect(['Football', 'soccer', 'Futebol', 'football (BR)'].map(isFootball)).toEqual([true, true, true, true]);
+    expect(['NBA', '', 'American Football'].map(isFootball)).toEqual([false, false, false]);
+  });
+});
+
+describe('a row’s marks', () => {
+  const nba = bet({ gameDate: '2026-10-20', legs: [leg({ sport: 'NBA', game: 'Celtics @ Pistons' })] });
+  const marks = (bets = [nba], links: Parameters<typeof gameMarks>[0] = []) => gameMarks(links, bets, schedule, teams).map((m) => [m.mark, m.url]);
+  it('an NBA game: BOX then HJ', () => {
+    expect(marks()).toEqual([
+      ['BOX', 'https://www.nba.com/game/bos-vs-det-0022600001/box-score'],
+      ['HJ', 'https://hoopsjunkie.io/games/2026-10-20/bos-vs-det'],
+    ]);
+  });
+  it('a pasted link stays and shows first; its site is not added a second time', () => {
+    const pasted = { game: 'celtics vs pistons', date: '2026-10-20', site: 'hoopsjunkie', url: 'https://hoopsjunkie.io/mine' };
+    expect(marks([nba], [pasted])).toEqual([
+      ['HJ', 'https://hoopsjunkie.io/mine'],
+      ['BOX', 'https://www.nba.com/game/bos-vs-det-0022600001/box-score'],
+    ]);
+  });
+  it('a dutch or a combination on one game: each mark once; two games: both', () => {
+    expect(marks([nba, nba])).toHaveLength(2);
+    const two = bet({ type: 'combination', gameDate: '2026-10-22', legs: [leg({ game: 'Cavs vs Sixers' }), leg({ game: 'Nuggets vs Thunder' })] });
+    expect(marks([two]).map((m) => m[0])).toEqual(['BOX', 'HJ', 'BOX', 'HJ']);
+  });
+  it('football: a Google search; no game found or the feed down: no mark', () => {
+    const foot = bet({ gameDate: '2026-12-05', legs: [leg({ sport: 'Football', game: 'Flamengo vs Palmeiras' })] });
+    expect(marks([foot])).toEqual([['G', 'https://www.google.com/search?q=Flamengo%20vs%20Palmeiras%20Dec%205%202026%20-ai']]);
+    expect(marks([bet({ gameDate: '2026-10-20', legs: [leg({ sport: 'Tennis', game: 'Alcaraz vs Sinner' })] })])).toEqual([]);
+    expect(gameMarks([], [nba], NO_SCHEDULE, teamIndex())).toEqual([]);
+  });
+});

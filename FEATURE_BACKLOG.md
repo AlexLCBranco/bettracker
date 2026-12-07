@@ -18,25 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-74 — Box score links on games
-**In short:** Every NBA game in the Bets table gets a link to its box score without pasting anything.
-**Batch:** A
-
-From the owner, 2026-12-07: "links to the games' box scores". Today (BT-42) a game only has a link when he pastes one
-in the game editor.
-- NBA: work out the game from the row's teams and game date using the NBA's free schedule feed
-  (`cdn.nba.com/static/json/staticData/scheduleLeagueV2.json`, fetched on the server and cached for a day; calendarkit
-  uses the same feed) and show a small "BOX" mark next to the game that opens NBA.com's box score for that game in a
-  new tab. Team names typed by hand ("Magic", "Cavs", "ORL") must match: build the nickname / tricode table from the
-  feed plus common short names, and unit test it.
-- Also a Hoops Junkie mark for the same game when its address can be built from the NBA game id: copy how calendarkit
-  builds that link (public repo AlexLCBranco/calendarkit). If it cannot be built from the id, leave it out and say so
-  in the report.
-- Football: a mark that opens a Google search for the match and date, built the way footykit FK-91 builds it.
-- A link pasted by hand (BT-42) stays and shows first. No game found: no mark, nothing broken. The marks never
-  change row height or alignment. The feed failing must not slow or break the Bets page.
-- Tests: unit for team matching and the addresses; e2e with a saved copy of the feed (no live request in tests).
-
 ### BT-77 — Odds converter in the top bar
 **In short:** Type odds in any format (like -210) in a small box in the top bar and read the decimal odds at once.
 **Batch:** A

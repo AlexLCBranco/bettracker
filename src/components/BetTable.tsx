@@ -26,7 +26,8 @@ import { tidyText } from '@/lib/tidy';
 import { DutchSettleButtons } from './DutchSettle';
 import { GameTarget } from './GameEditor';
 import { isNoBrainer, NB_TINT, NoBrainerButton, NoBrainerChip, useToggleNoBrainer } from './NoBrainer';
-import { linksForBets, siteMark, siteName, type GameLink } from '@/lib/gameLinks';
+import { linksForBets } from '@/lib/gameLinks';
+import { gameMarks, pasted, type GameMark } from '@/lib/boxScore';
 import { betTone, groupTone, resultTone, type Tone } from '@/lib/tone';
 import { TONE_BADGE, TONE_EDGE, TONE_INNER, TONE_RAIL, TONE_TEXT } from './tone';
 import { dayGames, type DayGame } from '@/lib/gamesInvolved';
@@ -169,7 +170,7 @@ function SubLine({ parts, children }: { parts: Part[]; children?: (onEdit: (on: 
 }
 
 /** The game part: the first game, "+1" for the others; "+ add game" when there is none (BT-25). */
-function gamePart(bets: Bet[], names: Map<string, string>, links: GameLink[] = []): Part {
+function gamePart(bets: Bet[], names: Map<string, string>, links: GameMark[] = []): Part {
   const games = legGames(bets.flatMap((b) => b.legs), names);
   return {
     text: games.join(', '),
@@ -191,25 +192,28 @@ function gamePart(bets: Bet[], names: Map<string, string>, links: GameLink[] = [
   };
 }
 
-/** BT-42: one small mark per saved game page link, opening it in a new tab. Nothing at all when there is none. */
-function GameLinkMarks({ links }: { links: GameLink[] }) {
+/**
+ * BT-42 / BT-74: one small mark per game page link, opening it in a new tab: the pasted ones, then the ones worked
+ * out (BOX, HJ, G). Nothing at all when there is none. Same line box as the text: no row gets taller.
+ */
+function GameLinkMarks({ links }: { links: GameMark[] }) {
   return (
     <span className="ml-1 inline-flex gap-0.5 align-baseline" data-testid="game-links">
       {links.map((l) => (
         <a
-          key={l.site}
+          key={`${l.site}|${l.url}`}
           href={l.url}
           target="_blank"
           rel="noopener noreferrer"
           className="rounded bg-sky-950 px-1 text-[10px] font-semibold leading-4 text-sky-300 hover:bg-sky-800 hover:text-white"
-          title={`Open this game on ${siteName(l.site)}`}
-          aria-label={`Open on ${siteName(l.site)}`}
+          title={l.title}
+          aria-label={l.title}
           data-testid="game-link"
           data-site={l.site}
           onClick={(e) => e.stopPropagation()}
           onDoubleClick={(e) => e.stopPropagation()}
         >
-          {siteMark(l.site)}
+          {l.mark}
         </a>
       ))}
     </span>
@@ -462,7 +466,7 @@ function DayGameRows({ games, onPick }: { games: DayGame[]; onPick(g: DayGame): 
             <td className={CELL}>
               <div className={TEXT} data-testid="game-name">
                 {g.game}
-                {g.links.length > 0 && <GameLinkMarks links={g.links} />}
+                {g.links.length > 0 && <GameLinkMarks links={g.links.map(pasted)} />}
               </div>
               <div className={`${SUB} overflow-hidden text-ellipsis whitespace-nowrap`} title={sub} data-testid="game-sub">
                 {sub}
@@ -566,7 +570,7 @@ function DutchNotesRow({ dutchId, bets, control }: { dutchId: string; bets: Bet[
 }
 
 function DutchGroup({ bets, dutchId, day, open, toggle, selected, multi, desc, select, settle, annotating, annotate, rollover }: { bets: Bet[]; dutchId: string } & RowProps) {
-  const { removeDutch, openDutch, names: nameCasing, gameLinks, dutchNotes } = useApp();
+  const { removeDutch, openDutch, names: nameCasing, gameLinks, dutchNotes, nba } = useApp();
   const s = dutchSummary(bets);
   // BT-38: the units view, when every split has a unit size
   const [unitsView] = useUnitsView();
@@ -616,7 +620,7 @@ function DutchGroup({ bets, dutchId, day, open, toggle, selected, multi, desc, s
           </div>
           <SubLine
             parts={[
-              gamePart(bets, nameCasing, linksForBets(gameLinks, bets)),
+              gamePart(bets, nameCasing, gameMarks(linksForBets(gameLinks, bets), bets, nba.schedule, nba.teams)),
               sport && { text: sport, node: sport },
               marketsPart(legMarkets(legs)),
               books.length > 0 && { text: books.join(', '), node: books.join(', ') },
@@ -1041,7 +1045,7 @@ interface Split {
 }
 
 function BetRow({ b, day, open, toggle, selected, multi, desc, select, settle, split, link, annotating, annotate, rollover }: { b: Bet; split?: Split; link?: ChainLink } & RowProps) {
-  const { update, remove, openEdit, openNew, names, bets: allBets, gameLinks, units } = useApp();
+  const { update, remove, openEdit, openNew, names, bets: allBets, gameLinks, units, nba } = useApp();
   // BT-38: amounts in units when the view is on and the bet has a unit size
   const [unitsView] = useUnitsView();
   const inUnits = unitsView && b.unitSize ? (n: number, signed = false) => formatUnits(n / b.unitSize!, signed) : undefined;
@@ -1178,7 +1182,7 @@ function BetRow({ b, day, open, toggle, selected, multi, desc, select, settle, s
             </div>
           </div>
           <SubLine
-            parts={[gamePart([b], names, split ? [] : linksForBets(gameLinks, [b]))]}
+            parts={[gamePart([b], names, split ? [] : gameMarks(linksForBets(gameLinks, [b]), [b], nba.schedule, nba.teams))]}
           >
             {(onEdit) => [
               solo

@@ -39,6 +39,6 @@ export default defineConfig({
         port: PORT,
         timeout: 240_000,
         reuseExistingServer: false,
-        env: { APP_PASSWORD: TEST_PASSWORD, TURSO_DATABASE_URL: 'file:data/e2e.db', E2E_INSECURE_COOKIE: '1' },
+        env: { APP_PASSWORD: TEST_PASSWORD, TURSO_DATABASE_URL: 'file:data/e2e.db', E2E_INSECURE_COOKIE: '1', NBA_SCHEDULE_FILE: 'tests/fixtures/nba-schedule.json' },
       },
 });

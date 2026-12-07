@@ -1,0 +1,178 @@
+// BT-74: box score links worked out for a game, with nothing pasted. NBA: the game is found in the NBA's schedule
+// feed (scheduleLeagueV2.json, read on the server once a day from calendarkit's daily snapshot of it:
+// src/lib/server/nbaSchedule.ts) from the row's two teams and its game date, and gets a "BOX" mark (NBA.com's box score) and a Hoops Junkie mark. Football:
+// a Google search for the match and its date (as footykit FK-91 builds it). A link pasted by hand (BT-42) stays first.
+
+import { normalize } from './autocomplete';
+import { siteMark, siteName, type GameLink } from './gameLinks';
+import { gameTeams } from './tidy';
+import type { Bet } from './types';
+
+/** The feed cut down to what the links need (sent to the browser once). */
+export interface NbaSchedule {
+  teams: NbaTeam[];
+  /** [gameId, NBA (US Eastern) date "YYYY-MM-DD", away tricode, home tricode] */
+  games: [string, string, string, string][];
+}
+
+export interface NbaTeam {
+  tricode: string;
+  name: string;
+  city: string;
+  slug: string;
+}
+
+export const NO_SCHEDULE: NbaSchedule = { teams: [], games: [] };
+
+/** A mark next to a game: a pasted link's, or one worked out here. */
+export interface GameMark {
+  site: string;
+  url: string;
+  /** What the mark says ("BOX", "HJ", "G"). */
+  mark: string;
+  title: string;
+}
+
+/** The 30 teams, so matching works before (or without) the feed; the feed's own teams are added on top. */
+const TEAMS: [tricode: string, city: string, name: string][] = [
+  ['ATL', 'Atlanta', 'Hawks'], ['BOS', 'Boston', 'Celtics'], ['BKN', 'Brooklyn', 'Nets'], ['CHA', 'Charlotte', 'Hornets'], ['CHI', 'Chicago', 'Bulls'],
+  ['CLE', 'Cleveland', 'Cavaliers'], ['DAL', 'Dallas', 'Mavericks'], ['DEN', 'Denver', 'Nuggets'], ['DET', 'Detroit', 'Pistons'], ['GSW', 'Golden State', 'Warriors'],
+  ['HOU', 'Houston', 'Rockets'], ['IND', 'Indiana', 'Pacers'], ['LAC', 'LA', 'Clippers'], ['LAL', 'Los Angeles', 'Lakers'], ['MEM', 'Memphis', 'Grizzlies'],
+  ['MIA', 'Miami', 'Heat'], ['MIL', 'Milwaukee', 'Bucks'], ['MIN', 'Minnesota', 'Timberwolves'], ['NOP', 'New Orleans', 'Pelicans'], ['NYK', 'New York', 'Knicks'],
+  ['OKC', 'Oklahoma City', 'Thunder'], ['ORL', 'Orlando', 'Magic'], ['PHI', 'Philadelphia', '76ers'], ['PHX', 'Phoenix', 'Suns'], ['POR', 'Portland', 'Trail Blazers'],
+  ['SAC', 'Sacramento', 'Kings'], ['SAS', 'San Antonio', 'Spurs'], ['TOR', 'Toronto', 'Raptors'], ['UTA', 'Utah', 'Jazz'], ['WAS', 'Washington', 'Wizards'],
+];
+
+/** Common short names, as typed by hand. */
+const SHORT: Record<string, string[]> = {
+  ATL: ['atl hawks'], BOS: ['celts', 'cs'], BKN: ['bk', 'brk', 'bkn nets'], CHA: ['cha', 'cho', 'bugs'], CHI: ['chi'],
+  CLE: ['cavs'], DAL: ['mavs'], DEN: ['nugs'], DET: ['stons'], GSW: ['dubs', 'gs', 'golden state', 'warriors', 'gsw'],
+  HOU: ['rox'], IND: ['indy'], LAC: ['clips', 'la clippers', 'los angeles clippers'], LAL: ['la lakers', 'los angeles lakers', 'lakeshow'], MEM: ['grizz', 'grizzles'],
+  MIA: [], MIL: [], MIN: ['wolves', 'twolves', 't-wolves', 'minny'], NOP: ['pels', 'no', 'nola'], NYK: ['ny', 'ny knicks'],
+  OKC: ['thunder'], ORL: [], PHI: ['sixers', 'philly', '76ers'], PHX: ['pho'], POR: ['blazers', 'trailblazers', 'trail blazers'],
+  SAC: [], SAS: ['sa', 'san antonio'], TOR: ['raps'], UTA: [], WAS: ['wiz', 'wsh'],
+};
+
+const key = (s: string) => normalize(s).replace(/[.'’]/g, '').replace(/\s+/g, ' ');
+
+/** Every way a team is written → its tricode. A city two teams share ("LA", "Los Angeles") is nobody's. */
+export function teamIndex(feed: NbaTeam[] = []): Map<string, string> {
+  const out = new Map<string, string>();
+  const cities = new Map<string, Set<string>>();
+  const add = (alias: string, tri: string) => {
+    const k = key(alias);
+    if (k && !out.has(k)) out.set(k, tri);
+  };
+  const all = [...TEAMS.map(([tricode, city, name]) => ({ tricode, city, name, slug: '' })), ...feed.filter((t) => t.tricode)];
+  for (const t of all) {
+    const tri = t.tricode.toUpperCase();
+    add(tri, tri);
+    add(t.name, tri);
+    add(t.slug, tri);
+    add(`${t.city} ${t.name}`, tri);
+    cities.set(key(t.city), (cities.get(key(t.city)) ?? new Set()).add(tri));
+  }
+  for (const [tri, names] of Object.entries(SHORT)) for (const n of names) add(n, tri);
+  const la = new Set([key('LA'), key('Los Angeles')]);
+  for (const [city, tris] of cities) if (tris.size === 1 && !la.has(city)) add(city, [...tris][0]!);
+  return out;
+}
+
+/** The team a typed side means ("Cavs", "ORL", "Orlando Magic"), or null. */
+export const teamOf = (index: Map<string, string>, typed: string): string | null => index.get(key(typed)) ?? null;
+
+export interface NbaGame {
+  id: string;
+  /** NBA (US Eastern) date. */
+  date: string;
+  away: string;
+  home: string;
+}
+
+const shift = (iso: string, days: number) => {
+  const [y, m, d] = iso.split('-').map(Number) as [number, number, number];
+  // plain calendar arithmetic on a UTC date: no time zone involved
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+};
+
+/**
+ * The NBA game a row is about: both sides are NBA teams and they meet on the row's game date. The date typed is a
+ * local one, and a late game is already "tomorrow" in Brazil, so the day before is tried next, then the day after.
+ */
+export function findNbaGame(schedule: NbaSchedule, index: Map<string, string>, game: string, gameDate: string): NbaGame | null {
+  const sides = gameTeams(game);
+  if (sides.length !== 2) return null;
+  const a = teamOf(index, sides[0]!);
+  const b = teamOf(index, sides[1]!);
+  if (!a || !b || a === b) return null;
+  for (const date of [gameDate, shift(gameDate, -1), shift(gameDate, 1)]) {
+    const g = schedule.games.find(([, d, away, home]) => d === date && ((away === a && home === b) || (away === b && home === a)));
+    if (g) return { id: g[0], date: g[1], away: g[2], home: g[3] };
+  }
+  return null;
+}
+
+/** NBA.com's box score of a game. */
+export const nbaBoxScoreUrl = (g: NbaGame) => `https://www.nba.com/game/${g.away.toLowerCase()}-vs-${g.home.toLowerCase()}-${g.id}/box-score`;
+
+/** The game's Hoops Junkie page, by calendarkit's rule (src/slate/links.ts): /games/<NBA date>/<away>-vs-<home>. */
+export const hoopsJunkieUrl = (g: NbaGame) => `https://hoopsjunkie.io/games/${g.date}/${g.away.toLowerCase()}-vs-${g.home.toLowerCase()}`;
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** A Google search for a match, as footykit builds it (FK-91): "Home vs Away Mon D YYYY -ai". */
+export function googleMatchUrl(home: string, away: string, day: string): string {
+  const [y, mo, d] = day.split('-');
+  return `https://www.google.com/search?q=${encodeURIComponent(`${home} vs ${away} ${MONTHS[Number(mo) - 1]} ${Number(d)} ${y} -ai`)}`;
+}
+
+export const isFootball = (sport: string) => /^(football|soccer|futebol|fut)\b/.test(normalize(sport));
+
+/** A pasted link (BT-42) as a mark. */
+export const pasted = (l: GameLink): GameMark => ({ site: l.site, url: l.url, mark: siteMark(l.site), title: `Open this game on ${siteName(l.site)}` });
+
+/**
+ * The marks of a row: its pasted links first, then the ones worked out for each of its games (each game once; a site
+ * pasted by hand is not added again). Nothing for a game that cannot be found.
+ */
+export function gameMarks(links: GameLink[], bets: Pick<Bet, 'legs' | 'gameDate'>[], schedule: NbaSchedule, index: Map<string, string>): GameMark[] {
+  const out = links.map(pasted);
+  const have = new Set(out.map((m) => m.site));
+  const seen = new Set<string>();
+  const add = (m: GameMark, id: string) => {
+    if (have.has(m.site) || seen.has(`${m.site}|${id}`)) return;
+    seen.add(`${m.site}|${id}`);
+    out.push(m);
+  };
+  for (const b of bets)
+    for (const l of b.legs) {
+      const nba = findNbaGame(schedule, index, l.game, b.gameDate);
+      if (nba) {
+        const what = `${nba.away} @ ${nba.home}`;
+        add({ site: 'nba', url: nbaBoxScoreUrl(nba), mark: 'BOX', title: `Box score on NBA.com: ${what}` }, nba.id);
+        add({ site: 'hoopsjunkie', url: hoopsJunkieUrl(nba), mark: 'HJ', title: `Open ${what} on Hoops Junkie` }, nba.id);
+        continue;
+      }
+      const sides = gameTeams(l.game);
+      if (sides.length === 2 && isFootball(l.sport)) add({ site: 'google', url: googleMatchUrl(sides[0]!, sides[1]!, b.gameDate), mark: 'G', title: `Search Google for ${sides[0]} vs ${sides[1]}` }, `${normalize(l.game)}|${b.gameDate}`);
+    }
+  return out;
+}
+
+/** The feed as the NBA serves it → what the links need. Games with an undecided team are left out. */
+export function slimSchedule(raw: unknown): NbaSchedule {
+  type T = { teamId?: number; teamName?: string; teamCity?: string; teamTricode?: string; teamSlug?: string };
+  const dates = (raw as { leagueSchedule?: { gameDates?: { games?: { gameId?: string; gameDateEst?: string; homeTeam?: T; awayTeam?: T }[] }[] } })?.leagueSchedule?.gameDates;
+  if (!Array.isArray(dates)) return NO_SCHEDULE;
+  const teams = new Map<string, NbaTeam>();
+  const games: NbaSchedule['games'] = [];
+  for (const d of dates)
+    for (const g of d.games ?? []) {
+      const date = typeof g.gameDateEst === 'string' ? g.gameDateEst.slice(0, 10) : '';
+      const [a, h] = [g.awayTeam, g.homeTeam];
+      if (!g.gameId || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !a?.teamId || !h?.teamId || !a.teamTricode || !h.teamTricode) continue;
+      for (const t of [a, h]) if (!teams.has(t.teamTricode!)) teams.set(t.teamTricode!, { tricode: t.teamTricode!, name: t.teamName ?? '', city: t.teamCity ?? '', slug: t.teamSlug ?? '' });
+      games.push([String(g.gameId), date, a.teamTricode, h.teamTricode]);
+    }
+  return { teams: [...teams.values()], games };
+}

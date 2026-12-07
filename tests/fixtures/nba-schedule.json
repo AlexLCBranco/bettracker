@@ -1,0 +1,221 @@
+{
+ "meta": {
+  "note": "Trimmed from calendarkit src/shared/nba-schedule/fixture.json (a trimmed real scheduleLeagueV2.json, 2026-10-23): only the fields bettracker reads"
+ },
+ "leagueSchedule": {
+  "seasonYear": "2026-27",
+  "gameDates": [
+   {
+    "gameDate": "10/20/2026 00:00:00",
+    "games": [
+     {
+      "gameId": "0022600001",
+      "gameDateEst": "2026-10-20T00:00:00Z",
+      "gameDateTimeUTC": "2026-10-20T19:00:00Z",
+      "homeTeam": {
+       "teamId": 1610612765,
+       "teamName": "Pistons",
+       "teamCity": "Detroit",
+       "teamTricode": "DET",
+       "teamSlug": "pistons"
+      },
+      "awayTeam": {
+       "teamId": 1610612738,
+       "teamName": "Celtics",
+       "teamCity": "Boston",
+       "teamTricode": "BOS",
+       "teamSlug": "celtics"
+      }
+     }
+    ]
+   },
+   {
+    "gameDate": "10/10/2026 00:00:00",
+    "games": [
+     {
+      "gameId": "0012600038",
+      "gameDateEst": "2026-10-10T00:00:00Z",
+      "gameDateTimeUTC": "2026-10-10T23:00:00Z",
+      "homeTeam": {
+       "teamId": 1610612764,
+       "teamName": "Wizards",
+       "teamCity": "Washington",
+       "teamTricode": "WAS",
+       "teamSlug": "wizards"
+      },
+      "awayTeam": {
+       "teamId": 1610612765,
+       "teamName": "Pistons",
+       "teamCity": "Detroit",
+       "teamTricode": "DET",
+       "teamSlug": "pistons"
+      }
+     }
+    ]
+   },
+   {
+    "gameDate": "10/22/2026 00:00:00",
+    "games": [
+     {
+      "gameId": "0022600006",
+      "gameDateEst": "2026-10-22T00:00:00Z",
+      "gameDateTimeUTC": "2026-10-22T23:00:00Z",
+      "homeTeam": {
+       "teamId": 1610612755,
+       "teamName": "76ers",
+       "teamCity": "Philadelphia",
+       "teamTricode": "PHI",
+       "teamSlug": "sixers"
+      },
+      "awayTeam": {
+       "teamId": 1610612739,
+       "teamName": "Cavaliers",
+       "teamCity": "Cleveland",
+       "teamTricode": "CLE",
+       "teamSlug": "cavaliers"
+      }
+     },
+     {
+      "gameId": "0022600007",
+      "gameDateEst": "2026-10-22T00:00:00Z",
+      "gameDateTimeUTC": "2026-10-23T01:30:00Z",
+      "homeTeam": {
+       "teamId": 1610612760,
+       "teamName": "Thunder",
+       "teamCity": "Oklahoma City",
+       "teamTricode": "OKC",
+       "teamSlug": "thunder"
+      },
+      "awayTeam": {
+       "teamId": 1610612743,
+       "teamName": "Nuggets",
+       "teamCity": "Denver",
+       "teamTricode": "DEN",
+       "teamSlug": "nuggets"
+      }
+     }
+    ]
+   },
+   {
+    "gameDate": "10/30/2026 00:00:00",
+    "games": [
+     {
+      "gameId": "0022600015",
+      "gameDateEst": "2026-10-30T00:00:00Z",
+      "gameDateTimeUTC": "2026-10-30T23:00:00Z",
+      "homeTeam": {
+       "teamId": 1610612764,
+       "teamName": "Wizards",
+       "teamCity": "Washington",
+       "teamTricode": "WAS",
+       "teamSlug": "wizards"
+      },
+      "awayTeam": {
+       "teamId": 1610612766,
+       "teamName": "Hornets",
+       "teamCity": "Charlotte",
+       "teamTricode": "CHA",
+       "teamSlug": "hornets"
+      }
+     }
+    ]
+   },
+   {
+    "gameDate": "12/04/2026 00:00:00",
+    "games": [
+     {
+      "gameId": "0022601201",
+      "gameDateEst": "2026-12-04T00:00:00Z",
+      "gameDateTimeUTC": "2026-12-04T05:00:00Z",
+      "homeTeam": {
+       "teamId": 0,
+       "teamName": null,
+       "teamCity": null,
+       "teamTricode": null,
+       "teamSlug": null
+      },
+      "awayTeam": {
+       "teamId": 0,
+       "teamName": null,
+       "teamCity": null,
+       "teamTricode": null,
+       "teamSlug": null
+      }
+     }
+    ]
+   },
+   {
+    "gameDate": "12/11/2026 00:00:00",
+    "games": [
+     {
+      "gameId": "0062600001",
+      "gameDateEst": "2026-12-11T00:00:00Z",
+      "gameDateTimeUTC": "2026-12-12T01:00:00Z",
+      "homeTeam": {
+       "teamId": 0,
+       "teamName": null,
+       "teamCity": null,
+       "teamTricode": null,
+       "teamSlug": null
+      },
+      "awayTeam": {
+       "teamId": 0,
+       "teamName": null,
+       "teamCity": null,
+       "teamTricode": null,
+       "teamSlug": null
+      }
+     }
+    ]
+   },
+   {
+    "gameDate": "10/03/2026 00:00:00",
+    "games": [
+     {
+      "gameId": "0012600009",
+      "gameDateEst": "2026-10-03T00:00:00Z",
+      "gameDateTimeUTC": "2026-10-03T23:00:00Z",
+      "homeTeam": {
+       "teamId": 1610612761,
+       "teamName": "Raptors",
+       "teamCity": "Toronto",
+       "teamTricode": "TOR",
+       "teamSlug": "raptors"
+      },
+      "awayTeam": {
+       "teamId": 1610612748,
+       "teamName": "Heat",
+       "teamCity": "Miami",
+       "teamTricode": "MIA",
+       "teamSlug": "heat"
+      }
+     }
+    ]
+   },
+   {
+    "gameDate": "11/07/2026 00:00:00",
+    "games": [
+     {
+      "gameId": "0022600189",
+      "gameDateEst": "2026-11-07T00:00:00Z",
+      "gameDateTimeUTC": "2026-11-07T22:00:00Z",
+      "homeTeam": {
+       "teamId": 1610612754,
+       "teamName": "Pacers",
+       "teamCity": "Indiana",
+       "teamTricode": "IND",
+       "teamSlug": "pacers"
+      },
+      "awayTeam": {
+       "teamId": 1610612743,
+       "teamName": "Nuggets",
+       "teamCity": "Denver",
+       "teamTricode": "DEN",
+       "teamSlug": "nuggets"
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

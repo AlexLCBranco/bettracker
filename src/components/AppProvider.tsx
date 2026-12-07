@@ -17,6 +17,7 @@ import { atCurrentUnit, NO_UNITS, toStoredPatch, type UnitSettings } from '@/lib
 import { addLink, type GameLink } from '@/lib/gameLinks';
 import { applyDutchPatch, revertDutchPatch, toDutchNotes, type DutchNote, type DutchNotePatch, type DutchNotes } from '@/lib/dutchNotes';
 import { normalize } from '@/lib/autocomplete';
+import { NO_SCHEDULE, teamIndex, type NbaSchedule } from '@/lib/boxScore';
 
 /** How a write goes into the undo history: false keeps it out (a step recorded elsewhere covers it). */
 export type UndoAs = false | { label?: string; key?: string };
@@ -120,6 +121,8 @@ interface AppCtx {
   /** Saves a pasted address for a game; returns an error text when it cannot be saved. */
   addGameLink(game: string, date: string, url: string): Promise<string | null>;
   removeGameLink(link: GameLink): Promise<void>;
+  /** BT-74: the NBA schedule (empty until it loads, or when the feed is down) and every way a team is typed. */
+  nba: { schedule: NbaSchedule; teams: Map<string, string> };
   /** BT-73: each dutch's own label and notes, by dutch id. */
   dutchNotes: DutchNotes;
   /** Changes the fields named; goes into the undo history (inside an undoGroup: part of that step). */
@@ -172,6 +175,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [batches, setBatches] = useState<PPBatch[]>([]);
   const [units, setUnits] = useState<UnitSettings>({ unitSizes: NO_UNITS, offered: [] });
   const [gameLinks, setGameLinks] = useState<GameLink[]>([]);
+  // BT-74: loaded on its own, after everything else: the Bets page never waits for it, and a failure shows no marks
+  const [schedule, setSchedule] = useState<NbaSchedule>(NO_SCHEDULE);
+  const nba = useMemo(() => ({ schedule, teams: teamIndex(schedule.teams) }), [schedule]);
+  useEffect(() => {
+    let live = true;
+    fetch('/api/nba-schedule')
+      .then((r) => (r.ok ? (r.json() as Promise<NbaSchedule>) : NO_SCHEDULE))
+      .then((s) => {
+        if (live && Array.isArray(s?.games) && Array.isArray(s?.teams)) setSchedule(s);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
   const [dutchNotes, setDutchNotes] = useState<DutchNotes>({});
   const dutchNotesRef = useRef(dutchNotes);
   const [labelTones, setLabelTones] = useState<LabelTones>({});
@@ -652,6 +670,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 
   const value: AppCtx = {
+    nba,
     dutchNotes,
     saveDutchNote: (id, patch) => saveDutchNote(id, patch),
     gameLinks,
