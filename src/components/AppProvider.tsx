@@ -15,6 +15,8 @@ import { ticketMoney, type BatchInput, type PPBatch, type PPLeg } from '@/lib/pp
 import { revertPatch, UndoHistory, type UndoStep } from '@/lib/undo';
 import { atCurrentUnit, NO_UNITS, toStoredPatch, type UnitSettings } from '@/lib/units';
 import { addLink, type GameLink } from '@/lib/gameLinks';
+import { applyDutchPatch, revertDutchPatch, toDutchNotes, type DutchNote, type DutchNotePatch, type DutchNotes } from '@/lib/dutchNotes';
+import { normalize } from '@/lib/autocomplete';
 
 /** How a write goes into the undo history: false keeps it out (a step recorded elsewhere covers it). */
 export type UndoAs = false | { label?: string; key?: string };
@@ -118,6 +120,10 @@ interface AppCtx {
   /** Saves a pasted address for a game; returns an error text when it cannot be saved. */
   addGameLink(game: string, date: string, url: string): Promise<string | null>;
   removeGameLink(link: GameLink): Promise<void>;
+  /** BT-73: each dutch's own label and notes, by dutch id. */
+  dutchNotes: DutchNotes;
+  /** Changes the fields named; goes into the undo history (inside an undoGroup: part of that step). */
+  saveDutchNote(dutchId: string, patch: DutchNotePatch): Promise<void>;
   /** BT-30: PP batches, newest first. */
   batches: PPBatch[];
   /** Creates (no id) or replaces a whole batch; shown at once, put back if the server refuses. */
@@ -166,6 +172,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [batches, setBatches] = useState<PPBatch[]>([]);
   const [units, setUnits] = useState<UnitSettings>({ unitSizes: NO_UNITS, offered: [] });
   const [gameLinks, setGameLinks] = useState<GameLink[]>([]);
+  const [dutchNotes, setDutchNotes] = useState<DutchNotes>({});
+  const dutchNotesRef = useRef(dutchNotes);
   const [labelTones, setLabelTones] = useState<LabelTones>({});
   const labelTonesRef = useRef(labelTones);
   const [moneyForm, setMoneyForm] = useState<MoneyFormRequest | null>(null);
@@ -188,8 +196,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [writes] = useState(refreshGate);
   useEffect(() => {
     // the quick-add box works before the bets have loaded: a bet saved meanwhile must not be wiped out by the first load
-    loadWhenQuiet(writes, () => Promise.all([api<Bet[]>('/api/bets'), api<MoneyEntry[]>('/api/money'), api<PPBatch[]>('/api/pp'), api<UnitSettings>('/api/units'), api<GameLink[]>('/api/game-links'), api<LabelTones>('/api/label-tones')]))
-      .then(([b, e, p, u, g, t]) => {
+    loadWhenQuiet(writes, () => Promise.all([api<Bet[]>('/api/bets'), api<MoneyEntry[]>('/api/money'), api<PPBatch[]>('/api/pp'), api<UnitSettings>('/api/units'), api<GameLink[]>('/api/game-links'), api<LabelTones>('/api/label-tones'), api<DutchNote[]>('/api/dutch-notes')]))
+      .then(([b, e, p, u, g, t, dn]) => {
+        dutchNotesRef.current = toDutchNotes(dn);
+        setDutchNotes(dutchNotesRef.current);
         labelTonesRef.current = t;
         setLabelTones(t);
         setGameLinks(g);
@@ -256,6 +266,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setBets(await api<Bet[]>('/api/bets'));
     setEntries(await api<MoneyEntry[]>('/api/money'));
     setBatches(await api<PPBatch[]>('/api/pp'));
+    dutchNotesRef.current = toDutchNotes(await api<DutchNote[]>('/api/dutch-notes'));
+    setDutchNotes(dutchNotesRef.current);
     return r;
   }, [write]);
 
@@ -520,7 +532,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 
   const index = useMemo(() => buildIndex(bets), [bets]);
-  const suggestFor = useCallback((field: Field, query: string, sport?: string) => suggest(index, field, query, { sport }), [index]);
+  // BT-73: a label typed on a dutch is suggested like any other
+  const suggestFor = useCallback(
+    (field: Field, query: string, sport?: string) => {
+      const out = suggest(index, field, query, { sport });
+      if (field !== 'label') return out;
+      const have = new Set(out.map(normalize));
+      const q = normalize(query);
+      for (const n of Object.values(dutchNotes)) {
+        const l = n.label ?? '';
+        if (!l || have.has(normalize(l)) || !normalize(l).includes(q)) continue;
+        have.add(normalize(l));
+        out.push(l);
+      }
+      return out;
+    },
+    [index, dutchNotes],
+  );
   const defaults = useMemo(() => lastUsed(shown), [shown]);
   const presets = useMemo(() => stakePresets(shown), [shown]);
 
@@ -569,6 +597,31 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return restored;
   }, [write]);
 
+  const saveDutchNoteRef = useRef<((dutchId: string, patch: DutchNotePatch, undoable?: boolean) => Promise<void>) | null>(null);
+  const saveDutchNote = useCallback(
+    async (dutchId: string, patch: DutchNotePatch, undoable = true) => {
+      const before = dutchNotesRef.current;
+      const back = revertDutchPatch(before[dutchId], dutchId, patch);
+      const next = { ...before, [dutchId]: applyDutchPatch(before[dutchId], dutchId, patch) };
+      dutchNotesRef.current = next;
+      setDutchNotes(next);
+      let failed = false;
+      if (undoable) history.record({ label: 'Dutch label / notes edited', key: `dutch:${dutchId}`, revert: () => (failed ? undefined : saveDutchNoteRef.current?.(dutchId, back, false)) });
+      try {
+        await write<DutchNote>('/api/dutch-notes', { method: 'PUT', body: JSON.stringify({ dutchId, ...patch }) });
+      } catch (e) {
+        failed = true;
+        dutchNotesRef.current = { ...dutchNotesRef.current, [dutchId]: applyDutchPatch(dutchNotesRef.current[dutchId], dutchId, back) };
+        setDutchNotes(dutchNotesRef.current);
+        notify((e as Error).message, 'error');
+      }
+    },
+    [write, notify, history],
+  );
+  useEffect(() => {
+    saveDutchNoteRef.current = saveDutchNote;
+  }, [saveDutchNote]);
+
   const addGameLink = useCallback(
     async (game: string, date: string, url: string) => {
       const r = addLink(gameLinks, game, date, url);
@@ -599,6 +652,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 
   const value: AppCtx = {
+    dutchNotes,
+    saveDutchNote: (id, patch) => saveDutchNote(id, patch),
     gameLinks,
     addGameLink,
     removeGameLink,

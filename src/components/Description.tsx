@@ -9,6 +9,7 @@
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { betLabel } from '@/lib/dutch';
 import { descriptionChanges, filledSlots, linkParts, nextSlot, notesOf, rowHasDescription, SLOT_FIELD, SLOT_LABEL, SLOTS, startSlot, type Slot, type Texts } from '@/lib/descriptions';
+import { dutchTexts } from '@/lib/dutchNotes';
 import type { Bet } from '@/lib/types';
 import { useApp } from './AppProvider';
 
@@ -37,20 +38,22 @@ export function useDescriptionsSwitch(): [boolean, (on: boolean) => void] {
 /** What the table needs to show descriptions: which rows are open, and how to open or close one. */
 export interface DescriptionControl {
   /** `byHand`: opened by hand only, never by the switch (a dutch split or a chain's bet: its row opens with the switch). */
-  isOpen(key: string, bets: Bet[], byHand?: boolean): boolean;
-  toggle(key: string, bets: Bet[]): void;
+  isOpen(key: string, bets: Partial<Texts>[], byHand?: boolean): boolean;
+  toggle(key: string, bets: Partial<Texts>[]): void;
   /** Closes a row; `byHand` false = a click away while the switch keeps it open (nothing to close). */
-  close(key: string, bets: Bet[]): void;
+  close(key: string, bets: Partial<Texts>[]): void;
   switchOn: boolean;
 }
 
 const nameOf = (b: Bet) => b.betText || betLabel(b);
 
 /** The note mark in the bet cell. On every row: dim when it has no note yet. Nothing shows on hover: a click opens the notes. */
-export function DescriptionMark({ rowKey, bets, control, byHand = false }: { rowKey: string; bets: Bet[]; control: DescriptionControl; byHand?: boolean }) {
-  const has = rowHasDescription(bets);
-  const filled = filledSlots(bets);
-  const open = control.isOpen(rowKey, bets, byHand);
+/** BT-73: `own` on a dutch row: its dots light for the dutch's own notes (each split has its own mark). */
+export function DescriptionMark({ rowKey, bets, control, byHand = false, own }: { rowKey: string; bets: Bet[]; control: DescriptionControl; byHand?: boolean; own?: Texts }) {
+  const all: Partial<Texts>[] = own ? [own, ...bets] : bets;
+  const has = rowHasDescription(all);
+  const filled = filledSlots(own ? [own] : bets);
+  const open = control.isOpen(rowKey, all, byHand);
   const state = SLOTS.map((s) => `${SLOT_LABEL[s]} ${filled.includes(s) ? '✓' : '-'}`).join(' · ');
   return (
     <>
@@ -65,7 +68,7 @@ export function DescriptionMark({ rowKey, bets, control, byHand = false }: { row
         data-filled={filled.join(',') || undefined}
         onClick={(e) => {
           e.stopPropagation();
-          control.toggle(rowKey, bets);
+          control.toggle(rowKey, all);
         }}
       >
         <span aria-hidden className="before:content-['¶']" />
@@ -104,22 +107,32 @@ const PLACEHOLDER: Record<Slot, string> = { pre: 'Why this bet', live: 'During t
  * to the next). A note with text shows it, links clickable; a click on it (or an empty slot) edits it. A click away
  * saves (and closes, unless the switch keeps it open); Esc closes without saving; closing it with its mark or D saves.
  */
-export function DescriptionRow({ rowKey, bets, cols, control }: { rowKey: string; bets: Bet[]; cols: number; control: DescriptionControl }) {
-  const { update, undoGroup } = useApp();
-  const [drafts, setDrafts] = useState<Record<string, Texts>>(() => Object.fromEntries(bets.map((b) => [b.id, notesOf(b)])));
-  const [slot, setSlot] = useState<Slot>(() => startSlot(bets));
+/** BT-73: the id a dutch's own notes go by among the drafts (never a bet id). */
+const DUTCH = '\u0000dutch';
+interface Item extends Texts {
+  id: string;
+  name: string;
+}
+
+/** BT-73: `dutch`: the row is a dutch: its own notes come first, headed by its name, then each split's. */
+export function DescriptionRow({ rowKey, bets, cols, control, dutch }: { rowKey: string; bets: Bet[]; cols: number; control: DescriptionControl; dutch?: { id: string; name: string } }) {
+  const { update, undoGroup, dutchNotes, saveDutchNote } = useApp();
+  const own = dutch ? dutchTexts(dutchNotes[dutch.id]) : null;
+  const items: Item[] = [...(dutch && own ? [{ id: DUTCH, name: dutch.name, ...own }] : []), ...bets.map((b) => ({ id: b.id, name: nameOf(b), ...notesOf(b) }))];
+  const [drafts, setDrafts] = useState<Record<string, Texts>>(() => Object.fromEntries(items.map((b) => [b.id, notesOf(b)])));
+  const [slot, setSlot] = useState<Slot>(() => startSlot(items));
   // the bet whose note is being typed in (a filled note shows as text until clicked)
   const [editing, setEditing] = useState<string | null>(null);
   const tr = useRef<HTMLTableRowElement>(null);
   const discard = useRef(false);
-  const state = useRef({ drafts, bets });
+  const state = useRef({ drafts, bets: items });
   useEffect(() => {
-    state.current = { drafts, bets };
+    state.current = { drafts, bets: items };
   });
   const save = () => {
     const changes = descriptionChanges(state.current.bets, state.current.drafts);
     if (!changes.length) return;
-    void undoGroup(changes.length === 1 ? 'Notes edited' : `Notes edited (${changes.length} bets)`, rowKey, () => Promise.all(changes.map((c) => update(c.id, c.patch, {}).catch(() => undefined))));
+    void undoGroup(changes.length === 1 ? 'Notes edited' : `Notes edited (${changes.length})`, rowKey, () => Promise.all(changes.map((c) => (c.id === DUTCH ? saveDutchNote(dutch!.id, c.patch) : update(c.id, c.patch, {}).catch(() => undefined)))));
   };
   const saveRef = useRef(save);
   useEffect(() => {
@@ -151,9 +164,9 @@ export function DescriptionRow({ rowKey, bets, cols, control }: { rowKey: string
 
   const field = SLOT_FIELD[slot];
   const set = (id: string, v: string) => setDrafts((d) => ({ ...d, [id]: { ...d[id]!, [field]: v } }));
-  const filled = SLOTS.filter((s) => bets.some((b) => (drafts[b.id]?.[SLOT_FIELD[s]] ?? '').trim()));
-  const many = bets.length > 1;
-  const label = (b: Bet) => `${SLOT_LABEL[slot]} note${many ? `: ${nameOf(b)}` : ''}`;
+  const filled = SLOTS.filter((s) => items.some((b) => (drafts[b.id]?.[SLOT_FIELD[s]] ?? '').trim()));
+  const many = items.length > 1;
+  const label = (b: Item) => `${SLOT_LABEL[slot]} note${many ? `: ${b.name}` : ''}`;
   const show = (s: Slot) => {
     setSlot(s);
     setEditing(null);
@@ -203,12 +216,12 @@ export function DescriptionRow({ rowKey, bets, cols, control }: { rowKey: string
               ⇄
             </button>
           </div>
-          {bets.map((b, i) => {
+          {items.map((b, i) => {
             const v = drafts[b.id]?.[field] ?? '';
             const typing = editing === b.id || !v.trim();
             return (
-              <div key={b.id} data-testid="desc-bet" className={i === 0 ? 'pr-44' : ''}>
-                {many && <div className="mb-1 text-xs font-semibold text-zinc-300 [overflow-wrap:anywhere]">{nameOf(b)}</div>}
+              <div key={b.id} data-testid="desc-bet" data-dutch-note={b.id === DUTCH || undefined} className={i === 0 ? 'pr-44' : ''}>
+                {many && <div className="mb-1 text-xs font-semibold text-zinc-300 [overflow-wrap:anywhere]">{b.name}</div>}
                 {typing ? (
                   <textarea
                     autoFocus={editing === b.id || (i === 0 && !many)}

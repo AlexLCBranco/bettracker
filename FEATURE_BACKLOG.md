@@ -18,25 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-73 — A dutch has its own label and its own notes, above its splits
-**In short:** The dutch row gets a label and Pre / Live / Post notes of its own, shown on top of each split's.
-**Batch:** A
-
-From the owner, 2026-12-07 (screenshot of a pending "Dutch ×2", Magic @ Cavaliers). Checked in `BetTable.tsx` that
-day: the dutch row only shows "+ label / result" once nothing is pending (`!pending.length`), so on a pending dutch
-the label hides in the ⋯ menu while each split shows its own "+ label / result"; and the notes box under the row lists
-only the splits ("Franz 30 pts", "Franz 10 ass"), with nowhere to write about the dutch as a whole (he typed the same
-note twice, once per split).
-- Label: the dutch row always offers its label (pending or settled), same chip, same T key, same editor as a bet. If
-  the settle buttons leave no room, the label button still shows; never cut text with "…", never break the columns.
-- The dutch's label belongs to the dutch and shows on the dutch row; a split's label stays on its split. Check how
-  `Annotator kind="dutch"` stores a label today and keep every saved label.
-- Notes: the box under a dutch starts with the dutch's own Pre / Live / Post (headed by the dutch's name), then each
-  split's as today. The ¶ mark on the dutch row lights its dots for the dutch's own notes. A click away saves.
-- Export / import and the nightly backup carry the dutch's label and notes.
-- Tests: unit for storing and reading them; e2e: label a pending dutch, write a dutch note, reload, both still there,
-  split labels and notes untouched.
-
 ### BT-74 — Box score links on games
 **In short:** Every NBA game in the Bets table gets a link to its box score without pasting anything.
 **Batch:** A

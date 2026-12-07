@@ -4,7 +4,8 @@
 // bet's label and what actually happened on each leg. Enter saves, Esc closes without saving.
 
 import { useMemo, useState, type FormEvent, type KeyboardEvent } from 'react';
-import { distinctLegs, knownLegResults, parseSoloLine, planActuals, sharedLabel, soloLine, soloSettle, type LegEdit, type LossEntry } from '@/lib/actuals';
+import { distinctLegs, knownLegResults, parseSoloLine, planActuals, soloLine, soloSettle, type LegEdit, type LossEntry } from '@/lib/actuals';
+import { dutchLabel, planDutchLabel } from '@/lib/dutchNotes';
 import { normalize } from '@/lib/autocomplete';
 import { RESULT_LABEL, type Bet, type Result } from '@/lib/types';
 import { INJURY_LABEL, injuryTally, injuryTitle, isInjuryLabel } from '@/lib/injury';
@@ -85,7 +86,7 @@ export function LossLine({ entries }: { entries: LossEntry[] }) {
   );
 }
 
-type Props = { kind: 'bet'; bet: Bet; group: Bet[]; onClose(): void } | { kind: 'dutch'; bets: Bet[]; onClose(): void };
+type Props = { kind: 'bet'; bet: Bet; group: Bet[]; onClose(): void } | { kind: 'dutch'; dutchId: string; bets: Bet[]; onClose(): void };
 
 interface LegField {
   betId: string;
@@ -101,10 +102,12 @@ const NEXT: Partial<Record<Result, Result>> = { pending: 'won', won: 'lost', los
 const MARK: Partial<Record<Result, string>> = { won: '✓', lost: '✗', 'half-won': '½✓', 'half-lost': '½✗', void: '–' };
 
 export function Annotator(props: Props) {
-  const { update, suggestFor, notify, undoGroup, labelTones, setLabelTone } = useApp();
+  const { update, suggestFor, notify, undoGroup, labelTones, setLabelTone, dutchNotes, saveDutchNote } = useApp();
   const group = props.kind === 'dutch' ? props.bets : props.group;
   const soloBet = props.kind === 'bet' && props.bet.type === 'solo' ? props.bet : null;
-  const initialLabel = props.kind === 'dutch' ? sharedLabel(props.bets) : props.bet.label;
+  // BT-73: a dutch's label is its own (a split's stays on its split)
+  const dutchNote = props.kind === 'dutch' ? dutchNotes[props.dutchId] : undefined;
+  const initialLabel = props.kind === 'dutch' ? dutchLabel(dutchNote, props.bets) : props.bet.label;
 
   const [line, setLine] = useState(() => (soloBet ? soloLine(soloBet) : ''));
   const [label, setLabel] = useState(initialLabel);
@@ -141,17 +144,20 @@ export function Annotator(props: Props) {
       newLabel = parsed.label;
     } else edits = legs.map((l) => ({ betId: l.betId, index: l.index, actual: l.actual, ...(l.touched && l.result ? { result: l.result } : {}) }));
     const labelChanged = newLabel.trim() !== initialLabel.trim();
-    const labelFor = props.kind === 'dutch' ? props.bets.map((b) => b.id) : [props.bet.id];
+    // BT-73: a dutch's label is saved on the dutch; splits that only carried its old shared label hand it over
+    const dutchPlan = props.kind === 'dutch' ? planDutchLabel(dutchNote, props.bets, newLabel) : null;
+    const labelFor = props.kind === 'dutch' ? (dutchPlan?.clear ?? []) : [props.bet.id];
     if (pick && newLabel.trim() && pick !== toneOf(labelTones, newLabel)) void setLabelTone(newLabel, pick);
-    const plan = planActuals(group, { legs: edits, ...(labelChanged ? { label: newLabel, labelFor } : {}) });
+    const plan = planActuals(group, { legs: edits, ...(labelChanged ? { label: props.kind === 'dutch' ? '' : newLabel, labelFor } : {}) });
     if (soloBet && settle && settleAs) {
       const p = plan.find((x) => x.id === soloBet.id);
       if (p) p.patch.result = settleAs;
       else plan.push({ id: soloBet.id, patch: { result: settleAs } });
     }
     props.onClose();
-    if (!plan.length) return;
-    void undoGroup('Label / actual result saved', undefined, () => Promise.all(plan.map((p) => update(p.id, p.patch, {}))))
+    if (!plan.length && !dutchPlan) return;
+    const dutchId = props.kind === 'dutch' ? props.dutchId : '';
+    void undoGroup('Label / actual result saved', undefined, () => Promise.all([...(dutchPlan ? [saveDutchNote(dutchId, { label: dutchPlan.label })] : []), ...plan.map((p) => update(p.id, p.patch, {}))]))
       .then(() => notify('Saved'))
       .catch(() => undefined);
   };

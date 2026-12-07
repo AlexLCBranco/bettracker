@@ -148,7 +148,7 @@ test('BT-27: dutch: settling 1 of 2 lists the lost split’s own leg; one label 
   await page.keyboard.press('Enter');
   await expect(split2.getByTestId('loss-line')).toHaveText('✗ Garland 20+ pts');
 
-  // the dutch row's editor (mouse): one label for every split, each distinct leg once
+  // the dutch row's editor (mouse): the dutch's own label (BT-73), each distinct leg once
   await dutch.hover();
   await dutch.getByRole('button', { name: 'Label and actual result' }).click();
   await expect(page.getByTestId('annotator').getByLabel(/^Actual: /)).toHaveCount(3);
@@ -156,7 +156,7 @@ test('BT-27: dutch: settling 1 of 2 lists the lost split’s own leg; one label 
   await page.getByRole('combobox', { name: 'Label' }).fill(`${tag} so close`);
   await page.getByRole('combobox', { name: 'Label' }).press('Enter');
   await expect(dutch.getByTestId('label-chip')).toHaveText(`${tag} so close`);
-  await expect(page.locator('[data-testid=bet-row][data-nested]').getByTestId('label-chip')).toHaveCount(0); // shared: shown once, on the dutch row
+  await expect(page.locator('[data-testid=bet-row][data-nested]').getByTestId('label-chip')).toHaveCount(0); // the dutch's: shown once, on the dutch row
   await expect(split2.getByTestId('loss-line')).toHaveText('✗ Garland 20+ pts 19');
 
   // a split's own editor: the shared leg typed on split 1 fills split 2 too
@@ -168,9 +168,12 @@ test('BT-27: dutch: settling 1 of 2 lists the lost split’s own leg; one label 
   await expect
     .poll(async () => (await betsTagged(request, tag)).map((b) => [b.label, b.legs[1]!.actual]))
     .toEqual([
-      [`${tag} so close`, '112-108'],
-      [`${tag} so close`, '112-108'],
+      ['', '112-108'],
+      ['', '112-108'],
     ]);
+  // BT-73: the label is the dutch's, not copied onto its splits
+  const notes = (await (await request.get('/api/dutch-notes')).json()) as { dutchId: string; label: string }[];
+  expect(notes.find((n) => n.dutchId === d)?.label).toBe(`${tag} so close`);
 });
 
 for (const width of [1366, 1920])

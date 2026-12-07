@@ -32,7 +32,8 @@ import { TONE_BADGE, TONE_EDGE, TONE_INNER, TONE_RAIL, TONE_TEXT } from './tone'
 import { dayGames, type DayGame } from '@/lib/gamesInvolved';
 import { betResultLine, betsText, blockAt, displayGame, dutchResultLine, legGames, legMarkets, recordText, weekTotals, type DayGroup, type DayNet } from '@/lib/table';
 import type { Settler } from './useSettle';
-import { losingLegs, sharedLabel } from '@/lib/actuals';
+import { losingLegs } from '@/lib/actuals';
+import { dutchLabel, dutchTexts } from '@/lib/dutchNotes';
 import { normalize } from '@/lib/autocomplete';
 import { Annotator, LabelChip, LossLine } from './Annotator';
 import { bankAgainNeeds, chainLegs, chainPending, chainSummary, firstFactor, goalText, isLadder, ladderOf, ladderProgress, ladderStrip, needsText, tierOf, type ChainOutcome } from '@/lib/rollover';
@@ -365,7 +366,7 @@ export function BetTable({ days, selected, select, settle, annotating, annotate,
                     <RolloverGroup rolloverId={r.rolloverId} bets={r.bets} day={d.date} {...row} />
                   )}
                   {/* BT-47: the description, opened under its row (under a dutch's or chain's last line) */}
-                  {desc.isOpen(rowKey(r), rowBets(r)) && <DescriptionRow rowKey={rowKey(r)} bets={rowBets(r)} cols={COLS} control={desc} />}
+                  {r.kind === 'dutch' ? <DutchNotesRow dutchId={r.dutchId} bets={r.bets} control={desc} /> : desc.isOpen(rowKey(r), rowBets(r)) && <DescriptionRow rowKey={rowKey(r)} bets={rowBets(r)} cols={COLS} control={desc} />}
                   {/* a dutch and the shots its splits started are one bet: what they made together, under the block */}
                   {blockAt(d.rows, i)?.last && <BlockTotal dutch={blockAt(d.rows, i)!.lead.bets} shots={blockAt(d.rows, i)!.shots.map((s) => s.bets)} />}
                 </Fragment>
@@ -555,8 +556,17 @@ function BlockTotal({ dutch, shots }: { dutch: Bet[]; shots: Bet[][] }) {
   );
 }
 
+/** BT-73: a dutch's notes box: the dutch's own Pre / Live / Post first (headed by its name), then each split's. */
+function DutchNotesRow({ dutchId, bets, control }: { dutchId: string; bets: Bet[]; control: DescriptionControl }) {
+  const { dutchNotes, names } = useApp();
+  const key = `dutch:${dutchId}`;
+  if (!control.isOpen(key, [dutchTexts(dutchNotes[dutchId]), ...bets])) return null;
+  const game = shared(bets, (b) => b.legs[0]?.game ?? '');
+  return <DescriptionRow rowKey={key} bets={bets} cols={COLS} control={control} dutch={{ id: dutchId, name: `Dutch ×${bets.length}${game ? ` · ${tidyText(game, names)}` : ''}` }} />;
+}
+
 function DutchGroup({ bets, dutchId, day, open, toggle, selected, multi, desc, select, settle, annotating, annotate, rollover }: { bets: Bet[]; dutchId: string } & RowProps) {
-  const { removeDutch, openDutch, names: nameCasing, gameLinks } = useApp();
+  const { removeDutch, openDutch, names: nameCasing, gameLinks, dutchNotes } = useApp();
   const s = dutchSummary(bets);
   // BT-38: the units view, when every split has a unit size
   const [unitsView] = useUnitsView();
@@ -576,7 +586,8 @@ function DutchGroup({ bets, dutchId, day, open, toggle, selected, multi, desc, s
   const pending = bets.filter((b) => b.result === 'pending');
   const winners = settle.winners(dutchId);
   const book = shared(bets, (b) => b.book);
-  const label = sharedLabel(bets);
+  // BT-73: the dutch's own label (a dutch labelled before it: the one every split shares)
+  const label = dutchLabel(dutchNotes[dutchId], bets);
   // two or more splits hit: "Double win"
   const multiWin = multiWinLabel(bets);
   // BT-44: the whole dutch is a no brainer
@@ -600,7 +611,7 @@ function DutchGroup({ bets, dutchId, day, open, toggle, selected, multi, desc, s
             )}
             {nb && <NoBrainerChip />}
             {label && <LabelChip label={label} bets={bets} />}
-            <DescriptionMark rowKey={key} bets={bets} control={desc} />
+            <DescriptionMark rowKey={key} bets={bets} control={desc} own={dutchTexts(dutchNotes[dutchId])} />
             {live && <LiveTag bets={bets} />}
           </div>
           <SubLine
@@ -613,7 +624,7 @@ function DutchGroup({ bets, dutchId, day, open, toggle, selected, multi, desc, s
               resultLinePart(dutchResultLine(bets)),
             ]}
           />
-          {annotating === key && <Annotator kind="dutch" bets={bets} onClose={() => annotate(null)} />}
+          {annotating === key && <Annotator kind="dutch" dutchId={dutchId} bets={bets} onClose={() => annotate(null)} />}
         </td>
         <td className={NUM} data-testid="dutch-stake" data-col="stake">
           <span className={MONEY_TEXT[money] || 'text-zinc-200'}>{us && money === 'hypothetical' ? <UnitsAndMoney units={us.stake} money={s.stake} type={money} /> : us ? formatUnits(us.stake) : formatMoney(s.stake, money)}</span>
@@ -641,7 +652,8 @@ function DutchGroup({ bets, dutchId, day, open, toggle, selected, multi, desc, s
             <span className={HOVER_ONLY} data-testid="row-actions">
               {/* a pending dutch shows its settle buttons: its no brainer toggle is in the ⋯ menu (and X) */}
               {!pending.length && <NoBrainerButton bets={bets} />}
-              {!pending.length && <AnnotateButton onClick={annotateHere} />}
+              {/* BT-73: the label button is always there, pending or settled */}
+              <AnnotateButton onClick={annotateHere} />
               <IconButton label="Edit dutch" onClick={() => openDutch(editDutchDraft(bets), undefined, { dutchId, bets })}>
                 ✎
               </IconButton>

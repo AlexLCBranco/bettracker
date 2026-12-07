@@ -12,6 +12,7 @@ import type { BatchInput, PPBatch, PPLeg, PPTicket } from '../pp';
 import { asSolo } from '../games';
 import { repairLegs } from '../settle';
 import type { GameLink } from '../gameLinks';
+import { applyDutchPatch, type DutchNote, type DutchNotePatch } from '../dutchNotes';
 
 // Turso (libSQL) in production: TURSO_DATABASE_URL + TURSO_AUTH_TOKEN. Locally and in tests: a SQLite file,
 // data/local.db unless TURSO_DATABASE_URL says otherwise (e.g. file:data/e2e.db).
@@ -121,6 +122,15 @@ const SCHEMA = [
     url TEXT NOT NULL,
     created_at TEXT NOT NULL,
     PRIMARY KEY (game, game_date, site)
+  )`,
+  // BT-73: a dutch's own label (NULL = never set on the dutch) and Pre / Live / Post notes, by dutch id
+  `CREATE TABLE IF NOT EXISTS dutch_notes (
+    dutch_id TEXT PRIMARY KEY,
+    label TEXT,
+    pre_analysis TEXT NOT NULL DEFAULT '',
+    live_analysis TEXT NOT NULL DEFAULT '',
+    post_analysis TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL
   )`,
   `CREATE TABLE IF NOT EXISTS pp_tickets (
     id TEXT NOT NULL,
@@ -643,6 +653,41 @@ export async function saveLabelTones(tones: unknown): Promise<LabelTones> {
 export async function applyUnitSize(money: Money, unitSize: number): Promise<number> {
   const r = await (await db()).execute({ sql: 'UPDATE bets SET unit_size = ?, updated_at = ? WHERE money = ? AND unit_size IS NULL', args: [unitSize, new Date().toISOString(), money] });
   return r.rowsAffected;
+}
+
+// ---- BT-73: a dutch's own label and notes ----
+
+const toDutchNote = (x: Row): DutchNote => ({ dutchId: s(x.dutch_id), label: x.label == null ? null : s(x.label), preAnalysis: s(x.pre_analysis), liveAnalysis: s(x.live_analysis), postAnalysis: s(x.post_analysis) });
+const DUTCH_NOTE_UPSERT = 'INSERT OR REPLACE INTO dutch_notes (dutch_id, label, pre_analysis, live_analysis, post_analysis, updated_at) VALUES (?, ?, ?, ?, ?, ?)';
+const dutchNoteArgs = (n: DutchNote, at: string) => [n.dutchId, n.label, n.preAnalysis, n.liveAnalysis, n.postAnalysis, at];
+
+export async function listDutchNotes(): Promise<DutchNote[]> {
+  const r = await (await db()).execute('SELECT dutch_id, label, pre_analysis, live_analysis, post_analysis FROM dutch_notes ORDER BY dutch_id');
+  return r.rows.map(toDutchNote);
+}
+
+/** Changes only the fields the patch names; the dutch's note is created on its first save. */
+export async function patchDutchNote(dutchId: string, patch: DutchNotePatch): Promise<DutchNote> {
+  const c = await db();
+  const r = await c.execute({ sql: 'SELECT dutch_id, label, pre_analysis, live_analysis, post_analysis FROM dutch_notes WHERE dutch_id = ?', args: [dutchId] });
+  const next = applyDutchPatch(r.rows[0] ? toDutchNote(r.rows[0]) : undefined, dutchId, patch);
+  await c.execute({ sql: DUTCH_NOTE_UPSERT, args: dutchNoteArgs(next, new Date().toISOString()) });
+  return next;
+}
+
+export async function deleteDutchNote(dutchId: string): Promise<boolean> {
+  const r = await (await db()).execute({ sql: 'DELETE FROM dutch_notes WHERE dutch_id = ?', args: [dutchId] });
+  return r.rowsAffected > 0;
+}
+
+/** Adds the notes of dutches that have none here yet; never overwrites. */
+export async function importDutchNotes(items: DutchNote[]): Promise<{ added: number; skipped: number }> {
+  const c = await db();
+  const existing = new Set((await c.execute('SELECT dutch_id FROM dutch_notes')).rows.map((r) => s(r.dutch_id)));
+  const fresh = items.filter((n) => !existing.has(n.dutchId));
+  const at = new Date().toISOString();
+  if (fresh.length) await c.batch(fresh.map((n) => ({ sql: DUTCH_NOTE_UPSERT, args: dutchNoteArgs(n, at) })), 'write');
+  return { added: fresh.length, skipped: items.length - fresh.length };
 }
 
 // ---- BT-42: game page links ----

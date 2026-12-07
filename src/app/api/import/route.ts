@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { importBatches, importBets, importEntries } from '@/lib/server/db';
+import { importBatches, importBets, importDutchNotes, importEntries } from '@/lib/server/db';
 import { parseImport } from '@/lib/transfer';
 
 export const dynamic = 'force-dynamic';
@@ -13,5 +13,7 @@ export async function POST(request: Request) {
   const entries = await importEntries(parsed.entries);
   // BT-30: and the PP batches
   const batches = await importBatches(parsed.batches);
-  return NextResponse.json({ ...bets, entries, batches });
+  // BT-73: and each dutch's own label and notes
+  const dutchNotes = await importDutchNotes(parsed.dutchNotes);
+  return NextResponse.json({ ...bets, entries, batches, dutchNotes });
 }

@@ -1,0 +1,71 @@
+// BT-73: what belongs to a dutch as a whole, kept apart from its splits: one label and Pre / Live / Post notes.
+// Stored by dutch id (table dutch_notes). A split keeps its own label and notes on its bet.
+
+import { sharedLabel } from './actuals';
+import { normalize } from './autocomplete';
+import { notesOf, type Texts } from './descriptions';
+import type { Bet } from './types';
+
+export interface DutchNote extends Texts {
+  dutchId: string;
+  /**
+   * The dutch's own label. null = never set on the dutch: a dutch labelled before BT-73 has its label on every
+   * split, and that shared label still reads as the dutch's (nothing is rewritten until the label is edited).
+   */
+  label: string | null;
+}
+
+export type DutchNotes = Record<string, DutchNote>;
+export type DutchNotePatch = Partial<Omit<DutchNote, 'dutchId'>>;
+
+export const emptyDutchNote = (dutchId: string): DutchNote => ({ dutchId, label: null, preAnalysis: '', liveAnalysis: '', postAnalysis: '' });
+
+/** The label shown on the dutch row: its own, else (never set) the one every split shares. */
+export const dutchLabel = (note: DutchNote | undefined, bets: Bet[]): string => note?.label ?? sharedLabel(bets);
+
+/** The dutch's own three notes ('' each when it has none). */
+export const dutchTexts = (note: DutchNote | undefined): Texts => notesOf(note ?? {});
+
+/**
+ * Saving a label typed on the dutch row: it goes on the dutch. `clear`: the splits whose label was only the dutch's
+ * old shared label (a dutch labelled before BT-73), which moves up to the dutch so it does not show again on every
+ * split. Splits with a label of their own are left alone. null = nothing changed.
+ */
+export function planDutchLabel(note: DutchNote | undefined, bets: Bet[], typed: string): { label: string; clear: string[] } | null {
+  const label = cleanLabel(typed);
+  const was = dutchLabel(note, bets);
+  if (label === was.trim()) return null;
+  const legacy = note?.label == null ? sharedLabel(bets) : '';
+  return { label, clear: legacy ? bets.filter((b) => normalize(b.label) === normalize(legacy)).map((b) => b.id) : [] };
+}
+
+const cleanLabel = (v: unknown) => (typeof v === 'string' ? v : '').replace(/\s+/g, ' ').trim().slice(0, 60);
+const cleanText = (v: unknown) => (typeof v === 'string' ? v : '').trim().slice(0, 20_000);
+const ID = /^[A-Za-z0-9_-]{1,100}$/;
+
+/** Checks a patch from the browser: only the fields it names are changed. */
+export function readDutchPatch(raw: unknown): { ok: true; dutchId: string; patch: DutchNotePatch } | { ok: false; error: string } {
+  const r = raw as Record<string, unknown> | null;
+  if (!r || typeof r !== 'object' || typeof r.dutchId !== 'string' || !ID.test(r.dutchId)) return { ok: false, error: 'Body must be { dutchId, label?, preAnalysis?, liveAnalysis?, postAnalysis? }' };
+  const patch: DutchNotePatch = {};
+  if ('label' in r) patch.label = r.label == null ? null : cleanLabel(r.label);
+  for (const k of ['preAnalysis', 'liveAnalysis', 'postAnalysis'] as const) if (k in r) patch[k] = cleanText(r[k]);
+  return { ok: true, dutchId: r.dutchId, patch };
+}
+
+/** A whole note from an export file; null when it is not one. */
+export function readDutchNote(raw: unknown): DutchNote | null {
+  const p = readDutchPatch(raw);
+  if (!p.ok) return null;
+  return { ...emptyDutchNote(p.dutchId), ...p.patch };
+}
+
+export const applyDutchPatch = (note: DutchNote | undefined, dutchId: string, patch: DutchNotePatch): DutchNote => ({ ...(note ?? emptyDutchNote(dutchId)), ...patch });
+
+/** The fields a patch changes, as they were before it (undo). */
+export function revertDutchPatch(note: DutchNote | undefined, dutchId: string, patch: DutchNotePatch): DutchNotePatch {
+  const was = note ?? emptyDutchNote(dutchId);
+  return Object.fromEntries((Object.keys(patch) as (keyof DutchNotePatch)[]).map((k) => [k, was[k]])) as DutchNotePatch;
+}
+
+export const toDutchNotes = (list: DutchNote[]): DutchNotes => Object.fromEntries(list.map((n) => [n.dutchId, n]));

@@ -75,7 +75,10 @@ export const test = base.extend<{ tag: string }>({
       context.off('response', onResponse);
       created = null;
       await Promise.allSettled(reading);
-      for (const b of await betsTagged(request, tag)) ids.add(b.id);
+      const tagged = await betsTagged(request, tag);
+      for (const b of tagged) ids.add(b.id);
+      // BT-73: the label / notes of the dutches it made
+      for (const d of new Set(tagged.map((b) => b.dutchId).filter(Boolean))) await request.delete('/api/dutch-notes', { data: { dutchId: d } });
       await deleteIds(request, ids);
       // BT-33: the money entries it made (tag in the book or note)
       await deleteEntryIds(request, (await listEntries(request)).filter((e) => e.book.includes(tag) || e.note.includes(tag)).map((e) => e.id));
