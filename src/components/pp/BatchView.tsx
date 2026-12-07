@@ -17,6 +17,7 @@ import { isTyping, isUndoKey } from '@/components/Shell';
 import { Builder, ShotPlanner, useBatchScheme, type BatchScheme } from './Builder';
 import { BatchStats } from './PPStats';
 import { formatDate, formatShortDate, parseDateInput } from '@/lib/dates';
+import { displayGame } from '@/lib/table';
 import { formatMoney, formatOdds, oddsFromText, parseNumber, profitMoney } from '@/lib/money';
 import {
   batchSummary,
@@ -486,9 +487,9 @@ function LegsView({ batch, groups, editing, save, selected, select, settle, anno
                             </div>
                             <div className="text-[11px] leading-5 text-zinc-500 [overflow-wrap:anywhere]">
                               {l.parts.length ? (
-                                <span data-testid="leg-parts">{l.parts.map((x) => { const about = [x.game, x.sport, x.date && formatShortDate(x.date)].filter(Boolean).join(' · '); return `${x.selection} @ ${formatOdds(x.odds, 2)}${about ? ` (${about})` : ''}`; }).join(' · ')}</span>
+                                <span data-testid="leg-parts">{l.parts.map((x) => { const about = [displayGame(x.game, x.sport), x.sport, x.date && formatShortDate(x.date)].filter(Boolean).join(' · '); return `${x.selection} @ ${formatOdds(x.odds, 2)}${about ? ` (${about})` : ''}`; }).join(' · ')}</span>
                               ) : (
-                                [l.game, l.sport, l.market].filter(Boolean).join(' · ')
+                                [displayGame(l.game, l.sport), l.sport, l.market].filter(Boolean).join(' · ')
                               )}
                               {l.note && <span className="italic text-zinc-400" data-testid="leg-note"> · {l.note}</span>}
                             </div>

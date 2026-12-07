@@ -18,7 +18,7 @@ export function asSolo(b: Bet): Bet {
 export interface GameField {
   covers: string[];
   label: string;
-  /** The game as shown ("Celtics @ Warriors"), "" for none. */
+  /** The game as shown ("Celtics @ Warriors", football "Flamengo x Palmeiras"), "" for none. */
   value: string;
   /** Legs it changes. */
   legs: number;
@@ -37,8 +37,9 @@ export function gameFields(bets: Bet[], names: NameCasing = new Map()): GameFiel
   const games = [...new Set(legs.map(key).filter(Boolean))];
   const none = legs.filter((l) => !key(l)).length;
   const count = (g: string) => legs.filter((l) => key(l) === g).length;
-  if (games.length <= 1) return [{ covers: [games[0] ?? '', ''], label: 'Game', value: games[0] ? displayGame(games[0], names) : '', legs: legs.length }];
-  const fields: GameField[] = games.map((g, i) => ({ covers: [g], label: `Game ${i + 1}`, value: displayGame(g, names), legs: count(g) }));
+  const sportOf = (g: string) => legs.find((l) => key(l) === g && l.sport.trim())?.sport ?? '';
+  if (games.length <= 1) return [{ covers: [games[0] ?? '', ''], label: 'Game', value: games[0] ? displayGame(games[0], sportOf(games[0]), names) : '', legs: legs.length }];
+  const fields: GameField[] = games.map((g, i) => ({ covers: [g], label: `Game ${i + 1}`, value: displayGame(g, sportOf(g), names), legs: count(g) }));
   if (none) fields.push({ covers: [''], label: 'Legs with no game', value: '', legs: none });
   return fields;
 }

@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-07
+- BT-78 — Soccer games read "Home x Away", NBA stays "Away @ Home" (v0.115.0)
+  A football game now shows as "Flamengo x Palmeiras" (home first) in the Bets table, its legs, Games, the game box, the suggestions and PP legs; every other sport keeps "Celtics @ Warriors", and nothing saved changed.
 - BT-79 — "Place this bet" on the Odds box (v0.114.0)
   Type odds in the top bar's "Odds (O)" box and a "Place this bet" button shows next to the answer; it (or Enter) opens New bet with those odds filled in, from any page, and nothing is saved until you save the form.
 - BT-76 — Missions: bookmaker tasks that pay a bonus (v0.113.0)

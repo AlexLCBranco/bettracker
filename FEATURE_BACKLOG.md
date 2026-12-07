@@ -18,26 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-78 — Soccer games read "Home x Away", NBA stays "Away @ Home"
-**In short:** A soccer game shows as "Flamengo x Palmeiras" (home first) instead of "Flamengo @ Palmeiras"; basketball keeps "Celtics @ Warriors" (away first).
-**Batch:** A
-
-From the owner, 2026-12-07: the pattern differs by sport. NBA is "away team @ home team", soccer is
-"home team x away team". Today every game is shown with " @ " whatever the sport (`displayGame`,
-`src/lib/table.ts`, saved as "A vs B"), so a soccer game reads as if the first team were away.
-- The separator shown follows the leg's sport: football/soccer (`isFootball`, `src/lib/boxScore.ts`) → " x ";
-  everything else → " @ " as today. The order of the teams is never swapped: it stays as typed.
-- `displayGame` needs the sport: pass it at every call site (Bets rows, dutch splits, Games involved, PP legs and
-  parts, hover text, copy as cards if it uses it). A game with no sport keeps " @ ".
-- Saving does not change ("A vs B" from "@", "v", "x"), so no data migration; autocomplete suggestions show the
-  game with its sport's separator.
-- Home/away logic that reads the order must follow the same rule: in football the first team is home (the Google
-  match link already does this), in basketball the second is. Check the box score / game links (BT-42, BT-74) do
-  not assume one order for both.
-- No change to row height or alignment.
-- Tests: unit tests for `displayGame` per sport (football, basketball, empty sport, typed with "@", "x", "vs");
-  e2e: one soccer bet and one NBA bet added, each row shows its own separator.
-
 ## Held (needs the owner's "go"; never built from "build the backlog")
 
 ### BT-46 — Day header opens that day's gauntlet whiteboard page

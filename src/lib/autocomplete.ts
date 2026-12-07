@@ -3,7 +3,7 @@
 // "frecency" — each past use counts, recent uses count more (half-life 30 days).
 // Leg fields (game, market, selection) narrow to the chosen sport, falling back to all sports when that finds nothing.
 
-import { bestSpelling, nameCasing, tidyGame, tidyNames, tidyUnits, type NameCasing } from './tidy';
+import { bestSpelling, nameCasing, showGame, tidyGame, tidyNames, tidyUnits, type NameCasing } from './tidy';
 import type { Bet } from './types';
 
 export const FIELDS = ['book', 'sport', 'game', 'market', 'selection', 'betText', 'label'] as const;
@@ -84,7 +84,13 @@ export interface SuggestOptions {
 export function suggest(index: SuggestIndex, field: Field, query: string, opts: SuggestOptions = {}): string[] {
   const { limit = 8, now = Date.now() } = opts;
   const sport = opts.sport && LEG_FIELDS.includes(field) ? normalize(opts.sport) : '';
-  const run = (bySport: string) => rank([...index[field].values()], query, bySport, now).slice(0, limit);
+  // BT-78: a game is suggested as it is shown, with the separator of the sport it was last used with
+  const shown = (v: string) => {
+    if (field !== 'game') return v;
+    const uses = index.game.get(normalize(v))?.uses.filter((u) => u.sport) ?? [];
+    return showGame(v, uses.reduce((a, u) => (u.t >= a.t ? u : a), { t: -Infinity, sport: '' }).sport);
+  };
+  const run = (bySport: string) => rank([...index[field].values()], query, bySport, now).slice(0, limit).map(shown);
   if (sport) {
     const narrowed = run(sport);
     if (narrowed.length) return narrowed;

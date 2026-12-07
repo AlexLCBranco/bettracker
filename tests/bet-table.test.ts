@@ -64,4 +64,17 @@ describe('games', () => {
     expect(displayGame('Flamengo x Palmeiras')).toBe('Flamengo @ Palmeiras');
     expect(legGames([leg({ game: 'A vs B' }), leg({ game: 'A @ B' }), leg({ game: 'C vs D' }), leg({ game: '' })])).toEqual(['A @ B', 'C @ D']);
   });
+
+  it('BT-78: football reads "Home x Away", everything else "Away @ Home"; the teams are never swapped', () => {
+    for (const typed of ['Flamengo vs Palmeiras', 'Flamengo @ Palmeiras', 'Flamengo x Palmeiras', 'Flamengo v Palmeiras', 'Flamengo@Palmeiras']) {
+      for (const sport of ['Football', 'soccer', 'Futebol', ' football ']) expect(displayGame(typed, sport)).toBe('Flamengo x Palmeiras');
+      for (const sport of ['NBA', 'Basketball', 'Tennis', '']) expect(displayGame(typed, sport)).toBe('Flamengo @ Palmeiras');
+    }
+    expect(displayGame('Celtics x Warriors', 'NBA')).toBe('Celtics @ Warriors');
+    expect(displayGame('', 'Football')).toBe('');
+    expect(displayGame('Final', 'Football')).toBe('Final');
+    expect(displayGame('mccain fc vs santos', 'Football', new Map([['mccain', 'McCain']]))).toBe('McCain fc x santos');
+    // each game with its own sport; a game is listed once, with the first sport its legs give
+    expect(legGames([leg({ game: 'Fla vs Pal', sport: '' }), leg({ game: 'Fla @ Pal', sport: 'Football' }), leg({ game: 'CLE vs BOS', sport: 'NBA' }), leg({ game: 'X vs Y' })])).toEqual(['Fla x Pal', 'CLE @ BOS', 'X @ Y']);
+  });
 });

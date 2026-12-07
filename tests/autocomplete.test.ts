@@ -51,13 +51,21 @@ describe('sport-aware suggestions', () => {
   ]);
 
   it('choosing a sport narrows game suggestions to that sport', () => {
-    expect(suggest(idx, 'game', '', { sport: 'football', now: NOW })).toEqual(['Flamengo vs Palmeiras']);
+    expect(suggest(idx, 'game', '', { sport: 'football', now: NOW })).toEqual(['Flamengo x Palmeiras']);
     expect(suggest(idx, 'market', 'money', { sport: 'Basketball', now: NOW })).toEqual(['Moneyline']);
   });
 
   it('falls back to all sports when the sport has nothing matching', () => {
-    expect(suggest(idx, 'game', 'flamengo', { sport: 'Basketball', now: NOW })).toEqual(['Flamengo vs Palmeiras']);
-    expect(suggest(idx, 'game', '', { sport: 'Tennis', now: NOW })).toEqual(['Lakers vs Celtics', 'Flamengo vs Palmeiras']);
+    // BT-78: a game is suggested with its own sport's separator, whatever sport is being typed
+    expect(suggest(idx, 'game', 'flamengo', { sport: 'Basketball', now: NOW })).toEqual(['Flamengo x Palmeiras']);
+    expect(suggest(idx, 'game', '', { sport: 'Tennis', now: NOW })).toEqual(['Lakers @ Celtics', 'Flamengo x Palmeiras']);
+  });
+
+  it('BT-78: a game with no sport is suggested with " @ "; other fields are left as they are', () => {
+    const plain = buildIndex([bet({ betText: 'A vs B', legs: [leg({ sport: '', game: 'A x B', selection: 'A vs B' })], createdAt: at(1) })]);
+    expect(suggest(plain, 'game', '', { now: NOW })).toEqual(['A @ B']);
+    expect(suggest(plain, 'selection', '', { now: NOW })).toEqual(['A vs B']);
+    expect(suggest(plain, 'betText', '', { now: NOW })).toEqual(['A vs B']);
   });
 
   it('book and bet text ignore the sport', () => expect(suggest(idx, 'book', '', { sport: 'Tennis', now: NOW })).toEqual(['Bet365']));

@@ -28,7 +28,7 @@ export const rowHasGame = (r: BetRow, key: string) => rowBets(r).some((b) => has
 
 export interface DayGame {
   key: string;
-  /** As shown: "Celtics @ Warriors" (the first spelling met). */
+  /** As shown: "Celtics @ Warriors", football "Flamengo x Palmeiras" (the first spelling met). */
   game: string;
   sports: string[];
   /** Table rows (bets) that include it: a dutch or a rollover counts once. */
@@ -48,7 +48,7 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /** The games of a day's rows, in the order first met. */
 export function dayGames(rows: BetRow[], names: NameCasing = new Map(), links: GameLink[] = []): DayGame[] {
-  const out = new Map<string, DayGame & { date: string; linkGames: Set<string> }>();
+  const out = new Map<string, DayGame & { date: string; raw: string; linkGames: Set<string> }>();
   for (const r of rows) {
     const bets = rowBets(r);
     // the row's games, each once
@@ -65,7 +65,7 @@ export function dayGames(rows: BetRow[], names: NameCasing = new Map(), links: G
       const counted = r.kind === 'rollover' ? money : money.filter((b) => hasGame(b, k));
       let g = out.get(k);
       if (!g) {
-        g = { key: k, game: displayGame(seen[0]!.raw, names), sports: [], count: 0, stake: 0, profit: 0, pending: 0, money: bets[0]!.money, links: [], date: seen[0]!.date, linkGames: new Set() };
+        g = { key: k, game: '', raw: seen[0]!.raw, sports: [], count: 0, stake: 0, profit: 0, pending: 0, money: bets[0]!.money, links: [], date: seen[0]!.date, linkGames: new Set() };
         out.set(k, g);
       }
       for (const s of seen) {
@@ -78,9 +78,10 @@ export function dayGames(rows: BetRow[], names: NameCasing = new Map(), links: G
       g.profit = round2(g.profit + counted.reduce((t, b) => t + (b.result === 'pending' || profitMoney(b.money) !== profitMoney(g!.money) ? 0 : profit(b)), 0));
     }
   }
-  return [...out.values()].map(({ linkGames, ...rest }) => {
+  return [...out.values()].map(({ linkGames, raw: first, ...rest }) => {
     const { date: _date, ...g } = rest;
     void _date;
+    g.game = displayGame(first, g.sports[0], names);
     const seen = new Set<string>();
     const ls: GameLink[] = [];
     for (const lg of linkGames) {

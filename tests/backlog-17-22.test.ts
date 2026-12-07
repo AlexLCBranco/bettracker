@@ -81,7 +81,7 @@ describe('BT-20: consistent text', () => {
       bet({ createdAt: '2026-11-20T00:00:00Z', legs: [leg({ selection: 'Mccain 25 PTS', game: 'CLE vs BOS' })] }),
     ]);
     expect(suggest(idx, 'selection', 'mcc')).toEqual(['McCain 25 pts']);
-    expect(suggest(idx, 'game', 'cle')).toEqual(['CLE vs BOS']);
+    expect(suggest(idx, 'game', 'cle')).toEqual(['CLE @ BOS']);
   });
 
   it('odds shown match the payout', () => {

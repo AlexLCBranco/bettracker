@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { applyGames, gameFields } from '@/lib/games';
+import { isFootball } from '@/lib/tidy';
 import { linksFor, siteName, type GameLink } from '@/lib/gameLinks';
 import type { Bet } from '@/lib/types';
 import { useApp } from './AppProvider';
@@ -143,7 +144,7 @@ function GameEditor({ bets, anchor, at: first, close }: { bets: Bet[]; anchor: R
             value={values[i] ?? ''}
             onChange={(v) => setValues((vs) => vs.map((x, j) => (j === i ? v : x)))}
             getSuggestions={(q) => suggestFor('game', q, sports[i])}
-            placeholder="Away @ Home"
+            placeholder={isFootball(sports[i] ?? '') ? 'Home x Away' : 'Away @ Home'}
             aria-label={f.label}
           />
           </label>

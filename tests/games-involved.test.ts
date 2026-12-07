@@ -28,6 +28,10 @@ describe('a day\'s games', () => {
     expect(g[0]).toMatchObject({ count: 2, stake: 30, profit: -10, pending: 0, sports: ['Basketball'] });
     expect(g[1]).toMatchObject({ count: 1, stake: 5, pending: 1 });
   });
+  it('BT-78: a football game reads "Home x Away", with the sport of whichever bet gives one', () => {
+    const rows = groupRows([bet({ legs: [leg({ game: 'Flamengo @ Palmeiras', sport: '' })] }), bet({ legs: [leg({ game: 'Palmeiras vs Flamengo', sport: 'Football' })] }), solo('Celtics x Warriors')]);
+    expect(dayGames(rows).map((x) => x.game)).toEqual(['Flamengo x Palmeiras', 'Celtics @ Warriors']);
+  });
   it("a combination lists every leg's game; its stake counts on each", () => {
     const combo = bet({ type: 'combination', stake: 10, legs: [leg({ game: 'A vs B' }), leg({ game: 'C vs D' }), leg({ game: 'B vs A' })] });
     const g = dayGames(groupRows([combo]));

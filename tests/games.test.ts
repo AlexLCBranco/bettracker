@@ -98,3 +98,14 @@ describe('game editor boxes', () => {
     expect(gameFields([bet({ type: 'combination', legs: [], betText: 'a + b' })])).toBeNull();
   });
 });
+
+describe('BT-78: the game editor shows a game with its sport\'s separator', () => {
+  it('football "x", the rest "@"; saving it untouched changes nothing', () => {
+    const b = bet({ type: 'combination', legs: [leg({ game: 'Flamengo vs Palmeiras', sport: 'Football' }), leg({ game: 'Celtics vs Warriors', sport: 'NBA' }), leg({ game: 'A vs B', sport: '' })] });
+    const f = gameFields([b])!;
+    expect(f.map((x) => x.value)).toEqual(['Flamengo x Palmeiras', 'Celtics @ Warriors', 'A @ B']);
+    expect(applyGames([b], f, f.map((x) => x.value))).toEqual([]);
+    const solo = bet({ legs: [leg({ game: 'Santos vs Gremio', sport: 'soccer' })] });
+    expect(gameFields([solo])![0]!.value).toBe('Santos x Gremio');
+  });
+});

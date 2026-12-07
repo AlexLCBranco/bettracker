@@ -10,6 +10,16 @@ export function tidyGame(game: string): string {
   return game.trim().replace(GAME_SEP, ' vs ');
 }
 
+const plain = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+
+export const isFootball = (sport: string) => /^(football|soccer|futebol|fut)\b/.test(plain(sport));
+
+/** BT-78: what sits between a game's two teams: football reads "Home x Away", everything else "Away @ Home". */
+export const gameSeparator = (sport = '') => (isFootball(sport) ? ' x ' : ' @ ');
+
+/** A game as shown for its sport ("A vs B" → "A x B" / "A @ B"). The teams keep the order they were typed in. */
+export const showGame = (game: string, sport = '') => tidyGame(game).replace(/\s*@\s*/g, ' vs ').replace(/ vs /g, gameSeparator(sport));
+
 /** The two sides of a game ("Celtics vs Knicks" → ["Celtics", "Knicks"]); [] when it is not "A vs B". */
 export function gameTeams(game: string): string[] {
   const parts = tidyGame(game).split(' vs ');

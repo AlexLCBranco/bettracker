@@ -1362,7 +1362,7 @@ function BetRow({ b, day, open, toggle, selected, multi, desc, select, settle, s
                 </div>
                 <SubLine parts={[]}>
                   {(onEdit) => [
-                    { text: displayGame(l.game, names), node: <Cell bare inline kind="text" field="game" sport={l.sport} value={l.game} display={displayGame(l.game, names)} empty="no game" label={`Leg ${i + 1} game`} onEdit={onEdit} onSave={(v) => saveLeg(i, { game: v })} /> },
+                    { text: displayGame(l.game, l.sport, names), node: <Cell bare inline kind="text" field="game" sport={l.sport} value={l.game} display={displayGame(l.game, l.sport, names)} empty="no game" label={`Leg ${i + 1} game`} onEdit={onEdit} onSave={(v) => saveLeg(i, { game: v })} /> },
                     { text: l.sport, node: <Cell bare inline kind="text" field="sport" value={l.sport} empty="sport" label={`Leg ${i + 1} sport`} onEdit={onEdit} onSave={(v) => saveLeg(i, { sport: v })} /> },
                     { text: l.market, node: <Cell bare inline kind="text" field="market" sport={l.sport} value={l.market} empty="market" label={`Leg ${i + 1} market`} onEdit={onEdit} onSave={(v) => saveLeg(i, { market: v })} /> },
                   ]}

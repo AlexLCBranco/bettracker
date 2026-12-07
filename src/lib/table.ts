@@ -5,7 +5,7 @@ import { countBets, groupRows, type BetRow } from './dutch';
 import { comboHits, dutchHits } from './hits';
 import { profit, profitMoney } from './money';
 import { collapseRollovers } from './rollover';
-import { tidyGame, tidyNames, type NameCasing } from './tidy';
+import { showGame, tidyGame, tidyNames, type NameCasing } from './tidy';
 import type { Bet, Leg, Money } from './types';
 import { asUnitBets } from './units';
 
@@ -186,11 +186,22 @@ export const tableDays = (bets: Bet[], limit?: number) => dayGroups(groupRows(be
 
 export const betsText = (n: number) => `${n} ${n === 1 ? 'bet' : 'bets'}`;
 
-/** A game as shown: "Celtics @ Warriors" (saved "Celtics vs Warriors"), names cased properly. */
-export const displayGame = (game: string, names: NameCasing = new Map()) => tidyNames(tidyGame(game), names).replace(/ vs /g, ' @ ').replace(/\s*@\s*/g, ' @ ');
+/**
+ * A game as shown, names cased properly (saved "A vs B"). BT-78: the separator follows the sport: football reads
+ * "Flamengo x Palmeiras" (home first), everything else, and a game with no sport, "Celtics @ Warriors" (away first).
+ * The teams are never swapped.
+ */
+export const displayGame = (game: string, sport = '', names: NameCasing = new Map()) => showGame(tidyNames(tidyGame(game), names), sport);
 
-/** The distinct games of some legs, as shown. */
-export const legGames = (legs: Pick<Leg, 'game'>[], names: NameCasing = new Map()) => [...new Set(legs.map((l) => displayGame(l.game, names)).filter(Boolean))];
+/** The distinct games of some legs, as shown (a game's sport: the first one its legs give). */
+export function legGames(legs: Pick<Leg, 'game' | 'sport'>[], names: NameCasing = new Map()): string[] {
+  const sports = new Map<string, string>();
+  for (const l of legs) {
+    const k = displayGame(l.game, '', names);
+    if (k && !sports.get(k)) sports.set(k, l.sport.trim());
+  }
+  return [...sports].map(([k, sport]) => displayGame(k, sport, names));
+}
 export const legMarkets = (legs: Pick<Leg, 'market'>[]) => [...new Set(legs.map((l) => l.market.trim()).filter(Boolean))];
 
 /**

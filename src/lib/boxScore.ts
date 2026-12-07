@@ -5,7 +5,7 @@
 
 import { normalize } from './autocomplete';
 import { siteMark, siteName, type GameLink } from './gameLinks';
-import { gameTeams } from './tidy';
+import { gameTeams, isFootball } from './tidy';
 import type { Bet } from './types';
 
 /** The feed cut down to what the links need (sent to the browser once). */
@@ -126,7 +126,7 @@ export function googleMatchUrl(home: string, away: string, day: string): string 
   return `https://www.google.com/search?q=${encodeURIComponent(`${home} vs ${away} ${MONTHS[Number(mo) - 1]} ${Number(d)} ${y} -ai`)}`;
 }
 
-export const isFootball = (sport: string) => /^(football|soccer|futebol|fut)\b/.test(normalize(sport));
+export { isFootball };
 
 /** A pasted link (BT-42) as a mark. */
 export const pasted = (l: GameLink): GameMark => ({ site: l.site, url: l.url, mark: siteMark(l.site), title: `Open this game on ${siteName(l.site)}` });

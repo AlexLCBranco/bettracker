@@ -52,8 +52,8 @@ test('a combo Major-major: parts, estimated then the book’s price, one leg, se
   const row = page.getByTestId('pp-leg').filter({ hasText: `${tag} Maxey 30` });
   await expect(row.getByTestId('leg-selection')).toHaveText(`${tag} LeBron 25+ + ${tag} Scottie 8 ast + ${tag} Maxey 30`);
   await expect(row.getByTestId('leg-combo')).toHaveText('combo · 3');
-  await expect(row.getByTestId('leg-parts')).toContainText(`${tag} Scottie 8 ast @ 2.20 (Nets vs Raptors · Basketball · 28/11)`);
-  await expect(row.getByTestId('leg-parts')).toContainText(`${tag} Maxey 30 @ 2.00 (76ers@Pacers · Football · 30/11)`);
+  await expect(row.getByTestId('leg-parts')).toContainText(`${tag} Scottie 8 ast @ 2.20 (Nets @ Raptors · Basketball · 28/11)`);
+  await expect(row.getByTestId('leg-parts')).toContainText(`${tag} Maxey 30 @ 2.00 (76ers x Pacers · Football · 30/11)`);
   await expect(row).toContainText('6.25');
   await expect.poll(async () => (await fetchBatch()).legs.length).toBe(2);
   const combo = (await fetchBatch()).legs.find((l) => l.parts.length)!;
