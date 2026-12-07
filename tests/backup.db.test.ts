@@ -16,6 +16,7 @@ const db = await import('@/lib/server/db');
 const { validateBet } = await import('@/lib/validate');
 const { validateEntry } = await import('@/lib/bankroll');
 const { validateBatch } = await import('@/lib/pp');
+const { validateMission } = await import('@/lib/missions');
 
 const clients: Client[] = [];
 const open = (name: string) => {
@@ -70,6 +71,10 @@ async function fill() {
   await db.saveUnitSettings({ unitSizes: { real: 25, bonus: 10, hypothetical: null }, offered: ['real'] });
   // BT-73: a dutch's own label and notes
   await db.patchDutchNote('dutch-1', { label: 'good read', preAnalysis: 'both sides' });
+  // BT-76: a mission
+  const mission = validateMission({ book: 'Bet365', task: 'bet R$ 100 on NBA', target: 100, sport: 'Basketball', startDate: '2026-11-01', endDate: '2026-11-10', rewardAmount: 20, added: ['x'] });
+  if (!mission.ok) throw new Error(mission.error);
+  await db.createMission(mission.value);
 }
 
 describe('backup and restore', () => {
@@ -78,7 +83,7 @@ describe('backup and restore', () => {
     const src = open('source.db');
     const first = formatBackup(await takeBackup(src));
     const names = parseBackup(first).tables.map((t) => t.name);
-    expect(names).toEqual(expect.arrayContaining(['bets', 'legs', 'meta', 'money_entries', 'pp_batches', 'pp_legs', 'pp_tickets', 'game_links', 'dutch_notes']));
+    expect(names).toEqual(expect.arrayContaining(['bets', 'legs', 'meta', 'money_entries', 'pp_batches', 'pp_legs', 'pp_tickets', 'game_links', 'dutch_notes', 'missions']));
     for (const t of parseBackup(first).tables.filter((x) => x.name !== 'meta')) expect(t.rows.length, t.name).toBeGreaterThan(0);
 
     // an unchanged database gives an identical file (stable row order), and taking it changed nothing

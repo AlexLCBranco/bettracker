@@ -13,6 +13,7 @@ import { asSolo } from '../games';
 import { repairLegs } from '../settle';
 import type { GameLink } from '../gameLinks';
 import { applyDutchPatch, type DutchNote, type DutchNotePatch } from '../dutchNotes';
+import type { Mission, MissionInput } from '../missions';
 
 // Turso (libSQL) in production: TURSO_DATABASE_URL + TURSO_AUTH_TOKEN. Locally and in tests: a SQLite file,
 // data/local.db unless TURSO_DATABASE_URL says otherwise (e.g. file:data/e2e.db).
@@ -130,6 +131,26 @@ const SCHEMA = [
     pre_analysis TEXT NOT NULL DEFAULT '',
     live_analysis TEXT NOT NULL DEFAULT '',
     post_analysis TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL
+  )`,
+  // BT-76: missions (a bookmaker's task that pays a bonus); bets put on / taken off by hand as JSON lists of bet ids
+  `CREATE TABLE IF NOT EXISTS missions (
+    id TEXT PRIMARY KEY,
+    book TEXT NOT NULL,
+    task TEXT NOT NULL,
+    target_kind TEXT NOT NULL,
+    target REAL NOT NULL,
+    sport TEXT NOT NULL DEFAULT '',
+    min_odds REAL,
+    bet_type TEXT,
+    start_date TEXT NOT NULL,
+    end_date TEXT NOT NULL,
+    reward_amount REAL NOT NULL,
+    reward_money TEXT NOT NULL DEFAULT 'bonus',
+    added TEXT NOT NULL DEFAULT '[]',
+    removed TEXT NOT NULL DEFAULT '[]',
+    claim_entry_id TEXT,
+    created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
   )`,
   `CREATE TABLE IF NOT EXISTS pp_tickets (
@@ -687,6 +708,115 @@ export async function importDutchNotes(items: DutchNote[]): Promise<{ added: num
   const fresh = items.filter((n) => !existing.has(n.dutchId));
   const at = new Date().toISOString();
   if (fresh.length) await c.batch(fresh.map((n) => ({ sql: DUTCH_NOTE_UPSERT, args: dutchNoteArgs(n, at) })), 'write');
+  return { added: fresh.length, skipped: items.length - fresh.length };
+}
+
+// ---- BT-76: missions ----
+
+function rowToMission(r: Row): Mission {
+  return {
+    id: s(r.id),
+    book: s(r.book),
+    task: s(r.task),
+    targetKind: r.target_kind === 'bets' ? 'bets' : 'stake',
+    target: Number(r.target),
+    sport: s(r.sport),
+    minOdds: n(r.min_odds),
+    betType: r.bet_type === 'solo' || r.bet_type === 'combination' ? r.bet_type : null,
+    startDate: s(r.start_date),
+    endDate: s(r.end_date),
+    rewardAmount: Number(r.reward_amount),
+    rewardMoney: r.reward_money === 'real' || r.reward_money === 'hypothetical' ? r.reward_money : 'bonus',
+    added: parseJSON<string[]>(r.added, []),
+    removed: parseJSON<string[]>(r.removed, []),
+    claimEntryId: r.claim_entry_id == null || r.claim_entry_id === '' ? null : s(r.claim_entry_id),
+    createdAt: s(r.created_at),
+    updatedAt: s(r.updated_at),
+  };
+}
+
+const missionWrite = (m: Mission): InStatement => ({
+  sql: 'INSERT OR REPLACE INTO missions (id, book, task, target_kind, target, sport, min_odds, bet_type, start_date, end_date, reward_amount, reward_money, added, removed, claim_entry_id, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+  args: [m.id, m.book, m.task, m.targetKind, m.target, m.sport, m.minOdds, m.betType, m.startDate, m.endDate, m.rewardAmount, m.rewardMoney, JSON.stringify(m.added), JSON.stringify(m.removed), m.claimEntryId, m.createdAt, m.updatedAt],
+});
+
+/** Newest end date first. */
+export async function listMissions(): Promise<Mission[]> {
+  const r = await (await db()).execute('SELECT * FROM missions ORDER BY end_date DESC, created_at DESC');
+  return r.rows.map(rowToMission);
+}
+
+export async function getMission(id: string): Promise<Mission | null> {
+  const r = await (await db()).execute({ sql: 'SELECT * FROM missions WHERE id = ?', args: [id] });
+  return r.rows[0] ? rowToMission(r.rows[0]) : null;
+}
+
+/** Creates a mission; `restore` puts back a deleted one with its id and timestamps (undo). */
+export async function createMission(input: MissionInput, restore?: { id: string; createdAt: string }): Promise<Mission> {
+  const at = new Date().toISOString();
+  const m: Mission = { ...input, id: restore?.id ?? crypto.randomUUID(), createdAt: restore?.createdAt ?? at, updatedAt: at };
+  await (await db()).execute(missionWrite(m));
+  return m;
+}
+
+/** Replaces everything but the claim, which only claimMission / unclaimMission change. */
+export async function updateMission(existing: Mission, input: MissionInput): Promise<Mission> {
+  const at = new Date().toISOString();
+  await (await db()).execute({
+    sql: 'UPDATE missions SET book = ?, task = ?, target_kind = ?, target = ?, sport = ?, min_odds = ?, bet_type = ?, start_date = ?, end_date = ?, reward_amount = ?, reward_money = ?, added = ?, removed = ?, updated_at = ? WHERE id = ?',
+    args: [input.book, input.task, input.targetKind, input.target, input.sport, input.minOdds, input.betType, input.startDate, input.endDate, input.rewardAmount, input.rewardMoney, JSON.stringify(input.added), JSON.stringify(input.removed), at, existing.id],
+  });
+  return (await getMission(existing.id)) ?? { ...existing, ...input, claimEntryId: existing.claimEntryId, updatedAt: at };
+}
+
+export async function deleteMission(id: string): Promise<boolean> {
+  const r = await (await db()).execute({ sql: 'DELETE FROM missions WHERE id = ?', args: [id] });
+  return r.rowsAffected > 0;
+}
+
+/**
+ * Claims a mission: marks it claimed and inserts its reward into the bankroll, both or neither. Once: a mission
+ * already claimed returns null and nothing is written (two clicks, two tabs).
+ */
+export async function claimMission(id: string, reward: EntryInput): Promise<{ mission: Mission; entry: MoneyEntry } | null> {
+  const c = await db();
+  const at = new Date().toISOString();
+  const entry: MoneyEntry = { ...reward, id: crypto.randomUUID(), createdAt: at, updatedAt: at };
+  const tx = await c.transaction('write');
+  try {
+    const r = await tx.execute({ sql: 'UPDATE missions SET claim_entry_id = ?, updated_at = ? WHERE id = ? AND claim_entry_id IS NULL', args: [entry.id, at, id] });
+    if (r.rowsAffected !== 1) {
+      await tx.rollback();
+      return null;
+    }
+    await tx.execute(entryWrite(entry));
+    await tx.commit();
+  } finally {
+    tx.close();
+  }
+  const mission = await getMission(id);
+  return mission ? { mission, entry } : null;
+}
+
+/** Undoes a claim: the reward's entry leaves the bankroll and the mission is unclaimed. Returns the entry id removed. */
+export async function unclaimMission(m: Mission): Promise<string | null> {
+  if (!m.claimEntryId) return null;
+  await (await db()).batch(
+    [
+      { sql: 'DELETE FROM money_entries WHERE id = ?', args: [m.claimEntryId] },
+      { sql: 'UPDATE missions SET claim_entry_id = NULL, updated_at = ? WHERE id = ? AND claim_entry_id = ?', args: [new Date().toISOString(), m.id, m.claimEntryId] },
+    ],
+    'write',
+  );
+  return m.claimEntryId;
+}
+
+/** Import: missions whose id is not there yet (never overwritten). */
+export async function importMissions(items: Mission[]): Promise<{ added: number; skipped: number }> {
+  const c = await db();
+  const existing = new Set((await c.execute('SELECT id FROM missions')).rows.map((r) => s(r.id)));
+  const fresh = items.filter((m) => !existing.has(m.id));
+  if (fresh.length) await c.batch(fresh.map(missionWrite), 'write');
   return { added: fresh.length, skipped: items.length - fresh.length };
 }
 

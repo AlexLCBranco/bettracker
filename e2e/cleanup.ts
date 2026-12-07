@@ -75,6 +75,31 @@ export async function deleteEntryIds(request: Requester, ids: Iterable<string>):
   if (failed.length) throw new Error(`e2e cleanup: could not delete money entries ${failed.join(', ')}`);
 }
 
+// BT-76: missions made by e2e tests carry the tag in their book or task.
+export interface SweepMission {
+  id: string;
+  book: string;
+  task: string;
+  createdAt: string;
+}
+
+export const isE2eMission = (m: SweepMission): boolean => E2E_TEXT.test(m.book) || E2E_TEXT.test(m.task);
+
+export async function listMissions(request: Requester): Promise<SweepMission[]> {
+  const r = await request.get('/api/missions');
+  if (!r.ok()) throw new Error(`e2e cleanup: GET /api/missions returned ${r.status()}`);
+  return (await r.json()) as SweepMission[];
+}
+
+export async function deleteMissionIds(request: Requester, ids: Iterable<string>): Promise<void> {
+  const failed: string[] = [];
+  for (const id of ids) {
+    const r = await request.delete(`/api/missions/${id}`);
+    if (r.status() !== 200 && r.status() !== 404) failed.push(`${id} (${r.status()})`);
+  }
+  if (failed.length) throw new Error(`e2e cleanup: could not delete missions ${failed.join(', ')}`);
+}
+
 // BT-30: PP batches made by e2e tests carry the tag in their name or book (and are dated 2000-01-0x).
 export interface SweepBatch {
   id: string;

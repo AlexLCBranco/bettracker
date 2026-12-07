@@ -1,0 +1,164 @@
+// BT-76: which bets count toward a mission, how far along it is, its state, and the bankroll entry a claim makes.
+import { describe, expect, it } from 'vitest';
+import { claimEntry, daysBetween, endingSoon, matchesMission, missionBets, missionMarks, missionProgress, timeLeftText, validateMission, type Mission } from '@/lib/missions';
+import { validateEntry } from '@/lib/bankroll';
+import { bet, leg } from './helpers';
+
+const mission = (over: Partial<Mission> = {}): Mission => ({
+  id: 'm1',
+  book: 'Bet365',
+  task: 'bet R$ 100 on NBA',
+  targetKind: 'stake',
+  target: 100,
+  sport: '',
+  minOdds: null,
+  betType: null,
+  startDate: '2026-12-01',
+  endDate: '2026-12-10',
+  rewardAmount: 20,
+  rewardMoney: 'bonus',
+  added: [],
+  removed: [],
+  claimEntryId: null,
+  createdAt: '2026-12-01T10:00:00.000Z',
+  updatedAt: '2026-12-01T10:00:00.000Z',
+  ...over,
+});
+const at = (over: Parameters<typeof bet>[0] = {}) => bet({ placedDate: '2026-12-03', gameDate: '2026-12-03', stake: 30, ...over });
+
+describe('matchesMission', () => {
+  it('a real bet at the book inside the dates counts; the book is matched loosely', () => {
+    expect(matchesMission(mission(), at())).toBe(true);
+    expect(matchesMission(mission(), at({ book: ' bet365 ' }))).toBe(true);
+    expect(matchesMission(mission(), at({ book: 'Betano' }))).toBe(false);
+  });
+  it('the start and end dates are both included, by placed date', () => {
+    expect(matchesMission(mission(), at({ placedDate: '2026-12-01' }))).toBe(true);
+    expect(matchesMission(mission(), at({ placedDate: '2026-12-10' }))).toBe(true);
+    expect(matchesMission(mission(), at({ placedDate: '2026-11-30' }))).toBe(false);
+    expect(matchesMission(mission(), at({ placedDate: '2026-12-11' }))).toBe(false);
+    // the game date does not matter
+    expect(matchesMission(mission(), at({ placedDate: '2026-12-10', gameDate: '2026-12-20' }))).toBe(true);
+  });
+  it('bonus, hypothetical and void bets never count by themselves', () => {
+    expect(matchesMission(mission(), at({ money: 'bonus' }))).toBe(false);
+    expect(matchesMission(mission(), at({ money: 'hypothetical' }))).toBe(false);
+    expect(matchesMission(mission(), at({ result: 'void' }))).toBe(false);
+    expect(matchesMission(mission(), at({ result: 'lost' }))).toBe(true);
+  });
+  it('conditions: sport on every leg, minimum total odds, bet type', () => {
+    const nba = mission({ sport: 'basketball' });
+    expect(matchesMission(nba, at())).toBe(true);
+    expect(matchesMission(nba, at({ legs: [leg({ sport: 'Football' })] }))).toBe(false);
+    expect(matchesMission(nba, at({ type: 'combination', legs: [leg(), leg({ sport: 'Football' })] }))).toBe(false);
+    expect(matchesMission(nba, at({ type: 'combination', legs: [] }))).toBe(false);
+    expect(matchesMission(mission({ minOdds: 1.5 }), at({ odds: 1.5 }))).toBe(true);
+    expect(matchesMission(mission({ minOdds: 1.5 }), at({ odds: 1.49 }))).toBe(false);
+    expect(matchesMission(mission({ betType: 'combination' }), at())).toBe(false);
+    expect(matchesMission(mission({ betType: 'combination' }), at({ type: 'combination', legs: [leg(), leg()] }))).toBe(true);
+  });
+});
+
+describe('missionBets and missionProgress', () => {
+  const a = at({ id: 'a', stake: 30 });
+  const b = at({ id: 'b', stake: 30.1, placedDate: '2026-12-02' });
+  const other = at({ id: 'other', book: 'Betano', stake: 500 });
+  const all = [a, b, other];
+
+  it('progress is the stake of the bets that count, oldest first', () => {
+    const p = missionProgress(mission(), all, '2026-12-07');
+    expect(p.bets.map((x) => x.id)).toEqual(['b', 'a']);
+    expect(p).toMatchObject({ value: 60.1, left: 39.9, state: 'active', daysLeft: 3, notStarted: false });
+    expect(p.ratio).toBeCloseTo(0.601);
+  });
+  it('a bet taken off by hand stops counting, one added by hand counts whatever the rule says', () => {
+    expect(missionBets(mission({ removed: ['a'] }), all).map((x) => x.id)).toEqual(['b']);
+    expect(missionBets(mission({ added: ['other'] }), all).map((x) => x.id).sort()).toEqual(['a', 'b', 'other']);
+    // an added bet that no longer exists is simply not there
+    expect(missionProgress(mission({ added: ['gone'] }), all, '2026-12-07').value).toBe(60.1);
+  });
+  it('a number-of-bets target counts bets', () => {
+    const p = missionProgress(mission({ targetKind: 'bets', target: 3 }), all, '2026-12-07');
+    expect(p).toMatchObject({ value: 2, left: 1, state: 'active' });
+  });
+  it('states: active, done once the target is met, expired after the end, claimed once claimed', () => {
+    expect(missionProgress(mission(), all, '2026-12-10').state).toBe('active');
+    expect(missionProgress(mission(), all, '2026-12-11').state).toBe('expired');
+    const done = mission({ target: 60 });
+    expect(missionProgress(done, all, '2026-12-07')).toMatchObject({ state: 'done', left: 0, ratio: 1 });
+    // met in time stays done after the end date: the reward is still to claim
+    expect(missionProgress(done, all, '2026-12-20').state).toBe('done');
+    expect(missionProgress({ ...done, claimEntryId: 'e1' }, all, '2026-12-20').state).toBe('claimed');
+  });
+  it('no bets: 0, never NaN', () => {
+    expect(missionProgress(mission(), [], '2026-12-07')).toMatchObject({ value: 0, left: 100, ratio: 0 });
+  });
+});
+
+describe('time left', () => {
+  it('daysBetween is plain calendar arithmetic, across months, years and leap days', () => {
+    expect(daysBetween('2026-12-07', '2026-12-10')).toBe(3);
+    expect(daysBetween('2026-12-30', '2027-01-02')).toBe(3);
+    expect(daysBetween('2028-02-28', '2028-03-01')).toBe(2);
+    expect(daysBetween('2026-12-10', '2026-12-07')).toBe(-3);
+  });
+  it('the text', () => {
+    const text = (today: string, m = mission()) => timeLeftText(missionProgress(m, [], today), m, today);
+    expect(text('2026-12-07')).toBe('3 days left');
+    expect(text('2026-12-09')).toBe('1 day left');
+    expect(text('2026-12-10')).toBe('ends today');
+    expect(text('2026-12-11')).toBe('ended yesterday');
+    expect(text('2026-12-13')).toBe('ended 3 days ago');
+    expect(text('2026-11-30')).toBe('starts tomorrow');
+    expect(text('2026-11-27')).toBe('starts in 4 days');
+  });
+});
+
+describe('endingSoon and missionMarks', () => {
+  const a = at({ id: 'a', stake: 30 });
+  it('an active, running mission within two days of its end with work left', () => {
+    const ms = [mission(), mission({ id: 'far', endDate: '2026-12-20' }), mission({ id: 'met', target: 30 }), mission({ id: 'later', startDate: '2026-12-09' })];
+    expect(endingSoon(ms, [a], '2026-12-07').map((x) => x.mission.id)).toEqual([]);
+    expect(endingSoon(ms, [a], '2026-12-08').map((x) => x.mission.id)).toEqual(['m1']);
+    expect(endingSoon(ms, [a], '2026-12-10').map((x) => x.mission.id)).toEqual(['m1', 'later']);
+    // over: expired, no longer shown
+    expect(endingSoon(ms, [a], '2026-12-11').map((x) => x.mission.id)).toEqual([]);
+  });
+  it('a bet is marked with the active missions it counts toward, not the done or claimed ones', () => {
+    const ms = [mission(), mission({ id: 'met', target: 30 }), mission({ id: 'm2', task: 'second' })];
+    const marks = missionMarks(ms, [a, at({ id: 'x', book: 'Betano' })], '2026-12-07');
+    expect(marks.get('a')?.map((m) => m.id)).toEqual(['m1', 'm2']);
+    expect(marks.has('x')).toBe(false);
+  });
+});
+
+describe('validateMission and claimEntry', () => {
+  const raw = { book: ' Bet365 ', task: ' bet R$ 100 on NBA ', target: 100, startDate: '2026-12-01', endDate: '2026-12-10', rewardAmount: 20 };
+  it('fills the defaults: an amount staked, no conditions, a bonus reward, not claimed', () => {
+    const v = validateMission(raw);
+    expect(v).toEqual({ ok: true, value: { book: 'Bet365', task: 'bet R$ 100 on NBA', targetKind: 'stake', target: 100, sport: '', minOdds: null, betType: null, startDate: '2026-12-01', endDate: '2026-12-10', rewardAmount: 20, rewardMoney: 'bonus', added: [], removed: [], claimEntryId: null } });
+  });
+  it('refuses what cannot be a mission', () => {
+    const bad = (over: Record<string, unknown>) => validateMission({ ...raw, ...over }).ok;
+    expect(bad({ book: '' })).toBe(false);
+    expect(bad({ task: '' })).toBe(false);
+    expect(bad({ target: 0 })).toBe(false);
+    expect(bad({ targetKind: 'bets', target: 2.5 })).toBe(false);
+    expect(bad({ minOdds: 1 })).toBe(false);
+    expect(bad({ betType: 'triple' })).toBe(false);
+    expect(bad({ endDate: '2026-11-30' })).toBe(false);
+    expect(bad({ startDate: '2026-02-30' })).toBe(false);
+    expect(bad({ rewardAmount: -5 })).toBe(false);
+    expect(bad({ rewardMoney: 'gold' })).toBe(false);
+  });
+  it('a bet both added and taken off is taken off; bad ids are dropped', () => {
+    const v = validateMission({ ...raw, added: ['a', 'b', 'a', 7, 'bad id'], removed: ['b'] });
+    expect(v.ok && v.value.added).toEqual(['a']);
+    expect(v.ok && v.value.removed).toEqual(['b']);
+  });
+  it('the claim is a valid bankroll entry: the reward, in, at the book, as its money type', () => {
+    const e = claimEntry(mission(), '2026-12-07');
+    expect(e).toEqual({ money: 'bonus', direction: 'in', amount: 20, book: 'Bet365', date: '2026-12-07', note: 'Mission: bet R$ 100 on NBA', expiry: null });
+    expect(validateEntry(e)).toEqual({ ok: true, value: e });
+  });
+});

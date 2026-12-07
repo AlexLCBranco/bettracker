@@ -18,6 +18,7 @@ import { addLink, type GameLink } from '@/lib/gameLinks';
 import { applyDutchPatch, revertDutchPatch, toDutchNotes, type DutchNote, type DutchNotePatch, type DutchNotes } from '@/lib/dutchNotes';
 import { normalize } from '@/lib/autocomplete';
 import { NO_SCHEDULE, teamIndex, type NbaSchedule } from '@/lib/boxScore';
+import { missionMarks as computeMissionMarks, type Mission, type MissionInput } from '@/lib/missions';
 
 /** How a write goes into the undo history: false keeps it out (a step recorded elsewhere covers it). */
 export type UndoAs = false | { label?: string; key?: string };
@@ -127,6 +128,16 @@ interface AppCtx {
   dutchNotes: DutchNotes;
   /** Changes the fields named; goes into the undo history (inside an undoGroup: part of that step). */
   saveDutchNote(dutchId: string, patch: DutchNotePatch): Promise<void>;
+  /** BT-76: missions (a bookmaker's task that pays a bonus), and the active ones each bet counts toward. */
+  missions: Mission[];
+  missionMarks: Map<string, Mission[]>;
+  /** Creates (no id) or changes a mission; `patch` may name only some fields. */
+  saveMission(input: Partial<MissionInput>, id?: string): Promise<Mission>;
+  /** Deletes a mission; goes into the undo history. */
+  removeMission(m: Mission): Promise<void>;
+  /** Inserts the reward into the bankroll, once; goes into the undo history. */
+  claimMission(m: Mission): Promise<void>;
+  unclaimMission(m: Mission): Promise<void>;
   /** BT-30: PP batches, newest first. */
   batches: PPBatch[];
   /** Creates (no id) or replaces a whole batch; shown at once, put back if the server refuses. */
@@ -173,6 +184,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<AppCtx['toast']>(null);
   const [entries, setEntries] = useState<MoneyEntry[]>([]);
   const [batches, setBatches] = useState<PPBatch[]>([]);
+  const [missions, setMissions] = useState<Mission[]>([]);
   const [units, setUnits] = useState<UnitSettings>({ unitSizes: NO_UNITS, offered: [] });
   const [gameLinks, setGameLinks] = useState<GameLink[]>([]);
   // BT-74: loaded on its own, after everything else: the Bets page never waits for it, and a failure shows no marks
@@ -214,8 +226,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [writes] = useState(refreshGate);
   useEffect(() => {
     // the quick-add box works before the bets have loaded: a bet saved meanwhile must not be wiped out by the first load
-    loadWhenQuiet(writes, () => Promise.all([api<Bet[]>('/api/bets'), api<MoneyEntry[]>('/api/money'), api<PPBatch[]>('/api/pp'), api<UnitSettings>('/api/units'), api<GameLink[]>('/api/game-links'), api<LabelTones>('/api/label-tones'), api<DutchNote[]>('/api/dutch-notes')]))
-      .then(([b, e, p, u, g, t, dn]) => {
+    loadWhenQuiet(writes, () => Promise.all([api<Bet[]>('/api/bets'), api<MoneyEntry[]>('/api/money'), api<PPBatch[]>('/api/pp'), api<UnitSettings>('/api/units'), api<GameLink[]>('/api/game-links'), api<LabelTones>('/api/label-tones'), api<DutchNote[]>('/api/dutch-notes'), api<Mission[]>('/api/missions')]))
+      .then(([b, e, p, u, g, t, dn, ms]) => {
+        setMissions(ms);
         dutchNotesRef.current = toDutchNotes(dn);
         setDutchNotes(dutchNotesRef.current);
         labelTonesRef.current = t;
@@ -286,6 +299,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setBatches(await api<PPBatch[]>('/api/pp'));
     dutchNotesRef.current = toDutchNotes(await api<DutchNote[]>('/api/dutch-notes'));
     setDutchNotes(dutchNotesRef.current);
+    setMissions(await api<Mission[]>('/api/missions'));
     return r;
   }, [write]);
 
@@ -480,6 +494,67 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const today = todayISO();
   // BT-30: placed PP tickets are money too
   const bankroll = useMemo(() => computeBankroll(entries, shown, today, ticketMoney(batches)), [entries, shown, today, batches]);
+
+  // BT-76: missions
+  const byEnd = (a: Mission, b: Mission) => (a.endDate !== b.endDate ? (a.endDate < b.endDate ? 1 : -1) : a.createdAt < b.createdAt ? 1 : -1);
+  const putMission = useCallback((m: Mission) => setMissions((ms) => [...ms.filter((x) => x.id !== m.id), m].sort(byEnd)), []);
+  const missionMarks = useMemo(() => computeMissionMarks(missions, shown, today), [missions, shown, today]);
+  const saveMission = useCallback(
+    async (input: Partial<MissionInput>, id?: string) => {
+      const m = id
+        ? await write<Mission>(`/api/missions/${id}`, { method: 'PATCH', body: JSON.stringify(input) })
+        : await write<Mission>('/api/missions', { method: 'POST', body: JSON.stringify(input) });
+      putMission(m);
+      return m;
+    },
+    [write, putMission],
+  );
+  const removeMission = useCallback(
+    async (m: Mission) => {
+      setMissions((ms) => ms.filter((x) => x.id !== m.id));
+      let failed = false;
+      history.record({
+        label: `Deleted mission: ${m.task.slice(0, 60)}`,
+        revert: async () => {
+          if (failed) return;
+          const { id, createdAt, updatedAt: _u, ...input } = m;
+          void _u;
+          putMission(await write<Mission>('/api/missions', { method: 'POST', body: JSON.stringify({ ...input, restore: { id, createdAt } }) }));
+        },
+      });
+      try {
+        await write(`/api/missions/${m.id}`, { method: 'DELETE' });
+      } catch (e) {
+        failed = true;
+        putMission(m);
+        notify((e as Error).message, 'error');
+      }
+    },
+    [write, notify, history, putMission],
+  );
+  const unclaimMission = useCallback(
+    async (m: Mission) => {
+      const r = await write<{ mission: Mission; entryId: string | null }>(`/api/missions/${m.id}/claim`, { method: 'DELETE' }).catch((e: Error) => {
+        notify(e.message, 'error');
+        throw e;
+      });
+      if (r.entryId) setEntries((es) => es.filter((x) => x.id !== r.entryId));
+      putMission(r.mission);
+    },
+    [write, notify, putMission],
+  );
+  const claimMission = useCallback(
+    async (m: Mission) => {
+      const r = await write<{ mission: Mission; entry: MoneyEntry }>(`/api/missions/${m.id}/claim`, { method: 'POST', body: JSON.stringify({ date: todayISO() }) }).catch((e: Error) => {
+        notify(e.message, 'error');
+        throw e;
+      });
+      setEntries((es) => [...es.filter((x) => x.id !== r.entry.id), r.entry].sort(byNewest));
+      putMission(r.mission);
+      history.record({ label: `Claimed: ${m.task.slice(0, 60)}`, revert: () => unclaimMission(r.mission).catch(() => undefined) });
+    },
+    [write, notify, history, putMission, unclaimMission],
+  );
 
   const batchesRef = useRef(batches);
   useEffect(() => {
@@ -718,6 +793,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     moneyForm,
     openMoney: (req) => setMoneyForm({ ...req, key: ++formKey.current }),
     closeMoney: () => setMoneyForm(null),
+    missions,
+    missionMarks,
+    saveMission,
+    removeMission,
+    claimMission,
+    unclaimMission,
     batches,
     saveBatch,
     patchPPLeg,

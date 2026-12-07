@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-07
+- BT-76 — Missions: bookmaker tasks that pay a bonus (v0.113.0)
+  A Missions page tracks each task's progress from the real-money bets logged at that book, "Claim" on a done one puts its reward into the bankroll once, and bets that count show a small M mark.
 - BT-75 — Copy a day's bets as cards (v0.112.0)
   "Copy cards" on a day header (and in the bar of selected bets) puts a picture of that day's bets as small cards on the clipboard, a dutch, rollover or ladder as one card, ready to paste on the whiteboard.
 - Bets table: a pending dutch's label button fits (v0.111.2)

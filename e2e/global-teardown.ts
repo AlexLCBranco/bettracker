@@ -2,7 +2,7 @@
 // Fails the run when a bet created by this run had to be swept (a test leaked it) or when any e2e bet remains.
 import { request, type FullConfig } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
-import { deleteBatchIds, deleteEntryIds, deleteIds, e2eLeftovers, isE2eBatch, isE2eEntry, listBatches, listBets, listEntries } from './cleanup';
+import { deleteBatchIds, deleteEntryIds, deleteIds, deleteMissionIds, e2eLeftovers, isE2eBatch, isE2eEntry, isE2eMission, listBatches, listBets, listEntries, listMissions } from './cleanup';
 
 export const RUN_START_FILE = 'e2e/.auth/run-start.txt';
 const STATE = 'e2e/.auth/state.json';
@@ -22,6 +22,11 @@ export default async function globalTeardown(config: FullConfig) {
     await deleteIds(api, all.map((b) => b.id));
     const remaining = e2eLeftovers(await listBets(api), since).all;
     if (remaining.length) throw new Error(`e2e sweep: ${remaining.length} e2e bet(s) still there after the sweep: ${remaining.map((b) => b.id).join(', ')}`);
+    // BT-76: missions
+    const missions = (await listMissions(api)).filter(isE2eMission);
+    if (missions.length) console.log(`e2e sweep: deleting ${missions.length} e2e mission(s)`);
+    await deleteMissionIds(api, missions.map((m) => m.id));
+    if (missions.some((m) => m.createdAt >= since)) throw new Error('e2e sweep: a mission from this run was left by a test (now deleted)');
     // BT-33: money entries
     const entries = (await listEntries(api)).filter(isE2eEntry);
     if (entries.length) console.log(`e2e sweep: deleting ${entries.length} e2e money entr${entries.length === 1 ? 'y' : 'ies'}`);

@@ -18,25 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-76 — Missions: bookmaker tasks that pay a bonus
-**In short:** A Missions section tracks tasks a bookmaker sets ("bet R$ 100 on NBA for a R$ 20 bonus") and how far along each is.
-**Batch:** C
-
-From the owner, 2026-12-07: "sometimes the betting house gives something for the user to do, like bet a certain
-amount on a specific sport for a bonus". The fields below are Claude's proposal, not confirmed in detail.
-- A "Missions" page in the top menu. A mission has: book, what to do in his own words, target (amount staked, or
-  number of bets), optional conditions (sport, minimum odds, bet type), start and end date, reward (amount and money
-  type, usually Bonus).
-- Progress fills by itself from logged bets that match book, dates and conditions ("R$ 60 of R$ 100 · 3 days
-  left"); a bet can be added to or taken off a mission by hand, since bookmaker rules are often odd.
-- States: Active, Done (target met), Claimed, Expired. "Claim" on a done mission inserts the reward into the bankroll
-  as its money type (BT-33), once, undoable.
-- Bets that count toward an active mission show a small mission mark on their row (hover says which); a mission
-  close to its end with work left shows in the top bar.
-- Missions are in export / import and the nightly backup.
-- Tests: unit for matching and progress; e2e: create a mission, log a matching bet, progress moves, claim adds the
-  bonus once.
-
 ## Held (needs the owner's "go"; never built from "build the backlog")
 
 ### BT-46 — Day header opens that day's gauntlet whiteboard page

@@ -1,0 +1,81 @@
+// BT-76: the missions table: saved and read back, claimed once (reward into the bankroll), unclaimed, imported without
+// overwriting, and in the nightly backup.
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, describe, expect, it } from 'vitest';
+
+const dir = mkdtempSync(join(tmpdir(), 'bettracker-missions-'));
+process.env.TURSO_DATABASE_URL = `file:${join(dir, 'm.db').replace(/\\/g, '/')}`;
+const db = await import('@/lib/server/db');
+const { claimEntry, validateMission } = await import('@/lib/missions');
+const { buildExport, parseImport } = await import('@/lib/transfer');
+const { takeBackup } = await import('../scripts/backup-lib');
+
+afterAll(() => {
+  try {
+    rmSync(dir, { recursive: true, force: true });
+  } catch {
+    // Windows may still hold the file open
+  }
+});
+
+const input = (over: Record<string, unknown> = {}) => {
+  const v = validateMission({ book: 'Bet365', task: 'bet R$ 100 on NBA', target: 100, sport: 'Basketball', minOdds: 1.5, betType: 'solo', startDate: '2026-12-01', endDate: '2026-12-10', rewardAmount: 20, added: ['bet-a'], removed: ['bet-b'], ...over });
+  if (!v.ok) throw new Error(v.error);
+  return v.value;
+};
+
+describe('missions in the database', () => {
+  it('stores every field and reads it back; an edit keeps the id and the creation time', async () => {
+    expect(await db.listMissions()).toEqual([]);
+    const m = await db.createMission(input());
+    expect(await db.getMission(m.id)).toEqual(m);
+    expect(m).toMatchObject({ sport: 'Basketball', minOdds: 1.5, betType: 'solo', rewardMoney: 'bonus', added: ['bet-a'], removed: ['bet-b'], claimEntryId: null });
+    const edited = await db.updateMission(m, input({ target: 150, added: [] }));
+    expect(edited).toMatchObject({ id: m.id, createdAt: m.createdAt, target: 150, added: [] });
+  });
+
+  it('a claim inserts the reward into the bankroll once; a second claim writes nothing', async () => {
+    const m = (await db.listMissions())[0]!;
+    const first = await db.claimMission(m.id, claimEntry(m, '2026-12-07'));
+    expect(first?.mission.claimEntryId).toBe(first?.entry.id);
+    expect(first?.entry).toMatchObject({ money: 'bonus', direction: 'in', amount: 20, book: 'Bet365', date: '2026-12-07', note: 'Mission: bet R$ 100 on NBA' });
+    expect(await db.claimMission(m.id, claimEntry(m, '2026-12-07'))).toBeNull();
+    expect(await db.listEntries()).toHaveLength(1);
+    // an edit never touches the claim
+    expect((await db.updateMission(first!.mission, input({ task: 'renamed' }))).claimEntryId).toBe(first!.entry.id);
+  });
+
+  it('undoing the claim takes the reward out again and the mission can be claimed again', async () => {
+    const m = (await db.listMissions())[0]!;
+    expect(await db.unclaimMission(m)).toBe(m.claimEntryId);
+    expect(await db.listEntries()).toEqual([]);
+    expect((await db.getMission(m.id))?.claimEntryId).toBeNull();
+    expect(await db.unclaimMission((await db.getMission(m.id))!)).toBeNull();
+    expect(await db.claimMission(m.id, claimEntry(m, '2026-12-08'))).not.toBeNull();
+    expect(await db.listEntries()).toHaveLength(1);
+  });
+
+  it('export → import: missions come along, the ones already here are left as they are', async () => {
+    const here = await db.listMissions();
+    const file = JSON.parse(JSON.stringify(buildExport([], '0.0.0', undefined, await db.listEntries(), [], [], [...here, { ...here[0]!, id: 'm-new', task: 'second', claimEntryId: null }])));
+    file.missions[0].task = 'changed in the file';
+    const parsed = parseImport(file);
+    if (!parsed.ok) throw new Error(parsed.error);
+    expect(await db.importMissions(parsed.missions)).toEqual({ added: 1, skipped: 1 });
+    expect((await db.listMissions()).map((m) => m.task).sort()).toEqual(['renamed', 'second']);
+    // a file from before BT-76 has no missions list
+    const old = parseImport({ ...file, missions: undefined });
+    expect(old.ok && old.missions).toEqual([]);
+    expect(parseImport({ ...file, missions: [{ book: '' }] })).toEqual({ ok: false, error: 'Mission 1: A mission needs a book' });
+  });
+
+  it('the nightly backup has the table; deleting a claimed mission leaves its reward in the bankroll', async () => {
+    const t = (await takeBackup(await db.db())).tables.find((x) => x.name === 'missions');
+    expect(t?.rows.length).toBe(2);
+    for (const m of await db.listMissions()) expect(await db.deleteMission(m.id)).toBe(true);
+    expect(await db.deleteMission('nope')).toBe(false);
+    expect(await db.listEntries()).toHaveLength(1);
+  });
+});

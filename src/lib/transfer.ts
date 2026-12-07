@@ -5,6 +5,7 @@ import { validateBet } from './validate';
 import { validateEntry, type MoneyEntry } from './bankroll';
 import { validateBatch, type PPBatch } from './pp';
 import { readDutchNote, type DutchNote } from './dutchNotes';
+import { validateMission, type Mission } from './missions';
 
 export const EXPORT_FORMAT = 'bettracker-export';
 export const EXPORT_FORMAT_VERSION = 1;
@@ -21,10 +22,12 @@ export interface ExportFile {
   ppBatches?: PPBatch[];
   /** BT-73: each dutch's own label and notes (files from before BT-73 have none). */
   dutchNotes?: DutchNote[];
+  /** BT-76: missions (files from before BT-76 have none). */
+  missions?: Mission[];
 }
 
-export function buildExport(bets: Bet[], appVersion: string, exportedAt = new Date().toISOString(), moneyEntries: MoneyEntry[] = [], ppBatches: PPBatch[] = [], dutchNotes: DutchNote[] = []): ExportFile {
-  return { format: EXPORT_FORMAT, formatVersion: EXPORT_FORMAT_VERSION, appVersion, exportedAt, bets, moneyEntries, ppBatches, dutchNotes };
+export function buildExport(bets: Bet[], appVersion: string, exportedAt = new Date().toISOString(), moneyEntries: MoneyEntry[] = [], ppBatches: PPBatch[] = [], dutchNotes: DutchNote[] = [], missions: Mission[] = []): ExportFile {
+  return { format: EXPORT_FORMAT, formatVersion: EXPORT_FORMAT_VERSION, appVersion, exportedAt, bets, moneyEntries, ppBatches, dutchNotes, missions };
 }
 
 /** A bet ready to insert as it was exported: same ids and timestamps. */
@@ -36,7 +39,7 @@ export interface ImportBet {
   legIds: (string | null)[];
 }
 
-export type ParsedImport = { ok: true; bets: ImportBet[]; entries: MoneyEntry[]; batches: PPBatch[]; dutchNotes: DutchNote[] } | { ok: false; error: string };
+export type ParsedImport = { ok: true; bets: ImportBet[]; entries: MoneyEntry[]; batches: PPBatch[]; dutchNotes: DutchNote[]; missions: Mission[] } | { ok: false; error: string };
 
 const ID = /^[A-Za-z0-9_-]{1,100}$/;
 const isTimestamp = (v: unknown): v is string => typeof v === 'string' && !Number.isNaN(Date.parse(v));
@@ -45,7 +48,7 @@ const isTimestamp = (v: unknown): v is string => typeof v === 'string' && !Numbe
 export function parseImport(raw: unknown, now = new Date().toISOString()): ParsedImport {
   if (!raw || typeof raw !== 'object' || (raw as { format?: unknown }).format !== EXPORT_FORMAT)
     return { ok: false, error: 'This is not a BetTracker export file' };
-  const file = raw as { formatVersion?: unknown; bets?: unknown; moneyEntries?: unknown; ppBatches?: unknown; dutchNotes?: unknown };
+  const file = raw as { formatVersion?: unknown; bets?: unknown; moneyEntries?: unknown; ppBatches?: unknown; dutchNotes?: unknown; missions?: unknown };
   if (typeof file.formatVersion !== 'number' || file.formatVersion > EXPORT_FORMAT_VERSION)
     return { ok: false, error: 'This export comes from a newer BetTracker version' };
   if (!Array.isArray(file.bets)) return { ok: false, error: 'The file has no bets list' };
@@ -97,7 +100,16 @@ export function parseImport(raw: unknown, now = new Date().toISOString()): Parse
     if (dutchNotes.some((x) => x.dutchId === v.dutchId)) return { ok: false, error: `Dutch note ${i + 1}: the dutch ${v.dutchId} appears twice` };
     dutchNotes.push(v);
   }
-  return { ok: true, bets: out, entries, batches, dutchNotes };
+  const missions: Mission[] = [];
+  for (const [i, m] of (Array.isArray(file.missions) ? file.missions : []).entries()) {
+    const v = validateMission(m);
+    if (!v.ok) return { ok: false, error: `Mission ${i + 1}: ${v.error}` };
+    const r = m as Record<string, unknown>;
+    const id = typeof r.id === 'string' && ID.test(r.id) ? r.id : crypto.randomUUID();
+    if (missions.some((x) => x.id === id)) return { ok: false, error: `Mission ${i + 1}: the id ${id} appears twice` };
+    missions.push({ ...v.value, id, createdAt: isTimestamp(r.createdAt) ? r.createdAt : now, updatedAt: isTimestamp(r.updatedAt) ? r.updatedAt : now });
+  }
+  return { ok: true, bets: out, entries, batches, dutchNotes, missions };
 }
 
 const CSV_COLUMNS = [

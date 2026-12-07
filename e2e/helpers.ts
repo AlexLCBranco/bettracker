@@ -1,6 +1,6 @@
 import { test as base, expect, type APIRequestContext, type Page, type Response } from '@playwright/test';
 import type { Bet } from '../src/lib/types';
-import { deleteBatchIds, deleteEntryIds, deleteIds, listBatches, listEntries } from './cleanup';
+import { deleteBatchIds, deleteEntryIds, deleteIds, deleteMissionIds, listBatches, listEntries, listMissions } from './cleanup';
 
 /** A unique tag per test, put in bet texts so a test only ever touches its own bets (the live DB has real ones). */
 export const makeTag = () => `e2e-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -80,6 +80,8 @@ export const test = base.extend<{ tag: string }>({
       // BT-73: the label / notes of the dutches it made
       for (const d of new Set(tagged.map((b) => b.dutchId).filter(Boolean))) await request.delete('/api/dutch-notes', { data: { dutchId: d } });
       await deleteIds(request, ids);
+      // BT-76: its missions (tag in the book or task), before the entries: a claim's reward carries the tag in its book
+      await deleteMissionIds(request, (await listMissions(request)).filter((m) => m.book.includes(tag) || m.task.includes(tag)).map((m) => m.id));
       // BT-33: the money entries it made (tag in the book or note)
       await deleteEntryIds(request, (await listEntries(request)).filter((e) => e.book.includes(tag) || e.note.includes(tag)).map((e) => e.id));
       // BT-30: its PP batches (tag in the name or book)

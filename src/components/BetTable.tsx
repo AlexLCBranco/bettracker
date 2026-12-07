@@ -26,6 +26,7 @@ import { tidyText } from '@/lib/tidy';
 import { DutchSettleButtons } from './DutchSettle';
 import { GameTarget } from './GameEditor';
 import { isNoBrainer, NB_TINT, NoBrainerButton, NoBrainerChip, useToggleNoBrainer } from './NoBrainer';
+import { MissionMark } from './MissionMark';
 import { linksForBets } from '@/lib/gameLinks';
 import { gameMarks, pasted, type GameMark } from '@/lib/boxScore';
 import { betTone, groupTone, resultTone, type Tone } from '@/lib/tone';
@@ -621,6 +622,7 @@ function DutchGroup({ bets, dutchId, day, open, toggle, selected, multi, desc, s
               </span>
             )}
             {nb && <NoBrainerChip />}
+            <MissionMark bets={bets} />
             {label && <LabelChip label={label} bets={bets} />}
             <DescriptionMark rowKey={key} bets={bets} control={desc} own={dutchTexts(dutchNotes[dutchId])} />
             {live && <LiveTag bets={bets} />}
@@ -1181,6 +1183,7 @@ function BetRow({ b, day, open, toggle, selected, multi, desc, select, settle, s
                 </span>
               )}
               {b.noBrainer && !nested && <NoBrainerChip />}
+              <MissionMark bets={[b]} />
               {chip && <LabelChip label={chip} bets={[b]} />}
               {/* BT-52: a dutch split or a chain's bet has its own notes, opened by hand (the switch opens its row's) */}
               <DescriptionMark rowKey={key} bets={[b]} control={desc} byHand={nested || !!link} />

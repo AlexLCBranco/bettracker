@@ -17,6 +17,7 @@ import { QuickAdd } from './QuickAdd';
 import { focusOddsBox, ODDS_KEY, OddsBox } from './OddsBox';
 import { isUndoKey } from '@/lib/undo';
 import { CHANNEL, tabLock } from '@/lib/oneTab';
+import { endingSoon, progressText, timeLeftText } from '@/lib/missions';
 
 export function Shell({ children }: { children: ReactNode }) {
   const { active, takeOver } = useOneTab();
@@ -82,13 +83,18 @@ const LINKS = [
   { href: '/ladder-sim', label: 'Ladder sim' },
   // BT-30
   { href: '/pp', label: 'PP' },
+  // BT-76
+  { href: '/missions', label: 'Missions' },
 ];
 
 function Frame({ children }: { children: ReactNode }) {
-  const { bets, openNew, form, dutchForm, toast, loadError, moneyForm, openMoney, undo, lastUndo } = useApp();
+  const { bets, missions, openNew, form, dutchForm, toast, loadError, moneyForm, openMoney, undo, lastUndo } = useApp();
   const path = usePathname();
   const due = useMemo(() => settleQueue(bets, todayISO()).length, [bets]);
   const pending = useMemo(() => countBets(bets).pending, [bets]);
+  // BT-76: missions close to their end with work left
+  const today = todayISO();
+  const ending = useMemo(() => endingSoon(missions, bets, today), [missions, bets, today]);
   const [scope, setScope] = useMoneyScope();
   const [unitsView, setUnitsView] = useUnitsView();
 
@@ -155,6 +161,17 @@ function Frame({ children }: { children: ReactNode }) {
                 {l.href === '/' && due > 0 && (
                   <Link href="/?tab=settle" className="ml-1.5 rounded-full bg-amber-500 px-1.5 py-0.5 text-xs font-bold text-black" data-testid="due-count" aria-label={`${due} to settle`} title={`${due} to settle (game date today or earlier); ${pending} pending in all`}>
                     {due}
+                  </Link>
+                )}
+                {l.href === '/missions' && ending.length > 0 && (
+                  <Link
+                    href="/missions"
+                    className="ml-1.5 rounded-full bg-amber-500 px-1.5 py-0.5 text-xs font-bold text-black"
+                    data-testid="missions-ending"
+                    aria-label={`${ending.length} ${ending.length === 1 ? 'mission ends' : 'missions end'} soon with work left`}
+                    title={ending.map((x) => `${x.mission.book}: ${x.mission.task} (${progressText(x.mission, x.progress)}, ${timeLeftText(x.progress, x.mission, today)})`).join('\n')}
+                  >
+                    {ending.length}
                   </Link>
                 )}
               </span>
