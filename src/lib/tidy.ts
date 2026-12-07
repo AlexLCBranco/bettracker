@@ -21,6 +21,12 @@ export const gameSeparator = (sport = '') => (isFootball(sport) ? ' x ' : ' @ ')
 /** A game as shown for its sport ("A vs B" → "A x B" / "A @ B"). The teams keep the order they were typed in. */
 export const showGame = (game: string, sport = '') => tidyGame(game).replace(/\s*@\s*/g, ' vs ').replace(/ vs /g, gameSeparator(sport));
 
+/**
+ * The games in one game text: two games typed in one box ("Celtics @ Warriors / Nuggets @ Bulls", also with "," or
+ * ";") are two games. A text with one game is itself.
+ */
+export const splitGames = (game: string): string[] => game.split(/\s*[/;,]\s*/).map((g) => g.trim()).filter(Boolean);
+
 /** The two sides of a game ("Celtics vs Knicks" → ["Celtics", "Knicks"]); [] when it is not "A vs B". */
 export function gameTeams(game: string): string[] {
   const parts = tidyGame(game).split(' vs ');

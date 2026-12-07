@@ -5,7 +5,7 @@
 
 import { normalize } from './autocomplete';
 import { siteMark, siteName, type GameLink } from './gameLinks';
-import { gameTeams, isFootball } from './tidy';
+import { gameTeams, isFootball, splitGames } from './tidy';
 import type { Bet } from './types';
 
 /** The feed cut down to what the links need (sent to the browser once). */
@@ -133,7 +133,8 @@ export const pasted = (l: GameLink): GameMark => ({ site: l.site, url: l.url, ma
 
 /**
  * The marks of a row: its pasted links first, then the ones worked out for each of its games (each game once; a site
- * pasted by hand is not added again). Nothing for a game that cannot be found.
+ * pasted by hand is not added again). Nothing for a game that cannot be found. A leg whose game text holds two games
+ * ("Celtics @ Warriors / Nuggets @ Bulls") gets the marks of each.
  */
 export function gameMarks(links: GameLink[], bets: Pick<Bet, 'legs' | 'gameDate'>[], schedule: NbaSchedule, index: Map<string, string>): GameMark[] {
   const out = links.map(pasted);
@@ -145,7 +146,7 @@ export function gameMarks(links: GameLink[], bets: Pick<Bet, 'legs' | 'gameDate'
     out.push(m);
   };
   for (const b of bets)
-    for (const l of b.legs) {
+    for (const l of b.legs.flatMap((x) => splitGames(x.game).map((game) => ({ game, sport: x.sport })))) {
       const nba = findNbaGame(schedule, index, l.game, b.gameDate);
       if (nba) {
         const what = `${nba.away} @ ${nba.home}`;

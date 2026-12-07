@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-07
+- Two games typed in one game box each get their BOX and HJ marks (v0.117.1)
+  A bet or dutch whose game reads "Celtics @ Warriors / Nuggets @ Bulls" now shows the marks of both games (football: both GAME marks); nothing saved changed.
 - A label on a rollover or a dutch counts in the injury tally and the Analytics label breakdown, once (v0.117.0)
   An "injury" typed on a rollover or dutch as a whole now adds to "injuries have cost you", and its label gets its line under Analytics by Label; a row is one injury however many of its labels say so, and its money is added once.
 - A rollover has its own label and its own notes, above its bets (v0.116.0)

@@ -87,6 +87,20 @@ describe('a row’s marks', () => {
   it('an NBA game typed with no spaces around the @ ("Celtics@Pistons") gets its marks too', () => {
     expect(marks([bet({ gameDate: '2026-10-20', legs: [leg({ sport: 'NBA', game: 'Celtics@Pistons' })] })]).map((x) => x[0])).toEqual(['BOX', 'HJ']);
   });
+  it('two games typed in one game box ("A @ B / C @ D"): the marks of each game', () => {
+    const two = bet({ gameDate: '2026-10-22', legs: [leg({ sport: 'NBA', game: 'Cavaliers @ 76ers / Nuggets @ Thunder' })] });
+    expect(gameMarks([], [two], schedule, teams).map((m) => [m.mark, m.title])).toEqual([
+      ['BOX', 'Box score on NBA.com: CLE @ PHI'],
+      ['HJ', 'Open CLE @ PHI on Hoops Junkie'],
+      ['BOX', 'Box score on NBA.com: DEN @ OKC'],
+      ['HJ', 'Open DEN @ OKC on Hoops Junkie'],
+    ]);
+    // a dutch whose splits all carry that text: each game once
+    expect(gameMarks([], [two, two], schedule, teams)).toHaveLength(4);
+    // one of the two is not a game that can be found: the other still gets its marks
+    const half = bet({ gameDate: '2026-10-20', legs: [leg({ sport: 'NBA', game: 'Celtics @ Pistons, Somebody @ Nobody' })] });
+    expect(gameMarks([], [half], schedule, teams).map((m) => m.mark)).toEqual(['BOX', 'HJ']);
+  });
   it('a pasted link stays and shows first; its site is not added a second time', () => {
     const pasted = { game: 'celtics vs pistons', date: '2026-10-20', site: 'hoopsjunkie', url: 'https://hoopsjunkie.io/mine' };
     expect(marks([nba], [pasted])).toEqual([
