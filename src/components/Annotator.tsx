@@ -24,8 +24,8 @@ export function LabelChip({ label, bets }: { label: string; bets?: Bet[] }) {
 
 /** The injury label's own chip: a bandage, a word of comfort and the injury tally on hover, a wince on click. */
 export function InjuryChip({ bets }: { bets: Bet[] }) {
-  const { bets: all } = useApp();
-  const tally = useMemo(() => injuryTally(all), [all]);
+  const { bets: all, dutchNotes } = useApp();
+  const tally = useMemo(() => injuryTally(all, dutchNotes), [all, dutchNotes]);
   const [wince, setWince] = useState(0);
   const title = injuryTitle(bets, tally, (n) => formatMoney(n));
   return (

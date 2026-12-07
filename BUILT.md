@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-07
+- A label on a rollover or a dutch counts in the injury tally and the Analytics label breakdown, once (v0.117.0)
+  An "injury" typed on a rollover or dutch as a whole now adds to "injuries have cost you", and its label gets its line under Analytics by Label; a row is one injury however many of its labels say so, and its money is added once.
 - A rollover has its own label and its own notes, above its bets (v0.116.0)
   A rollover or ladder row takes a label (T, "+ label" on a finished one, or Label in its ⋯ menu; the Injury button works) and its notes box starts with the rollover's own Pre / Live / Post, then each bet's.
 - A game typed with no spaces around the @ ("Spurs@Mavericks") is read as two teams (v0.115.2)

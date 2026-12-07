@@ -45,3 +45,43 @@ describe('injuryTally', () => {
     expect(injuryTitle([d2], t, String)).toContain('The 3rd bet');
   });
 });
+
+// One injury per row: the label can sit on a bet, on the dutch or on the rollover, and several can say it at once.
+describe('injuryTally: an injury is counted once', () => {
+  const note = (id: string, label: string) => ({ [id]: { dutchId: id, label, preAnalysis: '', liveAnalysis: '', postAnalysis: '' } });
+  const r1 = bet({ rolloverId: 'ro-1', result: 'won', banked: true, stake: 100, odds: 1.5, placedDate: '2026-12-01' });
+  const r2 = bet({ rolloverId: 'ro-1', result: 'lost', stake: 150, placedDate: '2026-12-02' });
+
+  it('a label on the rollover covers its bets: one row, the rollover’s net', () => {
+    const t = injuryTally([r1, r2], note('ro-1', 'Injury'));
+    expect(t.rows).toEqual(['r:ro-1']);
+    expect(t.cost).toBe(-100);
+    expect(injuryTitle([r1, r2], t, String)).toContain('The 1st bet an injury has taken out (of 1)');
+  });
+  it('the rollover and a bet in it both labelled: still one row, the money once', () => {
+    const t = injuryTally([r1, { ...r2, label: 'injured' }], note('ro-1', 'injury'));
+    expect(t.rows).toEqual(['r:ro-1']);
+    expect(t.cost).toBe(-100);
+  });
+  it('two bets of one rollover labelled, the rollover not: one row', () => {
+    const t = injuryTally([{ ...r1, label: 'injury' }, { ...r2, label: 'injury' }]);
+    expect(t.rows).toEqual(['r:ro-1']);
+    expect(t.cost).toBe(-100);
+  });
+  it('a label on the dutch covers its splits', () => {
+    const d1 = bet({ dutchId: 'd', result: 'lost', stake: 40 });
+    const d2 = bet({ dutchId: 'd', result: 'won', stake: 20, odds: 2 });
+    const t = injuryTally([d1, d2, bet({ result: 'lost', stake: 5 })], note('d', 'injury'));
+    expect(t.rows).toEqual(['d:d']);
+    expect(t.cost).toBe(-40 + 20);
+  });
+  it('a dutch and the shot its split started are one row, even with both labelled', () => {
+    const s1 = bet({ dutchId: 'd', rolloverId: 'ro-2', result: 'won', banked: true, stake: 60, odds: 2, placedDate: '2026-12-03' });
+    const s2 = bet({ dutchId: 'd', result: 'lost', stake: 40, placedDate: '2026-12-03' });
+    const next = bet({ rolloverId: 'ro-2', result: 'lost', stake: 120, label: 'injury', placedDate: '2026-12-04' });
+    const t = injuryTally([s1, s2, next], { ...note('d', 'injury'), ...note('ro-2', 'injury') });
+    expect(t.rows).toEqual(['d:d']);
+    expect(t.cost).toBe(60 - 40 - 120);
+    expect(new Set([s1, s2, next].map((b) => t.rowOf.get(b.id)))).toEqual(new Set(['d:d']));
+  });
+});

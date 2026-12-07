@@ -50,3 +50,31 @@ describe('BT-64 breakdown by label', () => {
     ]);
   });
 });
+
+describe('breakdown by label: a label typed on the rollover or the dutch as a whole', () => {
+  const note = (id: string, label: string) => ({ [id]: { dutchId: id, label, preAnalysis: '', liveAnalysis: '', postAnalysis: '' } });
+  it('is the row’s one label, whatever its bets carry; each row is counted once', () => {
+    const bets = [
+      bet({ rolloverId: 'ro-1', banked: true, result: 'won', label: 'a', placedDate: '2026-11-19' }),
+      bet({ rolloverId: 'ro-1', result: 'lost', label: 'injury' }),
+      bet({ dutchId: 'd1', label: 'b' }),
+      bet({ dutchId: 'd1' }),
+      bet({ label: 'injury' }),
+    ];
+    // without the group labels: both groups are Mixed
+    expect(rowsOf(breakdown(bets, 'label'))).toEqual([
+      [MIXED, 2],
+      ['INJURY', 1],
+    ]);
+    const rows = breakdown(bets, 'label', { ...note('ro-1', 'Injury'), ...note('d1', 'trap') });
+    expect(rowsOf(rows)).toEqual([
+      ['INJURY', 2],
+      ['TRAP', 1],
+    ]);
+    expect(rows.reduce((n, r) => n + r.bets, 0)).toBe(3);
+  });
+  it('a cleared group label falls back to its bets’ labels', () => {
+    const bets = [bet({ dutchId: 'd1', label: 'a' }), bet({ dutchId: 'd1', label: 'A' })];
+    expect(rowsOf(breakdown(bets, 'label', note('d1', '')))).toEqual([['A', 1]]);
+  });
+});

@@ -83,7 +83,7 @@ const DUTCH_KEYS_HELP = 'A dutch settles with 1-9 to toggle the splits that won,
  * is selected.
  */
 function Bets() {
-  const { bets: all, loaded, suggestFor, form, dutchForm, moneyForm, notify, lastUndo } = useApp();
+  const { bets: all, loaded, suggestFor, form, dutchForm, moneyForm, notify, lastUndo, dutchNotes } = useApp();
   const [scope] = useMoneyScope();
   const params = useSearchParams();
   const router = useRouter();
@@ -130,8 +130,8 @@ function Bets() {
   };
   // BT-66: the Analytics group filters select within the period, as the Analytics row counted
   const inPeriod = useMemo(() => filterBets(scoped, { ...NO_FILTERS, ...range }), [scoped, range]);
-  const filtered = useMemo(() => filterBets(applyGroups(inPeriod, groups), { ...f, money: '', from: '', to: '' }), [inPeriod, groups, f]);
-  const groupChips = useMemo(() => groups.map((g) => ({ kind: g.kind, label: `${GROUP_LABEL[g.kind]}: ${matchGroup(inPeriod, g).label || g.key.replace(/^\u0000/, '')}` })), [groups, inPeriod]);
+  const filtered = useMemo(() => filterBets(applyGroups(inPeriod, groups, dutchNotes), { ...f, money: '', from: '', to: '' }), [inPeriod, groups, f, dutchNotes]);
+  const groupChips = useMemo(() => groups.map((g) => ({ kind: g.kind, label: `${GROUP_LABEL[g.kind]}: ${matchGroup(inPeriod, g, dutchNotes).label || g.key.replace(/^\u0000/, '')}` })), [groups, inPeriod, dutchNotes]);
   // BT-50: a game picked from a day's games shows only the bets that include it (Esc or × clears it)
   const [gameFilter, setGameFilter] = useState<{ key: string; game: string } | null>(null);
   const [gameDays, setGameDays] = useState<ReadonlySet<string>>(new Set());

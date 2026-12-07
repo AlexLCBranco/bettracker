@@ -58,7 +58,7 @@ export default function AnalyticsPage() {
 }
 
 function Analytics() {
-  const { bets: all, loaded } = useApp();
+  const { bets: all, loaded, dutchNotes } = useApp();
   const params = useSearchParams();
   const router = useRouter();
   const tab = parseTab(params.get('tab'));
@@ -87,7 +87,7 @@ function Analytics() {
   const [dim, setDim] = useState<Dimension>('sport');
   const [sort, setSort] = useState<SortKey>('natural');
 
-  const rows = useMemo(() => breakdown(bets, dim), [bets, dim]);
+  const rows = useMemo(() => breakdown(bets, dim, dutchNotes), [bets, dim, dutchNotes]);
   // missing ROI / win rate ("-") always last; BT-61: Shot's sub-rows stay under it
   const sorted = useMemo(() => sortRows(rows, sort), [rows, sort]);
   const maxAbsProfit = Math.max(...rows.filter((r) => !r.parent).map((r) => Math.abs(r.profit)), 0);
@@ -107,9 +107,9 @@ function Analytics() {
         const prevBets = previous ? moneyGroups(previous, scope).find((p) => p.money === g.money)?.bets ?? [] : [];
         const prevUnits = unitsView ? asUnitBets(prevBets) : null;
         const comparable = prevBets.some((b) => b.result !== 'pending') && !!prevUnits === !!u;
-        return { money: g.money, units: !!u, summary: summarize(counted), ...bestWorst(counted), previous: comparable ? summarize(prevUnits ?? prevBets) : null };
+        return { money: g.money, units: !!u, summary: summarize(counted), ...bestWorst(counted, dutchNotes), previous: comparable ? summarize(prevUnits ?? prevBets) : null };
       }),
-    [money, previous, scope, unitsView],
+    [money, previous, scope, unitsView, dutchNotes],
   );
 
   if (!loaded) return <p className="py-10 text-center text-sm text-zinc-500">Loading…</p>;

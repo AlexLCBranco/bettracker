@@ -39,6 +39,8 @@ test('rollover: label it, write a note on it, reload: both there, its bets untou
   await shot.getByTestId('injury-button').click();
   await page.getByRole('combobox', { name: 'Label' }).press('Enter');
   await expect(shot.getByTestId('injury-chip')).toBeVisible();
+  // the rollover is one injury in the tally
+  await expect(shot.getByTestId('injury-chip')).toHaveAttribute('title', /bet an injury has taken out \(of \d+\)/);
   // Ctrl+Z puts the label back
   await saved(page);
   await page.keyboard.press('Control+z');
