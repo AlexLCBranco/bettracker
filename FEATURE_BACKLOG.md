@@ -38,6 +38,31 @@ From the owner, 2026-12-07: the pattern differs by sport. NBA is "away team @ ho
 - Tests: unit tests for `displayGame` per sport (football, basketball, empty sport, typed with "@", "x", "vs");
   e2e: one soccer bet and one NBA bet added, each row shows its own separator.
 
+### BT-79 — "Place this bet" on the Odds box
+**In short:** When you type odds in the small "Odds (O)" box in the top bar, a "Place this bet" button shows next to the answer; it opens "New bet" with those odds already filled in.
+
+From the owner, 2026-12-07 (in a backlogkit session, with screenshots of the "Odds (O)" box and of What if's "Place
+this leg" button): "add insert a place this bet option just like the place this leg option on the what if section
+maybe the design should be a little different idk".
+- Where: the top bar's Odds box (BT-77, `src/components/OddsBox.tsx`, shown on every page by `Shell.tsx`). Its
+  readout under the box gets a "Place this bet" button when the text can be read (`oddsReadout(...).ok`). Nothing
+  shows while the box is empty or says it cannot read the odds.
+- What it does: the same idea as "Place this leg" (`WhatIfPanel`, `src/components/WhatIf.tsx`, which opens
+  "+ Add leg" with the odd filled in): it opens the "New bet" form (`BetFormModal`, the one N opens) with the odds
+  filled in as decimal odds. Several odds typed with ";" give their product (the number the readout shows after
+  "="). Nothing is saved until the owner saves the form. After the form opens, the Odds box is cleared.
+- Enter in the Odds box does the same as the button (as Enter does in What if). Esc keeps clearing the box.
+- It works from every page: on a page that is not Bets, it goes to Bets and opens the form there.
+- Look: the owner is not sure it should look the same as "Place this leg" ("maybe ... a little different idk"). Start
+  from that button's look (small, sky-blue text, no border) inside the readout, so the top bar keeps its height, and
+  say in the report what was chosen so he can ask for a change.
+- The box's hover text and the "?" shortcut list on the Bets page say what Enter now does.
+- Tests: unit test for the odds handed to the form (one odd, American odds, several with ";", unreadable → no
+  button); e2e: type "-210" in the box, press the button, the New bet form is open with odds 1.48 and nothing is
+  saved; the same with Enter; the same from another page.
+
+**Estimate:** build ~15–25 min · suite ~5 min
+
 ## Held (needs the owner's "go"; never built from "build the backlog")
 
 ### BT-46 — Day header opens that day's gauntlet whiteboard page
