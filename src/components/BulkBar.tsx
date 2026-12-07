@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from 'react';
 import { useApp } from './AppProvider';
 import { Autocomplete } from './Autocomplete';
+import { useCopyCards } from './CardsCopy';
 import { parseDateInput } from '@/lib/dates';
 import { rowBets, type BetRow } from '@/lib/dutch';
 import { betResultChanges } from '@/lib/settle';
@@ -24,6 +25,8 @@ export function BulkBar({ rows, clear, fmt }: { rows: BetRow[]; clear(): void; f
   const t = selectionTotals(rows);
   const bets = rows.flatMap(rowBets);
   const settleable = bulkSettleable(rows);
+  // BT-75: only the selected rows, as a picture of cards
+  const cards = useCopyCards();
 
   const run = async (label: string, fn: () => Promise<unknown>) => {
     await undoGroup(label, undefined, fn);
@@ -150,6 +153,9 @@ export function BulkBar({ rows, clear, fmt }: { rows: BetRow[]; clear(): void; f
             NB on
           </Btn>
           <Btn onClick={() => void patchAll(`No brainer off on ${bets.length} bets`, (b) => (b.noBrainer ? { noBrainer: false } : null))}>NB off</Btn>
+          <Btn onClick={() => void cards.copy(rows)} title="Copy the selected bets as a picture of cards (paste it on the whiteboard)">
+            {cards.busy ? 'Copying…' : 'Copy cards'}
+          </Btn>
           <Btn onClick={() => void del()} cls="text-red-300 hover:bg-red-600/30">
             Delete
           </Btn>

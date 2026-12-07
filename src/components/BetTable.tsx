@@ -39,6 +39,7 @@ import { normalize } from '@/lib/autocomplete';
 import { Annotator, LabelChip, LossLine } from './Annotator';
 import { bankAgainNeeds, chainLegs, chainPending, chainSummary, firstFactor, goalText, isLadder, ladderOf, ladderProgress, ladderStrip, needsText, tierOf, type ChainOutcome } from '@/lib/rollover';
 import type { Rollover } from './useRollover';
+import { CopyCardsButton } from './CardsCopy';
 
 const QUICK_RESULTS: { r: Result; key: string; cls: string }[] = [
   { r: 'won', key: 'W', cls: 'hover:bg-emerald-600/40 text-emerald-400' },
@@ -329,6 +330,8 @@ export function BetTable({ days, selected, select, settle, annotating, annotate,
                       </span>
                       <DayLinks date={d.date} />
                       <GamesToggle on={games.days.has(d.date)} date={d.date} onClick={() => games.toggle(d.date)} />
+                      {/* BT-75: the day as a picture of cards */}
+                      <CopyCardsButton rows={d.rows} date={formatDate(d.date).slice(0, 5)} />
                     </span>
                     {/* BT-58: the day's record before its net; the net larger and bolder */}
                     <span className="flex items-baseline gap-1.5 tabular-nums text-zinc-400" data-testid="day-totals">

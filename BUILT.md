@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-07
+- BT-75 — Copy a day's bets as cards (v0.112.0)
+  "Copy cards" on a day header (and in the bar of selected bets) puts a picture of that day's bets as small cards on the clipboard, a dutch, rollover or ladder as one card, ready to paste on the whiteboard.
 - Bets table: a pending dutch's label button fits (v0.111.2)
   On a pending dutch the button reads "+ label" and the Actions column is a little wider, so the table never scrolls sideways.
 - BT-77 — Odds converter in the top bar (v0.111.0)

@@ -18,24 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-75 — Copy a day's bets as cards (picture for the gauntlet whiteboard)
-**In short:** One button on a day copies that day's bets as a picture of neat small cards, ready to paste on the whiteboard.
-**Batch:** B
-
-From the owner, 2026-12-07: "a clever way of copying the bets for a specific day into nice little cards so that I can
-insert them into the gauntlet whiteboard somehow". The proposal below is Claude's, not confirmed in detail.
-- A "Copy cards" button on each day header copies a PNG to the clipboard; Ctrl+V on the whiteboard pastes it (the
-  gauntlet already fits a pasted picture to the page). The same action in the multi-select bar copies only the
-  selected bets.
-- One card per bet. A dutch, a shot or a ladder is one card with its splits / bets listed inside. A card shows:
-  what was bet, the game, odds, stake (units when units are on), the result pill, label chip, NO BRAINER, and the
-  actual result line when set. No buttons, no ¶ marks.
-- Cards in a grid of equal-width columns, transparent background, room between cards to scribble, sharp when
-  resized (render at 2×). Dark theme colours only.
-- Use the same way of making the picture as footykit's and calendarkit's "copy as image".
-- Tests: unit for which bets become which cards; e2e that the button puts an image on the clipboard and that a dutch
-  is one card.
-
 ### BT-76 — Missions: bookmaker tasks that pay a bonus
 **In short:** A Missions section tracks tasks a bookmaker sets ("bet R$ 100 on NBA for a R$ 20 bonus") and how far along each is.
 **Batch:** C

@@ -1,6 +1,6 @@
 {
   "name": "bettracker",
-  "version": "0.111.2",
+  "version": "0.112.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@libsql/client": "^0.18.0",
+    "html-to-image": "^1.11.13",
     "next": "16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0",

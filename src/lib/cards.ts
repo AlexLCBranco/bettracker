@@ -1,0 +1,164 @@
+// BT-75: a day's bets (or the selected rows) as small cards, copied as one picture for the gauntlet whiteboard.
+// Which bets become which cards, and every text on them, is decided here (pure); CardsCopy.tsx only draws them.
+
+import { betLabel, dutchSummary, type BetRow, type GroupOutcome } from './dutch';
+import { dutchLabel, type DutchNotes } from './dutchNotes';
+import { formatMoney, formatOdds } from './money';
+import { chainPending, chainSummary, isLadder, type ChainOutcome } from './rollover';
+import { legGames } from './table';
+import { tidyText, type NameCasing } from './tidy';
+import { betTone, groupTone, resultTone, type Tone } from './tone';
+import { RESULT_LABEL, type Bet, type Leg, type Money } from './types';
+import { formatUnits } from './units';
+
+export interface CardPill {
+  label: string;
+  tone: Tone;
+}
+
+/** One line inside a card: a dutch's split, a shot's or a ladder's bet, a combination's leg. */
+export interface CardLine {
+  text: string;
+  /** '' when the leg has no odds of its own. */
+  odds: string;
+  /** '' on a combination's legs (the stake is the bet's). */
+  stake: string;
+  pill: CardPill;
+  /** What actually happened; '' when not entered. */
+  actual: string;
+}
+
+export interface BetCard {
+  /** The row's key ("bet:<id>", "dutch:<id>", "rollover:<id>"). */
+  key: string;
+  kind: 'bet' | 'dutch' | 'rollover' | 'ladder';
+  /** What was bet: the bet's text, or "Dutch ×2" / "Rollover ×3" / "Ladder ×3" with the bets in `lines`. */
+  title: string;
+  /** The game(s), "A @ B"; '' when none was entered. */
+  game: string;
+  odds: string;
+  stake: string;
+  money: Money;
+  pill: CardPill;
+  /** The label chip's text; '' = none. */
+  label: string;
+  noBrainer: boolean;
+  /** A solo bet's actual result line; '' when not set (the other kinds carry it per line). */
+  actual: string;
+  lines: CardLine[];
+}
+
+export interface CardOptions {
+  /** The units view: stakes as "1u" where every bet of the card has a unit size. */
+  unitsView?: boolean;
+  names?: NameCasing;
+  dutchNotes?: DutchNotes;
+  /** Every bet, to find a shot's dutch (BT-39); defaults to the card's own bets. */
+  all?: Bet[];
+}
+
+const OUTCOME_LABEL: Record<GroupOutcome, string> = { pending: 'Pending', won: 'Won', lost: 'Lost', even: 'Even' };
+const CHAIN_LABEL: Record<ChainOutcome, string> = { pending: 'Pending', open: 'Open', won: 'Won', lost: 'Lost', even: 'Even' };
+
+/** A stake as the card shows it: units when the view is on and the bets all have a unit size, else money. */
+function stakeText(bets: Pick<Bet, 'stake' | 'unitSize' | 'money'>[], unitsView: boolean): string {
+  const money = bets[0]!.money;
+  if (unitsView && bets.every((b) => b.unitSize && b.unitSize > 0 && b.money === money)) return formatUnits(bets.reduce((s, b) => s + b.stake / b.unitSize!, 0));
+  return formatMoney(
+    bets.reduce((s, b) => s + b.stake, 0),
+    money,
+  );
+}
+
+const betPill = (b: Bet): CardPill => ({ label: RESULT_LABEL[b.result], tone: betTone(b) });
+const nameOf = (b: Bet, names?: NameCasing) => tidyText(b.betText || betLabel(b), names);
+const legName = (l: Leg, i: number, names?: NameCasing) => tidyText(l.selection.trim() || l.game.trim() || `Leg ${i + 1}`, names);
+const gameOf = (bets: Bet[], names?: NameCasing) => legGames(bets.flatMap((b) => b.legs), names).join(' · ');
+
+/** What happened on a bet: a solo's actual; a combination's legs that have one, "Jokic 12+ ass 11 · Celtics ML 111-112". */
+function actualOf(b: Bet, names?: NameCasing): string {
+  if (b.type === 'solo') return b.legs[0]?.actual.trim() ?? '';
+  return b.legs.flatMap((l, i) => (l.actual.trim() ? [`${legName(l, i, names)} ${l.actual.trim()}`] : [])).join(' · ');
+}
+
+/** A whole bet as a line (a dutch's split, a shot's bet). */
+const betLine = (b: Bet, o: CardOptions): CardLine => ({ text: nameOf(b, o.names), odds: formatOdds(b.odds), stake: stakeText([b], !!o.unitsView), pill: betPill(b), actual: actualOf(b, o.names) });
+
+/** A combination's legs as lines; none for a solo or a combination entered without legs. */
+const legLines = (b: Bet, names?: NameCasing): CardLine[] =>
+  b.type === 'combination' ? b.legs.map((l, i) => ({ text: legName(l, i, names), odds: formatOdds(l.odds), stake: '', pill: { label: RESULT_LABEL[l.result], tone: resultTone(l.result) }, actual: l.actual.trim() })) : [];
+
+/** One row as one card: a dutch, a shot or a ladder is ONE card with its bets listed inside. */
+export function rowCard(r: BetRow, o: CardOptions = {}): BetCard {
+  const units = !!o.unitsView;
+  if (r.kind === 'bet') {
+    const b = r.bet;
+    return {
+      key: `bet:${b.id}`,
+      kind: 'bet',
+      title: nameOf(b, o.names),
+      game: gameOf([b], o.names),
+      odds: formatOdds(b.odds),
+      stake: stakeText([b], units),
+      money: b.money,
+      pill: betPill(b),
+      label: b.label.trim(),
+      noBrainer: b.noBrainer,
+      actual: b.type === 'solo' ? actualOf(b) : '',
+      lines: legLines(b, o.names),
+    };
+  }
+  const nb = r.bets.some((b) => b.noBrainer);
+  if (r.kind === 'dutch') {
+    const s = dutchSummary(r.bets);
+    return {
+      key: `dutch:${r.dutchId}`,
+      kind: 'dutch',
+      title: `Dutch ×${r.bets.length}`,
+      game: gameOf(r.bets, o.names),
+      odds: formatOdds(s.combinedOdds, 2),
+      stake: stakeText(r.bets, units),
+      money: r.bets[0]!.money,
+      pill: { label: OUTCOME_LABEL[s.outcome], tone: groupTone(s.outcome) },
+      label: dutchLabel(o.dutchNotes?.[r.dutchId], r.bets).trim(),
+      noBrainer: nb,
+      actual: '',
+      lines: r.bets.map((b) => betLine(b, o)),
+    };
+  }
+  const s = chainSummary(r.bets, o.all ?? r.bets);
+  const ladder = isLadder(r.bets);
+  const labels = [...new Set(s.bets.map((b) => b.label.trim()).filter(Boolean))];
+  return {
+    key: `rollover:${r.rolloverId}`,
+    kind: ladder ? 'ladder' : 'rollover',
+    title: `${ladder ? 'Ladder' : 'Rollover'} ×${s.bets.length}`,
+    game: gameOf(s.bets, o.names),
+    odds: formatOdds(s.odds, 2),
+    // the only money put in: the first bet's stake
+    stake: stakeText([s.bets[0]!], units),
+    money: s.bets[0]!.money,
+    pill: { label: CHAIN_LABEL[s.outcome], tone: groupTone(chainPending(s.outcome) ? 'pending' : (s.outcome as GroupOutcome)) },
+    label: labels.length === 1 ? labels[0]! : '',
+    noBrainer: nb,
+    actual: '',
+    lines: s.bets.map((b) => betLine(b, o)),
+  };
+}
+
+/** The cards of these rows, in their order. */
+export const betCards = (rows: BetRow[], o: CardOptions = {}): BetCard[] => rows.map((r) => rowCard(r, o));
+
+/** Card width, the room between cards (to scribble) and around the grid, in CSS px. */
+export const CARD_WIDTH = 280;
+export const CARD_GAP = 32;
+export const MAX_COLUMNS = 4;
+
+/** Equal-width columns: one per card up to MAX_COLUMNS. */
+export const cardColumns = (count: number) => Math.max(1, Math.min(MAX_COLUMNS, count));
+
+/** The picture's width in CSS px for this many cards (the grid has no outer margin). */
+export const sheetWidth = (count: number) => cardColumns(count) * CARD_WIDTH + (cardColumns(count) - 1) * CARD_GAP;
+
+/** The note shown after a copy: "Copied 3 cards". */
+export const copiedText = (count: number) => `Copied ${count} ${count === 1 ? 'card' : 'cards'}`;
