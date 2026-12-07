@@ -98,7 +98,7 @@ describe('a row’s marks', () => {
   });
   it('football: a Google search; no game found or the feed down: no mark', () => {
     const foot = bet({ gameDate: '2026-12-05', legs: [leg({ sport: 'Football', game: 'Flamengo vs Palmeiras' })] });
-    expect(marks([foot])).toEqual([['G', 'https://www.google.com/search?q=Flamengo%20vs%20Palmeiras%20Dec%205%202026%20-ai']]);
+    expect(marks([foot])).toEqual([['GAME', 'https://www.google.com/search?q=Flamengo%20vs%20Palmeiras%20Dec%205%202026%20-ai']]);
     expect(marks([bet({ gameDate: '2026-10-20', legs: [leg({ sport: 'Tennis', game: 'Alcaraz vs Sinner' })] })])).toEqual([]);
     expect(gameMarks([], [nba], NO_SCHEDULE, teamIndex())).toEqual([]);
   });

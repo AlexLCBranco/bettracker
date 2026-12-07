@@ -28,7 +28,7 @@ export const NO_SCHEDULE: NbaSchedule = { teams: [], games: [] };
 export interface GameMark {
   site: string;
   url: string;
-  /** What the mark says ("BOX", "HJ", "G"). */
+  /** What the mark says ("BOX", "HJ", "GAME"). */
   mark: string;
   title: string;
 }
@@ -154,7 +154,7 @@ export function gameMarks(links: GameLink[], bets: Pick<Bet, 'legs' | 'gameDate'
         continue;
       }
       const sides = gameTeams(l.game);
-      if (sides.length === 2 && isFootball(l.sport)) add({ site: 'google', url: googleMatchUrl(sides[0]!, sides[1]!, b.gameDate), mark: 'G', title: `Search Google for ${sides[0]} vs ${sides[1]}` }, `${normalize(l.game)}|${b.gameDate}`);
+      if (sides.length === 2 && isFootball(l.sport)) add({ site: 'google', url: googleMatchUrl(sides[0]!, sides[1]!, b.gameDate), mark: 'GAME', title: `Search Google for ${sides[0]} vs ${sides[1]}` }, `${normalize(l.game)}|${b.gameDate}`);
     }
   return out;
 }

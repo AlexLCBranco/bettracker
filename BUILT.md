@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-07
+- The Google mark on a football game reads "GAME", not "G" (v0.115.1)
+  The small search mark next to a football game now says GAME, so it no longer looks like a "G" (goal) typed in the bet.
 - BT-78 — Soccer games read "Home x Away", NBA stays "Away @ Home" (v0.115.0)
   A football game now shows as "Flamengo x Palmeiras" (home first) in the Bets table, its legs, Games, the game box, the suggestions and PP legs; every other sport keeps "Celtics @ Warriors", and nothing saved changed.
 - BT-79 — "Place this bet" on the Odds box (v0.114.0)

@@ -34,7 +34,7 @@ test('BT-74: an NBA game gets BOX and HJ marks, football a Google search, an unk
     ['BOX', 'https://www.nba.com/game/den-vs-okc-0022600007/box-score'],
     ['HJ', 'https://hoopsjunkie.io/games/2026-10-22/den-vs-okc'],
   ]);
-  expect(await hrefs(foot)).toEqual([['G', 'https://www.google.com/search?q=Flamengo%20vs%20Palmeiras%20Dec%205%202026%20-ai']]);
+  expect(await hrefs(foot)).toEqual([['GAME', 'https://www.google.com/search?q=Flamengo%20vs%20Palmeiras%20Dec%205%202026%20-ai']]);
   await expect(row(none).getByTestId('game-link')).toHaveCount(0);
   await expect(row(off).getByTestId('game-link')).toHaveCount(0);
   // a dutch: on its row, once (not again on each split)
