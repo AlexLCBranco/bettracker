@@ -160,6 +160,16 @@ function rowOutcome(r: BetRow, chains: Chains, inChain: ReadonlySet<string>): Re
   return r.kind === 'dutch' ? groupOutcome(dutchMembers(r.bets, chains)) : chainOutcomeForCount(r.bets);
 }
 
+/**
+ * A dutch and the shots its splits started, as the ONE bet they count as (see countBets): its outcome and its net
+ * (pending while a shot is open or in play).
+ */
+export function dutchWithShots(dutch: Bet[], shots: Bet[][]): { profit: number; outcome: GroupOutcome } {
+  const chains = chainsOf([...new Map([...dutch, ...shots.flat()].map((b) => [b.id, b])).values()]);
+  const members = dutchMembers(dutch, chains);
+  return { profit: round2(members.reduce((s, b) => s + (b.result === 'pending' ? 0 : profit(b)), 0)), outcome: groupOutcome(members) };
+}
+
 /** What the headline record can show alone: its wins, its losses, or one of the names behind them. */
 export type CountedKind = OtherKind | 'won' | 'lost';
 

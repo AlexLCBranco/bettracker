@@ -4,7 +4,7 @@ import { todayISO } from './dates';
 import { groupRows, rowBets, rowKey, type BetRow } from './dutch';
 import { chainSummary } from './rollover';
 import { settleQueue } from './settle';
-import { dayGroups, rowDate, type DayGroup } from './table';
+import { dayGroups, newestFirst, type DayGroup } from './table';
 import type { Bet } from './types';
 
 export const TABS = ['all', 'settle', 'upcoming', 'banked'] as const;
@@ -53,7 +53,10 @@ const dateOf = (r: BetRow) => (r.kind === 'bet' ? due(r.bet) : (r.bets.filter((b
  */
 export function tabDays(bets: Bet[], tab: Tab, today: string, keep = true): DayGroup[] {
   // latest game first; the sort is stable, so a day keeps the newest-added bet on top
-  const latest = (rows: BetRow[]) => dayGroups([...rows].sort((a, b) => rowDate(b).localeCompare(rowDate(a))));
+  const latest = (rows: BetRow[]) => {
+    const n = newestFirst(rows);
+    return dayGroups(n.rows, n.dateOf);
+  };
   if (tab === 'all') return latest(groupRows(bets));
   if (tab === 'banked') return latest(groupRows(bets).filter(isBankedRow));
   // a rollover's pending bet is queued on its own; the tab shows its whole shot

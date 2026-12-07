@@ -25,7 +25,7 @@ export interface DayNet {
 export interface DayGroup {
   date: string;
   rows: BetRow[];
-  /** Bets, a dutch counted once. */
+  /** Bets, a dutch counted once (with the shots its splits started, see newestFirst). */
   count: number;
   /** Net profit of the settled bets, per money scope present (real first); none while nothing is settled. */
   nets: DayNet[];
@@ -51,6 +51,57 @@ export interface WeekTotal {
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
+type DutchRow = Extract<BetRow, { kind: 'dutch' }>;
+type ShotRow = Extract<BetRow, { kind: 'rollover' }>;
+
+/** A shot whose first bet is a split of this dutch: the two count as ONE bet (see countBets). */
+const startedBy = (shot: ShotRow, dutch: DutchRow) => shot.bets.some((b) => b.dutchId === dutch.dutchId);
+
+/**
+ * Rows newest day first (the order given kept within a day). A dutch whose split started rollover shots forms one
+ * block with them: the dutch, then its shots, all on the day of the block's newest bet (owner, 2026-12-06: "show me
+ * the full rollover together"), so the dutch leaves its own day once a later bet is on its shot.
+ */
+export function newestFirst(rows: BetRow[]): { rows: BetRow[]; dateOf(r: BetRow): string } {
+  const dutches = rows.filter((r): r is DutchRow => r.kind === 'dutch');
+  const shotsOf = new Map<BetRow, ShotRow[]>();
+  const follows = new Set<BetRow>();
+  for (const r of rows) {
+    if (r.kind !== 'rollover') continue;
+    const d = dutches.find((x) => startedBy(r, x));
+    if (!d) continue;
+    shotsOf.set(d, [...(shotsOf.get(d) ?? []), r]);
+    follows.add(r);
+  }
+  const blockDate = new Map<BetRow, string>();
+  for (const [d, shots] of shotsOf) {
+    const day = [d, ...shots].map(rowDate).sort().at(-1)!;
+    for (const r of [d, ...shots]) blockDate.set(r, day);
+  }
+  const dateOf = (r: BetRow) => blockDate.get(r) ?? rowDate(r);
+  const lead = rows.filter((r) => !follows.has(r)).sort((a, b) => dateOf(b).localeCompare(dateOf(a)));
+  return { rows: lead.flatMap((r) => [r, ...(shotsOf.get(r) ?? [])]), dateOf };
+}
+
+/**
+ * The block row `i` is a shot of: its dutch (right above it, or above the dutch's other shots) and every shot of the
+ * block; `last` on the block's last row. Null for any other row, the dutch's own included.
+ */
+export function blockAt(rows: BetRow[], i: number): { lead: DutchRow; shots: ShotRow[]; last: boolean } | null {
+  if (rows[i]?.kind !== 'rollover') return null;
+  let j = i;
+  while (j >= 0 && rows[j]!.kind === 'rollover') j--;
+  const lead = rows[j];
+  if (lead?.kind !== 'dutch') return null;
+  const shots: ShotRow[] = [];
+  for (let k = j + 1; k < rows.length; k++) {
+    const r = rows[k]!;
+    if (r.kind !== 'rollover' || !startedBy(r, lead)) break;
+    shots.push(r);
+  }
+  return i <= j + shots.length ? { lead, shots, last: i === j + shots.length } : null;
+}
+
 /** Rows cut into runs of one day, in the order given (a new header whenever the date changes); by bet date unless told. */
 export function dayGroups(rows: BetRow[], dateOf: (r: BetRow) => string = rowDate): DayGroup[] {
   const out: DayGroup[] = [];
@@ -59,9 +110,10 @@ export function dayGroups(rows: BetRow[], dateOf: (r: BetRow) => string = rowDat
     let g = out[out.length - 1];
     if (!g || g.date !== date) out.push((g = { date, rows: [], count: 0, nets: [], record: { wins: 0, losses: 0, pending: 0 } }));
     g.rows.push(r);
-    g.count++;
   }
   for (const g of out) {
+    // a shot under its dutch is the same bet as the dutch
+    g.count = g.rows.filter((_, i) => !blockAt(g.rows, i)).length;
     const bets = g.rows.flatMap((r) => (r.kind === 'bet' ? [r.bet] : r.bets));
     g.nets = netsOf(bets);
     g.record = recordOf(bets);

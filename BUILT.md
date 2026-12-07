@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-06
+- Bets table: a dutch and the rollover its split started are shown together (v0.108.0)
+  The dutch sits right above its rollover on the day of the rollover's newest bet, with a "Dutch + rollover: one bet" line under them giving their result together; the day header counts them as one bet.
 - Bets headline: the wins, the losses and the pending count are three buttons (v0.107.0)
   "41W" and "28L" each show only those bets; "7 pending" opens the cash-outs, voids and the rest, each still clickable.
 - Bets headline: the names behind the record are clickable (v0.106.0)

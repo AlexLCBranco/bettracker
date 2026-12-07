@@ -4,7 +4,7 @@ import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type ReactNo
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { formatDate, formatDayHeader, formatDayMonth, parseDateInput } from '@/lib/dates';
-import { betLabel, duplicateDutchDraft, dutchSummary, editDutchDraft, rowBets, rowKey, type GroupOutcome } from '@/lib/dutch';
+import { betLabel, duplicateDutchDraft, dutchSummary, dutchWithShots, editDutchDraft, rowBets, rowKey, type GroupOutcome } from '@/lib/dutch';
 import { DescriptionMark, DescriptionRow, type DescriptionControl } from './Description';
 import { WhatIfPanel, type WhatIfControl } from './WhatIf';
 import { footballDayUrl, nbaSlateUrl } from '@/lib/dayLinks';
@@ -30,7 +30,7 @@ import { linksForBets, siteMark, siteName, type GameLink } from '@/lib/gameLinks
 import { betTone, groupTone, resultTone, type Tone } from '@/lib/tone';
 import { TONE_BADGE, TONE_EDGE, TONE_INNER, TONE_RAIL, TONE_TEXT } from './tone';
 import { dayGames, type DayGame } from '@/lib/gamesInvolved';
-import { betResultLine, betsText, displayGame, dutchResultLine, legGames, legMarkets, recordText, weekTotals, type DayGroup, type DayNet } from '@/lib/table';
+import { betResultLine, betsText, blockAt, displayGame, dutchResultLine, legGames, legMarkets, recordText, weekTotals, type DayGroup, type DayNet } from '@/lib/table';
 import type { Settler } from './useSettle';
 import { losingLegs, sharedLabel } from '@/lib/actuals';
 import { normalize } from '@/lib/autocomplete';
@@ -352,7 +352,7 @@ export function BetTable({ days, selected, select, settle, annotating, annotate,
               ) : d.rows.map((r, i) => (
                 <Fragment key={rowKey(r)}>
                   {/* a gap between top-level bets (a solo, a dutch, a rollover), never inside a group */}
-                  {i > 0 && (
+                  {i > 0 && !blockAt(d.rows, i) && (
                     <tr aria-hidden className="border-b border-zinc-900" data-testid="row-gap">
                       <td colSpan={COLS} className="h-2.5 p-0" />
                     </tr>
@@ -366,6 +366,8 @@ export function BetTable({ days, selected, select, settle, annotating, annotate,
                   )}
                   {/* BT-47: the description, opened under its row (under a dutch's or chain's last line) */}
                   {desc.isOpen(rowKey(r), rowBets(r)) && <DescriptionRow rowKey={rowKey(r)} bets={rowBets(r)} cols={COLS} control={desc} />}
+                  {/* a dutch and the shots its splits started are one bet: what they made together, under the block */}
+                  {blockAt(d.rows, i)?.last && <BlockTotal dutch={blockAt(d.rows, i)!.lead.bets} shots={blockAt(d.rows, i)!.shots.map((s) => s.bets)} />}
                 </Fragment>
               ))}
               {weeks?.has(di) && (() => {
@@ -518,6 +520,38 @@ function AnnotateButton({ onClick }: { onClick(): void }) {
     >
       + label / result
     </button>
+  );
+}
+
+/**
+ * Under a dutch and the rollover shots its splits started: what the block made as the ONE bet it counts as. The
+ * dutch's own row says what the dutch did (a win that was then rolled on still reads "Won" there).
+ */
+function BlockTotal({ dutch, shots }: { dutch: Bet[]; shots: Bet[][] }) {
+  const s = dutchWithShots(dutch, shots);
+  const money = dutch[0]!.money;
+  const [unitsView] = useUnitsView();
+  const wantUnits = unitsView || money === 'hypothetical';
+  const ud = wantUnits ? asUnitBets(dutch) : null;
+  const ush = wantUnits ? shots.map((x) => asUnitBets(x)) : [];
+  const us = ud && ush.every((x): x is Bet[] => !!x) ? dutchWithShots(ud, ush) : null;
+  const tone = groupTone(s.outcome);
+  return (
+    <tr className={`border-b ${GROUP_END} bg-zinc-900/60`} data-testid="block-total" data-outcome={s.outcome} data-tone={tone}>
+      <td className={TONE_RAIL[tone]} />
+      <td className={`${CELL} text-xs text-zinc-400`} colSpan={3} title="A dutch and the rollover its split started count as one bet">
+        Dutch + rollover: one bet
+      </td>
+      <td className={NUM} data-testid="profit" data-col="profit">
+        <ProfitText value={s.profit} pending={s.outcome === 'pending'} money={profitMoney(money)} units={us ? us.profit : null} />
+      </td>
+      <td className={CELL} data-col="result">
+        <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${TONE_BADGE[tone]}`} data-testid="result">
+          {OUTCOME_LABEL[s.outcome]}
+        </span>
+      </td>
+      <td />
+    </tr>
   );
 }
 
