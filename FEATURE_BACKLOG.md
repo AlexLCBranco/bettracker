@@ -18,6 +18,81 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
+### BT-73 — A dutch has its own label and its own notes, above its splits
+**In short:** The dutch row gets a label and Pre / Live / Post notes of its own, shown on top of each split's.
+**Batch:** A
+
+From the owner, 2026-12-07 (screenshot of a pending "Dutch ×2", Magic @ Cavaliers). Checked in `BetTable.tsx` that
+day: the dutch row only shows "+ label / result" once nothing is pending (`!pending.length`), so on a pending dutch
+the label hides in the ⋯ menu while each split shows its own "+ label / result"; and the notes box under the row lists
+only the splits ("Franz 30 pts", "Franz 10 ass"), with nowhere to write about the dutch as a whole (he typed the same
+note twice, once per split).
+- Label: the dutch row always offers its label (pending or settled), same chip, same T key, same editor as a bet. If
+  the settle buttons leave no room, the label button still shows; never cut text with "…", never break the columns.
+- The dutch's label belongs to the dutch and shows on the dutch row; a split's label stays on its split. Check how
+  `Annotator kind="dutch"` stores a label today and keep every saved label.
+- Notes: the box under a dutch starts with the dutch's own Pre / Live / Post (headed by the dutch's name), then each
+  split's as today. The ¶ mark on the dutch row lights its dots for the dutch's own notes. A click away saves.
+- Export / import and the nightly backup carry the dutch's label and notes.
+- Tests: unit for storing and reading them; e2e: label a pending dutch, write a dutch note, reload, both still there,
+  split labels and notes untouched.
+
+### BT-74 — Box score links on games
+**In short:** Every NBA game in the Bets table gets a link to its box score without pasting anything.
+**Batch:** A
+
+From the owner, 2026-12-07: "links to the games' box scores". Today (BT-42) a game only has a link when he pastes one
+in the game editor.
+- NBA: work out the game from the row's teams and game date using the NBA's free schedule feed
+  (`cdn.nba.com/static/json/staticData/scheduleLeagueV2.json`, fetched on the server and cached for a day; calendarkit
+  uses the same feed) and show a small "BOX" mark next to the game that opens NBA.com's box score for that game in a
+  new tab. Team names typed by hand ("Magic", "Cavs", "ORL") must match: build the nickname / tricode table from the
+  feed plus common short names, and unit test it.
+- Also a Hoops Junkie mark for the same game when its address can be built from the NBA game id: copy how calendarkit
+  builds that link (public repo AlexLCBranco/calendarkit). If it cannot be built from the id, leave it out and say so
+  in the report.
+- Football: a mark that opens a Google search for the match and date, built the way footykit FK-91 builds it.
+- A link pasted by hand (BT-42) stays and shows first. No game found: no mark, nothing broken. The marks never
+  change row height or alignment. The feed failing must not slow or break the Bets page.
+- Tests: unit for team matching and the addresses; e2e with a saved copy of the feed (no live request in tests).
+
+### BT-75 — Copy a day's bets as cards (picture for the gauntlet whiteboard)
+**In short:** One button on a day copies that day's bets as a picture of neat small cards, ready to paste on the whiteboard.
+**Batch:** B
+
+From the owner, 2026-12-07: "a clever way of copying the bets for a specific day into nice little cards so that I can
+insert them into the gauntlet whiteboard somehow". The proposal below is Claude's, not confirmed in detail.
+- A "Copy cards" button on each day header copies a PNG to the clipboard; Ctrl+V on the whiteboard pastes it (the
+  gauntlet already fits a pasted picture to the page). The same action in the multi-select bar copies only the
+  selected bets.
+- One card per bet. A dutch, a shot or a ladder is one card with its splits / bets listed inside. A card shows:
+  what was bet, the game, odds, stake (units when units are on), the result pill, label chip, NO BRAINER, and the
+  actual result line when set. No buttons, no ¶ marks.
+- Cards in a grid of equal-width columns, transparent background, room between cards to scribble, sharp when
+  resized (render at 2×). Dark theme colours only.
+- Use the same way of making the picture as footykit's and calendarkit's "copy as image".
+- Tests: unit for which bets become which cards; e2e that the button puts an image on the clipboard and that a dutch
+  is one card.
+
+### BT-76 — Missions: bookmaker tasks that pay a bonus
+**In short:** A Missions section tracks tasks a bookmaker sets ("bet R$ 100 on NBA for a R$ 20 bonus") and how far along each is.
+**Batch:** C
+
+From the owner, 2026-12-07: "sometimes the betting house gives something for the user to do, like bet a certain
+amount on a specific sport for a bonus". The fields below are Claude's proposal, not confirmed in detail.
+- A "Missions" page in the top menu. A mission has: book, what to do in his own words, target (amount staked, or
+  number of bets), optional conditions (sport, minimum odds, bet type), start and end date, reward (amount and money
+  type, usually Bonus).
+- Progress fills by itself from logged bets that match book, dates and conditions ("R$ 60 of R$ 100 · 3 days
+  left"); a bet can be added to or taken off a mission by hand, since bookmaker rules are often odd.
+- States: Active, Done (target met), Claimed, Expired. "Claim" on a done mission inserts the reward into the bankroll
+  as its money type (BT-33), once, undoable.
+- Bets that count toward an active mission show a small mission mark on their row (hover says which); a mission
+  close to its end with work left shows in the top bar.
+- Missions are in export / import and the nightly backup.
+- Tests: unit for matching and progress; e2e: create a mission, log a matching bet, progress moves, claim adds the
+  bonus once.
+
 ## Held (needs the owner's "go"; never built from "build the backlog")
 
 ### BT-46 — Day header opens that day's gauntlet whiteboard page
@@ -42,3 +117,11 @@ When gauntlet has it, this item is small:
 - The mark shows on every day: bettracker cannot tell which days have a page, gauntlet answers that after the
   click. No change to row height or alignment.
 - Tests: unit test for the address built from a date; e2e that the header's mark has the right href.
+
+### BT-77 — "What if" from the menu, without the Banked page
+**In short:** Try other odds on a bet and see the result, from a button that does not need the Banked list.
+From the owner, 2026-12-07: "a what if button on the menu for me to change odds without having to use the banked
+page". Today "what if" (BT-49) only exists on an open shot's row and in the top-bar Banked list.
+Blocked: which one does he mean? (a) "what if" in the top menu as a free calculator: type a stake, the odds so far
+and next-leg odds, no banked shot needed; (b) "what if" on any pending bet or dutch row: change its odds and see
+stakes, payout and tier without editing the bet; (c) something else.
