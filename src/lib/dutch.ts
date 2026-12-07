@@ -160,8 +160,11 @@ function rowOutcome(r: BetRow, chains: Chains, inChain: ReadonlySet<string>): Re
   return r.kind === 'dutch' ? groupOutcome(dutchMembers(r.bets, chains)) : chainOutcomeForCount(r.bets);
 }
 
-/** The bets countBets counts as `kind` (see Counts.other), each with the whole of its dutch or shot. */
-export function countedAs(bets: Bet[], kind: OtherKind): Bet[] {
+/** What the headline record can show alone: its wins, its losses, or one of the names behind them. */
+export type CountedKind = OtherKind | 'won' | 'lost';
+
+/** The bets countBets counts as `kind`, each with the whole of its dutch or shot. */
+export function countedAs(bets: Bet[], kind: CountedKind): Bet[] {
   const chains = chainsOf(bets);
   const inChain = chainDutchIds(bets);
   const hit = groupRows(bets)

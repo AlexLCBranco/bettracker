@@ -28,7 +28,18 @@ test('BT-55: the tiles hold the same values on every tab; All shows R$ and H$ si
   const record = page.getByTestId('stat-record');
   await expect(record).toHaveText('1W / 1L · 2 pending');
   await expect(page.getByTestId('stat-record-other')).toHaveCount(0);
-  await record.click();
+  // the wins and the losses are each a button: only those bets, with a chip; the same button again takes it off
+  for (const [button, bet, chip] of [['1W', 'won', 'Won'], ['1L', 'lost', 'Lost']] as const) {
+    await record.getByRole('button', { name: button, exact: true }).click();
+    await expect(page.locator('[data-bet-id]')).toHaveCount(1);
+    await expect(page.locator('[data-bet-id]')).toContainText(`${tag} ${bet}`);
+    await expect(page.getByTestId('filter-chip')).toHaveText([`Counted as: ${chip}×`]);
+    await page.getByTestId('filter-chip').getByRole('button').click();
+    await expect(page.locator('[data-bet-id]')).toHaveCount(5);
+  }
+  // "2 pending" opens the rest
+  const pendingButton = record.getByRole('button', { name: '2 pending' });
+  await pendingButton.click();
   await expect(page.getByTestId('stat-record-other')).toHaveText('1 void');
   // a name is a button: the table (and the tiles) show exactly those bets, with a chip to take it off
   const rows = page.locator('[data-bet-id]');
@@ -39,11 +50,11 @@ test('BT-55: the tiles hold the same values on every tab; All shows R$ and H$ si
   await expect(rows).toContainText(`${tag} void`);
   await expect(name).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('filter-chip')).toHaveText(['Counted as: Void×']);
-  await expect(record).toHaveText('0W / 0L');
+  await expect(record).toHaveText('0W / 0L · 0 pending');
   await name.click();
   await expect(rows).toHaveCount(5);
   await expect(page.getByTestId('filter-chip')).toHaveCount(0);
-  await record.click();
+  await pendingButton.click();
   await expect(page.getByTestId('stat-record-other')).toHaveCount(0);
   await expect(page.getByTestId('stat-wagered')).toHaveText(/^5 of \d+ bets$/);
   const onAll = await values();

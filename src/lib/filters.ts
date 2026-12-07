@@ -1,5 +1,5 @@
 import { normalize } from './autocomplete';
-import { countedAs, withWholeGroups, type OtherKind } from './dutch';
+import { countedAs, withWholeGroups, type CountedKind } from './dutch';
 import type { Bet, BetType, Money, Result, Situation } from './types';
 
 /** "dutch" = bets logged as a dutch; "solo" = solo bets that are not part of one. */
@@ -18,8 +18,8 @@ export interface Filters {
   text: string;
   /** Real or hypothetical money only (BT-14); "" = both. */
   money: Money | '';
-  /** Only the bets the headline record counts under this name (void, cash-out, half results, break-even); "" = all. */
-  other: OtherKind | '';
+  /** Only the bets the headline record counts as this (a win, a loss, void, cash-out, half results, break-even); "" = all. */
+  other: CountedKind | '';
 }
 
 export const NO_FILTERS: Filters = { from: '', to: '', book: '', sport: '', type: '', situation: '', result: '', text: '', money: '', other: '' };

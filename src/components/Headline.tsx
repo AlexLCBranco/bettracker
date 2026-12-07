@@ -4,7 +4,7 @@
 
 import { useState, type ReactNode } from 'react';
 import { otherParts, sparkPath, type HeadlineGroup } from '@/lib/headline';
-import type { OtherKind } from '@/lib/dutch';
+import type { CountedKind } from '@/lib/dutch';
 import { formatMoney } from '@/lib/money';
 import { formatPercent } from '@/lib/stats';
 import { formatUnits } from '@/lib/units';
@@ -37,55 +37,60 @@ function Spark({ values }: { values: number[] }) {
 }
 
 /**
- * "14W / 10L · 7 pending". The bets settled as neither a win nor a loss (void, cash-out, half results, a dutch that
- * broke even) stay out of the line: a click on the record names them, another click hides them again. Each name is a
- * button: it filters the page to the bets it counted (again to take the filter off).
+ * "14W / 10L · 7 pending", three buttons. The wins and the losses each filter the page to the bets they counted (again
+ * to take the filter off). The pending count opens the bets settled as neither a win nor a loss (void, cash-out, half
+ * results, a dutch that broke even), by name; each name filters the same way.
  */
 function WinLoss({ s, testId, other }: { s: HeadlineGroup['summary']; testId?: string; other?: OtherPick }) {
   const [open, setOpen] = useState(false);
   const rest = otherParts(s.other);
-  const text = `${s.wins}W / ${s.losses}L${s.pendingCount > 0 ? ` · ${s.pendingCount} pending` : ''}`;
-  if (!rest.length) {
-    return (
-      <span className="text-zinc-500" data-testid={testId}>
-        {text}
-      </span>
-    );
-  }
+  const pick = (k: CountedKind, text: string) => (
+    <button
+      type="button"
+      className={`hover:text-zinc-200 hover:underline ${other?.picked === k ? 'font-semibold text-amber-300' : ''}`}
+      aria-pressed={other?.picked === k}
+      title={other?.picked === k ? 'Show every bet again' : 'Show only these bets'}
+      onClick={() => other?.pick(k)}
+    >
+      {text}
+    </button>
+  );
+  const pending = `${s.pendingCount} pending`;
   return (
-    <>
-      <button
-        type="button"
-        className="text-zinc-500 underline decoration-zinc-700 decoration-dotted underline-offset-2 hover:text-zinc-300"
-        aria-expanded={open}
-        title={open ? 'Hide the bets that are neither a win nor a loss' : 'Show the bets settled as neither a win nor a loss (void, cash-out, half results, a dutch that broke even)'}
-        onClick={() => setOpen((o) => !o)}
-        data-testid={testId}
-      >
-        {text}
-      </button>
-      {open && (
-        <span className="text-zinc-500">
+    <span className="text-zinc-500">
+      <span data-testid={testId}>
+        {pick('won', `${s.wins}W`)}
+        {' / '}
+        {pick('lost', `${s.losses}L`)}
+        {(s.pendingCount > 0 || rest.length > 0) && ' · '}
+        {rest.length > 0 ? (
+          <button
+            type="button"
+            className="underline decoration-zinc-700 decoration-dotted underline-offset-2 hover:text-zinc-200"
+            aria-expanded={open}
+            title={open ? 'Hide the bets that are neither a win nor a loss' : 'Show the bets settled as neither a win nor a loss (void, cash-out, half results, a dutch that broke even)'}
+            onClick={() => setOpen((o) => !o)}
+          >
+            {pending}
+          </button>
+        ) : (
+          s.pendingCount > 0 && pending
+        )}
+      </span>
+      {open && rest.length > 0 && (
+        <>
           {' · '}
           <span data-testid={testId && `${testId}-other`}>
             {rest.map((p, i) => (
               <span key={p.key}>
                 {i > 0 && ' · '}
-                <button
-                  type="button"
-                  className={`hover:text-zinc-200 hover:underline ${other?.picked === p.key ? 'font-semibold text-amber-300' : ''}`}
-                  aria-pressed={other?.picked === p.key}
-                  title={other?.picked === p.key ? 'Show every bet again' : 'Show only these bets'}
-                  onClick={() => other?.pick(p.key)}
-                >
-                  {p.text}
-                </button>
+                {pick(p.key, p.text)}
               </span>
             ))}
           </span>
-        </span>
+        </>
       )}
-    </>
+    </span>
   );
 }
 
@@ -141,8 +146,8 @@ function NetGroup({ g, many, other }: { g: HeadlineGroup; many: boolean; other?:
 
 /** The record's name in use as a filter, and what a click on a name does (the same name again takes it off). */
 export interface OtherPick {
-  picked: OtherKind | '';
-  pick(k: OtherKind): void;
+  picked: CountedKind | '';
+  pick(k: CountedKind): void;
 }
 
 export interface HeadlineProps {

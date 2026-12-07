@@ -126,6 +126,9 @@ describe('the bets that are neither a win, a loss nor pending, by name', () => {
     expect(filterBets(all, { ...NO_FILTERS, other: 'void' })).toEqual([solo]);
     expect(filterBets(all, { ...NO_FILTERS, other: 'even' })).toEqual(even);
     expect(filterBets(all, { ...NO_FILTERS, other: 'half-won' })).toEqual([]);
+    // the wins and the losses too: a dutch that made money is a win, whole
+    expect(filterBets(all, { ...NO_FILTERS, other: 'won' })).toEqual([all[0], ...dutch]);
+    expect(filterBets(all, { ...NO_FILTERS, other: 'lost' })).toEqual([]);
     // the record of what is left is that name alone
     const left = headline(filterBets(all, { ...NO_FILTERS, other: 'even' }), 'real', false)[0]!.summary;
     expect([left.betCount, left.wins, left.losses, left.other]).toEqual([1, 0, 0, { even: 1 }]);

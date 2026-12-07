@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-06
+- Bets headline: the wins, the losses and the pending count are three buttons (v0.107.0)
+  "41W" and "28L" each show only those bets; "7 pending" opens the cash-outs, voids and the rest, each still clickable.
 - Bets headline: the names behind the record are clickable (v0.106.0)
   Clicking "2 cash-out" (or void, half-won, half-lost, break-even) shows only those bets, with a "Counted as" chip to take it off.
 - Bets headline: the "other" count is hidden behind a click on the record (v0.105.0)
