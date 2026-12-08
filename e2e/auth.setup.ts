@@ -8,6 +8,7 @@ setup('log in', async ({ page }) => {
   await expect(page).toHaveURL(/\/bets\/login/);
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Log in' }).click();
-  await expect(page.getByRole('link', { name: 'Bets', exact: true })).toBeVisible();
+  // 15 s, not the default 5: right after a deploy the live site's first login wakes the server and the database
+  await expect(page.getByRole('link', { name: 'Bets', exact: true })).toBeVisible({ timeout: 15_000 });
   await page.context().storageState({ path: 'e2e/.auth/state.json' });
 });
