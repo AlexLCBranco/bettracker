@@ -2,6 +2,10 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
+## 2026-12-08
+- BT-83 — The old address sends you to gauntlet-home.vercel.app/bets (v0.122.0)
+  Opening bettracker-mocha.vercel.app (any page, any old link) now lands on the same place under gauntlet-home.vercel.app/bets, so there is one login and the whiteboard always sees it.
+
 ## 2026-12-07
 - BT-82 — Betkit: bettracker's own cards, published for the whiteboard (v0.121.0)
   Nothing changes on screen: the bet cards' drawing is now published at /bets/betkit/, so the gauntlet whiteboard can draw a day's bets with bettracker's own code and design; "Copy cards" draws with the same part.

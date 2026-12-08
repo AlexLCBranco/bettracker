@@ -18,18 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-83 — The old address sends you to gauntlet-home.vercel.app/bets
-**In short:** Opening bettracker's old address lands on gauntlet-home.vercel.app/bets, so there is one login and the whiteboard always sees it.
-**Batch:** B
-
-From I-5 (see BT-80). The login cookie belongs to the address it was made on: logged in on the old address, the
-whiteboard widget would still say "log in".
-Blocked: waits for gauntlet GT-26
-- Read first how calendarkit sends its old address to gauntlet's without breaking gauntlet's own rewrite (gauntlet
-  fetches the pages from the old address behind the scenes: a plain "redirect everything" would loop).
-- Every old link (a day, a tab, `/pp`, `/bankroll`) lands on the same place under the new address.
-- Tests: the old address redirects; through gauntlet's address nothing redirects or loops.
-
 ## Held (needs the owner's "go"; never built from "build the backlog")
 
 ### BT-46 — Day header opens that day's gauntlet whiteboard page

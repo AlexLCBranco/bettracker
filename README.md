@@ -12,7 +12,7 @@ npm run dev        # http://localhost:3000/bets, data in data/local.db, no passw
 
 ## Address
 
-Production (Vercel): https://bettracker-mocha.vercel.app/bets
+Production (Vercel): https://gauntlet-home.vercel.app/bets (the old address, https://bettracker-mocha.vercel.app/bets, sends the browser there)
 
 The whole app is served under the path `/bets` (Next `basePath`, `src/lib/base.ts`): pages, `/bets/api/...`,
 `/bets/version.json` and the static files under `/bets/_next/`. `/` redirects to `/bets`. The login cookie

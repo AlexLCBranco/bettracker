@@ -20,7 +20,9 @@ the whole website, but a redesign wider than a backlog item asks for is talked t
 ## Rules from the spec (do not break)
 
 - The whole app is served under `/bets` (BT-80: Next `basePath`, `BASE_PATH` in `src/lib/base.ts`), live at
-  https://bettracker-mocha.vercel.app/bets. `Link`, the router and the proxy's `nextUrl.pathname` take app paths
+  https://gauntlet-home.vercel.app/bets through gauntlet's rewrite (BT-83: a browser on the old address,
+  bettracker-mocha.vercel.app, is sent there by the page itself, `src/lib/move.ts`; the server never redirects by
+  host, because gauntlet fetches every page from the old address and that would loop). `Link`, the router and the proxy's `nextUrl.pathname` take app paths
   ("/pp"); a plain `fetch` or `window.location` needs `withBase()`. e2e tests ask for app paths too: the fixtures in
   `e2e/helpers.ts` add the prefix (`e2e/base.ts`), and `E2E_BASE_URL` is used for its origin only.
 
@@ -72,7 +74,8 @@ projects, and going over pauses them all; a full live run costs roughly 10–20k
 
 - `npm test` — unit + db integration tests (vitest; date tests run in 3 time zones)
 - `npm run e2e` — Playwright against a local production build on a fresh `data/e2e.db`
-- `E2E_BASE_URL=https://… E2E_PASSWORD=… npm run e2e:smoke` — the live smoke check (`e2e/smoke.spec.ts`): the site
+- `E2E_BASE_URL=https://gauntlet-home.vercel.app E2E_PASSWORD=… npm run e2e:smoke` (never the old address: its pages
+  send the browser away, BT-83) — the live smoke check (`e2e/smoke.spec.ts`): the site
   loads, the version matches, one tagged bet is added and deleted
 - `… npm run e2e:live` — the whole suite against the live site: costly in Vercel requests, only when the owner asks;
   every test tags its bets "e2e-…" (dated 2000-01-0x) and deletes them
