@@ -27,6 +27,8 @@ const nextConfig: NextConfig = {
     { source: '/history', destination: '/', permanent: false },
     { source: '/settle', destination: '/?tab=settle', permanent: false },
   ],
+  // BT-82: the betkit's manifest is never cached (it names the current files, whose names change with their content)
+  headers: async () => [{ source: '/betkit/manifest.json', headers: [{ key: 'Cache-Control', value: 'no-cache' }] }],
   env: {
     NEXT_PUBLIC_APP_VERSION: version,
     NEXT_PUBLIC_APP_COMMIT: sha ? `${sha}${dirty ? '+' : ''}` : 'dev',

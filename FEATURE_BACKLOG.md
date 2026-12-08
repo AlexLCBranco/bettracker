@@ -18,25 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-82 — Betkit: bettracker's own cards, published for the whiteboard
-**In short:** Nothing changes on screen: the bet cards' drawing is published so the gauntlet whiteboard draws them with bettracker's own code and design.
-**Batch:** B
-
-From I-5 (see BT-80). Same idea as calendarkit's "slatekit": read how calendarkit builds and serves it
-(`/calendar/slatekit/manifest.json`) and how gauntlet loads it (gauntlet `src/slate/kit.ts`, `src/slate/manifest.ts`)
-before building, and keep the same contract (a manifest naming the files and an API version; the kit uses the host
-page's React, it does not bring its own).
-- Split the drawing of the cards out of `CardsCopy.tsx` into a part that takes only BT-81's answer (no `useApp`, no
-  app state). "Copy cards" keeps using that same part: one design, the copied picture does not change by a pixel.
-- Build it as its own small bundle with its own stylesheet, served at `/bets/betkit/` with a `manifest.json`. The
-  stylesheet touches only the cards (kept under one root class), so it cannot restyle the whiteboard.
-- The betkit files are readable without the password (code only, the repo is public); the bets stay behind it.
-- Speed (owner's rule): bettracker's own pages do not load the betkit bundle and do not get heavier; the bundle
-  holds the cards and nothing else of the app.
-- Tests: the kit drawn from a BT-81 answer matches what "Copy cards" draws for the same day (same texts, pills,
-  colours); the manifest and files answer 200 without the cookie; a check on the bundle's size so it cannot grow
-  unnoticed.
-
 ### BT-83 — The old address sends you to gauntlet-home.vercel.app/bets
 **In short:** Opening bettracker's old address lands on gauntlet-home.vercel.app/bets, so there is one login and the whiteboard always sees it.
 **Batch:** B

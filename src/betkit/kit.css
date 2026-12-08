@@ -1,0 +1,11 @@
+/* BT-82: the betkit's stylesheet: only the classes the cards use (the files named below), from the same Tailwind as
+   the app. scripts/build-betkit.ts then keeps every rule under .betkit, so the page that loads it is not restyled. */
+@import "tailwindcss/theme.css";
+@tailwind utilities source(none);
+@theme inline {
+  --font-sans: var(--font-geist-sans);
+}
+@source "./Cards.tsx";
+@source "../components/tone.ts";
+@source "../components/moneyStyle.ts";
+@source "../lib/labelTone.ts";

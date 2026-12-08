@@ -2,7 +2,7 @@
 // "nailed it") or neutral (grey). The tone belongs to the label's name, not to one bet, so every bet with that label
 // shows the same colour. Stored as { key: 'positive' | 'neutral' }; anything not listed is negative.
 
-import { normalize } from './autocomplete';
+import { normalize } from './normalize';
 
 export type LabelTone = 'positive' | 'negative' | 'neutral';
 export type LabelTones = Record<string, 'positive' | 'neutral'>;

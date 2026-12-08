@@ -7,6 +7,8 @@ import { betNames } from '@/lib/autocomplete';
 import { betCards } from '@/lib/cards';
 import { dayCards, dayRows, DAY_CARDS_API } from '@/lib/dayCards';
 import { toDutchNotes } from '@/lib/dutchNotes';
+import type { MoneyScope } from '@/lib/money';
+import { byMoney } from '@/lib/scope';
 import type { Bet } from '@/lib/types';
 
 const dir = mkdtempSync(join(tmpdir(), 'bettracker-daycards-'));
@@ -38,11 +40,11 @@ const add = (over: Record<string, unknown> = {}) => db.createBet(input(over));
 const settle = (b: Bet, result: string) => db.updateBet(b, input({ ...b, result }));
 
 /** What "Copy cards" builds for a day in the app, which holds every bet. */
-async function fromEveryBet(date: string, unitsView: boolean) {
+async function fromEveryBet(date: string, unitsView: boolean, money: MoneyScope = 'real') {
   const all = await db.listBets();
-  return betCards(dayRows(all, date), { unitsView, names: betNames(all), dutchNotes: toDutchNotes(await db.listDutchNotes()), all });
+  return betCards(dayRows(byMoney(all, money), date), { unitsView, names: betNames(all), dutchNotes: toDutchNotes(await db.listDutchNotes()), all });
 }
-const answer = async (date: string, unitsView = false) => dayCards(date, { ...(await db.readDay(date)), unitsView });
+const answer = async (date: string, unitsView = false, money?: MoneyScope) => dayCards(date, { ...(await db.readDay(date)), unitsView, money });
 
 let plain: Bet;
 let far: Bet;
@@ -77,6 +79,7 @@ beforeAll(async () => {
   await add({ rolloverId: 'ro-shot', betText: 'Shot second bet', odds: 1.6, stake: 150, placedDate: D2, gameDate: D2 });
   await add({ betText: 'Cashed out', result: 'cash-out', cashout: 140 });
   await add({ betText: 'Bonus bet', money: 'bonus', stake: 25, unitSize: 25, label: 'fun' });
+  await add({ betText: 'Hypothetical bet', money: 'hypothetical', stake: 10, unitSize: 10 });
   await db.saveLabelTones({ 'good read': 'positive', fun: 'neutral', 'not on any card': 'positive' });
 });
 
@@ -87,6 +90,8 @@ describe('one day read from the database', () => {
       expect(want.length).toBeGreaterThan(0);
       expect((await answer(date, units)).cards).toEqual(want);
     }
+    // the money shown follows the app's switch: Real unless asked otherwise
+    for (const money of ['bonus', 'hypothetical', 'both'] as const) expect((await answer(date, false, money)).cards).toEqual(await fromEveryBet(date, false, money));
   });
 
   it('the day holds every kind of card, with the name casing known from another day', async () => {
@@ -94,6 +99,10 @@ describe('one day read from the database', () => {
     expect(d1.cards.map((c) => c.kind).sort()).toEqual(['bet', 'bet', 'bet', 'bet', 'dutch']);
     expect(d1.cards.find((c) => c.key === `bet:${plain.id}`)).toMatchObject({ title: 'McCain 25+ pts', label: 'Good read', noBrainer: true, actual: '27' });
     expect(d1.cards.find((c) => c.kind === 'dutch')).toMatchObject({ title: 'Dutch ×2', label: 'injury' });
+    expect(d1.money).toBe('real');
+    expect(d1.cards.map((c) => c.title)).not.toContain('Hypothetical bet');
+    expect((await answer(D1, false, 'both')).cards.map((c) => c.title)).toContain('Hypothetical bet');
+    expect((await answer(D1, false, 'hypothetical')).cards.map((c) => c.title)).toEqual(['Hypothetical bet']);
     // the rollover, the ladder and the dutch with its shot sit on their latest day, with the bets of the day before
     const d2 = await answer(D2);
     expect(d2.cards.map((c) => [c.kind, c.lines.length]).sort()).toEqual([['dutch', 2], ['ladder', 2], ['rollover', 2], ['rollover', 2]]);
@@ -147,6 +156,6 @@ describe('GET /api/cards', () => {
   });
 
   it('a missing or wrong date is a 400', async () => {
-    for (const q of ['', '?date=20/11/2026', '?date=2026-02-31']) expect((await get(q)).status).toBe(400);
+    for (const q of ['', '?date=20/11/2026', '?date=2026-02-31', `?date=${D1}&money=euros`]) expect((await get(q)).status).toBe(400);
   });
 });

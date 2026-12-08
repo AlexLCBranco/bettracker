@@ -45,3 +45,6 @@ next-env.d.ts
 /test-results/
 /playwright-report/
 /e2e/.auth/
+
+# BT-82: the betkit, built by scripts/build-betkit.ts
+/public/betkit/

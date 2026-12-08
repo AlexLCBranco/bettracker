@@ -5,7 +5,7 @@ import { rmSync } from 'node:fs';
 
 const port = process.argv[2] ?? '3100';
 for (const f of ['data/e2e.db', 'data/e2e.db-wal', 'data/e2e.db-shm', 'data/e2e.db-journal']) rmSync(f, { force: true });
-if (!process.env.E2E_SKIP_BUILD) execSync('npx next build', { stdio: 'inherit' });
+if (!process.env.E2E_SKIP_BUILD) execSync('npm run build', { stdio: 'inherit' }); // the betkit (BT-82), then Next
 const child = spawn('npx', ['next', 'start', '-p', port], { stdio: 'inherit', shell: true, env: { ...process.env, NODE_ENV: 'production' } });
 const stop = () => child.kill();
 process.on('SIGTERM', stop);

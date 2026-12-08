@@ -3,6 +3,7 @@
 // "frecency" — each past use counts, recent uses count more (half-life 30 days).
 // Leg fields (game, market, selection) narrow to the chosen sport, falling back to all sports when that finds nothing.
 
+import { normalize } from './normalize';
 import { bestSpelling, nameCasing, showGame, tidyGame, tidyNames, tidyUnits, type NameCasing } from './tidy';
 import type { Bet } from './types';
 
@@ -21,13 +22,6 @@ export type SuggestIndex = Record<Field, Map<string, Entry>>;
 
 const HALF_LIFE_DAYS = 30;
 const DAY = 86_400_000;
-
-export const normalize = (s: string) =>
-  s
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .trim();
 
 /** Every proper name spelling ("McCain") in the bets' texts (BT-20). */
 export function betNames(bets: Bet[]): NameCasing {
@@ -145,3 +139,5 @@ export function lastUsed(bets: Bet[]) {
     money: latest?.money ?? 'real',
   } as const;
 }
+
+export { normalize };

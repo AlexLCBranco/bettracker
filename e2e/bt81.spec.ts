@@ -19,7 +19,7 @@ test('BT-81: the day answers its cards with a stamp that changes when a bet is s
   const mine = body.cards.filter((c: { title: string }) => c.title.includes(tag));
   expect(mine).toHaveLength(1);
   expect(mine[0]).toMatchObject({ key: `bet:${solo.id}`, kind: 'bet', odds: '1.90', stake: 'R$ 50,00', pill: { label: 'Pending', tone: 'pending' } });
-  expect(body).toMatchObject({ api: 1, date: DAY, unitsView: false });
+  expect(body).toMatchObject({ api: 1, date: DAY, unitsView: false, money: 'real' });
 
   // nothing changed: no body
   const same = await request.get(`/api/cards?date=${DAY}`, { headers: { 'If-None-Match': `"${body.stamp}"` } });

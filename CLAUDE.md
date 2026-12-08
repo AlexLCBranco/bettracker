@@ -37,6 +37,14 @@ the whole website, but a redesign wider than a backlog item asks for is talked t
   money at the mission's book, placed from the start to the end date, not void, and meets the conditions set; bets put
   on or taken off by hand always win over the rule. A claim inserts the reward into the bankroll once
   (`claimMission` in `src/lib/server/db.ts`); missions never change the Bets or Analytics totals.
+- Bet cards for the gauntlet whiteboard (BT-81, BT-82). What a card says: `betCards` in `src/lib/cards.ts`, the one
+  place. How it looks: `src/betkit/Cards.tsx`, the one drawing, used by "Copy cards" and by the betkit. One day's cards:
+  `GET /api/cards?date=YYYY-MM-DD` (`src/lib/dayCards.ts`; behind the password; `readDay` asks the database for that
+  day and its groups only, never every bet; nothing in bettracker calls it). The betkit (`src/betkit/kit.tsx`, built by
+  `scripts/build-betkit.ts` into `public/betkit/`, not in git, served at `/bets/betkit/` without the password) keeps
+  calendarkit's slatekit contract: `manifest.json` = `{ api, version, js, css }`, React from the host page
+  (`globalThis.__betkitHost`), every style rule under `.betkit`. Removing or changing a kit name needs `BETKIT_API`
+  bumped; `tests/betkit.test.ts` holds the bundle's size budget. bettracker's own pages never load the kit.
 - Profit per result: `src/lib/money.ts`. Win rate = won / (won + lost). ROI = net profit / settled stake.
 - A dutch (bets sharing a `dutchId`, `src/lib/dutch.ts`) counts as ONE bet in bet count, pending count, wins, losses
   and win rate: a win when its net profit is above 0, a loss below 0, neither at exactly 0, pending while any of its
@@ -68,7 +76,7 @@ projects, and going over pauses them all; a full live run costs roughly 10–20k
   loads, the version matches, one tagged bet is added and deleted
 - `… npm run e2e:live` — the whole suite against the live site: costly in Vercel requests, only when the owner asks;
   every test tags its bets "e2e-…" (dated 2000-01-0x) and deletes them
-- `npm run lint`, `npm run typecheck`, `npm run build`, `npm run check-version`
+- `npm run lint`, `npm run typecheck`, `npm run build` (the betkit, then Next), `npm run check-version`
 
 ## Version
 

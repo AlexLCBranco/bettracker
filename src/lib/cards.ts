@@ -150,16 +150,7 @@ export function rowCard(r: BetRow, o: CardOptions = {}): BetCard {
 /** The cards of these rows, in their order. */
 export const betCards = (rows: BetRow[], o: CardOptions = {}): BetCard[] => rows.map((r) => rowCard(r, o));
 
-/** Card width, the room between cards (to scribble) and around the grid, in CSS px. */
-export const CARD_WIDTH = 280;
-export const CARD_GAP = 32;
-export const MAX_COLUMNS = 4;
-
-/** Equal-width columns: one per card up to MAX_COLUMNS. */
-export const cardColumns = (count: number) => Math.max(1, Math.min(MAX_COLUMNS, count));
-
-/** The picture's width in CSS px for this many cards (the grid has no outer margin). */
-export const sheetWidth = (count: number) => cardColumns(count) * CARD_WIDTH + (cardColumns(count) - 1) * CARD_GAP;
+export { cardColumns, sheetWidth, CARD_GAP, CARD_WIDTH, MAX_COLUMNS } from './cardLayout';
 
 /** The note shown after a copy: "Copied 3 cards". */
 export const copiedText = (count: number) => `Copied ${count} ${count === 1 ? 'card' : 'cards'}`;

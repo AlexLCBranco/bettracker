@@ -1,0 +1,65 @@
+// The drawing of the bet cards (BT-75), on its own (BT-82): it takes the cards and the label tones and nothing else
+// of the app (no useApp, no app state), so "Copy cards" (components/CardsCopy.tsx) and the betkit (./kit.ts, the
+// gauntlet whiteboard) draw with this one design. What the cards say is src/lib/cards.ts.
+
+import { MONEY_TEXT } from '@/components/moneyStyle';
+import { TONE_BADGE, TONE_EDGE } from '@/components/tone';
+import { cardColumns, CARD_GAP, CARD_WIDTH } from '@/lib/cardLayout';
+import type { BetCard, CardLine, CardPill } from '@/lib/cards';
+import { toneOf, TONE_CHIP, type LabelTones } from '@/lib/labelTone';
+
+const Pill = ({ pill, small }: { pill: CardPill; small?: boolean }) => (
+  <span className={`shrink-0 whitespace-nowrap rounded-full font-medium ${small ? 'px-1.5 text-[10px] leading-4' : 'px-2 py-0.5 text-xs'} ${TONE_BADGE[pill.tone]}`}>{pill.label}</span>
+);
+
+function Line({ line }: { line: CardLine }) {
+  return (
+    <li className="border-t border-zinc-800 py-1" data-testid="card-line">
+      <div className="flex items-start justify-between gap-2">
+        <span className="text-xs font-medium text-zinc-200 [overflow-wrap:anywhere]">{line.text}</span>
+        <Pill pill={line.pill} small />
+      </div>
+      {(line.odds || line.stake || line.actual) && (
+        <div className="text-[11px] leading-4 tabular-nums text-zinc-500">
+          {[line.odds && `@ ${line.odds}`, line.stake].filter(Boolean).join(' · ')}
+          {line.actual && <span className="text-zinc-400">{line.odds || line.stake ? ' · ' : ''}{line.actual}</span>}
+        </div>
+      )}
+    </li>
+  );
+}
+
+export function Card({ card, tones }: { card: BetCard; tones: LabelTones }) {
+  return (
+    <div className={`rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2.5 font-sans text-zinc-100 ${TONE_EDGE[card.pill.tone]}`} style={{ width: CARD_WIDTH }} data-testid="bet-card" data-kind={card.kind}>
+      <div className="flex items-start justify-between gap-2">
+        <span className="text-sm font-semibold leading-5 [overflow-wrap:anywhere]">{card.title}</span>
+        <Pill pill={card.pill} />
+      </div>
+      {card.game && <div className="mt-0.5 text-[11px] leading-4 text-zinc-400 [overflow-wrap:anywhere]">{card.game}</div>}
+      <div className="mt-1.5 flex items-baseline gap-3 tabular-nums">
+        <span className="text-base font-bold">@ {card.odds}</span>
+        <span className={`text-sm font-semibold ${MONEY_TEXT[card.money] || 'text-zinc-300'}`}>{card.stake}</span>
+      </div>
+      {(card.noBrainer || card.label) && (
+        <div className="mt-1.5 flex flex-wrap gap-1">
+          {card.noBrainer && <span className="whitespace-nowrap rounded bg-yellow-400/25 px-1 text-[10px] font-bold uppercase leading-4 tracking-wide text-yellow-200">No brainer</span>}
+          {card.label && <span className={`rounded px-1 text-[10px] font-bold uppercase leading-4 tracking-wide ${TONE_CHIP[toneOf(tones, card.label)]}`}>{card.label}</span>}
+        </div>
+      )}
+      {card.actual && <div className="mt-1.5 text-xs text-zinc-300 [overflow-wrap:anywhere]">→ {card.actual}</div>}
+      {card.lines.length > 0 && <ul className="mt-2">{card.lines.map((l, i) => <Line key={i} line={l} />)}</ul>}
+    </div>
+  );
+}
+
+/** The cards side by side: equal-width columns, transparent between and around the cards. */
+export function CardSheet({ cards, tones }: { cards: BetCard[]; tones: LabelTones }) {
+  return (
+    <div className="grid items-start" style={{ gridTemplateColumns: `repeat(${cardColumns(cards.length)}, ${CARD_WIDTH}px)`, gap: CARD_GAP, width: 'max-content', background: 'transparent' }} data-testid="card-sheet">
+      {cards.map((c) => (
+        <Card key={c.key} card={c} tones={tones} />
+      ))}
+    </div>
+  );
+}

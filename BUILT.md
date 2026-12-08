@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-07
+- BT-82 — Betkit: bettracker's own cards, published for the whiteboard (v0.121.0)
+  Nothing changes on screen: the bet cards' drawing is now published at /bets/betkit/, so the gauntlet whiteboard can draw a day's bets with bettracker's own code and design; "Copy cards" draws with the same part.
 - BT-81 — One day's bets as cards, in one small answer (v0.120.0)
   Nothing changes on screen: bettracker can now hand out one day's bet cards on their own (the same cards "Copy cards" draws), ready for the whiteboard widget.
 - BT-80 — bettracker lives under /bets (v0.119.0)
