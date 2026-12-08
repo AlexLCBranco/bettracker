@@ -171,15 +171,21 @@ function SubLine({ parts, children }: { parts: Part[]; children?: (onEdit: (on: 
   );
 }
 
-/** The game part: the first game, "+1" for the others; "+ add game" when there is none (BT-25). */
+/**
+ * The game part. One game: its text, then its marks. Several (one per leg, or two typed in one box as "A @ B / C @ D"):
+ * the first two spelled out, each followed by its own marks, so it is plain which game a mark opens; any more sit
+ * behind a "+N" chip that lists them with their marks. "+ add game" when there is none (BT-25).
+ */
+const GAMES_SHOWN = 2;
 function gamePart(bets: Bet[], names: Map<string, string>, links: GameMark[] = []): Part {
   const games = legGames(bets.flatMap((b) => b.legs), names);
-  // two games typed in one box ("A @ B / C @ D"): each game is followed by its own marks, so it is plain which is which
-  const parts = games.length ? splitGames(games[0]!) : [];
+  const parts = games.flatMap(splitGames);
   const several = parts.length > 1;
-  const of = (game: string) => (several ? links.filter((l) => l.game === markGameKey(game)) : []);
-  const placed = new Set(parts.flatMap(of));
+  const of = (game: string) => links.filter((l) => l.game === markGameKey(game));
+  const placed = new Set(several ? parts.flatMap(of) : []);
+  // a link pasted by hand belongs to the whole game text: it stays at the end of the line
   const rest = links.filter((l) => !placed.has(l));
+  const hidden = parts.slice(GAMES_SHOWN).map((game) => ({ game, links: of(game) }));
   return {
     text: games.join(', '),
     node: (
@@ -187,7 +193,7 @@ function gamePart(bets: Bet[], names: Map<string, string>, links: GameMark[] = [
       <GameTarget bets={bets} hasGame={games.length > 0} inline className="text-zinc-300">
         <span data-testid={bets.length > 1 || bets[0]!.type === 'combination' ? 'combo-games' : undefined}>
           {several
-            ? parts.map((p, i) => (
+            ? parts.slice(0, GAMES_SHOWN).map((p, i) => (
                 <Fragment key={i}>
                   {i > 0 && <span className="text-zinc-600"> / </span>}
                   <span data-testid="game-of-several">
@@ -197,17 +203,78 @@ function gamePart(bets: Bet[], names: Map<string, string>, links: GameMark[] = [
                 </Fragment>
               ))
             : games[0]}
-          {games.length > 1 && (
-            <span className="ml-1 rounded bg-zinc-800 px-1 text-[10px] font-semibold text-zinc-300" title={games.join(', ')} data-testid="several-games">
-              +{games.length - 1}
-            </span>
-          )}
+          {hidden.length > 0 && <MoreGames games={hidden} />}
         </span>
       </GameTarget>
       {rest.length > 0 && <GameLinkMarks links={rest} />}
       </>
     ),
   };
+}
+
+/** The "+N" chip after the first two games: a click lists the other games, each with its own marks. */
+function MoreGames({ games }: { games: { game: string; links: GameMark[] }[] }) {
+  const [at, setAt] = useState<{ left: number; top: number } | null>(null);
+  const chip = useRef<HTMLButtonElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!at) return;
+    const close = () => setAt(null);
+    const away = (e: MouseEvent) => {
+      if (!box.current?.contains(e.target as Node) && !chip.current?.contains(e.target as Node)) close();
+    };
+    const key = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.stopPropagation();
+      close();
+    };
+    document.addEventListener('mousedown', away);
+    document.addEventListener('keydown', key, true);
+    window.addEventListener('scroll', close, true);
+    window.addEventListener('resize', close);
+    return () => {
+      document.removeEventListener('mousedown', away);
+      document.removeEventListener('keydown', key, true);
+      window.removeEventListener('scroll', close, true);
+      window.removeEventListener('resize', close);
+    };
+  }, [at]);
+  const names = games.map((g) => g.game).join(', ');
+  return (
+    <>
+      <button
+        ref={chip}
+        type="button"
+        className={`ml-1 rounded px-1 text-[10px] font-semibold leading-4 ${at ? 'bg-sky-500/30 text-sky-100' : 'bg-zinc-800 text-zinc-300 hover:bg-zinc-700 hover:text-white'}`}
+        title={`${names}: click to see ${games.length === 1 ? 'it' : 'them'} with ${games.length === 1 ? 'its' : 'their'} links`}
+        aria-label={`${games.length} more ${games.length === 1 ? 'game' : 'games'}: ${names}`}
+        aria-expanded={!!at}
+        data-testid="several-games"
+        onClick={(e) => {
+          e.stopPropagation();
+          if (at) return setAt(null);
+          const r = e.currentTarget.getBoundingClientRect();
+          setAt({ left: Math.max(8, Math.min(r.left, window.innerWidth - 328)), top: r.bottom + 4 });
+        }}
+        onDoubleClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => e.stopPropagation()}
+      >
+        +{games.length}
+      </button>
+      {at &&
+        createPortal(
+          <div ref={box} role="dialog" aria-label="More games" className="fixed z-50 max-w-80 space-y-1 rounded-md border border-zinc-700 bg-zinc-900 px-2.5 py-2 text-xs text-zinc-300 shadow-xl" style={at} data-testid="more-games" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+            {games.map((g, i) => (
+              <div key={i} className="whitespace-nowrap" data-testid="more-game">
+                {g.game}
+                {g.links.length > 0 && <GameLinkMarks links={g.links} />}
+              </div>
+            ))}
+          </div>,
+          document.body,
+        )}
+    </>
+  );
 }
 
 /**

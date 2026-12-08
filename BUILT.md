@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-07
+- A bet on two games shows both, each followed by its own marks (v0.118.0)
+  "Warriors @ Blazers BOX HJ / Palmeiras x Santos GAME" replaces the first game and a "+1" chip; with three or more games the chip comes after the second and a click lists the rest, each with its marks.
 - Two games in one game box: each game is followed by its own marks (v0.117.2)
   The line now reads "Celtics @ Kings BOX HJ / Thunder @ Heat BOX HJ", so it is plain which game each mark opens.
 - Two games typed in one game box each get their BOX and HJ marks (v0.117.1)

@@ -17,6 +17,29 @@ test('BT-74: an NBA game gets BOX and HJ marks, football a Google search, an unk
 
   // two games typed in one game box: each game is followed by its own marks
   const two = await mk('Maxey 25+ and Jokic 10+ ast', 'Cavs @ Sixers / Nuggets @ OKC', 'NBA', '2026-10-22');
+  // two games in separate game boxes (one per leg): the same, no "+1" chip
+  const pair = await createBet(request, {
+    betText: `${tag} pair`,
+    type: 'combination',
+    gameDate: '2026-10-22',
+    odds: 4,
+    legs: [
+      { sport: 'NBA', game: 'Cavs @ Sixers', selection: 'Cavs ML', odds: 2 },
+      { sport: 'Football', game: 'Flamengo vs Palmeiras', selection: 'Palmeiras qualify', odds: 2 },
+    ],
+  });
+  // three games: the first two spelled out, the third behind the chip with its own mark
+  const three = await createBet(request, {
+    betText: `${tag} three`,
+    type: 'combination',
+    gameDate: '2026-10-22',
+    odds: 8,
+    legs: [
+      { sport: 'NBA', game: 'Cavs @ Sixers', selection: 'Cavs ML', odds: 2 },
+      { sport: 'NBA', game: 'Nuggets @ OKC', selection: 'Nuggets ML', odds: 2 },
+      { sport: 'Football', game: 'Flamengo vs Palmeiras', selection: 'Palmeiras qualify', odds: 2 },
+    ],
+  });
 
   await page.goto('/history');
   await page.getByLabel('Search bets').fill(tag);
@@ -45,6 +68,21 @@ test('BT-74: an NBA game gets BOX and HJ marks, football a Google search, an unk
   await expect(each.nth(1)).toHaveText(/^Nuggets @ OKC\s*BOX\s*HJ$/);
   expect(await each.nth(0).getByTestId('game-link').evaluateAll((as) => as.map((a) => a.getAttribute('href')))).toEqual(['https://www.nba.com/game/cle-vs-phi-0022600006/box-score', 'https://hoopsjunkie.io/games/2026-10-22/cle-vs-phi']);
   expect(await each.nth(1).getByTestId('game-link').evaluateAll((as) => as.map((a) => a.getAttribute('href')))).toEqual(['https://www.nba.com/game/den-vs-okc-0022600007/box-score', 'https://hoopsjunkie.io/games/2026-10-22/den-vs-okc']);
+  await expect(row(pair).getByTestId('game-of-several')).toHaveText([/^Cavs @ Sixers\s*BOX\s*HJ$/, /^Flamengo x Palmeiras\s*GAME$/]);
+  await expect(row(pair).getByTestId('several-games')).toHaveCount(0);
+  await expect(row(three).getByTestId('game-of-several')).toHaveText([/^Cavs @ Sixers\s*BOX\s*HJ$/, /^Nuggets @ OKC\s*BOX\s*HJ$/]);
+  await expect(row(three).getByTestId('game-link')).toHaveCount(4);
+  const chip = row(three).getByTestId('several-games');
+  await expect(chip).toHaveText('+1');
+  await chip.click();
+  const more = page.getByTestId('more-games');
+  await expect(more.getByTestId('more-game')).toHaveText([/^Flamengo x Palmeiras\s*GAME$/]);
+  await expect(more.getByTestId('game-link')).toHaveAttribute('href', 'https://www.google.com/search?q=Flamengo%20vs%20Palmeiras%20Oct%2022%202026%20-ai');
+  // the chip opens no game editor, and Esc closes the list
+  await expect(page.getByRole('dialog', { name: 'Edit game' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(more).toHaveCount(0);
+  expect((await row(three).boundingBox())!.height).toBe((await row(pair).boundingBox())!.height);
   // no marks left over at the end of the line, and the row is no taller
   await expect(row(two).getByTestId('game-link')).toHaveCount(4);
   expect((await row(two).boundingBox())!.height).toBe((await row(none).boundingBox())!.height);

@@ -28,8 +28,9 @@ test('BT-78: a soccer row shows " x ", an NBA row " @ ", in the table, the legs,
   await expect(game(soccer)).toHaveText(`${fla} x Palmeiras`);
   await expect(game(nba)).toHaveText(`${tag}Celtics @ Warriors`);
   await expect(game(none)).toHaveText(`${tag}A @ B`);
-  await expect(row(combo).getByTestId('combo-games')).toHaveText(`${tag}Santos x Gremio+1`);
-  await expect(row(combo).getByTestId('several-games')).toHaveAttribute('title', `${tag}Santos x Gremio, ${tag}Lakers @ Nets`);
+  // both games spelled out, each in its sport's order; the football one is followed by its own GAME mark
+  await expect(row(combo).getByTestId('game-of-several')).toHaveText([`${tag}Santos x GremioGAME`, `${tag}Lakers @ Nets`]);
+  await expect(row(combo).getByTestId('several-games')).toHaveCount(0);
   // same row height for both sports
   expect((await row(soccer).boundingBox())!.height).toBe((await row(nba).boundingBox())!.height);
 

@@ -695,10 +695,9 @@ test('log dutch: Game(s) and Market(s) as chips, picked per leg (owner example),
   await page.goto('/history');
   await page.getByLabel('Search bets').fill(tag);
   const group = page.getByTestId('dutch-row');
-  // BT-23: the first game with a "+1" chip, every game in its tooltip, written "Away @ Home"
-  await expect(group.getByTestId('combo-games')).toContainText(`${tag} CLE @ BOS`);
-  await expect(group.getByTestId('several-games')).toHaveText('+1');
-  await expect(group.getByTestId('several-games')).toHaveAttribute('title', `${tag} CLE @ BOS, ${tag} NYK @ MIA`);
+  // two games: both spelled out, written "Away @ Home", no "+1" chip
+  await expect(group.getByTestId('combo-games')).toHaveText(`${tag} CLE @ BOS / ${tag} NYK @ MIA`);
+  await expect(group.getByTestId('several-games')).toHaveCount(0);
   await expect(group.getByTestId('several-markets')).toHaveText('2 markets');
   // each bet: one game, two markets
   await expect(page.locator('[data-testid=bet-row][data-nested]').first().getByTestId('several-markets')).toHaveText('2 markets');
@@ -1042,7 +1041,7 @@ test('BT-17–22: combo rows with legs and counts, same styling on every row, ti
 
   // BT-17: Combo · 2, the legs' games and league, ▸, a 1/2 leg count; one-leg bet is a Solo
   await expect(c.getByRole('button', { name: 'Edit Type' })).toHaveText('Combo ×2');
-  await expect(c.getByTestId('combo-games')).toHaveText(`${tag}Celtics @ ${tag}Warriors+1`);
+  await expect(c.getByTestId('combo-games')).toHaveText(`${tag}Celtics @ ${tag}Warriors / ${tag}Lakers @ ${tag}Nets`);
   await expect(c).toContainText('NBA');
   await expect(c.getByTestId('loss-line')).toHaveText('✗ Lakers W');
   await expect(page.locator(`[data-bet-id="${one.id}"]`).getByTestId('type')).toHaveText('Solo'); // a Solo is tagged like a Dutch
@@ -1082,7 +1081,7 @@ test('BT-17–22: combo rows with legs and counts, same styling on every row, ti
   await expect(s.getByRole('button', { name: 'Edit Bet', exact: true })).toHaveText(`${tag} solo McCain 20 pts`);
   await expect(s.getByRole('button', { name: 'Edit Odds' })).toHaveText('1.9924');
   await expect(s.getByTestId('profit')).toHaveText('+H$ 99,24');
-  await expect(c.getByTestId('several-games')).toHaveAttribute('title', new RegExp(`${tag}Lakers @ ${tag}Nets`));
+  await expect(c.getByTestId('combo-games')).toContainText(`${tag}Lakers @ ${tag}Nets`);
 
   // the game date is the day header's, so it is not repeated on the row
   await expect(s.getByTestId('game-date')).toHaveCount(0);
@@ -1163,10 +1162,10 @@ test('BT-23 / BT-26: bets grouped by day, one pill per row, the muted line, spli
   await expect(bet('open combo').getByTestId('result-sub')).toHaveText('1 of 2 legs hit');
   await expect(bet('solo won').getByTestId('result-sub')).toHaveCount(0);
 
-  // game: "Away @ Home", a +1 chip, "+ add game"; placed the day before, it is under its game day with no date of its own
+  // game: "Away @ Home", two games both spelled out, "+ add game"; placed the day before, it is under its game day with no date of its own
   await expect(bet('solo won').getByRole('button', { name: 'Edit Game', exact: true })).toHaveText('Celtics @ Warriors');
   await expect(bet('solo won').getByTestId('game-date')).toHaveCount(0);
-  await expect(bet('lost combo').getByTestId('combo-games')).toHaveText('Celtics @ Warriors+1');
+  await expect(bet('lost combo').getByTestId('combo-games')).toHaveText('Celtics @ Warriors / Lakers @ Nets');
   await expect(bet('paper').getByRole('button', { name: 'Edit Game', exact: true })).toHaveText('+ add game');
 
   // type tags: Combo ×n, Dutch ×n, LIVE only when live
