@@ -44,7 +44,7 @@ test('BT-79: "Place this bet" (and Enter) opens New bet with the odds typed; not
   await page.goto('/analytics');
   await page.getByTestId('odds-box').fill('+150');
   await page.getByTestId('odds-place').click();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/bets$/);
   await expect(form).toBeVisible();
   await expect(form.getByLabel('Odds', { exact: true })).toHaveValue('2.50');
   await page.keyboard.press('Escape');

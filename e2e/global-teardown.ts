@@ -1,6 +1,7 @@
 // Final sweep after the whole e2e run (BT-11): deletes every e2e bet still in the database, then checks none is left.
 // Fails the run when a bet created by this run had to be swept (a test leaked it) or when any e2e bet remains.
 import { request, type FullConfig } from '@playwright/test';
+import { patchRequest } from './base';
 import { existsSync, readFileSync } from 'node:fs';
 import { deleteBatchIds, deleteEntryIds, deleteIds, deleteMissionIds, e2eLeftovers, isE2eBatch, isE2eEntry, isE2eMission, listBatches, listBets, listEntries, listMissions } from './cleanup';
 
@@ -14,7 +15,7 @@ export default async function globalTeardown(config: FullConfig) {
     return;
   }
   const since = existsSync(RUN_START_FILE) ? readFileSync(RUN_START_FILE, 'utf8').trim() : new Date().toISOString();
-  const api = await request.newContext({ baseURL, storageState: STATE });
+  const api = patchRequest(await request.newContext({ baseURL, storageState: STATE }));
   try {
     const { all, thisRun } = e2eLeftovers(await listBets(api), since);
     if (all.length) console.log(`e2e sweep: deleting ${all.length} e2e bet(s): ${all.map((b) => `"${b.betText || b.book}" (${b.id})`).join(', ')}`);

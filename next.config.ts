@@ -1,6 +1,7 @@
 import type { NextConfig } from 'next';
 import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { BASE_PATH } from './src/lib/base';
 
 // Site version: package.json's "version" (bumped with every app change; scripts/check-version.ts enforces it in CI),
 // shown in the page's bottom-right corner, plus the commit it was built from (Vercel and GitHub Actions pass it;
@@ -17,8 +18,12 @@ const dirty = !process.env.VERCEL_GIT_COMMIT_SHA && !process.env.GITHUB_SHA && g
 const version = (JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }).version;
 
 const nextConfig: NextConfig = {
+  // BT-80: the whole app lives under /bets (pages, API, /version.json, static files), so gauntlet can serve it at
+  // gauntlet-home.vercel.app/bets. Sources and destinations below get the prefix by themselves.
+  basePath: BASE_PATH,
   // BT-26: History and Settle are now the Bets page (/) and its To settle tab
   redirects: async () => [
+    { source: '/', destination: BASE_PATH, basePath: false, permanent: false },
     { source: '/history', destination: '/', permanent: false },
     { source: '/settle', destination: '/?tab=settle', permanent: false },
   ],

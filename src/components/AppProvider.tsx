@@ -1,5 +1,6 @@
 'use client';
 
+import { stripBase, withBase } from '@/lib/base';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { betNames, buildIndex, lastUsed, stakePresets, suggest, type Field, type SuggestIndex } from '@/lib/autocomplete';
 import { betLabel, chainDutchIds, rowKeyOf, type DutchDraft } from '@/lib/dutch';
@@ -163,11 +164,11 @@ export function useApp(): AppCtx {
 }
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, { ...init, headers: { 'content-type': 'application/json', ...init?.headers }, cache: 'no-store' });
+  const res = await fetch(withBase(url), { ...init, headers: { 'content-type': 'application/json', ...init?.headers }, cache: 'no-store' });
   if (res.status === 401) {
     // full page load on purpose: the proxy decides where a logged-out browser goes
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-    window.location.href = `/login?next=${encodeURIComponent(window.location.pathname)}`;
+    window.location.href = withBase(`/login?next=${encodeURIComponent(stripBase(window.location.pathname))}`);
     throw new Error('Not logged in');
   }
   const body = (await res.json().catch(() => ({}))) as T & { error?: string };
@@ -192,7 +193,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const nba = useMemo(() => ({ schedule, teams: teamIndex(schedule.teams) }), [schedule]);
   useEffect(() => {
     let live = true;
-    fetch('/api/nba-schedule')
+    fetch(withBase('/api/nba-schedule'))
       .then((r) => (r.ok ? (r.json() as Promise<NbaSchedule>) : NO_SCHEDULE))
       .then((s) => {
         if (live && Array.isArray(s?.games) && Array.isArray(s?.teams)) setSchedule(s);

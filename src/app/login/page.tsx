@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { withBase } from '@/lib/base';
 
 export default function LoginPage() {
   const [password, setPassword] = useState('');
@@ -15,14 +16,15 @@ export default function LoginPage() {
           e.preventDefault();
           setBusy(true);
           setError('');
-          const res = await fetch('/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password }) });
+          const res = await fetch(withBase('/api/login'), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password }) });
           setBusy(false);
           if (!res.ok) {
             setError(((await res.json().catch(() => ({}))) as { error?: string }).error ?? 'Login failed');
             return;
           }
           const next = new URLSearchParams(window.location.search).get('next');
-          window.location.href = next && next.startsWith('/') && !next.startsWith('//') ? next : '/';
+          // `next` is an app path (the proxy sees paths without the /bets prefix)
+          window.location.href = withBase(next && next.startsWith('/') && !next.startsWith('//') ? next : '/');
         }}
       >
         <h1 className="text-xl font-bold">BetTracker</h1>

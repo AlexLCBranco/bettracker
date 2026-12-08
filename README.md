@@ -7,8 +7,16 @@ Next.js + Tailwind on Vercel, data in Turso (free tier). Dark theme, BRL, dates 
 
 ```
 npm install
-npm run dev        # http://localhost:3000, data in data/local.db, no password
+npm run dev        # http://localhost:3000/bets, data in data/local.db, no password
 ```
+
+## Address
+
+Production (Vercel): https://bettracker-mocha.vercel.app/bets
+
+The whole app is served under the path `/bets` (Next `basePath`, `src/lib/base.ts`): pages, `/bets/api/...`,
+`/bets/version.json` and the static files under `/bets/_next/`. `/` redirects to `/bets`. The login cookie
+(`bt_session`) has the path `/bets`. This is so gauntlet can serve it at gauntlet-home.vercel.app/bets (gauntlet GT-26).
 
 ## Environment (Vercel → Project → Settings → Environment Variables)
 

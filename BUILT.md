@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-07
+- BT-80 — bettracker lives under /bets (v0.119.0)
+  The app now opens at bettracker-mocha.vercel.app/bets (the bare address sends you there), everything else as before; this is what lets gauntlet serve it at gauntlet-home.vercel.app/bets.
 - A bet on two games shows both, each followed by its own marks (v0.118.0)
   "Warriors @ Blazers BOX HJ / Palmeiras x Santos GAME" replaces the first game and a "+1" chip; with three or more games the chip comes after the second and a click lists the rest, each with its marks.
 - Two games in one game box: each game is followed by its own marks (v0.117.2)

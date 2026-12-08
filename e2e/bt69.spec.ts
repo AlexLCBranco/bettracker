@@ -31,7 +31,7 @@ test('BT-69: calendar days show their net and colour, open Bets, and the month f
 
   // a day opens the Bets page filtered to that day, with a chip
   await sat.click();
-  await expect(page).toHaveURL(/\/\?day=2000-01-08$/);
+  await expect(page).toHaveURL(/\/bets\?day=2000-01-08$/);
   await page.getByLabel('Search bets').fill(tag);
   await expect(page.getByText(`${tag} sat won`)).toBeVisible();
   await expect(page.getByText(`${tag} sun lost`)).toHaveCount(0);
@@ -40,7 +40,7 @@ test('BT-69: calendar days show their net and colour, open Bets, and the month f
   // a week opens that week
   await page.goto('/analytics?tab=calendar&month=2000-01');
   await page.locator('[data-testid=cal-week][data-week="2000-01-03"]').click();
-  await expect(page).toHaveURL(/\/\?week=2000-01-03$/);
+  await expect(page).toHaveURL(/\/bets\?week=2000-01-03$/);
   await page.getByLabel('Search bets').fill(tag);
   await expect(page.getByText(`${tag} sat won`)).toBeVisible();
   await expect(page.getByText(`${tag} sun lost`)).toBeVisible();

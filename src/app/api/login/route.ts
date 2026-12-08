@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { BASE_PATH } from '@/lib/base';
 import { safeEqual, sessionToken, SESSION_COOKIE, SESSION_MAX_AGE } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
@@ -17,7 +18,7 @@ export async function POST(request: Request) {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production' && !process.env.E2E_INSECURE_COOKIE,
     sameSite: 'lax',
-    path: '/',
+    path: BASE_PATH, // BT-80: only the app's own requests carry it, also under gauntlet's address
     maxAge: SESSION_MAX_AGE,
   });
   return res;
@@ -25,6 +26,7 @@ export async function POST(request: Request) {
 
 export async function DELETE() {
   const res = NextResponse.json({ ok: true });
-  res.cookies.delete(SESSION_COOKIE);
+  // the cookie under the app's path, and the site-wide one from before BT-80
+  for (const path of [BASE_PATH, '/']) res.headers.append('Set-Cookie', `${SESSION_COOKIE}=; Path=${path}; Max-Age=0; HttpOnly; SameSite=Lax`);
   return res;
 }

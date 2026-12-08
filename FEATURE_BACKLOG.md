@@ -18,28 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-80 — bettracker lives at gauntlet-home.vercel.app/bets
-**In short:** bettracker opens at gauntlet-home.vercel.app/bets (after gauntlet GT-26), with everything working as today; nothing else changes on screen.
-**Batch:** A
-
-From I-5. Owner, 2026-12-07: the bet cards will "mainly be displayed in the gauntlet whiteboard", as a live widget
-like the Slate; he said yes to the plan in chat and added "its gonna have to be really smooth man it cant slow down
-the website". Checked that day in both repos: the Slate works because calendarkit is served under gauntlet's address
-(a rewrite in gauntlet's `vercel.json`), so the whiteboard reads it as its own site. bettracker is on its own
-address behind `APP_PASSWORD` (`src/proxy.ts`, cookie `bt_session`), so the whiteboard cannot read a bet. Serving
-bettracker under gauntlet's address makes the login cookie valid for the whiteboard: no tokens, no cross-site rules.
-- Serve the whole app under the path `/bets` (Next `basePath`; read `node_modules/next/dist/docs/` first: what
-  `proxy.ts` sees as the pathname, redirects, `fetch` calls to `/api/...`, the cookie's path, `/version.json`,
-  static files). After this the app works at `<bettracker's Vercel address>/bets`, and that address's `/` sends to
-  `/bets`. Every page, every API call, login and logout work exactly as before.
-- Write bettracker's production Vercel address in README.md (gauntlet GT-26 reads it there).
-- Do not redirect to gauntlet's address here: that is BT-83, after gauntlet GT-26.
-- The nightly backup, CI's live e2e (`E2E_BASE_URL`), `scripts/wait-live.ts` and the version check keep working with
-  the new path.
-- Speed: no page of bettracker gets slower or heavier from this.
-- Tests: the whole e2e suite passes under `/bets`; one test that `/` lands on `/bets`, one that an API call without
-  the cookie still answers 401 and a page still goes to the login.
-
 ### BT-81 — One day's bets as cards, in one small answer
 **In short:** Nothing changes on screen: bettracker can hand out one day's bet cards on their own, for the whiteboard widget.
 **Batch:** B

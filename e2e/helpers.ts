@@ -1,5 +1,6 @@
 import { test as base, expect, type APIRequestContext, type Page, type Response } from '@playwright/test';
 import type { Bet } from '../src/lib/types';
+import { patchPage, patchRequest } from './base';
 import { deleteBatchIds, deleteEntryIds, deleteIds, deleteMissionIds, listBatches, listEntries, listMissions } from './cleanup';
 
 /** A unique tag per test, put in bet texts so a test only ever touches its own bets (the live DB has real ones). */
@@ -39,7 +40,15 @@ export async function saved(page: Page) {
 
 export const test = base.extend<{ tag: string }>({
   // a new page load drops the writes still queued (and the page asks first): goto and reload wait for them
+  // BT-80: every app path a test asks for ('/', '/api/bets') gets the /bets prefix
+  request: async ({ request }, use) => use(patchRequest(request)),
+  context: async ({ context }, use) => {
+    patchRequest(context.request);
+    context.on('page', patchPage);
+    await use(context);
+  },
   page: async ({ page }, use) => {
+    patchPage(page);
     const goto = page.goto.bind(page);
     const reload = page.reload.bind(page);
     page.goto = async (...args: Parameters<Page['goto']>) => {
@@ -58,7 +67,7 @@ export const test = base.extend<{ tag: string }>({
     created = ids;
     const reading: Promise<void>[] = [];
     const onResponse = (res: Response) => {
-      if (res.request().method() !== 'POST' || new URL(res.url()).pathname !== '/api/bets' || res.status() !== 201) return;
+      if (res.request().method() !== 'POST' || new URL(res.url()).pathname !== '/bets/api/bets' || res.status() !== 201) return;
       reading.push(
         res
           .json()

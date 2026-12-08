@@ -154,13 +154,13 @@ test('nav badge opens the To settle tab; old /history and /settle addresses land
   await page.goto('/analytics');
   await expect(page.getByTestId('due-count')).toBeVisible();
   await page.getByTestId('due-count').click();
-  await expect(page).toHaveURL(/\/\?tab=settle$/);
+  await expect(page).toHaveURL(/\/bets\?tab=settle$/);
   await expect(page.getByRole('tab', { name: /To settle/ })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('navigation').getByRole('link')).toHaveText(['Bets', /^\d+$/, 'Analytics', 'Dutch tool', 'Ladder sim', 'PP', 'Missions']);
   await page.goto('/history');
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/bets$/);
   await page.goto('/settle');
-  await expect(page).toHaveURL(/\/\?tab=settle$/);
+  await expect(page).toHaveURL(/\/bets\?tab=settle$/);
 });
 
 test('version: corner label matches /version.json and package.json', async ({ page, request }) => {
@@ -175,9 +175,9 @@ test('version: corner label matches /version.json and package.json', async ({ pa
 test('logged out: pages redirect to login and the API refuses', async ({ browser, baseURL }) => {
   const ctx = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
   const page = await ctx.newPage();
-  await page.goto('/analytics');
-  await expect(page).toHaveURL(/\/login\?next=%2Fanalytics/);
-  expect((await ctx.request.get('/api/bets')).status()).toBe(401);
+  await page.goto('/bets/analytics');
+  await expect(page).toHaveURL(/\/bets\/login\?next=%2Fanalytics/);
+  expect((await ctx.request.get('/bets/api/bets')).status()).toBe(401);
   await page.getByLabel('Password').fill('wrong password');
   await page.getByRole('button', { name: 'Log in' }).click();
   await expect(page.getByRole('alert').filter({ hasText: 'Wrong password' })).toBeVisible();

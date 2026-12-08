@@ -19,6 +19,11 @@ the whole website, but a redesign wider than a backlog item asks for is talked t
 
 ## Rules from the spec (do not break)
 
+- The whole app is served under `/bets` (BT-80: Next `basePath`, `BASE_PATH` in `src/lib/base.ts`), live at
+  https://bettracker-mocha.vercel.app/bets. `Link`, the router and the proxy's `nextUrl.pathname` take app paths
+  ("/pp"); a plain `fetch` or `window.location` needs `withBase()`. e2e tests ask for app paths too: the fixtures in
+  `e2e/helpers.ts` add the prefix (`e2e/base.ts`), and `E2E_BASE_URL` is used for its origin only.
+
 - Dates are local "YYYY-MM-DD" strings, never `Date` objects or UTC; shown as dd/mm/yyyy (`src/lib/dates.ts`).
 - Combination total odds are what the book pays, never forced to the legs multiplied. Three prefills, always editable: the Betting Tool prefills a
   combination split's total odds box with its legs multiplied, marked "estimated" and editable (`src/lib/splits.ts`);
@@ -52,7 +57,7 @@ step at a time.
 projects, and going over pauses them all; a full live run costs roughly 10–20k requests). Local runs cost nothing.
 - The full suite runs locally (`npm run e2e`), never against the live site unless the owner asks for it.
 - After a push the live site gets only the smoke check (`npm run e2e:smoke`, tens of requests).
-- Check the live `/version.json` at most every 30 s and stop once it shows the new version; don't browse the live
+- Check the live `/bets/version.json` at most every 30 s and stop once it shows the new version; don't browse the live
   site when a local run shows the same thing.
 
 ## Commands
@@ -68,7 +73,7 @@ projects, and going over pauses them all; a full live run costs roughly 10–20k
 ## Version
 
 package.json's version shows in the bottom-right corner (`SiteVersion` in `src/components/Shell.tsx`) and at
-`/version.json` (no-cache). Bump it with every app change (patch fixes, minor features, major big changes);
+`/bets/version.json` (no-cache). Bump it with every app change (patch fixes, minor features, major big changes);
 `scripts/check-version.ts` enforces it in CI.
 
 ## Feature backlog, built list and ideas

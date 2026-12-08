@@ -5,6 +5,8 @@ import { defineConfig, devices } from '@playwright/test';
 // - live: E2E_BASE_URL=https://<app>.vercel.app E2E_PASSWORD=<the APP_PASSWORD> — runs against the real site, every
 //   test creating its own throwaway bets (tagged "e2e-…", dated 2000-01-0x so the settle queue shows them first)
 //   and deleting them afterwards (by id in each test's fixture, then a final sweep: e2e/global-teardown.ts).
+// BT-80: the app lives under /bets. baseURL stays the bare origin (E2E_BASE_URL with or without the path) and the
+// fixtures in e2e/helpers.ts put the prefix on every app path a test asks for (e2e/base.ts).
 const LIVE = !!process.env.E2E_BASE_URL;
 const PORT = 3100;
 export const TEST_PASSWORD = 'e2e-local-password';
@@ -22,7 +24,7 @@ export default defineConfig({
   retries: LIVE ? 1 : 0,
   reporter: [['list']],
   use: {
-    baseURL: process.env.E2E_BASE_URL ?? `http://localhost:${PORT}`,
+    baseURL: process.env.E2E_BASE_URL ? new URL(process.env.E2E_BASE_URL).origin : `http://localhost:${PORT}`,
     ...devices['Desktop Chrome'],
     viewport: { width: 1600, height: 900 },
     timezoneId: 'America/Sao_Paulo',

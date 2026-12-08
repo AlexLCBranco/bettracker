@@ -10,6 +10,11 @@ let base = '';
 
 beforeAll(async () => {
   server = createServer((req, res) => {
+    // BT-80: the app lives under /bets, whatever path E2E_BASE_URL carries
+    if (req.url !== '/bets/version.json') {
+      res.statusCode = 404;
+      return res.end('not found');
+    }
     res.setHeader('content-type', 'application/json');
     res.end(JSON.stringify({ version: '9.9.9', commit: 'abc1234', builtAt: '2000-01-01T00:00:00Z' }));
   });
