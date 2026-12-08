@@ -167,7 +167,6 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(withBase(url), { ...init, headers: { 'content-type': 'application/json', ...init?.headers }, cache: 'no-store' });
   if (res.status === 401) {
     // full page load on purpose: the proxy decides where a logged-out browser goes
-    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     window.location.href = withBase(`/login?next=${encodeURIComponent(stripBase(window.location.pathname))}`);
     throw new Error('Not logged in');
   }
