@@ -12,7 +12,8 @@ import type { BatchInput, PPBatch, PPLeg, PPTicket } from '../pp';
 import { asSolo } from '../games';
 import { repairLegs } from '../settle';
 import type { GameLink } from '../gameLinks';
-import { applyDutchPatch, type DutchNote, type DutchNotePatch } from '../dutchNotes';
+import { applyDutchPatch, toDutchNotes, type DutchNote, type DutchNotePatch, type DutchNotes } from '../dutchNotes';
+import { nameCasing, type NameCasing } from '../tidy';
 import type { Mission, MissionInput } from '../missions';
 
 // Turso (libSQL) in production: TURSO_DATABASE_URL + TURSO_AUTH_TOKEN. Locally and in tests: a SQLite file,
@@ -205,6 +206,11 @@ async function migrate(c: Client): Promise<void> {
   // existing PP legs are single selections, not combos
   const ppLegCols = new Set((await c.execute('PRAGMA table_info(pp_legs)')).rows.map((r) => String(r.name)));
   if (!ppLegCols.has('parts')) await c.execute("ALTER TABLE pp_legs ADD COLUMN parts TEXT NOT NULL DEFAULT '[]'");
+  // BT-81: one day's bets and their groups are found without reading every bet
+  await c.batch(
+    ['CREATE INDEX IF NOT EXISTS bets_game_date ON bets (game_date)', 'CREATE INDEX IF NOT EXISTS bets_dutch ON bets (dutch_id)', 'CREATE INDEX IF NOT EXISTS bets_rollover ON bets (rollover_id)'],
+    'write',
+  );
   await repairLegsOnce(c);
 }
 
@@ -284,8 +290,11 @@ export async function listBets(): Promise<Bet[]> {
   return readBets(await db());
 }
 
+/** Newest bet date first; rows that tie keep the order they are stored in (what a plain scan gave before BT-81's indexes). */
+const BET_ORDER = 'placed_date DESC, created_at DESC, rowid';
+
 async function readBets(c: Client): Promise<Bet[]> {
-  const [bets, legs] = await c.batch(['SELECT * FROM bets ORDER BY placed_date DESC, created_at DESC', 'SELECT * FROM legs ORDER BY bet_id, position'], 'read');
+  const [bets, legs] = await c.batch([`SELECT * FROM bets ORDER BY ${BET_ORDER}`, 'SELECT * FROM legs ORDER BY bet_id, position'], 'read');
   const byBet = new Map<string, Leg[]>();
   for (const r of legs!.rows) {
     const id = s(r.bet_id);
@@ -293,6 +302,73 @@ async function readBets(c: Client): Promise<Bet[]> {
     byBet.get(id)!.push(rowToLeg(r));
   }
   return bets!.rows.map((r) => rowToBet(r, byBet.get(s(r.id)) ?? []));
+}
+
+const marks = (n: number) => Array.from({ length: n }, () => '?').join(',');
+
+/**
+ * BT-81: what one day's cards need, without reading every bet: the bets whose game date is that day, every bet of
+ * their dutches, rollovers and ladders (also the ones on other days, and the groups those reach: a shot started by a
+ * dutch split, a dutch placed as a shot's leg), in listBets' order; those groups' labels; the label tones; and the
+ * proper spellings ("McCain") known anywhere, which only the texts holding one are read for.
+ */
+export async function readDay(date: string): Promise<{ bets: Bet[]; dutchNotes: DutchNotes; names: NameCasing; labelTones: LabelTones }> {
+  const c = await db();
+  const onDay = "(game_date = ? OR (game_date = '' AND placed_date = ?))";
+  let rows = (await c.execute({ sql: `SELECT * FROM bets WHERE ${onDay} ORDER BY ${BET_ORDER}`, args: [date, date] })).rows;
+  const groups = (key: 'dutch_id' | 'rollover_id') => [...new Set(rows.map((r) => s(r[key])).filter(Boolean))];
+  let dutches = groups('dutch_id');
+  let chains = groups('rollover_id');
+  for (let known = 0; dutches.length + chains.length > known; ) {
+    known = dutches.length + chains.length;
+    const where = [onDay, dutches.length && `dutch_id IN (${marks(dutches.length)})`, chains.length && `rollover_id IN (${marks(chains.length)})`].filter(Boolean).join(' OR ');
+    rows = (await c.execute({ sql: `SELECT * FROM bets WHERE ${where} ORDER BY ${BET_ORDER}`, args: [date, date, ...dutches, ...chains] })).rows;
+    dutches = groups('dutch_id');
+    chains = groups('rollover_id');
+  }
+  const ids = rows.map((r) => s(r.id));
+  const noteIds = [...dutches, ...chains];
+  // a text holds a proper spelling only where a small letter is followed by a capital
+  const proper = '*[a-z][A-Z]*';
+  const [legs, notes, spelled, tones] = await c.batch(
+    [
+      ids.length ? { sql: `SELECT * FROM legs WHERE bet_id IN (${marks(ids.length)}) ORDER BY bet_id, position`, args: ids } : 'SELECT * FROM legs WHERE 0',
+      noteIds.length
+        ? { sql: `SELECT dutch_id, label, pre_analysis, live_analysis, post_analysis FROM dutch_notes WHERE dutch_id IN (${marks(noteIds.length)})`, args: noteIds }
+        : 'SELECT dutch_id, label, pre_analysis, live_analysis, post_analysis FROM dutch_notes WHERE 0',
+      {
+        sql: `SELECT b.id AS id, b.bet_text AS bet_text, l.game AS game, l.selection AS selection, l.market AS market
+              FROM bets b LEFT JOIN legs l ON l.bet_id = b.id
+              WHERE b.bet_text GLOB ?1 OR l.game GLOB ?1 OR l.selection GLOB ?1 OR l.market GLOB ?1
+              ORDER BY b.placed_date DESC, b.created_at DESC, b.rowid, l.position`,
+        args: [proper],
+      },
+      { sql: 'SELECT value FROM meta WHERE key = ?', args: ['label-tones'] },
+    ],
+    'read',
+  );
+  const byBet = new Map<string, Leg[]>();
+  for (const r of legs!.rows) byBet.set(s(r.bet_id), [...(byBet.get(s(r.bet_id)) ?? []), rowToLeg(r)]);
+  // the same order betNames reads them in: a bet's text, then its legs
+  const texts: string[] = [];
+  let last = '';
+  for (const r of spelled!.rows) {
+    if (s(r.id) !== last) texts.push(s(r.bet_text));
+    last = s(r.id);
+    texts.push(s(r.game), s(r.selection), s(r.market));
+  }
+  let rawTones: unknown = null;
+  try {
+    rawTones = tones!.rows[0] ? JSON.parse(String(tones!.rows[0].value)) : null;
+  } catch {
+    // unreadable: no tones
+  }
+  return {
+    bets: rows.map((r) => rowToBet(r, byBet.get(s(r.id)) ?? [])),
+    dutchNotes: toDutchNotes(notes!.rows.map(toDutchNote)),
+    names: nameCasing(texts),
+    labelTones: readLabelTones(rawTones),
+  };
 }
 
 export async function getBet(id: string): Promise<Bet | null> {

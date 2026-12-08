@@ -18,26 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-81 — One day's bets as cards, in one small answer
-**In short:** Nothing changes on screen: bettracker can hand out one day's bet cards on their own, for the whiteboard widget.
-**Batch:** B
-
-From I-5 (plan and the owner's speed rule: see BT-80). Today the only read is `GET /api/bets`, every bet ever. The
-whiteboard needs one day, small and fast.
-- New read, behind the same password: one day (`YYYY-MM-DD`, the bets' own game date, as the day headers of the Bets
-  table) → that day's cards exactly as "Copy cards" (BT-75) builds them for that day: same cards, same order, same
-  texts (`betCards` in `src/lib/cards.ts` is the one place that decides them; a dutch, rollover or ladder is one
-  card, also when some of its bets sit on other days), plus what the drawing needs besides the cards (label tones,
-  units view, name casing: whatever `CardsCopy.tsx` takes from the app today).
-- The answer carries a stamp that changes only when something on those cards changed, so the widget can tell
-  "nothing new" without redrawing.
-- Speed (owner's rule): the database is asked for that day's bets and their groups, not for every bet; a day with
-  no bets answers an empty list, not an error.
-- Vercel requests are a budget (CLAUDE.md): nothing in bettracker itself calls this.
-- Tests: for a seeded database, the answer for a day equals `betCards` on the same rows (plain bet, combination,
-  dutch, rollover over two days, ladder, cashed out, bonus); 401 without the cookie; the stamp changes on a settle
-  and stays the same otherwise.
-
 ### BT-82 — Betkit: bettracker's own cards, published for the whiteboard
 **In short:** Nothing changes on screen: the bet cards' drawing is published so the gauntlet whiteboard draws them with bettracker's own code and design.
 **Batch:** B

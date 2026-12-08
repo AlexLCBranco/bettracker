@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-07
+- BT-81 — One day's bets as cards, in one small answer (v0.120.0)
+  Nothing changes on screen: bettracker can now hand out one day's bet cards on their own (the same cards "Copy cards" draws), ready for the whiteboard widget.
 - BT-80 — bettracker lives under /bets (v0.119.0)
   The app now opens at bettracker-mocha.vercel.app/bets (the bare address sends you there), everything else as before; this is what lets gauntlet serve it at gauntlet-home.vercel.app/bets.
 - A bet on two games shows both, each followed by its own marks (v0.118.0)
