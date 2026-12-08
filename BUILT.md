@@ -36,6 +36,9 @@ Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never 
 - BT-73 — A dutch has its own label and its own notes, above its splits (v0.109.0)
   The dutch row always offers "+ label / result" (pending too) and its label is its own; its notes box starts with the dutch's own Pre / Live / Post, then each split's.
 
+### Internal
+- A lint directive BT-80 left unused is gone; nothing changes on screen (v0.119.1).
+
 ## 2026-12-06
 - Bets table: a dutch and the rollover its split started are shown together (v0.108.0)
   The dutch sits right above its rollover on the day of the rollover's newest bet, with a "Dutch + rollover: one bet" line under them giving their result together; the day header counts them as one bet.
