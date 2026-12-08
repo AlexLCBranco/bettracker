@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-08
+- BT-46 — Day header opens that day's gauntlet whiteboard page (v0.123.0)
+  Each day in the Bets table has a "Board" mark beside NBA and Football: it opens the whiteboard page named after that day in a new tab, and gauntlet says so when there is none.
 - BT-83 — The old address sends you to gauntlet-home.vercel.app/bets (v0.122.0)
   Opening bettracker-mocha.vercel.app (any page, any old link) now lands on the same place under gauntlet-home.vercel.app/bets, so there is one login and the whiteboard always sees it.
 

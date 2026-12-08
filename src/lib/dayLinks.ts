@@ -3,9 +3,14 @@
 
 export const CALENDARKIT_URL = 'https://gauntlet-home.vercel.app/calendar';
 export const FOOTYKIT_URL = 'https://gauntlet-home.vercel.app/football';
+export const GAUNTLET_URL = 'https://gauntlet-home.vercel.app/';
 
 /** calendarkit's NBA Slate for a day ("YYYY-MM-DD", the NBA / US Eastern date): its `dayLinkUrl` format. */
 export const nbaSlateUrl = (iso: string) => `${CALENDARKIT_URL}?view=league&layout=slate&on=${iso}`;
 
 /** footykit's default day view for a day. */
 export const footballDayUrl = (iso: string) => `${FOOTYKIT_URL}?date=${iso}`;
+
+/** BT-46: the gauntlet whiteboard page named after a day (gauntlet GT-23, its `src/pages/dayLink.ts`). gauntlet
+ * answers "No board for dd/mm" when there is none: bettracker cannot see its pages. */
+export const whiteboardDayUrl = (iso: string) => `${GAUNTLET_URL}?date=${iso}`;

@@ -7,7 +7,7 @@ import { formatDate, formatDayHeader, formatDayMonth, parseDateInput } from '@/l
 import { betLabel, duplicateDutchDraft, dutchSummary, dutchWithShots, editDutchDraft, rowBets, rowKey, type GroupOutcome } from '@/lib/dutch';
 import { DescriptionMark, DescriptionRow, type DescriptionControl } from './Description';
 import { WhatIfPanel, type WhatIfControl } from './WhatIf';
-import { footballDayUrl, nbaSlateUrl } from '@/lib/dayLinks';
+import { footballDayUrl, nbaSlateUrl, whiteboardDayUrl } from '@/lib/dayLinks';
 import { duplicateForm } from '@/lib/form';
 import { formatMoney, formatOdds, MONEY_SYMBOL, oddsFromText, parseNumber, profit, profitMoney, winReturn, type MoneyScope } from '@/lib/money';
 import { MONEY_TEXT, MONEY_TITLE } from './moneyStyle';
@@ -504,7 +504,8 @@ export function BetTable({ days, selected, select, settle, annotating, annotate,
   );
 }
 
-/** BT-48: this day in calendarkit (NBA Slate) and footykit, each in a new tab. Shown on every day. */
+/** BT-48: this day in calendarkit (NBA Slate) and footykit, and BT-46: on the gauntlet whiteboard, each in a new tab.
+ * Shown on every day. */
 function DayLinks({ date }: { date: string }) {
   const dm = formatDate(date).slice(0, 5);
   const cls = 'rounded px-1 text-[10px] font-semibold leading-4 text-zinc-500 hover:bg-zinc-800 hover:text-white';
@@ -515,6 +516,10 @@ function DayLinks({ date }: { date: string }) {
       </a>
       <a className={cls} href={footballDayUrl(date)} target="_blank" rel="noopener noreferrer" title={`Football, ${dm}`} data-testid="day-link-football" onClick={(e) => e.stopPropagation()}>
         Football
+      </a>
+      {/* BT-46: the gauntlet whiteboard page named after this day */}
+      <a className={cls} href={whiteboardDayUrl(date)} target="_blank" rel="noopener noreferrer" title={`Whiteboard, ${dm}`} data-testid="day-link-board" onClick={(e) => e.stopPropagation()}>
+        Board
       </a>
     </span>
   );
