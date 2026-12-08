@@ -18,12 +18,11 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-## Held (needs the owner's "go"; never built from "build the backlog")
-
 ### BT-46 — Day header opens that day's gauntlet whiteboard page
 **In short:** Click a day in the Bets table and the gauntlet whiteboard opens on that day's page, when there is one.
+**Batch:** A
 
-From the owner, 2026-11-24. Held because it needs a gauntlet feature that does not exist yet (checked in the
+From the owner, 2026-11-24. It was held because it needed a gauntlet feature that did not exist then (checked in the
 gauntlet repo on 2026-11-24):
 - The whiteboard lives in the browser's IndexedDB under gauntlet's own address (`gauntlet-home.vercel.app`), so
   bettracker, on another address, cannot read it: it cannot know whether a day has a page.
@@ -34,7 +33,7 @@ Owner's stopgap (2026-11-24), until a better system: he names each daily gauntle
 (renaming a page already exists there). So gauntlet only needs an address like `/?date=YYYY-MM-DD` that jumps to
 the page whose name is that day, or says "No board for dd/mm" when there is none. That is gauntlet GT-23
 (written 2026-11-24).
-Blocked: waits for gauntlet GT-23
+**Unblocked (2026-12-08):** gauntlet GT-23 shipped (2026-12-07); its address `/?date=YYYY-MM-DD` was checked in gauntlet `src/pages/dayLink.ts`. Moved from Held to Ready that day on the owner's word: "if it doesnt need an answer then it should just go to the to be built next".
 
 When gauntlet has it, this item is small:
 - Each day header in the Bets table (`formatDayHeader`, `src/lib/dates.ts`) gets a small whiteboard mark that opens
@@ -42,3 +41,5 @@ When gauntlet has it, this item is small:
 - The mark shows on every day: bettracker cannot tell which days have a page, gauntlet answers that after the
   click. No change to row height or alignment.
 - Tests: unit test for the address built from a date; e2e that the header's mark has the right href.
+
+## Held (needs the owner's "go"; never built from "build the backlog")
