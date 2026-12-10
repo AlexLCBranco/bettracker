@@ -1,6 +1,7 @@
 // Checks and normalizes a bet coming from a client (create, update, import). Shared by server and form.
 
 import { isValidISODate } from './dates';
+import { cleanLink } from './labelLink';
 import { isReallySolo } from './quickadd';
 import { tidyBet } from './tidy';
 import { BET_TYPES, MONEY, RESULTS, SITUATIONS, WOULD_HAVE, type BetInput, type Leg, type Money, type Result, type WouldHave } from './types';
@@ -117,6 +118,8 @@ export function validateBet(raw: unknown): Validated {
       money,
       // BT-27: one label per bet, kept as typed (shown uppercase)
       label: str(r.label).replace(/\s+/g, ' ').slice(0, 60),
+      // BT-86: the label's link (a link with no label is dropped: no chip carries it)
+      labelLink: str(r.label).trim() ? cleanLink(r.labelLink) : '',
       // BT-44: a missing mark (older files and clients) is off
       noBrainer: r.noBrainer === true || r.noBrainer === 1,
     },

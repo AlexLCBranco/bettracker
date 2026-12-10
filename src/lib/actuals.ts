@@ -5,6 +5,7 @@
 // a stat line ("Jokic 12+ ass", actual "11"), and the last unknown leg of a lost combination whose others all won.
 
 import { normalize } from './autocomplete';
+import { joinLabelLink } from './labelLink';
 import type { Bet, BetInput, Leg, Result } from './types';
 
 type PlainLeg = Omit<Leg, 'id'>;
@@ -22,7 +23,7 @@ export function parseSoloLine(text: string): { actual: string; label: string } {
 }
 
 /** The one-line editor's text for a solo bet. */
-export const soloLine = (b: Bet) => [b.legs[0]?.actual ?? '', b.label ? `#${b.label}` : ''].filter(Boolean).join(' ');
+export const soloLine = (b: Bet) => [b.legs[0]?.actual ?? '', b.label ? `#${joinLabelLink(b.label, b.labelLink)}` : ''].filter(Boolean).join(' ');
 
 const NUM = /-?\d+(?:[.,]\d+)?/;
 const num = (s: string) => Number(s.replace(',', '.'));
@@ -128,6 +129,8 @@ export interface ActualsEdit {
   /** Bets whose label is set to `label` (a dutch row: every split). */
   labelFor?: string[];
   label?: string;
+  /** BT-86: the label's link, set with it on the same bets ('' = none). */
+  labelLink?: string;
   legs?: LegEdit[];
 }
 
@@ -164,6 +167,8 @@ export function planActuals(group: Bet[], edit: ActualsEdit): { id: string; patc
     if (filled.some((l, i) => l.actual !== orig.legs[i]!.actual || l.result !== orig.legs[i]!.result)) patch.legs = filled;
     const label = (edit.label ?? '').trim();
     if (labelled.has(b.id) && label !== orig.label) patch.label = label;
+    const link = label ? (edit.labelLink ?? '') : '';
+    if (labelled.has(b.id) && edit.labelLink !== undefined && link !== (orig.labelLink ?? '')) patch.labelLink = link;
     if (Object.keys(patch).length) out.push({ id: b.id, patch });
   }
   return out;

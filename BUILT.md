@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-10
+- BT-86 — Links on labels (v0.126.0)
+  Type or paste a web address after the #label in the label editor: the chip gets a small ↗ that opens it in a new tab (one bet, or a dutch's own label).
 - BT-85 — Dutch types: single player and multi player, split in Analytics (v0.125.0)
   Each dutch row has a "Single player" / "Multi player" chip (set from its splits, one click changes it and it sticks); Analytics → Dutches has a "By type" table and All / Single player / Multi player buttons for the block.
 - BT-84 — A dutch gets a real name, written by itself from its splits (v0.124.0)

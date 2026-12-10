@@ -35,7 +35,7 @@ import { dayGames, type DayGame } from '@/lib/gamesInvolved';
 import { betResultLine, betsText, blockAt, displayGame, dutchResultLine, legGames, legMarkets, recordText, weekTotals, type DayGroup, type DayNet } from '@/lib/table';
 import type { Settler } from './useSettle';
 import { losingLegs } from '@/lib/actuals';
-import { DUTCH_TYPE_LABEL, dutchLabel, dutchTexts, rolloverLabel } from '@/lib/dutchNotes';
+import { DUTCH_TYPE_LABEL, dutchLabel, dutchTexts, groupLink, rolloverLabel } from '@/lib/dutchNotes';
 import { dutchName, dutchType, typedDutchName } from '@/lib/dutchName';
 import { normalize } from '@/lib/autocomplete';
 import { Annotator, LabelChip, LossLine } from './Annotator';
@@ -749,7 +749,7 @@ function DutchGroup({ bets, dutchId, day, open, toggle, selected, multi, desc, s
             )}
             {nb && <NoBrainerChip />}
             <MissionMark bets={bets} />
-            {label && <LabelChip label={label} bets={bets} />}
+            {label && <LabelChip label={label} bets={bets} link={groupLink(dutchNotes[dutchId])} />}
             <DescriptionMark rowKey={key} bets={bets} control={desc} own={dutchTexts(dutchNotes[dutchId])} />
             {live && <LiveTag bets={bets} />}
           </div>
@@ -951,7 +951,7 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
                 )}
               </>
             )}
-            {label && <LabelChip label={label} bets={raw} />}
+            {label && <LabelChip label={label} bets={raw} link={groupLink(dutchNotes[rolloverId])} />}
             {live && <LiveTag bets={raw} />}
             <DescriptionMark rowKey={key} bets={raw} control={desc} own={dutchTexts(dutchNotes[rolloverId])} />
           </div>
@@ -1253,7 +1253,7 @@ function BetRow({ b, day, open, toggle, selected, multi, desc, select, settle, s
   const pending = b.result === 'pending';
   const returns = pending ? `Returns ${formatMoney(winReturn(b), profitMoney(b.money))} if it wins` : undefined;
   // BT-27: the label chip (a split shows its own only when it differs from the dutch's), a solo's actual, losing legs
-  const chip = b.label && !(nested && normalize(b.label) === normalize(split.sharedLabel)) ? b.label : '';
+  const chip = b.label && !(nested && normalize(b.label) === normalize(split.sharedLabel) && !b.labelLink) ? b.label : '';
   const soloActual = solo ? (leg0?.actual ?? '') : '';
   const group = split?.group ?? [b];
   const losses = losingLegs(b, split?.group ?? []);
@@ -1341,7 +1341,7 @@ function BetRow({ b, day, open, toggle, selected, multi, desc, select, settle, s
               )}
               {b.noBrainer && !nested && <NoBrainerChip />}
               <MissionMark bets={[b]} />
-              {chip && <LabelChip label={chip} bets={[b]} />}
+              {chip && <LabelChip label={chip} bets={[b]} link={b.labelLink} />}
               {/* BT-52: a dutch split or a chain's bet has its own notes, opened by hand (the switch opens its row's) */}
               <DescriptionMark rowKey={key} bets={[b]} control={desc} byHand={nested || !!link} />
               <WouldaChip bet={b} fmt={inUnits} />

@@ -5,7 +5,8 @@
 
 import { useMemo, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { distinctLegs, knownLegResults, parseSoloLine, planActuals, soloLine, soloSettle, type LegEdit, type LossEntry } from '@/lib/actuals';
-import { dutchLabel, planDutchLabel, planRolloverLabel, rolloverLabel } from '@/lib/dutchNotes';
+import { dutchLabel, groupLink, planDutchLabel, planRolloverLabel, rolloverLabel } from '@/lib/dutchNotes';
+import { joinLabelLink, splitLabelLink } from '@/lib/labelLink';
 import { normalize } from '@/lib/autocomplete';
 import { RESULT_LABEL, type Bet, type Result } from '@/lib/types';
 import { INJURY_LABEL, injuryTally, injuryTitle, isInjuryLabel } from '@/lib/injury';
@@ -17,9 +18,28 @@ import { Autocomplete } from './Autocomplete';
 /** Small uppercase chip on the bet text's line; inline-block, so it wraps whole and never adds height to the line.
  *  Red for a negative label, green for a positive one, grey for a neutral one; clicking it moves the label (every bet
  *  with it) to the next tone. The injury label ("injury", "injured", "lesão"...) gets its own chip instead. */
-export function LabelChip({ label, bets }: { label: string; bets?: Bet[] }) {
-  if (bets?.length && isInjuryLabel(label)) return <InjuryChip bets={bets} />;
-  return <ToneChip label={label} />;
+export function LabelChip({ label, bets, link }: { label: string; bets?: Bet[]; link?: string | null }) {
+  const chip = bets?.length && isInjuryLabel(label) ? <InjuryChip bets={bets} /> : <ToneChip label={label} />;
+  if (!link) return chip;
+  // BT-86: a label with a link: the chip as before, then a small ↗ that opens the link in a new tab
+  return (
+    <span className="whitespace-nowrap" data-testid="label-with-link">
+      {chip}
+      <a
+        href={link}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={`ml-px inline-block rounded px-1 align-[1px] text-[10px] font-bold leading-4 hover:brightness-125 bg-sky-500/15 text-sky-300`}
+        title={`Open the link: ${link}`}
+        aria-label={`Open the link of label ${label}`}
+        data-testid="label-link"
+        onClick={(e) => e.stopPropagation()}
+        onDoubleClick={(e) => e.stopPropagation()}
+      >
+        ↗
+      </a>
+    </span>
+  );
 }
 
 /** The injury label's own chip: a bandage, a word of comfort and the injury tally on hover, a wince on click. */
@@ -115,10 +135,13 @@ export function Annotator(props: Props) {
   const initialLabel = props.kind === 'dutch' ? dutchLabel(dutchNote, props.bets) : props.kind === 'rollover' ? rolloverLabel(dutchNote) : props.bet.label;
 
   const [line, setLine] = useState(() => (soloBet ? soloLine(soloBet) : ''));
-  const [label, setLabel] = useState(initialLabel);
+  const initialLink = props.kind === 'bet' ? (props.bet.labelLink ?? '') : groupLink(dutchNote);
+  // BT-86: the label field holds the label, then its link ("lost by one https://…")
+  const [label, setLabel] = useState(() => joinLabelLink(initialLabel, initialLink));
   // the label's tone, once picked here (null: the label's own, red unless it was made positive)
   const [pick, setPick] = useState<LabelTone | null>(null);
-  const currentLabel = soloBet ? parseSoloLine(line).label : label;
+  const typed = splitLabelLink(soloBet ? parseSoloLine(line).label : label);
+  const currentLabel = typed.label;
   // 2026-12-05: a pending solo bet whose selection is a line can also be settled from what happened (opt-in)
   const settleAs = soloBet ? soloSettle(soloBet.legs[0]?.selection ?? '', parseSoloLine(line).actual, soloBet.result) : null;
   const [settle, setSettle] = useState(false);
@@ -142,26 +165,28 @@ export function Annotator(props: Props) {
   const save = (e?: FormEvent) => {
     e?.preventDefault();
     let edits: LegEdit[];
-    let newLabel = label;
+    const { label: newLabel, link: newLink } = typed;
     if (soloBet) {
       const parsed = parseSoloLine(line);
       edits = [{ betId: soloBet.id, index: 0, actual: parsed.actual }];
-      newLabel = parsed.label;
     } else edits = legs.map((l) => ({ betId: l.betId, index: l.index, actual: l.actual, ...(l.touched && l.result ? { result: l.result } : {}) }));
-    const labelChanged = newLabel.trim() !== initialLabel.trim();
+    const linkChanged = newLink !== initialLink;
+    const labelChanged = newLabel.trim() !== initialLabel.trim() || (props.kind === 'bet' && linkChanged);
     // BT-73: a dutch's label is saved on the dutch; splits that only carried its old shared label hand it over
     const dutchPlan = props.kind === 'dutch' ? planDutchLabel(dutchNote, props.bets, newLabel) : props.kind === 'rollover' ? planRolloverLabel(dutchNote, newLabel) : null;
     const labelFor = props.kind === 'bet' ? [props.bet.id] : (dutchPlan?.clear ?? []);
     if (pick && newLabel.trim() && pick !== toneOf(labelTones, newLabel)) void setLabelTone(newLabel, pick);
-    const plan = planActuals(group, { legs: edits, ...(labelChanged ? { label: props.kind === 'bet' ? newLabel : '', labelFor } : {}) });
+    const plan = planActuals(group, { legs: edits, ...(labelChanged ? { label: props.kind === 'bet' ? newLabel : '', labelFor, ...(props.kind === 'bet' ? { labelLink: newLink } : {}) } : {}) });
+    // BT-86: a dutch's (or rollover's) link is saved on it with its label (a legacy shared label becomes its own)
+    const notePatch = dutchPlan || (groupId && linkChanged) ? { ...(dutchPlan ? { label: dutchPlan.label } : dutchNote?.label == null ? { label: newLabel } : {}), ...(linkChanged || dutchPlan ? { labelLink: (dutchPlan ? dutchPlan.label : newLabel) ? newLink || null : null } : {}) } : null;
     if (soloBet && settle && settleAs) {
       const p = plan.find((x) => x.id === soloBet.id);
       if (p) p.patch.result = settleAs;
       else plan.push({ id: soloBet.id, patch: { result: settleAs } });
     }
     props.onClose();
-    if (!plan.length && !dutchPlan) return;
-    void undoGroup('Label / actual result saved', undefined, () => Promise.all([...(dutchPlan ? [saveDutchNote(groupId, { label: dutchPlan.label }, props.kind === 'rollover' ? 'rollover' : 'dutch')] : []), ...plan.map((p) => update(p.id, p.patch, {}))]))
+    if (!plan.length && !notePatch) return;
+    void undoGroup('Label / actual result saved', undefined, () => Promise.all([...(notePatch ? [saveDutchNote(groupId, notePatch, props.kind === 'rollover' ? 'rollover' : 'dutch')] : []), ...plan.map((p) => update(p.id, p.patch, {}))]))
       .then(() => notify('Saved'))
       .catch(() => undefined);
   };
@@ -195,7 +220,7 @@ export function Annotator(props: Props) {
     >
       {soloBet ? (
         <label className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="text-[11px] text-zinc-500">What happened, then #label (e.g. 24 pts #lost by one)</span>
+          <span className="text-[11px] text-zinc-500">What happened, then #label, then a link if any (e.g. 24 pts #lost by one)</span>
           <Autocomplete autoFocus className="field py-0.5 text-xs" value={line} onChange={setLine} getSuggestions={lineSuggestions} aria-label="Actual result and label" placeholder="24 pts #lost by one" />
         </label>
       ) : (
@@ -233,7 +258,7 @@ export function Annotator(props: Props) {
             </label>
           ))}
           <label className="flex w-40 flex-col gap-0.5">
-            <span className="text-[11px] text-zinc-500">Label</span>
+            <span className="text-[11px] text-zinc-500">Label (then a link if any)</span>
             <Autocomplete autoFocus={!legs.length} className="field py-0.5 text-xs" value={label} onChange={setLabel} getSuggestions={labelSuggestions} aria-label="Label" placeholder="lost by one" />
           </label>
         </>
@@ -244,8 +269,8 @@ export function Annotator(props: Props) {
           const next = isInjuryLabel(currentLabel) ? '' : INJURY_LABEL;
           if (soloBet) {
             const { actual } = parseSoloLine(line);
-            setLine([actual, next ? `#${next}` : ''].filter(Boolean).join(' '));
-          } else setLabel(next);
+            setLine([actual, next ? `#${joinLabelLink(next, typed.link)}` : ''].filter(Boolean).join(' '));
+          } else setLabel(joinLabelLink(next, typed.link));
         }}
       />
       {currentLabel.trim() && !isInjuryLabel(currentLabel) && <ToneToggle tone={tone} onChange={setPick} />}

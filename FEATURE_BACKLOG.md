@@ -6,21 +6,6 @@ Items are grouped in batches (`**Batch:**` line, set in Claude chat): one Claude
 
 ## Ready
 
-### BT-86 — Links on labels
-**In short:** A bet's label can carry a link: the label chip then opens it in a new tab.
-**Batch:** B
-From I-4
-From the owner, 2026-12-10: "bettracker i-4 links on labels there should be links on labels". How it works was never
-decided by him; this is the proposal kept in I-4 since 2026-11-24, built as written unless he says otherwise:
-- In the inline label editor (T), a web address pasted or typed after the #label is kept as that bet's link, not as
-  part of the label's text.
-- The chip of a label with a link shows a small ↗ and opens the link in a new tab; a click on the chip's text part
-  still edits, so adding or changing the label is as fast as today.
-- The link belongs to that one bet, not to every bet with the same label. A dutch's own label (BT-73) can have one too.
-- On the bet cards (Copy cards, betkit) the chip stays plain text.
-**Tests:** unit for reading "#label https://…"; e2e: add, open (new tab), change and remove a link; labels without a
-link behave exactly as before.
-
 ### BT-87 — "Bank it if it wins", set when the bet is made
 **In short:** On the new-bet form you can tick "Bank it if it wins": when that bet wins it goes to Banked by itself, ready for its next leg.
 **Batch:** B
