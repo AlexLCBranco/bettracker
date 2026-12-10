@@ -76,6 +76,11 @@ exist (`src/betkit/Cards.tsx`, used by BT-75 and by the gauntlet's Bets widget).
 - ← and → move to the previous / next day that has bets, Esc or a click on the day again closes the panel, and a click
   on a card opens that bet on the Bets page.
 - A day with no bets: the panel says "No bets on <date>". The panel has its own scroll; the page itself never scrolls.
+- **Answered (2026-12-10):** the owner's "ok", with: "try to make the design more compact and gauntlet friendly in space
+  and alignment cause i want the cards to be consistent in some level". So: the cards in the panel are the very same
+  drawing, sizes and spacing as the Bets widget on the gauntlet's whiteboard (`src/betkit/Cards.tsx`, no second card
+  style, no extra padding around them), packed tightly in aligned columns, so a day looks the same here and on the
+  whiteboard. If the panel needs the cards smaller, scale the whole card as the widget does, never restyle it.
 - This is a first design the owner will judge live: keep the panel one component so it is easy to change.
 **Tests:** unit for which bets belong to a day (the app's day ends at 5 am, BT-43); e2e: click a day → panel with the
 right cards and totals, ←/→, Esc, a card click lands on the bet, an empty day.
@@ -116,29 +121,36 @@ section".
 **Tests:** unit for the note's day key around 5 am; database test for save, change, remove and backup/restore; e2e:
 write on the Calendar → shows in the Bets day header and the other way round; click-away saves; undo.
 
-## Held (needs the owner's "go"; never built from "build the backlog")
-
 ### BT-94 — Second-half, fourth-quarter and "more X" bets get their own numbers in Analytics
-**In short:** Bets made on a half, a quarter or "X more from here" are marked with a click instead of by how you type them, and Analytics shows how each kind does.
+**In short:** Bets on one half, one quarter or "X more from here" are marked with a click instead of by how you type them, and Analytics shows how each kind does.
+**Batch:** C
 From the owner, 2026-12-10: "2h and 4q and the more x (something left in da something) on bettracker should get
 something on the analytics page and i know that the way i name them sucks so im open to suggestions to facilitate stats
 and disp-laying them in general especially the more at some point in the game that isnt in a round situation like 2h or
 4q".
-Proposal (waits for the owner's "go" and one answer):
+**Answered (2026-12-10):** is "2h" / "4q" a bet on that half / quarter only, or any bet placed at that moment? → "2h means
+that the bet is for the entire 2nd half only and 4q means that the bet is for the entire 4th quarter only and the more
+points is for however amount of time i put behind the parenthesises".
 - A bet (and each leg) gets an optional "Part of game" field, picked with one click from chips: Full game (the start
-  value) · 1H · 2H · 1Q · 2Q · 3Q · 4Q · OT · From here.
-- "From here" is the "more X" bet, placed at a moment that is not a round one. It opens two small boxes: the period
-  (1Q to 4Q, OT; football: 1st half / 2nd half) and the time left on the clock (e.g. 5:30), both optional.
-- Typing stays fast: in the quick-add line and the bet form, ending the text with `@2h`, `@4q`, or `@3q 5:30` sets the
-  field and is cut from the bet's text, so "Shai 12 pts @2h" is saved as "Shai 12 pts" + 2H.
-- Shown as a small tag on the bet's muted line ("2H", "4Q", "From 3Q 5:30"), never inside the bet text.
+  value) · 1H · 2H · 1Q · 2Q · 3Q · 4Q · OT · More.
+  - 1H, 2H, 1Q to 4Q, OT: the bet counts only what happens in that whole half or quarter.
+  - More: "X more from here", for the time that was left when he placed it. It opens one small box, "Time left", free
+    text as he writes it in his parentheses today (e.g. "5 min left in 3Q"), optional.
+- Typing stays fast: in the quick-add line and the bet form, ending the text with `@2h`, `@4q` or `@more 5 min left in
+  3q` sets the field and is cut from the bet's text, so "Shai 12 pts @2h" is saved as "Shai 12 pts" + 2H.
+- Shown as a small tag on the bet's muted line ("2H", "4Q", "More · 5 min left in 3Q"), never inside the bet text. The
+  table's alignment does not change.
 - Analytics: a "By part of game" table with the same columns as the other breakdowns (bets, record, wagered, net, ROI,
-  break-even win rate), one row per value in use, and for "From here" a second small table by period.
-- Old bets: a one-time "Fix old bets" list that finds bets whose text has 2h / 4q / "more" in it and offers the value
-  for each, accepted one by one or all at once (nothing changes without a click).
-**Open question for the owner:** when you write "2h" or "4q", is the bet about what happens only in that half / quarter
-(a second-half line), or is it any bet you placed at that moment (a full-game line placed at halftime)? The chips above
-assume the first; if it is the second, the field becomes "Placed at" and the tables say so.
+  break-even win rate), one row per value in use. Bets with no value count as Full game.
+- Old bets: a one-time "Fix old bets" list that finds bets whose text has 2h / 4q / "more" with parentheses in it and
+  offers the value for each (for More, the text inside the parentheses becomes "Time left"), accepted one by one or all
+  at once. Nothing changes without a click, and one undo brings a change back.
+- Not asked, so not built: any grouping of "More" bets by how much time was left. The time left is kept as he typed it.
+**Tests:** unit for the `@` endings and for the old-bets finder (2h, 4q, "more ... (…)", texts that only look alike);
+database test for the field; e2e: set each chip, the tag shows, the Analytics table has the row with the right numbers,
+fix old bets one by one and all at once, undo.
+
+## Held (needs the owner's "go"; never built from "build the backlog")
 
 ### BT-95 — Bets page tabs: better names
 **In short:** The tabs "To settle" and "Upcoming" get clearer names.
