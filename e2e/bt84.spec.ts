@@ -53,6 +53,16 @@ test('BT-84: a dutch is named from its splits, renamed, cleared, and follows a s
   await open();
   await expect(name).toHaveText('Franz 28 pts or 10 ast');
 
+  // a click on the row's text selects the dutch (it does not open the name); the ⋯ menu renames too
+  await dutch.getByTestId('bet-text').click();
+  await expect(dutch).toHaveAttribute('data-selected', 'true');
+  await expect(page.getByRole('textbox', { name: 'Dutch name' })).toHaveCount(0);
+  await dutch.hover();
+  await dutch.getByRole('button', { name: 'More dutch actions' }).click();
+  await page.getByRole('menuitem', { name: 'Rename dutch' }).click();
+  await page.getByRole('textbox', { name: 'Dutch name' }).press('Escape');
+  await expect(name).toHaveText('Franz 28 pts or 10 ast');
+
   // a long name wraps, never cut, and the row's columns stay in place
   const odds = await dutch.getByTestId('dutch-odds').boundingBox();
   await name.dblclick();

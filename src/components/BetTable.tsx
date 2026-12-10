@@ -35,8 +35,8 @@ import { dayGames, type DayGame } from '@/lib/gamesInvolved';
 import { betResultLine, betsText, blockAt, displayGame, dutchResultLine, legGames, legMarkets, recordText, weekTotals, type DayGroup, type DayNet } from '@/lib/table';
 import type { Settler } from './useSettle';
 import { losingLegs } from '@/lib/actuals';
-import { dutchLabel, dutchTexts, rolloverLabel } from '@/lib/dutchNotes';
-import { dutchName, typedDutchName } from '@/lib/dutchName';
+import { DUTCH_TYPE_LABEL, dutchLabel, dutchTexts, rolloverLabel } from '@/lib/dutchNotes';
+import { dutchName, dutchType, typedDutchName } from '@/lib/dutchName';
 import { normalize } from '@/lib/autocomplete';
 import { Annotator, LabelChip, LossLine } from './Annotator';
 import { bankAgainNeeds, chainLegs, chainPending, chainSummary, firstFactor, goalText, isLadder, ladderOf, ladderProgress, ladderStrip, needsText, tierOf, type ChainOutcome } from '@/lib/rollover';
@@ -705,10 +705,14 @@ function DutchGroup({ bets, dutchId, day, open, toggle, selected, multi, desc, s
   const book = shared(bets, (b) => b.book);
   // BT-84: its name, written from its splits until one is typed (an emptied name goes back to the automatic one)
   const title = dutchName(dutchNotes[dutchId], bets, nameCasing);
+  const [renaming, setRenaming] = useState(false);
   const rename = (typed: string) => {
     const name = typedDutchName(typed, bets, nameCasing);
     if (name !== (dutchNotes[dutchId]?.name ?? null)) void saveDutchNote(dutchId, { name });
   };
+  // BT-85: Single player / Multi player, from its splits until changed by hand (a click turns it to the other)
+  const kind = dutchType(dutchNotes[dutchId], bets);
+  const flipKind = () => void saveDutchNote(dutchId, { type: kind === 'single' ? 'multi' : 'single' });
   // BT-73: the dutch's own label (a dutch labelled before it: the one every split shares)
   const label = dutchLabel(dutchNotes[dutchId], bets);
   // two or more splits hit: "Double win"
@@ -727,7 +731,13 @@ function DutchGroup({ bets, dutchId, day, open, toggle, selected, multi, desc, s
         <td className={`${CELL} ${nb ? NB_TINT : ''}`} data-no-brainer={nb || undefined}>
           <div className={`${TEXT} flex flex-wrap items-center gap-x-1.5`} data-testid="bet-text" title={names}>
             <span className="min-w-0">
-              <Cell bare flow kind="plain" value={title} label="Dutch name" title="Double click to rename (empty = the name from its splits)" display={<span data-testid="dutch-name">{title}</span>} onSave={rename} />
+              {renaming ? (
+                <DutchNameInput value={title} onDone={(v) => (setRenaming(false), v != null && rename(v))} />
+              ) : (
+                <span data-testid="dutch-name" title="Double click to rename (empty = the name from its splits)" onDoubleClick={() => setRenaming(true)}>
+                  {title}
+                </span>
+              )}
               <span className="ml-1 whitespace-nowrap text-xs font-normal text-zinc-500" data-testid="type">
                 ×{bets.length}
               </span>
@@ -745,6 +755,25 @@ function DutchGroup({ bets, dutchId, day, open, toggle, selected, multi, desc, s
           </div>
           <SubLine
             parts={[
+              // BT-85: on the muted line, so a click meant to select the row never lands on it
+              {
+                text: DUTCH_TYPE_LABEL[kind],
+                node: (
+                  <button
+                    type="button"
+                    className="whitespace-nowrap rounded border border-sky-400/40 bg-sky-400/10 px-1 text-[10px] font-bold uppercase leading-4 tracking-wide text-sky-300 hover:bg-sky-400/25"
+                    title={`${DUTCH_TYPE_LABEL[kind]} dutch${dutchNotes[dutchId]?.type ? ' (set by hand)' : ''}: click for ${DUTCH_TYPE_LABEL[kind === 'single' ? 'multi' : 'single']}`}
+                    data-testid="dutch-type-chip"
+                    data-type={kind}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      flipKind();
+                    }}
+                  >
+                    {DUTCH_TYPE_LABEL[kind]}
+                  </button>
+                ),
+              },
               gamePart(bets, nameCasing, gameMarks(linksForBets(gameLinks, bets), bets, nba.schedule, nba.teams)),
               sport && { text: sport, node: sport },
               marketsPart(legMarkets(legs)),
@@ -799,6 +828,7 @@ function DutchGroup({ bets, dutchId, day, open, toggle, selected, multi, desc, s
                     },
                   },
                   { label: 'Label / result', icon: '#', onClick: annotateHere },
+                  { label: 'Rename dutch', icon: '✎', onClick: () => setRenaming(true) },
                   { label: nb ? 'Remove no brainer' : 'Mark no brainer', icon: '★', onClick: () => void toggleNB(bets) },
                 ]}
               />
@@ -1797,7 +1827,6 @@ type CellProps = {
   | { kind: 'number' }
   | { kind: 'odds' }
   | { kind: 'date' }
-  | { kind: 'plain' }
   | { kind: 'select'; options: string[]; labels?: Record<string, string> }
 );
 
@@ -1899,6 +1928,34 @@ function Cell(props: CellProps) {
         <input autoFocus className={`${cls} w-full min-w-0`} value={draft} inputMode={props.kind === 'number' ? 'decimal' : undefined} placeholder={props.kind === 'date' ? 'dd/mm/yyyy' : undefined} onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={keys} aria-label={props.label} />
       )}
     </span>,
+  );
+}
+
+/** BT-84: the dutch name's editor: Enter or leaving saves (empty = back to the automatic name), Esc cancels. */
+function DutchNameInput({ value, onDone }: { value: string; onDone(v: string | null): void }) {
+  const [draft, setDraft] = useState(value);
+  const done = useRef(false);
+  const finish = (v: string | null) => {
+    if (done.current) return;
+    done.current = true;
+    onDone(v);
+  };
+  return (
+    <input
+      autoFocus
+      className="field w-full min-w-0 py-0.5 text-sm font-normal"
+      aria-label="Dutch name"
+      value={draft}
+      onClick={(e) => e.stopPropagation()}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={() => finish(draft)}
+      onKeyDown={(e) => {
+        if (e.key !== 'Enter' && e.key !== 'Escape') return;
+        e.preventDefault();
+        e.stopPropagation();
+        finish(e.key === 'Enter' ? draft : null);
+      }}
+    />
   );
 }
 

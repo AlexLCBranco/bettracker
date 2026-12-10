@@ -12,7 +12,7 @@ import type { BatchInput, PPBatch, PPLeg, PPTicket } from '../pp';
 import { asSolo } from '../games';
 import { repairLegs } from '../settle';
 import type { GameLink } from '../gameLinks';
-import { applyDutchPatch, toDutchNotes, type DutchNote, type DutchNotePatch, type DutchNotes } from '../dutchNotes';
+import { applyDutchPatch, isDutchType, toDutchNotes, type DutchNote, type DutchNotePatch, type DutchNotes } from '../dutchNotes';
 import { nameCasing, type NameCasing } from '../tidy';
 import type { Mission, MissionInput } from '../missions';
 
@@ -133,7 +133,8 @@ const SCHEMA = [
     live_analysis TEXT NOT NULL DEFAULT '',
     post_analysis TEXT NOT NULL DEFAULT '',
     updated_at TEXT NOT NULL,
-    name TEXT
+    name TEXT,
+    type TEXT
   )`,
   // BT-76: missions (a bookmaker's task that pays a bonus); bets put on / taken off by hand as JSON lists of bet ids
   `CREATE TABLE IF NOT EXISTS missions (
@@ -210,6 +211,8 @@ async function migrate(c: Client): Promise<void> {
   // BT-84: a dutch's own name (NULL = the one written from its splits)
   const noteCols = new Set((await c.execute('PRAGMA table_info(dutch_notes)')).rows.map((r) => String(r.name)));
   if (!noteCols.has('name')) await c.execute('ALTER TABLE dutch_notes ADD COLUMN name TEXT');
+  // BT-85: a dutch's type set by hand (NULL = the one its splits give)
+  if (!noteCols.has('type')) await c.execute('ALTER TABLE dutch_notes ADD COLUMN type TEXT');
   // BT-81: one day's bets and their groups are found without reading every bet
   await c.batch(
     ['CREATE INDEX IF NOT EXISTS bets_game_date ON bets (game_date)', 'CREATE INDEX IF NOT EXISTS bets_dutch ON bets (dutch_id)', 'CREATE INDEX IF NOT EXISTS bets_rollover ON bets (rollover_id)'],
@@ -758,10 +761,10 @@ export async function applyUnitSize(money: Money, unitSize: number): Promise<num
 
 // ---- BT-73: a dutch's own label and notes ----
 
-const DUTCH_NOTE_COLS = 'dutch_id, label, pre_analysis, live_analysis, post_analysis, name';
-const toDutchNote = (x: Row): DutchNote => ({ dutchId: s(x.dutch_id), label: x.label == null ? null : s(x.label), name: x.name == null || x.name === '' ? null : s(x.name), preAnalysis: s(x.pre_analysis), liveAnalysis: s(x.live_analysis), postAnalysis: s(x.post_analysis) });
-const DUTCH_NOTE_UPSERT = 'INSERT OR REPLACE INTO dutch_notes (dutch_id, label, pre_analysis, live_analysis, post_analysis, updated_at, name) VALUES (?, ?, ?, ?, ?, ?, ?)';
-const dutchNoteArgs = (n: DutchNote, at: string) => [n.dutchId, n.label, n.preAnalysis, n.liveAnalysis, n.postAnalysis, at, n.name ?? null];
+const DUTCH_NOTE_COLS = 'dutch_id, label, pre_analysis, live_analysis, post_analysis, name, type';
+const toDutchNote = (x: Row): DutchNote => ({ dutchId: s(x.dutch_id), label: x.label == null ? null : s(x.label), name: x.name == null || x.name === '' ? null : s(x.name), type: isDutchType(x.type) ? x.type : null, preAnalysis: s(x.pre_analysis), liveAnalysis: s(x.live_analysis), postAnalysis: s(x.post_analysis) });
+const DUTCH_NOTE_UPSERT = 'INSERT OR REPLACE INTO dutch_notes (dutch_id, label, pre_analysis, live_analysis, post_analysis, updated_at, name, type) VALUES (?, ?, ?, ?, ?, ?, ?, ?)';
+const dutchNoteArgs = (n: DutchNote, at: string) => [n.dutchId, n.label, n.preAnalysis, n.liveAnalysis, n.postAnalysis, at, n.name ?? null, n.type ?? null];
 
 export async function listDutchNotes(): Promise<DutchNote[]> {
   const r = await (await db()).execute(`SELECT ${DUTCH_NOTE_COLS} FROM dutch_notes ORDER BY dutch_id`);

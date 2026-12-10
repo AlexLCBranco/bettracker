@@ -22,7 +22,7 @@ test('BT-59: key hints follow the selection, a hint click settles, hidden with s
   expect(await hints.boundingBox()).toEqual(box);
 
   // a dutch
-  await page.locator(`[data-dutch-id="${d}"]`).getByTestId('bet-text').first().click();
+  await page.locator(`[data-dutch-id="${d}"]`).getByTestId('dutch-name').click();
   await expect(hints).toContainText('1-9toggle');
   await expect(hints).toContainText('Shared leg', { ignoreCase: true });
   await expect(hints).not.toContainText('half-won');

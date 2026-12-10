@@ -2,7 +2,7 @@
 // BT-85 reads the same player rule for the dutch's type.
 
 import { betLabel } from './dutch';
-import type { DutchNote } from './dutchNotes';
+import type { DutchNote, DutchNotes, DutchType } from './dutchNotes';
 import { tidyText, type NameCasing } from './tidy';
 import type { Bet } from './types';
 
@@ -78,4 +78,17 @@ export const dutchName = (note: DutchNote | undefined, bets: Bet[], names: NameC
 export function typedDutchName(typed: string, bets: Bet[], names: NameCasing = new Map()): string | null {
   const t = typed.replace(/\s+/g, ' ').trim();
   return !t || t === autoDutchName(bets, names) ? null : t;
+}
+
+/** BT-85: the type its splits give: "single" when every split is about the same player (the name's rule), else "multi". */
+export const autoDutchType = (bets: Bet[]): DutchType => (splitTexts(bets).player ? 'single' : 'multi');
+
+/** BT-85: the dutch's type: the one set by hand, else the one its splits give. Never none. */
+export const dutchType = (note: DutchNote | undefined, bets: Bet[]): DutchType => note?.type ?? autoDutchType(bets);
+
+/** BT-85: the type of each dutch among the bets, by dutch id. */
+export function dutchTypes(bets: Bet[], notes: DutchNotes = {}): Map<string, DutchType> {
+  const groups = new Map<string, Bet[]>();
+  for (const b of bets) if (b.dutchId) groups.set(b.dutchId, [...(groups.get(b.dutchId) ?? []), b]);
+  return new Map([...groups].map(([id, g]) => [id, dutchType(notes[id], g)]));
 }

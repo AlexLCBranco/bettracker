@@ -7,7 +7,8 @@ import { ProfitText } from '@/components/BetTable';
 import { breakdown, vsNeeds, comboReport, DIMENSION_LABEL, DIMENSIONS, isSmallSample, SMALL_SAMPLE, sortRows, type Dimension, type Row, type SortKey } from '@/lib/analytics';
 import { formatDate } from '@/lib/dates';
 import { dutchHitReport } from '@/lib/hits';
-import { dutchStats } from '@/lib/dutchStats';
+import { dutchStats, dutchTypeRows, onlyDutchType, type TypeRow } from '@/lib/dutchStats';
+import { DUTCH_TYPE_LABEL, DUTCH_TYPES, type DutchType } from '@/lib/dutchNotes';
 import { ladderReport } from '@/lib/rollover';
 import { formatMoney, formatOdds, type MoneyScope } from '@/lib/money';
 import { byMoney } from '@/lib/scope';
@@ -69,6 +70,8 @@ function Analytics() {
   // BT-63: the period (shared with the Bets page and remembered) applies to the whole page
   const [period, setPeriod] = usePeriod();
   const [dutchMore, setDutchMore] = useStoredFlag('bettracker:dutch-more');
+  // BT-85: the Dutches block's tiles and tables for one type only (null = every dutch)
+  const [dutchKind, setDutchKind] = useState<DutchType | null>(null);
   const today = todayISO();
   const money = useMemo(() => filterBets(scoped, { ...NO_FILTERS, ...periodRange(period, today) }), [scoped, period, today]);
   const prevRange = previousRange(period, today);
@@ -92,8 +95,10 @@ function Analytics() {
   const sorted = useMemo(() => sortRows(rows, sort), [rows, sort]);
   const maxAbsProfit = Math.max(...rows.filter((r) => !r.parent).map((r) => Math.abs(r.profit)), 0);
   const combos = useMemo(() => comboReport(bets), [bets]);
-  const hits = useMemo(() => dutchHitReport(bets), [bets]);
-  const dutches = useMemo(() => dutchStats(bets), [bets]);
+  const typed = useMemo(() => onlyDutchType(bets, dutchKind, dutchNotes), [bets, dutchKind, dutchNotes]);
+  const hits = useMemo(() => dutchHitReport(typed), [typed]);
+  const dutches = useMemo(() => dutchStats(typed), [typed]);
+  const byType = useMemo(() => dutchTypeRows(bets, dutchNotes), [bets, dutchNotes]);
   const ladders = useMemo(() => ladderReport(bets), [bets]);
   const verdict = useMemo(() => cashoutVerdict(bets), [bets]);
   const profitScope: MoneyScope = scope === 'bonus' ? 'real' : scope;
@@ -226,8 +231,20 @@ function Analytics() {
         <>
           {/* BT-41: dutches as a whole and which of their splits hit; the BT-6 hit tiles live here */}
           <section className="card p-5" data-testid="dutches">
-            <h2 className="font-semibold">Dutches</h2>
-            <p className="mb-4 text-sm text-zinc-400">Each dutch is one bet: a win when its net profit is above 0. Money figures count settled dutches only.</p>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="font-semibold">Dutches</h2>
+                <p className="mb-4 text-sm text-zinc-400">Each dutch is one bet: a win when its net profit is above 0. Money figures count settled dutches only.</p>
+              </div>
+              {/* BT-85: the block for one type of dutch */}
+              <div role="group" aria-label="Dutch type" className="flex gap-1" data-testid="dutch-type-filter">
+                {([null, ...DUTCH_TYPES] as const).map((k) => (
+                  <button key={k ?? 'all'} className={`btn px-2 py-1 text-xs ${dutchKind === k ? 'border-emerald-600 text-white' : ''}`} aria-pressed={dutchKind === k} onClick={() => setDutchKind(k)}>
+                    {k ? DUTCH_TYPE_LABEL[k] : 'All'}
+                  </button>
+                ))}
+              </div>
+            </div>
             {dutches.settled === 0 ? (
               <p className="py-6 text-center text-sm text-zinc-500" data-testid="dutches-empty">
                 No settled dutches yet.
@@ -279,6 +296,8 @@ function Analytics() {
                 )}
 
                 <div className="grid gap-6 xl:grid-cols-2">
+                  {/* BT-85: full width, it has two more columns than the other tables */}
+                  <DutchTable label="By type" rows={byType} scope={scope} fmt={fmt} units={!!unitBets} kind="dutchType" extra={TYPE_EXTRA} className="xl:col-span-2" />
                   <div>
                     <h3 className="mb-2 text-sm font-medium text-zinc-300">Which split hits</h3>
                     <table className="w-full text-sm" aria-label="Which split hits">
@@ -457,7 +476,7 @@ function SmallMark() {
   );
 }
 
-function BreakdownRow({ r, maxAbsProfit, scope, fmt, units, open }: { r: Row; maxAbsProfit: number; scope: MoneyScope; fmt(n: number): string; units: boolean; open?(): void }) {
+function BreakdownRow({ r, maxAbsProfit, scope, fmt, units, open, extra }: { r: Row; maxAbsProfit: number; scope: MoneyScope; fmt(n: number): string; units: boolean; open?(): void; extra?: ReactNode }) {
   const width = maxAbsProfit > 0 ? (Math.abs(r.profit) / maxAbsProfit) * 100 : 0;
   // BT-65: a small sample keeps its numbers but loses its colours, and says so on hover and by the count
   const small = isSmallSample(r);
@@ -501,6 +520,7 @@ function BreakdownRow({ r, maxAbsProfit, scope, fmt, units, open }: { r: Row; ma
       <td className="px-3 py-2 text-right tabular-nums text-zinc-300" data-testid="cell-needs">
         {formatPercent(r.needs)}
       </td>
+      {extra}
       <td className="py-2 pl-3" aria-hidden>
         <div className="h-2 w-full rounded-full bg-zinc-900">
           <div className={`h-2 rounded-full ${small ? 'bg-zinc-600' : r.profit >= 0 ? 'bg-emerald-500/70' : 'bg-red-500/70'}`} style={{ width: `${width}%` }} />
@@ -511,11 +531,32 @@ function BreakdownRow({ r, maxAbsProfit, scope, fmt, units, open }: { r: Row; ma
 }
 
 /** BT-41: a dutch breakdown, same columns as the page's breakdown table (a dutch as one bet). */
-function DutchTable({ label, rows, scope, fmt, units, kind }: { label: string; rows: Row[]; scope: MoneyScope; fmt(n: number): string; units: boolean; kind: GroupKind }) {
+/** BT-85: the "By type" table's two extra columns. */
+const TYPE_EXTRA: DutchExtra = {
+  heads: [
+    { label: 'Avg odds', title: 'Average combined odds of the settled dutches: 1 / Σ(1 / split odds)' },
+    { label: 'Splits hit', title: 'Settled splits that won, of all settled splits (void left out)' },
+  ],
+  cells: (r) => {
+    const t = r as TypeRow;
+    return (
+      <>
+        <td className="px-3 py-2 text-right tabular-nums text-zinc-300" data-testid="cell-avg-odds">{t.averageOdds == null ? '-' : formatOdds(t.averageOdds, 2)}</td>
+        <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-zinc-300" data-testid="cell-splits-hit">
+          {t.splitHits}/{t.splitHits + t.splitMisses}
+        </td>
+      </>
+    );
+  },
+};
+
+type DutchExtra = { heads: { label: string; title: string }[]; cells(r: Row): ReactNode };
+
+function DutchTable({ label, rows, scope, fmt, units, kind, extra, className }: { label: string; rows: Row[]; scope: MoneyScope; fmt(n: number): string; units: boolean; kind: GroupKind; extra?: DutchExtra; className?: string }) {
   const router = useRouter();
   const maxAbsProfit = Math.max(...rows.map((r) => Math.abs(r.profit)), 0);
   return (
-    <div>
+    <div className={className}>
       <h3 className="mb-2 text-sm font-medium text-zinc-300">{label}</h3>
       <table className="w-full text-sm" aria-label={label}>
         <thead>
@@ -526,12 +567,17 @@ function DutchTable({ label, rows, scope, fmt, units, kind }: { label: string; r
                 {c.label === 'Bets' ? 'Dutches' : c.label}
               </th>
             ))}
+            {extra?.heads.map((h) => (
+              <th key={h.label} className="px-3 py-2 text-right font-medium" title={h.title}>
+                {h.label}
+              </th>
+            ))}
             <th className="w-[18%] py-2 pl-3 font-medium" aria-hidden />
           </tr>
         </thead>
         <tbody>
           {rows.map((r) => (
-            <BreakdownRow key={r.key} r={r} maxAbsProfit={maxAbsProfit} scope={scope} fmt={fmt} units={units} open={() => router.push(groupHref([{ kind, key: r.key }]))} />
+            <BreakdownRow key={r.key} r={r} maxAbsProfit={maxAbsProfit} scope={scope} fmt={fmt} units={units} open={() => router.push(groupHref([{ kind, key: r.key }]))} extra={extra?.cells(r)} />
           ))}
         </tbody>
       </table>

@@ -7,6 +7,8 @@ import { groupOutcome, groupRows } from './dutch';
 import { splitMark } from './hits';
 import { profit, realStake } from './money';
 import { chainAsBet, chainsOf } from './rollover';
+import { dutchTypes } from './dutchName';
+import { DUTCH_TYPE_LABEL, DUTCH_TYPES, type DutchNotes, type DutchType } from './dutchNotes';
 import type { Bet } from './types';
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -63,6 +65,7 @@ export interface DutchStats {
 }
 
 interface Dutch {
+  dutchId: string;
   splits: Bet[];
   /** The splits as money counts them: a banked split as its whole shot. */
   money: Bet[];
@@ -121,14 +124,63 @@ export function dutchGroupKeys(bets: Bet[]): Map<string, { splits: { key: string
   return out;
 }
 
-export function dutchStats(bets: Bet[]): DutchStats {
+/** The dutches among the bets, each with its splits as money counts them. */
+function dutchesOf(bets: Bet[]): Dutch[] {
   const chains = chainsOf(bets);
   const dutches: Dutch[] = [];
   for (const row of groupRows(bets)) {
     if (row.kind !== 'dutch') continue;
     const money = row.bets.map((b) => (b.rolloverId && chains.get(b.rolloverId) ? chainAsBet(chains.get(b.rolloverId)!, bets) : b));
-    dutches.push({ splits: row.bets, money, outcome: groupOutcome(money), odds: dutchCombinedOdds(row.bets) });
+    dutches.push({ dutchId: row.dutchId, splits: row.bets, money, outcome: groupOutcome(money), odds: dutchCombinedOdds(row.bets) });
   }
+  return dutches;
+}
+
+/** Settled splits that hit and missed (void left out). */
+function splitCounts(dutches: Dutch[]): { hits: number; misses: number } {
+  let hits = 0;
+  let misses = 0;
+  for (const d of dutches)
+    for (const b of d.splits) {
+      const m = splitMark(b);
+      if (m === 'hit') hits++;
+      else if (m === 'miss') misses++;
+    }
+  return { hits, misses };
+}
+
+/** BT-85: a "By type" row: the breakdown's columns plus average combined odds and splits hit (settled dutches). */
+export interface TypeRow extends Row {
+  key: DutchType;
+  averageOdds: number | null;
+  splitHits: number;
+  splitMisses: number;
+}
+
+/** BT-85: Single player and Multi player dutches, each as the breakdown counts them (pending in bets and wagered). */
+export function dutchTypeRows(bets: Bet[], notes: DutchNotes = {}): TypeRow[] {
+  const types = dutchTypes(bets, notes);
+  const all = dutchesOf(bets);
+  return DUTCH_TYPES.flatMap((type) => {
+    const ds = all.filter((d) => types.get(d.dutchId) === type);
+    if (!ds.length) return [];
+    const r = emptyRow(type, DUTCH_TYPE_LABEL[type]);
+    for (const d of ds) addTo(r, d);
+    const settled = ds.filter((d) => d.outcome !== 'pending');
+    const c = splitCounts(settled);
+    return [{ ...finish(r), key: type, averageOdds: settled.length ? settled.reduce((s, d) => s + d.odds, 0) / settled.length : null, splitHits: c.hits, splitMisses: c.misses }];
+  });
+}
+
+/** BT-85: the bets with only the dutches of one type left in (every other bet kept, so shots still count whole). */
+export function onlyDutchType(bets: Bet[], type: DutchType | null, notes: DutchNotes = {}): Bet[] {
+  if (!type) return bets;
+  const types = dutchTypes(bets, notes);
+  return bets.filter((b) => !b.dutchId || types.get(b.dutchId) === type);
+}
+
+export function dutchStats(bets: Bet[]): DutchStats {
+  const dutches = dutchesOf(bets);
 
   const all = emptyRow('all', 'All');
   const settled = dutches.filter((d) => d.outcome !== 'pending');

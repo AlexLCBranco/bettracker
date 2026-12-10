@@ -6,22 +6,6 @@ Items are grouped in batches (`**Batch:**` line, set in Claude chat): one Claude
 
 ## Ready
 
-### BT-85 — Dutch types: single player and multi player, split in Analytics
-**In short:** Every dutch is marked "Single player" or "Multi player", and Analytics shows how each kind is doing.
-**Batch:** A
-From the owner, 2026-12-10: "there should be different types of dutches for the analytics tab there are single player
-dutches for pts and ass and multi player dutches for other combinations u know what i mean".
-- Two types. Single player: every split is about the same player (his example: one player's points and assists).
-  Multi player: anything else.
-- The type sets itself the same way BT-84 finds the player in each split; one click on the type chip on the dutch row
-  changes it, and a type set by hand is never overwritten.
-- Analytics, "Dutches" block (BT-41): a "By type" table with the same columns as its other tables (dutches, wagered,
-  net profit, ROI, win rate, average combined odds, splits hit), and the block's tiles can be filtered to one type.
-- Old dutches get their type by the same rule the first time the page loads; none is left without one.
-- Only these two types: the owner named no others ("u know what i mean"). Do not add more; ask.
-**Tests:** unit for the type rule and for the by-type numbers; e2e: a single-player and a multi-player dutch land in the
-right rows, a hand change sticks after an edit and a reload.
-
 ### BT-86 — Links on labels
 **In short:** A bet's label can carry a link: the label chip then opens it in a new tab.
 **Batch:** B

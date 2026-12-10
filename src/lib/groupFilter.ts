@@ -2,7 +2,8 @@
 // address (/?sport=Basketball, /?odds=Semi, /?nb=nb, /?label=trap, /?dutchSplits=3, /?bet=<id>) and selects with the
 // same grouping function the Analytics row used, so the Bets page counts what the row counted.
 
-import type { DutchNotes } from './dutchNotes';
+import { DUTCH_TYPE_LABEL, isDutchType, type DutchNotes } from './dutchNotes';
+import { dutchTypes } from './dutchName';
 import { addDays, formatDayHeader, formatDayMonth, isValidISODate } from './dates';
 import { DIMENSION_LABEL, DIMENSIONS, groupKeyFn, inGroup, ODDS_BANDS, type Dimension } from './analytics';
 import { normalize } from './autocomplete';
@@ -13,7 +14,7 @@ import { rowDate } from './table';
 import type { Bet } from './types';
 
 // BT-69: 'day' / 'week' come from the Analytics Calendar (a day, or a week by its Monday)
-export type GroupKind = Dimension | 'dutchSplits' | 'dutchOdds' | 'bet' | 'day' | 'week';
+export type GroupKind = Dimension | 'dutchSplits' | 'dutchOdds' | 'dutchType' | 'bet' | 'day' | 'week';
 
 export interface GroupFilter {
   kind: GroupKind;
@@ -32,6 +33,7 @@ export const GROUP_PARAM: Record<GroupKind, string> = {
   label: 'label',
   dutchSplits: 'dutchSplits',
   dutchOdds: 'dutchOdds',
+  dutchType: 'dutchType',
   bet: 'bet',
   day: 'day',
   week: 'week',
@@ -39,7 +41,7 @@ export const GROUP_PARAM: Record<GroupKind, string> = {
 const KINDS = Object.keys(GROUP_PARAM) as GroupKind[];
 const TEXT_KINDS = new Set<GroupKind>(['sport', 'book', 'market', 'label']);
 
-export const GROUP_LABEL: Record<GroupKind, string> = { ...DIMENSION_LABEL, dutchSplits: 'Dutch splits', dutchOdds: 'Dutch odds', bet: 'Bet', day: 'Day', week: 'Week' };
+export const GROUP_LABEL: Record<GroupKind, string> = { ...DIMENSION_LABEL, dutchSplits: 'Dutch splits', dutchOdds: 'Dutch odds', dutchType: 'Dutch type', bet: 'Bet', day: 'Day', week: 'Week' };
 
 // the "Not set" / "Mixed" / "No label" keys start with \u0000: written "~not-set" in the address
 const encodeKey = (k: string) => k.replace(/^\u0000/, '~');
@@ -100,6 +102,12 @@ export function matchGroup(bets: Bet[], g: GroupFilter, notes: DutchNotes = {}):
     const pick = (b: Bet) => (b.dutchId ? keys.get(b.dutchId)?.[g.kind === 'dutchSplits' ? 'splits' : 'odds'] : undefined);
     const hit = bets.filter((b) => pick(b)?.key === g.key);
     return { bets: hit, label: hit[0] ? pick(hit[0])!.label : '' };
+  }
+  if (g.kind === 'dutchType') {
+    // BT-85: the dutches of one type (Single player / Multi player)
+    const types = dutchTypes(bets, notes);
+    const hit = bets.filter((b) => !!b.dutchId && types.get(b.dutchId) === g.key);
+    return { bets: hit, label: hit.length && isDutchType(g.key) ? DUTCH_TYPE_LABEL[g.key] : '' };
   }
   const d = g.kind;
   const fn = groupKeyFn(bets, d, notes);
