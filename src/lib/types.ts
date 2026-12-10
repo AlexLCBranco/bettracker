@@ -78,6 +78,8 @@ export interface Bet {
   label: string;
   /** BT-86: a web address carried by this bet's label (its chip opens it); empty or missing = none. */
   labelLink?: string;
+  /** BT-87: "Bank it if it wins": banked for a rollover by itself once it is settled as won; false / missing = off. */
+  bankOnWin?: boolean;
   /** BT-44: marked as a "no brainer" (its own on/off mark, separate from the label); false on older bets. */
   noBrainer: boolean;
   /** ISO timestamps, used for "most recent" ordering. */

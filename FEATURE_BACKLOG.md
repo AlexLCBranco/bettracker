@@ -6,21 +6,6 @@ Items are grouped in batches (`**Batch:**` line, set in Claude chat): one Claude
 
 ## Ready
 
-### BT-87 — "Bank it if it wins", set when the bet is made
-**In short:** On the new-bet form you can tick "Bank it if it wins": when that bet wins it goes to Banked by itself, ready for its next leg.
-**Batch:** B
-From the owner, 2026-12-10: "option of auto banking a smaller bet if it ends up being a win on the making a bet page
-somewhere in here in the new bet tab". (Banking today is a step done by hand on a won bet, BT-29.)
-- A "Bank it if it wins" tick on the new-bet form and in quick-add, for a bet below shot odds (under 1.8); shown but
-  off for the others.
-- Settled as a win: the bet is banked at once, exactly as the hand step of BT-29 does it (same Banked list, same
-  "what if", same later leg). Lost, void or cashed out: nothing is banked and the tick just goes away.
-- A small "banks on win" mark on the pending bet's row says it is set; a click turns it off.
-- Undo of the settle also undoes the banking.
-- **Answered (2026-12-10):** does "smaller bet" mean a bet under shot odds (1.8)? → "ok thats what i meant".
-**Tests:** unit for the rule; e2e: tick, settle W → the bet is in Banked; settle L → it is not; undo; turn the mark off
-before settling.
-
 Words the owner uses (keep them in the UI):
 - **PP**: one combination ticket aiming at total odds of about 20, placed with bonus money. (What the letters stand
   for was never said: do not expand them.)

@@ -2,6 +2,7 @@
 
 import { isValidISODate } from './dates';
 import { cleanLink } from './labelLink';
+import { autoBankable } from './autoBank';
 import { isReallySolo } from './quickadd';
 import { tidyBet } from './tidy';
 import { BET_TYPES, MONEY, RESULTS, SITUATIONS, WOULD_HAVE, type BetInput, type Leg, type Money, type Result, type WouldHave } from './types';
@@ -122,6 +123,8 @@ export function validateBet(raw: unknown): Validated {
       labelLink: str(r.label).trim() ? cleanLink(r.labelLink) : '',
       // BT-44: a missing mark (older files and clients) is off
       noBrainer: r.noBrainer === true || r.noBrainer === 1,
+      // BT-87: only a real or hypothetical bet under shot odds, not a ladder rung or a dutch split
+      bankOnWin: (r.bankOnWin === true || r.bankOnWin === 1) && autoBankable({ odds, money, ladder, dutchId }),
     },
   };
 }

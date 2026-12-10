@@ -39,6 +39,7 @@ import { DUTCH_TYPE_LABEL, dutchLabel, dutchTexts, groupLink, rolloverLabel } fr
 import { dutchName, dutchType, typedDutchName } from '@/lib/dutchName';
 import { normalize } from '@/lib/autocomplete';
 import { Annotator, LabelChip, LossLine } from './Annotator';
+import { BankOnWinMark } from './BankOnWin';
 import { bankAgainNeeds, chainLegs, chainPending, chainSummary, firstFactor, goalText, isLadder, ladderOf, ladderProgress, ladderStrip, needsText, tierOf, type ChainOutcome } from '@/lib/rollover';
 import type { Rollover } from './useRollover';
 import { CopyCardsButton } from './CardsCopy';
@@ -1341,6 +1342,7 @@ function BetRow({ b, day, open, toggle, selected, multi, desc, select, settle, s
               )}
               {b.noBrainer && !nested && <NoBrainerChip />}
               <MissionMark bets={[b]} />
+              {pending && b.bankOnWin && !b.rolloverId && <BankOnWinMark bet={b} />}
               {chip && <LabelChip label={chip} bets={[b]} link={b.labelLink} />}
               {/* BT-52: a dutch split or a chain's bet has its own notes, opened by hand (the switch opens its row's) */}
               <DescriptionMark rowKey={key} bets={[b]} control={desc} byHand={nested || !!link} />

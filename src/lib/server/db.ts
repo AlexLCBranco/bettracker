@@ -49,6 +49,7 @@ const SCHEMA = [
     money TEXT NOT NULL DEFAULT 'real',
     label TEXT NOT NULL DEFAULT '',
     label_link TEXT NOT NULL DEFAULT '',
+    bank_on_win INTEGER NOT NULL DEFAULT 0,
     no_brainer INTEGER NOT NULL DEFAULT 0,
     rollover_id TEXT,
     banked INTEGER NOT NULL DEFAULT 0,
@@ -204,6 +205,8 @@ async function migrate(c: Client): Promise<void> {
   if (!cols.has('no_brainer')) await c.execute('ALTER TABLE bets ADD COLUMN no_brainer INTEGER NOT NULL DEFAULT 0');
   // BT-86: existing labels carry no link
   if (!cols.has('label_link')) await c.execute("ALTER TABLE bets ADD COLUMN label_link TEXT NOT NULL DEFAULT ''");
+  // BT-87: existing bets are not set to bank on a win
+  if (!cols.has('bank_on_win')) await c.execute('ALTER TABLE bets ADD COLUMN bank_on_win INTEGER NOT NULL DEFAULT 0');
   const legCols = new Set((await c.execute('PRAGMA table_info(legs)')).rows.map((r) => String(r.name)));
   if (!legCols.has('actual')) await c.execute("ALTER TABLE legs ADD COLUMN actual TEXT NOT NULL DEFAULT ''");
   // existing PPs have no stake of their own: they keep the batch's
@@ -266,6 +269,7 @@ function rowToBet(r: Row, legs: Leg[]): Bet {
     money: r.money === 'hypothetical' || r.money === 'bonus' ? r.money : 'real',
     label: s(r.label),
     labelLink: s(r.label_link),
+    bankOnWin: Number(r.bank_on_win ?? 0) === 1,
     noBrainer: Number(r.no_brainer ?? 0) === 1,
     rolloverId: r.rollover_id == null || r.rollover_id === '' ? null : s(r.rollover_id),
     banked: Number(r.banked ?? 0) === 1,
@@ -385,6 +389,12 @@ export async function readDay(date: string): Promise<{ bets: Bet[]; dutchNotes: 
   };
 }
 
+/** BT-87: how many bets carry this rollover id (1 = a bet banked by itself, no next leg yet). */
+export async function chainSize(rolloverId: string): Promise<number> {
+  const r = await (await db()).execute({ sql: 'SELECT COUNT(*) AS n FROM bets WHERE rollover_id = ?', args: [rolloverId] });
+  return Number(r.rows[0]?.n ?? 0);
+}
+
 export async function getBet(id: string): Promise<Bet | null> {
   const c = await db();
   const [b, l] = await c.batch(
@@ -402,9 +412,9 @@ function writeStatements(bet: Bet): InStatement[] {
   return [
     {
       sql: `INSERT OR REPLACE INTO bets (id, book, placed_date, game_date, type, situation, stake, odds, result, cashout,
-            pre_analysis, live_analysis, post_analysis, bet_text, dutch_id, money, label, rollover_id, banked, ladder, would_have, unit_size, no_brainer, created_at, updated_at, label_link) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+            pre_analysis, live_analysis, post_analysis, bet_text, dutch_id, money, label, rollover_id, banked, ladder, would_have, unit_size, no_brainer, created_at, updated_at, label_link, bank_on_win) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       args: [bet.id, bet.book, bet.placedDate, bet.gameDate, bet.type, bet.situation, bet.stake, bet.odds, bet.result, bet.cashout,
-        bet.preAnalysis, bet.liveAnalysis ?? '', bet.postAnalysis, bet.betText, bet.dutchId, bet.money, bet.label, bet.rolloverId, bet.banked ? 1 : 0, bet.ladder ? JSON.stringify(bet.ladder) : null, bet.wouldHave ?? null, bet.unitSize ?? null, bet.noBrainer ? 1 : 0, bet.createdAt, bet.updatedAt, bet.labelLink ?? ''],
+        bet.preAnalysis, bet.liveAnalysis ?? '', bet.postAnalysis, bet.betText, bet.dutchId, bet.money, bet.label, bet.rolloverId, bet.banked ? 1 : 0, bet.ladder ? JSON.stringify(bet.ladder) : null, bet.wouldHave ?? null, bet.unitSize ?? null, bet.noBrainer ? 1 : 0, bet.createdAt, bet.updatedAt, bet.labelLink ?? '', bet.bankOnWin ? 1 : 0],
     },
     { sql: 'DELETE FROM legs WHERE bet_id = ?', args: [bet.id] },
     ...bet.legs.map((l, i) => ({
@@ -434,7 +444,7 @@ export async function createBets(inputs: BetInput[]): Promise<Bet[]> {
 
 const COLUMNS = {
   book: 'book', placedDate: 'placed_date', gameDate: 'game_date', type: 'type', situation: 'situation', stake: 'stake',
-  odds: 'odds', result: 'result', cashout: 'cashout', preAnalysis: 'pre_analysis', liveAnalysis: 'live_analysis', postAnalysis: 'post_analysis', betText: 'bet_text', dutchId: 'dutch_id', money: 'money', label: 'label', rolloverId: 'rollover_id', banked: 'banked', ladder: 'ladder', wouldHave: 'would_have', unitSize: 'unit_size', noBrainer: 'no_brainer', labelLink: 'label_link',
+  odds: 'odds', result: 'result', cashout: 'cashout', preAnalysis: 'pre_analysis', liveAnalysis: 'live_analysis', postAnalysis: 'post_analysis', betText: 'bet_text', dutchId: 'dutch_id', money: 'money', label: 'label', rolloverId: 'rollover_id', banked: 'banked', ladder: 'ladder', wouldHave: 'would_have', unitSize: 'unit_size', noBrainer: 'no_brainer', labelLink: 'label_link', bankOnWin: 'bank_on_win',
 } as const satisfies Partial<Record<keyof Bet, string>>;
 
 const sameLegs = (a: BetInput['legs'], b: Leg[]) =>

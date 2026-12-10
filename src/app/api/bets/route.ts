@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { createBets, getUnitSettings, listBets } from '@/lib/server/db';
 import type { BetInput } from '@/lib/types';
 import { validateBet } from '@/lib/validate';
+import { autoBankPatch } from '@/lib/autoBank';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,7 +20,8 @@ export async function POST(request: Request) {
   for (const [i, b] of raw.entries()) {
     const v = validateBet(b);
     if (!v.ok) return NextResponse.json({ error: many ? `Bet ${i + 1}: ${v.error}` : v.error }, { status: 400 });
-    inputs.push(v.value);
+    // BT-87: a bet logged already won, with the tick, is banked at once
+    inputs.push({ ...v.value, ...autoBankPatch(null, v.value) });
   }
   // BT-38: a new bet keeps the unit size of its money type in force now
   const { unitSizes } = await getUnitSettings();

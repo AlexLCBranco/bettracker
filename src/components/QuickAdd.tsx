@@ -6,7 +6,9 @@ import { emptyLeg, formToBet, newForm } from '@/lib/form';
 import { formatMoney, formatOdds } from '@/lib/money';
 import { parseQuickAdd, quickAddLegs, splitQuickAddText } from '@/lib/quickadd';
 import { moneyPreview, previewText, unitsToMoney } from '@/lib/units';
-import { newRolloverId } from '@/lib/rollover';
+import { newRolloverId, SHOT_TARGET } from '@/lib/rollover';
+import { autoBankable } from '@/lib/autoBank';
+import { BankOnWinTick } from './BankOnWin';
 import { isUndoKey } from '@/lib/undo';
 import { useApp } from './AppProvider';
 import { Autocomplete } from './Autocomplete';
@@ -16,6 +18,10 @@ export function QuickAdd() {
   const { bets, suggestFor, defaults, create, openNew, notify, undo, units } = useApp();
   const [line, setLine] = useState('');
   const [busy, setBusy] = useState(false);
+  // BT-87: "Bank it if it wins" for the next bet added here ("#bank" on the line does the same)
+  const [bankOn, setBankOn] = useState(false);
+  const typedOdds = parseQuickAdd(line).odds;
+  const bankAllowed = typedOdds == null || typedOdds < SHOT_TARGET;
   const ref = useRef<HTMLInputElement>(null);
 
   // Empty line: recent whole lines (stake @odds text) to repeat a bet. Typing: the text part is completed from past bet texts.
@@ -56,6 +62,7 @@ export function QuickAdd() {
       p = { ...parsed, stake: r.amount };
     }
     const legs = quickAddLegs(p.betText);
+    const bankOnWin = (bankOn || !!p.bankOnWin) && !p.ladder;
     const base = {
       ...newForm(defaults),
       ...(p.money ? { money: p.money } : {}),
@@ -65,22 +72,24 @@ export function QuickAdd() {
       legs: legs ? legs.map((selection) => ({ ...emptyLeg(defaults.sport), selection })) : [],
     };
     if (!p.ok) {
-      openNew({ type: base.type, legs: base.legs, stake: p.stake != null ? String(p.stake) : '', odds: p.odds != null ? String(p.odds) : '', betText: p.betText, noBrainer: base.noBrainer, ...(p.money ? { money: p.money } : {}) });
+      openNew({ type: base.type, legs: base.legs, stake: p.stake != null ? String(p.stake) : '', odds: p.odds != null ? String(p.odds) : '', betText: p.betText, noBrainer: base.noBrainer, bankOnWin, ...(p.money ? { money: p.money } : {}) });
+      setBankOn(false);
       notify(`${p.reason}: finish the bet in the form`);
       setLine('');
       return;
     }
     const v = formToBet({ ...base, stake: String(p.stake), odds: String(p.odds), betText: p.betText });
     if (!v.ok) {
-      openNew({ type: base.type, legs: base.legs, stake: String(p.stake), odds: String(p.odds), betText: p.betText, money: base.money, noBrainer: base.noBrainer });
+      openNew({ type: base.type, legs: base.legs, stake: String(p.stake), odds: String(p.odds), betText: p.betText, money: base.money, noBrainer: base.noBrainer, bankOnWin });
       notify(v.error, 'error');
       return;
     }
     setBusy(true);
     try {
       // BT-35: "ladder" on the line: rung 1 of a new ladder
-      await create(p.ladder ? { ...v.value, rolloverId: newRolloverId(), ladder: { ...p.ladder, taken: false } } : v.value);
+      await create(p.ladder ? { ...v.value, rolloverId: newRolloverId(), ladder: { ...p.ladder, taken: false } } : { ...v.value, bankOnWin: bankOnWin && autoBankable(v.value) });
       setLine('');
+      setBankOn(false);
       notify(`Saved: ${formatMoney(p.stake, v.value.money)} @${formatOdds(p.odds)} ${p.betText}`.trim());
     } catch (e) {
       notify((e as Error).message, 'error');
@@ -117,7 +126,7 @@ export function QuickAdd() {
           toQuery={(v) => splitQuickAddText(v).text}
           applySuggestion={(v, s) => (v.trim() ? splitQuickAddText(v).prefix + s : s)}
           placeholder="Quick add: 150 @2.10 lakers ml"
-          title='Quick add: "150 @2.10 lakers ml" then Enter. "1u" = 1 unit (unit sizes on the Bankroll page). "B$150" = bonus money, "H$150" = hypothetical, "R$150" = real. "ladder" (or "ladder:5" rungs, "ladder:R$1600" amount) starts a ladder. "#nb" marks a no brainer.'
+          title='Quick add: "150 @2.10 lakers ml" then Enter. "1u" = 1 unit (unit sizes on the Bankroll page). "B$150" = bonus money, "H$150" = hypothetical, "R$150" = real. "ladder" (or "ladder:5" rungs, "ladder:R$1600" amount) starts a ladder. "#nb" marks a no brainer. "#bank" banks it if it wins.'
           aria-label="Quick add"
           data-testid="quick-add"
           className="field w-full"
@@ -131,6 +140,7 @@ export function QuickAdd() {
           </span>
         )}
       </div>
+      <BankOnWinTick compact on={bankOn} allowed={bankAllowed} onChange={setBankOn} />
       <button type="submit" className="btn btn-primary" disabled={busy}>
         Add
       </button>

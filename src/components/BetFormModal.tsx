@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { autoBankable } from '@/lib/autoBank';
+import { BankOnWinTick } from './BankOnWin';
 import { formatDate, parseDateInput } from '@/lib/dates';
 import { defaultStake, editPatch, emptyLeg, formFromBet, formToBet, legsOdds, newForm, nextForm, withMoney, overridesLegs, withLegs, type BetForm, type LegForm } from '@/lib/form';
 import { formatMoney, formatOdds, MONEY_SYMBOL, oddsFromText, parseNumber, profitMoney, winReturn } from '@/lib/money';
@@ -51,6 +53,8 @@ function FormBody() {
   const [ladderOn, setLadderOn] = useState(!!ladderStart);
   const [goalRungs, setGoalRungs] = useState(ladderStart?.goalRungs != null ? String(ladderStart.goalRungs) : '');
   const [goalAmount, setGoalAmount] = useState(ladderStart?.goalAmount != null ? String(ladderStart.goalAmount) : '');
+  // BT-87: "Bank it if it wins" (a new bet under shot odds only)
+  const [bankOn, setBankOn] = useState(!!(req?.mode === 'new' && req.prefill?.bankOnWin));
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const stakeRef = useRef<HTMLInputElement>(null);
@@ -94,7 +98,7 @@ function FormBody() {
         const ga = goalAmount.trim() ? parseNumber(goalAmount) : null;
         if ((gr != null && !(gr >= 1)) || (goalAmount.trim() && ga == null)) throw new Error('The ladder goal must be a number of rungs or an amount');
         await create({ ...v.value, rolloverId: newRolloverId(), banked: false, ladder: { goalRungs: gr, goalAmount: ga, taken: false } });
-      } else await create(v.value);
+      } else await create({ ...v.value, bankOnWin: bankOn && autoBankable(v.value) });
       if (tonePick && f.label.trim() && tonePick !== toneOf(labelTones, f.label)) void setLabelTone(f.label, tonePick);
       setTonePick(null);
       if (!rollover) notify(editing ? 'Bet updated' : 'Bet saved');
@@ -238,6 +242,8 @@ function FormBody() {
           <input type="checkbox" checked={f.noBrainer} onChange={(e) => set('noBrainer', e.target.checked)} aria-label="No brainer" />
           No brainer
         </label>
+
+        {!editing && !rollover && <BankOnWinTick on={bankOn} allowed={!ladderOn && odds != null && autoBankable({ odds, money: f.money, ladder: null, dutchId: null })} onChange={setBankOn} />}
 
         {presets.length > 0 && !rollover && (
           <div className="flex flex-wrap items-center gap-2 text-xs">

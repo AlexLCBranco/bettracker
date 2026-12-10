@@ -46,6 +46,8 @@ export interface BetForm {
   actual: string;
   /** BT-44: the no brainer mark. */
   noBrainer: boolean;
+  /** BT-87: "Bank it if it wins", as a prefill (quick add sending a line on to the form). */
+  bankOnWin?: boolean;
 }
 
 export const emptyLeg = (sport = ''): LegForm => ({ sport, game: '', market: '', selection: '', odds: '', result: 'pending', actual: '' });
@@ -259,6 +261,8 @@ export function editPatch(editing: Bet, value: BetInput, sizes: UnitSizes = NO_U
     wouldHave: editing.wouldHave,
     // BT-86: the form has no link field: the label's link stays while there is a label
     labelLink: value.label.trim() ? (editing.labelLink ?? '') : '',
+    // BT-87: the tick is set on the new-bet form only; an edit keeps it
+    bankOnWin: !!editing.bankOnWin,
     unitSize: money === editing.money ? editing.unitSize : sizes[money],
     money,
   };

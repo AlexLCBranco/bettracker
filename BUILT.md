@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-10
+- BT-87 — "Bank it if it wins", set when the bet is made (v0.127.0)
+  A tick on the new-bet form and next to quick add (or "#bank" on the line), for a bet under 1.80: when it wins it goes to Banked by itself, ready for its next leg; the pending row shows "⤴ banks on win" (click to turn it off).
 - Editing a bet or a dutch in its form keeps its label link (v0.126.1)
 - BT-86 — Links on labels (v0.126.0)
   Type or paste a web address after the #label in the label editor: the chip gets a small ↗ that opens it in a new tab (one bet, or a dutch's own label).

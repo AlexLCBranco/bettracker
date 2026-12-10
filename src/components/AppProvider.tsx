@@ -418,6 +418,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const bet = await write<Bet>(`/api/bets/${id}`, { method: 'PATCH', body: JSON.stringify(patch) });
         // a newer edit of this bet is in flight or done: its response (read after both writes) is the one to show
         if (updates.isLatest(id, token)) setBets((bs) => bs.map((b) => (b.id === id ? bet : b)));
+        // BT-87: the server banked it on its win ("Bank it if it wins")
+        if (before && bet.bankOnWin && bet.banked && !before.banked) notify(`Banked: ${describe(bet)}, ready for its next leg`);
         return bet;
       } catch (e) {
         failed = true;
