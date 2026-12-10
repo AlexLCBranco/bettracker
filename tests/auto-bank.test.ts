@@ -10,7 +10,7 @@ import type { Bet, BetInput } from '@/lib/types';
 
 const input = (over: Partial<Bet> = {}): BetInput => {
   const { id: _i, createdAt: _c, updatedAt: _u, ...rest } = bet({ odds: 1.5, bankOnWin: true, ...over });
-  void _i, _c, _u;
+  void [_i, _c, _u];
   return rest as BetInput;
 };
 
