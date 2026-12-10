@@ -59,6 +59,29 @@ Today: `src/app/(app)/betting-tool/page.tsx` starts with `stake: '100'`.
 - Only the start value changes: editing a saved dutch keeps its own stake.
 **Tests:** e2e: open the dutch helper, the stake box reads 1000; unit where the start value lives.
 
+### BT-95 — Bets page tabs: All · Open · Settled · Banked
+**In short:** "To settle" and "Upcoming" become one "Open" tab, with the bets ready to settle at its top, and a new "Settled" tab shows the finished ones.
+**Batch:** A
+From the owner, 2026-12-10, with a screenshot of the tabs "To settle 3 | Upcoming": "these names could be better or like
+better distributed", then "what do the usual betting log websites do here". The usual pattern (checked in chat: Betfair
+has Open / Settled, RotoWire has Active Bets / Settled Bets): one tab for bets not settled yet, one for settled ones,
+never split by date. The owner's "go": 2026-12-10.
+Today (`src/lib/view.ts`): All · To settle (pending bets whose game date is today or earlier) · Upcoming (pending bets on
+games after today) · Banked.
+- The tabs become All · Open · Settled · Banked.
+- Open: every pending bet. First, under a small "Ready to settle" line, the bets whose game date is today or earlier
+  (what "To settle" holds today, same order, same keyboard settle queue); then, under a "Later" line, the bets on games
+  after today (what "Upcoming" holds today). A line with nothing under it is not shown.
+- The count badge stays on the Open tab and still counts only the ready-to-settle bets (the amber number of today), and
+  the header's "n to settle" link and the menu's badge open the Open tab.
+- Settled: every settled bet, newest day first, with the same rows, filters and totals as All.
+- Banked does not change. A bet cashed out today stays on Open as it stays on To settle / Upcoming today.
+- Old addresses keep working: `?tab=settle`, `?tab=upcoming` and `?tab=pending` open Open.
+- Hover texts say each tab in plain words; the table's alignment does not change.
+**Tests:** unit for which bets each tab holds and the two groups' order, and for the old addresses; e2e: a bet due today
+and one due next week sit under the right line of Open, the badge counts one, settling moves the bet to Settled, the
+header link and old addresses land on Open.
+
 ### BT-91 — Calendar: click a day and see that day's bets as cards
 **In short:** Clicking a day on the Calendar opens a panel with every bet of that day drawn as a card.
 **Batch:** B
@@ -151,14 +174,3 @@ database test for the field; e2e: set each chip, the tag shows, the Analytics ta
 fix old bets one by one and all at once, undo.
 
 ## Held (needs the owner's "go"; never built from "build the backlog")
-
-### BT-95 — Bets page tabs: better names
-**In short:** The tabs "To settle" and "Upcoming" get clearer names.
-From the owner, 2026-12-10, with a screenshot of the tabs "To settle 3 | Upcoming": "these names could be better or like
-better distributed".
-Today (`src/lib/view.ts`): All · To settle (pending bets whose game date is today or earlier) · Upcoming (pending bets on
-games after today) · Banked.
-Proposal (waits for the owner's pick): All · Today & overdue · Later · Banked, with the count on each of the three open
-tabs (today only "To settle" has one).
-**Open question for the owner:** is it the words that bother you, or where the tabs sit (you wrote "better
-distributed")? If it is the place, say where you look for them.
