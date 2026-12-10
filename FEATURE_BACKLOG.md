@@ -67,7 +67,7 @@ somewhere in here in the new bet tab". (Banking today is a step done by hand on 
   "what if", same later leg). Lost, void or cashed out: nothing is banked and the tick just goes away.
 - A small "banks on win" mark on the pending bet's row says it is set; a click turns it off.
 - Undo of the settle also undoes the banking.
-- If "smaller bet" meant something other than a bet under shot odds, the owner says so: ask, do not guess.
+- **Answered (2026-12-10):** does "smaller bet" mean a bet under shot odds (1.8)? → "ok thats what i meant".
 **Tests:** unit for the rule; e2e: tick, settle W → the bet is in Banked; settle L → it is not; undo; turn the mark off
 before settling.
 
