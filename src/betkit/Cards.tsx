@@ -33,7 +33,10 @@ export function Card({ card, tones }: { card: BetCard; tones: LabelTones }) {
   return (
     <div className={`rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2.5 font-sans text-zinc-100 ${TONE_EDGE[card.pill.tone]}`} style={{ width: CARD_WIDTH }} data-testid="bet-card" data-kind={card.kind}>
       <div className="flex items-start justify-between gap-2">
-        <span className="text-sm font-semibold leading-5 [overflow-wrap:anywhere]">{card.title}</span>
+        <span className="text-sm font-semibold leading-5 [overflow-wrap:anywhere]">
+          {card.title}
+          {card.count && <span className="ml-1 whitespace-nowrap text-[11px] font-normal text-zinc-500">{card.count}</span>}
+        </span>
         <Pill pill={card.pill} />
       </div>
       {card.game && <div className="mt-0.5 text-[11px] leading-4 text-zinc-400 [overflow-wrap:anywhere]">{card.game}</div>}

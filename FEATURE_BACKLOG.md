@@ -6,25 +6,6 @@ Items are grouped in batches (`**Batch:**` line, set in Claude chat): one Claude
 
 ## Ready
 
-### BT-84 — A dutch gets a real name, written by itself from its splits
-**In short:** A dutch is called what it is, like "Jenkins 30 pts or 6 ast", instead of "Dutch ×2", and you can type your own name over it.
-**Batch:** A
-From the owner, 2026-12-10: "i think i should be able to name the actual dutches like in here would be Jenkins 30 pts
-and or 6 ass maybe automatic based on whatevers written on each split". (The screenshot he meant for this did not come
-through: the sixth image was the fifth again. Today's title is "Dutch ×N", `betCards` in `src/lib/cards.ts`.)
-- The name writes itself from the splits' own text. All splits about the same player: his name once, then each split's
-  part joined by "or" ("Jenkins 30 pts or 6 ast"). Different players: each split in full, joined by " / "
-  ("Jenkins 30 pts / Cunningham 8 ast"). A leg every split shares is said once at the end
-  ("... + Celtics W").
-- It follows the splits while they are edited, until the owner types a name of his own; an emptied name goes back to
-  the automatic one.
-- The name is the dutch's title everywhere "Dutch ×N" is shown today: the Bets table row, the bet cards (Copy cards and
-  the betkit the whiteboard uses), Analytics lists. "×N" stays as a small count beside it.
-- Long names wrap, never "…" (owner's rule), and the table's columns stay aligned.
-- The dutch's own label and notes (BT-73) stay as they are: the name is not the label.
-**Tests:** unit for the name from splits (same player, different players, shared leg, three splits, odd text falls back
-to the splits joined); e2e: log a dutch, see the name, rename it, clear it, edit a split and the automatic name follows.
-
 ### BT-85 — Dutch types: single player and multi player, split in Analytics
 **In short:** Every dutch is marked "Single player" or "Multi player", and Analytics shows how each kind is doing.
 **Batch:** A

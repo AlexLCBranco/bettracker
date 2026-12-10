@@ -1071,7 +1071,7 @@ test('BT-17–22: combo rows with legs and counts, same styling on every row, ti
   await expect(page.locator(`[data-bet-id="${one.id}"]`).getByRole('button', { name: 'Mark Won' })).toBeVisible();
 
   // BT-19: no "Dutch" chip in the Bet column; won with 1/2 hit is green
-  await expect(dutch.getByTestId('bet-text')).toHaveText('Dutch ×2');
+  await expect(dutch.getByTestId('dutch-name')).toHaveText('Home / Away'); // BT-84: named from its splits
   await expect(page.locator(`[data-split-of="${d}"] [data-testid=bet-text]`)).toHaveText(['Home', 'Away']);
   await expect(dutch.getByTestId('result-sub')).toHaveText('1 of 2 splits hit');
 
@@ -1168,9 +1168,9 @@ test('BT-23 / BT-26: bets grouped by day, one pill per row, the muted line, spli
   await expect(bet('lost combo').getByTestId('combo-games')).toHaveText('Celtics @ Warriors / Lakers @ Nets');
   await expect(bet('paper').getByRole('button', { name: 'Edit Game', exact: true })).toHaveText('+ add game');
 
-  // type tags: Combo ×n, Dutch ×n, LIVE only when live
+  // type tags: Combo ×n, a dutch's ×n beside its name (BT-84), LIVE only when live
   await expect(bet('lost combo').getByTestId('type')).toHaveText('Combo ×2');
-  await expect(dutch.getByTestId('type')).toHaveText('Dutch ×2');
+  await expect(dutch.getByTestId('type')).toHaveText('×2');
   await expect(bet('live one').getByTestId('live-tag')).toBeVisible();
   await expect(bet('solo won').getByTestId('live-tag')).toHaveCount(0);
 

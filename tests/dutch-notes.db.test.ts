@@ -21,7 +21,7 @@ describe('dutch notes in the database', () => {
   it('stores a label and notes field by field, and reads them back', async () => {
     expect(await db.listDutchNotes()).toEqual([]);
     await db.patchDutchNote('d1', { preAnalysis: 'both sides of Franz' });
-    expect(await db.listDutchNotes()).toEqual([{ dutchId: 'd1', label: null, preAnalysis: 'both sides of Franz', liveAnalysis: '', postAnalysis: '' }]);
+    expect(await db.listDutchNotes()).toEqual([{ dutchId: 'd1', label: null, name: null, preAnalysis: 'both sides of Franz', liveAnalysis: '', postAnalysis: '' }]);
     await db.patchDutchNote('d1', { label: 'good read' });
     expect((await db.listDutchNotes())[0]).toMatchObject({ label: 'good read', preAnalysis: 'both sides of Franz' });
   });

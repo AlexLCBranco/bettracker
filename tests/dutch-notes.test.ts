@@ -48,7 +48,7 @@ describe('the rollover label', () => {
 describe('storing and reading', () => {
   it('a patch changes only the fields it names, and undoes back', () => {
     const a = applyDutchPatch(undefined, 'd', { preAnalysis: 'why' });
-    expect(a).toEqual({ dutchId: 'd', label: null, preAnalysis: 'why', liveAnalysis: '', postAnalysis: '' });
+    expect(a).toEqual({ dutchId: 'd', label: null, name: null, preAnalysis: 'why', liveAnalysis: '', postAnalysis: '' });
     const b = applyDutchPatch(a, 'd', { label: 'x' });
     expect(b.preAnalysis).toBe('why');
     expect(applyDutchPatch(b, 'd', revertDutchPatch(a, 'd', { label: 'x' }))).toEqual(a);

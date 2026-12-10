@@ -2,6 +2,10 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
+## 2026-12-10
+- BT-84 — A dutch gets a real name, written by itself from its splits (v0.124.0)
+  A dutch is called what it is ("Jenkins 30 pts or 6 ast", or each split joined by " / " for different players) on its row and its cards, with "×2" beside it; double click the name to type your own, empty it to go back.
+
 ## 2026-12-08
 - BT-46 — Day header opens that day's gauntlet whiteboard page (v0.123.0)
   Each day in the Bets table has a "Board" mark beside NBA and Football: it opens the whiteboard page named after that day in a new tab, and gauntlet says so when there is none.

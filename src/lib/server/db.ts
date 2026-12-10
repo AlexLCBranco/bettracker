@@ -132,7 +132,8 @@ const SCHEMA = [
     pre_analysis TEXT NOT NULL DEFAULT '',
     live_analysis TEXT NOT NULL DEFAULT '',
     post_analysis TEXT NOT NULL DEFAULT '',
-    updated_at TEXT NOT NULL
+    updated_at TEXT NOT NULL,
+    name TEXT
   )`,
   // BT-76: missions (a bookmaker's task that pays a bonus); bets put on / taken off by hand as JSON lists of bet ids
   `CREATE TABLE IF NOT EXISTS missions (
@@ -206,6 +207,9 @@ async function migrate(c: Client): Promise<void> {
   // existing PP legs are single selections, not combos
   const ppLegCols = new Set((await c.execute('PRAGMA table_info(pp_legs)')).rows.map((r) => String(r.name)));
   if (!ppLegCols.has('parts')) await c.execute("ALTER TABLE pp_legs ADD COLUMN parts TEXT NOT NULL DEFAULT '[]'");
+  // BT-84: a dutch's own name (NULL = the one written from its splits)
+  const noteCols = new Set((await c.execute('PRAGMA table_info(dutch_notes)')).rows.map((r) => String(r.name)));
+  if (!noteCols.has('name')) await c.execute('ALTER TABLE dutch_notes ADD COLUMN name TEXT');
   // BT-81: one day's bets and their groups are found without reading every bet
   await c.batch(
     ['CREATE INDEX IF NOT EXISTS bets_game_date ON bets (game_date)', 'CREATE INDEX IF NOT EXISTS bets_dutch ON bets (dutch_id)', 'CREATE INDEX IF NOT EXISTS bets_rollover ON bets (rollover_id)'],
@@ -334,8 +338,8 @@ export async function readDay(date: string): Promise<{ bets: Bet[]; dutchNotes: 
     [
       ids.length ? { sql: `SELECT * FROM legs WHERE bet_id IN (${marks(ids.length)}) ORDER BY bet_id, position`, args: ids } : 'SELECT * FROM legs WHERE 0',
       noteIds.length
-        ? { sql: `SELECT dutch_id, label, pre_analysis, live_analysis, post_analysis FROM dutch_notes WHERE dutch_id IN (${marks(noteIds.length)})`, args: noteIds }
-        : 'SELECT dutch_id, label, pre_analysis, live_analysis, post_analysis FROM dutch_notes WHERE 0',
+        ? { sql: `SELECT ${DUTCH_NOTE_COLS} FROM dutch_notes WHERE dutch_id IN (${marks(noteIds.length)})`, args: noteIds }
+        : `SELECT ${DUTCH_NOTE_COLS} FROM dutch_notes WHERE 0`,
       {
         sql: `SELECT b.id AS id, b.bet_text AS bet_text, l.game AS game, l.selection AS selection, l.market AS market
               FROM bets b LEFT JOIN legs l ON l.bet_id = b.id
@@ -754,19 +758,20 @@ export async function applyUnitSize(money: Money, unitSize: number): Promise<num
 
 // ---- BT-73: a dutch's own label and notes ----
 
-const toDutchNote = (x: Row): DutchNote => ({ dutchId: s(x.dutch_id), label: x.label == null ? null : s(x.label), preAnalysis: s(x.pre_analysis), liveAnalysis: s(x.live_analysis), postAnalysis: s(x.post_analysis) });
-const DUTCH_NOTE_UPSERT = 'INSERT OR REPLACE INTO dutch_notes (dutch_id, label, pre_analysis, live_analysis, post_analysis, updated_at) VALUES (?, ?, ?, ?, ?, ?)';
-const dutchNoteArgs = (n: DutchNote, at: string) => [n.dutchId, n.label, n.preAnalysis, n.liveAnalysis, n.postAnalysis, at];
+const DUTCH_NOTE_COLS = 'dutch_id, label, pre_analysis, live_analysis, post_analysis, name';
+const toDutchNote = (x: Row): DutchNote => ({ dutchId: s(x.dutch_id), label: x.label == null ? null : s(x.label), name: x.name == null || x.name === '' ? null : s(x.name), preAnalysis: s(x.pre_analysis), liveAnalysis: s(x.live_analysis), postAnalysis: s(x.post_analysis) });
+const DUTCH_NOTE_UPSERT = 'INSERT OR REPLACE INTO dutch_notes (dutch_id, label, pre_analysis, live_analysis, post_analysis, updated_at, name) VALUES (?, ?, ?, ?, ?, ?, ?)';
+const dutchNoteArgs = (n: DutchNote, at: string) => [n.dutchId, n.label, n.preAnalysis, n.liveAnalysis, n.postAnalysis, at, n.name ?? null];
 
 export async function listDutchNotes(): Promise<DutchNote[]> {
-  const r = await (await db()).execute('SELECT dutch_id, label, pre_analysis, live_analysis, post_analysis FROM dutch_notes ORDER BY dutch_id');
+  const r = await (await db()).execute(`SELECT ${DUTCH_NOTE_COLS} FROM dutch_notes ORDER BY dutch_id`);
   return r.rows.map(toDutchNote);
 }
 
 /** Changes only the fields the patch names; the dutch's note is created on its first save. */
 export async function patchDutchNote(dutchId: string, patch: DutchNotePatch): Promise<DutchNote> {
   const c = await db();
-  const r = await c.execute({ sql: 'SELECT dutch_id, label, pre_analysis, live_analysis, post_analysis FROM dutch_notes WHERE dutch_id = ?', args: [dutchId] });
+  const r = await c.execute({ sql: `SELECT ${DUTCH_NOTE_COLS} FROM dutch_notes WHERE dutch_id = ?`, args: [dutchId] });
   const next = applyDutchPatch(r.rows[0] ? toDutchNote(r.rows[0]) : undefined, dutchId, patch);
   await c.execute({ sql: DUTCH_NOTE_UPSERT, args: dutchNoteArgs(next, new Date().toISOString()) });
   return next;

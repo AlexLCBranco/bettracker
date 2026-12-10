@@ -19,7 +19,7 @@ describe('rows to cards', () => {
 
     expect(cards.map((c) => [c.kind, c.title, c.lines.length])).toEqual([
       ['bet', 'Lakers ML', 0],
-      ['dutch', 'Dutch ×2', 2],
+      ['dutch', 'Jokic 12+ ass / Murray 25+ pts', 2],
       ['rollover', 'Rollover ×2', 2],
       ['ladder', 'Ladder ×2', 2],
     ]);

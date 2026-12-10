@@ -98,7 +98,7 @@ describe('one day read from the database', () => {
     const d1 = await answer(D1);
     expect(d1.cards.map((c) => c.kind).sort()).toEqual(['bet', 'bet', 'bet', 'bet', 'dutch']);
     expect(d1.cards.find((c) => c.key === `bet:${plain.id}`)).toMatchObject({ title: 'McCain 25+ pts', label: 'Good read', noBrainer: true, actual: '27' });
-    expect(d1.cards.find((c) => c.kind === 'dutch')).toMatchObject({ title: 'Dutch ×2', label: 'injury' });
+    expect(d1.cards.find((c) => c.kind === 'dutch')).toMatchObject({ title: 'Split A / Split B', count: '×2', label: 'injury' });
     expect(d1.money).toBe('real');
     expect(d1.cards.map((c) => c.title)).not.toContain('Hypothetical bet');
     expect((await answer(D1, false, 'both')).cards.map((c) => c.title)).toContain('Hypothetical bet');

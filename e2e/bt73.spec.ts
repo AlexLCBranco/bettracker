@@ -50,8 +50,8 @@ test('BT-73: label a pending dutch, write a dutch note, reload: both there, the 
   const box = page.locator(`[data-desc-for="dutch:${d}"]`);
   await expect(box.getByTestId('desc-bet')).toHaveCount(3);
   await expect(box.getByTestId('desc-bet').first()).toHaveAttribute('data-dutch-note', 'true');
-  await expect(box.getByTestId('desc-bet').first()).toContainText('Dutch ×2 · Magic vs Cavaliers');
-  await box.getByLabel('Pre note: Dutch ×2 · Magic vs Cavaliers').fill('both sides of Franz');
+  await expect(box.getByTestId('desc-bet').first()).toContainText(`${tag} Franz 30 pts / ${tag} Franz 10 ass ×2 · Magic vs Cavaliers`);
+  await box.getByLabel(`Pre note: ${tag} Franz 30 pts / ${tag} Franz 10 ass ×2 · Magic vs Cavaliers`).fill('both sides of Franz');
   await page.getByTestId('stats').click({ position: { x: 4, y: 4 } });
   await expect(box).toHaveCount(0);
   await saved(page);

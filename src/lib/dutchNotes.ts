@@ -13,12 +13,14 @@ export interface DutchNote extends Texts {
    * split, and that shared label still reads as the dutch's (nothing is rewritten until the label is edited).
    */
   label: string | null;
+  /** BT-84: a name typed for the dutch; null = the one written from its splits (`dutchName`, src/lib/dutchName.ts). */
+  name?: string | null;
 }
 
 export type DutchNotes = Record<string, DutchNote>;
 export type DutchNotePatch = Partial<Omit<DutchNote, 'dutchId'>>;
 
-export const emptyDutchNote = (dutchId: string): DutchNote => ({ dutchId, label: null, preAnalysis: '', liveAnalysis: '', postAnalysis: '' });
+export const emptyDutchNote = (dutchId: string): DutchNote => ({ dutchId, label: null, name: null, preAnalysis: '', liveAnalysis: '', postAnalysis: '' });
 
 /** The label shown on the dutch row: its own, else (never set) the one every split shares. */
 export const dutchLabel = (note: DutchNote | undefined, bets: Bet[]): string => note?.label ?? sharedLabel(bets);
@@ -52,15 +54,18 @@ export function planRolloverLabel(note: DutchNote | undefined, typed: string): {
 }
 
 const cleanLabel = (v: unknown) => (typeof v === 'string' ? v : '').replace(/\s+/g, ' ').trim().slice(0, 60);
+/** A typed dutch name: one line, at most 200 characters; empty = back to the automatic name (null). */
+const cleanName = (v: unknown) => (typeof v === 'string' ? v : '').replace(/\s+/g, ' ').trim().slice(0, 200) || null;
 const cleanText = (v: unknown) => (typeof v === 'string' ? v : '').trim().slice(0, 20_000);
 const ID = /^[A-Za-z0-9_-]{1,100}$/;
 
 /** Checks a patch from the browser: only the fields it names are changed. */
 export function readDutchPatch(raw: unknown): { ok: true; dutchId: string; patch: DutchNotePatch } | { ok: false; error: string } {
   const r = raw as Record<string, unknown> | null;
-  if (!r || typeof r !== 'object' || typeof r.dutchId !== 'string' || !ID.test(r.dutchId)) return { ok: false, error: 'Body must be { dutchId, label?, preAnalysis?, liveAnalysis?, postAnalysis? }' };
+  if (!r || typeof r !== 'object' || typeof r.dutchId !== 'string' || !ID.test(r.dutchId)) return { ok: false, error: 'Body must be { dutchId, label?, name?, preAnalysis?, liveAnalysis?, postAnalysis? }' };
   const patch: DutchNotePatch = {};
   if ('label' in r) patch.label = r.label == null ? null : cleanLabel(r.label);
+  if ('name' in r) patch.name = cleanName(r.name);
   for (const k of ['preAnalysis', 'liveAnalysis', 'postAnalysis'] as const) if (k in r) patch[k] = cleanText(r[k]);
   return { ok: true, dutchId: r.dutchId, patch };
 }

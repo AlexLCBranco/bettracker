@@ -36,6 +36,7 @@ import { betResultLine, betsText, blockAt, displayGame, dutchResultLine, legGame
 import type { Settler } from './useSettle';
 import { losingLegs } from '@/lib/actuals';
 import { dutchLabel, dutchTexts, rolloverLabel } from '@/lib/dutchNotes';
+import { dutchName, typedDutchName } from '@/lib/dutchName';
 import { normalize } from '@/lib/autocomplete';
 import { Annotator, LabelChip, LossLine } from './Annotator';
 import { bankAgainNeeds, chainLegs, chainPending, chainSummary, firstFactor, goalText, isLadder, ladderOf, ladderProgress, ladderStrip, needsText, tierOf, type ChainOutcome } from '@/lib/rollover';
@@ -669,7 +670,7 @@ function DutchNotesRow({ dutchId, bets, control }: { dutchId: string; bets: Bet[
   const key = `dutch:${dutchId}`;
   if (!control.isOpen(key, [dutchTexts(dutchNotes[dutchId]), ...bets])) return null;
   const game = shared(bets, (b) => b.legs[0]?.game ?? '');
-  return <DescriptionRow rowKey={key} bets={bets} cols={COLS} control={control} dutch={{ id: dutchId, name: `Dutch ×${bets.length}${game ? ` · ${tidyText(game, names)}` : ''}` }} />;
+  return <DescriptionRow rowKey={key} bets={bets} cols={COLS} control={control} dutch={{ id: dutchId, name: `${dutchName(dutchNotes[dutchId], bets, names)} ×${bets.length}${game ? ` · ${tidyText(game, names)}` : ''}` }} />;
 }
 
 /** A rollover's (or ladder's) notes box: its own Pre / Live / Post first, headed by its name, then each bet's. */
@@ -682,7 +683,7 @@ function RolloverNotesRow({ rolloverId, bets, control }: { rolloverId: string; b
 }
 
 function DutchGroup({ bets, dutchId, day, open, toggle, selected, multi, desc, select, settle, annotating, annotate, rollover }: { bets: Bet[]; dutchId: string } & RowProps) {
-  const { removeDutch, openDutch, names: nameCasing, gameLinks, dutchNotes, nba } = useApp();
+  const { removeDutch, openDutch, names: nameCasing, gameLinks, dutchNotes, nba, saveDutchNote } = useApp();
   const s = dutchSummary(bets);
   // BT-38: the units view, when every split has a unit size
   const [unitsView] = useUnitsView();
@@ -702,6 +703,12 @@ function DutchGroup({ bets, dutchId, day, open, toggle, selected, multi, desc, s
   const pending = bets.filter((b) => b.result === 'pending');
   const winners = settle.winners(dutchId);
   const book = shared(bets, (b) => b.book);
+  // BT-84: its name, written from its splits until one is typed (an emptied name goes back to the automatic one)
+  const title = dutchName(dutchNotes[dutchId], bets, nameCasing);
+  const rename = (typed: string) => {
+    const name = typedDutchName(typed, bets, nameCasing);
+    if (name !== (dutchNotes[dutchId]?.name ?? null)) void saveDutchNote(dutchId, { name });
+  };
   // BT-73: the dutch's own label (a dutch labelled before it: the one every split shares)
   const label = dutchLabel(dutchNotes[dutchId], bets);
   // two or more splits hit: "Double win"
@@ -718,8 +725,13 @@ function DutchGroup({ bets, dutchId, day, open, toggle, selected, multi, desc, s
       <tr className={`${ROW} ${GROUP_HEAD}`} data-testid="dutch-row" data-dutch-id={dutchId} data-key={key} data-selected={isSel || undefined} data-multi={multi.has(key) || undefined} data-tone={tone} data-money={money} onClick={() => select(key)}>
         <td className={TONE_RAIL[tone]} />
         <td className={`${CELL} ${nb ? NB_TINT : ''}`} data-no-brainer={nb || undefined}>
-          <div className={`${TEXT} flex items-center gap-1.5`} data-testid="bet-text" title={names}>
-            <span data-testid="type">Dutch ×{bets.length}</span>
+          <div className={`${TEXT} flex flex-wrap items-center gap-x-1.5`} data-testid="bet-text" title={names}>
+            <span className="min-w-0">
+              <Cell bare flow kind="plain" value={title} label="Dutch name" title="Double click to rename (empty = the name from its splits)" display={<span data-testid="dutch-name">{title}</span>} onSave={rename} />
+              <span className="ml-1 whitespace-nowrap text-xs font-normal text-zinc-500" data-testid="type">
+                ×{bets.length}
+              </span>
+            </span>
             {multiWin && (
               <span className="ml-1.5 inline-block whitespace-nowrap rounded bg-emerald-400/20 px-1 align-[1px] text-[10px] font-bold uppercase leading-4 tracking-wide text-emerald-200" title={`${dutchHits(bets).hits} splits of this dutch won`} data-testid="multi-win-chip">
                 {multiWin}
@@ -1785,6 +1797,7 @@ type CellProps = {
   | { kind: 'number' }
   | { kind: 'odds' }
   | { kind: 'date' }
+  | { kind: 'plain' }
   | { kind: 'select'; options: string[]; labels?: Record<string, string> }
 );
 
