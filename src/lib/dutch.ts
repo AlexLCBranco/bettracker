@@ -478,7 +478,7 @@ export function planDutchEdit(d: DutchDraft, original: Bet[], lastBook: string, 
     const { unitSize: _drop, ...rest } = input;
     void _drop;
     const unit = old.money === input.money ? {} : { unitSize: sizes[input.money] };
-    plan.updates.push({ id: old.id, patch: { ...rest, ...unit, result: old.result, cashout: old.cashout, preAnalysis: old.preAnalysis, liveAnalysis: old.liveAnalysis, postAnalysis: old.postAnalysis, label: old.label, legs } });
+    plan.updates.push({ id: old.id, patch: { ...rest, ...unit, result: old.result, cashout: old.cashout, preAnalysis: old.preAnalysis, liveAnalysis: old.liveAnalysis, postAnalysis: old.postAnalysis, label: old.label, labelLink: old.labelLink ?? '', legs } });
   }
   const kept = new Set(d.rows.map((r) => r.betId).filter(Boolean));
   plan.deletes = original.filter((b) => !kept.has(b.id)).map((b) => b.id);

@@ -257,6 +257,8 @@ export function editPatch(editing: Bet, value: BetInput, sizes: UnitSizes = NO_U
     banked: editing.banked,
     ladder: editing.ladder,
     wouldHave: editing.wouldHave,
+    // BT-86: the form has no link field: the label's link stays while there is a label
+    labelLink: value.label.trim() ? (editing.labelLink ?? '') : '',
     unitSize: money === editing.money ? editing.unitSize : sizes[money],
     money,
   };

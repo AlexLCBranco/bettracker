@@ -3,6 +3,7 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-10
+- Editing a bet or a dutch in its form keeps its label link (v0.126.1)
 - BT-86 — Links on labels (v0.126.0)
   Type or paste a web address after the #label in the label editor: the chip gets a small ↗ that opens it in a new tab (one bet, or a dutch's own label).
 - BT-85 — Dutch types: single player and multi player, split in Analytics (v0.125.0)
