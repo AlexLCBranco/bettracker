@@ -18,27 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-92 — Calendar: bigger cells that fill the screen, with buttons inside each day
-**In short:** The calendar's days grow to use the whole screen, and each day gets small buttons such as that day's Slate.
-**Batch:** B
-From the owner, 2026-12-10, same screenshot: "those calendar cells could be bigger cause theres some dead space at the
-bottom of the screen and inside the cell there could be buttons with the combined slate of the day and whatever u
-think would fit there again im not sure about the design yet".
-- The month grid fills the height left under the header at the owner's window (about 1909×898 with the bookmarks bar
-  on): the rows share that height evenly, no dead band at the bottom and no page scroll. The Week column grows with it.
-- With the room gained, each day's net and record are larger, and a row of small buttons sits at the cell's bottom:
-  - Slate: opens the combined Slate of that day (the same targets as BT-48's day-header links: NBA Slate and football day).
-  - Whiteboard: opens that day's gauntlet page (BT-46), shown only when the day has one.
-  - Note: shows when the day has a note (BT-93); a click opens it.
-  - The number of bets that day (e.g. "12 bets"), a click opens the day's cards (BT-91).
-- The dot some cells have in their top-right corner today keeps its meaning; say in the report what it marks, and if
-  one of the new buttons says the same thing, drop the dot.
-- Buttons are icons with a hover text, shown all the time on days with bets (never only on hover), and a click on a
-  button never also opens the day panel.
-- First design, to be judged live by the owner.
-**Tests:** e2e at 1909×898 and 1366×768: no page scroll, the grid's bottom edge is within 16 px of the window's bottom,
-each button opens its target; unit for which buttons a day gets.
-
 ### BT-93 — A note for each day
 **In short:** Every day can carry a short note you write, seen on the Calendar and on the Bets log.
 **Batch:** B

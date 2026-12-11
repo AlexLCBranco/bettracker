@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-11
+- BT-92 — Calendar: bigger days that fill the screen, with buttons inside each day (v0.133.0)
+  The month grid now fills the window with no dead band and no page scroll; each day shows a larger net and record, and days with bets carry NBA Slate, football and whiteboard icons plus a "12 bets" button that opens the day's cards.
 - BT-91 — Calendar: click a day to see its bets as cards (v0.132.0)
   A click on a Calendar day opens a panel beside the grid with the day's net, record, wagered and links, then its bets as the whiteboard's cards; ← / → go to the previous / next day with bets, Esc closes, a card opens that bet on Bets.
 - BT-95 — Bets page tabs: All · Open · Settled · Banked (v0.131.0)

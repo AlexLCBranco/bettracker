@@ -24,3 +24,20 @@ export function stepDay(days: string[], date: string, delta: -1 | 1): string | n
 
 /** The Bets page with this day's bets and one card's row selected (a card's key is its row key). */
 export const cardHref = (date: string, key: string) => `/?day=${date}&sel=${encodeURIComponent(key)}`;
+
+/** BT-92: the small buttons at the bottom of a calendar day. */
+export type DayButton = 'nba' | 'football' | 'board' | 'note' | 'bets';
+
+/**
+ * Which buttons a day gets: a day with bets has its Slate (NBA and football, BT-48's two targets), its whiteboard page
+ * (BT-46; bettracker cannot see gauntlet's pages, so it is offered on every day with bets) and its bet count (opens the
+ * panel); a day with a note (BT-93) has the Note button, with or without bets.
+ */
+export function dayButtons(bets: number, hasNote: boolean): DayButton[] {
+  const out: DayButton[] = bets > 0 ? ['nba', 'football', 'board'] : [];
+  if (hasNote) out.push('note');
+  if (bets > 0) out.push('bets');
+  return out;
+}
+
+export const betCountText = (n: number) => `${n} ${n === 1 ? 'bet' : 'bets'}`;

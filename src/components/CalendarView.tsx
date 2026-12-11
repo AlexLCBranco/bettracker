@@ -2,12 +2,14 @@
 
 // BT-69: the Analytics Calendar tab: one month as a grid of Monday-to-Sunday weeks, each day green or red with its
 // net, a Week column on the right. Figures from `calendarMonth` (src/lib/calendar.ts).
+// BT-92: the grid fills the window (its weeks share the height) and each day has small buttons at its bottom.
 // BT-91: a click on a day opens its panel on the right (src/components/DayPanel.tsx); the grid narrows beside it.
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { DayPanel } from './DayPanel';
 import { useFillHeight } from './useFillHeight';
-import { betDays, stepDay } from '@/lib/dayPanel';
+import { betCountText, betDays, dayButtons, stepDay, type DayButton } from '@/lib/dayPanel';
+import { footballDayUrl, nbaSlateUrl, whiteboardDayUrl } from '@/lib/dayLinks';
 import { addMonths, calendarMonth, monthTitle, type CalendarDay } from '@/lib/calendar';
 import { formatDayHeader } from '@/lib/dates';
 import { formatPercent } from '@/lib/stats';
@@ -79,8 +81,9 @@ export function CalendarView({ bets, cardBets, month, today, setMonth, fmt, open
   });
 
   return (
-    <section className="card p-5" data-testid="calendar">
-      <div className="mb-4 flex flex-wrap items-center gap-x-5 gap-y-2">
+    // BT-92: the calendar fills the window: little room below it, and a right gutter wide enough for the version mark
+    <section className="card -mb-7 pb-1.5 pl-5 pr-12 pt-5" data-testid="calendar">
+      <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-2">
         <div className="flex items-center gap-1">
           <button className="btn px-2" onClick={() => go(-1)} aria-label="Previous month" title="Previous month (←)" data-testid="cal-prev">
             ‹
@@ -109,61 +112,118 @@ export function CalendarView({ bets, cardBets, month, today, setMonth, fmt, open
       </div>
 
       <div ref={body} className="flex gap-3" style={{ height }} data-testid="cal-body">
-      <div className="grid min-w-0 flex-1 grid-cols-[repeat(7,minmax(0,1fr))_6.5rem] content-start gap-1" role="grid" aria-label={`Calendar ${monthTitle(month)}`}>
-        {[...WEEKDAYS, 'Week'].map((d) => (
-          <div key={d} className={`pb-1 text-center text-xs text-zinc-500 ${d === 'Week' ? 'pl-2' : ''}`}>
-            {d}
-          </div>
-        ))}
-        {cal.weeks.map((w) => (
-          <div key={w.from} className="contents" role="row">
-            {w.days.map((d) => (
-              <DayCell key={d.date} d={d} fmt={fmt} open={() => toggleDay(d.date)} isOpen={d.date === open} />
-            ))}
-            <button
-              className={`ml-1 flex h-[5.5rem] flex-col items-end justify-center rounded-md border border-zinc-800 bg-zinc-950 px-2 text-right ${w.bets ? 'hover:border-zinc-600' : 'cursor-default'}`}
-              onClick={w.bets ? () => openWeek(w.from) : undefined}
-              disabled={!w.bets}
-              aria-label={`Week of ${formatDayHeader(w.from)}`}
-              title={w.bets ? 'Show this week’s bets' : undefined}
-              data-testid="cal-week"
-              data-week={w.from}
-            >
-              <span className={`text-sm font-semibold tabular-nums ${netTone(w.net)}`} data-testid="cal-week-net">
-                {w.net == null ? '' : fmt(w.net, true)}
-              </span>
-              <span className="text-[11px] tabular-nums text-zinc-500">{record(w.wins, w.losses)}</span>
-            </button>
-          </div>
-        ))}
-      </div>
-      {open && (
-        <DayPanel
-          date={open}
-          day={openDay}
-          bets={cardBets}
-          fmt={fmt}
-          close={() => setOpen(null)}
-          step={stepTo}
-          canStep={{ prev: !!stepDay(days, open, -1), next: !!stepDay(days, open, 1) }}
-          open={openHref}
-        />
-      )}
+        {/* BT-92: the weeks share the height evenly */}
+        <div
+          className="grid min-w-0 flex-1 gap-1"
+          style={{ gridTemplateColumns: 'repeat(7, minmax(0, 1fr)) 7.5rem', gridTemplateRows: `auto repeat(${cal.weeks.length}, minmax(0, 1fr))` }}
+          role="grid"
+          aria-label={`Calendar ${monthTitle(month)}`}
+          data-testid="cal-grid"
+        >
+          {[...WEEKDAYS, 'Week'].map((d) => (
+            <div key={d} className={`pb-0.5 text-center text-xs text-zinc-500 ${d === 'Week' ? 'pl-2' : ''}`}>
+              {d}
+            </div>
+          ))}
+          {cal.weeks.map((w, wi) => (
+            <div key={w.from} className="contents" role="row">
+              {w.days.map((d) => (
+                <DayCell key={d.date} d={d} fmt={fmt} open={() => toggleDay(d.date)} isOpen={d.date === open} tipUp={wi >= cal.weeks.length - 2} />
+              ))}
+              <button
+                className={`ml-1 flex min-h-0 flex-col items-end justify-center rounded-md border border-zinc-800 bg-zinc-950 px-2 text-right ${w.bets ? 'hover:border-zinc-600' : 'cursor-default'}`}
+                onClick={w.bets ? () => openWeek(w.from) : undefined}
+                disabled={!w.bets}
+                aria-label={`Week of ${formatDayHeader(w.from)}`}
+                title={w.bets ? 'Show this week’s bets' : undefined}
+                data-testid="cal-week"
+                data-week={w.from}
+              >
+                <span className={`text-lg font-semibold tabular-nums ${netTone(w.net)}`} data-testid="cal-week-net">
+                  {w.net == null ? '' : fmt(w.net, true)}
+                </span>
+                <span className="text-xs tabular-nums text-zinc-500">{record(w.wins, w.losses)}</span>
+                {w.bets > 0 && <span className="text-[11px] tabular-nums text-zinc-600">{betCountText(w.bets)}</span>}
+              </button>
+            </div>
+          ))}
+        </div>
+        {open && (
+          <DayPanel
+            date={open}
+            day={openDay}
+            bets={cardBets}
+            fmt={fmt}
+            close={() => setOpen(null)}
+            step={stepTo}
+            canStep={{ prev: !!stepDay(days, open, -1), next: !!stepDay(days, open, 1) }}
+            open={openHref}
+          />
+        )}
       </div>
     </section>
   );
 }
 
-function DayCell({ d, fmt, open, isOpen }: { d: CalendarDay; fmt(n: number, signed?: boolean): string; open(): void; isOpen: boolean }) {
+const ICON: Record<Exclude<DayButton, 'bets'>, ReactNode> = {
+  // a basketball
+  nba: (
+    <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.3" aria-hidden>
+      <circle cx="8" cy="8" r="6.3" />
+      <path d="M1.7 8h12.6M8 1.7v12.6M3.4 3.6c2.2 2 2.2 6.8 0 8.8M12.6 3.6c-2.2 2-2.2 6.8 0 8.8" />
+    </svg>
+  ),
+  // a football
+  football: (
+    <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.3" aria-hidden>
+      <circle cx="8" cy="8" r="6.3" />
+      <path d="M8 5.2l2.6 1.9-1 3H6.4l-1-3zM8 5.2V1.8M10.6 7.1l3.3-1M9.6 10.1l2 2.7M6.4 10.1l-2 2.7M5.4 7.1l-3.3-1" />
+    </svg>
+  ),
+  // a whiteboard
+  board: (
+    <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.3" aria-hidden>
+      <rect x="1.8" y="2.5" width="12.4" height="8.5" rx="1" />
+      <path d="M5 14l1.5-3M11 14l-1.5-3M4.5 6.5l2 1.5 2.5-3 2.5 2" />
+    </svg>
+  ),
+  // a note
+  note: (
+    <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.3" aria-hidden>
+      <path d="M3 1.8h7l3 3v9.4H3z M10 1.8v3h3 M5.5 8h5 M5.5 10.6h5" />
+    </svg>
+  ),
+};
+
+interface CellProps {
+  d: CalendarDay;
+  fmt(n: number, signed?: boolean): string;
+  open(): void;
+  isOpen: boolean;
+  /** The bottom weeks show the hover tip above the day, so it never runs past the window. */
+  tipUp: boolean;
+}
+
+function DayCell({ d, fmt, open, isOpen, tipUp }: CellProps) {
   const fill = d.net == null || d.net === 0 ? '' : (d.net > 0 ? GREEN : RED)[d.strength];
   const settled = d.net != null;
+  const label = formatDayHeader(d.date);
+  const dm = label.replace(/^\w+, /, '');
+  const buttons = dayButtons(d.bets, false);
+  const href: Record<'nba' | 'football' | 'board', { url: string; title: string }> = {
+    nba: { url: nbaSlateUrl(d.date), title: `NBA Slate, ${dm}` },
+    football: { url: footballDayUrl(d.date), title: `Football, ${dm}` },
+    board: { url: whiteboardDayUrl(d.date), title: `Whiteboard, ${dm}` },
+  };
+  const btn = 'pointer-events-auto grid h-5 min-w-5 place-items-center rounded px-0.5 text-zinc-500 hover:bg-zinc-800 hover:text-white';
   return (
-    <div className={`group relative ${d.inMonth ? '' : 'opacity-40'}`} role="gridcell">
+    <div className={`group relative min-h-0 ${d.inMonth ? '' : 'opacity-40'}`} role="gridcell" data-testid="cal-cell" data-date={d.date}>
+      {/* the whole day opens its panel; the buttons sit above it and never open it too */}
       <button
-        className={`flex h-[5.5rem] w-full flex-col items-center justify-center rounded-md border px-1 ${fill} ${isOpen ? 'border-sky-400 ring-1 ring-sky-400' : d.isToday ? 'border-zinc-300' : 'border-zinc-800'} hover:border-zinc-500`}
+        className={`peer flex h-full w-full flex-col items-center justify-center rounded-md border px-1 pb-5 ${fill} ${isOpen ? 'border-sky-400 ring-1 ring-sky-400' : d.isToday ? 'border-zinc-300' : 'border-zinc-800'} hover:border-zinc-500`}
         onClick={open}
         aria-pressed={isOpen}
-        aria-label={formatDayHeader(d.date)}
+        aria-label={label}
         data-testid="cal-day"
         data-date={d.date}
         data-tone={toneName(d.net)}
@@ -171,26 +231,42 @@ function DayCell({ d, fmt, open, isOpen }: { d: CalendarDay; fmt(n: number, sign
         data-today={d.isToday ? 'true' : undefined}
         data-open={isOpen ? 'true' : undefined}
       >
-        <span className="absolute left-1.5 top-1 text-[11px] tabular-nums text-zinc-500">{d.day}</span>
+        <span className="absolute left-1.5 top-1 text-xs tabular-nums text-zinc-500">{d.day}</span>
+        {/* a day with pending bets (no button says so: kept, BT-92) */}
         {d.pending > 0 && <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-zinc-400" title={`${d.pending} pending`} data-testid="cal-pending" />}
         {settled && (
           <>
-            <span className={`text-sm font-semibold tabular-nums ${netTone(d.net)}`} data-testid="cal-net">
+            <span className={`text-xl font-semibold leading-6 tabular-nums ${netTone(d.net)}`} data-testid="cal-net">
               {fmt(d.net!, true)}
             </span>
-            <span className="text-[11px] tabular-nums text-zinc-400" data-testid="cal-record">
+            <span className="text-xs tabular-nums text-zinc-400" data-testid="cal-record">
               {record(d.wins, d.losses)}
             </span>
           </>
         )}
       </button>
+      {buttons.length > 0 && (
+        <div className="pointer-events-none absolute inset-x-1 bottom-1 flex items-center gap-0.5 overflow-hidden" data-testid="cal-buttons">
+          {buttons.map((b) =>
+            b === 'bets' ? (
+              <button key={b} type="button" className={`${btn} ml-auto text-[11px] tabular-nums`} onClick={open} title={`Show the cards of ${dm}`} aria-label={`${betCountText(d.bets)}, ${dm}: show the cards`} data-testid="cal-btn-bets">
+                {betCountText(d.bets)}
+              </button>
+            ) : b === 'note' ? null : (
+              <a key={b} className={btn} href={href[b].url} target="_blank" rel="noopener noreferrer" title={href[b].title} aria-label={href[b].title} data-testid={`cal-btn-${b}`}>
+                {ICON[b]}
+              </a>
+            ),
+          )}
+        </div>
+      )}
       {d.bets > 0 && (
         <div
-          className="pointer-events-none absolute left-1/2 top-full z-20 mt-1 hidden w-44 -translate-x-1/2 rounded-md border border-zinc-700 bg-zinc-900 p-2 text-xs shadow-lg group-hover:block"
+          className={`pointer-events-none absolute left-1/2 z-20 hidden w-44 -translate-x-1/2 rounded-md border border-zinc-700 bg-zinc-900 p-2 text-xs shadow-lg peer-hover:block ${tipUp ? 'bottom-full mb-1' : 'top-full mt-1'}`}
           role="tooltip"
           data-testid="cal-tip"
         >
-          <div className="mb-1 font-medium text-zinc-200">{formatDayHeader(d.date)}</div>
+          <div className="mb-1 font-medium text-zinc-200">{label}</div>
           <Line k="Wagered" v={fmt(d.wagered)} />
           <Line k="Net" v={settled ? fmt(d.net!, true) : '-'} />
           <Line k="ROI" v={formatPercent(d.roi, true)} />
