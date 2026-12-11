@@ -5,6 +5,7 @@ import { formatOdds, oddsFromText, parseNumber } from './money';
 import type { Bet, BetInput, BetType, Money, Result, Situation } from './types';
 import { validateBet, type Validated } from './validate';
 import { NO_UNITS, readStake, type UnitSizes } from './units';
+import { cutPartEnding, readPart, type GamePart } from './part';
 
 export interface LegForm {
   sport: string;
@@ -15,6 +16,9 @@ export interface LegForm {
   result: Result;
   /** BT-27: what actually happened on the leg. */
   actual: string;
+  /** BT-94: the part of the game (missing = Full game) and, on More, the time left. */
+  part?: GamePart;
+  timeLeft?: string;
 }
 
 export interface BetForm {
@@ -48,6 +52,9 @@ export interface BetForm {
   noBrainer: boolean;
   /** BT-87: "Bank it if it wins", as a prefill (quick add sending a line on to the form). */
   bankOnWin?: boolean;
+  /** BT-94: the part of the game (missing = Full game) and, on More, the time left. */
+  part?: GamePart;
+  timeLeft?: string;
 }
 
 export const emptyLeg = (sport = ''): LegForm => ({ sport, game: '', market: '', selection: '', odds: '', result: 'pending', actual: '' });
@@ -145,11 +152,13 @@ export function formFromBet(b: Bet): BetForm {
     preAnalysis: b.preAnalysis,
     liveAnalysis: b.liveAnalysis,
     postAnalysis: b.postAnalysis,
-    legs: b.type === 'combination' ? b.legs.map((l) => ({ sport: l.sport, game: l.game, market: l.market, selection: l.selection, odds: formatOdds(l.odds), result: l.result, actual: l.actual })) : [],
+    legs: b.type === 'combination' ? b.legs.map((l) => ({ sport: l.sport, game: l.game, market: l.market, selection: l.selection, odds: formatOdds(l.odds), result: l.result, actual: l.actual, part: readPart(l.part), timeLeft: l.timeLeft ?? '' })) : [],
     money: b.money,
     label: b.label,
     actual: solo?.actual ?? '',
     noBrainer: b.noBrainer,
+    part: readPart(b.part),
+    timeLeft: b.timeLeft ?? '',
   };
 }
 
@@ -195,6 +204,8 @@ export function nextForm(f: BetForm, sizes: UnitSizes = NO_UNITS): BetForm {
     label: '',
     actual: '',
     noBrainer: false,
+    part: 'full',
+    timeLeft: '',
     legs: f.type === 'combination' ? [] : [],
   };
 }
@@ -222,7 +233,7 @@ export function formToBet(f: BetForm, today = todayISO(), sizes: UnitSizes = NO_
       ? [{ sport: f.sport, game: f.game, market: f.market, selection: f.selection, odds, result: f.result, actual: f.actual }]
       : f.legs.map((l) => {
           const lo = l.odds.trim() ? oddsFromText(l.odds) : null;
-          return { sport: l.sport, game: l.game, market: l.market, selection: l.selection, odds: l.odds.trim() && lo == null ? NaN : lo, result: l.result, actual: l.actual };
+          return { sport: l.sport, game: l.game, market: l.market, selection: l.selection, odds: l.odds.trim() && lo == null ? NaN : lo, result: l.result, actual: l.actual, part: l.part ?? 'full', timeLeft: l.timeLeft ?? '' };
         });
   return validateBet({
     book: f.book,
@@ -242,6 +253,8 @@ export function formToBet(f: BetForm, today = todayISO(), sizes: UnitSizes = NO_
     money: st.money,
     label: f.label,
     noBrainer: f.noBrainer,
+    part: f.part ?? 'full',
+    timeLeft: f.timeLeft ?? '',
   });
 }
 
@@ -266,4 +279,14 @@ export function editPatch(editing: Bet, value: BetInput, sizes: UnitSizes = NO_U
     unitSize: money === editing.money ? editing.unitSize : sizes[money],
     money,
   };
+}
+
+/**
+ * BT-94: a text ending "@2h" / "@more 5 min left in 3q" moves into the part chips (the bet form does this when the bet
+ * text or a leg's selection is left); null when the text has no such ending.
+ */
+export function withPartEnding(text: string, timeLeft = ''): { text: string; part: GamePart; timeLeft: string } | null {
+  const cut = cutPartEnding(text);
+  if (!cut) return null;
+  return { text: cut.text, part: cut.part, timeLeft: cut.part === 'more' ? cut.timeLeft || timeLeft : '' };
 }

@@ -4,7 +4,8 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import { autoBankable } from '@/lib/autoBank';
 import { BankOnWinTick } from './BankOnWin';
 import { formatDate, parseDateInput } from '@/lib/dates';
-import { defaultStake, editPatch, emptyLeg, formFromBet, formToBet, legsOdds, newForm, nextForm, withMoney, overridesLegs, withLegs, type BetForm, type LegForm } from '@/lib/form';
+import { defaultStake, editPatch, emptyLeg, formFromBet, formToBet, legsOdds, newForm, nextForm, withMoney, overridesLegs, withLegs, withPartEnding, type BetForm, type LegForm } from '@/lib/form';
+import { PartChips } from './PartChips';
 import { formatMoney, formatOdds, MONEY_SYMBOL, oddsFromText, parseNumber, profitMoney, winReturn } from '@/lib/money';
 import { MONEY_OPTION_LABEL, MONEY_TEXT } from './moneyStyle';
 import { BalanceHint } from './Bankroll';
@@ -330,7 +331,10 @@ function FormBody() {
                   <Autocomplete value={l.market} onChange={(v) => setLeg(i, { market: v })} getSuggestions={(q) => suggestFor('market', q, l.sport)} aria-label={`Leg ${i + 1} market`} />
                 </L>
                 <L label="Selection">
-                  <Autocomplete value={l.selection} onChange={(v) => setLeg(i, { selection: v })} getSuggestions={(q) => suggestFor('selection', q, l.sport)} aria-label={`Leg ${i + 1} selection`} />
+                  <Autocomplete value={l.selection} onChange={(v) => setLeg(i, { selection: v })} getSuggestions={(q) => suggestFor('selection', q, l.sport)} aria-label={`Leg ${i + 1} selection`} onBlur={() => {
+                    const cut = withPartEnding(l.selection, l.timeLeft);
+                    if (cut) setLeg(i, { selection: cut.text, part: cut.part, timeLeft: cut.timeLeft });
+                  }} />
                 </L>
                 <L label="Odds">
                   <OddsInput value={l.odds} onChange={(v) => setLeg(i, { odds: v })} aria-label={`Leg ${i + 1} odds`} />
@@ -347,6 +351,10 @@ function FormBody() {
                 <L label="Actual">
                   <input className="field" value={l.actual} onChange={(e) => setLeg(i, { actual: e.target.value })} placeholder="11, 111-112" aria-label={`Leg ${i + 1} actual`} />
                 </L>
+                {/* BT-94: the leg's part of the game */}
+                <div className="col-span-full -mt-1">
+                  <PartChips small part={l.part} timeLeft={l.timeLeft} label={`Leg ${i + 1} part of game`} onChange={(part, timeLeft) => setLeg(i, { part, timeLeft })} />
+                </div>
                 <button type="button" className="btn mb-0.5 text-xs" aria-label={`Remove leg ${i + 1}`} onClick={() => setLegs((legs) => legs.filter((_, j) => j !== i))}>
                   ✕
                 </button>
@@ -369,8 +377,17 @@ function FormBody() {
         )}
 
         <L label="Bet text">
-          <Autocomplete value={f.betText} onChange={(v) => set('betText', v)} getSuggestions={(q) => suggestFor('betText', q)} aria-label="Bet text" />
+          <Autocomplete value={f.betText} onChange={(v) => set('betText', v)} getSuggestions={(q) => suggestFor('betText', q)} aria-label="Bet text" placeholder='ends with "@2h", "@4q", "@more 5 min left in 3q"? it sets Part of game' onBlur={() => {
+            // BT-94: an "@2h" ending moves into the chips below
+            const cut = withPartEnding(f.betText, f.timeLeft);
+            if (cut) setF((x) => ({ ...x, betText: cut.text, part: cut.part, timeLeft: cut.timeLeft }));
+          }} />
         </L>
+        {/* not a <label>: a click on its caption would press the first chip */}
+        <div className="flex min-w-0 flex-col gap-1">
+          <span className="text-xs text-zinc-400">Part of game</span>
+          <PartChips part={f.part} timeLeft={f.timeLeft} onChange={(part, timeLeft) => setF((x) => ({ ...x, part, timeLeft }))} />
+        </div>
 
         {/* BT-27: a label chip and what actually happened (a combination's actuals are on its legs) */}
         <div className="grid gap-3 md:grid-cols-2">

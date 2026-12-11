@@ -1,5 +1,7 @@
 // The data model. Dates are local calendar dates as "YYYY-MM-DD" strings: never Date objects, never UTC.
 
+import type { GamePart } from './part';
+
 export const RESULTS = ['pending', 'won', 'lost', 'void', 'cash-out', 'half-won', 'half-lost'] as const;
 export type Result = (typeof RESULTS)[number];
 
@@ -29,6 +31,10 @@ export interface Leg {
   result: Result;
   /** BT-27: what actually happened on this leg (a stat line "11", a score "111-112"); empty = not entered. */
   actual: string;
+  /** BT-94: the part of the game this leg is on; missing = Full game. */
+  part?: GamePart;
+  /** BT-94: with part More, the time that was left, as typed; empty = not given. */
+  timeLeft?: string;
 }
 
 export interface Bet {
@@ -82,6 +88,10 @@ export interface Bet {
   bankOnWin?: boolean;
   /** BT-44: marked as a "no brainer" (its own on/off mark, separate from the label); false on older bets. */
   noBrainer: boolean;
+  /** BT-94: the part of the game the bet is on (src/lib/part.ts); missing = Full game. */
+  part?: GamePart;
+  /** BT-94: with part More, the time that was left when it was placed, as typed; empty = not given. */
+  timeLeft?: string;
   /** ISO timestamps, used for "most recent" ordering. */
   createdAt: string;
   updatedAt: string;

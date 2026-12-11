@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-11
+- BT-94 — Part of game: 1H, 2H, quarters, OT and "more from here" bets, with their own Analytics table (v0.135.0)
+  A bet and each leg take a Part of game from chips (Full game · 1H · 2H · 1Q–4Q · OT · More with an optional time left), also set by ending the text with "@2h" / "@4q" / "@more 5 min left in 3q"; it shows as a small tag on the bet's muted line, Analytics has a "Part of game" breakdown, and "Fix old bets" there offers the value for older bets whose text says 2h, 4q or more (…), set one by one or all at once, Ctrl+Z undoes.
 - BT-93 — A note for each day (v0.134.0)
   Each day can carry a free-text note: written at the top of the Calendar's day panel (its cell then shows a Note button) or from "+ note" in the Bets day header, which shows its first line; Enter or a click away saves, Ctrl+Z undoes, empty text removes it, and backup and export carry it.
 - BT-92 — Calendar: bigger days that fill the screen, with buttons inside each day (v0.133.0)

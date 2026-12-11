@@ -7,8 +7,9 @@ import { countBets } from './dutch';
 import { profit, realStake } from './money';
 import { collapseRollovers, TIERS, tierOf } from './rollover';
 import type { Bet, Leg, Result } from './types';
+import { PART_LABEL, PARTS, readPart, type GamePart } from './part';
 
-export const DIMENSIONS = ['sport', 'book', 'market', 'odds', 'type', 'situation', 'noBrainer', 'label'] as const;
+export const DIMENSIONS = ['sport', 'book', 'market', 'odds', 'type', 'situation', 'part', 'noBrainer', 'label'] as const;
 export type Dimension = (typeof DIMENSIONS)[number];
 
 export const DIMENSION_LABEL: Record<Dimension, string> = {
@@ -18,6 +19,7 @@ export const DIMENSION_LABEL: Record<Dimension, string> = {
   odds: 'Odds',
   type: 'Type',
   situation: 'Situation',
+  part: 'Part of game',
   noBrainer: 'No brainer',
   label: 'Label',
 };
@@ -176,6 +178,11 @@ function groupOf(b: Bet, d: Dimension, g: Groups, notes: DutchNotes): { key: str
       return { key: b.type, label: b.type === 'solo' ? 'Solo' : 'Combination' };
     case 'situation':
       return { key: b.situation, label: b.situation === 'pregame' ? 'Pregame' : 'Live' };
+    // BT-94: no value is Full game; More is one row, whatever time was left
+    case 'part': {
+      const p = readPart(b.part);
+      return { key: p, label: PART_LABEL[p] };
+    }
   }
 }
 
@@ -241,6 +248,7 @@ export function breakdown(bets: Bet[], d: Dimension, notes: DutchNotes = {}): Ro
   }
   const g = groupsOf(bets);
   const rows = aggregate(collapsed, (b) => groupOf(b, d, g, notes));
+  if (d === 'part') return rows.sort((x, y) => PARTS.indexOf(x.key as GamePart) - PARTS.indexOf(y.key as GamePart));
   if (d === 'noBrainer') return rows.sort((x, y) => (x.key === 'nb' ? -1 : 1) - (y.key === 'nb' ? -1 : 1));
   // "No label" last
   const last = (x: Row) => (d === 'label' && x.label === NO_LABEL ? 1 : 0);

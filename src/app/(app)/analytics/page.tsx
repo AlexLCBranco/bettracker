@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useMemo, useState, type ReactNode } from 'react';
 import { useApp } from '@/components/AppProvider';
 import { ProfitText } from '@/components/BetTable';
+import { FixOldBets } from '@/components/FixOldBets';
 import { breakdown, vsNeeds, comboReport, DIMENSION_LABEL, DIMENSIONS, isSmallSample, SMALL_SAMPLE, sortRows, type Dimension, type Row, type SortKey } from '@/lib/analytics';
 import { formatDate } from '@/lib/dates';
 import { dutchHitReport } from '@/lib/hits';
@@ -212,7 +213,8 @@ function Analytics() {
                 </table>
               </div>
             )}
-
+            {/* BT-94: old bets whose text names a half, a quarter or "more (…)" */}
+            {dim === 'part' && <FixOldBets />}
           </section>
         </>
       )}

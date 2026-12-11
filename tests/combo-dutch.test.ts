@@ -85,8 +85,8 @@ describe('draftToBets: combination splits', () => {
     const [combo, solo] = r.value;
     expect(combo).toMatchObject({ type: 'combination', odds: 4, stake: 50, betText: 'McCain 25 pts + Celtics W', dutchId: 'dx', result: 'pending' });
     expect(combo!.legs).toEqual([
-      { sport: 'Basketball', game: 'Celtics vs Cavs', market: 'Props', selection: 'McCain 25 pts', odds: 3.2, result: 'pending', actual: '' },
-      { sport: 'Basketball', game: 'Celtics vs Cavs', market: 'Props', selection: 'Celtics W', odds: 1.3, result: 'pending', actual: '' },
+      { sport: 'Basketball', game: 'Celtics vs Cavs', market: 'Props', selection: 'McCain 25 pts', odds: 3.2, result: 'pending', actual: '', part: 'full', timeLeft: '' },
+      { sport: 'Basketball', game: 'Celtics vs Cavs', market: 'Props', selection: 'Celtics W', odds: 1.3, result: 'pending', actual: '', part: 'full', timeLeft: '' },
     ]);
     expect(solo).toMatchObject({ type: 'solo', odds: 3.2, betText: '', dutchId: 'dx' });
     expect(solo!.legs).toHaveLength(1);

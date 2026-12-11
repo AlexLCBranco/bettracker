@@ -3,6 +3,7 @@
 
 import { oddsFromText } from './money';
 import type { BetType, Money } from './types';
+import { cutPartEnding, type GamePart } from './part';
 
 /** BT-35: a ladder asked for on the quick-add line, with its optional goal. */
 export interface QuickLadder {
@@ -12,8 +13,8 @@ export interface QuickLadder {
 
 /** `units`: the stake was typed in units ("1,5u", BT-38): `stake` is that number of units, not money yet. */
 export type QuickAdd =
-  | { ok: true; stake: number; odds: number; betText: string; money?: Money; ladder?: QuickLadder; units?: true; noBrainer?: true; bankOnWin?: true }
-  | { ok: false; stake: number | null; odds: number | null; betText: string; reason: string; money?: Money; ladder?: QuickLadder; units?: true; noBrainer?: true; bankOnWin?: true };
+  | { ok: true; stake: number; odds: number; betText: string; money?: Money; ladder?: QuickLadder; units?: true; noBrainer?: true; bankOnWin?: true; part?: GamePart; timeLeft?: string }
+  | { ok: false; stake: number | null; odds: number | null; betText: string; reason: string; money?: Money; ladder?: QuickLadder; units?: true; noBrainer?: true; bankOnWin?: true; part?: GamePart; timeLeft?: string };
 
 const NUM = String.raw`\d+(?:[.,]\d+)?`;
 /** An odds token after "@": decimal, signed (American / Indonesian / Malay), fractional or a percentage. */
@@ -26,6 +27,14 @@ export function parseQuickAdd(line: string): QuickAdd {
   if (oddsMatch) {
     odds = oddsFromText(oddsMatch[2]!) ?? 0;
     rest = (rest.slice(0, oddsMatch.index) + ' ' + rest.slice(oddsMatch.index + oddsMatch[0].length)).trim();
+  }
+  // BT-94: an ending "@2h" / "@4q" / "@more 5 min left in 3q" sets the part of the game (cut before the stake is read:
+  // the time left has numbers in it)
+  let part: { part: GamePart; timeLeft: string } | undefined;
+  const cut = cutPartEnding(rest);
+  if (cut) {
+    part = { part: cut.part, timeLeft: cut.timeLeft };
+    rest = cut.text;
   }
   // BT-35: "ladder" makes the bet rung 1 of a new ladder; "ladder:5" with a goal of 5 rungs, "ladder:R$1600" of an amount
   let ladder: QuickLadder | undefined;
@@ -69,7 +78,7 @@ export function parseQuickAdd(line: string): QuickAdd {
     tokens.splice(stakeIdx, 1);
   }
   const betText = tokens.join(' ');
-  const m = { ...(money ? { money } : {}), ...(ladder ? { ladder } : {}), ...(units ? { units: true as const } : {}), ...(noBrainer ? { noBrainer: true as const } : {}), ...(bankOnWin ? { bankOnWin: true as const } : {}) };
+  const m = { ...(money ? { money } : {}), ...(ladder ? { ladder } : {}), ...(units ? { units: true as const } : {}), ...(noBrainer ? { noBrainer: true as const } : {}), ...(bankOnWin ? { bankOnWin: true as const } : {}), ...(part ? part : {}) };
   if (stake == null || !(stake > 0)) return { ok: false, stake: stake && stake > 0 ? stake : null, odds, betText, reason: 'No stake found', ...m };
   if (odds == null) return { ok: false, stake, odds: null, betText, reason: 'No @odds found', ...m };
   if (!(odds > 1)) return { ok: false, stake, odds: null, betText, reason: 'Odds must be above 1', ...m };

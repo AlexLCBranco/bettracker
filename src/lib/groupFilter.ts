@@ -29,6 +29,7 @@ export const GROUP_PARAM: Record<GroupKind, string> = {
   odds: 'odds',
   type: 'type',
   situation: 'situation',
+  part: 'part',
   noBrainer: 'nb',
   label: 'label',
   dutchSplits: 'dutchSplits',

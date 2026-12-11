@@ -5,11 +5,21 @@ import { cleanLink } from './labelLink';
 import { autoBankable } from './autoBank';
 import { isReallySolo } from './quickadd';
 import { tidyBet } from './tidy';
+import { cutPartEnding, isPart, readPart, tidyTimeLeft, type GamePart } from './part';
 import { BET_TYPES, MONEY, RESULTS, SITUATIONS, WOULD_HAVE, type BetInput, type Leg, type Money, type Result, type WouldHave } from './types';
 
 export type Validated = { ok: true; value: BetInput } | { ok: false; error: string };
 
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+/** BT-94: a part of the game and its time left (kept only on More); a text ending "@2h" sets it and is cut. */
+function readGamePart(rawPart: unknown, rawTime: unknown, text: string): { part: GamePart; timeLeft: string; text: string; cut?: true } | string {
+  if (rawPart != null && rawPart !== '' && !isPart(rawPart)) return 'Part of game is not valid';
+  const cut = cutPartEnding(text);
+  if (cut) return { part: cut.part, timeLeft: cut.part === 'more' ? cut.timeLeft || tidyTimeLeft(str(rawTime)) : '', text: cut.text, cut: true };
+  const part = readPart(rawPart);
+  return { part, timeLeft: part === 'more' ? tidyTimeLeft(str(rawTime)) : '', text };
+}
+
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
 export function validateBet(raw: unknown): Validated {
@@ -70,6 +80,7 @@ export function validateBet(raw: unknown): Validated {
 
   const rawLegs = Array.isArray(r.legs) ? r.legs : [];
   let legs: Omit<Leg, 'id'>[] = [];
+  let legCut: { part: GamePart; timeLeft: string } | null = null;
   for (const l of rawLegs) {
     if (!l || typeof l !== 'object') return { ok: false, error: 'Each leg must be an object' };
     const lr = l as Record<string, unknown>;
@@ -77,22 +88,30 @@ export function validateBet(raw: unknown): Validated {
     if (!RESULTS.includes(legResult)) return { ok: false, error: 'Leg result is not valid' };
     const legOdds = lr.odds == null || lr.odds === '' ? null : num(lr.odds);
     if (lr.odds != null && lr.odds !== '' && (legOdds == null || legOdds <= 1)) return { ok: false, error: 'Leg odds must be above 1' };
-    legs.push({ sport: str(lr.sport), game: str(lr.game), market: str(lr.market), selection: str(lr.selection), odds: legOdds, result: legResult, actual: str(lr.actual).slice(0, 200) });
+    const lp = readGamePart(lr.part, lr.timeLeft, str(lr.selection));
+    if (typeof lp === 'string') return { ok: false, error: lp };
+    if (lp.cut && !legCut) legCut = { part: lp.part, timeLeft: lp.timeLeft };
+    legs.push({ sport: str(lr.sport), game: str(lr.game), market: str(lr.market), selection: lp.text, odds: legOdds, result: legResult, actual: str(lr.actual).slice(0, 200), part: lp.part, timeLeft: lp.timeLeft });
   }
+
+  const gp = readGamePart(r.part, r.timeLeft, str(r.betText));
+  if (typeof gp === 'string') return { ok: false, error: gp };
 
   if (type === 'combination') {
     legs = legs.filter((l) => l.sport || l.game || l.market || l.selection || l.odds != null || l.actual);
     // BT-17: a combination with one leg is really a solo bet; BT-25: so is one with no legs, unless its text is "a + b"
-    if (isReallySolo(type, legs, str(r.betText))) type = 'solo';
+    if (isReallySolo(type, legs, gp.text)) type = 'solo';
   }
   if (type === 'solo') {
     // A solo bet is one leg that mirrors the bet's odds and result.
     const l = legs[0] ?? { sport: '', game: '', market: '', selection: '', odds: null, result, actual: '' };
-    legs = [{ ...l, odds, result }];
+    // BT-94: a solo bet is on one part of the game, the bet's; an "@2h" ending typed on its one leg sets it
+    if (legCut && !gp.cut) Object.assign(gp, legCut);
+    legs = [{ ...l, odds, result, part: gp.part, timeLeft: gp.timeLeft }];
   }
 
   // BT-20: one game format, stat units in one form (name casing is applied by the client, which knows the names)
-  const tidy = tidyBet({ betText: str(r.betText), legs });
+  const tidy = tidyBet({ betText: gp.text, legs });
   return {
     ok: true,
     value: {
@@ -124,6 +143,9 @@ export function validateBet(raw: unknown): Validated {
       // BT-44: a missing mark (older files and clients) is off
       noBrainer: r.noBrainer === true || r.noBrainer === 1,
       // BT-87: only a real or hypothetical bet under shot odds, not a ladder rung or a dutch split
+      // BT-94
+      part: gp.part,
+      timeLeft: gp.timeLeft,
       bankOnWin: (r.bankOnWin === true || r.bankOnWin === 1) && autoBankable({ odds, money, ladder, dutchId }),
     },
   };

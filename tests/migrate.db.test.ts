@@ -39,7 +39,7 @@ describe('schema migration', () => {
     const { validateBet } = await import('@/lib/validate');
     const bets = await db.listBets();
     expect(bets).toHaveLength(1);
-    expect(bets[0]).toMatchObject({ id: 'old-1', betText: 'old bet', dutchId: null, legs: [] });
+    expect(bets[0]).toMatchObject({ id: 'old-1', betText: 'old bet', dutchId: null, legs: [], part: 'full', timeLeft: '' });
 
     const input = (selection: string) => {
       const v = validateBet({ stake: 5, odds: 3, result: 'pending', placedDate: '2026-11-22', dutchId: 'g1', legs: [{ selection }] });

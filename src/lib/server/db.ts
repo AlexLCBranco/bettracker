@@ -16,6 +16,7 @@ import { applyDutchPatch, isDutchType, toDutchNotes, type DutchNote, type DutchN
 import { nameCasing, type NameCasing } from '../tidy';
 import type { Mission, MissionInput } from '../missions';
 import { cleanNote, type DayNote } from '../dayNotes';
+import { readPart } from '../part';
 
 // Turso (libSQL) in production: TURSO_DATABASE_URL + TURSO_AUTH_TOKEN. Locally and in tests: a SQLite file,
 // data/local.db unless TURSO_DATABASE_URL says otherwise (e.g. file:data/e2e.db).
@@ -51,6 +52,8 @@ const SCHEMA = [
     label TEXT NOT NULL DEFAULT '',
     label_link TEXT NOT NULL DEFAULT '',
     bank_on_win INTEGER NOT NULL DEFAULT 0,
+    part TEXT NOT NULL DEFAULT 'full',
+    time_left TEXT NOT NULL DEFAULT '',
     no_brainer INTEGER NOT NULL DEFAULT 0,
     rollover_id TEXT,
     banked INTEGER NOT NULL DEFAULT 0,
@@ -70,7 +73,9 @@ const SCHEMA = [
     selection TEXT NOT NULL DEFAULT '',
     odds REAL,
     result TEXT NOT NULL DEFAULT 'pending',
-    actual TEXT NOT NULL DEFAULT ''
+    actual TEXT NOT NULL DEFAULT '',
+    part TEXT NOT NULL DEFAULT 'full',
+    time_left TEXT NOT NULL DEFAULT ''
   )`,
   `CREATE INDEX IF NOT EXISTS legs_bet ON legs (bet_id)`,
   // one-time data passes already run (BT-28)
@@ -214,8 +219,13 @@ async function migrate(c: Client): Promise<void> {
   if (!cols.has('label_link')) await c.execute("ALTER TABLE bets ADD COLUMN label_link TEXT NOT NULL DEFAULT ''");
   // BT-87: existing bets are not set to bank on a win
   if (!cols.has('bank_on_win')) await c.execute('ALTER TABLE bets ADD COLUMN bank_on_win INTEGER NOT NULL DEFAULT 0');
+  // BT-94: existing bets and legs are on the full game
+  if (!cols.has('part')) await c.execute("ALTER TABLE bets ADD COLUMN part TEXT NOT NULL DEFAULT 'full'");
+  if (!cols.has('time_left')) await c.execute("ALTER TABLE bets ADD COLUMN time_left TEXT NOT NULL DEFAULT ''");
   const legCols = new Set((await c.execute('PRAGMA table_info(legs)')).rows.map((r) => String(r.name)));
   if (!legCols.has('actual')) await c.execute("ALTER TABLE legs ADD COLUMN actual TEXT NOT NULL DEFAULT ''");
+  if (!legCols.has('part')) await c.execute("ALTER TABLE legs ADD COLUMN part TEXT NOT NULL DEFAULT 'full'");
+  if (!legCols.has('time_left')) await c.execute("ALTER TABLE legs ADD COLUMN time_left TEXT NOT NULL DEFAULT ''");
   // existing PPs have no stake of their own: they keep the batch's
   const ppCols = new Set((await c.execute('PRAGMA table_info(pp_tickets)')).rows.map((r) => String(r.name)));
   if (!ppCols.has('stake')) await c.execute('ALTER TABLE pp_tickets ADD COLUMN stake REAL');
@@ -278,6 +288,8 @@ function rowToBet(r: Row, legs: Leg[]): Bet {
     labelLink: s(r.label_link),
     bankOnWin: Number(r.bank_on_win ?? 0) === 1,
     noBrainer: Number(r.no_brainer ?? 0) === 1,
+    part: readPart(r.part),
+    timeLeft: s(r.time_left),
     rolloverId: r.rollover_id == null || r.rollover_id === '' ? null : s(r.rollover_id),
     banked: Number(r.banked ?? 0) === 1,
     ladder: readLadder(r.ladder),
@@ -308,6 +320,8 @@ function rowToLeg(r: Row): Leg {
     odds: n(r.odds),
     result: s(r.result) as Leg['result'],
     actual: s(r.actual),
+    part: readPart(r.part),
+    timeLeft: s(r.time_left),
   };
 }
 
@@ -419,14 +433,14 @@ function writeStatements(bet: Bet): InStatement[] {
   return [
     {
       sql: `INSERT OR REPLACE INTO bets (id, book, placed_date, game_date, type, situation, stake, odds, result, cashout,
-            pre_analysis, live_analysis, post_analysis, bet_text, dutch_id, money, label, rollover_id, banked, ladder, would_have, unit_size, no_brainer, created_at, updated_at, label_link, bank_on_win) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+            pre_analysis, live_analysis, post_analysis, bet_text, dutch_id, money, label, rollover_id, banked, ladder, would_have, unit_size, no_brainer, created_at, updated_at, label_link, bank_on_win, part, time_left) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       args: [bet.id, bet.book, bet.placedDate, bet.gameDate, bet.type, bet.situation, bet.stake, bet.odds, bet.result, bet.cashout,
-        bet.preAnalysis, bet.liveAnalysis ?? '', bet.postAnalysis, bet.betText, bet.dutchId, bet.money, bet.label, bet.rolloverId, bet.banked ? 1 : 0, bet.ladder ? JSON.stringify(bet.ladder) : null, bet.wouldHave ?? null, bet.unitSize ?? null, bet.noBrainer ? 1 : 0, bet.createdAt, bet.updatedAt, bet.labelLink ?? '', bet.bankOnWin ? 1 : 0],
+        bet.preAnalysis, bet.liveAnalysis ?? '', bet.postAnalysis, bet.betText, bet.dutchId, bet.money, bet.label, bet.rolloverId, bet.banked ? 1 : 0, bet.ladder ? JSON.stringify(bet.ladder) : null, bet.wouldHave ?? null, bet.unitSize ?? null, bet.noBrainer ? 1 : 0, bet.createdAt, bet.updatedAt, bet.labelLink ?? '', bet.bankOnWin ? 1 : 0, readPart(bet.part), bet.timeLeft ?? ''],
     },
     { sql: 'DELETE FROM legs WHERE bet_id = ?', args: [bet.id] },
     ...bet.legs.map((l, i) => ({
-      sql: 'INSERT INTO legs (id, bet_id, position, sport, game, market, selection, odds, result, actual) VALUES (?,?,?,?,?,?,?,?,?,?)',
-      args: [l.id, bet.id, i, l.sport, l.game, l.market, l.selection, l.odds, l.result, l.actual],
+      sql: 'INSERT INTO legs (id, bet_id, position, sport, game, market, selection, odds, result, actual, part, time_left) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
+      args: [l.id, bet.id, i, l.sport, l.game, l.market, l.selection, l.odds, l.result, l.actual, readPart(l.part), l.timeLeft ?? ''],
     })),
   ];
 }
@@ -451,11 +465,11 @@ export async function createBets(inputs: BetInput[]): Promise<Bet[]> {
 
 const COLUMNS = {
   book: 'book', placedDate: 'placed_date', gameDate: 'game_date', type: 'type', situation: 'situation', stake: 'stake',
-  odds: 'odds', result: 'result', cashout: 'cashout', preAnalysis: 'pre_analysis', liveAnalysis: 'live_analysis', postAnalysis: 'post_analysis', betText: 'bet_text', dutchId: 'dutch_id', money: 'money', label: 'label', rolloverId: 'rollover_id', banked: 'banked', ladder: 'ladder', wouldHave: 'would_have', unitSize: 'unit_size', noBrainer: 'no_brainer', labelLink: 'label_link', bankOnWin: 'bank_on_win',
+  odds: 'odds', result: 'result', cashout: 'cashout', preAnalysis: 'pre_analysis', liveAnalysis: 'live_analysis', postAnalysis: 'post_analysis', betText: 'bet_text', dutchId: 'dutch_id', money: 'money', label: 'label', rolloverId: 'rollover_id', banked: 'banked', ladder: 'ladder', wouldHave: 'would_have', unitSize: 'unit_size', noBrainer: 'no_brainer', labelLink: 'label_link', bankOnWin: 'bank_on_win', part: 'part', timeLeft: 'time_left',
 } as const satisfies Partial<Record<keyof Bet, string>>;
 
 const sameLegs = (a: BetInput['legs'], b: Leg[]) =>
-  a.length === b.length && a.every((l, i) => (['sport', 'game', 'market', 'selection', 'odds', 'result', 'actual'] as const).every((k) => l[k] === b[i]![k]));
+  a.length === b.length && a.every((l, i) => (['sport', 'game', 'market', 'selection', 'odds', 'result', 'actual'] as const).every((k) => l[k] === b[i]![k]) && readPart(l.part) === readPart(b[i]!.part) && (l.timeLeft ?? '') === (b[i]!.timeLeft ?? ''));
 
 /**
  * Writes only what differs from `existing` (the bet as the caller read it), then returns the bet as stored.
@@ -484,8 +498,8 @@ export async function updateBet(existing: Bet, input: BetInput): Promise<Bet> {
           ? [
               { sql: 'DELETE FROM legs WHERE bet_id = ?', args: [existing.id] },
               ...legs.map((l, i) => ({
-                sql: 'INSERT INTO legs (id, bet_id, position, sport, game, market, selection, odds, result, actual) VALUES (?,?,?,?,?,?,?,?,?,?)',
-                args: [l.id, existing.id, i, l.sport, l.game, l.market, l.selection, l.odds, l.result, l.actual],
+                sql: 'INSERT INTO legs (id, bet_id, position, sport, game, market, selection, odds, result, actual, part, time_left) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
+                args: [l.id, existing.id, i, l.sport, l.game, l.market, l.selection, l.odds, l.result, l.actual, readPart(l.part), l.timeLeft ?? ''],
               })),
             ]
           : []),

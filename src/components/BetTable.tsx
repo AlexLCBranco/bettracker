@@ -45,6 +45,8 @@ import { BankOnWinMark } from './BankOnWin';
 import { bankAgainNeeds, chainLegs, chainPending, chainSummary, firstFactor, goalText, isLadder, ladderOf, ladderProgress, ladderStrip, needsText, tierOf, type ChainOutcome } from '@/lib/rollover';
 import type { Rollover } from './useRollover';
 import { CopyCardsButton } from './CardsCopy';
+import { partTag, type GamePart } from '@/lib/part';
+import { PartTag } from './PartChips';
 
 const QUICK_RESULTS: { r: Result; key: string; cls: string }[] = [
   { r: 'won', key: 'W', cls: 'hover:bg-emerald-600/40 text-emerald-400' },
@@ -153,6 +155,12 @@ function Connector({ last }: { last: boolean }) {
 
 /** One part of the muted line: the node shown, and its plain text for the line's tooltip. */
 type Part = { node: ReactNode; text: string } | null | false | undefined | '';
+
+/** BT-94: a bet's or leg's part of the game as a muted-line part (none on Full game). */
+function partOf(x: { part?: GamePart; timeLeft?: string }): Part {
+  const t = partTag(x.part, x.timeLeft);
+  return t ? { text: t, node: <PartTag text={t} /> } : null;
+}
 
 /**
  * BT-26: the Bet cell's second line, "game · sport · market · book" plus tags and the result sub-line. One line cut
@@ -1399,6 +1407,8 @@ function BetRow({ b, day, open, toggle, selected, multi, desc, select, settle, s
                 ),
               },
               b.situation === 'live' && !(nested && split.live) && { text: 'LIVE', node: <LiveTag bets={[b]} /> },
+              // BT-94: the part of the game, never inside the bet text
+              partOf(b),
               resultLinePart(betResultLine(b)),
             ]}
           </SubLine>
@@ -1544,6 +1554,7 @@ function BetRow({ b, day, open, toggle, selected, multi, desc, select, settle, s
                     { text: displayGame(l.game, l.sport, names), node: <Cell bare inline kind="text" field="game" sport={l.sport} value={l.game} display={displayGame(l.game, l.sport, names)} empty="no game" label={`Leg ${i + 1} game`} onEdit={onEdit} onSave={(v) => saveLeg(i, { game: v })} /> },
                     { text: l.sport, node: <Cell bare inline kind="text" field="sport" value={l.sport} empty="sport" label={`Leg ${i + 1} sport`} onEdit={onEdit} onSave={(v) => saveLeg(i, { sport: v })} /> },
                     { text: l.market, node: <Cell bare inline kind="text" field="market" sport={l.sport} value={l.market} empty="market" label={`Leg ${i + 1} market`} onEdit={onEdit} onSave={(v) => saveLeg(i, { market: v })} /> },
+                    partOf(l),
                   ]}
                 </SubLine>
               </td>
