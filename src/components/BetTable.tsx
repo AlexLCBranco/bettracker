@@ -33,6 +33,7 @@ import { betTone, groupTone, resultTone, type Tone } from '@/lib/tone';
 import { TONE_BADGE, TONE_EDGE, TONE_INNER, TONE_RAIL, TONE_TEXT } from './tone';
 import { dayGames, type DayGame } from '@/lib/gamesInvolved';
 import { betResultLine, betsText, blockAt, displayGame, dutchResultLine, legGames, legMarkets, recordText, weekTotals, type DayGroup, type DayNet } from '@/lib/table';
+import { SECTION_LABEL } from '@/lib/view';
 import type { Settler } from './useSettle';
 import { losingLegs } from '@/lib/actuals';
 import { DUTCH_TYPE_LABEL, dutchLabel, dutchTexts, groupLink, rolloverLabel } from '@/lib/dutchNotes';
@@ -408,6 +409,14 @@ export function BetTable({ days, selected, select, settle, annotating, annotate,
         <tbody>
           {days.map((d, di) => (
             <Fragment key={`${d.date}-${rowKey(d.rows[0]!)}`}>
+              {/* BT-95: the Open tab's "Ready to settle" and "Later" lines, each over the first day of its group */}
+              {d.section && d.section !== days[di - 1]?.section && (
+                <tr data-testid="open-section" data-section={d.section}>
+                  <td colSpan={COLS} className={`px-2 pb-1 ${di > 0 ? 'pt-4' : 'pt-1'} text-[11px] font-semibold uppercase tracking-wide ${d.section === 'ready' ? 'text-amber-300' : 'text-zinc-400'}`}>
+                    {SECTION_LABEL[d.section]}
+                  </td>
+                </tr>
+              )}
               <tr className="border-b border-zinc-800 bg-zinc-900/70" data-testid="day-header" data-date={d.date}>
                 <td colSpan={COLS} className="px-2 py-1.5">
                   <div className="flex items-center justify-between text-xs">

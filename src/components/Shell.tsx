@@ -159,7 +159,7 @@ function Frame({ children }: { children: ReactNode }) {
                   {l.label}
                 </Link>
                 {l.href === '/' && due > 0 && (
-                  <Link href="/?tab=settle" className="ml-1.5 rounded-full bg-amber-500 px-1.5 py-0.5 text-xs font-bold text-black" data-testid="due-count" aria-label={`${due} to settle`} title={`${due} to settle (game date today or earlier); ${pending} pending in all`}>
+                  <Link href="/?tab=open" className="ml-1.5 rounded-full bg-amber-500 px-1.5 py-0.5 text-xs font-bold text-black" data-testid="due-count" aria-label={`${due} to settle`} title={`${due} to settle (game date today or earlier); ${pending} pending in all`}>
                     {due}
                   </Link>
                 )}

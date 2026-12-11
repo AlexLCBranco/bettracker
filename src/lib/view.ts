@@ -1,4 +1,4 @@
-// BT-26: the Bets page's tabs (All / To settle / Upcoming / Banked), the order its rows are in, and where the selection goes.
+// BT-26: the Bets page's tabs (BT-95: All / Open / Settled / Banked), the order its rows are in, and where the selection goes.
 
 import { todayISO } from './dates';
 import { groupRows, rowBets, rowKey, type BetRow } from './dutch';
@@ -7,18 +7,22 @@ import { settleQueue } from './settle';
 import { dayGroups, newestFirst, type DayGroup } from './table';
 import type { Bet } from './types';
 
-export const TABS = ['all', 'settle', 'upcoming', 'banked'] as const;
+export const TABS = ['all', 'open', 'settled', 'banked'] as const;
 export type Tab = (typeof TABS)[number];
-export const TAB_LABEL: Record<Tab, string> = { all: 'All', settle: 'To settle', upcoming: 'Upcoming', banked: 'Banked' };
-/** Each tab's hover text. To settle, Upcoming and Banked never share a row: together they are everything still open. */
+export const TAB_LABEL: Record<Tab, string> = { all: 'All', open: 'Open', settled: 'Settled', banked: 'Banked' };
+/** Each tab's hover text. Open and Banked never share a row: together they are everything still in play. */
 export const TAB_TITLE: Record<Tab, string> = {
   all: 'Every bet',
-  settle: 'Pending bets whose game date is today or earlier: ready to settle now',
-  upcoming: 'Pending bets on games after today: they move to To settle on game day',
+  open: 'Every bet not settled yet: first the ones ready to settle (game today or earlier), then the later games',
+  settled: 'Every settled bet: won, lost, void or cashed out, newest day first',
   banked: 'Money won and banked, waiting for its next bet',
 };
-/** The tab in the URL; the old "?tab=pending" opens Upcoming. */
-export const parseTab = (v: unknown): Tab => (v === 'pending' ? 'upcoming' : TABS.includes(v as Tab) ? (v as Tab) : 'all');
+/** BT-95: the two groups of the Open tab, each under its own line. */
+export type OpenSection = 'ready' | 'later';
+export const SECTION_LABEL: Record<OpenSection, string> = { ready: 'Ready to settle', later: 'Later' };
+/** The tab in the URL; the old "?tab=settle", "?tab=upcoming" and "?tab=pending" open Open (BT-95). */
+const OLD_TABS: Record<string, Tab> = { settle: 'open', upcoming: 'open', pending: 'open' };
+export const parseTab = (v: unknown): Tab => (typeof v === 'string' && OLD_TABS[v]) || (TABS.includes(v as Tab) ? (v as Tab) : 'all');
 
 /** A row's selection key (see dutch.ts). A dutch's split lines and a rollover's bets are selected as "bet:<id>". */
 export { rowKey };
@@ -45,20 +49,32 @@ const keptRow = (r: BetRow, today: string) => rowBets(r).some((b) => cashedOutTo
 /** A row's game date: its earliest pending bet's (the latest bet's once none is pending). */
 const dateOf = (r: BetRow) => (r.kind === 'bet' ? due(r.bet) : (r.bets.filter((b) => b.result === 'pending').map(due).sort()[0] ?? r.bets.map(due).sort().at(-1)!));
 
+/** BT-95: a settled row: nothing in it pending, and not an open shot (that is Banked). */
+const isSettledRow = (r: BetRow) => !isPendingRow(r) && !isBankedRow(r);
+
 /**
- * The table's days for a tab. All: every bet, latest game first, under its game date. To settle: the Settle queue (pending,
- * game date today or earlier), oldest first, under its game date. Upcoming: every other pending row (no bet due yet),
- * soonest game first, under its game date. Banked: the open shots, by game date like All. A row is in one of To settle / Upcoming / Banked at
- * most. `keep`: To settle and Upcoming also keep the rows cashed out today, by their game date (off for the counts).
+ * The table's days for a tab. All: every bet, latest game first, under its game date. Open (BT-95): first the Settle
+ * queue (pending, game date today or earlier), oldest first, each day marked `section: 'ready'`; then every other pending
+ * row (no bet due yet), soonest game first, marked 'later'. Settled: every settled row, latest game first like All.
+ * Banked: the open shots, by game date like All. A row is in one of Open / Banked at most. `keep`: Open also keeps the
+ * rows cashed out today, by their game date (off for the counts).
  */
 export function tabDays(bets: Bet[], tab: Tab, today: string, keep = true): DayGroup[] {
+  if (tab === 'open') {
+    const { ready, later } = openParts(bets, today, keep);
+    return [...ready.map((d) => ({ ...d, section: 'ready' as const })), ...later.map((d) => ({ ...d, section: 'later' as const }))];
+  }
   // latest game first; the sort is stable, so a day keeps the newest-added bet on top
   const latest = (rows: BetRow[]) => {
     const n = newestFirst(rows);
     return dayGroups(n.rows, n.dateOf);
   };
-  if (tab === 'all') return latest(groupRows(bets));
-  if (tab === 'banked') return latest(groupRows(bets).filter(isBankedRow));
+  if (tab === 'settled') return latest(groupRows(bets).filter(isSettledRow));
+  return latest(tab === 'banked' ? groupRows(bets).filter(isBankedRow) : groupRows(bets));
+}
+
+/** BT-95: the Open tab's two groups: ready to settle (what "To settle" held) and later (what "Upcoming" held). */
+export function openParts(bets: Bet[], today: string, keep = true): { ready: DayGroup[]; later: DayGroup[] } {
   // a rollover's pending bet is queued on its own; the tab shows its whole shot
   const chain = (id: string) => bets.filter((b) => b.rolloverId === id);
   const queue: BetRow[] = settleQueue(bets, today).map((it) =>
@@ -68,9 +84,11 @@ export function tabDays(bets: Bet[], tab: Tab, today: string, keep = true): DayG
   const isDue = (r: BetRow) => dateOf(r) <= today;
   const kept = keep ? groupRows(bets).filter((r) => keptRow(r, today) && !queued.has(rowKey(r)) && !isPendingRow(r)) : [];
   const byDate = (rows: BetRow[]) => dayGroups([...rows].sort((a, b) => dateOf(a).localeCompare(dateOf(b))), dateOf);
-  if (tab === 'upcoming') return byDate([...groupRows(bets).filter((r) => isPendingRow(r) && !queued.has(rowKey(r))), ...kept.filter((r) => !isDue(r))]);
-  // oldest first; a kept row goes last in its day (the sort is stable)
-  return byDate([...queue, ...kept.filter(isDue)]);
+  return {
+    // oldest first; a kept row goes last in its day (the sort is stable)
+    ready: byDate([...queue, ...kept.filter(isDue)]),
+    later: byDate([...groupRows(bets).filter((r) => isPendingRow(r) && !queued.has(rowKey(r))), ...kept.filter((r) => !isDue(r))]),
+  };
 }
 
 /** The bets a tab shows (for the stats strip), each once (a banked dutch split is in two rows). */

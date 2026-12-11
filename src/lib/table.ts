@@ -31,6 +31,8 @@ export interface DayGroup {
   nets: DayNet[];
   /** BT-58: won / lost / pending, a dutch, rollover or ladder counted once (as summarize counts). */
   record: DayRecord;
+  /** BT-95: on the Open tab, which group the day is in ("Ready to settle" or "Later"); absent on the other tabs. */
+  section?: 'ready' | 'later';
 }
 
 export interface DayRecord {

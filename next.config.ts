@@ -21,11 +21,11 @@ const nextConfig: NextConfig = {
   // BT-80: the whole app lives under /bets (pages, API, /version.json, static files), so gauntlet can serve it at
   // gauntlet-home.vercel.app/bets. Sources and destinations below get the prefix by themselves.
   basePath: BASE_PATH,
-  // BT-26: History and Settle are now the Bets page (/) and its To settle tab
+  // BT-26: History and Settle are now the Bets page (/) and its Open tab (BT-95)
   redirects: async () => [
     { source: '/', destination: BASE_PATH, basePath: false, permanent: false },
     { source: '/history', destination: '/', permanent: false },
-    { source: '/settle', destination: '/?tab=settle', permanent: false },
+    { source: '/settle', destination: '/?tab=open', permanent: false },
   ],
   // BT-82: the betkit's manifest is never cached (it names the current files, whose names change with their content)
   headers: async () => [{ source: '/betkit/manifest.json', headers: [{ key: 'Cache-Control', value: 'no-cache' }] }],

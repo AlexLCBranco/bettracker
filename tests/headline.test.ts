@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { headline, moneyGroups, otherParts, otherText, sparkPath, vsText } from '@/lib/headline';
 import { filterBets, NO_FILTERS } from '@/lib/filters';
-import { tabBets, tabDays } from '@/lib/view';
+import { openParts, tabBets, tabDays } from '@/lib/view';
 import { byMoney } from '@/lib/scope';
 import { bet } from './helpers';
 
@@ -23,7 +23,7 @@ describe('BT-55 headline', () => {
     expect(g!.summary.pendingCount).toBe(2);
     expect(g!.summary.pendingAmount).toBe(50);
     // a tab's bets would give different figures: the headline never takes them
-    const settleTab = headline(tabBets(tabDays(filtered, 'settle', today)), 'real', false)[0]!;
+    const settleTab = headline(tabBets(openParts(filtered, today).ready), 'real', false)[0]!;
     expect(settleTab.summary.netProfit).not.toBe(g!.summary.netProfit);
   });
 

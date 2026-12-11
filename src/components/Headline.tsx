@@ -155,7 +155,7 @@ export interface HeadlineProps {
   /** Bets counted (a dutch once) and the bets in this money scope. */
   betCount: number;
   totalCount: number;
-  /** Rows on the To settle tab. */
+  /** Bets ready to settle (the Open tab's first group, BT-95). */
   toSettle: number;
   openSettle(): void;
   unitsView: boolean;
@@ -200,7 +200,7 @@ export function Headline({ groups, betCount, totalCount, toSettle, openSettle, u
         </div>
         <p className="mt-1.5 text-xs text-zinc-400">
           <span data-testid="stat-pending-value">{pending}</span> pending ·{' '}
-          <button className={`hover:underline ${toSettle > 0 ? 'font-semibold text-amber-300' : ''}`} onClick={openSettle} title="Open the To settle tab" data-testid="stat-to-settle">
+          <button className={`hover:underline ${toSettle > 0 ? 'font-semibold text-amber-300' : ''}`} onClick={openSettle} title="Open the Open tab: its first group is the bets ready to settle" data-testid="stat-to-settle">
             {toSettle} to settle
           </button>
         </p>

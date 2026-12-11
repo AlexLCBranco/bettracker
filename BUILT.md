@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-11
+- BT-95 — Bets page tabs: All · Open · Settled · Banked (v0.131.0)
+  "To settle" and "Upcoming" are one Open tab: the bets ready to settle first under "Ready to settle", then the later games under "Later"; the new Settled tab shows every finished bet, and old ?tab=settle / upcoming links open Open.
 - BT-90 — A new dutch starts at 1000 (1u), not 100 (v0.130.1)
   The dutch helper's total stake box starts at 1000; a browser that already kept a stake from a past dutch keeps showing that one.
 - BT-89 — Rollover row says "Rollover", then bet 1 + bet 2 (v0.130.0)

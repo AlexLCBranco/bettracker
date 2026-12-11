@@ -1,6 +1,6 @@
 // BT-26: the Bets page's tabs and keyboard selection.
 import { describe, expect, it } from 'vitest';
-import { moveKey, nextKey, parseTab, rowKeys, tabBets, tabDays } from '@/lib/view';
+import { moveKey, nextKey, openParts, parseTab, rowKeys, tabBets, tabDays } from '@/lib/view';
 import type { Bet } from '@/lib/types';
 
 let n = 0;
@@ -60,7 +60,7 @@ describe('tabs', () => {
 
   it('Upcoming: pending rows with no bet due yet, soonest game first, under the game date', () => {
     const later = bet({ placedDate: '2026-11-22', gameDate: '2026-11-30' });
-    const days = tabDays([later, ...bets], 'upcoming', TODAY);
+    const days = openParts([later, ...bets], TODAY).later;
     expect(days.map((d) => d.date)).toEqual(['2026-11-25', '2026-11-30']);
     expect(rowKeys(days)).toEqual([`bet:${future.id}`, `bet:${later.id}`]);
   });
@@ -68,7 +68,7 @@ describe('tabs', () => {
   it('To settle, Upcoming and Banked never share a row, and together hold every open row', () => {
     const shot = [bet({ rolloverId: 'r1', banked: true, result: 'won' })];
     const all = [...bets, ...shot];
-    const keys = (['settle', 'upcoming', 'banked'] as const).flatMap((t) => rowKeys(tabDays(all, t, TODAY, false)));
+    const keys = [...rowKeys(openParts(all, TODAY, false).ready), ...rowKeys(openParts(all, TODAY, false).later), ...rowKeys(tabDays(all, 'banked', TODAY, false))];
     expect(new Set(keys).size).toBe(keys.length);
     expect(keys.sort()).toEqual([`bet:${future.id}`, 'dutch:d', `bet:${old.id}`, 'rollover:r1'].sort());
   });
@@ -76,19 +76,23 @@ describe('tabs', () => {
   it('a dutch with one split due is on To settle only, even if another split is later', () => {
     const a = bet({ dutchId: 'x', gameDate: '2026-11-22' });
     const b = bet({ dutchId: 'x', gameDate: '2026-11-28' });
-    expect(rowKeys(tabDays([a, b], 'settle', TODAY))).toEqual(['dutch:x']);
-    expect(rowKeys(tabDays([a, b], 'upcoming', TODAY))).toEqual([]);
+    expect(rowKeys(openParts([a, b], TODAY).ready)).toEqual(['dutch:x']);
+    expect(rowKeys(openParts([a, b], TODAY).later)).toEqual([]);
   });
 
-  it('the old ?tab=pending opens Upcoming', () => {
-    expect(parseTab('pending')).toBe('upcoming');
-    expect(parseTab('settle')).toBe('settle');
+  it('BT-95: the old ?tab=settle, ?tab=upcoming and ?tab=pending open Open', () => {
+    expect(parseTab('pending')).toBe('open');
+    expect(parseTab('settle')).toBe('open');
+    expect(parseTab('upcoming')).toBe('open');
+    expect(parseTab('open')).toBe('open');
+    expect(parseTab('settled')).toBe('settled');
+    expect(parseTab('banked')).toBe('banked');
     expect(parseTab('nope')).toBe('all');
     expect(parseTab(null)).toBe('all');
   });
 
   it('To settle: game date today or earlier, oldest first, under the game date', () => {
-    const days = tabDays(bets, 'settle', TODAY);
+    const days = openParts(bets, TODAY).ready;
     expect(days.map((d) => d.date)).toEqual(['2026-11-19', '2026-11-21']);
     expect(rowKeys(days)).toEqual([`bet:${old.id}`, 'dutch:d']);
   });
@@ -120,29 +124,74 @@ describe('a cash-out never vanishes from the To settle / Upcoming tabs', () => {
   const soon = bet({ gameDate: '2026-11-28' });
   const cashedSoon = bet({ gameDate: '2026-11-28', result: 'cash-out', cashout: 111, stake: 100, updatedAt: now });
   const bets = [cashed, older, won, open, soon, cashedSoon];
-  const ids = (tab: 'upcoming' | 'settle', keep?: boolean) => tabBets(tabDays(bets, tab, TODAY, keep)).map((b) => b.id).sort();
+  const ids = (part: 'later' | 'ready', keep?: boolean) => tabBets(openParts(bets, TODAY, keep)[part]).map((b) => b.id).sort();
 
   it('keeps a bet cashed out today on its own tab (by game date), not older cash-outs or other results', () => {
-    expect(ids('settle')).toEqual([cashed.id, open.id].sort());
-    expect(ids('upcoming')).toEqual([soon.id, cashedSoon.id].sort());
+    expect(ids('ready')).toEqual([cashed.id, open.id].sort());
+    expect(ids('later')).toEqual([soon.id, cashedSoon.id].sort());
   });
   it('the tab counts still count only what is pending', () => {
-    expect(ids('settle', false)).toEqual([open.id]);
-    expect(ids('upcoming', false)).toEqual([soon.id]);
+    expect(ids('ready', false)).toEqual([open.id]);
+    expect(ids('later', false)).toEqual([soon.id]);
   });
   it('a dutch with a split cashed out today stays on To settle', () => {
     const a = bet({ dutchId: 'd1', result: 'cash-out', cashout: 111, updatedAt: now });
     const b = bet({ dutchId: 'd1', result: 'lost', updatedAt: now });
-    expect(tabBets(tabDays([a, b], 'settle', TODAY)).map((x) => x.id).sort()).toEqual([a.id, b.id].sort());
+    expect(tabBets(openParts([a, b], TODAY).ready).map((x) => x.id).sort()).toEqual([a.id, b.id].sort());
   });
   it('leaves both tabs once its woulda won / lost is set', () => {
     const done = bet({ result: 'cash-out', cashout: 111, stake: 100, updatedAt: now, wouldHave: 'lost' });
-    expect(tabBets(tabDays([done, soon], 'upcoming', TODAY)).map((x) => x.id)).toEqual([soon.id]);
-    expect(tabBets(tabDays([done, open], 'settle', TODAY)).map((x) => x.id)).toEqual([open.id]);
+    expect(tabBets(openParts([done, soon], TODAY).later).map((x) => x.id)).toEqual([soon.id]);
+    expect(tabBets(openParts([done, open], TODAY).ready).map((x) => x.id)).toEqual([open.id]);
   });
   it('a settled shot whose cash-out has its woulda set leaves Upcoming', () => {
     const b1 = bet({ rolloverId: 'r1', result: 'won', updatedAt: now });
     const b2 = bet({ rolloverId: 'r1', result: 'cash-out', cashout: 185, updatedAt: now, wouldHave: 'lost' });
-    expect(tabBets(tabDays([b1, b2], 'upcoming', TODAY))).toEqual([]);
+    expect(tabBets(openParts([b1, b2], TODAY).later)).toEqual([]);
+  });
+});
+
+describe('BT-95: the Open and Settled tabs', () => {
+  const due = bet({ gameDate: '2026-11-22' });
+  const dueToday = bet({ gameDate: TODAY });
+  const nextWeek = bet({ gameDate: '2026-11-30' });
+  const tomorrow = bet({ gameDate: '2026-11-24' });
+  const won = bet({ gameDate: '2026-11-21', result: 'won' });
+  const lost = bet({ gameDate: '2026-11-22', result: 'lost' });
+  const shot = bet({ rolloverId: 'r9', banked: true, result: 'won' });
+  const all = [due, dueToday, nextWeek, tomorrow, won, lost, shot];
+
+  it('Open: the bets ready to settle first (oldest first), then the later ones (soonest first), each day marked with its group', () => {
+    const days = tabDays(all, 'open', TODAY);
+    expect(days.map((d) => [d.section, d.date])).toEqual([
+      ['ready', '2026-11-22'],
+      ['ready', TODAY],
+      ['later', '2026-11-24'],
+      ['later', '2026-11-30'],
+    ]);
+    expect(rowKeys(days)).toEqual([`bet:${due.id}`, `bet:${dueToday.id}`, `bet:${tomorrow.id}`, `bet:${nextWeek.id}`]);
+    // the same rows, in the same order, as To settle and Upcoming had
+    const p = openParts(all, TODAY);
+    expect(rowKeys(days)).toEqual([...rowKeys(p.ready), ...rowKeys(p.later)]);
+  });
+
+  it('Open with nothing ready has only the Later group (and the other way round)', () => {
+    expect(tabDays([nextWeek], 'open', TODAY).map((d) => d.section)).toEqual(['later']);
+    expect(tabDays([due], 'open', TODAY).map((d) => d.section)).toEqual(['ready']);
+  });
+
+  it('Settled: every settled row, latest game first, never a pending bet or an open shot', () => {
+    const days = tabDays(all, 'settled', TODAY);
+    expect(rowKeys(days)).toEqual([`bet:${lost.id}`, `bet:${won.id}`]);
+    expect(days.every((d) => d.section === undefined)).toBe(true);
+  });
+
+  it('a settled dutch is on Settled; one with a split pending is on Open', () => {
+    const a = bet({ dutchId: 'sd', result: 'won' });
+    const b = bet({ dutchId: 'sd', result: 'lost' });
+    const c = bet({ dutchId: 'pd', result: 'lost' });
+    const d = bet({ dutchId: 'pd' });
+    expect(rowKeys(tabDays([a, b, c, d], 'settled', TODAY))).toEqual(['dutch:sd']);
+    expect(rowKeys(tabDays([a, b, c, d], 'open', TODAY))).toEqual(['dutch:pd']);
   });
 });

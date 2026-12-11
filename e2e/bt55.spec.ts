@@ -58,16 +58,16 @@ test('BT-55: the tiles hold the same values on every tab; All shows R$ and H$ si
   await expect(page.getByTestId('stat-record-other')).toHaveCount(0);
   await expect(page.getByTestId('stat-wagered')).toHaveText(/^5 of \d+ bets$/);
   const onAll = await values();
-  for (const tab of [/To settle/, /Upcoming/, /Banked/]) {
+  for (const tab of [/^Open/, /^Settled/, /Banked/]) {
     await page.getByRole('tab', { name: tab }).click();
     await expect(page.getByTestId('stat-net-value')).toHaveText('+R$ 60,00');
     expect(await values()).toEqual(onAll);
   }
 
-  // the to-settle count opens the To settle tab
+  // the to-settle count opens the Open tab
   await page.getByRole('tab', { name: 'All' }).click();
   await page.getByTestId('stat-to-settle').click();
-  await expect(page).toHaveURL(/\?tab=settle$/);
+  await expect(page).toHaveURL(/\?tab=open$/);
 
   // All: one Net per money type, never summed
   await (await viewMenu(page)).getByRole('radio', { name: 'All' }).click();

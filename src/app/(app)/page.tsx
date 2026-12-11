@@ -38,7 +38,7 @@ import { RESULT_LABEL, RESULTS, type Bet } from '@/lib/types';
 import { parseTab, moveKey, nextKey, rowKeys, tabBets, tabDays, TAB_LABEL, TAB_TITLE, TABS, type Tab } from '@/lib/view';
 
 export default function BetsPage() {
-  // the tab is in the URL (?tab=settle), read on the client
+  // the tab is in the URL (?tab=open), read on the client
   return (
     <Suspense fallback={<p className="py-10 text-center text-sm text-zinc-500">Loading…</p>}>
       <Bets />
@@ -78,7 +78,7 @@ const HELP: [string, string][] = [
 const DUTCH_KEYS_HELP = 'A dutch settles with 1-9 to toggle the splits that won, then Enter; 0 (none won), V (void all) or S (shared leg lost).';
 
 /**
- * BT-26: the home page. Headline tiles (BT-55), one row of filters, All / To settle / Upcoming / Banked tabs and the bet table. Settling
+ * BT-26: the home page. Headline tiles (BT-55), one row of filters, All / Open / Settled / Banked tabs (BT-95) and the bet table. Settling
  * works from the keyboard on the selected row in any tab, as fast as the old Settle queue: after a settle the next row
  * is selected.
  */
@@ -168,7 +168,7 @@ function Bets() {
   }, [filtered, tab, today, gameFilter]);
   const shown = useMemo(() => tabBets(days), [days]);
   const keys = useMemo(() => rowKeys(days), [days]);
-  const counts = useMemo(() => ({ upcoming: rowKeys(tabDays(filtered, 'upcoming', today, false)).length, banked: rowKeys(tabDays(filtered, 'banked', today)).length, settle: settleQueue(filtered, today).length }), [filtered, today]);
+  const counts = useMemo(() => ({ banked: rowKeys(tabDays(filtered, 'banked', today)).length, settle: settleQueue(filtered, today).length }), [filtered, today]);
   // BT-55: the headline tiles count the period and the filters (the game filter too), never the tab
   const [unitsView] = useUnitsView();
   const headBets = useMemo(() => (gameFilter ? tabBets(daysWithGame(tabDays(filtered, 'all', today), gameFilter.key)) : filtered), [filtered, gameFilter, today]);
@@ -176,7 +176,7 @@ function Bets() {
   const headCount = countBets(headBets).count;
   const totalCount = countBets(scoped).count;
 
-  // selection: a row key, or a dutch split's "bet:<id>"; the To settle tab starts on its first row, like the old queue
+  // selection: a row key, or a dutch split's "bet:<id>"; the Open tab starts on its first bet ready to settle, like the old queue
   // the top bar's Banked list opens a shot here: ?tab=banked&sel=rollover:<id>
   const selParam = params.get('sel');
   const [picked, setPicked] = useState<string | null>(selParam);
@@ -187,7 +187,7 @@ function Bets() {
   }
   const byId = useMemo(() => new Map(shown.map((b) => [b.id, b])), [shown]);
   const valid = (k: string | null) => !!k && (keys.includes(k) || (k.startsWith('bet:') && byId.has(k.slice(4))));
-  const selected = valid(picked) ? picked : tab === 'settle' ? (keys[0] ?? null) : null;
+  const selected = valid(picked) ? picked : tab === 'open' && days[0]?.section === 'ready' ? (keys[0] ?? null) : null;
   // ↑ ↓ from a split move from its dutch
   const navKey = (k: string | null) => {
     const b = k?.startsWith('bet:') ? byId.get(k.slice(4)) : undefined;
@@ -443,7 +443,7 @@ function Bets() {
     <div className="space-y-3">
       <h1 className="sr-only">Bets</h1>
       <RestoreRescale />
-      <Headline groups={head} betCount={headCount} totalCount={totalCount} toSettle={counts.settle} openSettle={() => setTab('settle')} unitsView={unitsView} other={{ picked: f.other, pick: (k) => set('other', f.other === k ? '' : k) }} period={<PeriodSwitch value={custom ? 'custom' : period} onChange={pickPeriod} />} />
+      <Headline groups={head} betCount={headCount} totalCount={totalCount} toSettle={counts.settle} openSettle={() => setTab('open')} unitsView={unitsView} other={{ picked: f.other, pick: (k) => set('other', f.other === k ? '' : k) }} period={<PeriodSwitch value={custom ? 'custom' : period} onChange={pickPeriod} />} />
 
       {/* BT-57: Search stays visible; the other filters open from one button, and each one in use is a chip */}
       <div className="flex flex-wrap items-center gap-2" data-testid="filters">
@@ -569,14 +569,13 @@ function Bets() {
             title={TAB_TITLE[t]}
           >
             {TAB_LABEL[t]}
-            {t === 'upcoming' && counts.upcoming > 0 && <span className="ml-1.5 text-xs text-zinc-500" data-testid="upcoming-count">{counts.upcoming}</span>}
             {t === 'banked' && counts.banked > 0 && (
               <span className="ml-1.5 rounded-full bg-sky-500/20 px-1.5 py-0.5 text-xs font-semibold text-sky-200" data-testid="banked-tab-count">
                 {counts.banked}
               </span>
             )}
-            {t === 'settle' && counts.settle > 0 && (
-              <span className="ml-1.5 rounded-full bg-amber-500 px-1.5 py-0.5 text-xs font-bold text-black" data-testid="settle-count">
+            {t === 'open' && counts.settle > 0 && (
+              <span className="ml-1.5 rounded-full bg-amber-500 px-1.5 py-0.5 text-xs font-bold text-black" data-testid="settle-count" title={`${counts.settle} ready to settle`}>
                 {counts.settle}
               </span>
             )}
@@ -623,14 +622,14 @@ function Bets() {
             whatIf={whatIf}
             games={games}
             days={days}
-            weekly={tab === 'all'}
+            weekly={tab === 'all' || tab === 'settled'}
             selected={selected}
             select={setPicked}
             settle={settle}
             annotating={annotating}
             annotate={setAnnotating}
             rollover={rollover}
-            empty={tab === 'settle' ? 'Nothing to settle.' : tab === 'upcoming' ? 'Nothing upcoming.' : tab === 'banked' ? 'Nothing banked: Bank a won or cashed-out bet to roll its payout on.' : all.length ? 'No bets match these filters.' : undefined}
+            empty={tab === 'open' ? 'Nothing open: every bet is settled.' : tab === 'settled' ? 'Nothing settled yet.' : tab === 'banked' ? 'Nothing banked: Bank a won or cashed-out bet to roll its payout on.' : all.length ? 'No bets match these filters.' : undefined}
           />
         ) : (
           <p className="py-10 text-center text-sm text-zinc-500">Loading…</p>

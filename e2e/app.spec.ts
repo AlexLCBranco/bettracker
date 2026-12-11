@@ -100,10 +100,10 @@ test('combination with legs: total odds kept as entered, legs expand in the tabl
   await expect(page.getByTestId('leg-row')).toHaveCount(2);
 });
 
-test('To settle tab: W settles the selected row and selects the next, Z undoes, C asks the amount', async ({ page, request, tag }) => {
+test('Open tab: W settles the selected row and selects the next, Z undoes, C asks the amount', async ({ page, request, tag }) => {
   const a = await createBet(request, { betText: `${tag} first`, gameDate: '2000-01-01', placedDate: '2000-01-01' });
   const b = await createBet(request, { betText: `${tag} second`, gameDate: '2000-01-02', placedDate: '2000-01-02' });
-  await page.goto('/?tab=settle');
+  await page.goto('/?tab=open');
   await page.getByLabel('Search bets').fill(tag);
   await page.getByLabel('Search bets').blur();
   const selected = page.locator('[data-testid=bet-row][data-selected]');
@@ -149,18 +149,18 @@ test('history: inline edit a cell, one-click result, duplicate', async ({ page, 
   expect(await betsTagged(request, tag)).toHaveLength(2);
 });
 
-test('nav badge opens the To settle tab; old /history and /settle addresses land on Bets', async ({ page, request, tag }) => {
+test('nav badge opens the Open tab; old /history and /settle addresses land on Bets', async ({ page, request, tag }) => {
   await createBet(request, { betText: `${tag} due` });
   await page.goto('/analytics');
   await expect(page.getByTestId('due-count')).toBeVisible();
   await page.getByTestId('due-count').click();
-  await expect(page).toHaveURL(/\/bets\?tab=settle$/);
-  await expect(page.getByRole('tab', { name: /To settle/ })).toHaveAttribute('aria-selected', 'true');
+  await expect(page).toHaveURL(/\/bets\?tab=open$/);
+  await expect(page.getByRole('tab', { name: /^Open/ })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('navigation').getByRole('link')).toHaveText(['Bets', /^\d+$/, 'Analytics', 'Dutch tool', 'Ladder sim', 'PP', 'Missions']);
   await page.goto('/history');
   await expect(page).toHaveURL(/\/bets$/);
   await page.goto('/settle');
-  await expect(page).toHaveURL(/\/bets\?tab=settle$/);
+  await expect(page).toHaveURL(/\/bets\?tab=open$/);
 });
 
 test('version: corner label matches /version.json and package.json', async ({ page, request }) => {
@@ -386,7 +386,7 @@ test('dutch: odds in any format, log as linked bets, one group row, settle with 
   await expect(page.getByTestId('stat-wagered')).toContainText(/1 of \d+ bets?/);
 
   // To settle: the dutch is one row; 2 toggles Draw as won, Enter confirms (the others lost); Z undoes the whole group
-  await page.getByRole('tab', { name: /To settle/ }).click();
+  await page.getByRole('tab', { name: /^Open/ }).click();
   await expect(group).toHaveCount(1);
   await group.getByTestId('bet-text').click();
   await page.keyboard.press('2');
@@ -483,7 +483,7 @@ test('dutch of combinations: shared leg, estimated and typed total, logged as co
   await expect(page.getByTestId('leg-row')).toHaveCount(2);
 
   // Settle: both won with 1, 2, Enter; their legs are marked won. Z undoes; then S = shared leg lost
-  await page.getByRole('tab', { name: /To settle/ }).click();
+  await page.getByRole('tab', { name: /^Open/ }).click();
   const item = page.getByTestId('dutch-row');
   await item.getByTestId('bet-text').click();
   await page.keyboard.press('1');
@@ -499,7 +499,7 @@ test('dutch of combinations: shared leg, estimated and typed total, logged as co
   // both splits won: the dutch is labelled "Double win"
   await page.getByRole('tab', { name: 'All' }).click();
   await expect(item.getByTestId('multi-win-chip')).toHaveText('Double win');
-  await page.getByRole('tab', { name: /To settle/ }).click();
+  await page.getByRole('tab', { name: /^Open/ }).click();
   await page.keyboard.press('z');
   await expect.poll(state).toEqual([
     ['pending', 'pending', 'pending'],
@@ -543,7 +543,7 @@ test('dutch hit count: the owner example settled three ways shows 0 of 2, 0 of 2
   };
 
   // 1: Celtics lose, settled from the queue with S
-  await page.goto('/?tab=settle');
+  await page.goto('/?tab=open');
   await page.getByLabel('Search bets').fill(tag);
   const item = page.getByTestId('dutch-row').filter({ hasText: `${tag} Book1` });
   await item.getByTestId('bet-text').click();
@@ -1394,14 +1394,14 @@ for (const width of [1366, 1920])
     await page.screenshot({ path: `test-results/bt-26-bets-${width}.png`, fullPage: true });
   });
 
-test('BT-26: settle three bets in a row from the To settle tab with the keyboard only', async ({ page, request, tag }) => {
+test('BT-26: settle three bets in a row from the Open tab with the keyboard only', async ({ page, request, tag }) => {
   const single = await createBet(request, { betText: `${tag} single`, placedDate: '2000-01-01', gameDate: '2000-01-01' });
   const combo = await createBet(request, { betText: `${tag} combo`, type: 'combination', odds: 4, placedDate: '2000-01-02', gameDate: '2000-01-02', legs: [{ selection: 'A', odds: 2 }, { selection: 'B', odds: 2 }] });
   const d = `${tag}-k`.replace(/[^A-Za-z0-9_-]/g, '');
   for (const sel of ['Home', 'Away']) await createBet(request, { betText: '', dutchId: d, placedDate: '2000-01-03', gameDate: '2000-01-03', legs: [{ selection: `${tag} ${sel}`, odds: 2 }] });
   const selected = page.locator('[data-selected][data-key]').first();
 
-  await page.goto('/?tab=settle');
+  await page.goto('/?tab=open');
   await page.getByLabel('Search bets').fill(tag);
   await page.getByLabel('Search bets').blur();
   // the first row is selected, oldest first
@@ -1413,7 +1413,7 @@ test('BT-26: settle three bets in a row from the To settle tab with the keyboard
   await page.keyboard.press('2');
   await expect(page.getByRole('button', { name: /Toggle won/, pressed: true })).toHaveCount(1);
   await page.keyboard.press('Enter');
-  await expect(page.getByText('Nothing to settle.')).toBeVisible();
+  await expect(page.getByText('Nothing open: every bet is settled.')).toBeVisible();
   const byText = async () => Object.fromEntries((await betsTagged(request, tag)).map((b) => [b.betText.replace(`${tag} `, '') || b.legs[0]!.selection.replace(`${tag} `, ''), b.result]));
   await expect.poll(byText).toEqual({ single: 'won', combo: 'lost', Home: 'lost', Away: 'won' });
   // Z undoes the last one (the dutch), which comes back selected
@@ -1438,13 +1438,12 @@ test('BT-26: one Bets page: stats strip, filters with ⋯ and ?, tabs, the money
   await expect(page.getByTestId('bet-row')).toHaveCount(3);
   await (await viewMenu(page)).getByRole('radio', { name: 'Real R$' }).click();
 
-  // tabs: Upcoming, To settle (game date today or earlier: the 2099 bet is not due, so it is upcoming)
-  await page.getByRole('tab', { name: /Upcoming/ }).click();
-  await expect(page).toHaveURL(/\?tab=upcoming$/);
+  // BT-95: Open (the 2099 bet is not due, so it is under Later and nothing is ready to settle)
+  await page.getByRole('tab', { name: /^Open/ }).click();
+  await expect(page).toHaveURL(/\?tab=open$/);
   await expect(page.getByTestId('bet-row')).toHaveCount(1);
   await expect(page.getByTestId('bet-row')).toContainText('later');
-  await page.getByRole('tab', { name: /To settle/ }).click();
-  await expect(page.getByText('Nothing to settle.')).toBeVisible();
+  await expect(page.getByTestId('open-section')).toHaveText(['Later']);
   await page.getByRole('tab', { name: 'All' }).click();
 
   // ⋯ holds export / import; ? shows the keys

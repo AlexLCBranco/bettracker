@@ -24,7 +24,7 @@ test('BT-58: day record, louder net, weekly subtotal on All only', async ({ page
   expect(order).toEqual(['2000-01-04', '2000-01-03', 'week 2000-01-03', '2000-01-02', 'week 1999-12-27']);
 
   // not on the other tabs
-  await page.getByRole('tab', { name: /To settle/ }).click();
+  await page.getByRole('tab', { name: /^Open/ }).click();
   await expect(page.getByTestId('day-header')).toHaveCount(1);
   await expect(weeks).toHaveCount(0);
 });

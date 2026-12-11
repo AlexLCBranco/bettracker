@@ -6,7 +6,7 @@ import { countBets, groupRows, withWholeGroups } from '@/lib/dutch';
 import { bankedItems, bankedTotals, canBank, chainSummary, collapseRollovers, neededOdds, needsText, SHOT_TARGET, TIERS, tierOf } from '@/lib/rollover';
 import { cumulativeProfit, summarize } from '@/lib/stats';
 import { dayGroups } from '@/lib/table';
-import { tabBets, tabDays } from '@/lib/view';
+import { openParts, tabBets, tabDays } from '@/lib/view';
 import { validateBet } from '@/lib/validate';
 import { parseImport, buildExport } from '@/lib/transfer';
 import type { Bet } from '@/lib/types';
@@ -176,7 +176,7 @@ describe('table rows', () => {
     const open = chain('r1', [{ odds: 1.6, banked: true }]);
     const inPlay = chain('r3', [{ odds: 1.6, banked: true }, { odds: 1.2, result: 'pending', gameDate: '2026-11-30' }]);
     const closed = chain('r2', [{ odds: 1.6 }, { odds: 1.2 }]);
-    const rows = tabDays([...open, ...inPlay, ...closed], 'upcoming', '2026-11-23').flatMap((d) => d.rows);
+    const rows = openParts([...open, ...inPlay, ...closed], '2026-11-23').later.flatMap((d) => d.rows);
     expect(rows.map((r) => r.kind === 'rollover' && r.rolloverId)).toEqual(['r3']);
     // the open shot is on the Banked tab instead
     expect(tabDays(open, 'banked', '2026-11-23').flatMap((d) => d.rows)).toHaveLength(1);
@@ -185,7 +185,7 @@ describe('table rows', () => {
 
   it('To settle shows the shot of a pending bet that is due', () => {
     const c = chain('r1', [{ odds: 1.6, banked: true }, { odds: 1.2, result: 'pending' }]);
-    const rows = tabDays(c, 'settle', '2026-11-23').flatMap((d) => d.rows);
+    const rows = openParts(c, '2026-11-23').ready.flatMap((d) => d.rows);
     expect(rows).toHaveLength(1);
     expect(rows[0]!.kind).toBe('rollover');
   });
