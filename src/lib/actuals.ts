@@ -44,7 +44,25 @@ export function inferLegResult(selection: string, actual: string): Result | null
   if (over) return got > num(over[1]!) ? 'won' : got === num(over[1]!) ? 'void' : 'lost';
   const under = selection.match(/\b(?:under|u)\s*(\d+(?:[.,]\d+)?)/i);
   if (under) return got < num(under[1]!) ? 'won' : got === num(under[1]!) ? 'void' : 'lost';
+  const bare = bareLine(selection);
+  if (bare != null) return got >= bare ? 'won' : 'lost';
   return null;
+}
+
+/** Stat words a bare line ends with ("25 pts", "8 assists"). */
+const STAT = /^(?:pts?|points?|reb|rebs|rebounds?|ast|asts|ass|assists?|stl|stls|steals?|blk|blks|blocks?|tov|turnovers?|pra|3pm|threes|sog|goals?)$/i;
+
+/**
+ * Owner, 2026-12-11: a line with no "+", "over" or "under" is a "+" line: "Morant 25 pts" = 25+. The line is the
+ * first number standing on its own (not "+8,5" or "-5", not a period like "4Q" / "2H") with a stat word after it.
+ * Never a live "more" bet ("Curry 5 more pts" counts from when it was placed, not the whole game). Null otherwise.
+ */
+function bareLine(selection: string): number | null {
+  const words = selection.trim().split(/\s+/);
+  if (words.some((w) => /^more$/i.test(w))) return null;
+  const i = words.findIndex((w) => /^\d+(?:[.,]\d+)?$/.test(w));
+  if (i < 0 || !words.slice(i + 1).some((w) => STAT.test(w))) return null;
+  return num(words[i]!);
 }
 
 /**

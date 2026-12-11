@@ -13,6 +13,6 @@ describe('soloSettle', () => {
   it('nothing to offer: settled already, no actual, or no line in the selection', () => {
     expect(soloSettle('Shai 30+', '27', 'won')).toBeNull();
     expect(soloSettle('Shai 30+', '', 'pending')).toBeNull();
-    expect(soloSettle('Shai 30 pts', '27', 'pending')).toBeNull();
+    expect(soloSettle('Celtics ML', '27', 'pending')).toBeNull();
   });
 });

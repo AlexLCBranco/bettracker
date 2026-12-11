@@ -2,6 +2,10 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
+## 2026-12-11
+- A line with no "+", "over" or "under" reads as "+" (v0.128.0)
+  "Morant 25 pts" now means 25 or more, so settling from what happened and finding the leg that lost work without typing "+" (live "more" bets, handicaps and "2G" are left alone).
+
 ## 2026-12-10
 - BT-87 — "Bank it if it wins", set when the bet is made (v0.127.0)
   A tick on the new-bet form and next to quick add (or "#bank" on the line), for a bet under 1.80: when it wins it goes to Banked by itself, ready for its next leg; the pending row shows "⤴ banks on win" (click to turn it off).
