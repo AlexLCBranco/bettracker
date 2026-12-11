@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { headline, moneyGroups, otherParts, otherText, sparkPath, vsText } from '@/lib/headline';
 import { filterBets, NO_FILTERS } from '@/lib/filters';
-import { openParts, tabBets, tabDays } from '@/lib/view';
+import { openParts, tabBets } from '@/lib/view';
 import { byMoney } from '@/lib/scope';
 import { bet } from './helpers';
 
