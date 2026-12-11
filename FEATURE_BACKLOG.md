@@ -18,24 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-88 — Dutch row: the word "Dutch" is back, with its type beside it and the name to its right
-**In short:** A dutch's row starts with "Dutch · Single player" again, and the dutch's name sits right after it.
-**Batch:** A
-From the owner, 2026-12-10, with a screenshot of a dutch row ("Jenkins 20 pts or 6 ass ×2", and under it the tags
-SINGLE PLAYER · Pistons @ 76ers · BOX · HJ · NBA · DUTCH pts/ASS · E2E Book): "i still want it written dutch here like it
-was before but with the name by its right side" and "the single player has to be by the dutch side like Dutch - Single
-Player".
-Today (BT-84, BT-85, `src/components/BetTable.tsx`, `src/lib/dutchName.ts`): the name replaced the word "Dutch" at the
-start of the row, and the type ("Single player") is a tag of its own on the muted line under it.
-- The row's first line starts with one tag that reads "Dutch · Single player" or "Dutch · Multi player" (just "Dutch"
-  when the dutch has no type). Right after it, on the same line: the dutch's name, then "×2" as today.
-- The separate type tag on the muted line goes away (the type is said once, in the first tag). Nothing else on the
-  muted line changes.
-- Same in every place a dutch's header row is drawn (Bets tabs, Banked, the cards of BT-75/BT-80 if they show the name).
-- The table's alignment stays exactly as it is (owner's rule): the tag sits inside the bet-text column, nothing shifts.
-**Tests:** unit for the tag's text for the three cases; e2e: a single-player dutch, a multi-player dutch and an untyped
-one show the tag, then the name; no type tag is left on the muted line; the column positions equal those before.
-
 ### BT-89 — Rollover row says "Rollover", then bet 1 + bet 2
 **In short:** A rollover's row starts with the word "Rollover" and then names its bets joined by "+".
 **Batch:** A

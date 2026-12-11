@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-11
+- BT-88 — Dutch row: the word "Dutch" is back, with its type beside it and the name to its right (v0.129.0)
+  A dutch row starts with a "Dutch · Single player" (or Multi player) tag, then its name and ×2; click the type to switch it. Bet cards carry the same tag.
 - A line with no "+", "over" or "under" reads as "+" (v0.128.0)
   "Morant 25 pts" now means 25 or more, so settling from what happened and finding the leg that lost work without typing "+" (live "more" bets, handicaps and "2G" are left alone).
 

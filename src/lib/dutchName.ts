@@ -2,7 +2,7 @@
 // BT-85 reads the same player rule for the dutch's type.
 
 import { betLabel } from './dutch';
-import type { DutchNote, DutchNotes, DutchType } from './dutchNotes';
+import { DUTCH_TYPE_LABEL, type DutchNote, type DutchNotes, type DutchType } from './dutchNotes';
 import { tidyText, type NameCasing } from './tidy';
 import type { Bet } from './types';
 
@@ -92,3 +92,6 @@ export function dutchTypes(bets: Bet[], notes: DutchNotes = {}): Map<string, Dut
   for (const b of bets) if (b.dutchId) groups.set(b.dutchId, [...(groups.get(b.dutchId) ?? []), b]);
   return new Map([...groups].map(([id, g]) => [id, dutchType(notes[id], g)]));
 }
+
+/** BT-88: the tag at the start of a dutch's row and card: "Dutch · Single player", "Dutch · Multi player", or "Dutch" with no type. */
+export const dutchTag = (type: DutchType | null | undefined): string => (type ? `Dutch · ${DUTCH_TYPE_LABEL[type]}` : 'Dutch');

@@ -36,7 +36,7 @@ import { betResultLine, betsText, blockAt, displayGame, dutchResultLine, legGame
 import type { Settler } from './useSettle';
 import { losingLegs } from '@/lib/actuals';
 import { DUTCH_TYPE_LABEL, dutchLabel, dutchTexts, groupLink, rolloverLabel } from '@/lib/dutchNotes';
-import { dutchName, dutchType, typedDutchName } from '@/lib/dutchName';
+import { dutchName, dutchTag, dutchType, typedDutchName } from '@/lib/dutchName';
 import { normalize } from '@/lib/autocomplete';
 import { Annotator, LabelChip, LossLine } from './Annotator';
 import { BankOnWinMark } from './BankOnWin';
@@ -731,6 +731,23 @@ function DutchGroup({ bets, dutchId, day, open, toggle, selected, multi, desc, s
         <td className={TONE_RAIL[tone]} />
         <td className={`${CELL} ${nb ? NB_TINT : ''}`} data-no-brainer={nb || undefined}>
           <div className={`${TEXT} flex flex-wrap items-center gap-x-1.5`} data-testid="bet-text" title={names}>
+            {/* BT-88: "Dutch · Single player" first (a click on the type turns it to the other), then the name */}
+            <span className="shrink-0 whitespace-nowrap rounded border border-sky-400/40 bg-sky-400/10 px-1 text-[10px] font-bold uppercase leading-4 tracking-wide text-sky-300" data-testid="dutch-tag" title={dutchTag(kind)}>
+              Dutch ·{' '}
+              <button
+                type="button"
+                className="rounded uppercase hover:bg-sky-400/25 hover:text-sky-100"
+                title={`${DUTCH_TYPE_LABEL[kind]} dutch${dutchNotes[dutchId]?.type ? ' (set by hand)' : ''}: click for ${DUTCH_TYPE_LABEL[kind === 'single' ? 'multi' : 'single']}`}
+                data-testid="dutch-type-chip"
+                data-type={kind}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  flipKind();
+                }}
+              >
+                {DUTCH_TYPE_LABEL[kind]}
+              </button>
+            </span>
             <span className="min-w-0">
               {renaming ? (
                 <DutchNameInput value={title} onDone={(v) => (setRenaming(false), v != null && rename(v))} />
@@ -756,25 +773,6 @@ function DutchGroup({ bets, dutchId, day, open, toggle, selected, multi, desc, s
           </div>
           <SubLine
             parts={[
-              // BT-85: on the muted line, so a click meant to select the row never lands on it
-              {
-                text: DUTCH_TYPE_LABEL[kind],
-                node: (
-                  <button
-                    type="button"
-                    className="whitespace-nowrap rounded border border-sky-400/40 bg-sky-400/10 px-1 text-[10px] font-bold uppercase leading-4 tracking-wide text-sky-300 hover:bg-sky-400/25"
-                    title={`${DUTCH_TYPE_LABEL[kind]} dutch${dutchNotes[dutchId]?.type ? ' (set by hand)' : ''}: click for ${DUTCH_TYPE_LABEL[kind === 'single' ? 'multi' : 'single']}`}
-                    data-testid="dutch-type-chip"
-                    data-type={kind}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      flipKind();
-                    }}
-                  >
-                    {DUTCH_TYPE_LABEL[kind]}
-                  </button>
-                ),
-              },
               gamePart(bets, nameCasing, gameMarks(linksForBets(gameLinks, bets), bets, nba.schedule, nba.teams)),
               sport && { text: sport, node: sport },
               marketsPart(legMarkets(legs)),

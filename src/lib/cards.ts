@@ -3,7 +3,7 @@
 
 import { betLabel, dutchSummary, type BetRow, type GroupOutcome } from './dutch';
 import { dutchLabel, rolloverLabel, type DutchNotes } from './dutchNotes';
-import { dutchName } from './dutchName';
+import { dutchName, dutchTag, dutchType } from './dutchName';
 import { formatMoney, formatOdds } from './money';
 import { chainPending, chainSummary, isLadder, type ChainOutcome } from './rollover';
 import { legGames } from './table';
@@ -35,6 +35,8 @@ export interface BetCard {
   kind: 'bet' | 'dutch' | 'rollover' | 'ladder';
   /** What was bet: the bet's text, a dutch's name (BT-84), or "Rollover ×3" / "Ladder ×3", with the bets in `lines`. */
   title: string;
+  /** BT-88: the tag before the title ("Dutch · Single player"); absent on a single bet and a ladder. */
+  tag?: string;
   /** BT-84: a dutch's split count beside its name ("×2"); absent on the other kinds. */
   count?: string;
   /** The game(s), "A @ B"; '' when none was entered. */
@@ -117,6 +119,7 @@ export function rowCard(r: BetRow, o: CardOptions = {}): BetCard {
     return {
       key: `dutch:${r.dutchId}`,
       kind: 'dutch',
+      tag: dutchTag(dutchType(o.dutchNotes?.[r.dutchId], r.bets)),
       title: dutchName(o.dutchNotes?.[r.dutchId], r.bets, o.names),
       count: `×${r.bets.length}`,
       game: gameOf(r.bets, o.names),

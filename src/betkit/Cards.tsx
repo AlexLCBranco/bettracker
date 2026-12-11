@@ -34,6 +34,7 @@ export function Card({ card, tones }: { card: BetCard; tones: LabelTones }) {
     <div className={`rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2.5 font-sans text-zinc-100 ${TONE_EDGE[card.pill.tone]}`} style={{ width: CARD_WIDTH }} data-testid="bet-card" data-kind={card.kind}>
       <div className="flex items-start justify-between gap-2">
         <span className="text-sm font-semibold leading-5 [overflow-wrap:anywhere]">
+          {card.tag && <span className="mr-1.5 inline-block whitespace-nowrap rounded border border-sky-400/40 bg-sky-400/10 px-1 align-[1px] text-[10px] font-bold uppercase leading-4 tracking-wide text-sky-300" data-testid="card-tag">{card.tag}</span>}
           {card.title}
           {card.count && <span className="ml-1 whitespace-nowrap text-[11px] font-normal text-zinc-500">{card.count}</span>}
         </span>
