@@ -28,7 +28,7 @@ async function bankAndAddLeg(page: Page, tag: string, betId: string) {
   await form.getByLabel('Bet text').fill(`${tag} second`);
   await form.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(form).toBeHidden();
-  await expect(shot.getByTestId('type')).toHaveText('Rollover ×2');
+  await expect(shot.getByTestId('type')).toHaveText('×2');
   await expect(shot.getByTestId('result')).toHaveText('Pending');
   return shot;
 }

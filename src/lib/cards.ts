@@ -3,9 +3,9 @@
 
 import { betLabel, dutchSummary, type BetRow, type GroupOutcome } from './dutch';
 import { dutchLabel, rolloverLabel, type DutchNotes } from './dutchNotes';
-import { dutchName, dutchTag, dutchType } from './dutchName';
+import { dutchName, dutchTag, dutchType, rolloverName } from './dutchName';
 import { formatMoney, formatOdds } from './money';
-import { chainPending, chainSummary, isLadder, type ChainOutcome } from './rollover';
+import { chainLegs, chainPending, chainSummary, isLadder, type ChainOutcome } from './rollover';
 import { legGames } from './table';
 import { tidyText, type NameCasing } from './tidy';
 import { betTone, groupTone, resultTone, type Tone } from './tone';
@@ -33,11 +33,11 @@ export interface BetCard {
   /** The row's key ("bet:<id>", "dutch:<id>", "rollover:<id>"). */
   key: string;
   kind: 'bet' | 'dutch' | 'rollover' | 'ladder';
-  /** What was bet: the bet's text, a dutch's name (BT-84), or "Rollover ×3" / "Ladder ×3", with the bets in `lines`. */
+  /** What was bet: the bet's text, a dutch's name (BT-84), a rollover's bets joined by " + " (BT-89), or "Ladder ×3", with the bets in `lines`. */
   title: string;
   /** BT-88: the tag before the title ("Dutch · Single player"); absent on a single bet and a ladder. */
   tag?: string;
-  /** BT-84: a dutch's split count beside its name ("×2"); absent on the other kinds. */
+  /** BT-84: a dutch's split count beside its name ("×2"), a rollover's leg count (BT-89); absent on the other kinds. */
   count?: string;
   /** The game(s), "A @ B"; '' when none was entered. */
   game: string;
@@ -139,7 +139,8 @@ export function rowCard(r: BetRow, o: CardOptions = {}): BetCard {
   return {
     key: `rollover:${r.rolloverId}`,
     kind: ladder ? 'ladder' : 'rollover',
-    title: `${ladder ? 'Ladder' : 'Rollover'} ×${s.bets.length}`,
+    // BT-89: a rollover is tagged "Rollover" and named by its bets; a ladder keeps "Ladder ×n"
+    ...(ladder ? { title: `Ladder ×${s.bets.length}` } : { tag: 'Rollover', title: rolloverName(o.dutchNotes?.[r.rolloverId], r.bets, o.dutchNotes, o.names), count: `×${chainLegs(r.bets).length}` }),
     game: gameOf(s.bets, o.names),
     odds: formatOdds(s.odds, 2),
     // the only money put in: the first bet's stake

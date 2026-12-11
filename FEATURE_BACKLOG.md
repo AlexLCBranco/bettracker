@@ -18,18 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-89 — Rollover row says "Rollover", then bet 1 + bet 2
-**In short:** A rollover's row starts with the word "Rollover" and then names its bets joined by "+".
-**Batch:** A
-From the owner, 2026-12-10: "same with the rollover i want the rollover to say rollover then have the bet 1 + bet 2".
-- The rollover's header row (`RolloverGroup` in `src/components/BetTable.tsx`, text from `rolloverLabel` /
-  `chainSummary`) starts with a "Rollover" tag built like BT-88's "Dutch" tag, and right after it the chain's bets in
-  order, joined by " + " (the first bet's text + the second's, and so on; a dutch placed as a leg is said by its name).
-- A name typed for the rollover (if one is set today) shows in place of the joined text; the tag stays.
-- Text is never cut with "…": it wraps, as dutch rows do. Alignment of the table does not change.
-**Tests:** unit for the joined text (two bets, three bets, a dutch as a leg, a typed name); e2e: the row shows
-"Rollover" then "bet 1 + bet 2".
-
 ### BT-90 — A new dutch starts at 1000 (1u), not 100
 **In short:** The dutch helper's stake box starts at 1000 instead of 100.
 **Batch:** A

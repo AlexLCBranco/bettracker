@@ -25,7 +25,7 @@ test('BT-88: the Dutch tag with its type, then the name, and the columns stay pu
     await expect(row(id).getByTestId('type')).toHaveText('×2');
     // the tag first, the name right after it on the same line
     const t = (await tagEl.boundingBox())!;
-    const n = (await row(id).getByTestId('dutch-name').boundingBox())!;
+    const n = (await row(id).getByTestId('dutch-name').evaluate((e) => e.getClientRects()[0]!.toJSON()))! as { x: number; y: number; height: number };
     expect(n.x).toBeGreaterThan(t.x + t.width - 1);
     expect(Math.abs(n.y + n.height / 2 - (t.y + t.height / 2))).toBeLessThan(6);
     // the type is no longer a tag of its own on the muted line
@@ -37,6 +37,18 @@ test('BT-88: the Dutch tag with its type, then the name, and the columns stay pu
   // a click on the type still turns it to the other
   await row(multi).getByTestId('dutch-type-chip').click();
   await expect(row(multi).getByTestId('dutch-tag')).toHaveText('Dutch · Single player');
+
+  // a long name wraps after the tag: its first line stays beside the tag
+  const long = 'Franz thirty points or ten assists or maybe a triple double on a very long night in Cleveland against Mobley';
+  await row(multi).getByTestId('dutch-name').dblclick();
+  await page.getByRole('textbox', { name: 'Dutch name' }).fill(long);
+  await page.getByRole('textbox', { name: 'Dutch name' }).press('Enter');
+  await expect(row(multi).getByTestId('dutch-name')).toHaveText(long);
+  const t = (await row(multi).getByTestId('dutch-tag').boundingBox())!;
+  const lines = await row(multi).getByTestId('dutch-name').evaluate((e) => [...e.getClientRects()].map((r) => ({ x: r.x, y: r.y, h: r.height })));
+  expect(lines.length).toBeGreaterThan(1);
+  expect(lines[0]!.x).toBeGreaterThan(t.x + t.width - 1);
+  expect(Math.abs(lines[0]!.y + lines[0]!.h / 2 - (t.y + t.height / 2))).toBeLessThan(6);
 
   // the columns sit where a plain bet's do
   const soloRow = page.locator(`[data-bet-id="${solo.id}"]`);

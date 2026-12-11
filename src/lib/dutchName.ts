@@ -2,6 +2,7 @@
 // BT-85 reads the same player rule for the dutch's type.
 
 import { betLabel } from './dutch';
+import { chainLegs } from './rollover';
 import { DUTCH_TYPE_LABEL, type DutchNote, type DutchNotes, type DutchType } from './dutchNotes';
 import { tidyText, type NameCasing } from './tidy';
 import type { Bet } from './types';
@@ -95,3 +96,15 @@ export function dutchTypes(bets: Bet[], notes: DutchNotes = {}): Map<string, Dut
 
 /** BT-88: the tag at the start of a dutch's row and card: "Dutch · Single player", "Dutch · Multi player", or "Dutch" with no type. */
 export const dutchTag = (type: DutchType | null | undefined): string => (type ? `Dutch · ${DUTCH_TYPE_LABEL[type]}` : 'Dutch');
+
+/**
+ * BT-89: a rollover's name: its bets in order joined by " + " ("Celtics W + Jokic 10 ast"), a dutch placed as a leg
+ * said by its name; a name typed for the rollover wins. Never cut: the row wraps it.
+ */
+export function rolloverName(note: DutchNote | undefined, bets: Bet[], dutchNotes: DutchNotes = {}, names: NameCasing = new Map()): string {
+  const typed = note?.name?.trim();
+  if (typed) return typed;
+  return chainLegs(bets)
+    .map((leg) => (leg.length > 1 && leg[0]!.dutchId ? dutchName(dutchNotes[leg[0]!.dutchId], leg, names) : tidyText(leg[0]!.betText || betLabel(leg[0]!), names)))
+    .join(' + ');
+}

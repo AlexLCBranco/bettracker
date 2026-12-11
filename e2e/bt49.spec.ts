@@ -57,7 +57,7 @@ test("BT-49: banked @ 1.55, what if 1.20 → 1.86 Shot; Enter opens Add leg with
   await form.getByLabel('Odds').fill('1.1');
   await expect(preview.getByTestId('whatif-odds')).toHaveText('1.71');
   await form.getByRole('button', { name: 'Cancel' }).click();
-  await expect(shot.getByTestId('type')).toHaveText('Rollover ×1');
+  await expect(shot.getByTestId('type')).toHaveText('×1');
 });
 
 test('BT-49: the top-bar Banked list tries an odd and places it on the Banked tab', async ({ page, request, tag }) => {

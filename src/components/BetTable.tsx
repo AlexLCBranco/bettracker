@@ -36,7 +36,7 @@ import { betResultLine, betsText, blockAt, displayGame, dutchResultLine, legGame
 import type { Settler } from './useSettle';
 import { losingLegs } from '@/lib/actuals';
 import { DUTCH_TYPE_LABEL, dutchLabel, dutchTexts, groupLink, rolloverLabel } from '@/lib/dutchNotes';
-import { dutchName, dutchTag, dutchType, typedDutchName } from '@/lib/dutchName';
+import { dutchName, dutchTag, dutchType, rolloverName, typedDutchName } from '@/lib/dutchName';
 import { normalize } from '@/lib/autocomplete';
 import { Annotator, LabelChip, LossLine } from './Annotator';
 import { BankOnWinMark } from './BankOnWin';
@@ -731,24 +731,24 @@ function DutchGroup({ bets, dutchId, day, open, toggle, selected, multi, desc, s
         <td className={TONE_RAIL[tone]} />
         <td className={`${CELL} ${nb ? NB_TINT : ''}`} data-no-brainer={nb || undefined}>
           <div className={`${TEXT} flex flex-wrap items-center gap-x-1.5`} data-testid="bet-text" title={names}>
-            {/* BT-88: "Dutch · Single player" first (a click on the type turns it to the other), then the name */}
-            <span className="shrink-0 whitespace-nowrap rounded border border-sky-400/40 bg-sky-400/10 px-1 text-[10px] font-bold uppercase leading-4 tracking-wide text-sky-300" data-testid="dutch-tag" title={dutchTag(kind)}>
-              Dutch ·{' '}
-              <button
-                type="button"
-                className="rounded uppercase hover:bg-sky-400/25 hover:text-sky-100"
-                title={`${DUTCH_TYPE_LABEL[kind]} dutch${dutchNotes[dutchId]?.type ? ' (set by hand)' : ''}: click for ${DUTCH_TYPE_LABEL[kind === 'single' ? 'multi' : 'single']}`}
-                data-testid="dutch-type-chip"
-                data-type={kind}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  flipKind();
-                }}
-              >
-                {DUTCH_TYPE_LABEL[kind]}
-              </button>
-            </span>
             <span className="min-w-0">
+              {/* BT-88: "Dutch · Single player" first (a click on the type turns it to the other), then the name, in one flow so a long name wraps after the tag */}
+              <span className="mr-1.5 inline-block whitespace-nowrap rounded border border-sky-400/40 bg-sky-400/10 px-1 align-[1px] text-[10px] font-bold uppercase leading-4 tracking-wide text-sky-300" data-testid="dutch-tag" title={dutchTag(kind)}>
+                Dutch ·{' '}
+                <button
+                  type="button"
+                  className="rounded uppercase hover:bg-sky-400/25 hover:text-sky-100"
+                  title={`${DUTCH_TYPE_LABEL[kind]} dutch${dutchNotes[dutchId]?.type ? ' (set by hand)' : ''}: click for ${DUTCH_TYPE_LABEL[kind === 'single' ? 'multi' : 'single']}`}
+                  data-testid="dutch-type-chip"
+                  data-type={kind}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    flipKind();
+                  }}
+                >
+                  {DUTCH_TYPE_LABEL[kind]}
+                </button>
+              </span>
               {renaming ? (
                 <DutchNameInput value={title} onDone={(v) => (setRenaming(false), v != null && rename(v))} />
               ) : (
@@ -909,6 +909,8 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
   const router = useRouter();
   // the rollover's own label and notes (each bet under it keeps its own)
   const label = rolloverLabel(dutchNotes[rolloverId]);
+  // BT-89: "Rollover", then its bets joined by " + " (a typed name wins)
+  const title = ladder ? '' : rolloverName(dutchNotes[rolloverId], raw, dutchNotes, nameCasing);
   const annotateHere = () => {
     select(key);
     annotate(key);
@@ -918,7 +920,7 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
       <tr className={`${ROW} ${GROUP_HEAD}`} data-testid="rollover-row" data-rollover-id={rolloverId} data-key={key} data-selected={isSel || undefined} data-multi={multi.has(key) || undefined} data-tone={tone} data-money={money} data-outcome={s.outcome} onClick={() => select(key)}>
         <td className={TONE_RAIL[tone]} />
         <td className={CELL}>
-          <div className={`${TEXT} flex items-center gap-1.5`} data-testid="bet-text" title={names}>
+          <div className={`${TEXT} flex ${ladder ? '' : 'flex-wrap'} items-center gap-x-1.5`} data-testid="bet-text" title={names}>
             {ladder ? (
               <>
                 <span data-testid="type">Ladder ×{bets.length}</span>
@@ -929,7 +931,15 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
               </>
             ) : (
               <>
-                <span data-testid="type">Rollover ×{legs.length}</span>
+                <span className="min-w-0">
+                  <span className="mr-1.5 inline-block whitespace-nowrap rounded border border-sky-400/40 bg-sky-400/10 px-1 align-[1px] text-[10px] font-bold uppercase leading-4 tracking-wide text-sky-300" data-testid="rollover-tag">
+                    Rollover
+                  </span>
+                  <span data-testid="rollover-name">{title}</span>
+                  <span className="ml-1 whitespace-nowrap text-xs font-normal text-zinc-500" data-testid="type">
+                    ×{legs.length}
+                  </span>
+                </span>
                 <TierChip odds={s.odds} banked={isOpen} />
                 {isOpen && (
                   <button
@@ -972,7 +982,7 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
                   </span>
                 ),
               },
-              { text: names, node: <span className="text-zinc-300">{names}</span> },
+              ladder && { text: names, node: <span className="text-zinc-300">{names}</span> },
               books.length > 0 && { text: books.join(', '), node: books.join(', ') },
             ]}
           />

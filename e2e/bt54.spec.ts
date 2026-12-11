@@ -38,7 +38,7 @@ test('BT-54: + Dutch leg dutches the banked payout, the shot rolls on with what 
   // back on the Bets page: the shot is one row with its dutch leg under it, no dutch row of its own
   await expect(page).toHaveURL(/sel=rollover/);
   await page.getByLabel('Search bets').fill(tag);
-  await expect(shot.getByTestId('type')).toHaveText('Rollover ×2');
+  await expect(shot.getByTestId('type')).toHaveText('×2');
   await expect(shot.getByTestId('result')).toHaveText('Pending');
   await expect(page.getByTestId('chain-label')).toHaveText(['Bet 1', 'Bet 2 · dutch', 'Bet 2 · dutch']);
   await expect(page.locator('[data-key^="dutch:"]')).toHaveCount(0);
