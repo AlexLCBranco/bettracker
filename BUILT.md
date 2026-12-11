@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-11
+- BT-93 — A note for each day (v0.134.0)
+  Each day can carry a free-text note: written at the top of the Calendar's day panel (its cell then shows a Note button) or from "+ note" in the Bets day header, which shows its first line; Enter or a click away saves, Ctrl+Z undoes, empty text removes it, and backup and export carry it.
 - BT-92 — Calendar: bigger days that fill the screen, with buttons inside each day (v0.133.0)
   The month grid now fills the window with no dead band and no page scroll; each day shows a larger net and record, and days with bets carry NBA Slate, football and whiteboard icons plus a "12 bets" button that opens the day's cards.
 - BT-91 — Calendar: click a day to see its bets as cards (v0.132.0)

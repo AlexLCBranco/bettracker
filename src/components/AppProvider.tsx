@@ -17,6 +17,7 @@ import { revertPatch, UndoHistory, type UndoStep } from '@/lib/undo';
 import { atCurrentUnit, NO_UNITS, toStoredPatch, type UnitSettings } from '@/lib/units';
 import { addLink, type GameLink } from '@/lib/gameLinks';
 import { applyDutchPatch, revertDutchPatch, toDutchNotes, type DutchNote, type DutchNotePatch, type DutchNotes } from '@/lib/dutchNotes';
+import { cleanNote, toDayNotes, withNote, type DayNote, type DayNotes } from '@/lib/dayNotes';
 import { normalize } from '@/lib/autocomplete';
 import { NO_SCHEDULE, teamIndex, type NbaSchedule } from '@/lib/boxScore';
 import { missionMarks as computeMissionMarks, type Mission, type MissionInput } from '@/lib/missions';
@@ -129,6 +130,10 @@ interface AppCtx {
   dutchNotes: DutchNotes;
   /** Changes the fields named; goes into the undo history (inside an undoGroup: part of that step). */
   saveDutchNote(dutchId: string, patch: DutchNotePatch, kind?: 'dutch' | 'rollover'): Promise<void>;
+  /** BT-93: one note per day, by date. */
+  dayNotes: DayNotes;
+  /** Writes a day's note ('' removes it); one undo step. */
+  saveDayNote(date: string, text: string): Promise<void>;
   /** BT-76: missions (a bookmaker's task that pays a bonus), and the active ones each bet counts toward. */
   missions: Mission[];
   missionMarks: Map<string, Mission[]>;
@@ -206,6 +211,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const dutchNotesRef = useRef(dutchNotes);
   const [labelTones, setLabelTones] = useState<LabelTones>({});
   const labelTonesRef = useRef(labelTones);
+  const [dayNotes, setDayNotes] = useState<DayNotes>({});
+  const dayNotesRef = useRef(dayNotes);
   const [moneyForm, setMoneyForm] = useState<MoneyFormRequest | null>(null);
   const betsRef = useRef(bets);
   // 2026-11-28: hypothetical bets show their money at today's 1u (display only; `bets` above stays as stored)
@@ -226,9 +233,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [writes] = useState(refreshGate);
   useEffect(() => {
     // the quick-add box works before the bets have loaded: a bet saved meanwhile must not be wiped out by the first load
-    loadWhenQuiet(writes, () => Promise.all([api<Bet[]>('/api/bets'), api<MoneyEntry[]>('/api/money'), api<PPBatch[]>('/api/pp'), api<UnitSettings>('/api/units'), api<GameLink[]>('/api/game-links'), api<LabelTones>('/api/label-tones'), api<DutchNote[]>('/api/dutch-notes'), api<Mission[]>('/api/missions')]))
-      .then(([b, e, p, u, g, t, dn, ms]) => {
+    loadWhenQuiet(writes, () => Promise.all([api<Bet[]>('/api/bets'), api<MoneyEntry[]>('/api/money'), api<PPBatch[]>('/api/pp'), api<UnitSettings>('/api/units'), api<GameLink[]>('/api/game-links'), api<LabelTones>('/api/label-tones'), api<DutchNote[]>('/api/dutch-notes'), api<Mission[]>('/api/missions'), api<DayNote[]>('/api/day-notes')]))
+      .then(([b, e, p, u, g, t, dn, ms, days]) => {
         setMissions(ms);
+        dayNotesRef.current = toDayNotes(days);
+        setDayNotes(dayNotesRef.current);
         dutchNotesRef.current = toDutchNotes(dn);
         setDutchNotes(dutchNotesRef.current);
         labelTonesRef.current = t;
@@ -300,6 +309,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     dutchNotesRef.current = toDutchNotes(await api<DutchNote[]>('/api/dutch-notes'));
     setDutchNotes(dutchNotesRef.current);
     setMissions(await api<Mission[]>('/api/missions'));
+    dayNotesRef.current = toDayNotes(await api<DayNote[]>('/api/day-notes'));
+    setDayNotes(dayNotesRef.current);
     return r;
   }, [write]);
 
@@ -717,6 +728,31 @@ export function AppProvider({ children }: { children: ReactNode }) {
     saveDutchNoteRef.current = saveDutchNote;
   }, [saveDutchNote]);
 
+  // BT-93: a day's note; nothing to save when the text did not change
+  const saveDayNoteRef = useRef<((date: string, text: string, undoable?: boolean) => Promise<void>) | null>(null);
+  const saveDayNote = useCallback(
+    async (date: string, text: string, undoable = true) => {
+      const before = dayNotesRef.current[date] ?? '';
+      if (cleanNote(text) === before) return;
+      dayNotesRef.current = withNote(dayNotesRef.current, date, text);
+      setDayNotes(dayNotesRef.current);
+      let failed = false;
+      if (undoable) history.record({ label: before ? 'Day note edited' : 'Day note added', key: `day:${date}`, revert: () => (failed ? undefined : saveDayNoteRef.current?.(date, before, false)) });
+      try {
+        await write<DayNote>('/api/day-notes', { method: 'PUT', body: JSON.stringify({ date, text }) });
+      } catch (e) {
+        failed = true;
+        dayNotesRef.current = withNote(dayNotesRef.current, date, before);
+        setDayNotes(dayNotesRef.current);
+        notify((e as Error).message, 'error');
+      }
+    },
+    [write, notify, history],
+  );
+  useEffect(() => {
+    saveDayNoteRef.current = saveDayNote;
+  }, [saveDayNote]);
+
   const addGameLink = useCallback(
     async (game: string, date: string, url: string) => {
       const r = addLink(gameLinks, game, date, url);
@@ -750,6 +786,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     nba,
     dutchNotes,
     saveDutchNote: (id, patch, kind) => saveDutchNote(id, patch, kind),
+    dayNotes,
+    saveDayNote: (date, text) => saveDayNote(date, text),
     gameLinks,
     addGameLink,
     removeGameLink,

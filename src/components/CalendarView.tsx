@@ -6,12 +6,14 @@
 // BT-91: a click on a day opens its panel on the right (src/components/DayPanel.tsx); the grid narrows beside it.
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useApp } from './AppProvider';
 import { DayPanel } from './DayPanel';
 import { useFillHeight } from './useFillHeight';
 import { betCountText, betDays, dayButtons, stepDay, type DayButton } from '@/lib/dayPanel';
 import { footballDayUrl, nbaSlateUrl, whiteboardDayUrl } from '@/lib/dayLinks';
 import { addMonths, calendarMonth, monthTitle, type CalendarDay } from '@/lib/calendar';
 import { formatDayHeader } from '@/lib/dates';
+import { firstLine } from '@/lib/dayNotes';
 import { formatPercent } from '@/lib/stats';
 import type { Bet } from '@/lib/types';
 
@@ -43,6 +45,8 @@ export function CalendarView({ bets, cardBets, month, today, setMonth, fmt, open
   const days = useMemo(() => betDays(bets), [bets]);
   const openDay = open ? (cal.weeks.flatMap((w) => w.days).find((d) => d.date === open) ?? null) : null;
   const toggleDay = (date: string) => setOpen((o) => (o === date ? null : date));
+  // BT-93: the days' notes (a cell shows its Note button)
+  const { dayNotes } = useApp();
   const stepTo = (delta: -1 | 1) => {
     if (!open) return;
     const next = stepDay(days, open, delta);
@@ -128,7 +132,7 @@ export function CalendarView({ bets, cardBets, month, today, setMonth, fmt, open
           {cal.weeks.map((w, wi) => (
             <div key={w.from} className="contents" role="row">
               {w.days.map((d) => (
-                <DayCell key={d.date} d={d} fmt={fmt} open={() => toggleDay(d.date)} isOpen={d.date === open} tipUp={wi >= cal.weeks.length - 2} />
+                <DayCell key={d.date} d={d} fmt={fmt} open={() => toggleDay(d.date)} show={() => setOpen(d.date)} note={dayNotes[d.date] ?? ''} isOpen={d.date === open} tipUp={wi >= cal.weeks.length - 2} />
               ))}
               <button
                 className={`ml-1 flex min-h-0 flex-col items-end justify-center rounded-md border border-zinc-800 bg-zinc-950 px-2 text-right ${w.bets ? 'hover:border-zinc-600' : 'cursor-default'}`}
@@ -199,17 +203,21 @@ interface CellProps {
   d: CalendarDay;
   fmt(n: number, signed?: boolean): string;
   open(): void;
+  /** BT-93: opens the panel (never closes it). */
+  show(): void;
+  /** BT-93: the day's note, '' when none. */
+  note: string;
   isOpen: boolean;
   /** The bottom weeks show the hover tip above the day, so it never runs past the window. */
   tipUp: boolean;
 }
 
-function DayCell({ d, fmt, open, isOpen, tipUp }: CellProps) {
+function DayCell({ d, fmt, open, show, note, isOpen, tipUp }: CellProps) {
   const fill = d.net == null || d.net === 0 ? '' : (d.net > 0 ? GREEN : RED)[d.strength];
   const settled = d.net != null;
   const label = formatDayHeader(d.date);
   const dm = label.replace(/^\w+, /, '');
-  const buttons = dayButtons(d.bets, false);
+  const buttons = dayButtons(d.bets, !!note);
   const href: Record<'nba' | 'football' | 'board', { url: string; title: string }> = {
     nba: { url: nbaSlateUrl(d.date), title: `NBA Slate, ${dm}` },
     football: { url: footballDayUrl(d.date), title: `Football, ${dm}` },
@@ -252,7 +260,11 @@ function DayCell({ d, fmt, open, isOpen, tipUp }: CellProps) {
               <button key={b} type="button" className={`${btn} ml-auto text-[11px] tabular-nums`} onClick={open} title={`Show the cards of ${dm}`} aria-label={`${betCountText(d.bets)}, ${dm}: show the cards`} data-testid="cal-btn-bets">
                 {betCountText(d.bets)}
               </button>
-            ) : b === 'note' ? null : (
+            ) : b === 'note' ? (
+              <button key={b} type="button" className={`${btn} text-amber-300/90`} onClick={show} title={`Note: ${firstLine(note)}`} aria-label={`Note of ${dm}`} data-testid="cal-btn-note">
+                {ICON.note}
+              </button>
+            ) : (
               <a key={b} className={btn} href={href[b].url} target="_blank" rel="noopener noreferrer" title={href[b].title} aria-label={href[b].title} data-testid={`cal-btn-${b}`}>
                 {ICON[b]}
               </a>

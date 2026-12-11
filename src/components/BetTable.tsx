@@ -8,6 +8,7 @@ import { betLabel, duplicateDutchDraft, dutchSummary, dutchWithShots, editDutchD
 import { DescriptionMark, DescriptionRow, type DescriptionControl } from './Description';
 import { WhatIfPanel, type WhatIfControl } from './WhatIf';
 import { footballDayUrl, nbaSlateUrl, whiteboardDayUrl } from '@/lib/dayLinks';
+import { DayNoteChip } from './DayNote';
 import { duplicateForm } from '@/lib/form';
 import { formatMoney, formatOdds, MONEY_SYMBOL, oddsFromText, parseNumber, profit, profitMoney, winReturn, type MoneyScope } from '@/lib/money';
 import { MONEY_TEXT, MONEY_TITLE } from './moneyStyle';
@@ -428,6 +429,8 @@ export function BetTable({ days, selected, select, settle, annotating, annotate,
                       <GamesToggle on={games.days.has(d.date)} date={d.date} onClick={() => games.toggle(d.date)} />
                       {/* BT-75: the day as a picture of cards */}
                       <CopyCardsButton rows={d.rows} date={formatDate(d.date).slice(0, 5)} />
+                      {/* BT-93: the day's note, the same one the Calendar shows */}
+                      <DayNoteChip date={d.date} />
                     </span>
                     {/* BT-58: the day's record before its net; the net larger and bolder */}
                     <span className="flex items-baseline gap-1.5 tabular-nums text-zinc-400" data-testid="day-totals">

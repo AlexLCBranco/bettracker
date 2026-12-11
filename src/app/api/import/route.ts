@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { importBatches, importBets, importDutchNotes, importEntries, importMissions } from '@/lib/server/db';
+import { importBatches, importBets, importDayNotes, importDutchNotes, importEntries, importMissions } from '@/lib/server/db';
 import { parseImport } from '@/lib/transfer';
 
 export const dynamic = 'force-dynamic';
@@ -17,5 +17,7 @@ export async function POST(request: Request) {
   const dutchNotes = await importDutchNotes(parsed.dutchNotes);
   // BT-76: and the missions
   const missions = await importMissions(parsed.missions);
-  return NextResponse.json({ ...bets, entries, batches, dutchNotes, missions });
+  // BT-93: and the day notes
+  const dayNotes = await importDayNotes(parsed.dayNotes);
+  return NextResponse.json({ ...bets, entries, batches, dutchNotes, missions, dayNotes });
 }

@@ -15,6 +15,7 @@ import type { GameLink } from '../gameLinks';
 import { applyDutchPatch, isDutchType, toDutchNotes, type DutchNote, type DutchNotePatch, type DutchNotes } from '../dutchNotes';
 import { nameCasing, type NameCasing } from '../tidy';
 import type { Mission, MissionInput } from '../missions';
+import { cleanNote, type DayNote } from '../dayNotes';
 
 // Turso (libSQL) in production: TURSO_DATABASE_URL + TURSO_AUTH_TOKEN. Locally and in tests: a SQLite file,
 // data/local.db unless TURSO_DATABASE_URL says otherwise (e.g. file:data/e2e.db).
@@ -157,6 +158,12 @@ const SCHEMA = [
     removed TEXT NOT NULL DEFAULT '[]',
     claim_entry_id TEXT,
     created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  )`,
+  // BT-93: one note per day (the app's day, 'YYYY-MM-DD'); no row = no note
+  `CREATE TABLE IF NOT EXISTS day_notes (
+    date TEXT PRIMARY KEY,
+    text TEXT NOT NULL,
     updated_at TEXT NOT NULL
   )`,
   `CREATE TABLE IF NOT EXISTS pp_tickets (
@@ -809,6 +816,32 @@ export async function importDutchNotes(items: DutchNote[]): Promise<{ added: num
   const fresh = items.filter((n) => !existing.has(n.dutchId));
   const at = new Date().toISOString();
   if (fresh.length) await c.batch(fresh.map((n) => ({ sql: DUTCH_NOTE_UPSERT, args: dutchNoteArgs(n, at) })), 'write');
+  return { added: fresh.length, skipped: items.length - fresh.length };
+}
+
+// ---- BT-93: day notes ----
+
+export async function listDayNotes(): Promise<DayNote[]> {
+  const r = await (await db()).execute('SELECT date, text FROM day_notes ORDER BY date');
+  return r.rows.map((x) => ({ date: s(x.date), text: s(x.text) }));
+}
+
+/** Writes a day's note; empty text removes it. */
+export async function saveDayNote(date: string, text: string): Promise<DayNote> {
+  const t = cleanNote(text);
+  const c = await db();
+  if (t) await c.execute({ sql: 'INSERT OR REPLACE INTO day_notes (date, text, updated_at) VALUES (?, ?, ?)', args: [date, t, new Date().toISOString()] });
+  else await c.execute({ sql: 'DELETE FROM day_notes WHERE date = ?', args: [date] });
+  return { date, text: t };
+}
+
+/** Adds the notes of days that have none here yet; never overwrites. */
+export async function importDayNotes(items: DayNote[]): Promise<{ added: number; skipped: number }> {
+  const c = await db();
+  const existing = new Set((await c.execute('SELECT date FROM day_notes')).rows.map((r) => s(r.date)));
+  const fresh = items.filter((n) => n.text && !existing.has(n.date));
+  const at = new Date().toISOString();
+  if (fresh.length) await c.batch(fresh.map((n) => ({ sql: 'INSERT INTO day_notes (date, text, updated_at) VALUES (?, ?, ?)', args: [n.date, n.text, at] })), 'write');
   return { added: fresh.length, skipped: items.length - fresh.length };
 }
 

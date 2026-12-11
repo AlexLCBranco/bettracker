@@ -18,21 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-93 — A note for each day
-**In short:** Every day can carry a short note you write, seen on the Calendar and on the Bets log.
-**Batch:** B
-From the owner, 2026-12-10: "notes option for each day on the calendar section and maybe on the regular bets log
-section".
-- One free-text note per day (the app's day, ending at 5 am). It is the same note in both places:
-  - Calendar: written and read at the top of the day panel (BT-91); the cell shows the Note button (BT-92) when one exists.
-  - Bets page: a small "+ note" in the day header next to the day's links; with a note set, its first line shows there
-    and a click opens the whole text.
-- Saved on click-away as well as Enter (owner's rule: never need Enter to save). One undo step. Empty text removes the note.
-- Stored in the database with the bets, so the nightly backup (BT-70) and export / import carry it.
-- Notes never change any number.
-**Tests:** unit for the note's day key around 5 am; database test for save, change, remove and backup/restore; e2e:
-write on the Calendar → shows in the Bets day header and the other way round; click-away saves; undo.
-
 ### BT-94 — Second-half, fourth-quarter and "more X" bets get their own numbers in Analytics
 **In short:** Bets on one half, one quarter or "X more from here" are marked with a click instead of by how you type them, and Analytics shows how each kind does.
 **Batch:** C

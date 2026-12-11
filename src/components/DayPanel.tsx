@@ -2,11 +2,12 @@
 
 // BT-91: the Calendar's day panel: the day's figures and links on top, then its bets as the very cards the gauntlet
 // whiteboard draws (src/betkit/Cards.tsx, same width and gap, no second style). One component, so the first design is
-// easy to change. Which bets: src/lib/dayPanel.ts.
+// easy to change. Which bets: src/lib/dayPanel.ts. BT-93: the day's note sits under its figures.
 
 import Link from 'next/link';
 import { useMemo } from 'react';
 import { useApp } from './AppProvider';
+import { DayNoteBlock } from './DayNote';
 import { useUnitsView } from './Money';
 import { Card } from '@/betkit/Cards';
 import type { CalendarDay } from '@/lib/calendar';
@@ -36,11 +37,9 @@ interface Props {
   step(delta: -1 | 1): void;
   canStep: { prev: boolean; next: boolean };
   open(href: string): void;
-  /** BT-93: the day's note, drawn under the figures. */
-  children?: React.ReactNode;
 }
 
-export function DayPanel({ date, day, bets, fmt, close, step, canStep, open, children }: Props) {
+export function DayPanel({ date, day, bets, fmt, close, step, canStep, open }: Props) {
   const { names, dutchNotes, labelTones, bets: all } = useApp();
   const [unitsView] = useUnitsView();
   const cards = useMemo(() => betCards(dayRows(bets, date), { unitsView, names, dutchNotes, all }), [bets, date, unitsView, names, dutchNotes, all]);
@@ -91,7 +90,8 @@ export function DayPanel({ date, day, bets, fmt, close, step, canStep, open, chi
             Open in Bets →
           </Link>
         </div>
-        {children}
+        {/* BT-93: the day's note, written and read here */}
+        <DayNoteBlock date={date} />
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto" style={{ padding: PANEL_PAD }} data-testid="panel-scroll">
         {cards.length === 0 ? (

@@ -75,6 +75,8 @@ async function fill() {
   const mission = validateMission({ book: 'Bet365', task: 'bet R$ 100 on NBA', target: 100, sport: 'Basketball', startDate: '2026-11-01', endDate: '2026-11-10', rewardAmount: 20, added: ['x'] });
   if (!mission.ok) throw new Error(mission.error);
   await db.createMission(mission.value);
+  // BT-93: a day's note
+  await db.saveDayNote('2026-11-01', 'slow night\nonly NBA');
 }
 
 describe('backup and restore', () => {
@@ -83,7 +85,7 @@ describe('backup and restore', () => {
     const src = open('source.db');
     const first = formatBackup(await takeBackup(src));
     const names = parseBackup(first).tables.map((t) => t.name);
-    expect(names).toEqual(expect.arrayContaining(['bets', 'legs', 'meta', 'money_entries', 'pp_batches', 'pp_legs', 'pp_tickets', 'game_links', 'dutch_notes', 'missions']));
+    expect(names).toEqual(expect.arrayContaining(['bets', 'legs', 'meta', 'money_entries', 'pp_batches', 'pp_legs', 'pp_tickets', 'game_links', 'dutch_notes', 'missions', 'day_notes']));
     for (const t of parseBackup(first).tables.filter((x) => x.name !== 'meta')) expect(t.rows.length, t.name).toBeGreaterThan(0);
 
     // an unchanged database gives an identical file (stable row order), and taking it changed nothing

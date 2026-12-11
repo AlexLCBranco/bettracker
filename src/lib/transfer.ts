@@ -6,6 +6,7 @@ import { validateEntry, type MoneyEntry } from './bankroll';
 import { validateBatch, type PPBatch } from './pp';
 import { readDutchNote, type DutchNote } from './dutchNotes';
 import { validateMission, type Mission } from './missions';
+import { readDayNote, type DayNote } from './dayNotes';
 
 export const EXPORT_FORMAT = 'bettracker-export';
 export const EXPORT_FORMAT_VERSION = 1;
@@ -24,10 +25,12 @@ export interface ExportFile {
   dutchNotes?: DutchNote[];
   /** BT-76: missions (files from before BT-76 have none). */
   missions?: Mission[];
+  /** BT-93: the day notes (files from before BT-93 have none). */
+  dayNotes?: DayNote[];
 }
 
-export function buildExport(bets: Bet[], appVersion: string, exportedAt = new Date().toISOString(), moneyEntries: MoneyEntry[] = [], ppBatches: PPBatch[] = [], dutchNotes: DutchNote[] = [], missions: Mission[] = []): ExportFile {
-  return { format: EXPORT_FORMAT, formatVersion: EXPORT_FORMAT_VERSION, appVersion, exportedAt, bets, moneyEntries, ppBatches, dutchNotes, missions };
+export function buildExport(bets: Bet[], appVersion: string, exportedAt = new Date().toISOString(), moneyEntries: MoneyEntry[] = [], ppBatches: PPBatch[] = [], dutchNotes: DutchNote[] = [], missions: Mission[] = [], dayNotes: DayNote[] = []): ExportFile {
+  return { format: EXPORT_FORMAT, formatVersion: EXPORT_FORMAT_VERSION, appVersion, exportedAt, bets, moneyEntries, ppBatches, dutchNotes, missions, dayNotes };
 }
 
 /** A bet ready to insert as it was exported: same ids and timestamps. */
@@ -39,7 +42,7 @@ export interface ImportBet {
   legIds: (string | null)[];
 }
 
-export type ParsedImport = { ok: true; bets: ImportBet[]; entries: MoneyEntry[]; batches: PPBatch[]; dutchNotes: DutchNote[]; missions: Mission[] } | { ok: false; error: string };
+export type ParsedImport = { ok: true; bets: ImportBet[]; entries: MoneyEntry[]; batches: PPBatch[]; dutchNotes: DutchNote[]; missions: Mission[]; dayNotes: DayNote[] } | { ok: false; error: string };
 
 const ID = /^[A-Za-z0-9_-]{1,100}$/;
 const isTimestamp = (v: unknown): v is string => typeof v === 'string' && !Number.isNaN(Date.parse(v));
@@ -48,7 +51,7 @@ const isTimestamp = (v: unknown): v is string => typeof v === 'string' && !Numbe
 export function parseImport(raw: unknown, now = new Date().toISOString()): ParsedImport {
   if (!raw || typeof raw !== 'object' || (raw as { format?: unknown }).format !== EXPORT_FORMAT)
     return { ok: false, error: 'This is not a BetTracker export file' };
-  const file = raw as { formatVersion?: unknown; bets?: unknown; moneyEntries?: unknown; ppBatches?: unknown; dutchNotes?: unknown; missions?: unknown };
+  const file = raw as { formatVersion?: unknown; bets?: unknown; moneyEntries?: unknown; ppBatches?: unknown; dutchNotes?: unknown; missions?: unknown; dayNotes?: unknown };
   if (typeof file.formatVersion !== 'number' || file.formatVersion > EXPORT_FORMAT_VERSION)
     return { ok: false, error: 'This export comes from a newer BetTracker version' };
   if (!Array.isArray(file.bets)) return { ok: false, error: 'The file has no bets list' };
@@ -109,7 +112,15 @@ export function parseImport(raw: unknown, now = new Date().toISOString()): Parse
     if (missions.some((x) => x.id === id)) return { ok: false, error: `Mission ${i + 1}: the id ${id} appears twice` };
     missions.push({ ...v.value, id, createdAt: isTimestamp(r.createdAt) ? r.createdAt : now, updatedAt: isTimestamp(r.updatedAt) ? r.updatedAt : now });
   }
-  return { ok: true, bets: out, entries, batches, dutchNotes, missions };
+  // BT-93: the day notes (files from before BT-93 have none)
+  const dayNotes: DayNote[] = [];
+  for (const [i, n] of (Array.isArray(file.dayNotes) ? file.dayNotes : []).entries()) {
+    const v = readDayNote(n);
+    if (!v.ok) return { ok: false, error: `Day note ${i + 1}: ${v.error}` };
+    if (dayNotes.some((x) => x.date === v.value.date)) return { ok: false, error: `Day note ${i + 1}: the day ${v.value.date} appears twice` };
+    dayNotes.push(v.value);
+  }
+  return { ok: true, bets: out, entries, batches, dutchNotes, missions, dayNotes };
 }
 
 const CSV_COLUMNS = [
