@@ -18,17 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-90 — A new dutch starts at 1000 (1u), not 100
-**In short:** The dutch helper's stake box starts at 1000 instead of 100.
-**Batch:** A
-From the owner, 2026-12-10: "default amount for the dutch should be 1000(1u) not 100".
-Today: `src/app/(app)/betting-tool/page.tsx` starts with `stake: '100'`.
-- The total stake a new dutch starts with is 1000, in the dutch helper and in every other place a new dutch gets a
-  prefilled total (check `DutchFormModal.tsx` and the target-odds mode, BT-40). Its units preview shows as the page
-  already does.
-- Only the start value changes: editing a saved dutch keeps its own stake.
-**Tests:** e2e: open the dutch helper, the stake box reads 1000; unit where the start value lives.
-
 ### BT-95 — Bets page tabs: All · Open · Settled · Banked
 **In short:** "To settle" and "Upcoming" become one "Open" tab, with the bets ready to settle at its top, and a new "Settled" tab shows the finished ones.
 **Batch:** A

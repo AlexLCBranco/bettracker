@@ -6,7 +6,7 @@ import { Suspense, useEffect, useState, useSyncExternalStore, type ReactNode } f
 import { useApp } from '@/components/AppProvider';
 import { OutcomeTable } from '@/components/OutcomeTable';
 import { newDutchDraft } from '@/lib/dutch';
-import { combinedOdds, dutch, formatAmerican, outcomeTable, solveTarget, type DutchError } from '@/lib/dutching';
+import { combinedOdds, dutch, DUTCH_START_STAKE, formatAmerican, outcomeTable, solveTarget, type DutchError } from '@/lib/dutching';
 import { formatBRL, formatMoney, formatOdds, ODDS_FORMAT_LABEL, ODDS_FORMATS, parseOdds, type OddsFormat } from '@/lib/money';
 import { previewText, readStake } from '@/lib/units';
 import { sharedUsed, showsLegs, splitCalc, type LegText, type SplitText } from '@/lib/splits';
@@ -43,7 +43,7 @@ const blankLeg = (id: number): LegText => ({
 });
 const nextId = (xs: { id: number }[] | undefined) => Math.max(0, ...(xs ?? []).map((x) => x.id)) + 1;
 const INITIAL: ToolState = {
-  stake: '100',
+  stake: DUTCH_START_STAKE,
   step: 0.01,
   rows: [blank(1), blank(2), blank(3)],
   shared: [],

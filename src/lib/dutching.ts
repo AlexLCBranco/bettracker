@@ -2,6 +2,9 @@
 // Ideal return R = total / Σ(1/odds); stake on each = R / odds. Stakes are rounded to `step` (R$ 0,01 or R$ 1) and
 // always add up to the total exactly: leftover units go one at a time to whichever selection returns least.
 
+/** BT-90: the total stake a new dutch starts with in the dutch helper: 1000 (the owner's 1u), not 100. */
+export const DUTCH_START_STAKE = '1000';
+
 export interface DutchResult {
   stakes: number[];
   /** stake × odds per selection, after rounding. */
