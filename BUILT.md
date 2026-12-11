@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-11
+- Fix: the site no longer fails to load or save right after an update that adds a database column (v0.135.1)
+  Two server instances starting together both added BT-94's new columns; the second failed and kept answering every request with an error until it was restarted.
 - BT-94 — Part of game: 1H, 2H, quarters, OT and "more from here" bets, with their own Analytics table (v0.135.0)
   A bet and each leg take a Part of game from chips (Full game · 1H · 2H · 1Q–4Q · OT · More with an optional time left), also set by ending the text with "@2h" / "@4q" / "@more 5 min left in 3q"; it shows as a small tag on the bet's muted line, Analytics has a "Part of game" breakdown, and "Fix old bets" there offers the value for older bets whose text says 2h, 4q or more (…), set one by one or all at once, Ctrl+Z undoes.
 - BT-93 — A note for each day (v0.134.0)

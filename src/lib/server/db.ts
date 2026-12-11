@@ -189,56 +189,73 @@ export async function db(): Promise<Client> {
     if (url.startsWith('file:')) mkdirSync(dirname(url.slice(5)) || '.', { recursive: true });
     client = createClient({ url, authToken: process.env.TURSO_AUTH_TOKEN });
   }
-  ready ??= migrate(client);
+  // a failed migration is not kept: the next request tries again (it was kept once, and that instance answered 500
+  // to everything until Vercel recycled it)
+  ready ??= migrate(client).catch((e: unknown) => {
+    ready = null;
+    throw e;
+  });
   await ready;
   return client;
 }
 
+/**
+ * Adds a column. Another instance starting at the same moment may have added it since this one looked (Vercel starts
+ * several at once after a deploy): "duplicate column name" then means it is there, which is all that was wanted.
+ */
+async function addColumn(c: Client, sql: string): Promise<void> {
+  try {
+    await c.execute(sql);
+  } catch (e) {
+    if (!/duplicate column name/i.test(String((e as Error)?.message ?? e))) throw e;
+  }
+}
+
 /** Creates the tables, then adds columns that databases created by older versions lack. */
-async function migrate(c: Client): Promise<void> {
+export async function migrate(c: Client): Promise<void> {
   await c.batch(SCHEMA, 'write');
   const cols = new Set((await c.execute('PRAGMA table_info(bets)')).rows.map((r) => String(r.name)));
-  if (!cols.has('dutch_id')) await c.execute('ALTER TABLE bets ADD COLUMN dutch_id TEXT');
-  if (!cols.has('money')) await c.execute("ALTER TABLE bets ADD COLUMN money TEXT NOT NULL DEFAULT 'real'");
+  if (!cols.has('dutch_id')) await addColumn(c, 'ALTER TABLE bets ADD COLUMN dutch_id TEXT');
+  if (!cols.has('money')) await addColumn(c, "ALTER TABLE bets ADD COLUMN money TEXT NOT NULL DEFAULT 'real'");
   // BT-27: existing bets get no label and no actual results
-  if (!cols.has('label')) await c.execute("ALTER TABLE bets ADD COLUMN label TEXT NOT NULL DEFAULT ''");
+  if (!cols.has('label')) await addColumn(c, "ALTER TABLE bets ADD COLUMN label TEXT NOT NULL DEFAULT ''");
   // BT-29: existing bets are in no rollover and not banked
-  if (!cols.has('rollover_id')) await c.execute('ALTER TABLE bets ADD COLUMN rollover_id TEXT');
-  if (!cols.has('banked')) await c.execute('ALTER TABLE bets ADD COLUMN banked INTEGER NOT NULL DEFAULT 0');
+  if (!cols.has('rollover_id')) await addColumn(c, 'ALTER TABLE bets ADD COLUMN rollover_id TEXT');
+  if (!cols.has('banked')) await addColumn(c, 'ALTER TABLE bets ADD COLUMN banked INTEGER NOT NULL DEFAULT 0');
   // BT-35: existing bets are no ladder (existing chains are shots)
-  if (!cols.has('ladder')) await c.execute('ALTER TABLE bets ADD COLUMN ladder TEXT');
+  if (!cols.has('ladder')) await addColumn(c, 'ALTER TABLE bets ADD COLUMN ladder TEXT');
   // BT-37: existing cash-outs have no would-have set
-  if (!cols.has('would_have')) await c.execute('ALTER TABLE bets ADD COLUMN would_have TEXT');
+  if (!cols.has('would_have')) await addColumn(c, 'ALTER TABLE bets ADD COLUMN would_have TEXT');
   // BT-38: existing bets were placed before any unit size
-  if (!cols.has('unit_size')) await c.execute('ALTER TABLE bets ADD COLUMN unit_size REAL');
+  if (!cols.has('unit_size')) await addColumn(c, 'ALTER TABLE bets ADD COLUMN unit_size REAL');
   // BT-44: existing bets are not no brainers
   // BT-52: the Live note (Pre and Post stay in pre_analysis / post_analysis, BT-47's Before / After)
-  if (!cols.has('live_analysis')) await c.execute("ALTER TABLE bets ADD COLUMN live_analysis TEXT NOT NULL DEFAULT ''");
-  if (!cols.has('no_brainer')) await c.execute('ALTER TABLE bets ADD COLUMN no_brainer INTEGER NOT NULL DEFAULT 0');
+  if (!cols.has('live_analysis')) await addColumn(c, "ALTER TABLE bets ADD COLUMN live_analysis TEXT NOT NULL DEFAULT ''");
+  if (!cols.has('no_brainer')) await addColumn(c, 'ALTER TABLE bets ADD COLUMN no_brainer INTEGER NOT NULL DEFAULT 0');
   // BT-86: existing labels carry no link
-  if (!cols.has('label_link')) await c.execute("ALTER TABLE bets ADD COLUMN label_link TEXT NOT NULL DEFAULT ''");
+  if (!cols.has('label_link')) await addColumn(c, "ALTER TABLE bets ADD COLUMN label_link TEXT NOT NULL DEFAULT ''");
   // BT-87: existing bets are not set to bank on a win
-  if (!cols.has('bank_on_win')) await c.execute('ALTER TABLE bets ADD COLUMN bank_on_win INTEGER NOT NULL DEFAULT 0');
+  if (!cols.has('bank_on_win')) await addColumn(c, 'ALTER TABLE bets ADD COLUMN bank_on_win INTEGER NOT NULL DEFAULT 0');
   // BT-94: existing bets and legs are on the full game
-  if (!cols.has('part')) await c.execute("ALTER TABLE bets ADD COLUMN part TEXT NOT NULL DEFAULT 'full'");
-  if (!cols.has('time_left')) await c.execute("ALTER TABLE bets ADD COLUMN time_left TEXT NOT NULL DEFAULT ''");
+  if (!cols.has('part')) await addColumn(c, "ALTER TABLE bets ADD COLUMN part TEXT NOT NULL DEFAULT 'full'");
+  if (!cols.has('time_left')) await addColumn(c, "ALTER TABLE bets ADD COLUMN time_left TEXT NOT NULL DEFAULT ''");
   const legCols = new Set((await c.execute('PRAGMA table_info(legs)')).rows.map((r) => String(r.name)));
-  if (!legCols.has('actual')) await c.execute("ALTER TABLE legs ADD COLUMN actual TEXT NOT NULL DEFAULT ''");
-  if (!legCols.has('part')) await c.execute("ALTER TABLE legs ADD COLUMN part TEXT NOT NULL DEFAULT 'full'");
-  if (!legCols.has('time_left')) await c.execute("ALTER TABLE legs ADD COLUMN time_left TEXT NOT NULL DEFAULT ''");
+  if (!legCols.has('actual')) await addColumn(c, "ALTER TABLE legs ADD COLUMN actual TEXT NOT NULL DEFAULT ''");
+  if (!legCols.has('part')) await addColumn(c, "ALTER TABLE legs ADD COLUMN part TEXT NOT NULL DEFAULT 'full'");
+  if (!legCols.has('time_left')) await addColumn(c, "ALTER TABLE legs ADD COLUMN time_left TEXT NOT NULL DEFAULT ''");
   // existing PPs have no stake of their own: they keep the batch's
   const ppCols = new Set((await c.execute('PRAGMA table_info(pp_tickets)')).rows.map((r) => String(r.name)));
-  if (!ppCols.has('stake')) await c.execute('ALTER TABLE pp_tickets ADD COLUMN stake REAL');
+  if (!ppCols.has('stake')) await addColumn(c, 'ALTER TABLE pp_tickets ADD COLUMN stake REAL');
   // existing PP legs are single selections, not combos
   const ppLegCols = new Set((await c.execute('PRAGMA table_info(pp_legs)')).rows.map((r) => String(r.name)));
-  if (!ppLegCols.has('parts')) await c.execute("ALTER TABLE pp_legs ADD COLUMN parts TEXT NOT NULL DEFAULT '[]'");
+  if (!ppLegCols.has('parts')) await addColumn(c, "ALTER TABLE pp_legs ADD COLUMN parts TEXT NOT NULL DEFAULT '[]'");
   // BT-84: a dutch's own name (NULL = the one written from its splits)
   const noteCols = new Set((await c.execute('PRAGMA table_info(dutch_notes)')).rows.map((r) => String(r.name)));
-  if (!noteCols.has('name')) await c.execute('ALTER TABLE dutch_notes ADD COLUMN name TEXT');
+  if (!noteCols.has('name')) await addColumn(c, 'ALTER TABLE dutch_notes ADD COLUMN name TEXT');
   // BT-85: a dutch's type set by hand (NULL = the one its splits give)
-  if (!noteCols.has('type')) await c.execute('ALTER TABLE dutch_notes ADD COLUMN type TEXT');
+  if (!noteCols.has('type')) await addColumn(c, 'ALTER TABLE dutch_notes ADD COLUMN type TEXT');
   // BT-86: a dutch's (or rollover's) label link
-  if (!noteCols.has('label_link')) await c.execute('ALTER TABLE dutch_notes ADD COLUMN label_link TEXT');
+  if (!noteCols.has('label_link')) await addColumn(c, 'ALTER TABLE dutch_notes ADD COLUMN label_link TEXT');
   // BT-81: one day's bets and their groups are found without reading every bet
   await c.batch(
     ['CREATE INDEX IF NOT EXISTS bets_game_date ON bets (game_date)', 'CREATE INDEX IF NOT EXISTS bets_dutch ON bets (dutch_id)', 'CREATE INDEX IF NOT EXISTS bets_rollover ON bets (rollover_id)'],
