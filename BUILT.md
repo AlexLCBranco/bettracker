@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-11
+- BT-91 — Calendar: click a day to see its bets as cards (v0.132.0)
+  A click on a Calendar day opens a panel beside the grid with the day's net, record, wagered and links, then its bets as the whiteboard's cards; ← / → go to the previous / next day with bets, Esc closes, a card opens that bet on Bets.
 - BT-95 — Bets page tabs: All · Open · Settled · Banked (v0.131.0)
   "To settle" and "Upcoming" are one Open tab: the bets ready to settle first under "Ready to settle", then the later games under "Later"; the new Settled tab shows every finished bet, and old ?tab=settle / upcoming links open Open.
 - BT-90 — A new dutch starts at 1000 (1u), not 100 (v0.130.1)

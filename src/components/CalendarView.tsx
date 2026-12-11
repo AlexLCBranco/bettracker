@@ -2,8 +2,12 @@
 
 // BT-69: the Analytics Calendar tab: one month as a grid of Monday-to-Sunday weeks, each day green or red with its
 // net, a Week column on the right. Figures from `calendarMonth` (src/lib/calendar.ts).
+// BT-91: a click on a day opens its panel on the right (src/components/DayPanel.tsx); the grid narrows beside it.
 
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { DayPanel } from './DayPanel';
+import { useFillHeight } from './useFillHeight';
+import { betDays, stepDay } from '@/lib/dayPanel';
 import { addMonths, calendarMonth, monthTitle, type CalendarDay } from '@/lib/calendar';
 import { formatDayHeader } from '@/lib/dates';
 import { formatPercent } from '@/lib/stats';
@@ -19,16 +23,33 @@ const record = (w: number, l: number) => (w + l > 0 ? `${w}W-${l}L` : '');
 
 interface Props {
   bets: Bet[];
+  /** BT-91: the bets of the money shown, not in units, for the day panel's cards. */
+  cardBets: Bet[];
   month: string;
   today: string;
   setMonth(month: string | null): void;
   fmt(n: number, signed?: boolean): string;
-  openDay(date: string): void;
+  /** BT-91: a card click: the Bets page address to open. */
+  openHref(href: string): void;
   openWeek(monday: string): void;
 }
 
-export function CalendarView({ bets, month, today, setMonth, fmt, openDay, openWeek }: Props) {
+export function CalendarView({ bets, cardBets, month, today, setMonth, fmt, openHref, openWeek }: Props) {
   const cal = useMemo(() => calendarMonth(bets, month, today), [bets, month, today]);
+  // BT-91: the day whose panel is open
+  const [open, setOpen] = useState<string | null>(null);
+  const days = useMemo(() => betDays(bets), [bets]);
+  const openDay = open ? (cal.weeks.flatMap((w) => w.days).find((d) => d.date === open) ?? null) : null;
+  const toggleDay = (date: string) => setOpen((o) => (o === date ? null : date));
+  const stepTo = (delta: -1 | 1) => {
+    if (!open) return;
+    const next = stepDay(days, open, delta);
+    if (!next) return;
+    setOpen(next);
+    if (next.slice(0, 7) !== month) setMonth(next.slice(0, 7) === thisMonth ? null : next.slice(0, 7));
+  };
+  const body = useRef<HTMLDivElement>(null);
+  const height = useFillHeight(body);
   const thisMonth = today.slice(0, 7);
   const go = (n: number) => {
     const m = addMonths(month, n);
@@ -38,12 +59,20 @@ export function CalendarView({ bets, month, today, setMonth, fmt, openDay, openW
   // ← / → change month when no input has focus
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'Escape') return;
       if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.defaultPrevented) return;
       const el = document.activeElement as HTMLElement | null;
       if (el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))) return;
+      // BT-91: with a day open, the arrows move between days with bets and Esc closes it
+      if (e.key === 'Escape') {
+        if (!open || document.querySelector('[role=dialog]')) return;
+        e.preventDefault();
+        setOpen(null);
+        return;
+      }
       e.preventDefault();
-      go(e.key === 'ArrowLeft' ? -1 : 1);
+      if (open) stepTo(e.key === 'ArrowLeft' ? -1 : 1);
+      else go(e.key === 'ArrowLeft' ? -1 : 1);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -79,7 +108,8 @@ export function CalendarView({ bets, month, today, setMonth, fmt, openDay, openW
         )}
       </div>
 
-      <div className="grid grid-cols-[repeat(7,minmax(0,1fr))_6.5rem] gap-1" role="grid" aria-label={`Calendar ${monthTitle(month)}`}>
+      <div ref={body} className="flex gap-3" style={{ height }} data-testid="cal-body">
+      <div className="grid min-w-0 flex-1 grid-cols-[repeat(7,minmax(0,1fr))_6.5rem] content-start gap-1" role="grid" aria-label={`Calendar ${monthTitle(month)}`}>
         {[...WEEKDAYS, 'Week'].map((d) => (
           <div key={d} className={`pb-1 text-center text-xs text-zinc-500 ${d === 'Week' ? 'pl-2' : ''}`}>
             {d}
@@ -88,7 +118,7 @@ export function CalendarView({ bets, month, today, setMonth, fmt, openDay, openW
         {cal.weeks.map((w) => (
           <div key={w.from} className="contents" role="row">
             {w.days.map((d) => (
-              <DayCell key={d.date} d={d} fmt={fmt} open={() => openDay(d.date)} />
+              <DayCell key={d.date} d={d} fmt={fmt} open={() => toggleDay(d.date)} isOpen={d.date === open} />
             ))}
             <button
               className={`ml-1 flex h-[5.5rem] flex-col items-end justify-center rounded-md border border-zinc-800 bg-zinc-950 px-2 text-right ${w.bets ? 'hover:border-zinc-600' : 'cursor-default'}`}
@@ -107,25 +137,39 @@ export function CalendarView({ bets, month, today, setMonth, fmt, openDay, openW
           </div>
         ))}
       </div>
+      {open && (
+        <DayPanel
+          date={open}
+          day={openDay}
+          bets={cardBets}
+          fmt={fmt}
+          close={() => setOpen(null)}
+          step={stepTo}
+          canStep={{ prev: !!stepDay(days, open, -1), next: !!stepDay(days, open, 1) }}
+          open={openHref}
+        />
+      )}
+      </div>
     </section>
   );
 }
 
-function DayCell({ d, fmt, open }: { d: CalendarDay; fmt(n: number, signed?: boolean): string; open(): void }) {
+function DayCell({ d, fmt, open, isOpen }: { d: CalendarDay; fmt(n: number, signed?: boolean): string; open(): void; isOpen: boolean }) {
   const fill = d.net == null || d.net === 0 ? '' : (d.net > 0 ? GREEN : RED)[d.strength];
   const settled = d.net != null;
   return (
     <div className={`group relative ${d.inMonth ? '' : 'opacity-40'}`} role="gridcell">
       <button
-        className={`flex h-[5.5rem] w-full flex-col items-center justify-center rounded-md border px-1 ${fill} ${d.isToday ? 'border-zinc-300' : 'border-zinc-800'} ${d.bets ? 'hover:border-zinc-500' : 'cursor-default'}`}
-        onClick={d.bets ? open : undefined}
-        disabled={!d.bets}
+        className={`flex h-[5.5rem] w-full flex-col items-center justify-center rounded-md border px-1 ${fill} ${isOpen ? 'border-sky-400 ring-1 ring-sky-400' : d.isToday ? 'border-zinc-300' : 'border-zinc-800'} hover:border-zinc-500`}
+        onClick={open}
+        aria-pressed={isOpen}
         aria-label={formatDayHeader(d.date)}
         data-testid="cal-day"
         data-date={d.date}
         data-tone={toneName(d.net)}
         data-strength={d.strength}
         data-today={d.isToday ? 'true' : undefined}
+        data-open={isOpen ? 'true' : undefined}
       >
         <span className="absolute left-1.5 top-1 text-[11px] tabular-nums text-zinc-500">{d.day}</span>
         {d.pending > 0 && <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-zinc-400" title={`${d.pending} pending`} data-testid="cal-pending" />}

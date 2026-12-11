@@ -1,4 +1,5 @@
-// BT-69: the Analytics Calendar tab: one month, each day green or red with its net; a day or week click opens Bets.
+// BT-69: the Analytics Calendar tab: one month, each day green or red with its net; a day (through its panel, BT-91)
+// or week click opens Bets.
 import { createBet, expect, test, viewMenu } from './helpers';
 
 test('BT-69: calendar days show their net and colour, open Bets, and the month follows the arrows and the address', async ({ page, request, tag }) => {
@@ -29,8 +30,9 @@ test('BT-69: calendar days show their net and colour, open Bets, and the month f
   await sat.hover();
   await expect(page.getByTestId('cal-tip').filter({ visible: true })).toContainText('Wagered');
 
-  // a day opens the Bets page filtered to that day, with a chip
+  // a day opens the Bets page filtered to that day, with a chip (BT-91: through its panel's "Open in Bets")
   await sat.click();
+  await page.getByTestId('panel-open-bets').click();
   await expect(page).toHaveURL(/\/bets\?day=2000-01-08$/);
   await page.getByLabel('Search bets').fill(tag);
   await expect(page.getByText(`${tag} sat won`)).toBeVisible();

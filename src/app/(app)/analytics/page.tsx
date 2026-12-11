@@ -223,7 +223,8 @@ function Analytics() {
           today={today}
           setMonth={setMonth}
           fmt={calFmt}
-          openDay={(d) => router.push(groupHref([{ kind: 'day', key: d }]))}
+          cardBets={scoped}
+          openHref={(h) => router.push(h)}
           openWeek={(w) => router.push(groupHref([{ kind: 'week', key: w }]))}
         />
       )}

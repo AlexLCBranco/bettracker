@@ -18,32 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-91 — Calendar: click a day and see that day's bets as cards
-**In short:** Clicking a day on the Calendar opens a panel with every bet of that day drawn as a card.
-**Batch:** B
-From the owner, 2026-12-10, with a screenshot of Analytics → Calendar (December 2026): "clicking a day on this tab
-should give me the bets of that day in a card format like a prettier setting be creative here cause im not sure about
-the design yet".
-Today (BT-69, `src/components/CalendarView.tsx`): a month grid with each day's net and record. The bet cards already
-exist (`src/betkit/Cards.tsx`, used by BT-75 and by the gauntlet's Bets widget).
-- A click on a day with bets opens a panel on the right side of the Calendar (the grid stays visible and narrows; the
-  clicked day stays outlined). The panel's top: the date, the day's net, its record, wagered, and the links the day
-  header on Bets already has (whiteboard page, NBA Slate, football day).
-- Under it: that day's bets as cards, the same cards as `src/betkit/Cards.tsx` draws (one look everywhere), grouped
-  as the Bets page groups them (a dutch with its splits, a rollover with its bets). Every kind of money shows, each
-  marked as the cards already mark it.
-- ← and → move to the previous / next day that has bets, Esc or a click on the day again closes the panel, and a click
-  on a card opens that bet on the Bets page.
-- A day with no bets: the panel says "No bets on <date>". The panel has its own scroll; the page itself never scrolls.
-- **Answered (2026-12-10):** the owner's "ok", with: "try to make the design more compact and gauntlet friendly in space
-  and alignment cause i want the cards to be consistent in some level". So: the cards in the panel are the very same
-  drawing, sizes and spacing as the Bets widget on the gauntlet's whiteboard (`src/betkit/Cards.tsx`, no second card
-  style, no extra padding around them), packed tightly in aligned columns, so a day looks the same here and on the
-  whiteboard. If the panel needs the cards smaller, scale the whole card as the widget does, never restyle it.
-- This is a first design the owner will judge live: keep the panel one component so it is easy to change.
-**Tests:** unit for which bets belong to a day (the app's day ends at 5 am, BT-43); e2e: click a day → panel with the
-right cards and totals, ←/→, Esc, a card click lands on the bet, an empty day.
-
 ### BT-92 — Calendar: bigger cells that fill the screen, with buttons inside each day
 **In short:** The calendar's days grow to use the whole screen, and each day gets small buttons such as that day's Slate.
 **Batch:** B
