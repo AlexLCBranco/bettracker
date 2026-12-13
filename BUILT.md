@@ -2,6 +2,10 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
+## 2026-12-13
+- BT-96 — Analytics: how often a bet missed by 1, or landed exactly on the line (v0.136.0)
+  Analytics' Overview has an "On the line" box with how many line bets lost by exactly 1 and how many won with exactly the number needed, each with its share; a click on a count lists those bets, and "N missing a final number" lists the ones to fill in.
+
 ## 2026-12-11
 - Fix: the site no longer fails to load or save right after an update that adds a database column (v0.135.1)
   Two server instances starting together both added BT-94's new columns; the second failed and kept answering every request with an error until it was restarted.

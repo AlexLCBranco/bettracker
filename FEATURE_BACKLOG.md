@@ -18,15 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-96 — Analytics: how often a bet missed by 1, or landed exactly on the line
-**In short:** Analytics shows how many bets lost by exactly 1 and how many won with exactly the number needed.
-**Batch:** A
-From the owner, 2026-12-13: "analytics on bettracker should show how many times a bet was missed by 1 or hit by exactly the line".
-- Uses what the app already stores: the line read from the selection ("Wemby 30 pts" = 30+, "over 24.5") and the leg's final number (`actual`). Missed by 1: lost with the final number 1 short of the line (over 24.5 with 24 counts; unders mirrored). Exactly on the line: won with the final number equal to the least it needed.
-- A leg with no final number typed cannot be counted: the box says "counted on N of M bets" and a click lists the ones missing a final number, so he can fill them in.
-- One box in Analytics with the two counts and their share of counted bets, following the page's filters; a click on a count lists those bets. Dutch splits and combination legs are counted per leg and said so.
-**Tests:** unit: 29 on a 30+ line = missed by 1; 30 = exactly; 24 on over 24.5; an under; a leg with no final number is left out. e2e: the box and its two lists.
-
 ### BT-97 — "Show total swing" button
 **In short:** A button shows each bet's swing: the full distance between winning it and losing it, with a total for the day.
 **Batch:** A

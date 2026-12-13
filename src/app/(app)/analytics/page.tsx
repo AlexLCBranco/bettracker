@@ -5,6 +5,7 @@ import { Suspense, useMemo, useState, type ReactNode } from 'react';
 import { useApp } from '@/components/AppProvider';
 import { ProfitText } from '@/components/BetTable';
 import { FixOldBets } from '@/components/FixOldBets';
+import { LineHits } from '@/components/LineHits';
 import { breakdown, vsNeeds, comboReport, DIMENSION_LABEL, DIMENSIONS, isSmallSample, SMALL_SAMPLE, sortRows, type Dimension, type Row, type SortKey } from '@/lib/analytics';
 import { formatDate } from '@/lib/dates';
 import { dutchHitReport } from '@/lib/hits';
@@ -164,6 +165,8 @@ function Analytics() {
             <h2 className="mb-3 font-semibold">Performance Over Time</h2>
             <ProfitChart bets={bets} money={scope} units={!!unitBets} />
           </section>
+          {/* BT-96 */}
+          <LineHits bets={money} />
 
           <section className="card p-5">
             <div role="tablist" aria-label="Break down by" className="mb-4 flex flex-wrap gap-2">
