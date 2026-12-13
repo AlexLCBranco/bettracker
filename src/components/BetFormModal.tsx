@@ -305,10 +305,10 @@ function FormBody() {
               <Autocomplete value={f.game} onChange={(v) => set('game', v)} getSuggestions={(q) => suggestFor('game', q, f.sport)} aria-label="Game" />
             </L>
             <L label="Market">
-              <Autocomplete value={f.market} onChange={(v) => set('market', v)} getSuggestions={(q) => suggestFor('market', q, f.sport)} aria-label="Market" />
+              <Autocomplete value={f.market} onChange={(v) => set('market', v)} getSuggestions={(q) => suggestFor('market', q, f.sport, f.game)} aria-label="Market" />
             </L>
             <L label="Selection">
-              <Autocomplete value={f.selection} onChange={(v) => set('selection', v)} getSuggestions={(q) => suggestFor('selection', q, f.sport)} aria-label="Selection" />
+              <Autocomplete value={f.selection} onChange={(v) => set('selection', v)} getSuggestions={(q) => suggestFor('selection', q, f.sport, f.game)} aria-label="Selection" />
             </L>
           </div>
         ) : (
@@ -328,10 +328,10 @@ function FormBody() {
                   <Autocomplete value={l.game} onChange={(v) => setLeg(i, { game: v })} getSuggestions={(q) => suggestFor('game', q, l.sport)} aria-label={`Leg ${i + 1} game`} />
                 </L>
                 <L label="Market">
-                  <Autocomplete value={l.market} onChange={(v) => setLeg(i, { market: v })} getSuggestions={(q) => suggestFor('market', q, l.sport)} aria-label={`Leg ${i + 1} market`} />
+                  <Autocomplete value={l.market} onChange={(v) => setLeg(i, { market: v })} getSuggestions={(q) => suggestFor('market', q, l.sport, l.game)} aria-label={`Leg ${i + 1} market`} />
                 </L>
                 <L label="Selection">
-                  <Autocomplete value={l.selection} onChange={(v) => setLeg(i, { selection: v })} getSuggestions={(q) => suggestFor('selection', q, l.sport)} aria-label={`Leg ${i + 1} selection`} onBlur={() => {
+                  <Autocomplete value={l.selection} onChange={(v) => setLeg(i, { selection: v })} getSuggestions={(q) => suggestFor('selection', q, l.sport, l.game)} aria-label={`Leg ${i + 1} selection`} onBlur={() => {
                     const cut = withPartEnding(l.selection, l.timeLeft);
                     if (cut) setLeg(i, { selection: cut.text, part: cut.part, timeLeft: cut.timeLeft });
                   }} />

@@ -64,7 +64,9 @@ describe('sport-aware suggestions', () => {
   it('BT-78: a game with no sport is suggested with " @ "; other fields are left as they are', () => {
     const plain = buildIndex([bet({ betText: 'A vs B', legs: [leg({ sport: '', game: 'A x B', selection: 'A vs B' })], createdAt: at(1) })]);
     expect(suggest(plain, 'game', '', { now: NOW })).toEqual(['A @ B']);
-    expect(suggest(plain, 'selection', '', { now: NOW })).toEqual(['A vs B']);
+    // BT-98: a selection needs a sport; with one, it is still left as typed
+    const tennis = buildIndex([bet({ legs: [leg({ sport: 'Tennis', game: 'A x B', selection: 'A vs B' })], createdAt: at(1) })]);
+    expect(suggest(tennis, 'selection', '', { sport: 'Tennis', now: NOW })).toEqual(['A vs B']);
     expect(suggest(plain, 'betText', '', { now: NOW })).toEqual(['A vs B']);
   });
 

@@ -665,10 +665,10 @@ function LegForm({ batch, leg, onSave, onCancel }: { batch: PPBatch; leg?: PPLeg
             <Autocomplete value={f.game} onChange={(v) => set('game', v)} getSuggestions={(q) => suggestFor('game', q, f.sport)} aria-label="Leg game" />
           </L>
           <L label="Market">
-            <Autocomplete value={f.market} onChange={(v) => set('market', v)} getSuggestions={(q) => suggestFor('market', q, f.sport)} aria-label="Leg market" />
+            <Autocomplete value={f.market} onChange={(v) => set('market', v)} getSuggestions={(q) => suggestFor('market', q, f.sport, f.game)} aria-label="Leg market" />
           </L>
           <L label="Selection *">
-            <Autocomplete ref={sel} value={f.selection} onChange={(v) => set('selection', v)} getSuggestions={(q) => suggestFor('selection', q, f.sport)} aria-label="Leg selection" />
+            <Autocomplete ref={sel} value={f.selection} onChange={(v) => set('selection', v)} getSuggestions={(q) => suggestFor('selection', q, f.sport, f.game)} aria-label="Leg selection" />
           </L>
           <L label="Odds *">
             <OddsInput value={f.odds} onChange={(v) => set('odds', v)} aria-label="Leg odds" />
@@ -722,8 +722,8 @@ function LegForm({ batch, leg, onSave, onCancel }: { batch: PPBatch; leg?: PPLeg
               <Autocomplete value={x.sport} onChange={(v) => setPart(i, 'sport', v)} getSuggestions={(q) => suggestFor('sport', q)} aria-label={`Part ${i + 1} sport`} placeholder="sport" />
               <DateField value={x.date} onChange={(v) => setPart(i, 'date', v)} aria-label={`Part ${i + 1} date`} />
               <Autocomplete value={x.game} onChange={(v) => setPart(i, 'game', v)} getSuggestions={(q) => suggestFor('game', q, x.sport)} aria-label={`Part ${i + 1} game`} placeholder="game" />
-              <Autocomplete value={x.market} onChange={(v) => setPart(i, 'market', v)} getSuggestions={(q) => suggestFor('market', q, x.sport)} aria-label={`Part ${i + 1} market`} placeholder="market" />
-              <Autocomplete value={x.selection} onChange={(v) => setPart(i, 'selection', v)} getSuggestions={(q) => suggestFor('selection', q, x.sport)} aria-label={`Part ${i + 1} selection`} placeholder="selection *" />
+              <Autocomplete value={x.market} onChange={(v) => setPart(i, 'market', v)} getSuggestions={(q) => suggestFor('market', q, x.sport, x.game)} aria-label={`Part ${i + 1} market`} placeholder="market" />
+              <Autocomplete value={x.selection} onChange={(v) => setPart(i, 'selection', v)} getSuggestions={(q) => suggestFor('selection', q, x.sport, x.game)} aria-label={`Part ${i + 1} selection`} placeholder="selection *" />
               <OddsInput value={x.odds} onChange={(v) => setPart(i, 'odds', v)} aria-label={`Part ${i + 1} odds`} placeholder="odds *" />
               {parts.length > 2 ? (
                 <button type="button" className="text-xs text-red-300 hover:text-red-200" aria-label={`Remove part ${i + 1}`} onClick={() => setParts((ps) => ps.filter((_, j) => j !== i))}>

@@ -138,7 +138,7 @@ function Body() {
           pick={leg[f] ?? ''}
           resolved={legPicks[f]}
           label={`${label} ${f}`}
-          suggest={(q) => suggestFor(f as Field, q, d.sport)}
+          suggest={(q) => suggestFor(f as Field, q, d.sport, leg.game || d.games[0])}
           onPick={(v) => onPick({ [f]: v })}
         />
       </td>
@@ -176,7 +176,7 @@ function Body() {
             <ChipsField chips={d.games} onChange={(c) => setChips('game', c)} suggest={(q) => suggestFor('game', q, d.sport)} label="Game(s)" noun="game" />
           </L>
           <L label="Market(s)" group>
-            <ChipsField chips={d.markets} onChange={(c) => setChips('market', c)} suggest={(q) => suggestFor('market', q, d.sport)} label="Market(s)" noun="market" />
+            <ChipsField chips={d.markets} onChange={(c) => setChips('market', c)} suggest={(q) => suggestFor('market', q, d.sport, d.games[0])} label="Market(s)" noun="market" />
           </L>
           <L label="Placed date">
             <DateField value={d.placedDate} onChange={(v) => set('placedDate', v)} aria-label="Placed date" />

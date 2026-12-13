@@ -1,7 +1,9 @@
 // Suggestions for every text field, learned from saved bets.
 // Empty query: most recent first. Typed query: matches anywhere (case- and accent-insensitive), ranked by
 // "frecency" — each past use counts, recent uses count more (half-life 30 days).
-// Leg fields (game, market, selection) narrow to the chosen sport, falling back to all sports when that finds nothing.
+// A game narrows to the chosen sport, falling back to all sports when that finds nothing. BT-98: a market or selection
+// comes only from bets of the same sport, never another sport's (no fall-back): the sport typed, else the one the typed
+// game was last used with; with neither, nothing is suggested.
 
 import { normalize } from './normalize';
 import { bestSpelling, nameCasing, showGame, tidyGame, tidyNames, tidyUnits, type NameCasing } from './tidy';
@@ -71,6 +73,8 @@ const LEG_FIELDS: Field[] = ['game', 'market', 'selection'];
 
 export interface SuggestOptions {
   sport?: string;
+  /** BT-98: the game typed on the same leg, to take the sport from when none is set. */
+  game?: string;
   limit?: number;
   now?: number;
 }
@@ -85,11 +89,21 @@ export function suggest(index: SuggestIndex, field: Field, query: string, opts: 
     return showGame(v, uses.reduce((a, u) => (u.t >= a.t ? u : a), { t: -Infinity, sport: '' }).sport);
   };
   const run = (bySport: string) => rank([...index[field].values()], query, bySport, now).slice(0, limit).map(shown);
+  if (field === 'market' || field === 'selection') {
+    const s = sport || gameSport(index, opts.game ?? '');
+    return s ? run(s) : [];
+  }
   if (sport) {
     const narrowed = run(sport);
     if (narrowed.length) return narrowed;
   }
   return run('');
+}
+
+/** BT-98: the sport (normalized) a game was last used with; '' when the game is new or never had a sport. */
+export function gameSport(index: SuggestIndex, game: string): string {
+  const uses = index.game.get(normalize(tidyGame(game)))?.uses.filter((u) => u.sport) ?? [];
+  return uses.reduce((a, u) => (u.t >= a.t ? u : a), { t: -Infinity, sport: '' }).sport;
 }
 
 function rank(entries: Entry[], query: string, sport: string, now: number): string[] {

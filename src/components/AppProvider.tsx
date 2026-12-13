@@ -88,7 +88,7 @@ interface AppCtx {
   index: SuggestIndex;
   /** Proper name spellings seen in the bets (BT-20), for showing old text the same way. */
   names: NameCasing;
-  suggestFor(field: Field, query: string, sport?: string): string[];
+  suggestFor(field: Field, query: string, sport?: string, game?: string): string[];
   defaults: ReturnType<typeof lastUsed>;
   presets: number[];
   form: FormRequest | null;
@@ -640,8 +640,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const index = useMemo(() => buildIndex(bets), [bets]);
   // BT-73: a label typed on a dutch is suggested like any other
   const suggestFor = useCallback(
-    (field: Field, query: string, sport?: string) => {
-      const out = suggest(index, field, query, { sport });
+    (field: Field, query: string, sport?: string, game?: string) => {
+      const out = suggest(index, field, query, { sport, game });
       if (field !== 'label') return out;
       const have = new Set(out.map(normalize));
       const q = normalize(query);

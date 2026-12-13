@@ -18,11 +18,4 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-98 — Market suggestions only from bets of that sport
-**In short:** When you type a market, the suggestions come only from your bets in the same sport as this bet.
-**Batch:** A
-From the owner, 2026-12-13 (picture: game "Man City x Chelsea", Market "BTTS", suggestions "BTTS" and "3GBTTS"): "suggestions here have to be according to the bets of that sport". He then said the picture was a bad example: the point is that those football markets would also show while he types a bet for an NBA game, "so they have to be dynamic".
-- Market and Selection suggestions are narrowed to the bet's sport, always. Remove the fall-back to every sport when the sport has no match (`src/lib/autocomplete.ts`): show no suggestion instead. If the sport is not set yet, take it from the game typed when that game was used before; otherwise suggest nothing until it is set.
-**Tests:** unit: a football bet never gets an NBA market, also when football has no match; sport taken from a known game.
-
 ## Held (needs the owner's "go"; never built from "build the backlog")

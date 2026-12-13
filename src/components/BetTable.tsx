@@ -1363,7 +1363,7 @@ function BetRow({ b, day, open, toggle, selected, multi, desc, select, settle, s
               ))}
             <div className={`min-w-0 flex-1 ${nested ? 'text-[13px]' : ''}`} data-testid="bet-text">
               {textOnLeg ? (
-                <Cell bare flow={flow} kind="text" field="selection" sport={leg0?.sport} value={leg0?.selection ?? ''} display={text} label="Bet" extraClass={TEXT} onSave={(v) => saveLeg(0, { selection: v })} />
+                <Cell bare flow={flow} kind="text" field="selection" sport={leg0?.sport} game={leg0?.game} value={leg0?.selection ?? ''} display={text} label="Bet" extraClass={TEXT} onSave={(v) => saveLeg(0, { selection: v })} />
               ) : (
                 <Cell bare flow={flow} kind="text" field="betText" value={b.betText} display={text} label="Bet" extraClass={TEXT} empty="(no text)" onSave={(v) => save({ betText: v })} />
               )}
@@ -1393,7 +1393,7 @@ function BetRow({ b, day, open, toggle, selected, multi, desc, select, settle, s
                     const sports = [...new Set(b.legs.map((l) => l.sport).filter(Boolean))].join(', ');
                     return sports && { text: sports, node: sports };
                   })(),
-              solo ? leg0?.market && !nested && { text: leg0.market, node: <Cell bare inline kind="text" field="market" sport={leg0.sport} value={leg0.market} label="Market" onEdit={onEdit} onSave={(v) => saveLeg(0, { market: v })} /> } : marketsPart(legMarkets(b.legs)),
+              solo ? leg0?.market && !nested && { text: leg0.market, node: <Cell bare inline kind="text" field="market" sport={leg0.sport} game={leg0.game} value={leg0.market} label="Market" onEdit={onEdit} onSave={(v) => saveLeg(0, { market: v })} /> } : marketsPart(legMarkets(b.legs)),
               (!nested || b.book !== split.book) && { text: b.book, node: <span data-testid="book"><Cell bare inline kind="text" field="book" value={b.book} label="Book" empty="no book" onEdit={onEdit} onSave={(v) => save({ book: v })} /></span> },
               b.gameDate !== (day ?? b.placedDate) && {
                 text: `game ${formatDayMonth(b.gameDate)}`,
@@ -1546,7 +1546,7 @@ function BetRow({ b, day, open, toggle, selected, multi, desc, select, settle, s
                 <div className="flex items-start gap-1.5">
                   <span className="mt-px shrink-0 text-[10px] leading-4 text-zinc-500">Leg {i + 1}</span>
                   <div className="min-w-0 flex-1 [overflow-wrap:anywhere]" data-testid="bet-text">
-                    <Cell bare flow={!!l.actual} kind="text" field="selection" sport={l.sport} value={l.selection} display={tidyText(l.selection, names)} label={`Leg ${i + 1} selection`} extraClass="text-zinc-200" onSave={(v) => saveLeg(i, { selection: v })} />
+                    <Cell bare flow={!!l.actual} kind="text" field="selection" sport={l.sport} game={l.game} value={l.selection} display={tidyText(l.selection, names)} label={`Leg ${i + 1} selection`} extraClass="text-zinc-200" onSave={(v) => saveLeg(i, { selection: v })} />
                     {l.actual && (
                       <span className="text-zinc-400" data-testid="actual">
                         {' → '}
@@ -1559,7 +1559,7 @@ function BetRow({ b, day, open, toggle, selected, multi, desc, select, settle, s
                   {(onEdit) => [
                     { text: displayGame(l.game, l.sport, names), node: <Cell bare inline kind="text" field="game" sport={l.sport} value={l.game} display={displayGame(l.game, l.sport, names)} empty="no game" label={`Leg ${i + 1} game`} onEdit={onEdit} onSave={(v) => saveLeg(i, { game: v })} /> },
                     { text: l.sport, node: <Cell bare inline kind="text" field="sport" value={l.sport} empty="sport" label={`Leg ${i + 1} sport`} onEdit={onEdit} onSave={(v) => saveLeg(i, { sport: v })} /> },
-                    { text: l.market, node: <Cell bare inline kind="text" field="market" sport={l.sport} value={l.market} empty="market" label={`Leg ${i + 1} market`} onEdit={onEdit} onSave={(v) => saveLeg(i, { market: v })} /> },
+                    { text: l.market, node: <Cell bare inline kind="text" field="market" sport={l.sport} game={l.game} value={l.market} empty="market" label={`Leg ${i + 1} market`} onEdit={onEdit} onSave={(v) => saveLeg(i, { market: v })} /> },
                     partOf(l),
                   ]}
                 </SubLine>
@@ -1862,7 +1862,7 @@ type CellProps = {
   /** Told when editing starts and ends (the muted line stops cutting its text meanwhile). */
   onEdit?(on: boolean): void;
 } & (
-  | { kind: 'text'; field: Field; sport?: string }
+  | { kind: 'text'; field: Field; sport?: string; game?: string }
   | { kind: 'number' }
   | { kind: 'odds' }
   | { kind: 'date' }
@@ -1941,7 +1941,7 @@ function Cell(props: CellProps) {
   return wrap(
     <span className={props.inline ? 'inline-block w-48 align-middle' : 'block'} onClick={(e) => e.stopPropagation()}>
       {props.kind === 'text' ? (
-        <Autocomplete autoFocus className={`${cls} w-full`} value={draft} onChange={setDraft} getSuggestions={(q) => suggestFor(props.field, q, props.sport)} onBlur={commit} onKeyDown={keys} aria-label={props.label} />
+        <Autocomplete autoFocus className={`${cls} w-full`} value={draft} onChange={setDraft} getSuggestions={(q) => suggestFor(props.field, q, props.sport, props.game)} onBlur={commit} onKeyDown={keys} aria-label={props.label} />
       ) : props.kind === 'select' ? (
         <select
           autoFocus
