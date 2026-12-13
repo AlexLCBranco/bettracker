@@ -34,6 +34,7 @@ import { headline } from '@/lib/headline';
 import { periodRange, type Period } from '@/lib/period';
 import { PeriodSwitch, usePeriod } from '@/components/Period';
 import { Headline } from '@/components/Headline';
+import { SwingContext, SwingTotal } from '@/components/Swing';
 import { RESULT_LABEL, RESULTS, type Bet } from '@/lib/types';
 import { parseTab, moveKey, nextKey, rowKeys, tabBets, tabDays, TAB_LABEL, TAB_TITLE, TABS, type Tab } from '@/lib/view';
 
@@ -263,6 +264,8 @@ function Bets() {
   };
   // BT-47: descriptions opened under their rows; the switch opens every row that has one
   const [descSwitch, setDescSwitchRaw] = useDescriptionsSwitch();
+  // BT-97: off by default and not remembered
+  const [swingOn, setSwingOn] = useState(false);
   const [flipped, setFlipped] = useState<ReadonlySet<string>>(new Set());
   const setDescSwitch = (on: boolean) => {
     setFlipped(new Set());
@@ -443,7 +446,7 @@ function Bets() {
     <div className="space-y-3">
       <h1 className="sr-only">Bets</h1>
       <RestoreRescale />
-      <Headline groups={head} betCount={headCount} totalCount={totalCount} toSettle={counts.settle} openSettle={() => setTab('open')} unitsView={unitsView} other={{ picked: f.other, pick: (k) => set('other', f.other === k ? '' : k) }} period={<PeriodSwitch value={custom ? 'custom' : period} onChange={pickPeriod} />} />
+      <Headline groups={head} betCount={headCount} totalCount={totalCount} toSettle={counts.settle} openSettle={() => setTab('open')} unitsView={unitsView} other={{ picked: f.other, pick: (k) => set('other', f.other === k ? '' : k) }} period={<PeriodSwitch value={custom ? 'custom' : period} onChange={pickPeriod} />} swing={swingOn ? <SwingContext.Provider value><SwingTotal bets={headBets} testId="period-swing" /></SwingContext.Provider> : undefined} />
 
       {/* BT-57: Search stays visible; the other filters open from one button, and each one in use is a chip */}
       <div className="flex flex-wrap items-center gap-2" data-testid="filters">
@@ -585,6 +588,10 @@ function Bets() {
           <input type="checkbox" checked={descSwitch} onChange={(e) => setDescSwitch(e.target.checked)} aria-label="Descriptions" />
           Descriptions
         </label>
+        <label className="mr-3 flex items-center gap-1.5 text-xs text-zinc-400" title="Each settled bet's swing: profit if it wins + stake if it loses; summed for each day and the period">
+          <input type="checkbox" checked={swingOn} onChange={(e) => setSwingOn(e.target.checked)} aria-label="Show total swing" />
+          Show total swing
+        </label>
         {settle.canUndo && lastUndo && (
           <button className="ml-auto max-w-md truncate text-xs text-zinc-400 hover:text-white" title={`Undo: ${lastUndo.label} (Ctrl+Z or Z)`} onClick={settle.undo} data-testid="undo-last">
             ↶ Undo: {lastUndo.label} <span className="text-zinc-600">· Ctrl+Z</span>
@@ -616,6 +623,7 @@ function Bets() {
       </div>
       <section ref={tableBox} className="card px-2 pb-2" onClickCapture={onTableClick}>
         {loaded ? (
+          <SwingContext.Provider value={swingOn}>
           <BetTable
             multi={multi}
             desc={desc}
@@ -631,6 +639,7 @@ function Bets() {
             rollover={rollover}
             empty={tab === 'open' ? 'Nothing open: every bet is settled.' : tab === 'settled' ? 'Nothing settled yet.' : tab === 'banked' ? 'Nothing banked: Bank a won or cashed-out bet to roll its payout on.' : all.length ? 'No bets match these filters.' : undefined}
           />
+          </SwingContext.Provider>
         ) : (
           <p className="py-10 text-center text-sm text-zinc-500">Loading…</p>
         )}

@@ -47,6 +47,7 @@ import type { Rollover } from './useRollover';
 import { CopyCardsButton } from './CardsCopy';
 import { partTag, type GamePart } from '@/lib/part';
 import { PartTag } from './PartChips';
+import { SwingLine, SwingTotal } from './Swing';
 
 const QUICK_RESULTS: { r: Result; key: string; cls: string }[] = [
   { r: 'won', key: 'W', cls: 'hover:bg-emerald-600/40 text-emerald-400' },
@@ -459,6 +460,8 @@ export function BetTable({ days, selected, select, settle, annotating, annotate,
                           </span>
                         </Fragment>
                       ))}
+                      {/* BT-97 */}
+                      <SwingTotal bets={d.rows.flatMap(rowBets)} testId="day-swing" className="ml-1.5" />
                     </span>
                   </div>
                 </td>
@@ -811,6 +814,7 @@ function DutchGroup({ bets, dutchId, day, open, toggle, selected, multi, desc, s
         </td>
         <td className={NUM} data-testid="profit" data-col="profit">
           <ProfitText value={s.profit} pending={s.outcome === 'pending'} money={profitMoney(money)} units={us ? us.profit : null} />
+          <SwingLine bets={bets} />
         </td>
         <td className={CELL} data-col="result">
           <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${TONE_BADGE[tone]}`} title={missesTitle(dutchHits(bets))} data-testid="result">
@@ -1033,6 +1037,7 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
         </td>
         <td className={NUM} data-testid="profit" data-col="profit">
           <ProfitText value={s.profit} pending={chainPending(s.outcome)} money={profitMoney(money)} units={us ? us.profit : null} />
+          <SwingLine bets={bets} />
         </td>
         <td className={CELL} data-col="result">
           <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${isOpen ? 'bg-sky-500/15 text-sky-300' : TONE_BADGE[tone]}`} data-testid="result">
@@ -1419,6 +1424,7 @@ function BetRow({ b, day, open, toggle, selected, multi, desc, select, settle, s
         <Cell kind="odds" testId="odds" value={formatOdds(b.odds)} label="Odds" onSave={(v) => save({ odds: oddsFromText(v) ?? b.odds })} right />
         <td className={NUM} data-testid="profit" data-col="profit">
           <ProfitText value={profit(b)} pending={pending} money={profitMoney(b.money)} unitSize={b.unitSize} />
+          <SwingLine bets={[b]} />
         </td>
         <td className={CELL} data-col="result">
           <ResultCell bet={b} fmt={inUnits} title={hits ? missesTitle(hits) : undefined} onPick={(r) => settle.settleBet(b, r, null, group)} onWouldHave={(w) => {

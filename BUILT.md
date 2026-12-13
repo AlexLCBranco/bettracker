@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-13
+- BT-97 — "Show total swing" switch on the Bets page (v0.137.0)
+  With "Show total swing" on, each settled bet shows its swing (profit if it wins + stake if it loses: 1,000 at 1.89 is +1,890 won, −1,890 lost) under its +/-, and each day header and the period's Net tile show the summed swing per kind of money; void shows "–", a cash-out without its W / L mark "?" and is counted as "not marked".
 - BT-96 — Analytics: how often a bet missed by 1, or landed exactly on the line (v0.136.0)
   Analytics' Overview has an "On the line" box with how many line bets lost by exactly 1 and how many won with exactly the number needed, each with its share; a click on a count lists those bets, and "N missing a final number" lists the ones to fill in.
 

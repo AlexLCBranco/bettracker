@@ -162,9 +162,11 @@ export interface HeadlineProps {
   /** In the Net tile's corner: BT-56's period switch. */
   period?: ReactNode;
   other?: OtherPick;
+  /** BT-97: the summed swing, while "Show total swing" is on. */
+  swing?: ReactNode;
 }
 
-export function Headline({ groups, betCount, totalCount, toSettle, openSettle, unitsView, period, other }: HeadlineProps) {
+export function Headline({ groups, betCount, totalCount, toSettle, openSettle, unitsView, period, other, swing }: HeadlineProps) {
   const many = groups.length > 1;
   const allUnits = groups.every((g) => g.units);
   const pending = groups.reduce((n, g) => n + g.summary.pendingCount, 0);
@@ -183,6 +185,7 @@ export function Headline({ groups, betCount, totalCount, toSettle, openSettle, u
         </div>
         <p className="mt-1 text-[11px] text-zinc-500" data-testid="stat-wagered">
           {betCount} of {totalCount} {totalCount === 1 ? 'bet' : 'bets'}
+          {swing && <> · {swing}</>}
         </p>
       </Tile>
       <Tile label="Bankroll" testId="stat-bankroll" className="flex-1" right={<HeadlineUnitSize />}>
