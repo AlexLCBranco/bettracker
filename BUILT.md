@@ -2,6 +2,10 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
+## 2026-12-14
+- BT-99 — The day's cards say how much each one won or lost, for the gauntlet whiteboard (v0.139.0)
+  Nothing changes here: each card in the whiteboard's day answer now carries whether it is settled and what it won or lost (a bonus card its real winnings, a dutch with its shots as one), so the Bets widget can show the day's plus / minus.
+
 ## 2026-12-13
 - BT-98 — Market suggestions only from bets of that sport (v0.138.0)
   Market and Selection suggestions now come only from your bets in the bet's sport (never another sport's, even when nothing matches); with no sport set, the sport is taken from the game typed if that game was used before, otherwise nothing is suggested until a sport is set.

@@ -4,10 +4,11 @@
 
 import { DAY_CARDS_API } from '../betkit/api';
 import { betCards, type BetCard } from './cards';
-import type { BetRow } from './dutch';
+import { chainDutchIds, dutchWithShots, type BetRow } from './dutch';
 import type { DutchNotes } from './dutchNotes';
 import { labelKey, type LabelTones } from './labelTone';
-import type { MoneyScope } from './money';
+import { profit, type MoneyScope } from './money';
+import { chainPending, chainsOf, chainSummary } from './rollover';
 import { byMoney } from './scope';
 import type { NameCasing } from './tidy';
 import type { Bet } from './types';
@@ -15,6 +16,18 @@ import { tabDays } from './view';
 
 /** Changes when the answer's shape changes in a way an older reader cannot draw (kept with the betkit's own version). */
 export { DAY_CARDS_API };
+
+/** BT-99: a card of the day's answer: what "Copy cards" draws, plus how it came out (gauntlet's daily plus / minus). */
+export interface DayCard extends BetCard {
+  /** False while the card is pending: a bet still to settle, a rollover or ladder still open. */
+  settled: boolean;
+  /**
+   * What it won (+) or lost (−), in the card's `money`, as the Bets table's profit; 0 while not settled. A bonus card's
+   * net is its real winnings (BT-33: a loss costs no real money). A dutch whose splits started rollover shots carries
+   * the whole block (dutch + shots, the table's "one bet" row); those shots' own cards carry 0, so the day adds up once.
+   */
+  net: number;
+}
 
 export interface DayCards {
   api: number;
@@ -24,7 +37,7 @@ export interface DayCards {
   unitsView: boolean;
   /** The money shown, as the app's Real / Bonus / Hypothetical / All switch: "real" unless asked otherwise. */
   money: MoneyScope;
-  cards: BetCard[];
+  cards: DayCard[];
   /** The green / grey labels among these cards' labels, by label key; every other label is red (labelTone.ts). */
   labelTones: LabelTones;
   /** Changes only when something above changed: the same stamp means nothing to redraw. */
@@ -44,6 +57,21 @@ export interface DayCardsInput {
 /** The Bets table's rows under this day on the All tab, in its order: what the day header's "Copy cards" copies. */
 export const dayRows = (bets: Bet[], date: string): BetRow[] => tabDays(bets, 'all', date).find((d) => d.date === date)?.rows ?? [];
 
+/** BT-99: how one row came out, by the app's own money rules (money.ts, dutch.ts, rollover.ts); `all` finds the rest of its groups. */
+export function rowResult(r: BetRow, all: Bet[]): { settled: boolean; net: number } {
+  if (r.kind === 'bet') return r.bet.result === 'pending' ? { settled: false, net: 0 } : { settled: true, net: profit(r.bet) };
+  if (r.kind === 'dutch') {
+    const shots = [...chainsOf(all).values()].filter((c) => c.some((b) => b.dutchId === r.dutchId));
+    const s = dutchWithShots(r.bets, shots);
+    return s.outcome === 'pending' ? { settled: false, net: 0 } : { settled: true, net: s.profit };
+  }
+  const s = chainSummary(r.bets, all);
+  const settled = !chainPending(s.outcome);
+  // a shot started from a dutch split counts in its dutch's card (dutch + shot are one bet)
+  const fromDutch = r.bets.some((b) => b.dutchId && !chainDutchIds(all).has(b.dutchId));
+  return { settled, net: settled && !fromDutch ? s.profit : 0 };
+}
+
 /** 53-bit string hash (cyrb53), as hex: enough to tell two answers apart. */
 function hash(text: string): string {
   let a = 0xdeadbeef;
@@ -62,7 +90,8 @@ export function dayCards(date: string, o: DayCardsInput): DayCards {
   const unitsView = !!o.unitsView;
   const money = o.money ?? 'real';
   // as the Bets page: the rows are those of the money shown, a shot's dutch is looked up among every bet
-  const cards = betCards(dayRows(byMoney(o.bets, money), date), { unitsView, names: o.names, dutchNotes: o.dutchNotes, all: o.bets });
+  const rows = dayRows(byMoney(o.bets, money), date);
+  const cards: DayCard[] = betCards(rows, { unitsView, names: o.names, dutchNotes: o.dutchNotes, all: o.bets }).map((c, i) => ({ ...c, ...rowResult(rows[i]!, o.bets) }));
   const labelTones: LabelTones = {};
   for (const key of cards.flatMap((c) => (c.label ? [labelKey(c.label)] : [])).sort()) {
     const tone = o.labelTones?.[key];

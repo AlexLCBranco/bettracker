@@ -18,15 +18,4 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-99 — The day's cards say how much each one won or lost (for the gauntlet whiteboard)
-**In short:** Nothing changes on screen here: the whiteboard's Bets widget gets each card's won / lost amount, so it can show the day's plus / minus (gauntlet GT-53).
-From the owner, 2026-12-14 ("Bettracker first" for gauntlet GT-53: "option of displaying it vertically and the daily +-").
-- In the day's answer (`GET /bets/api/cards`, BT-81, src/lib/dayCards.ts) every card also says, as numbers:
-  `settled` (false while it is pending or a rollover is still open) and `net`, what it won or lost, by this app's own
-  rules (money.ts `profit`, a dutch's `dutchSummary` profit with its shots, a rollover's chain): 0 while not settled.
-  The card's `money` stays as it is (a bonus card's `net` is its real winnings, BT-33: say so next to the field).
-- Only added fields: `DAY_CARDS_API` stays 1 and an older whiteboard keeps working. The stamp changes when they do.
-**Tests:** unit: a day with a win, a loss, a cash-out, a bonus win, a won dutch, a lost rollover and a pending bet gives
-each card the same `net` the Bets table's profit shows, and `settled` false only on the pending one.
-
 ## Held (needs the owner's "go"; never built from "build the backlog")

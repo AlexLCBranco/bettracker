@@ -45,6 +45,8 @@ async function fromEveryBet(date: string, unitsView: boolean, money: MoneyScope 
   return betCards(dayRows(byMoney(all, money), date), { unitsView, names: betNames(all), dutchNotes: toDutchNotes(await db.listDutchNotes()), all });
 }
 const answer = async (date: string, unitsView = false, money?: MoneyScope) => dayCards(date, { ...(await db.readDay(date)), unitsView, money });
+/** The cards as "Copy cards" draws them: without BT-99's settled / net. */
+const drawn = async (date: string, unitsView = false, money?: MoneyScope) => (await answer(date, unitsView, money)).cards.map(({ settled: _s, net: _n, ...c }) => c);
 
 let plain: Bet;
 let far: Bet;
@@ -88,10 +90,10 @@ describe('one day read from the database', () => {
     for (const units of [false, true]) {
       const want = await fromEveryBet(date, units);
       expect(want.length).toBeGreaterThan(0);
-      expect((await answer(date, units)).cards).toEqual(want);
+      expect(await drawn(date, units)).toEqual(want);
     }
     // the money shown follows the app's switch: Real unless asked otherwise
-    for (const money of ['bonus', 'hypothetical', 'both'] as const) expect((await answer(date, false, money)).cards).toEqual(await fromEveryBet(date, false, money));
+    for (const money of ['bonus', 'hypothetical', 'both'] as const) expect(await drawn(date, false, money)).toEqual(await fromEveryBet(date, false, money));
   });
 
   it('the day holds every kind of card, with the name casing known from another day', async () => {
