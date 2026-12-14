@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-14
+- BT-105 — Rambles: each bet, dutch and game links to its ramble in SelfChat, and SelfChat can read the day's games (v0.145.0)
+  A 💬 in the hover buttons opens SelfChat's Bets chat on that bet, dutch or game in a new tab; SelfChat's server reads `/bets/api/ramble?date=` with its own key (`RAMBLE_KEY`), never the password; a pending dutch with all five settle buttons keeps ✎ in its ⋯ menu to make room.
 - Fix: settling a combination or saving its T editor no longer resets its legs' part of game to Full game (v0.144.0)
 - BT-104 — Overtime mark on a bet (v0.144.0)
   An "OT" button in the T editor and the bet form (also per combination leg) marks OT won it / lost it / already decided; the row shows a green, red or grey "OT" chip and Analytics has an Overtime line.

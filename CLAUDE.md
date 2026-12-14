@@ -47,6 +47,10 @@ the whole website, but a redesign wider than a backlog item asks for is talked t
   calendarkit's slatekit contract: `manifest.json` = `{ api, version, js, css }`, React from the host page
   (`globalThis.__betkitHost`), every style rule under `.betkit`. Removing or changing a kit name needs `BETKIT_API`
   bumped; `tests/betkit.test.ts` holds the bundle's size budget. bettracker's own pages never load the kit.
+- Rambles (BT-105, selfchat SC-39): `GET /api/ramble?date=` is the one path that takes a key instead of the password:
+  header `X-Ramble-Key` = env `RAMBLE_KEY` (24+ characters, never the app password; `src/lib/rambleKey.ts`, checked in
+  `src/proxy.ts` and again in the route), read by SelfChat's server only. No money, stake, book or notes in it
+  (`src/lib/ramble.ts`). Links: `SELFCHAT_URL?ramble=bet:<id>` (a dutch: its dutch id) and `?ramble=game:<date>:<game key>`.
 - Profit per result: `src/lib/money.ts`. Win rate = won / (won + lost). ROI = net profit / settled stake.
 - A dutch (bets sharing a `dutchId`, `src/lib/dutch.ts`) counts as ONE bet in bet count, pending count, wins, losses
   and win rate: a win when its net profit is above 0, a loss below 0, neither at exactly 0, pending while any of its

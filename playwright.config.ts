@@ -10,6 +10,8 @@ import { defineConfig, devices } from '@playwright/test';
 const LIVE = !!process.env.E2E_BASE_URL;
 const PORT = 3100;
 export const TEST_PASSWORD = 'e2e-local-password';
+/** BT-105: the local server's ramble key (SelfChat's way in); a live run has none to know. */
+export const TEST_RAMBLE_KEY = 'e2e-local-ramble-key-0123456789';
 
 if (!LIVE) process.env.E2E_PASSWORD ??= TEST_PASSWORD;
 
@@ -41,6 +43,6 @@ export default defineConfig({
         port: PORT,
         timeout: 240_000,
         reuseExistingServer: false,
-        env: { APP_PASSWORD: TEST_PASSWORD, TURSO_DATABASE_URL: 'file:data/e2e.db', E2E_INSECURE_COOKIE: '1', NBA_SCHEDULE_FILE: 'tests/fixtures/nba-schedule.json' },
+        env: { APP_PASSWORD: TEST_PASSWORD, TURSO_DATABASE_URL: 'file:data/e2e.db', E2E_INSECURE_COOKIE: '1', RAMBLE_KEY: TEST_RAMBLE_KEY, NBA_SCHEDULE_FILE: 'tests/fixtures/nba-schedule.json' },
       },
 });

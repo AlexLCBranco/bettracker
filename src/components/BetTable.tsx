@@ -48,6 +48,8 @@ import { CopyCardsButton } from './CardsCopy';
 import { partTag, type GamePart } from '@/lib/part';
 import { PartTag } from './PartChips';
 import { SwingLine, SwingTotal } from './Swing';
+import { rambleBetUrl, rambleGameUrl } from '@/lib/ramble';
+import { dutchQueue, sharedLegOf } from '@/lib/settle';
 import { OvertimeChip } from './OvertimeChip';
 
 const QUICK_RESULTS: { r: Result; key: string; cls: string }[] = [
@@ -473,7 +475,7 @@ export function BetTable({ days, selected, select, settle, annotating, annotate,
                 </td>
               </tr>
               {games.days.has(d.date) ? (
-                <DayGameRows games={dayGames(d.rows, names, gameLinks)} onPick={games.pick} />
+                <DayGameRows date={d.date} games={dayGames(d.rows, names, gameLinks)} onPick={games.pick} />
               ) : d.rows.map((r, i) => (
                 <Fragment key={rowKey(r)}>
                   {/* a gap between top-level bets (a solo, a dutch, a rollover), never inside a group */}
@@ -576,7 +578,7 @@ function GamesToggle({ on, date, onClick }: { on: boolean; date: string; onClick
 }
 
 /** BT-50: a day's games, one row each: game, sport, links, bets on it, total stake, net and pending / settled. */
-function DayGameRows({ games, onPick }: { games: DayGame[]; onPick(g: DayGame): void }) {
+function DayGameRows({ date, games, onPick }: { date: string; games: DayGame[]; onPick(g: DayGame): void }) {
   if (!games.length)
     return (
       <tr className="border-b border-zinc-900" data-testid="no-games">
@@ -615,8 +617,11 @@ function DayGameRows({ games, onPick }: { games: DayGame[]; onPick(g: DayGame): 
                 {g.pending ? 'Pending' : 'Settled'}
               </span>
             </td>
-            <td className={`${ACTIONS} text-xs text-zinc-500`} data-testid="game-count">
-              {betsText(g.count)}
+            <td className={`${ACTIONS} text-xs text-zinc-500`}>
+              <span className={`${HOVER_ONLY} mr-1 align-middle`} data-testid="row-actions">
+                <RambleLink href={rambleGameUrl(date, g.key)} />
+              </span>
+              <span data-testid="game-count">{betsText(g.count)}</span>
             </td>
           </tr>
         );
@@ -734,6 +739,10 @@ function DutchGroup({ bets, dutchId, day, open, toggle, selected, multi, desc, s
   const isSel = selected === key;
   const pending = bets.filter((b) => b.result === 'pending');
   const winners = settle.winners(dutchId);
+  // BT-105: the five settle buttons (with "Shared ✕") leave no room for ✎ beside the ramble link
+  const queued = pending.length ? dutchQueue(dutchId, bets)[0] : undefined;
+  const crowded = settle.undoShown !== dutchId && !!queued && 'name' in sharedLegOf(queued);
+  const editHere = () => openDutch(editDutchDraft(bets), undefined, { dutchId, bets });
   const book = shared(bets, (b) => b.book);
   // BT-84: its name, written from its splits until one is typed (an emptied name goes back to the automatic one)
   const title = dutchName(dutchNotes[dutchId], bets, nameCasing);
@@ -843,12 +852,17 @@ function DutchGroup({ bets, dutchId, day, open, toggle, selected, multi, desc, s
               {!pending.length && <NoBrainerButton bets={bets} />}
               {/* BT-73: the label button is always there, pending or settled */}
               <AnnotateButton onClick={annotateHere} short={pending.length > 0} />
-              <IconButton label="Edit dutch" onClick={() => openDutch(editDutchDraft(bets), undefined, { dutchId, bets })}>
-                ✎
-              </IconButton>
+              <RambleLink href={rambleBetUrl(dutchId)} />
+              {/* BT-105: with all five settle buttons (a shared leg) there is no room for ✎ too: it is in the ⋯ menu then */}
+              {!crowded && (
+                <IconButton label="Edit dutch" onClick={editHere}>
+                  ✎
+                </IconButton>
+              )}
               <RowMenu
                 label="More dutch actions"
                 items={[
+                  ...(crowded ? [{ label: 'Edit dutch', icon: '✎', onClick: editHere }] : []),
                   { label: 'Duplicate dutch', icon: '⧉', onClick: () => openDutch(duplicateDutchDraft(bets)) },
                   {
                     label: 'Delete dutch',
@@ -1509,6 +1523,7 @@ function BetRow({ b, day, open, toggle, selected, multi, desc, select, settle, s
                   )}
                   <NoBrainerButton bets={[b]} />
                   <AnnotateButton onClick={annotateHere} />
+                  <RambleLink href={rambleBetUrl(b.id)} />
                   <IconButton label="Edit" onClick={() => openEdit(b)}>
                     ✎
                   </IconButton>
@@ -1722,6 +1737,15 @@ function CashoutBox({ bet, onDone, onClose }: { bet: Bet; onDone(amount: number)
         </span>
       )}
     </form>
+  );
+}
+
+/** BT-105: opens SelfChat's Bets chat on this bet, dutch or game, in a new tab (bettracker never reads the messages). */
+function RambleLink({ href }: { href: string }) {
+  return (
+    <a className="rounded px-1.5 py-0.5 text-xs text-zinc-400 hover:bg-zinc-800 hover:text-white" href={href} target="_blank" rel="noopener noreferrer" title="Ramble about it in SelfChat" aria-label="Ramble" data-testid="ramble" onClick={(e) => e.stopPropagation()}>
+      💬
+    </a>
   );
 }
 
