@@ -46,7 +46,12 @@ async function fromEveryBet(date: string, unitsView: boolean, money: MoneyScope 
 }
 const answer = async (date: string, unitsView = false, money?: MoneyScope) => dayCards(date, { ...(await db.readDay(date)), unitsView, money });
 /** The cards as "Copy cards" draws them: without BT-99's settled / net. */
-const drawn = async (date: string, unitsView = false, money?: MoneyScope) => (await answer(date, unitsView, money)).cards.map(({ settled: _s, net: _n, ...c }) => c);
+const drawn = async (date: string, unitsView = false, money?: MoneyScope) => (await answer(date, unitsView, money)).cards.map((c) => {
+    const { settled, net, ...drawn } = c;
+    void settled;
+    void net;
+    return drawn;
+  });
 
 let plain: Bet;
 let far: Bet;
