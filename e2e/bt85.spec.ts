@@ -55,7 +55,7 @@ test('BT-85: a single- and a multi-player dutch land in their rows; a type set b
   await expect(chip(single)).toHaveText('Single player');
   await expect(chip(multi)).toHaveText('Multi player');
   // a click on the dutch's text selects it and leaves its type alone
-  await page.locator(`[data-dutch-id="${multi}"]`).getByTestId('bet-text').click();
+  await page.locator(`[data-dutch-id="${multi}"]`).getByTestId('dutch-name').click();
   await expect(page.locator(`[data-dutch-id="${multi}"]`)).toHaveAttribute('data-selected', 'true');
   await expect(chip(multi)).toHaveText('Multi player');
   await chip(multi).click();
