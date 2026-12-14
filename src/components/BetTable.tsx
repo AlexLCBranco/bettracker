@@ -14,7 +14,7 @@ import { formatMoney, formatOdds, MONEY_SYMBOL, oddsFromText, parseNumber, profi
 import { MONEY_TEXT, MONEY_TITLE } from './moneyStyle';
 import { cashoutLabel, cashoutLine, readCashout, type CashoutMode } from '@/lib/cashout';
 import { useCashoutMode } from './useCashoutMode';
-import { RESULT_LABEL, RESULTS, type Bet, type BetInput, type Leg, type Result, type WouldHave } from '@/lib/types';
+import { RESULT_LABEL, RESULTS, SITUATIONS, type Bet, type BetInput, type Leg, type Result, type Situation, type WouldHave } from '@/lib/types';
 import { WouldaChip } from './Woulda';
 import { useUnitsView } from './Money';
 import { asUnitBets, formatUnits, readStake, toUnits } from '@/lib/units';
@@ -113,22 +113,27 @@ const CELL = 'px-2 py-1.5 align-top';
 const NUM = 'whitespace-nowrap px-2 py-1.5 text-right align-top tabular-nums';
 const ACTIONS = 'whitespace-nowrap px-2 py-1 text-right align-top';
 
-/** The LIVE tag: a click switches the row's bets (a dutch or shot: all of them) to pregame, as one undo step. */
-function LiveTag({ bets }: { bets: Bet[] }) {
+/**
+ * The LIVE / PRE tag (BT-102): a click switches the row's bets (a dutch or shot: all of them) to the other one, as one
+ * undo step. PRE is quieter (grey outline) so live bets stand out; both are the same width, so a flip moves nothing.
+ */
+function SituationTag({ bets, situation }: { bets: Bet[]; situation: Situation }) {
   const { update, undoGroup } = useApp();
+  const live = situation === 'live';
+  const to: Situation = live ? 'pregame' : 'live';
   return (
     <button
       type="button"
-      className="rounded bg-red-500/15 px-1 py-px text-[10px] font-bold tracking-wide text-red-400 hover:bg-red-500/30 hover:text-red-200"
-      title="Live bet: click to switch to pregame"
-      aria-label="Switch to pregame"
-      data-testid="live-tag"
+      className={`inline-block w-8 rounded border px-0 py-px text-center text-[10px] font-bold tracking-wide ${live ? 'border-transparent bg-red-500/15 text-red-400 hover:bg-red-500/30 hover:text-red-200' : 'border-zinc-600 text-zinc-400 hover:border-zinc-400 hover:text-zinc-200'}`}
+      title={live ? 'Live bet: click to switch to pregame' : 'Pregame bet: click to switch to live'}
+      aria-label={`Switch to ${to}`}
+      data-testid={live ? 'live-tag' : 'pre-tag'}
       onClick={(e) => {
         e.stopPropagation();
-        void undoGroup('Switched to pregame', undefined, () => Promise.all(bets.map((b) => update(b.id, { situation: 'pregame' }, {}).catch(() => undefined))));
+        void undoGroup(live ? 'Switched to pregame' : 'Switched to live', undefined, () => Promise.all(bets.map((b) => update(b.id, { situation: to }, {}).catch(() => undefined))));
       }}
     >
-      LIVE
+      {live ? 'LIVE' : 'PRE'}
     </button>
   );
 }
@@ -627,6 +632,8 @@ const NO_WHATIF: WhatIfControl = { openId: null, toggle: () => {}, close: () => 
 const OUTCOME_LABEL: Record<GroupOutcome, string> = { pending: 'Pending', won: 'Won', lost: 'Lost', even: 'Even' };
 
 /** The dutch's bets' shared value for a field, "Mixed" when they differ, "" when none is set. */
+const isSituation = (s: string): s is Situation => (SITUATIONS as readonly string[]).includes(s);
+
 function shared(bets: Bet[], pick: (b: Bet) => string) {
   const vals = [...new Set(bets.map(pick).filter(Boolean))];
   return vals.length === 1 ? vals[0]! : vals.length > 1 ? 'Mixed' : '';
@@ -721,7 +728,7 @@ function DutchGroup({ bets, dutchId, day, open, toggle, selected, multi, desc, s
   const game = bets.map((b) => b.gameDate).sort()[0]!;
   const legs = bets.flatMap((b) => b.legs);
   const sport = shared(bets, (b) => b.legs[0]?.sport ?? '');
-  const live = shared(bets, (b) => b.situation) === 'live';
+  const situation = shared(bets, (b) => b.situation);
   const key = `dutch:${dutchId}`;
   const isSel = selected === key;
   const pending = bets.filter((b) => b.result === 'pending');
@@ -792,7 +799,7 @@ function DutchGroup({ bets, dutchId, day, open, toggle, selected, multi, desc, s
             <MissionMark bets={bets} />
             {label && <LabelChip label={label} bets={bets} link={groupLink(dutchNotes[dutchId])} />}
             <DescriptionMark rowKey={key} bets={bets} control={desc} own={dutchTexts(dutchNotes[dutchId])} />
-            {live && <LiveTag bets={bets} />}
+            {isSituation(situation) && <SituationTag bets={bets} situation={situation} />}
           </div>
           <SubLine
             parts={[
@@ -882,7 +889,7 @@ function DutchGroup({ bets, dutchId, day, open, toggle, selected, multi, desc, s
             last: i === bets.length - 1 && !open.has(b.id),
             dutchKey: key,
             book,
-            live,
+            situation,
             pick: b.result === 'pending' ? { n: pending.indexOf(b), on: winners.includes(pending.indexOf(b)), toggle: () => settle.toggleWinner(dutchId, pending.indexOf(b)) } : null,
           }}
         />
@@ -919,7 +926,7 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
   const pendingBet = bets.find((b) => b.result === 'pending' && !legOf.get(b.id)!.dutch);
   const names = bets.map((b) => tidyText(b.betText || betLabel(b), nameCasing)).join(' → ');
   const books = [...new Set(bets.map((b) => b.book).filter(Boolean))];
-  const live = bets.every((b) => b.situation === 'live');
+  const situation = shared(bets, (b) => b.situation);
   const shot = `Banked ${formatMoney(s.banked, money)} @ ${formatOdds(s.odds, 2)} · ${needsText(s)}`;
   // BT-53: finished under 1.80 and bankable again: what the next bet would need to make it a shot
   const again = isOpen ? null : bankAgainNeeds(raw, allBets);
@@ -985,7 +992,7 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
               </>
             )}
             {label && <LabelChip label={label} bets={raw} link={groupLink(dutchNotes[rolloverId])} />}
-            {live && <LiveTag bets={raw} />}
+            {isSituation(situation) && <SituationTag bets={raw} situation={situation} />}
             <DescriptionMark rowKey={key} bets={raw} control={desc} own={dutchTexts(dutchNotes[rolloverId])} />
           </div>
           <SubLine
@@ -1236,7 +1243,7 @@ interface Split {
   dutchKey: string;
   /** The dutch's shared book and situation: a split shows its own only when they differ. */
   book: string;
-  live: boolean;
+  situation: string;
   /** Every bet of the dutch, and the label they all share (BT-27). */
   group: Bet[];
   sharedLabel: string;
@@ -1411,7 +1418,7 @@ function BetRow({ b, day, open, toggle, selected, multi, desc, select, settle, s
                   </span>
                 ),
               },
-              b.situation === 'live' && !(nested && split.live) && { text: 'LIVE', node: <LiveTag bets={[b]} /> },
+              !(nested && split.situation === b.situation) && { text: b.situation === 'live' ? 'LIVE' : 'PRE', node: <SituationTag bets={[b]} situation={b.situation} /> },
               // BT-94: the part of the game, never inside the bet text
               partOf(b),
               resultLinePart(betResultLine(b)),

@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-14
+- BT-102 — A "PRE" tag on pregame bets; click it to switch to live (v0.142.0)
+  Pregame bets, dutches and rollovers show a quiet grey "PRE" where live ones show the red "LIVE", same width; a click on either flips the bet (a dutch or rollover: all its bets) as one undo step.
 - BT-101 — "Bank it if it wins" also on Edit bet (v0.141.0)
   Edit bet shows the tick under "No brainer" for a pending bet, starting at the bet's own setting; greyed with the reason on hover when it cannot apply, and absent on a settled bet.
 - BT-100 — Edit button on every split of a dutch (v0.140.0)

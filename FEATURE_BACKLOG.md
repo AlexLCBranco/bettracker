@@ -18,15 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-102 — A "PRE" tag on pregame bets; click it to switch to live
-**In short:** Pregame bets show a small "PRE" tag where live bets show "LIVE", and a click on either one switches the bet to the other.
-**Batch:** D
-From the owner, 2026-12-14: "pregame bets should get a label like the live bets get and that button should be clickable for changing purposes cause im stupid sometimes and that button being clickable is very convenient".
-Today only live bets have a tag (`LiveTag` in `BetTable.tsx`; a click switches to pregame).
-- Every place that shows LIVE shows PRE for a pregame bet: a bet's line, a dutch's and a rollover's top line (all its bets), and a split only when it differs from its dutch. A click on PRE switches to live, as one undo step, exactly as LIVE → pregame works today.
-- PRE is quieter than LIVE (grey outline, no red), so live bets still stand out. Same width as LIVE, so nothing in the line shifts when it flips.
-**Tests:** e2e: a pregame bet shows PRE; click → LIVE; click → PRE; Ctrl+Z undoes one flip; a dutch's tag flips all its splits; the line's other parts keep their x position.
-
 ### BT-103 — Betting tool: Enter and the arrow keys move between the boxes
 **In short:** In the Betting tool, Enter jumps to the next box and the arrows move up, down, left and right; with only odds typed, Enter goes from odds straight to the next odds.
 **Batch:** E
