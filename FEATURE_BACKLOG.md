@@ -18,18 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-103 — Betting tool: Enter and the arrow keys move between the boxes
-**In short:** In the Betting tool, Enter jumps to the next box and the arrows move up, down, left and right; with only odds typed, Enter goes from odds straight to the next odds.
-**Batch:** E
-From the owner, 2026-12-14 (picture: Betting tool, lines of Selection + Odds, "+ leg"): "pressing enter should go to the next line and the up down left right arrows should work ... if the odds field has input but the bet text doesnt then pressing enter after putting information on the odds field should direct me to the next odds field cause sometimes im just testing odds and how the final dutch odd".
-Where: the name + odds lines of the Betting tool page (`LegLine` in `betting-tool/page.tsx`), every mode that uses them.
-- Enter in a Selection box → that line's Odds box. Enter in an Odds box → the next line's Selection box.
-- Odds-only testing: Enter in an Odds box whose line has an empty Selection → the next line's Odds box.
-- Enter on the last line adds a new line and lands in it (Selection, or Odds in odds-only testing).
-- ↑ / ↓ move to the same box in the line above / below. ← / → move between Selection and Odds of a line only when the cursor is at the start / end of the text, so editing text with the arrows still works.
-- Enter never logs the dutch from these boxes. Tab works as today.
-**Tests:** e2e: type name, Enter, odds, Enter → focus is the next line's Selection; type odds only on three lines with Enter between them → focus goes Odds → Odds → Odds and the combined odds show; ↑ ↓ ← → as above; Enter on the last line adds one.
-
 ### BT-104 — Overtime mark on a bet
 **In short:** A bet can be marked "went to overtime", with whether overtime is what won it, what lost it, or made no difference.
 **Batch:** E

@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-14
+- BT-103 — Betting tool: Enter and the arrow keys move between the boxes (v0.143.0)
+  Enter goes Selection → Odds → next Selection (Odds → next Odds when the Selection is empty), adding a line at the end; ↑ ↓ move between lines and ← → cross boxes at the text edge.
 - BT-102 — A "PRE" tag on pregame bets; click it to switch to live (v0.142.0)
   Pregame bets, dutches and rollovers show a quiet grey "PRE" where live ones show the red "LIVE", same width; a click on either flips the bet (a dutch or rollover: all its bets) as one undo step.
 - BT-101 — "Bank it if it wins" also on Edit bet (v0.141.0)

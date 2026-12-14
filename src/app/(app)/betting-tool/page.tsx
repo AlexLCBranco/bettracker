@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { Suspense, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react';
 import { useApp } from '@/components/AppProvider';
 import { OutcomeTable } from '@/components/OutcomeTable';
 import { newDutchDraft } from '@/lib/dutch';
@@ -11,6 +11,7 @@ import { formatBRL, formatMoney, formatOdds, ODDS_FORMAT_LABEL, ODDS_FORMATS, pa
 import { previewText, readStake } from '@/lib/units';
 import { sharedUsed, showsLegs, splitCalc, type LegText, type SplitText } from '@/lib/splits';
 import { formatPercent } from '@/lib/stats';
+import { lineNav, type NavBox } from '@/lib/lineNav';
 import { chainSummary, isLadder, tierOf } from '@/lib/rollover';
 
 interface ToolState {
@@ -359,7 +360,7 @@ function Tool() {
                 + Shared leg
               </button>
             </div>
-            <div className="space-y-2">
+            <LineGroup className="space-y-2" add={() => setShared((l) => [...l, blankLeg(nextId(l))])}>
               {shared.map((l, k) => (
                 <LegLine
                   key={l.id}
@@ -370,7 +371,7 @@ function Tool() {
                   onRemove={() => setShared((ls) => ls.filter((x) => x.id !== l.id))}
                 />
               ))}
-            </div>
+            </LineGroup>
           </div>
 
           <div>
@@ -379,7 +380,7 @@ function Tool() {
               <span>Odds</span>
               <span>Format</span>
             </div>
-            <div className="space-y-3">
+            <LineGroup className="space-y-3" add={addRow}>
               {s.rows.map((r, n) => {
                 const c = calcs.get(r.id)!;
                 const withLegs = showsLegs(r, s.shared);
@@ -444,7 +445,7 @@ function Tool() {
                   </div>
                 );
               })}
-            </div>
+            </LineGroup>
           </div>
 
           <div className="flex gap-2">
@@ -618,17 +619,71 @@ function TargetResult(props: { needed: number; target: number; found: number | n
   );
 }
 
+/**
+ * BT-103: a group of lines (shared legs, or the selections with their legs); Enter on its last line adds one.
+ * Keyboard moves between the name / odds boxes (`data-nav-line`, boxes `data-nav`).
+ * Enter never submits anything here; Tab is left alone.
+ */
+function LineGroup({ add, className, children }: { add(): void; className: string; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const pending = useRef<NavBox | null>(null);
+  const box = (line: Element | undefined, b: NavBox) => line?.querySelector<HTMLInputElement>(`[data-nav="${b}"]`);
+  useEffect(() => {
+    if (!pending.current || !ref.current) return;
+    const lines = ref.current.querySelectorAll('[data-nav-line]');
+    box(lines[lines.length - 1], pending.current)?.focus();
+    pending.current = null;
+  });
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    const el = e.target as HTMLInputElement;
+    const which = el.dataset?.nav as NavBox | undefined;
+    if (!which || !ref.current || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const lines = [...ref.current.querySelectorAll('[data-nav-line]')];
+    const here = el.closest('[data-nav-line]');
+    const line = here ? lines.indexOf(here) : -1;
+    if (line < 0) return;
+    const collapsed = el.selectionStart === el.selectionEnd;
+    const to = lineNav({
+      key: e.key,
+      box: which,
+      line,
+      lines: lines.length,
+      nameEmpty: (box(here!, 'name')?.value ?? '').trim() === '',
+      atStart: collapsed && el.selectionStart === 0,
+      atEnd: collapsed && el.selectionEnd === el.value.length,
+    });
+    if (e.key === 'Enter') e.preventDefault();
+    if (!to) return;
+    e.preventDefault();
+    if ('add' in to) {
+      pending.current = to.box;
+      add();
+    } else {
+      const next = box(lines[to.line], to.box);
+      next?.focus();
+      if (e.key === 'ArrowLeft') next?.setSelectionRange(next.value.length, next.value.length);
+      if (e.key === 'ArrowRight') next?.setSelectionRange(0, 0);
+    }
+  };
+  return (
+    <div ref={ref} className={className} onKeyDown={onKeyDown}>
+      {children}
+    </div>
+  );
+}
+
 /** One name + odds + format line (a selection, one of its legs, or a shared leg), with the converted odds under it. */
 function LegLine(props: { leg: LegText; label: string; placeholder: string; onChange(patch: Partial<LegText>): void; onRemove(): void; removeTitle?: string; removeLabel?: string }) {
   const { leg: r, label } = props;
   const p = parseOdds(r.odds, r.format ?? 'auto');
   const typed = r.odds.trim() !== '';
   return (
-    <div>
+    <div data-nav-line>
       <div className={ROW_GRID}>
-        <input className="field" value={r.name} placeholder={props.placeholder} onChange={(e) => props.onChange({ name: e.target.value })} aria-label={`${label} name`} />
+        <input className="field" data-nav="name" value={r.name} placeholder={props.placeholder} onChange={(e) => props.onChange({ name: e.target.value })} aria-label={`${label} name`} />
         <input
           className={`field tabular-nums ${typed && !p ? 'border-red-500' : ''}`}
+          data-nav="odds"
           value={r.odds}
           placeholder="2.10"
           onChange={(e) => props.onChange({ odds: e.target.value })}
