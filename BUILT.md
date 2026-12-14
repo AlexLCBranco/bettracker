@@ -3,6 +3,9 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-14
+- Fix: settling a combination or saving its T editor no longer resets its legs' part of game to Full game (v0.144.0)
+- BT-104 — Overtime mark on a bet (v0.144.0)
+  An "OT" button in the T editor and the bet form (also per combination leg) marks OT won it / lost it / already decided; the row shows a green, red or grey "OT" chip and Analytics has an Overtime line.
 - BT-103 — Betting tool: Enter and the arrow keys move between the boxes (v0.143.0)
   Enter goes Selection → Odds → next Selection (Odds → next Odds when the Selection is empty), adding a line at the end; ↑ ↓ move between lines and ← → cross boxes at the text edge.
 - BT-102 — A "PRE" tag on pregame bets; click it to switch to live (v0.142.0)

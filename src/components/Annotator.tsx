@@ -14,6 +14,7 @@ import { formatMoney } from '@/lib/money';
 import { nextTone, TONE_CHIP, TONE_COLOUR, toneOf, type LabelTone } from '@/lib/labelTone';
 import { useApp } from './AppProvider';
 import { Autocomplete } from './Autocomplete';
+import { OvertimePicker } from './OvertimePicker';
 
 /** Small uppercase chip on the bet text's line; inline-block, so it wraps whole and never adds height to the line.
  *  Red for a negative label, green for a positive one, grey for a neutral one; clicking it moves the label (every bet
@@ -145,6 +146,9 @@ export function Annotator(props: Props) {
   // 2026-12-05: a pending solo bet whose selection is a line can also be settled from what happened (opt-in)
   const settleAs = soloBet ? soloSettle(soloBet.legs[0]?.selection ?? '', parseSoloLine(line).actual, soloBet.result) : null;
   const [settle, setSettle] = useState(false);
+  // BT-104: a bet's (a split's, a combination's) overtime mark
+  const otBet = props.kind === 'bet' ? props.bet : null;
+  const [overtime, setOvertime] = useState(otBet?.overtime ?? null);
   const tone = pick ?? toneOf(labelTones, currentLabel);
   const [legs, setLegs] = useState<LegField[]>(() => {
     if (soloBet) return [];
@@ -183,6 +187,11 @@ export function Annotator(props: Props) {
       const p = plan.find((x) => x.id === soloBet.id);
       if (p) p.patch.result = settleAs;
       else plan.push({ id: soloBet.id, patch: { result: settleAs } });
+    }
+    if (otBet && overtime !== (otBet.overtime ?? null)) {
+      const p = plan.find((x) => x.id === otBet.id);
+      if (p) p.patch.overtime = overtime;
+      else plan.push({ id: otBet.id, patch: { overtime } });
     }
     props.onClose();
     if (!plan.length && !notePatch) return;
@@ -274,6 +283,7 @@ export function Annotator(props: Props) {
         }}
       />
       {currentLabel.trim() && !isInjuryLabel(currentLabel) && <ToneToggle tone={tone} onChange={setPick} />}
+      {otBet && <OvertimePicker value={overtime} result={soloBet && settle && settleAs ? settleAs : otBet.result} onChange={setOvertime} />}
       {settleAs && (
         <button
           type="button"

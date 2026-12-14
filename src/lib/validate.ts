@@ -7,6 +7,7 @@ import { isReallySolo } from './quickadd';
 import { tidyBet } from './tidy';
 import { cutPartEnding, isPart, readPart, tidyTimeLeft, type GamePart } from './part';
 import { BET_TYPES, MONEY, RESULTS, SITUATIONS, WOULD_HAVE, type BetInput, type Leg, type Money, type Result, type WouldHave } from './types';
+import { legMark, readOvertime } from './overtime';
 
 export type Validated = { ok: true; value: BetInput } | { ok: false; error: string };
 
@@ -91,7 +92,7 @@ export function validateBet(raw: unknown): Validated {
     const lp = readGamePart(lr.part, lr.timeLeft, str(lr.selection));
     if (typeof lp === 'string') return { ok: false, error: lp };
     if (lp.cut && !legCut) legCut = { part: lp.part, timeLeft: lp.timeLeft };
-    legs.push({ sport: str(lr.sport), game: str(lr.game), market: str(lr.market), selection: lp.text, odds: legOdds, result: legResult, actual: str(lr.actual).slice(0, 200), part: lp.part, timeLeft: lp.timeLeft });
+    legs.push({ sport: str(lr.sport), game: str(lr.game), market: str(lr.market), selection: lp.text, odds: legOdds, result: legResult, actual: str(lr.actual).slice(0, 200), part: lp.part, timeLeft: lp.timeLeft, ...legMark(readOvertime(lr.overtime, legResult)) });
   }
 
   const gp = readGamePart(r.part, r.timeLeft, str(r.betText));
@@ -107,7 +108,9 @@ export function validateBet(raw: unknown): Validated {
     const l = legs[0] ?? { sport: '', game: '', market: '', selection: '', odds: null, result, actual: '' };
     // BT-94: a solo bet is on one part of the game, the bet's; an "@2h" ending typed on its one leg sets it
     if (legCut && !gp.cut) Object.assign(gp, legCut);
+    // BT-104: a solo bet's overtime mark is the bet's own
     legs = [{ ...l, odds, result, part: gp.part, timeLeft: gp.timeLeft }];
+    delete legs[0]!.overtime;
   }
 
   // BT-20: one game format, stat units in one form (name casing is applied by the client, which knows the names)
@@ -146,6 +149,8 @@ export function validateBet(raw: unknown): Validated {
       // BT-94
       part: gp.part,
       timeLeft: gp.timeLeft,
+      // BT-104: a mark that does not fit the result is dropped ("won it" on a loss)
+      overtime: readOvertime(r.overtime, result),
       bankOnWin: (r.bankOnWin === true || r.bankOnWin === 1) && autoBankable({ odds, money, ladder, dutchId }),
     },
   };

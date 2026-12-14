@@ -3,6 +3,7 @@
 // gauntlet whiteboard) draw with this one design. What the cards say is src/lib/cards.ts.
 
 import { MONEY_TEXT } from '@/components/moneyStyle';
+import { OvertimeChip } from '@/components/OvertimeChip';
 import { TONE_BADGE, TONE_EDGE } from '@/components/tone';
 import { cardColumns, CARD_GAP, CARD_WIDTH } from '@/lib/cardLayout';
 import type { BetCard, CardLine, CardPill } from '@/lib/cards';
@@ -17,7 +18,10 @@ function Line({ line }: { line: CardLine }) {
     <li className="border-t border-zinc-800 py-1" data-testid="card-line">
       <div className="flex items-start justify-between gap-2">
         <span className="text-xs font-medium text-zinc-200 [overflow-wrap:anywhere]">{line.text}</span>
-        <Pill pill={line.pill} small />
+        <span className="flex shrink-0 items-center gap-1">
+          {line.overtime && <OvertimeChip mark={line.overtime} />}
+          <Pill pill={line.pill} small />
+        </span>
       </div>
       {(line.odds || line.stake || line.actual) && (
         <div className="text-[11px] leading-4 tabular-nums text-zinc-500">
@@ -38,7 +42,10 @@ export function Card({ card, tones }: { card: BetCard; tones: LabelTones }) {
           {card.title}
           {card.count && <span className="ml-1 whitespace-nowrap text-[11px] font-normal text-zinc-500">{card.count}</span>}
         </span>
-        <Pill pill={card.pill} />
+        <span className="flex shrink-0 items-center gap-1">
+          {card.overtime && <OvertimeChip mark={card.overtime} />}
+          <Pill pill={card.pill} />
+        </span>
       </div>
       {card.game && <div className="mt-0.5 text-[11px] leading-4 text-zinc-400 [overflow-wrap:anywhere]">{card.game}</div>}
       <div className="mt-1.5 flex items-baseline gap-3 tabular-nums">

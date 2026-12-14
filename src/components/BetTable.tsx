@@ -48,6 +48,7 @@ import { CopyCardsButton } from './CardsCopy';
 import { partTag, type GamePart } from '@/lib/part';
 import { PartTag } from './PartChips';
 import { SwingLine, SwingTotal } from './Swing';
+import { OvertimeChip } from './OvertimeChip';
 
 const QUICK_RESULTS: { r: Result; key: string; cls: string }[] = [
   { r: 'won', key: 'W', cls: 'hover:bg-emerald-600/40 text-emerald-400' },
@@ -1438,6 +1439,8 @@ function BetRow({ b, day, open, toggle, selected, multi, desc, select, settle, s
             select(key);
             settle.wouldHave(b, w);
           }} />
+          {/* BT-104: inside the fixed-width result column, so no column moves */}
+          {b.overtime && <OvertimeChip mark={b.overtime} className="ml-1 align-middle" />}
         </td>
         <td className={ACTIONS}>
           {settle.cashoutFor === b.id ? (
@@ -1580,6 +1583,7 @@ function BetRow({ b, day, open, toggle, selected, multi, desc, select, settle, s
               <td />
               <td className={CELL} data-col="result">
                 <LegResult leg={l} bet={b} n={i + 1} onPick={(r) => settle.settleLeg(group, b, i, r)} />
+                {l.overtime && <OvertimeChip mark={l.overtime} className="ml-1 align-middle" />}
               </td>
               <td />
             </tr>

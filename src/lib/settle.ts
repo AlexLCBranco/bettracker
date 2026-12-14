@@ -5,6 +5,7 @@
 import { isLost, legKey, withKnownLegs } from './actuals';
 import { groupRows, isLeg, sharedLegNames } from './dutch';
 import type { Bet, Leg, Result, WouldHave } from './types';
+import { legMark } from './overtime';
 
 export type QueueItem =
   | { kind: 'bet'; key: string; bet: Bet }
@@ -78,7 +79,9 @@ export interface SettleChange {
   wouldHave?: WouldHave | null;
 }
 
-const plainLegs = (b: Bet): Omit<Leg, 'id'>[] => b.legs.map((l) => ({ sport: l.sport, game: l.game, market: l.market, selection: l.selection, odds: l.odds, result: l.result, actual: l.actual }));
+// keeps every field of a leg but its id (BT-94's part / time left, BT-104's overtime mark): a settle changes results only
+const plainLegs = (b: Bet): Omit<Leg, 'id'>[] =>
+  b.legs.map((l) => ({ sport: l.sport, game: l.game, market: l.market, selection: l.selection, odds: l.odds, result: l.result, actual: l.actual, part: l.part, timeLeft: l.timeLeft, ...legMark(l.overtime) }));
 const legsAs = (b: Bet, result: (l: Leg) => Result): Omit<Leg, 'id'>[] => plainLegs(b).map((l, i) => ({ ...l, result: result(b.legs[i]!) }));
 
 export interface UndoEntry {

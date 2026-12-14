@@ -11,6 +11,7 @@ import { tidyText, type NameCasing } from './tidy';
 import { betTone, groupTone, resultTone, type Tone } from './tone';
 import { RESULT_LABEL, type Bet, type Leg, type Money } from './types';
 import { formatUnits } from './units';
+import { overtimeOf, type OvertimeMark } from './overtime';
 
 export interface CardPill {
   label: string;
@@ -27,6 +28,8 @@ export interface CardLine {
   pill: CardPill;
   /** What actually happened; '' when not entered. */
   actual: string;
+  /** BT-104: the overtime mark; absent = none. */
+  overtime?: OvertimeMark;
 }
 
 export interface BetCard {
@@ -50,6 +53,8 @@ export interface BetCard {
   noBrainer: boolean;
   /** A solo bet's actual result line; '' when not set (the other kinds carry it per line). */
   actual: string;
+  /** BT-104: a single bet's overtime mark; absent = none (a dutch or rollover carries it per line). */
+  overtime?: OvertimeMark;
   lines: CardLine[];
 }
 
@@ -87,11 +92,12 @@ function actualOf(b: Bet, names?: NameCasing): string {
 }
 
 /** A whole bet as a line (a dutch's split, a shot's bet). */
-const betLine = (b: Bet, o: CardOptions): CardLine => ({ text: nameOf(b, o.names), odds: formatOdds(b.odds), stake: stakeText([b], !!o.unitsView), pill: betPill(b), actual: actualOf(b, o.names) });
+const betLine = (b: Bet, o: CardOptions): CardLine => ({ text: nameOf(b, o.names), odds: formatOdds(b.odds), stake: stakeText([b], !!o.unitsView), pill: betPill(b), actual: actualOf(b, o.names), ...ot(overtimeOf(b)) });
+const ot = (m: OvertimeMark | null | undefined) => (m ? { overtime: m } : {});
 
 /** A combination's legs as lines; none for a solo or a combination entered without legs. */
 const legLines = (b: Bet, names?: NameCasing): CardLine[] =>
-  b.type === 'combination' ? b.legs.map((l, i) => ({ text: legName(l, i, names), odds: formatOdds(l.odds), stake: '', pill: { label: RESULT_LABEL[l.result], tone: resultTone(l.result) }, actual: l.actual.trim() })) : [];
+  b.type === 'combination' ? b.legs.map((l, i) => ({ text: legName(l, i, names), odds: formatOdds(l.odds), stake: '', pill: { label: RESULT_LABEL[l.result], tone: resultTone(l.result) }, actual: l.actual.trim(), ...ot(l.overtime) })) : [];
 
 /** One row as one card: a dutch, a shot or a ladder is ONE card with its bets listed inside. */
 export function rowCard(r: BetRow, o: CardOptions = {}): BetCard {
@@ -110,6 +116,7 @@ export function rowCard(r: BetRow, o: CardOptions = {}): BetCard {
       label: b.label.trim(),
       noBrainer: b.noBrainer,
       actual: b.type === 'solo' ? actualOf(b) : '',
+      ...ot(b.overtime),
       lines: legLines(b, o.names),
     };
   }

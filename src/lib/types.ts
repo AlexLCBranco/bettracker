@@ -1,6 +1,7 @@
 // The data model. Dates are local calendar dates as "YYYY-MM-DD" strings: never Date objects, never UTC.
 
 import type { GamePart } from './part';
+import type { OvertimeMark } from './overtime';
 
 export const RESULTS = ['pending', 'won', 'lost', 'void', 'cash-out', 'half-won', 'half-lost'] as const;
 export type Result = (typeof RESULTS)[number];
@@ -35,6 +36,8 @@ export interface Leg {
   part?: GamePart;
   /** BT-94: with part More, the time that was left, as typed; empty = not given. */
   timeLeft?: string;
+  /** BT-104: the game went to overtime: what it did to this leg (src/lib/overtime.ts); missing / null = no mark. */
+  overtime?: OvertimeMark | null;
 }
 
 export interface Bet {
@@ -92,6 +95,8 @@ export interface Bet {
   part?: GamePart;
   /** BT-94: with part More, the time that was left when it was placed, as typed; empty = not given. */
   timeLeft?: string;
+  /** BT-104: the game went to overtime: whether that won the bet, lost it, or it was already decided; missing / null = no mark. */
+  overtime?: OvertimeMark | null;
   /** ISO timestamps, used for "most recent" ordering. */
   createdAt: string;
   updatedAt: string;

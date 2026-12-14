@@ -7,6 +7,7 @@ import { validateBatch, type PPBatch } from './pp';
 import { readDutchNote, type DutchNote } from './dutchNotes';
 import { validateMission, type Mission } from './missions';
 import { readDayNote, type DayNote } from './dayNotes';
+import { overtimeOf } from './overtime';
 
 export const EXPORT_FORMAT = 'bettracker-export';
 export const EXPORT_FORMAT_VERSION = 1;
@@ -125,7 +126,7 @@ export function parseImport(raw: unknown, now = new Date().toISOString()): Parse
 
 const CSV_COLUMNS = [
   'placed_date', 'game_date', 'book', 'type', 'situation', 'sport', 'game', 'market', 'selection', 'bet_text',
-  'stake', 'odds', 'result', 'cashout', 'profit', 'legs', 'pre_analysis', 'live_analysis', 'post_analysis', 'id', 'dutch_id', 'money', 'label', 'actual', 'rollover_id', 'banked', 'ladder', 'would_have', 'unit_size', 'no_brainer', 'label_link', 'part', 'time_left',
+  'stake', 'odds', 'result', 'cashout', 'profit', 'legs', 'pre_analysis', 'live_analysis', 'post_analysis', 'id', 'dutch_id', 'money', 'label', 'actual', 'rollover_id', 'banked', 'ladder', 'would_have', 'unit_size', 'no_brainer', 'label_link', 'part', 'time_left', 'overtime',
 ] as const;
 
 function cell(v: string | number | null): string {
@@ -141,7 +142,7 @@ export function toCSV(bets: Bet[]): string {
     [
       b.placedDate, b.gameDate, b.book, b.type, b.situation,
       joinLegs(b.legs, 'sport'), joinLegs(b.legs, 'game'), joinLegs(b.legs, 'market'), joinLegs(b.legs, 'selection'), b.betText,
-      b.stake, b.odds, b.result, b.cashout, b.result === 'pending' ? null : profit(b), b.legs.length, b.preAnalysis, b.liveAnalysis, b.postAnalysis, b.id, b.dutchId, b.money, b.label, joinLegs(b.legs, 'actual'), b.rolloverId, b.banked ? 1 : 0, b.ladder ? JSON.stringify(b.ladder) : null, b.wouldHave, b.unitSize, b.noBrainer ? 1 : 0, b.labelLink ?? '', b.part ?? 'full', b.timeLeft ?? '',
+      b.stake, b.odds, b.result, b.cashout, b.result === 'pending' ? null : profit(b), b.legs.length, b.preAnalysis, b.liveAnalysis, b.postAnalysis, b.id, b.dutchId, b.money, b.label, joinLegs(b.legs, 'actual'), b.rolloverId, b.banked ? 1 : 0, b.ladder ? JSON.stringify(b.ladder) : null, b.wouldHave, b.unitSize, b.noBrainer ? 1 : 0, b.labelLink ?? '', b.part ?? 'full', b.timeLeft ?? '', overtimeOf(b) ?? '',
     ].map(cell).join(','),
   );
   return '﻿' + [CSV_COLUMNS.join(','), ...rows].join('\r\n') + '\r\n';

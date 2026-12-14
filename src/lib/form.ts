@@ -7,6 +7,7 @@ import type { Bet, BetInput, BetType, Money, Result, Situation } from './types';
 import { validateBet, type Validated } from './validate';
 import { NO_UNITS, readStake, type UnitSizes } from './units';
 import { cutPartEnding, readPart, type GamePart } from './part';
+import { legMark, type OvertimeMark } from './overtime';
 
 export interface LegForm {
   sport: string;
@@ -20,6 +21,8 @@ export interface LegForm {
   /** BT-94: the part of the game (missing = Full game) and, on More, the time left. */
   part?: GamePart;
   timeLeft?: string;
+  /** BT-104: the overtime mark; missing / null = none. */
+  overtime?: OvertimeMark | null;
 }
 
 export interface BetForm {
@@ -56,6 +59,8 @@ export interface BetForm {
   /** BT-94: the part of the game (missing = Full game) and, on More, the time left. */
   part?: GamePart;
   timeLeft?: string;
+  /** BT-104: the overtime mark; missing / null = none. */
+  overtime?: OvertimeMark | null;
 }
 
 export const emptyLeg = (sport = ''): LegForm => ({ sport, game: '', market: '', selection: '', odds: '', result: 'pending', actual: '' });
@@ -153,13 +158,14 @@ export function formFromBet(b: Bet): BetForm {
     preAnalysis: b.preAnalysis,
     liveAnalysis: b.liveAnalysis,
     postAnalysis: b.postAnalysis,
-    legs: b.type === 'combination' ? b.legs.map((l) => ({ sport: l.sport, game: l.game, market: l.market, selection: l.selection, odds: formatOdds(l.odds), result: l.result, actual: l.actual, part: readPart(l.part), timeLeft: l.timeLeft ?? '' })) : [],
+    legs: b.type === 'combination' ? b.legs.map((l) => ({ sport: l.sport, game: l.game, market: l.market, selection: l.selection, odds: formatOdds(l.odds), result: l.result, actual: l.actual, part: readPart(l.part), timeLeft: l.timeLeft ?? '', overtime: l.overtime ?? null })) : [],
     money: b.money,
     label: b.label,
     actual: solo?.actual ?? '',
     noBrainer: b.noBrainer,
     part: readPart(b.part),
     timeLeft: b.timeLeft ?? '',
+    overtime: b.overtime ?? null,
   };
 }
 
@@ -175,7 +181,8 @@ export function duplicateForm(b: Bet, today = todayISO()): BetForm {
     postAnalysis: '',
     label: '',
     actual: '',
-    legs: b.type === 'combination' ? formFromBet(b).legs.map((l) => ({ ...l, result: 'pending' as Result, actual: '' })) : [],
+    overtime: null,
+    legs: b.type === 'combination' ? formFromBet(b).legs.map((l) => ({ ...l, result: 'pending' as Result, actual: '', overtime: null })) : [],
   };
 }
 
@@ -207,6 +214,7 @@ export function nextForm(f: BetForm, sizes: UnitSizes = NO_UNITS): BetForm {
     noBrainer: false,
     part: 'full',
     timeLeft: '',
+    overtime: null,
     legs: f.type === 'combination' ? [] : [],
   };
 }
@@ -234,7 +242,7 @@ export function formToBet(f: BetForm, today = todayISO(), sizes: UnitSizes = NO_
       ? [{ sport: f.sport, game: f.game, market: f.market, selection: f.selection, odds, result: f.result, actual: f.actual }]
       : f.legs.map((l) => {
           const lo = l.odds.trim() ? oddsFromText(l.odds) : null;
-          return { sport: l.sport, game: l.game, market: l.market, selection: l.selection, odds: l.odds.trim() && lo == null ? NaN : lo, result: l.result, actual: l.actual, part: l.part ?? 'full', timeLeft: l.timeLeft ?? '' };
+          return { sport: l.sport, game: l.game, market: l.market, selection: l.selection, odds: l.odds.trim() && lo == null ? NaN : lo, result: l.result, actual: l.actual, part: l.part ?? 'full', timeLeft: l.timeLeft ?? '', ...legMark(l.overtime) };
         });
   return validateBet({
     book: f.book,
@@ -256,6 +264,7 @@ export function formToBet(f: BetForm, today = todayISO(), sizes: UnitSizes = NO_
     noBrainer: f.noBrainer,
     part: f.part ?? 'full',
     timeLeft: f.timeLeft ?? '',
+    overtime: f.overtime ?? null,
   });
 }
 

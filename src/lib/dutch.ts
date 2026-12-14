@@ -7,6 +7,7 @@ import { chainAsBet, chainPending, chainsOf, chainSummary } from './rollover';
 import type { Bet, BetInput, Leg, Money, Result, Situation } from './types';
 import { NO_UNITS, type UnitSizes } from './units';
 import { validateBet } from './validate';
+import { legMark } from './overtime';
 
 export type BetRow = { kind: 'bet'; bet: Bet } | { kind: 'dutch'; dutchId: string; bets: Bet[] } | { kind: 'rollover'; rolloverId: string; bets: Bet[] };
 
@@ -470,15 +471,16 @@ export function planDutchEdit(d: DutchDraft, original: Bet[], lastBook: string, 
     }
     const legs = input.legs.map((l, k) => {
       if (input.type === 'solo') return { ...l, result: old.result, actual: old.legs[0]?.actual ?? '' };
+      // BT-104: a leg's overtime mark stays with it
       const same = old.legs.find((o) => isLeg(o.selection, l.selection)) ?? (old.legs.length === input.legs.length ? old.legs[k] : undefined);
-      return { ...l, result: same?.result ?? 'pending', actual: same?.actual ?? '' };
+      return { ...l, result: same?.result ?? 'pending', actual: same?.actual ?? '', ...legMark(same?.overtime) };
     });
     // units: the same money keeps the bet's own unit size (left out, so it isn't cleared); a new money type takes
     // that type's unit size now, like the bet form
     const { unitSize: _drop, ...rest } = input;
     void _drop;
     const unit = old.money === input.money ? {} : { unitSize: sizes[input.money] };
-    plan.updates.push({ id: old.id, patch: { ...rest, ...unit, result: old.result, cashout: old.cashout, preAnalysis: old.preAnalysis, liveAnalysis: old.liveAnalysis, postAnalysis: old.postAnalysis, label: old.label, labelLink: old.labelLink ?? '', legs } });
+    plan.updates.push({ id: old.id, patch: { ...rest, ...unit, result: old.result, cashout: old.cashout, preAnalysis: old.preAnalysis, liveAnalysis: old.liveAnalysis, postAnalysis: old.postAnalysis, label: old.label, labelLink: old.labelLink ?? '', overtime: old.overtime ?? null, legs } });
   }
   const kept = new Set(d.rows.map((r) => r.betId).filter(Boolean));
   plan.deletes = original.filter((b) => !kept.has(b.id)).map((b) => b.id);

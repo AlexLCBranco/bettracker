@@ -6,6 +6,7 @@ import { useApp } from '@/components/AppProvider';
 import { ProfitText } from '@/components/BetTable';
 import { FixOldBets } from '@/components/FixOldBets';
 import { LineHits } from '@/components/LineHits';
+import { overtimeSummary } from '@/lib/overtimeSummary';
 import { breakdown, vsNeeds, comboReport, DIMENSION_LABEL, DIMENSIONS, isSmallSample, SMALL_SAMPLE, sortRows, type Dimension, type Row, type SortKey } from '@/lib/analytics';
 import { formatDate } from '@/lib/dates';
 import { dutchHitReport } from '@/lib/hits';
@@ -82,6 +83,8 @@ function Analytics() {
   const [unitsView] = useUnitsView();
   const unitBets = useMemo(() => (unitsView ? asUnitBets(money) : null), [unitsView, money]);
   const bets = unitBets ?? money;
+  // BT-104
+  const ot = useMemo(() => overtimeSummary(bets), [bets]);
   const fmt = (n: number, signed = false, m: MoneyScope = scope) => (unitBets ? formatUnits(n, signed) : formatMoney(n, m, signed));
   // BT-69: the Calendar has its own month (in the address), over every bet of the money scope, not the period
   const month = isMonth(params.get('month')) ? params.get('month')! : today.slice(0, 7);
@@ -167,6 +170,17 @@ function Analytics() {
           </section>
           {/* BT-96 */}
           <LineHits bets={money} />
+          {/* BT-104: one line on bets whose game went to overtime */}
+          <p className="card px-5 py-3 text-sm text-zinc-400" data-testid="ot-line">
+            <span className="font-semibold text-zinc-200">Overtime</span>{' '}
+            {ot.bets ? (
+              <>
+                <span className="tabular-nums">{ot.bets}</span> {ot.bets === 1 ? 'bet' : 'bets'} in overtime games · OT won <span className="tabular-nums text-emerald-400" data-testid="ot-won">{ot.won}</span> · OT lost <span className="tabular-nums text-red-400" data-testid="ot-lost">{ot.lost}</span> · already decided <span className="tabular-nums" data-testid="ot-decided">{ot.decided}</span> · net {fmt(ot.net, true)}, without OT wins <span className="tabular-nums" data-testid="ot-net-no-wins">{fmt(ot.netWithoutOtWins, true)}</span>, without OT losses <span className="tabular-nums" data-testid="ot-net-no-losses">{fmt(ot.netWithoutOtLosses, true)}</span>
+              </>
+            ) : (
+              <span>no bet marked as going to overtime yet (the OT button in a row&apos;s T editor or the bet form)</span>
+            )}
+          </p>
 
           <section className="card p-5">
             <div role="tablist" aria-label="Break down by" className="mb-4 flex flex-wrap gap-2">

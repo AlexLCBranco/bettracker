@@ -18,17 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-104 — Overtime mark on a bet
-**In short:** A bet can be marked "went to overtime", with whether overtime is what won it, what lost it, or made no difference.
-**Batch:** E
-From the owner, 2026-12-14: "some bets only win cause of overtime so there should be a label where i get to insert if a game went to overtime and if that won or lost because of that overtime but sometimes a bet wins or loses before going to overtime so keep that in mind".
-- A new mark on a bet (and on each leg of a combination, each split of a dutch), separate from the free-text label and from "Part of game → OT" (that one is a bet on the overtime period itself): none · **OT won it** · **OT lost it** · **OT, already decided**.
-- Set it in the row's label / result box (the "T" editor, BT-27) and in the New / Edit bet form next to "What happened": one click on "OT", then one of the three. Offered on any bet; "won it" only makes sense on a win and "lost it" on a loss, so only the two that fit the bet's result are offered once it is settled.
-- On the row: a small "OT" chip after the result, green for "won it", red for "lost it", grey for "already decided"; the words on hover. The table's columns do not move.
-- Analytics: one line: bets in overtime games, how many overtime won, how many it lost, how many were already decided, and the plus / minus with the "OT won it" / "OT lost it" bets taken out.
-- Export / import and the Bets widget cards carry the mark.
-**Tests:** unit: which choices are offered for a win, a loss, a pending bet; e2e: mark a won bet "OT won it" → green OT chip, survives reload and export / import; Analytics line counts it; column positions unchanged.
-
 ### BT-105 — Rambles: SelfChat can read the day's bets, and each bet links to its ramble
 **In short:** Every bet and game gets a "ramble" link that opens SelfChat on the messages typed about it, and SelfChat can ask bettracker which games and bets a day has.
 **Batch:** F

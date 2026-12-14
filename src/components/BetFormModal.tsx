@@ -22,6 +22,8 @@ import { MoneySelect } from './Money';
 import { OddsInput } from './OddsInput';
 import { WhatIfPreview } from './WhatIf';
 import { moneyPreview, previewText, readStake } from '@/lib/units';
+import { OvertimePicker } from './OvertimePicker';
+import { OVERTIME_HINT } from '@/lib/overtime';
 
 /** The full bet form, as a modal. New bets, edits and duplicates. */
 export function BetFormModal() {
@@ -354,8 +356,10 @@ function FormBody() {
                   <input className="field" value={l.actual} onChange={(e) => setLeg(i, { actual: e.target.value })} placeholder="11, 111-112" aria-label={`Leg ${i + 1} actual`} />
                 </L>
                 {/* BT-94: the leg's part of the game */}
-                <div className="col-span-full -mt-1">
+                <div className="col-span-full -mt-1 flex flex-wrap items-center gap-2">
                   <PartChips small part={l.part} timeLeft={l.timeLeft} label={`Leg ${i + 1} part of game`} onChange={(part, timeLeft) => setLeg(i, { part, timeLeft })} />
+                  {/* BT-104 */}
+                  <OvertimePicker value={l.overtime ?? null} result={l.result} name={`leg ${i + 1}`} onChange={(overtime) => setLeg(i, { overtime })} />
                 </div>
                 <button type="button" className="btn mb-0.5 text-xs" aria-label={`Remove leg ${i + 1}`} onClick={() => setLegs((legs) => legs.filter((_, j) => j !== i))}>
                   ✕
@@ -414,6 +418,11 @@ function FormBody() {
               </span>
             </L>
           )}
+        </div>
+        {/* BT-104: the game went to overtime (next to "What happened") */}
+        <div className="-mt-1 flex items-center gap-2 text-xs text-zinc-500">
+          <OvertimePicker value={f.overtime ?? null} result={f.result} onChange={(overtime) => set('overtime', overtime)} />
+          {f.overtime && <span>{OVERTIME_HINT[f.overtime]}</span>}
         </div>
 
         {/* BT-52: the three notes, as in the table */}
