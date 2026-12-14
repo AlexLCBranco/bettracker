@@ -29,7 +29,7 @@ export function BankOnWinTick({ on, allowed, onChange, compact }: { on: boolean;
   return (
     <label
       className={`flex w-fit shrink-0 items-center gap-1.5 ${compact ? 'text-xs' : 'text-sm'} ${allowed ? 'text-zinc-300' : 'text-zinc-600'}`}
-      title={allowed ? 'When this bet wins it is banked by itself (Banked), ready for its next leg' : 'Only for a bet under shot odds (1.80), not bonus money or a ladder'}
+      title={allowed ? 'When this bet wins it is banked by itself (Banked), ready for its next leg' : 'Only for a bet under shot odds (1.80), not bonus money, a ladder or a dutch split'}
     >
       <input type="checkbox" checked={on && allowed} disabled={!allowed} onChange={(e) => onChange(e.target.checked)} aria-label="Bank it if it wins" />
       {compact ? 'Bank if it wins' : 'Bank it if it wins'}

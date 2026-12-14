@@ -1,5 +1,6 @@
 // The bet form's state (strings, as typed) and its conversion to and from a bet.
 
+import { autoBankable } from './autoBank';
 import { formatDate, parseDateInput, todayISO } from './dates';
 import { formatOdds, oddsFromText, parseNumber } from './money';
 import type { Bet, BetInput, BetType, Money, Result, Situation } from './types';
@@ -263,7 +264,8 @@ export function formToBet(f: BetForm, today = todayISO(), sizes: UnitSizes = NO_
  * keeps them (a ladder rung stays a rung). A bet in a rollover keeps its money; the unit size stays the bet's own
  * unless the money type changed (then the current one of the new type, BT-38).
  */
-export function editPatch(editing: Bet, value: BetInput, sizes: UnitSizes = NO_UNITS): BetInput {
+/** `bankOnWin`: the Edit bet form's tick (BT-101); left out, the bet keeps its own. Either way only where it can apply. */
+export function editPatch(editing: Bet, value: BetInput, sizes: UnitSizes = NO_UNITS, bankOnWin?: boolean): BetInput {
   const money = editing.rolloverId ? editing.money : value.money;
   return {
     ...value,
@@ -274,8 +276,8 @@ export function editPatch(editing: Bet, value: BetInput, sizes: UnitSizes = NO_U
     wouldHave: editing.wouldHave,
     // BT-86: the form has no link field: the label's link stays while there is a label
     labelLink: value.label.trim() ? (editing.labelLink ?? '') : '',
-    // BT-87: the tick is set on the new-bet form only; an edit keeps it
-    bankOnWin: !!editing.bankOnWin,
+    // BT-101: the Edit bet form has the tick too (pending bets); without it the bet keeps its own
+    bankOnWin: bankOnWin === undefined ? !!editing.bankOnWin : bankOnWin && autoBankable({ odds: value.odds, money, ladder: editing.ladder, dutchId: editing.dutchId }),
     unitSize: money === editing.money ? editing.unitSize : sizes[money],
     money,
   };

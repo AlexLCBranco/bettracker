@@ -18,16 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-101 — "Bank it if it wins" also on Edit bet
-**In short:** The "Bank it if it wins" tick is on the Edit bet form too, in the same place as on a new bet, so it never seems to come and go.
-**Batch:** D
-From the owner, 2026-12-14 (picture: the Edit bet form, no tick under "No brainer"): "the bank it if it wins thing has to be inside of the logging the bet section and the edit bet section ... i see it sometimes but i dont see it other times its weird".
-Found in the code: `BetFormModal.tsx` draws `BankOnWinTick` only when the form is for a new bet (`!editing && !rollover`), so it shows on "New bet" and never on "Edit bet".
-- Edit bet shows the same tick, same place (under "No brainer"), for a pending bet; it starts at the bet's own `bankOnWin` and saving writes it. This is the same switch as the "⤴ banks on win" mark on the row (BT-87).
-- The rule for when it can be on is unchanged (under shot odds 1.80, not bonus money, not a ladder, not a dutch split). When it cannot, the tick still shows, greyed, with the reason on hover, as on a new bet: it never disappears. Changing the odds in the form past 1.80 greys it at once.
-- A settled bet: no tick (nothing left to bank).
-**Tests:** e2e: edit a pending 1.56 bet → tick shows, turn it on, save → the row shows "banks on win"; edit again → tick is on; type odds 1.90 → greyed and off; a settled bet's form has no tick.
-
 ### BT-102 — A "PRE" tag on pregame bets; click it to switch to live
 **In short:** Pregame bets show a small "PRE" tag where live bets show "LIVE", and a click on either one switches the bet to the other.
 **Batch:** D

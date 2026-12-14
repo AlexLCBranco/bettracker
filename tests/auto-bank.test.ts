@@ -69,4 +69,10 @@ describe('quick add and the edit form', () => {
     const b = bet({ odds: 1.5, bankOnWin: true });
     expect(editPatch(b, input({ bankOnWin: false })).bankOnWin).toBe(true);
   });
+  it('BT-101: the Edit bet tick sets it, only where it can apply', () => {
+    expect(editPatch(bet({ odds: 1.5 }), input({ odds: 1.5 }), undefined, true).bankOnWin).toBe(true);
+    expect(editPatch(bet({ odds: 1.5, bankOnWin: true }), input({ odds: 1.5 }), undefined, false).bankOnWin).toBe(false);
+    expect(editPatch(bet({ odds: 1.5 }), input({ odds: 1.9 }), undefined, true).bankOnWin).toBe(false);
+    expect(editPatch(bet({ odds: 1.5, dutchId: 'd' }), input({ odds: 1.5 }), undefined, true).bankOnWin).toBe(false);
+  });
 });

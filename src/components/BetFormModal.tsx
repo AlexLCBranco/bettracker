@@ -54,8 +54,8 @@ function FormBody() {
   const [ladderOn, setLadderOn] = useState(!!ladderStart);
   const [goalRungs, setGoalRungs] = useState(ladderStart?.goalRungs != null ? String(ladderStart.goalRungs) : '');
   const [goalAmount, setGoalAmount] = useState(ladderStart?.goalAmount != null ? String(ladderStart.goalAmount) : '');
-  // BT-87: "Bank it if it wins" (a new bet under shot odds only)
-  const [bankOn, setBankOn] = useState(!!(req?.mode === 'new' && req.prefill?.bankOnWin));
+  // BT-87: "Bank it if it wins" (a new bet under shot odds only); BT-101: on Edit bet too, from the bet's own
+  const [bankOn, setBankOn] = useState(!!(req?.mode === 'new' ? req.prefill?.bankOnWin : editing?.bankOnWin));
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const stakeRef = useRef<HTMLInputElement>(null);
@@ -87,7 +87,7 @@ function FormBody() {
     setError('');
     try {
       // the form has no dutch, rollover or ladder field: the edited bet keeps them (editPatch)
-      if (editing) await update(editing.id, editPatch(editing, v.value, units.unitSizes), {});
+      if (editing) await update(editing.id, editPatch(editing, v.value, units.unitSizes, bankTick ? bankOn : undefined), {});
       else if (rollover) {
         const input = { ...v.value, stake: rollover.stake, money: rollover.money, rolloverId: rollover.rolloverId, banked: false, ladder: rollover.ladder ?? null };
         // the rollover records its own undo step ("Rung added")
@@ -133,6 +133,8 @@ function FormBody() {
   const hypoSize = typed?.ok && typed.units == null && typed.money === 'hypothetical' ? units.unitSizes.hypothetical : null;
   const unitHint = typed && (!typed.ok ? { ok: false, text: typed.error } : typed.units != null ? { ok: true, text: previewText(typed.units, typed.amount, typed.money, formatMoney) } : hypoSize && typed.amount > 0 ? { ok: true, text: moneyPreview(typed.amount, hypoSize, typed.money, formatMoney) } : null);
   const odds = oddsFromText(f.odds);
+  // BT-101: the tick on a new bet and on a pending bet's Edit bet form (a settled bet has nothing left to bank)
+  const bankTick = !rollover && (!editing || f.result === 'pending');
   const legsEstimate = f.type === 'combination' ? legsOdds(f.legs) : null;
   // BT-33: a bonus bet returns its winnings only
   const potential = stake && odds ? winReturn({ stake, odds, money: f.money }) : 0;
@@ -244,7 +246,7 @@ function FormBody() {
           No brainer
         </label>
 
-        {!editing && !rollover && <BankOnWinTick on={bankOn} allowed={!ladderOn && odds != null && autoBankable({ odds, money: f.money, ladder: null, dutchId: null })} onChange={setBankOn} />}
+        {bankTick && <BankOnWinTick on={bankOn} allowed={!ladderOn && odds != null && autoBankable({ odds, money: f.money, ladder: editing?.ladder ?? null, dutchId: editing?.dutchId ?? null })} onChange={setBankOn} />}
 
         {presets.length > 0 && !rollover && (
           <div className="flex flex-wrap items-center gap-2 text-xs">

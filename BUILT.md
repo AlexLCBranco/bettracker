@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-14
+- BT-101 — "Bank it if it wins" also on Edit bet (v0.141.0)
+  Edit bet shows the tick under "No brainer" for a pending bet, starting at the bet's own setting; greyed with the reason on hover when it cannot apply, and absent on a settled bet.
 - BT-100 — Edit button on every split of a dutch (v0.140.0)
   Each split line under a dutch shows ✎ on hover, pending or settled; it opens that one split in Edit bet, and the dutch's top line follows the change.
 - BT-99 — The day's cards say how much each one won or lost, for the gauntlet whiteboard (v0.139.0)
