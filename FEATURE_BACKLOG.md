@@ -18,17 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-100 — Edit button on every split of a dutch
-**In short:** Each split line under a dutch gets the pencil that other bets have, so one split can be fixed without opening the whole dutch.
-**Batch:** D
-From the owner, 2026-12-14 (picture: a lost split line "Split 1 · Scottie 9 4Q pts", only "+ label / result" at its right): "why cant i edit certain bets here there should be an edit button popping up".
-Found in the code: a split line (`nested` in `BetTable.tsx`) draws its own short set of row buttons, with no ✎; only the dutch's top line has "Edit dutch".
-- A split line shows ✎ on hover, in the same place and order as on a normal bet line, pending or settled.
-- It opens the edit form for that one split's bet (`openEdit`), where its selection is the bet text (a dutch's bets are logged without bet text). Saving changes only that split; the dutch's top line (stake, combined odds, plus / minus) follows.
-- If the single-bet form cannot hold a dutch split without breaking the dutch, do not force it: open "Edit dutch" with that split's line focused instead, and say so in the report.
-- The table's columns do not move (owner's rule: alignment first).
-**Tests:** e2e: hover a pending split and a settled split → ✎ shows; change the odds of one split → that split and the dutch's top line show the new numbers, the other splits are untouched; column positions equal before and after.
-
 ### BT-101 — "Bank it if it wins" also on Edit bet
 **In short:** The "Bank it if it wins" tick is on the Edit bet form too, in the same place as on a new bet, so it never seems to come and go.
 **Batch:** D

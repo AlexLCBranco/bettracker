@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-14
+- BT-100 — Edit button on every split of a dutch (v0.140.0)
+  Each split line under a dutch shows ✎ on hover, pending or settled; it opens that one split in Edit bet, and the dutch's top line follows the change.
 - BT-99 — The day's cards say how much each one won or lost, for the gauntlet whiteboard (v0.139.0)
   Nothing changes here: each card in the whiteboard's day answer now carries whether it is settled and what it won or lost (a bonus card its real winnings, a dutch with its shots as one), so the Bets widget can show the day's plus / minus.
 

@@ -1453,6 +1453,10 @@ function BetRow({ b, day, open, toggle, selected, multi, desc, select, settle, s
                   </button>
                 )}
                 <AnnotateButton onClick={annotateHere} />
+                {/* BT-100: one split is edited on its own; the dutch's top line follows from its bets */}
+                <IconButton label="Edit" onClick={() => openEdit(b)}>
+                  ✎
+                </IconButton>
               </span>
             </span>
           ) : (
