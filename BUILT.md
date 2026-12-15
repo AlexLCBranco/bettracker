@@ -2,6 +2,10 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
+## 2026-12-15
+- BT-106 — Fix: W and L on the dutch splits inside a rollover settle them again (v0.145.1)
+  A shot whose next bet is a dutch showed twice on Open and the page kept the stale copy; it is one row now, and the To settle count counts it once.
+
 ## 2026-12-14
 - BT-105 — Rambles: each bet, dutch and game links to its ramble in SelfChat, and SelfChat can read the day's games (v0.145.0)
   A 💬 in the hover buttons opens SelfChat's Bets chat on that bet, dutch or game in a new tab; SelfChat's server reads `/bets/api/ramble?date=` with its own key (`RAMBLE_KEY`), never the password; a pending dutch with all five settle buttons keeps ✎ in its ⋯ menu to make room.

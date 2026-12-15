@@ -18,17 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-106 — Bug: W and L do nothing on the dutch splits inside a rollover
-**In short:** Pressing W or L on a split of a dutch that is the second bet of a rollover settles that split, like on any other dutch.
-**Batch:** G
-From the owner, 2026-12-15 (screenshot: a Rollover whose Bet 1 "Wemby 6 more pts" is Won and whose Bet 2 is a dutch, "Maxey 3 2h ass" / "Maxey 15 2h pts", both Pending with W L V C on their lines): "i think this is glitched cause if i press w or l shit doesnt change".
-Not looked into in chat: reproduce first with that exact shape (rollover, bet 1 won, bet 2 a two-split dutch, live, part of game 2H), by click and by key.
-- W, L, V and C on each split line of a dutch inside a rollover do what they do on a plain dutch (BT-100's pencil too).
-- The rollover's own line then follows: bet 2 won or lost settles the shot as the rollover rules already say.
-- While in there, check W / L ("woulda") on a cashed-out row answers a click and a key press; fix it in this item if it does not.
-- Report the cause in one line.
-**Tests:** unit + e2e: build that rollover, press W on split 1 and L on split 2 (click, then keys in a second run): both splits and the rollover line show the result; undo brings Pending back.
-
 ### BT-107 — A cashed-out bet leaves the Open tab at once
 **In short:** As soon as a bet is cashed out it is gone from Open, whether or not "woulda won / woulda lost" was ticked.
 **Batch:** G

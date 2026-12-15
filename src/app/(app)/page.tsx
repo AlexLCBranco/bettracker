@@ -29,14 +29,14 @@ import { daysWithGame } from '@/lib/gamesInvolved';
 import type { GamesControl } from '@/components/BetTable';
 import { formatMoney } from '@/lib/money';
 import { byMoney } from '@/lib/scope';
-import { settleQueue, SETTLE_KEYS, sharedLegOf } from '@/lib/settle';
+import { SETTLE_KEYS, sharedLegOf } from '@/lib/settle';
 import { headline } from '@/lib/headline';
 import { periodRange, type Period } from '@/lib/period';
 import { PeriodSwitch, usePeriod } from '@/components/Period';
 import { Headline } from '@/components/Headline';
 import { SwingContext, SwingTotal } from '@/components/Swing';
 import { RESULT_LABEL, RESULTS, type Bet } from '@/lib/types';
-import { parseTab, moveKey, nextKey, rowKeys, tabBets, tabDays, TAB_LABEL, TAB_TITLE, TABS, type Tab } from '@/lib/view';
+import { parseTab, settleCount, moveKey, nextKey, rowKeys, tabBets, tabDays, TAB_LABEL, TAB_TITLE, TABS, type Tab } from '@/lib/view';
 
 export default function BetsPage() {
   // the tab is in the URL (?tab=open), read on the client
@@ -169,7 +169,7 @@ function Bets() {
   }, [filtered, tab, today, gameFilter]);
   const shown = useMemo(() => tabBets(days), [days]);
   const keys = useMemo(() => rowKeys(days), [days]);
-  const counts = useMemo(() => ({ banked: rowKeys(tabDays(filtered, 'banked', today)).length, settle: settleQueue(filtered, today).length }), [filtered, today]);
+  const counts = useMemo(() => ({ banked: rowKeys(tabDays(filtered, 'banked', today)).length, settle: settleCount(filtered, today) }), [filtered, today]);
   // BT-55: the headline tiles count the period and the filters (the game filter too), never the tab
   const [unitsView] = useUnitsView();
   const headBets = useMemo(() => (gameFilter ? tabBets(daysWithGame(tabDays(filtered, 'all', today), gameFilter.key)) : filtered), [filtered, gameFilter, today]);

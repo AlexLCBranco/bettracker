@@ -195,3 +195,17 @@ describe('BT-95: the Open and Settled tabs', () => {
     expect(rowKeys(tabDays([a, b, c, d], 'open', TODAY))).toEqual(['dutch:pd']);
   });
 });
+
+// BT-106: a rollover whose second bet is a two-split dutch, both splits pending, is ONE row on Open (two rows with one
+// key made the page show a stale copy, so W / L on its splits seemed to do nothing)
+describe('BT-106: a shot with a dutch leg pending', () => {
+  const first = bet({ rolloverId: 'r1', result: 'won', banked: true });
+  const s1 = bet({ rolloverId: 'r1', dutchId: 'd1' });
+  const s2 = bet({ rolloverId: 'r1', dutchId: 'd1' });
+  it('is one row on Open and counts once', async () => {
+    const { settleCount } = await import('@/lib/view');
+    expect(rowKeys(openParts([s2, s1, first], TODAY).ready)).toEqual(['rollover:r1']);
+    expect(rowKeys(tabDays([s2, s1, first], 'open', TODAY))).toEqual(['rollover:r1']);
+    expect(settleCount([s2, s1, first], TODAY)).toBe(1);
+  });
+});

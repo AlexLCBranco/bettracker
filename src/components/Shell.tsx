@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { todayISO } from '@/lib/dates';
 import { countBets } from '@/lib/dutch';
-import { settleQueue } from '@/lib/settle';
+import { settleCount } from '@/lib/view';
 import { BUILD_INFO } from '@/lib/build-info';
 import { AppProvider, useApp } from './AppProvider';
 import { BetFormModal } from './BetFormModal';
@@ -90,7 +90,7 @@ const LINKS = [
 function Frame({ children }: { children: ReactNode }) {
   const { bets, missions, openNew, form, dutchForm, toast, loadError, moneyForm, openMoney, undo, lastUndo } = useApp();
   const path = usePathname();
-  const due = useMemo(() => settleQueue(bets, todayISO()).length, [bets]);
+  const due = useMemo(() => settleCount(bets, todayISO()), [bets]);
   const pending = useMemo(() => countBets(bets).pending, [bets]);
   // BT-76: missions close to their end with work left
   const today = todayISO();

@@ -73,13 +73,27 @@ export function tabDays(bets: Bet[], tab: Tab, today: string, keep = true): DayG
   return latest(tab === 'banked' ? groupRows(bets).filter(isBankedRow) : groupRows(bets));
 }
 
+/**
+ * The settle queue as rows, each row once; the tab shows a rollover's whole shot. BT-106: a rollover's pending bets
+ * are queued one by one (a dutch leg has two or more) and each stands for the same shot row: shown twice, the copies
+ * shared one React key and the page kept showing a stale one, so W / L on its splits seemed to do nothing.
+ */
+function queueRows(bets: Bet[], today: string): BetRow[] {
+  const chain = (id: string) => bets.filter((b) => b.rolloverId === id);
+  const rows = new Map<string, BetRow>();
+  for (const it of settleQueue(bets, today)) {
+    const r: BetRow = it.kind === 'dutch' ? { kind: 'dutch', dutchId: it.dutchId, bets: it.bets } : it.bet.rolloverId ? { kind: 'rollover', rolloverId: it.bet.rolloverId, bets: chain(it.bet.rolloverId) } : { kind: 'bet', bet: it.bet };
+    if (!rows.has(rowKey(r))) rows.set(rowKey(r), r);
+  }
+  return [...rows.values()];
+}
+
+/** How many rows are ready to settle (a shot with several bets due is one): the counts on the page and the top bar. */
+export const settleCount = (bets: Bet[], today: string) => queueRows(bets, today).length;
+
 /** BT-95: the Open tab's two groups: ready to settle (what "To settle" held) and later (what "Upcoming" held). */
 export function openParts(bets: Bet[], today: string, keep = true): { ready: DayGroup[]; later: DayGroup[] } {
-  // a rollover's pending bet is queued on its own; the tab shows its whole shot
-  const chain = (id: string) => bets.filter((b) => b.rolloverId === id);
-  const queue: BetRow[] = settleQueue(bets, today).map((it) =>
-    it.kind === 'dutch' ? { kind: 'dutch', dutchId: it.dutchId, bets: it.bets } : it.bet.rolloverId ? { kind: 'rollover', rolloverId: it.bet.rolloverId, bets: chain(it.bet.rolloverId) } : { kind: 'bet', bet: it.bet },
-  );
+  const queue = queueRows(bets, today);
   const queued = new Set(queue.map(rowKey));
   const isDue = (r: BetRow) => dateOf(r) <= today;
   const kept = keep ? groupRows(bets).filter((r) => keptRow(r, today) && !queued.has(rowKey(r)) && !isPendingRow(r)) : [];
