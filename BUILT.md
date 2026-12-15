@@ -18,6 +18,7 @@ Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never 
 
 ### Internal
 - The e2e login setup waits for the login page to load before typing (a fast click logged nothing in).
+- The BT-62 e2e reads the Bets page figures once the bets are loaded (it could read "-" on a fresh database).
 
 ## 2026-12-14
 - BT-105 — Rambles: each bet, dutch and game links to its ramble in SelfChat, and SelfChat can read the day's games (v0.145.0)

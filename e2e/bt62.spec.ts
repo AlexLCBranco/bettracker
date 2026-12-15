@@ -10,7 +10,9 @@ test('BT-62: the headline tiles match the Bets page; best and worst segments', a
   }
   await page.goto('/');
   await (await viewMenu(page)).getByRole('radio', { name: 'Real R$' }).click();
-  // the Bets page with no filter and period All counts every bet, as Analytics does
+  // the Bets page with no filter and period All counts every bet, as Analytics does; read once the bets are loaded
+  // (before, every tile shows "-")
+  await expect(page.getByTestId('stat-winrate-value')).not.toHaveText('-');
   const bets = {
     net: await page.getByTestId('stat-net-value').textContent(),
     roi: await page.getByTestId('stat-roi-value').textContent(),
