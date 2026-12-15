@@ -29,16 +29,10 @@ test("a shot's bets sit on its rail, a dutch leg's splits one level deeper", asy
   expect(await padLeft(rows[1]!)).toBeGreaterThan(await padLeft(rows[0]!));
 });
 
-test('a cash-out leaves the Open tab once its woulda is set', async ({ page, request, tag }) => {
-  const b = await createBet(request, { betText: `${tag} cashed`, stake: 100, odds: 2, result: 'cash-out', cashout: 120 });
+// BT-107: a cash-out is never on Open, its woulda set or not
+test('a cash-out with no woulda is not on the Open tab', async ({ page, request, tag }) => {
+  await createBet(request, { betText: `${tag} cashed`, stake: 100, odds: 2, result: 'cash-out', cashout: 120 });
   await page.goto('/?tab=open');
-  await page.getByLabel('Search bets').fill(tag);
-  const row = page.locator(`[data-bet-id="${b.id}"]`);
-  await expect(row).toHaveCount(1);
-  await row.getByTestId('result').hover();
-  await row.getByRole('button', { name: 'Woulda lost' }).click();
-  await expect(row).toHaveCount(0);
-  await page.reload();
   await page.getByLabel('Search bets').fill(tag);
   await expect(page.getByText('Nothing open: every bet is settled.')).toBeVisible();
 });

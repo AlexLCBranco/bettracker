@@ -18,16 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-107 — A cashed-out bet leaves the Open tab at once
-**In short:** As soon as a bet is cashed out it is gone from Open, whether or not "woulda won / woulda lost" was ticked.
-**Batch:** G
-From the owner, 2026-12-15 (screenshot: "Rockets ML", Cash-out H$ 1.000,00 (64.1%), still on Open with W L beside it): "cash outed bets should leave the open tab even if the woulda won woulda lost box isnt checked".
-This reverses the rule in `lib/view.ts` (`cashedOutToday` / `keptRow`: a bet cashed out today stays on Open until its woulda is set).
-- Open holds pending bets only (and rollovers with a bet in play, as today). A cash-out goes to Settled the moment it is saved; the Open count drops with it.
-- The woulda W / L stays where the row now is (Settled, All, and the new Today tab of BT-108), same buttons and keys.
-- A rollover or dutch with one part cashed out and another still pending stays on Open, as any row with something pending.
-**Tests:** unit on `tabDays` / `openParts`: a bet cashed out today with no woulda is not in Open and is in Settled; e2e: cash out a pending bet on Open, the row leaves and the Open badge goes down by one; set woulda on it from Settled.
-
 ### BT-108 — A "Today" tab with the latest bet first
 **In short:** A new tab on the Bets page shows only today's bets, the one added last at the top.
 **Batch:** G

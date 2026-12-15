@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-15
+- BT-107 — A cashed-out bet leaves the Open tab at once (v0.146.0)
+  Saving a cash-out moves the bet to Settled straight away and the Open count drops; its woulda W / L is set there.
 - BT-106 — Fix: W and L on the dutch splits inside a rollover settle them again (v0.145.1)
   A shot whose next bet is a dutch showed twice on Open and the page kept the stale copy; it is one row now, and the To settle count counts it once.
 

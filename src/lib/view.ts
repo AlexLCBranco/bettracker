@@ -1,7 +1,6 @@
 // BT-26: the Bets page's tabs (BT-95: All / Open / Settled / Banked), the order its rows are in, and where the selection goes.
 
-import { todayISO } from './dates';
-import { groupRows, rowBets, rowKey, type BetRow } from './dutch';
+import { groupRows, rowKey, type BetRow } from './dutch';
 import { chainSummary } from './rollover';
 import { settleQueue } from './settle';
 import { dayGroups, newestFirst, type DayGroup } from './table';
@@ -38,14 +37,6 @@ export const isBankedRow = (r: BetRow) => r.kind === 'rollover' && chainSummary(
 
 const due = (b: Bet) => b.gameDate || b.placedDate;
 
-/**
- * A bet cashed out today (by its last save, in the app's day): it stays on the To settle or Upcoming tab, so a
- * cash-out never makes its row vanish from where it was settled (W / L "woulda" can still be set there). Once its
- * woulda won / lost is set there is nothing left to do on it, and it leaves.
- */
-export const cashedOutToday = (b: Bet, today: string) => b.result === 'cash-out' && !b.wouldHave && !!b.updatedAt && !Number.isNaN(Date.parse(b.updatedAt)) && todayISO(new Date(b.updatedAt)) === today;
-const keptRow = (r: BetRow, today: string) => rowBets(r).some((b) => cashedOutToday(b, today));
-
 /** A row's game date: its earliest pending bet's (the latest bet's once none is pending). */
 const dateOf = (r: BetRow) => (r.kind === 'bet' ? due(r.bet) : (r.bets.filter((b) => b.result === 'pending').map(due).sort()[0] ?? r.bets.map(due).sort().at(-1)!));
 
@@ -56,12 +47,12 @@ const isSettledRow = (r: BetRow) => !isPendingRow(r) && !isBankedRow(r);
  * The table's days for a tab. All: every bet, latest game first, under its game date. Open (BT-95): first the Settle
  * queue (pending, game date today or earlier), oldest first, each day marked `section: 'ready'`; then every other pending
  * row (no bet due yet), soonest game first, marked 'later'. Settled: every settled row, latest game first like All.
- * Banked: the open shots, by game date like All. A row is in one of Open / Banked at most. `keep`: Open also keeps the
- * rows cashed out today, by their game date (off for the counts).
+ * Banked: the open shots, by game date like All. A row is in one of Open / Banked at most. BT-107: Open holds only
+ * what is still in play; a cash-out goes to Settled the moment it is saved, its woulda set or not.
  */
-export function tabDays(bets: Bet[], tab: Tab, today: string, keep = true): DayGroup[] {
+export function tabDays(bets: Bet[], tab: Tab, today: string): DayGroup[] {
   if (tab === 'open') {
-    const { ready, later } = openParts(bets, today, keep);
+    const { ready, later } = openParts(bets, today);
     return [...ready.map((d) => ({ ...d, section: 'ready' as const })), ...later.map((d) => ({ ...d, section: 'later' as const }))];
   }
   // latest game first; the sort is stable, so a day keeps the newest-added bet on top
@@ -92,16 +83,14 @@ function queueRows(bets: Bet[], today: string): BetRow[] {
 export const settleCount = (bets: Bet[], today: string) => queueRows(bets, today).length;
 
 /** BT-95: the Open tab's two groups: ready to settle (what "To settle" held) and later (what "Upcoming" held). */
-export function openParts(bets: Bet[], today: string, keep = true): { ready: DayGroup[]; later: DayGroup[] } {
+export function openParts(bets: Bet[], today: string): { ready: DayGroup[]; later: DayGroup[] } {
   const queue = queueRows(bets, today);
   const queued = new Set(queue.map(rowKey));
-  const isDue = (r: BetRow) => dateOf(r) <= today;
-  const kept = keep ? groupRows(bets).filter((r) => keptRow(r, today) && !queued.has(rowKey(r)) && !isPendingRow(r)) : [];
   const byDate = (rows: BetRow[]) => dayGroups([...rows].sort((a, b) => dateOf(a).localeCompare(dateOf(b))), dateOf);
   return {
-    // oldest first; a kept row goes last in its day (the sort is stable)
-    ready: byDate([...queue, ...kept.filter(isDue)]),
-    later: byDate([...groupRows(bets).filter((r) => isPendingRow(r) && !queued.has(rowKey(r))), ...kept.filter((r) => !isDue(r))]),
+    // oldest first
+    ready: byDate(queue),
+    later: byDate(groupRows(bets).filter((r) => isPendingRow(r) && !queued.has(rowKey(r)))),
   };
 }
 
