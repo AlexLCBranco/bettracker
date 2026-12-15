@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-15
+- BT-111 — Pictures in a bet's descriptions (v0.150.0)
+  Ctrl+V or drop a screenshot into a Pre, Live or Post note (the table's notes or the bet form) and it shows as a thumbnail under the text; a click opens it full size, the × removes it (undo puts it back), and the note mark shows a small picture icon.
 - Fix: the Bets page asks for the password before showing anything (v0.149.1)
   Opening /bets without being logged in sent the empty page (no bets: those always needed the password); it now goes straight to the login like every other page.
 - BT-110 — Label "OBJECTIVELY HORRIBLE COACHING DECISION", with the reason on hover (v0.149.0)

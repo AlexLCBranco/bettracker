@@ -18,6 +18,8 @@ import type { Mission, MissionInput } from '../missions';
 import { cleanNote, type DayNote } from '../dayNotes';
 import { readPart } from '../part';
 import { isOvertimeMark, legMark } from '../overtime';
+import { countPictures, readDataUrl, type Picture, type PictureCounts, type PictureInput } from '../pictures';
+import type { Slot } from '../descriptions';
 
 // Turso (libSQL) in production: TURSO_DATABASE_URL + TURSO_AUTH_TOKEN. Locally and in tests: a SQLite file,
 // data/local.db unless TURSO_DATABASE_URL says otherwise (e.g. file:data/e2e.db).
@@ -185,6 +187,19 @@ const SCHEMA = [
     stake REAL,
     PRIMARY KEY (batch_id, id)
   )`,
+  // BT-111: pictures in a bet's Pre / Live / Post description (shrunk WebP, the bytes as a blob); never read with the bets
+  `CREATE TABLE IF NOT EXISTS pictures (
+    id TEXT PRIMARY KEY,
+    bet_id TEXT NOT NULL,
+    slot TEXT NOT NULL,
+    position INTEGER NOT NULL DEFAULT 0,
+    width INTEGER NOT NULL,
+    height INTEGER NOT NULL,
+    mime TEXT NOT NULL,
+    data BLOB NOT NULL,
+    created_at TEXT NOT NULL
+  )`,
+  'CREATE INDEX IF NOT EXISTS pictures_bet ON pictures (bet_id)',
 ];
 
 export async function db(): Promise<Client> {
@@ -362,15 +377,24 @@ export async function listBets(): Promise<Bet[]> {
 const BET_ORDER = 'placed_date DESC, created_at DESC, rowid';
 
 async function readBets(c: Client): Promise<Bet[]> {
-  const [bets, legs] = await c.batch([`SELECT * FROM bets ORDER BY ${BET_ORDER}`, 'SELECT * FROM legs ORDER BY bet_id, position'], 'read');
+  const [bets, legs, pics] = await c.batch([`SELECT * FROM bets ORDER BY ${BET_ORDER}`, 'SELECT * FROM legs ORDER BY bet_id, position', PICTURE_COUNTS], 'read');
+  const counts = readCounts(pics!.rows);
   const byBet = new Map<string, Leg[]>();
   for (const r of legs!.rows) {
     const id = s(r.bet_id);
     if (!byBet.has(id)) byBet.set(id, []);
     byBet.get(id)!.push(rowToLeg(r));
   }
-  return bets!.rows.map((r) => rowToBet(r, byBet.get(s(r.id)) ?? []));
+  return bets!.rows.map((r) => withCounts(rowToBet(r, byBet.get(s(r.id)) ?? []), counts));
 }
+
+// BT-111: how many pictures each bet's slots hold (the counts only: the pictures come when a description is opened)
+const PICTURE_COUNTS = 'SELECT bet_id, slot FROM pictures';
+const readCounts = (rows: Row[]) => countPictures(rows.map((r) => ({ betId: s(r.bet_id), slot: s(r.slot) as Slot })));
+const withCounts = (b: Bet, counts: Map<string, PictureCounts>): Bet => {
+  const c = counts.get(b.id);
+  return c ? { ...b, pictures: c } : b;
+};
 
 const marks = (n: number) => Array.from({ length: n }, () => '?').join(',');
 
@@ -447,15 +471,16 @@ export async function chainSize(rolloverId: string): Promise<number> {
 
 export async function getBet(id: string): Promise<Bet | null> {
   const c = await db();
-  const [b, l] = await c.batch(
+  const [b, l, p] = await c.batch(
     [
       { sql: 'SELECT * FROM bets WHERE id = ?', args: [id] },
       { sql: 'SELECT * FROM legs WHERE bet_id = ? ORDER BY position', args: [id] },
+      { sql: `${PICTURE_COUNTS} WHERE bet_id = ?`, args: [id] },
     ],
     'read',
   );
   const row = b!.rows[0];
-  return row ? rowToBet(row, l!.rows.map(rowToLeg)) : null;
+  return row ? withCounts(rowToBet(row, l!.rows.map(rowToLeg)), readCounts(p!.rows)) : null;
 }
 
 function writeStatements(bet: Bet): InStatement[] {
@@ -1033,4 +1058,73 @@ export async function restoreRescaled(items: RestoreItem[], writeAt: string): Pr
     'write',
   );
   return rs.reduce((n, r) => n + r.rowsAffected, 0);
+}
+
+// ---- BT-111: pictures in a bet's descriptions ----
+// Read as a list without the bytes (one row's boxes), and each picture's bytes by its id (its own address, so no
+// answer comes near Vercel's 4.5 MB body cap and the browser caches each one).
+
+export type PictureMeta = Omit<Picture, 'data'>;
+
+const META = 'id, bet_id, slot, position, width, height, created_at';
+const rowToMeta = (r: Row): PictureMeta => ({ id: s(r.id), betId: s(r.bet_id), slot: s(r.slot) as Slot, position: Number(r.position ?? 0), width: Number(r.width), height: Number(r.height), createdAt: s(r.created_at) });
+const PICTURE_ORDER = 'bet_id, slot, position, created_at';
+
+/** The pictures of the bets named, without their bytes (every picture when `betIds` is null: the export). */
+export async function listPictures(betIds: string[] | null): Promise<PictureMeta[]> {
+  if (betIds && !betIds.length) return [];
+  const c = await db();
+  const r = betIds
+    ? await c.execute({ sql: `SELECT ${META} FROM pictures WHERE bet_id IN (${marks(betIds.length)}) ORDER BY ${PICTURE_ORDER}`, args: betIds })
+    : await c.execute(`SELECT ${META} FROM pictures ORDER BY ${PICTURE_ORDER}`);
+  return r.rows.map(rowToMeta);
+}
+
+/** One picture's bytes and type; null when there is none with that id. */
+export async function pictureBytes(id: string): Promise<{ mime: string; bytes: Uint8Array } | null> {
+  const r = await (await db()).execute({ sql: 'SELECT mime, data FROM pictures WHERE id = ?', args: [id] });
+  const row = r.rows[0];
+  if (!row) return null;
+  const d = row.data;
+  const bytes = d instanceof ArrayBuffer ? new Uint8Array(d) : ArrayBuffer.isView(d) ? new Uint8Array(d.buffer, d.byteOffset, d.byteLength) : new Uint8Array();
+  return { mime: s(row.mime), bytes };
+}
+
+/**
+ * Saves one picture at the end of its box (or, given an id, puts a removed or exported one back: undo and import).
+ * Null when its bet is not here. A picture whose id is already here is left as it is.
+ */
+export async function addPicture(input: PictureInput): Promise<PictureMeta | null> {
+  const c = await db();
+  const [bet, last, had] = await c.batch(
+    [
+      { sql: 'SELECT 1 FROM bets WHERE id = ?', args: [input.betId] },
+      { sql: 'SELECT MAX(position) AS p FROM pictures WHERE bet_id = ? AND slot = ?', args: [input.betId, input.slot] },
+      { sql: `SELECT ${META} FROM pictures WHERE id = ?`, args: [input.id ?? ''] },
+    ],
+    'read',
+  );
+  if (!bet!.rows.length) return null;
+  if (had!.rows[0]) return rowToMeta(had!.rows[0]);
+  const top = last!.rows[0]?.p;
+  const p: PictureMeta = {
+    id: input.id ?? crypto.randomUUID(),
+    betId: input.betId,
+    slot: input.slot,
+    position: input.position ?? (top == null ? 0 : Number(top) + 1),
+    width: input.width,
+    height: input.height,
+    createdAt: input.createdAt ?? new Date().toISOString(),
+  };
+  const d = readDataUrl(input.data)!;
+  await c.execute({
+    sql: 'INSERT INTO pictures (id, bet_id, slot, position, width, height, mime, data, created_at) VALUES (?,?,?,?,?,?,?,?,?)',
+    args: [p.id, p.betId, p.slot, p.position, p.width, p.height, d.mime, new Uint8Array(Buffer.from(d.base64, 'base64')), p.createdAt],
+  });
+  return p;
+}
+
+export async function deletePicture(id: string): Promise<boolean> {
+  const r = await (await db()).execute({ sql: 'DELETE FROM pictures WHERE id = ?', args: [id] });
+  return r.rowsAffected > 0;
 }

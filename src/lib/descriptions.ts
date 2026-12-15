@@ -3,6 +3,7 @@
 // in the same fields (preAnalysis / postAnalysis); Live is new (liveAnalysis).
 
 import type { Bet } from './types';
+import type { PictureCounts } from './pictures';
 
 export const SLOTS = ['pre', 'live', 'post'] as const;
 export type Slot = (typeof SLOTS)[number];
@@ -11,6 +12,8 @@ export const SLOT_FIELD = { pre: 'preAnalysis', live: 'liveAnalysis', post: 'pos
 export const nextSlot = (s: Slot): Slot => SLOTS[(SLOTS.indexOf(s) + 1) % SLOTS.length]!;
 
 export type Texts = Pick<Bet, 'preAnalysis' | 'liveAnalysis' | 'postAnalysis'>;
+/** BT-111: a bet's notes and how many pictures each slot has (a slot with only pictures counts as filled). */
+export type Notes = Partial<Texts> & { pictures?: PictureCounts };
 
 /**
  * A bet's three notes from what it holds. Bets saved before BT-52 (or an older export) have only Before / After: the
@@ -21,17 +24,18 @@ export function notesOf(b: Partial<Texts>): Texts {
 }
 
 const text = (b: Partial<Texts>, s: Slot) => (notesOf(b)[SLOT_FIELD[s]] ?? '').trim();
+const filled = (b: Notes, s: Slot) => text(b, s) !== '' || (b.pictures?.[s] ?? 0) > 0;
 
-export const hasDescription = (b: Partial<Texts>) => SLOTS.some((s) => text(b, s) !== '');
+export const hasDescription = (b: Notes) => SLOTS.some((s) => filled(b, s));
 
 /** A plain row, or a dutch / rollover / ladder row: any of its bets has a note. */
-export const rowHasDescription = (bets: Partial<Texts>[]) => bets.some(hasDescription);
+export const rowHasDescription = (bets: Notes[]) => bets.some(hasDescription);
 
-/** The slots that hold text on any of the bets, in order. */
-export const filledSlots = (bets: Partial<Texts>[]): Slot[] => SLOTS.filter((s) => bets.some((b) => text(b, s)));
+/** The slots that hold text (or, BT-111, a picture) on any of the bets, in order. */
+export const filledSlots = (bets: Notes[]): Slot[] => SLOTS.filter((s) => bets.some((b) => filled(b, s)));
 
 /** Where an opened row starts: its last filled slot (Post before Live before Pre), Pre when it has none. */
-export const startSlot = (bets: Partial<Texts>[]): Slot => filledSlots(bets).at(-1) ?? 'pre';
+export const startSlot = (bets: Notes[]): Slot => filledSlots(bets).at(-1) ?? 'pre';
 
 /** The slots that have text, Pre, Live then Post. */
 export function descriptionParts(b: Partial<Texts>): { label: string; slot: Slot; text: string }[] {

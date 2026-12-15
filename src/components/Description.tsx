@@ -11,7 +11,9 @@ import { betLabel } from '@/lib/dutch';
 import { descriptionChanges, filledSlots, linkParts, nextSlot, notesOf, rowHasDescription, SLOT_FIELD, SLOT_LABEL, SLOTS, startSlot, type Slot, type Texts } from '@/lib/descriptions';
 import { dutchTexts } from '@/lib/dutchNotes';
 import type { Bet } from '@/lib/types';
-import { useApp } from './AppProvider';
+import { pictureUrl, useApp } from './AppProvider';
+import { pictureCount, picturesIn, type PictureCounts } from '@/lib/pictures';
+import { KEEP_NOTES, PictureStrip, pictureInput } from './Pictures';
 
 const SWITCH_KEY = 'bettracker.descriptions';
 const listeners = new Set<() => void>();
@@ -54,7 +56,9 @@ export function DescriptionMark({ rowKey, bets, control, byHand = false, own }: 
   const has = rowHasDescription(all);
   const filled = filledSlots(own ? [own] : bets);
   const open = control.isOpen(rowKey, all, byHand);
-  const state = SLOTS.map((s) => `${SLOT_LABEL[s]} ${filled.includes(s) ? '✓' : '-'}`).join(' · ');
+  // BT-111: a row with pictures says so on its mark
+  const pics = pictureCount(bets);
+  const state = SLOTS.map((s) => `${SLOT_LABEL[s]} ${filled.includes(s) ? '✓' : '-'}`).join(' · ') + (pics ? ` · ${pics} ${pics === 1 ? 'picture' : 'pictures'}` : '');
   return (
     <>
       <button
@@ -66,6 +70,7 @@ export function DescriptionMark({ rowKey, bets, control, byHand = false, own }: 
         data-testid="desc-mark"
         data-desc-mark={rowKey}
         data-filled={filled.join(',') || undefined}
+        data-pictures={pics || undefined}
         onClick={(e) => {
           e.stopPropagation();
           control.toggle(rowKey, all);
@@ -77,6 +82,12 @@ export function DescriptionMark({ rowKey, bets, control, byHand = false, own }: 
             <span key={s} className={`inline-block h-[4px] w-[4px] rounded-full ${filled.includes(s) ? 'bg-sky-300' : 'bg-zinc-700'}`} data-testid="desc-dot" data-slot={s} data-lit={filled.includes(s) || undefined} />
           ))}
         </span>
+        {pics > 0 && (
+          <svg aria-hidden viewBox="0 0 10 8" className="ml-0.5 h-[8px] w-[10px]" data-testid="desc-pictures">
+            <rect x="0.5" y="0.5" width="9" height="7" rx="1" fill="none" stroke="currentColor" />
+            <path d="M1.5 6.5 4 4l1.5 1.5L7 3.5l1.5 3z" fill="currentColor" />
+          </svg>
+        )}
       </button>
     </>
   );
@@ -112,13 +123,20 @@ const DUTCH = '\u0000dutch';
 interface Item extends Texts {
   id: string;
   name: string;
+  pictures?: PictureCounts;
 }
 
 /** BT-73: `dutch`: the row is a dutch (or, `kind: 'rollover'`, a rollover or ladder): its own notes come first, headed by its name, then each split's (each bet's). */
 export function DescriptionRow({ rowKey, bets, cols, control, dutch }: { rowKey: string; bets: Bet[]; cols: number; control: DescriptionControl; dutch?: { id: string; name: string; kind?: 'dutch' | 'rollover' } }) {
-  const { update, undoGroup, dutchNotes, saveDutchNote } = useApp();
+  const { update, undoGroup, dutchNotes, saveDutchNote, pictures, loadPictures, addPictures, removePicture } = useApp();
+  // BT-111: the pictures of the row's bets come now, when it opens (never with the table)
+  const picKey = bets.map((b) => `${b.id}:${pictureCount([b])}`).join(',');
+  useEffect(() => {
+    loadPictures(bets.map((b) => b.id));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- picKey is the bets' ids and picture counts
+  }, [picKey, loadPictures]);
   const own = dutch ? dutchTexts(dutchNotes[dutch.id]) : null;
-  const items: Item[] = [...(dutch && own ? [{ id: DUTCH, name: dutch.name, ...own }] : []), ...bets.map((b) => ({ id: b.id, name: nameOf(b), ...notesOf(b) }))];
+  const items: Item[] = [...(dutch && own ? [{ id: DUTCH, name: dutch.name, ...own }] : []), ...bets.map((b) => ({ id: b.id, name: nameOf(b), ...notesOf(b), pictures: b.pictures }))];
   const [drafts, setDrafts] = useState<Record<string, Texts>>(() => Object.fromEntries(items.map((b) => [b.id, notesOf(b)])));
   const [slot, setSlot] = useState<Slot>(() => startSlot(items));
   // the bet whose note is being typed in (a filled note shows as text until clicked)
@@ -148,7 +166,7 @@ export function DescriptionRow({ rowKey, bets, cols, control, dutch }: { rowKey:
   useEffect(() => {
     const away = (e: MouseEvent) => {
       const t = e.target as HTMLElement;
-      if (tr.current?.contains(t) || t.closest(`[data-desc-mark="${CSS.escape(rowKey)}"]`)) return;
+      if (tr.current?.contains(t) || t.closest(`[data-desc-mark="${CSS.escape(rowKey)}"]`) || t.closest(`[${KEEP_NOTES}]`)) return;
       saveRef.current();
       // saved: what is typed now is the new starting point
       setDrafts(Object.fromEntries(state.current.bets.map((b) => [b.id, state.current.drafts[b.id] ?? notesOf(b)])));
@@ -164,7 +182,7 @@ export function DescriptionRow({ rowKey, bets, cols, control, dutch }: { rowKey:
 
   const field = SLOT_FIELD[slot];
   const set = (id: string, v: string) => setDrafts((d) => ({ ...d, [id]: { ...d[id]!, [field]: v } }));
-  const filled = SLOTS.filter((s) => items.some((b) => (drafts[b.id]?.[SLOT_FIELD[s]] ?? '').trim()));
+  const filled = SLOTS.filter((s) => items.some((b) => (drafts[b.id]?.[SLOT_FIELD[s]] ?? '').trim() || (b.pictures?.[s] ?? 0) > 0));
   const many = items.length > 1;
   const label = (b: Item) => `${SLOT_LABEL[slot]} note${many ? `: ${b.name}` : ''}`;
   const show = (s: Slot) => {
@@ -219,8 +237,11 @@ export function DescriptionRow({ rowKey, bets, cols, control, dutch }: { rowKey:
           {items.map((b, i) => {
             const v = drafts[b.id]?.[field] ?? '';
             const typing = editing === b.id || !v.trim();
+            // BT-111: a bet's pictures in the slot on show (a dutch's own notes take none)
+            const isBet = b.id !== DUTCH;
+            const thumbs = isBet ? picturesIn(pictures[b.id] ?? [], b.id, slot).map((p) => ({ key: p.id, src: pictureUrl(p.id), width: p.width, height: p.height, onRemove: () => void removePicture(p) })) : [];
             return (
-              <div key={b.id} data-testid="desc-bet" data-dutch-note={b.id === DUTCH || undefined} className={i === 0 ? 'pr-44' : ''}>
+              <div key={b.id} data-testid="desc-bet" data-dutch-note={b.id === DUTCH || undefined} className={i === 0 ? 'pr-44' : ''} {...(isBet ? pictureInput((files) => void addPictures(b.id, slot, files)) : {})}>
                 {many && <div className="mb-1 text-xs font-semibold text-zinc-300 [overflow-wrap:anywhere]">{b.name}</div>}
                 {typing ? (
                   <textarea
@@ -252,10 +273,11 @@ export function DescriptionRow({ rowKey, bets, cols, control, dutch }: { rowKey:
                     <NoteText text={v} />
                   </div>
                 )}
+                <PictureStrip thumbs={thumbs} label={`${SLOT_LABEL[slot]}${many ? ` ${b.name}` : ''}`} />
               </div>
             );
           })}
-          <p className="text-[11px] text-zinc-500">A click elsewhere saves · Esc closes without saving</p>
+          <p className="text-[11px] text-zinc-500">A click elsewhere saves · Esc closes without saving · Ctrl+V or drop a picture to add it</p>
         </div>
       </td>
     </tr>

@@ -2,6 +2,7 @@
 
 import type { GamePart } from './part';
 import type { OvertimeMark } from './overtime';
+import type { PictureCounts } from './pictures';
 
 export const RESULTS = ['pending', 'won', 'lost', 'void', 'cash-out', 'half-won', 'half-lost'] as const;
 export type Result = (typeof RESULTS)[number];
@@ -99,6 +100,8 @@ export interface Bet {
   timeLeft?: string;
   /** BT-104: the game went to overtime: whether that won the bet, lost it, or it was already decided; missing / null = no mark. */
   overtime?: OvertimeMark | null;
+  /** BT-111: how many pictures each description slot holds (read from the database, never written with the bet); missing = none. */
+  pictures?: PictureCounts;
   /** ISO timestamps, used for "most recent" ordering. */
   createdAt: string;
   updatedAt: string;
@@ -115,7 +118,7 @@ export interface Ladder {
 }
 
 /** What a client sends to create a bet. */
-export type BetInput = Omit<Bet, 'id' | 'createdAt' | 'updatedAt' | 'legs'> & { legs: Omit<Leg, 'id'>[] };
+export type BetInput = Omit<Bet, 'id' | 'createdAt' | 'updatedAt' | 'legs' | 'pictures'> & { legs: Omit<Leg, 'id'>[] };
 
 export const RESULT_LABEL: Record<Result, string> = {
   pending: 'Pending',

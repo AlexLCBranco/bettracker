@@ -14,7 +14,10 @@ import { BET_TYPES, RESULT_LABEL, RESULTS, SITUATIONS, type Bet } from '@/lib/ty
 import { clashText, teamClashes } from '@/lib/clash';
 import { quickAddLegs } from '@/lib/quickadd';
 import { newRolloverId } from '@/lib/rollover';
-import { useApp } from './AppProvider';
+import { pictureUrl, useApp } from './AppProvider';
+import { PictureStrip, pictureInput, type Thumb } from './Pictures';
+import { picturesIn, shrinkPicture, type Shrunk } from '@/lib/pictures';
+import { SLOT_LABEL, type Slot } from '@/lib/descriptions';
 import { Autocomplete } from './Autocomplete';
 import { ToneToggle, WhyBox } from './Annotator';
 import { COACHING_LABEL } from '@/lib/labelStarters';
@@ -36,7 +39,7 @@ export function BetFormModal() {
 }
 
 function FormBody() {
-  const { form: req, bets, defaults, presets, suggestFor, create, update, closeForm, notify, units, labelTones, setLabelTone } = useApp();
+  const { form: req, bets, defaults, presets, suggestFor, create, update, closeForm, notify, units, labelTones, setLabelTone, pictures, loadPictures, addPictures, removePicture } = useApp();
   // the label's tone, once picked here (null: the label's own)
   const [tonePick, setTonePick] = useState<LabelTone | null>(null);
   // BT-110: picking the coaching label puts the cursor in its why box
@@ -67,6 +70,36 @@ function FormBody() {
   const [bankOn, setBankOn] = useState(!!(req?.mode === 'new' ? req.prefill?.bankOnWin : editing?.bankOnWin));
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  // BT-111: pictures pasted or dropped into the notes, saved with the bet; saved ones removed here, taken away on Save
+  const [pending, setPending] = useState<{ key: string; slot: Slot; shot: Shrunk }[]>([]);
+  const [dropped, setDropped] = useState<string[]>([]);
+  useEffect(() => {
+    if (editing) loadPictures([editing.id]);
+  }, [editing, loadPictures]);
+  const takePictures = (slot: Slot) =>
+    pictureInput((files) => {
+      void Promise.all(files.map((f) => shrinkPicture(f)))
+        .then((shots) => setPending((p) => [...p, ...shots.map((shot) => ({ key: crypto.randomUUID(), slot, shot }))]))
+        .catch((e: Error) => setError(e.message));
+    });
+  const thumbsOf = (slot: Slot): Thumb[] => [
+    ...(editing ? picturesIn(pictures[editing.id] ?? [], editing.id, slot) : [])
+      .filter((p) => !dropped.includes(p.id))
+      .map((p) => ({ key: p.id, src: pictureUrl(p.id), width: p.width, height: p.height, onRemove: () => setDropped((d) => [...d, p.id]) })),
+    ...pending.filter((p) => p.slot === slot).map((p) => ({ key: p.key, src: p.shot.data, width: p.shot.width, height: p.shot.height, pending: true, onRemove: () => setPending((x) => x.filter((y) => y.key !== p.key)) })),
+  ];
+  const savePictures = async (betId: string) => {
+    for (const id of dropped) {
+      const p = editing ? (pictures[editing.id] ?? []).find((x) => x.id === id) : undefined;
+      if (p) await removePicture(p);
+    }
+    for (const slot of ['pre', 'live', 'post'] as const) {
+      const shots = pending.filter((p) => p.slot === slot).map((p) => p.shot);
+      if (shots.length) await addPictures(betId, slot, shots);
+    }
+    setPending([]);
+    setDropped([]);
+  };
   const stakeRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -96,19 +129,21 @@ function FormBody() {
     setError('');
     try {
       // the form has no dutch, rollover or ladder field: the edited bet keeps them (editPatch)
-      if (editing) await update(editing.id, editPatch(editing, v.value, units.unitSizes, bankTick ? bankOn : undefined), {});
+      let saved: Bet;
+      if (editing) saved = await update(editing.id, editPatch(editing, v.value, units.unitSizes, bankTick ? bankOn : undefined), {});
       else if (rollover) {
         const input = { ...v.value, stake: rollover.stake, money: rollover.money, rolloverId: rollover.rolloverId, banked: false, ladder: rollover.ladder ?? null };
         // the rollover records its own undo step ("Rung added")
-        if (rollover.onSaved) rollover.onSaved(await create(input, false));
-        else await create(input);
+        saved = await create(input, false);
+        if (rollover.onSaved) rollover.onSaved(saved);
       }
       else if (ladderOn) {
         const gr = goalRungs.trim() ? Math.round(parseNumber(goalRungs) ?? NaN) : null;
         const ga = goalAmount.trim() ? parseNumber(goalAmount) : null;
         if ((gr != null && !(gr >= 1)) || (goalAmount.trim() && ga == null)) throw new Error('The ladder goal must be a number of rungs or an amount');
-        await create({ ...v.value, rolloverId: newRolloverId(), banked: false, ladder: { goalRungs: gr, goalAmount: ga, taken: false } });
-      } else await create({ ...v.value, bankOnWin: bankOn && autoBankable(v.value) });
+        saved = await create({ ...v.value, rolloverId: newRolloverId(), banked: false, ladder: { goalRungs: gr, goalAmount: ga, taken: false } });
+      } else saved = await create({ ...v.value, bankOnWin: bankOn && autoBankable(v.value) });
+      await savePictures(saved.id);
       if (tonePick && f.label.trim() && tonePick !== toneOf(labelTones, f.label)) void setLabelTone(f.label, tonePick);
       setTonePick(null);
       if (!rollover) notify(editing ? 'Bet updated' : 'Bet saved');
@@ -438,15 +473,24 @@ function FormBody() {
 
         {/* BT-52: the three notes, as in the table */}
         <div className="grid gap-3 md:grid-cols-3">
-          <L label="Pre">
-            <textarea className="field min-h-20" value={f.preAnalysis} onChange={(e) => set('preAnalysis', e.target.value)} placeholder="Why this bet" aria-label="Pre note" />
-          </L>
-          <L label="Live">
-            <textarea className="field min-h-20" value={f.liveAnalysis} onChange={(e) => set('liveAnalysis', e.target.value)} placeholder="During the game" aria-label="Live note" />
-          </L>
-          <L label="Post">
-            <textarea className="field min-h-20" value={f.postAnalysis} onChange={(e) => set('postAnalysis', e.target.value)} placeholder="What happened" aria-label="Post note" />
-          </L>
+          <div className="min-w-0" {...takePictures('pre')}>
+            <L label="Pre">
+              <textarea className="field min-h-20" value={f.preAnalysis} onChange={(e) => set('preAnalysis', e.target.value)} placeholder="Why this bet" aria-label="Pre note" title="Ctrl+V or drop a picture to add it" />
+            </L>
+            <PictureStrip thumbs={thumbsOf('pre')} label={SLOT_LABEL.pre} />
+          </div>
+          <div className="min-w-0" {...takePictures('live')}>
+            <L label="Live">
+              <textarea className="field min-h-20" value={f.liveAnalysis} onChange={(e) => set('liveAnalysis', e.target.value)} placeholder="During the game" aria-label="Live note" title="Ctrl+V or drop a picture to add it" />
+            </L>
+            <PictureStrip thumbs={thumbsOf('live')} label={SLOT_LABEL.live} />
+          </div>
+          <div className="min-w-0" {...takePictures('post')}>
+            <L label="Post">
+              <textarea className="field min-h-20" value={f.postAnalysis} onChange={(e) => set('postAnalysis', e.target.value)} placeholder="What happened" aria-label="Post note" title="Ctrl+V or drop a picture to add it" />
+            </L>
+            <PictureStrip thumbs={thumbsOf('post')} label={SLOT_LABEL.post} />
+          </div>
         </div>
 
         {clashes.map((c) => (

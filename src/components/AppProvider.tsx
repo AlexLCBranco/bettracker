@@ -1,6 +1,7 @@
 'use client';
 
 import { stripBase, withBase } from '@/lib/base';
+import { parseImport } from '@/lib/transfer';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { betNames, buildIndex, lastUsed, stakePresets, suggest, type Field, type SuggestIndex } from '@/lib/autocomplete';
 import { betLabel, chainDutchIds, rowKeyOf, type DutchDraft } from '@/lib/dutch';
@@ -21,6 +22,8 @@ import { cleanNote, toDayNotes, withNote, type DayNote, type DayNotes } from '@/
 import { normalize } from '@/lib/autocomplete';
 import { NO_SCHEDULE, teamIndex, type NbaSchedule } from '@/lib/boxScore';
 import { missionMarks as computeMissionMarks, type Mission, type MissionInput } from '@/lib/missions';
+import { bumpCount, pictureCount, shrinkPicture, type Picture, type PictureInput, type Shrunk } from '@/lib/pictures';
+import type { Slot } from '@/lib/descriptions';
 
 /** How a write goes into the undo history: false keeps it out (a step recorded elsewhere covers it). */
 export type UndoAs = false | { label?: string; key?: string };
@@ -83,6 +86,18 @@ interface AppCtx {
   /** Undoes the last step (and says so); returns it, so a page can select its row again. */
   undo(): UndoStep | undefined;
   lastUndo: UndoStep | undefined;
+  /**
+   * BT-111: pictures in the bets' descriptions, by bet id, once loaded (never with the bets: `loadPictures` asks for
+   * the bets named that have any, when their description opens). Each one's bytes are at `pictureUrl(id)`.
+   */
+  pictures: Record<string, PictureMeta[]>;
+  loadPictures(betIds: string[]): void;
+  /** Shrinks (files) and saves pictures at the end of a bet's box; one undo step. */
+  addPictures(betId: string, slot: Slot, files: (Blob | Shrunk)[]): Promise<void>;
+  /** Removes a picture; goes into the undo history (undo puts it back where it was). */
+  removePicture(p: PictureMeta): Promise<void>;
+  /** Every picture with its data, for the JSON export. */
+  exportPictures(): Promise<Picture[]>;
   /** Sends a JSON export to the server (adds missing bets only), then reloads all bets. */
   importExport(json: unknown): Promise<{ added: number; skipped: number }>;
   index: SuggestIndex;
@@ -159,6 +174,22 @@ export interface MoneyFormRequest {
   key: number;
   edit?: MoneyEntry;
   prefill?: Partial<EntryInput>;
+}
+
+export type PictureMeta = Omit<Picture, 'data'>;
+export const pictureUrl = (id: string) => withBase(`/api/pictures/${encodeURIComponent(id)}`);
+
+/** A saved picture's bytes as a data URL (from the browser's cache after it was shown). */
+async function pictureData(id: string): Promise<string> {
+  const res = await fetch(pictureUrl(id));
+  if (!res.ok) throw new Error(`Picture not found (${res.status})`);
+  const blob = await res.blob();
+  return new Promise((ok, fail) => {
+    const r = new FileReader();
+    r.onload = () => ok(String(r.result));
+    r.onerror = () => fail(new Error('Could not read the picture'));
+    r.readAsDataURL(blob);
+  });
 }
 
 const Ctx = createContext<AppCtx | null>(null);
@@ -303,7 +334,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [writes]);
 
   const importExport = useCallback(async (json: unknown) => {
-    const r = await write<{ added: number; skipped: number }>('/api/import', { method: 'POST', body: JSON.stringify(json) });
+    // BT-111: the pictures go one by one after the bets (the whole file in one request could pass Vercel's 4.5 MB cap);
+    // the file is checked whole first, so a bad picture stops the import before anything is added
+    const { pictures: pics, ...rest } = (json && typeof json === 'object' ? json : {}) as { pictures?: unknown };
+    const parsed = parseImport(json);
+    if (!parsed.ok) throw new Error(parsed.error);
+    const r = await write<{ added: number; skipped: number }>('/api/import', { method: 'POST', body: JSON.stringify(Array.isArray(pics) ? rest : json) });
+    for (const p of parsed.pictures) await write('/api/pictures', { method: 'POST', body: JSON.stringify(p) }).catch(() => undefined);
     setBets(await api<Bet[]>('/api/bets'));
     setEntries(await api<MoneyEntry[]>('/api/money'));
     setBatches(await api<PPBatch[]>('/api/pp'));
@@ -783,7 +820,109 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [write, notify],
   );
 
+  // ---- BT-111: pictures in the descriptions ----
+  const [pictures, setPictures] = useState<Record<string, PictureMeta[]>>({});
+  const picturesRef = useRef(pictures);
+  const asking = useRef(new Set<string>());
+  const setPics = useCallback((fn: (p: Record<string, PictureMeta[]>) => Record<string, PictureMeta[]>) => {
+    picturesRef.current = fn(picturesRef.current);
+    setPictures(picturesRef.current);
+  }, []);
+  const bumpPics = useCallback((betId: string, slot: Slot, by: 1 | -1) => setBets((bs) => bs.map((b) => (b.id === betId ? { ...b, pictures: bumpCount(b.pictures, slot, by) } : b))), []);
+  const loadPictures = useCallback(
+    (ids: string[]) => {
+      // only bets that have pictures, not loaded yet (or changed since: another tab), not being asked for
+      const want = ids.filter((id) => {
+        const b = betsRef.current.find((x) => x.id === id);
+        const n = b ? pictureCount([b]) : 0;
+        return n > 0 && !asking.current.has(id) && picturesRef.current[id]?.length !== n;
+      });
+      if (!want.length) return;
+      want.forEach((id) => asking.current.add(id));
+      api<PictureMeta[]>(`/api/pictures?bet=${want.map(encodeURIComponent).join(',')}`)
+        .then((list) => setPics((p) => ({ ...p, ...Object.fromEntries(want.map((id) => [id, list.filter((x) => x.betId === id)])) })))
+        .catch((e: Error) => notify(`Pictures: ${e.message}`, 'error'))
+        .finally(() => want.forEach((id) => asking.current.delete(id)));
+    },
+    [setPics, notify],
+  );
+  const putPicture = useCallback(
+    async (input: PictureInput) => {
+      const meta = await write<PictureMeta>('/api/pictures', { method: 'POST', body: JSON.stringify(input) });
+      setPics((p) => ({ ...p, [meta.betId]: [...(p[meta.betId] ?? []).filter((x) => x.id !== meta.id), meta] }));
+      bumpPics(meta.betId, meta.slot, 1);
+      return meta;
+    },
+    [write, setPics, bumpPics],
+  );
+  const dropPicture = useCallback(
+    async (p: PictureMeta) => {
+      setPics((all) => ({ ...all, [p.betId]: (all[p.betId] ?? []).filter((x) => x.id !== p.id) }));
+      bumpPics(p.betId, p.slot, -1);
+      try {
+        await write(`/api/pictures/${encodeURIComponent(p.id)}`, { method: 'DELETE' });
+      } catch (e) {
+        setPics((all) => ({ ...all, [p.betId]: [...(all[p.betId] ?? []), p] }));
+        bumpPics(p.betId, p.slot, 1);
+        throw e;
+      }
+    },
+    [write, setPics, bumpPics],
+  );
+  const addPictures = useCallback(
+    async (betId: string, slot: Slot, files: (Blob | Shrunk)[]) => {
+      // the box is shown with what it had before the new ones come in
+      loadPictures([betId]);
+      const made: PictureMeta[] = [];
+      try {
+        for (const f of files) {
+          const s = f instanceof Blob ? await shrinkPicture(f) : f;
+          made.push(await putPicture({ betId, slot, ...s }));
+        }
+      } catch (e) {
+        notify(`Picture not saved: ${(e as Error).message}`, 'error');
+      }
+      if (made.length) {
+        history.record({ label: made.length === 1 ? 'Picture added' : `${made.length} pictures added`, revert: () => Promise.all(made.map((m) => dropPicture(m).catch(() => undefined))) });
+        notify(made.length === 1 ? 'Picture added' : `${made.length} pictures added`);
+      }
+    },
+    [loadPictures, putPicture, dropPicture, history, notify],
+  );
+  const removePicture = useCallback(
+    async (p: PictureMeta) => {
+      // its bytes first, so undo can put it back as it was
+      let data: string;
+      try {
+        data = await pictureData(p.id);
+      } catch (e) {
+        notify((e as Error).message, 'error');
+        return;
+      }
+      try {
+        await dropPicture(p);
+      } catch (e) {
+        notify((e as Error).message, 'error');
+        return;
+      }
+      history.record({ label: 'Picture removed', revert: () => putPicture({ ...p, data }).then(() => undefined).catch(() => undefined) });
+      notify('Picture removed');
+    },
+    [dropPicture, putPicture, history, notify],
+  );
+  const exportPictures = useCallback(async () => {
+    const list = await api<PictureMeta[]>('/api/pictures?all=1');
+    const out: Picture[] = [];
+    for (const p of list) out.push({ ...p, data: await pictureData(p.id) });
+    return out;
+  }, []);
+
   const value: AppCtx = {
+    pictures,
+    loadPictures,
+    addPictures,
+    removePicture,
+    exportPictures,
     nba,
     dutchNotes,
     saveDutchNote: (id, patch, kind) => saveDutchNote(id, patch, kind),

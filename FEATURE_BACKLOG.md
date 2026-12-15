@@ -18,17 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-111 — Pictures in a bet's descriptions
-**In short:** A screenshot can be pasted into a bet's Pre, Live or Post description and is shown with it.
-**Batch:** I
-From the owner, 2026-12-15 (screenshots: the New bet form for "Scottie 6 ass", and two stat tables for Scottie Barnes, his last games and his 54-point game): "images on bet descriptions would help cause these stats for barnes are very important for this bet".
-- In each description box (Pre, Live, Post; bet form and wherever descriptions are edited): Ctrl+V with a picture on the clipboard, or dropping a file, adds it under the text. Several pictures per box.
-- Shown as small thumbnails wherever the description is shown; a click opens the picture full size over the page (Esc closes); an × on hover removes it (undo works).
-- A row with pictures in a description shows it on the description mark, so it is known before opening.
-- Storage: free only. Shrink in the browser before saving (longest side 1600 px, WebP), keep them in the app's own database unless that would slow the Bets page: pictures are never loaded with the table, only when a description is opened. If no free way holds them safely, stop and report instead of building half.
-- Included in the nightly backup (BT-70) and in export / import. Bet cards (betkit, the gauntlet widget) do not show them in this item.
-**Tests:** unit: resize keeps the ratio and the cap; a bet with two pictures survives export → import and backup → restore; e2e: paste a picture into Pre, save, reopen: thumbnail there, click opens it; the Bets page makes no picture request until a description is opened.
-
 ### BT-112 — Dutches by level in Analytics
 **In short:** Analytics splits dutches by how big their total odds are, with the same bands as shots, on top of the dutch types already there.
 **Batch:** J
