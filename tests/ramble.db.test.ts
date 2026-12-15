@@ -1,10 +1,11 @@
 // BT-105: the day's games and bets for SelfChat's Bets chat, read from the database with its own key; the links.
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { NextRequest } from 'next/server';
 import { todayISO } from '@/lib/dates';
+import { slimSchedule } from '@/lib/boxScore';
 import { rambleBetUrl, rambleDay, rambleGameUrl, SELFCHAT_URL } from '@/lib/ramble';
 import { rambleKeyOk } from '@/lib/rambleKey';
 import { sessionToken, SESSION_COOKIE } from '@/lib/auth';
@@ -12,6 +13,9 @@ import type { Bet } from '@/lib/types';
 
 const dir = mkdtempSync(join(tmpdir(), 'bettracker-ramble-'));
 process.env.TURSO_DATABASE_URL = `file:${join(dir, 'test.db').replace(/\\/g, '/')}`;
+// BT-113: the route reads the NBA schedule from the saved copy, never the network
+process.env.NBA_SCHEDULE_FILE = 'tests/fixtures/nba-schedule.json';
+const schedule = slimSchedule(JSON.parse(readFileSync('tests/fixtures/nba-schedule.json', 'utf8')));
 
 const db = await import('@/lib/server/db');
 const { validateBet } = await import('@/lib/validate');
@@ -68,7 +72,7 @@ beforeAll(async () => {
   await add({ betText: 'No game at all', legs: [{ sport: '', game: '', selection: 'No game at all' }] });
 });
 
-const list = async (date: string) => rambleDay(date, await db.readDay(date));
+const list = async (date: string) => rambleDay(date, { ...(await db.readDay(date)), schedule });
 
 describe('the day\'s list', () => {
   it('a 02:00 game belongs to the day before (BT-43)', async () => {

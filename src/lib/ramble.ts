@@ -2,13 +2,15 @@
 // day has (GET /api/ramble, read with RAMBLE_KEY by SelfChat's server, src/lib/rambleKey.ts) and links each bet, dutch
 // and game to its ramble in SelfChat (selfchat SC-39). bettracker never reads or stores the messages. Pure.
 
+import { nbaTeamName, teamIndex, teamOf, type NbaSchedule } from './boxScore';
 import { rowCard } from './cards';
+import { DAY_START_HOUR } from './dates';
 import { groupOutcome } from './dutch';
 import type { DutchNotes } from './dutchNotes';
 import { gameMatchKey } from './gamesInvolved';
 import { formatOdds } from './money';
 import { displayGame } from './table';
-import type { NameCasing } from './tidy';
+import { gameTeams, isFootball, type NameCasing } from './tidy';
 import type { Bet } from './types';
 
 /** SelfChat's address (selfchat SC-22c / SC-39): the one place it is written. */
@@ -39,13 +41,21 @@ export interface RambleGame {
   sport: string;
   /** As the app shows it (BT-78): "Celtics @ Warriors", football "Flamengo x Palmeiras". */
   name: string;
+  /** BT-113: false for a game from the NBA schedule that nobody bet on. */
+  hasBet: boolean;
   bets: RambleBet[];
 }
 
 export interface RambleDay {
   /** The app's day (BT-43: a bet logged at 02:00 is already on the day before), "YYYY-MM-DD". */
   date: string;
+  /**
+   * BT-113: the games with a bet first (in the order first met), then the day's other NBA games by start time. Other
+   * sports list only the games with a bet.
+   */
   games: RambleGame[];
+  /** BT-113: "missing" when the NBA schedule could not be read: the list then has only the games with a bet. */
+  nbaSchedule: 'ok' | 'missing';
 }
 
 export interface RambleInput {
@@ -53,7 +63,33 @@ export interface RambleInput {
   bets: Bet[];
   dutchNotes?: DutchNotes;
   names?: NameCasing;
+  /** BT-113: the NBA schedule (src/lib/server/nbaSchedule.ts); empty or left out = could not be read. */
+  schedule?: NbaSchedule;
 }
+
+/** BT-113: where the owner is: the app's days are his local days (the server runs in UTC). */
+export const APP_TIME_ZONE = 'America/Sao_Paulo';
+
+const dayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: APP_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' });
+
+/**
+ * BT-113: the app's day (BT-43: it ends at 05:00) of an NBA game: its start in the owner's time, the day before until
+ * 05:00. With no start (time TBD), the NBA (US Eastern) date, which is the same day for every game played in the US.
+ */
+export function nbaGameDay(start: string | undefined, etDate: string): string {
+  const t = start ? Date.parse(start) : NaN;
+  return Number.isNaN(t) ? etDate : dayFormat.format(new Date(t - DAY_START_HOUR * 3_600_000));
+}
+
+/** BT-113: the schedule's games on one app day: [away, home] tricodes, by start time. */
+function scheduleGames(schedule: NbaSchedule, date: string): { away: string; home: string; start: string }[] {
+  return schedule.games
+    .filter(([, et, , , start]) => nbaGameDay(start, et) === date)
+    .map(([, et, away, home, start]) => ({ away, home, start: start || `${et}T23:59:59Z` }))
+    .sort((a, b) => a.start.localeCompare(b.start));
+}
+
+const pairKey = (a: string, b: string) => [a, b].sort().join('|');
 
 /** A bet's day as the Bets table groups it: its game date, else the day it was placed. */
 const dayOf = (b: Bet) => b.gameDate || b.placedDate;
@@ -95,7 +131,7 @@ export function rambleDay(date: string, o: RambleInput): RambleDay {
       if (!key) continue;
       let g = games.get(key);
       if (!g) {
-        g = { key, sport: '', name: '', raw: l.game, bets: [] };
+        g = { key, sport: '', name: '', raw: l.game, hasBet: true, bets: [] };
         games.set(key, g);
       }
       if (!g.sport && l.sport.trim()) g.sport = l.sport.trim();
@@ -105,5 +141,28 @@ export function rambleDay(date: string, o: RambleInput): RambleDay {
       }
     }
   }
-  return { date, games: [...games.values()].map(({ raw, ...g }) => ({ ...g, name: displayGame(raw, g.sport, names) })) };
+  const out: RambleGame[] = [...games.values()].map(({ raw, ...g }) => ({ key: g.key, sport: g.sport, name: displayGame(raw, g.sport, names), hasBet: true, bets: g.bets }));
+  // BT-113: the day's other NBA games. A game with a bet is the schedule's game when its two sides are those two teams
+  // however they were typed ("Hornets vs Raptors", "CHA @ TOR"): it stays one entry, the bet's.
+  const schedule = o.schedule;
+  if (!schedule?.games.length) return { date, games: out, nbaSchedule: 'missing' };
+  const index = teamIndex(schedule.teams);
+  const taken = new Set<string>();
+  for (const g of out) {
+    if (isFootball(g.sport)) continue;
+    const sides = gameTeams(g.key);
+    const [a, b] = sides.map((s) => teamOf(index, s));
+    if (sides.length === 2 && a && b && a !== b) taken.add(pairKey(a, b));
+  }
+  const keys = new Set(out.map((g) => g.key));
+  for (const { away, home } of scheduleGames(schedule, date)) {
+    if (taken.has(pairKey(away, home))) continue;
+    taken.add(pairKey(away, home));
+    const name = `${nbaTeamName(away, schedule.teams)} @ ${nbaTeamName(home, schedule.teams)}`;
+    const key = gameMatchKey(name);
+    if (keys.has(key)) continue;
+    keys.add(key);
+    out.push({ key, sport: 'NBA', name, hasBet: false, bets: [] });
+  }
+  return { date, games: out, nbaSchedule: 'ok' };
 }

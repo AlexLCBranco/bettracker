@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-15
+- BT-113 — The ramble feed lists every NBA game of the day (v0.152.0)
+  SelfChat's Bets chat can now ramble about any NBA game of the day, not only the ones with a bet: the list bettracker gives it carries the day's whole slate from calendarkit's schedule, a game with a bet still one entry.
 - BT-112 — Dutches by level in Analytics (v0.151.0)
   The Dutches tab has a "By level" table (Under mini, Mini, Semi, Pepsi, Solo level, from the combined odds, with the shot bands) that follows the type buttons ("Single player · Pepsi level"), and each dutch row says its level after its type.
 - BT-111 — Pictures in a bet's descriptions (v0.150.0)

@@ -10,7 +10,7 @@ const teams = teamIndex(schedule.teams);
 describe('the feed', () => {
   it('is cut down to teams and games; games with an undecided team are left out', () => {
     expect(schedule.games).toHaveLength(7);
-    expect(schedule.games[0]).toEqual(['0022600001', '2026-10-20', 'BOS', 'DET']);
+    expect(schedule.games[0]).toEqual(['0022600001', '2026-10-20', 'BOS', 'DET', '2026-10-20T19:00:00Z']);
     expect(schedule.teams.find((t) => t.tricode === 'PHI')).toEqual({ tricode: 'PHI', name: '76ers', city: 'Philadelphia', slug: 'sixers' });
     expect(slimSchedule(null)).toEqual(NO_SCHEDULE);
     expect(slimSchedule({ leagueSchedule: {} })).toEqual(NO_SCHEDULE);

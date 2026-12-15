@@ -18,15 +18,4 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-113 — The ramble feed lists every NBA game of the day
-**In short:** SelfChat can ask bettracker for all of a day's NBA games, not only the ones with a bet, so every game can be rambled about.
-**Batch:** K
-From the owner, 2026-12-15 (screenshot of the game chips in SelfChat's Bets chat: Pelicans @ Lakers, Warriors @ Grizzlies, Knicks @ Rockets, Nets @ Pistons, 76ers @ Magic, Raptors @ Hornets, Hawks @ Suns): "there were more games this day s maybe pull these from the gauntlet maybe or calendarkit idk".
-Today `/bets/api/ramble?date=` (BT-105) returns the games that have a bet. SelfChat's side is selfchat SC-43, which waits for this.
-- The answer for a day also carries every NBA game of that day (the app's day, ends 05:00), each marked as having a bet or not, written the way bettracker writes games ("Raptors @ Hornets") so a game with a bet and the same game from the schedule are one entry, never two.
-- Source: the schedule CalendarKit already publishes on the same site (gauntlet-home.vercel.app/calendar), read on the server and cached for the day; no new paid service, no extra request per page view of the Bets page. If that file cannot be read from here for free, stop and report.
-- Schedule unreachable: the answer is what it is today (games with a bet) and says the schedule was missing; never an error.
-- Football and other sports: unchanged, games with a bet only.
-**Tests:** unit: merge of schedule games and bet games (same game typed "Hornets vs Raptors" is one entry); a day with no bets returns the full slate; schedule fetch failing returns the bet games; the 05:00 day line. e2e against a stubbed schedule.
-
 ## Held (needs the owner's "go"; never built from "build the backlog")

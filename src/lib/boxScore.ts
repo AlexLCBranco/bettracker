@@ -11,8 +11,11 @@ import type { Bet } from './types';
 /** The feed cut down to what the links need (sent to the browser once). */
 export interface NbaSchedule {
   teams: NbaTeam[];
-  /** [gameId, NBA (US Eastern) date "YYYY-MM-DD", away tricode, home tricode] */
-  games: [string, string, string, string][];
+  /**
+   * [gameId, NBA (US Eastern) date "YYYY-MM-DD", away tricode, home tricode, start (real UTC ISO; "" while the time is
+   * TBD, BT-113)]
+   */
+  games: [string, string, string, string, string?][];
 }
 
 export interface NbaTeam {
@@ -47,6 +50,12 @@ const TEAMS: [tricode: string, city: string, name: string][] = [
   ['OKC', 'Oklahoma City', 'Thunder'], ['ORL', 'Orlando', 'Magic'], ['PHI', 'Philadelphia', '76ers'], ['PHX', 'Phoenix', 'Suns'], ['POR', 'Portland', 'Trail Blazers'],
   ['SAC', 'Sacramento', 'Kings'], ['SAS', 'San Antonio', 'Spurs'], ['TOR', 'Toronto', 'Raptors'], ['UTA', 'Utah', 'Jazz'], ['WAS', 'Washington', 'Wizards'],
 ];
+
+/** BT-113: a team's name as bettracker writes it ("Hornets"): the table's, else the feed's, else the tricode. */
+export function nbaTeamName(tricode: string, feed: NbaTeam[] = []): string {
+  const tri = tricode.toUpperCase();
+  return TEAMS.find(([t]) => t === tri)?.[2] ?? (feed.find((t) => t.tricode.toUpperCase() === tri)?.name || tri);
+}
 
 /** Common short names, as typed by hand. */
 const SHORT: Record<string, string[]> = {
@@ -168,7 +177,8 @@ export function gameMarks(links: GameLink[], bets: Pick<Bet, 'legs' | 'gameDate'
 /** The feed as the NBA serves it → what the links need. Games with an undecided team are left out. */
 export function slimSchedule(raw: unknown): NbaSchedule {
   type T = { teamId?: number; teamName?: string; teamCity?: string; teamTricode?: string; teamSlug?: string };
-  const dates = (raw as { leagueSchedule?: { gameDates?: { games?: { gameId?: string; gameDateEst?: string; homeTeam?: T; awayTeam?: T }[] }[] } })?.leagueSchedule?.gameDates;
+  type G = { gameId?: string; gameDateEst?: string; gameDateTimeUTC?: string; gameStatus?: number; gameStatusText?: string; homeTeam?: T; awayTeam?: T };
+  const dates = (raw as { leagueSchedule?: { gameDates?: { games?: G[] }[] } })?.leagueSchedule?.gameDates;
   if (!Array.isArray(dates)) return NO_SCHEDULE;
   const teams = new Map<string, NbaTeam>();
   const games: NbaSchedule['games'] = [];
@@ -178,7 +188,10 @@ export function slimSchedule(raw: unknown): NbaSchedule {
       const [a, h] = [g.awayTeam, g.homeTeam];
       if (!g.gameId || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !a?.teamId || !h?.teamId || !a.teamTricode || !h.teamTricode) continue;
       for (const t of [a, h]) if (!teams.has(t.teamTricode!)) teams.set(t.teamTricode!, { tricode: t.teamTricode!, name: t.teamName ?? '', city: t.teamCity ?? '', slug: t.teamSlug ?? '' });
-      games.push([String(g.gameId), date, a.teamTricode, h.teamTricode]);
+      // the feed keeps a placeholder start while the time is TBD (calendarkit's parse.ts): no start then
+      const tbd = g.gameStatus === 1 && /^tbd$/i.test(String(g.gameStatusText ?? '').trim());
+      const start = !tbd && typeof g.gameDateTimeUTC === 'string' && !Number.isNaN(Date.parse(g.gameDateTimeUTC)) ? g.gameDateTimeUTC : '';
+      games.push([String(g.gameId), date, a.teamTricode, h.teamTricode, start]);
     }
   return { teams: [...teams.values()], games };
 }
