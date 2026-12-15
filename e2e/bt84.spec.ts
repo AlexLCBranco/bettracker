@@ -54,7 +54,7 @@ test('BT-84: a dutch is named from its splits, renamed, cleared, and follows a s
   await expect(name).toHaveText('Franz 28 pts or 10 ast');
 
   // a click on the row's text selects the dutch (it does not open the name); the ⋯ menu renames too
-  await dutch.getByTestId('bet-text').click();
+  await name.click();
   await expect(dutch).toHaveAttribute('data-selected', 'true');
   await expect(page.getByRole('textbox', { name: 'Dutch name' })).toHaveCount(0);
   await dutch.hover();
