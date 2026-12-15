@@ -3,7 +3,7 @@ import { getLabelTones, saveLabelTones } from '@/lib/server/db';
 
 export const dynamic = 'force-dynamic';
 
-/** Label tones: { "<label key>": "positive" | "neutral" } for the green / grey labels; every other label is red. */
+/** Label tones: { "<label key>": tone } for the labels not of their default tone (red, or a starter label's own). */
 export async function GET() {
   return NextResponse.json(await getLabelTones(), { headers: { 'Cache-Control': 'no-store' } });
 }

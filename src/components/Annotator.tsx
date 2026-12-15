@@ -7,7 +7,7 @@ import { useMemo, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { distinctLegs, knownLegResults, parseSoloLine, planActuals, soloLine, soloSettle, type LegEdit, type LossEntry } from '@/lib/actuals';
 import { dutchLabel, groupLink, planDutchLabel, planRolloverLabel, rolloverLabel } from '@/lib/dutchNotes';
 import { joinLabelLink, splitLabelLink } from '@/lib/labelLink';
-import { normalize } from '@/lib/autocomplete';
+import { labelContext, normalize } from '@/lib/autocomplete';
 import { RESULT_LABEL, type Bet, type Result } from '@/lib/types';
 import { INJURY_LABEL, injuryTally, injuryTitle, isInjuryLabel } from '@/lib/injury';
 import { formatMoney } from '@/lib/money';
@@ -208,13 +208,16 @@ export function Annotator(props: Props) {
     }
   };
 
-  const labelSuggestions = (q: string) => suggestFor('label', q);
+  // BT-109: labels for the bet's (the dutch's) sport and market
+  const ctx = labelContext(props.kind === 'bet' ? props.bet.legs : group.flatMap((b) => b.legs));
+  const labelsFor = (q: string) => suggestFor('label', q, ctx.sport, undefined, ctx.market);
+  const labelSuggestions = (q: string) => labelsFor(q);
   // the solo line: "#" starts the label, which is what gets suggested (recent labels on an empty line)
   const lineSuggestions = (q: string) => {
     const i = q.indexOf('#');
-    if (i < 0) return q.trim() ? [] : suggestFor('label', '').map((l) => `#${l}`);
+    if (i < 0) return q.trim() ? [] : labelsFor('').map((l) => `#${l}`);
     const before = q.slice(0, i).trim();
-    return suggestFor('label', q.slice(i + 1)).filter((l) => normalize(l) !== normalize(q.slice(i + 1))).map((l) => `${before ? `${before} ` : ''}#${l}`);
+    return labelsFor(q.slice(i + 1)).filter((l) => normalize(l) !== normalize(q.slice(i + 1))).map((l) => `${before ? `${before} ` : ''}#${l}`);
   };
 
   return (

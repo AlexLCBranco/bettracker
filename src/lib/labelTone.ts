@@ -1,11 +1,13 @@
 // Label tones (owner, 2026-11-27): a label is negative (red, the default: "my bad", "lost by one"), positive (green:
 // "nailed it") or neutral (grey). The tone belongs to the label's name, not to one bet, so every bet with that label
-// shows the same colour. Stored as { key: 'positive' | 'neutral' }; anything not listed is negative.
+// shows the same colour. Stored as { key: tone } for the labels whose tone is not their default; anything not listed
+// has its default: red, or a starter label's own tone (BT-109, src/lib/labelStarters.ts).
 
+import { defaultToneOf } from './labelStarters';
 import { normalize } from './normalize';
 
 export type LabelTone = 'positive' | 'negative' | 'neutral';
-export type LabelTones = Record<string, 'positive' | 'neutral'>;
+export type LabelTones = Record<string, LabelTone>;
 
 /** The order a chip click goes through. */
 export const TONES: LabelTone[] = ['negative', 'positive', 'neutral'];
@@ -17,25 +19,25 @@ export const DEFAULT_TONE = 'negative' as const;
 /** The key a label's tone is kept under: case, accents and spacing do not matter. */
 export const labelKey = (label: string) => normalize(label.replace(/\s+/g, ' ').trim());
 
-export const toneOf = (tones: LabelTones, label: string): LabelTone => (tones[labelKey(label)] ?? DEFAULT_TONE);
+export const toneOf = (tones: LabelTones, label: string): LabelTone => tones[labelKey(label)] ?? defaultToneOf(label);
 
-/** The map with one label's tone set (negative drops its entry). */
+/** The map with one label's tone set (the label's default tone drops its entry). */
 export function withTone(tones: LabelTones, label: string, tone: LabelTone): LabelTones {
   const key = labelKey(label);
   if (!key) return tones;
   const next = { ...tones };
-  if (tone === DEFAULT_TONE) delete next[key];
+  if (tone === defaultToneOf(key)) delete next[key];
   else next[key] = tone;
   return next;
 }
 
-/** A stored or sent map, cleaned: only non-empty keys marked positive or neutral. */
+/** A stored or sent map, cleaned: only non-empty keys with a tone that is not their default. */
 export function readLabelTones(raw: unknown): LabelTones {
   const out: LabelTones = {};
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
   for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
     const key = labelKey(k).slice(0, 60);
-    if (key && (v === 'positive' || v === 'neutral')) out[key] = v;
+    if (key && (v === 'positive' || v === 'neutral' || v === 'negative') && v !== defaultToneOf(key)) out[key] = v;
   }
   return out;
 }

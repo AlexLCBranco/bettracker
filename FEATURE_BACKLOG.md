@@ -18,16 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-109 — Label suggestions that fit the sport and the market, moneylines first
-**In short:** The Label box offers labels made for the kind of bet: on an NBA moneyline "buzzer beater", on a football one "lost in injury time".
-**Batch:** H
-From the owner, 2026-12-15: "gimme a label for moneylines like dynamic to sport so buzzer beater or loss over injury time stuff like that labels like that are gonna be very specific i dont use that many different markets usually".
-- The Label box's suggestions (bet form, T editor, inline label) depend on the bet's sport and market, like the market suggestions of BT-98. Order: labels he already used on that sport + market (most used first), then the starter list, then his other labels.
-- Starter lists, moneyline only for now (a market counts as moneyline by the same rule Analytics uses for ML): NBA: "buzzer beater", "lost at the buzzer", "lost in OT", "won in OT", "blew the lead", "comeback". Football: "lost in injury time", "won in injury time", "late equaliser", "red card", "penalty". Each starter label comes with its tone (BT label tones): the losing ones red, the winning ones green.
-- Other markets get no starter list yet: only his own used labels for that sport + market. The lists live in one file, easy to add to.
-- Typing anything else still works; nothing is forced.
-**Tests:** unit: suggestions for (NBA, ML), (Football, ML), (NBA, pts) with a history of used labels: order and no football label on an NBA bet; e2e: new NBA moneyline, focus Label, "buzzer beater" is offered; pick it, the chip shows green.
-
 ### BT-110 — Label "OBJECTIVELY HORRIBLE COACHING DECISION", with the reason on hover
 **In short:** A ready-made label for a bet a coach ruined, and hovering it shows the sentence saying what the coach did.
 **Batch:** H

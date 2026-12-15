@@ -4,7 +4,10 @@
 // A game narrows to the chosen sport, falling back to all sports when that finds nothing. BT-98: a market or selection
 // comes only from bets of the same sport, never another sport's (no fall-back): the sport typed, else the one the typed
 // game was last used with; with neither, nothing is suggested.
+// BT-109: a label follows the bet's sport and market: labels used on that sport + market (most used first), then the
+// starter list (src/lib/labelStarters.ts), then the other labels.
 
+import { isStarterLabel, starterLabels } from './labelStarters';
 import { normalize } from './normalize';
 import { bestSpelling, nameCasing, showGame, tidyGame, tidyNames, tidyUnits, type NameCasing } from './tidy';
 import type { Bet } from './types';
@@ -15,6 +18,8 @@ export type Field = (typeof FIELDS)[number];
 interface Use {
   t: number;
   sport: string;
+  /** BT-109: labels only, the bet's market (normalized) when all its legs share one. */
+  market?: string;
 }
 interface Entry {
   value: string;
@@ -39,25 +44,26 @@ function tidyValue(field: Field, value: string, names: NameCasing): string {
 export function buildIndex(bets: Bet[]): SuggestIndex {
   const index = Object.fromEntries(FIELDS.map((f) => [f, new Map<string, Entry>()])) as SuggestIndex;
   const names = betNames(bets);
-  const add = (field: Field, value: string, t: number, sport = '') => {
+  const add = (field: Field, value: string, t: number, sport = '', market?: string) => {
     const v = tidyValue(field, value, names);
     if (!v) return;
     const key = normalize(v);
     const map = index[field];
     const e = map.get(key);
-    if (!e) map.set(key, { value: v, uses: [{ t, sport }] });
+    const use: Use = market === undefined ? { t, sport } : { t, sport, market };
+    if (!e) map.set(key, { value: v, uses: [use] });
     else {
       const latest = Math.max(...e.uses.map((u) => u.t));
       // the proper spelling ("McCain" over "Mccain"), else the most recent one
       e.value = bestSpelling([e.value, v], t >= latest ? v : e.value);
-      e.uses.push({ t, sport });
+      e.uses.push(use);
     }
   };
   for (const b of bets) {
     const t = Date.parse(b.createdAt) || 0;
     add('book', b.book, t);
     add('betText', b.betText, t);
-    add('label', b.label ?? '', t);
+    if (b.label) add('label', b.label, t, one(b.legs.map((l) => l.sport)), one(b.legs.map((l) => l.market)));
     for (const l of b.legs) {
       const sport = normalize(l.sport);
       add('sport', l.sport, t);
@@ -69,12 +75,23 @@ export function buildIndex(bets: Bet[]): SuggestIndex {
   return index;
 }
 
+/** The one value (normalized) all legs share; '' when they differ or none is set. */
+const one = (vs: string[]) => {
+  const set = new Set(vs.map(normalize).filter(Boolean));
+  return set.size === 1 ? [...set][0]! : '';
+};
+
+/** BT-109: the sport and market a bet's label is suggested for: the one all its legs share ('' when they differ). */
+export const labelContext = (legs: { sport: string; market: string }[]) => ({ sport: one(legs.map((l) => l.sport)), market: one(legs.map((l) => l.market)) });
+
 const LEG_FIELDS: Field[] = ['game', 'market', 'selection'];
 
 export interface SuggestOptions {
   sport?: string;
   /** BT-98: the game typed on the same leg, to take the sport from when none is set. */
   game?: string;
+  /** BT-109: labels only, the bet's market (with its sport, it picks the labels and the starter list). */
+  market?: string;
   limit?: number;
   now?: number;
 }
@@ -88,6 +105,7 @@ export function suggest(index: SuggestIndex, field: Field, query: string, opts: 
     const uses = index.game.get(normalize(v))?.uses.filter((u) => u.sport) ?? [];
     return showGame(v, uses.reduce((a, u) => (u.t >= a.t ? u : a), { t: -Infinity, sport: '' }).sport);
   };
+  if (field === 'label') return labels(index, query, opts.sport ?? '', opts.market ?? '', limit, now);
   const run = (bySport: string) => rank([...index[field].values()], query, bySport, now).slice(0, limit).map(shown);
   if (field === 'market' || field === 'selection') {
     const s = sport || gameSport(index, opts.game ?? '');
@@ -104,6 +122,34 @@ export function suggest(index: SuggestIndex, field: Field, query: string, opts: 
 export function gameSport(index: SuggestIndex, game: string): string {
   const uses = index.game.get(normalize(tidyGame(game)))?.uses.filter((u) => u.sport) ?? [];
   return uses.reduce((a, u) => (u.t >= a.t ? u : a), { t: -Infinity, sport: '' }).sport;
+}
+
+/** BT-109: labels used on this sport + market (most used first), then the starter list, then the other labels. */
+function labels(index: SuggestIndex, query: string, sport: string, market: string, limit: number, now: number): string[] {
+  const q = normalize(query);
+  const s = normalize(sport);
+  const m = normalize(market);
+  const fits = (v: string) => !q || normalize(v).includes(q);
+  const used =
+    s && m
+      ? [...index.label.values()]
+          .map((e) => ({ e, n: e.uses.filter((u) => u.sport === s && u.market === m) }))
+          .filter((x) => x.n.length && fits(x.e.value))
+          .sort((a, b) => b.n.length - a.n.length || Math.max(...b.n.map((u) => u.t)) - Math.max(...a.n.map((u) => u.t)))
+          .map((x) => x.e.value)
+      : [];
+  const out: string[] = [];
+  const seen = new Set<string>();
+  const starters = starterLabels(sport, market);
+  // the other labels, without another sport's starter labels (a football one is never offered on an NBA bet)
+  const others = rank([...index.label.values()], query, '', now).filter((v) => !isStarterLabel(v));
+  for (const v of [...used, ...starters.filter(fits), ...others]) {
+    const k = normalize(v);
+    if (seen.has(k)) continue;
+    seen.add(k);
+    out.push(v);
+  }
+  return out.slice(0, limit);
 }
 
 function rank(entries: Entry[], query: string, sport: string, now: number): string[] {

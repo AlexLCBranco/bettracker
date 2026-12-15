@@ -18,6 +18,7 @@ import { useApp } from './AppProvider';
 import { Autocomplete } from './Autocomplete';
 import { ToneToggle } from './Annotator';
 import { toneOf, type LabelTone } from '@/lib/labelTone';
+import { labelContext } from '@/lib/autocomplete';
 import { MoneySelect } from './Money';
 import { OddsInput } from './OddsInput';
 import { WhatIfPreview } from './WhatIf';
@@ -400,7 +401,7 @@ function FormBody() {
           <L label="Label">
             <span className="flex items-center gap-2">
               <span className="min-w-0 flex-1">
-                <Autocomplete value={f.label} onChange={(v) => set('label', v)} getSuggestions={(q) => suggestFor('label', q)} placeholder="lost by one" aria-label="Label" />
+                <Autocomplete value={f.label} onChange={(v) => set('label', v)} getSuggestions={(q) => { const c = labelContext(f.type === 'solo' ? [f] : f.legs); return suggestFor('label', q, c.sport, undefined, c.market); }} placeholder="lost by one" aria-label="Label" />
               </span>
               {f.label.trim() && <ToneToggle tone={tonePick ?? toneOf(labelTones, f.label)} onChange={setTonePick} />}
             </span>

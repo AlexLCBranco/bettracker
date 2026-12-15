@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-15
+- BT-109 — Label suggestions that fit the sport and the market, moneylines first (v0.148.0)
+  The Label box offers the labels used on that sport and market first, then ready-made ones for NBA and football moneylines ("buzzer beater" green, "lost in injury time" red), then the other labels.
 - BT-108 — A "Today" tab with the latest bet first (v0.147.0)
   The Bets page has Today first in its tabs, with a count: every bet placed today (the day ends at 05:00), the one added last at the top, no day headings; ?tab=today opens it.
 - BT-107 — A cashed-out bet leaves the Open tab at once (v0.146.0)
