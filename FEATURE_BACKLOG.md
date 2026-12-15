@@ -18,16 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-112 — Dutches by level in Analytics
-**In short:** Analytics splits dutches by how big their total odds are, with the same bands as shots, on top of the dutch types already there.
-**Batch:** J
-From the owner, 2026-12-15: "dutch bets should be displayed in the analytics section differently cause there are different types of dutch bets on top of the existing types i mean the types according to their total odds so mini dutches semi dutches pepsi dutches and solo level dutches im not sure about the names yet maybe they all should get level in their name".
-- A dutch's level comes from its total odds, with the shot system's bands (BT-61): 1.10 to 1.32 Mini, 1.33 to 1.50 Semi, 1.51 to 1.79 Pepsi, 1.80 and up Solo. Below 1.10: "Under mini".
-- Names for now, all with "level" as he suggested: "Mini level", "Semi level", "Pepsi level", "Solo level". They are provisional (his words: "im not sure about the names yet"): keep them in one place so a rename is one line. "Solo level" is read in chat as the 1.80+ band; the owner has not confirmed that reading.
-- Analytics, dutch section (BT-41 / BT-85): a breakdown by level (count, won / lost, staked, profit, ROI, break-even win rate as in BT-71), and the level usable together with the existing type (Single player / Multi player), so "Single player · Pepsi level" can be read.
-- The dutch's row on the Bets page shows its level next to its type ("Dutch - Single Player · Pepsi level").
-**Tests:** unit: level at 1.09, 1.10, 1.32, 1.33, 1.50, 1.51, 1.79, 1.80; the breakdown's rows add up to the dutch totals already shown; e2e: Analytics shows the four level rows for seeded dutches.
-
 ### BT-113 — The ramble feed lists every NBA game of the day
 **In short:** SelfChat can ask bettracker for all of a day's NBA games, not only the ones with a bet, so every game can be rambled about.
 **Batch:** K

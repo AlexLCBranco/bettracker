@@ -1,4 +1,4 @@
-// BT-88: a dutch's row starts with "Dutch · Single player" (or Multi player), then its name; the type is said once.
+// BT-88 (BT-112: then its level): a dutch's row starts with "Dutch · Single player" (or Multi player), then its name; the type is said once.
 import { createBet, expect, test } from './helpers';
 
 test('BT-88: the Dutch tag with its type, then the name, and the columns stay put', async ({ page, request, tag }) => {
@@ -16,8 +16,8 @@ test('BT-88: the Dutch tag with its type, then the name, and the columns stay pu
 
   const row = (id: string) => page.locator(`[data-dutch-id="${id}"]`);
   for (const [id, text, name] of [
-    [single, 'Dutch · Single player', 'Franz 30 pts or 10 ast'],
-    [multi, 'Dutch · Multi player', 'Franz 30 pts / Mobley 12 reb'],
+    [single, 'Dutch · Single player · Semi level', 'Franz 30 pts or 10 ast'],
+    [multi, 'Dutch · Multi player · Semi level', 'Franz 30 pts / Mobley 12 reb'],
   ] as const) {
     const tagEl = row(id).getByTestId('dutch-tag');
     await expect(tagEl).toHaveText(text);
@@ -36,7 +36,7 @@ test('BT-88: the Dutch tag with its type, then the name, and the columns stay pu
 
   // a click on the type still turns it to the other
   await row(multi).getByTestId('dutch-type-chip').click();
-  await expect(row(multi).getByTestId('dutch-tag')).toHaveText('Dutch · Single player');
+  await expect(row(multi).getByTestId('dutch-tag')).toHaveText('Dutch · Single player · Semi level');
 
   // a long name wraps after the tag: its first line stays beside the tag
   const long = 'Franz thirty points or ten assists or maybe a triple double on a very long night in Cleveland against Mobley';

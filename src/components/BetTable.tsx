@@ -39,6 +39,7 @@ import type { Settler } from './useSettle';
 import { losingLegs } from '@/lib/actuals';
 import { DUTCH_TYPE_LABEL, dutchLabel, dutchTexts, groupLink, rolloverLabel } from '@/lib/dutchNotes';
 import { dutchName, dutchTag, dutchType, rolloverName, typedDutchName } from '@/lib/dutchName';
+import { DUTCH_LEVEL_LABEL, dutchLevel } from '@/lib/dutchLevel';
 import { normalize } from '@/lib/autocomplete';
 import { Annotator, LabelChip, LossLine } from './Annotator';
 import { BankOnWinMark } from './BankOnWin';
@@ -764,6 +765,7 @@ function DutchGroup({ bets, dutchId, day, open, toggle, selected, multi, desc, s
   // BT-44: the whole dutch is a no brainer
   const nb = isNoBrainer(bets);
   const toggleNB = useToggleNoBrainer();
+  const level = dutchLevel(s.combinedOdds);
   const annotateHere = () => {
     select(key);
     annotate(key);
@@ -776,7 +778,7 @@ function DutchGroup({ bets, dutchId, day, open, toggle, selected, multi, desc, s
           <div className={`${TEXT} flex flex-wrap items-center gap-x-1.5`} data-testid="bet-text" title={names}>
             <span className="min-w-0">
               {/* BT-88: "Dutch · Single player" first (a click on the type turns it to the other), then the name, in one flow so a long name wraps after the tag */}
-              <span className="mr-1.5 inline-block whitespace-nowrap rounded border border-sky-400/40 bg-sky-400/10 px-1 align-[1px] text-[10px] font-bold uppercase leading-4 tracking-wide text-sky-300" data-testid="dutch-tag" title={dutchTag(kind)}>
+              <span className="mr-1.5 inline-block whitespace-nowrap rounded border border-sky-400/40 bg-sky-400/10 px-1 align-[1px] text-[10px] font-bold uppercase leading-4 tracking-wide text-sky-300" data-testid="dutch-tag" title={`${dutchTag(kind)} · ${DUTCH_LEVEL_LABEL[level]}`}>
                 Dutch ·{' '}
                 <button
                   type="button"
@@ -791,6 +793,11 @@ function DutchGroup({ bets, dutchId, day, open, toggle, selected, multi, desc, s
                 >
                   {DUTCH_TYPE_LABEL[kind]}
                 </button>
+                {/* BT-112: its level, from the combined odds */}
+                <span data-testid="dutch-level" data-level={level}>
+                  {' '}
+                  · {DUTCH_LEVEL_LABEL[level]}
+                </span>
               </span>
               {renaming ? (
                 <DutchNameInput value={title} onDone={(v) => (setRenaming(false), v != null && rename(v))} />

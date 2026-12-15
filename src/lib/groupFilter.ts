@@ -14,7 +14,7 @@ import { rowDate } from './table';
 import type { Bet } from './types';
 
 // BT-69: 'day' / 'week' come from the Analytics Calendar (a day, or a week by its Monday)
-export type GroupKind = Dimension | 'dutchSplits' | 'dutchOdds' | 'dutchType' | 'bet' | 'day' | 'week';
+export type GroupKind = Dimension | 'dutchSplits' | 'dutchOdds' | 'dutchType' | 'dutchLevel' | 'bet' | 'day' | 'week';
 
 export interface GroupFilter {
   kind: GroupKind;
@@ -35,6 +35,7 @@ export const GROUP_PARAM: Record<GroupKind, string> = {
   dutchSplits: 'dutchSplits',
   dutchOdds: 'dutchOdds',
   dutchType: 'dutchType',
+  dutchLevel: 'dutchLevel',
   bet: 'bet',
   day: 'day',
   week: 'week',
@@ -42,7 +43,7 @@ export const GROUP_PARAM: Record<GroupKind, string> = {
 const KINDS = Object.keys(GROUP_PARAM) as GroupKind[];
 const TEXT_KINDS = new Set<GroupKind>(['sport', 'book', 'market', 'label']);
 
-export const GROUP_LABEL: Record<GroupKind, string> = { ...DIMENSION_LABEL, dutchSplits: 'Dutch splits', dutchOdds: 'Dutch odds', dutchType: 'Dutch type', bet: 'Bet', day: 'Day', week: 'Week' };
+export const GROUP_LABEL: Record<GroupKind, string> = { ...DIMENSION_LABEL, dutchSplits: 'Dutch splits', dutchOdds: 'Dutch odds', dutchType: 'Dutch type', dutchLevel: 'Dutch level', bet: 'Bet', day: 'Day', week: 'Week' };
 
 // the "Not set" / "Mixed" / "No label" keys start with \u0000: written "~not-set" in the address
 const encodeKey = (k: string) => k.replace(/^\u0000/, '~');
@@ -98,9 +99,10 @@ export function matchGroup(bets: Bet[], g: GroupFilter, notes: DutchNotes = {}):
     const hit = bets.filter((b) => b.id === g.key);
     return { bets: hit, label: hit[0] ? hit[0].betText || hit[0].legs.map((l) => l.selection).filter(Boolean).join(' + ') || 'one bet' : '' };
   }
-  if (g.kind === 'dutchSplits' || g.kind === 'dutchOdds') {
+  if (g.kind === 'dutchSplits' || g.kind === 'dutchOdds' || g.kind === 'dutchLevel') {
     const keys = dutchGroupKeys(bets);
-    const pick = (b: Bet) => (b.dutchId ? keys.get(b.dutchId)?.[g.kind === 'dutchSplits' ? 'splits' : 'odds'] : undefined);
+    const field = g.kind === 'dutchSplits' ? 'splits' : g.kind === 'dutchOdds' ? 'odds' : 'level';
+    const pick = (b: Bet) => (b.dutchId ? keys.get(b.dutchId)?.[field] : undefined);
     const hit = bets.filter((b) => pick(b)?.key === g.key);
     return { bets: hit, label: hit[0] ? pick(hit[0])!.label : '' };
   }

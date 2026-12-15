@@ -27,7 +27,7 @@ describe('splitPositions', () => {
 describe('dutchStats', () => {
   it('empty: nothing settled, ratios null (shown "-"), never NaN', () => {
     const s = dutchStats([bet({ result: 'won' })]);
-    expect(s).toMatchObject({ settled: 0, roi: null, winRate: null, averageOdds: null, splitHitRate: null, positions: [], bySplits: [], byOdds: [] });
+    expect(s).toMatchObject({ settled: 0, roi: null, winRate: null, averageOdds: null, splitHitRate: null, positions: [], bySplits: [], byOdds: [], byLevel: [] });
     expect(JSON.stringify(s)).not.toContain('NaN');
   });
 

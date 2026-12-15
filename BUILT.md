@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-15
+- BT-112 — Dutches by level in Analytics (v0.151.0)
+  The Dutches tab has a "By level" table (Under mini, Mini, Semi, Pepsi, Solo level, from the combined odds, with the shot bands) that follows the type buttons ("Single player · Pepsi level"), and each dutch row says its level after its type.
 - BT-111 — Pictures in a bet's descriptions (v0.150.0)
   Ctrl+V or drop a screenshot into a Pre, Live or Post note (the table's notes or the bet form) and it shows as a thumbnail under the text; a click opens it full size, the × removes it (undo puts it back), and the note mark shows a small picture icon.
 - Fix: the Bets page asks for the password before showing anything (v0.149.1)

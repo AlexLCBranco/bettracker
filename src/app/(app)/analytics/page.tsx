@@ -29,7 +29,7 @@ import { periodRange, previousRange } from '@/lib/period';
 import { todayISO } from '@/lib/dates';
 import { PeriodSwitch, usePeriod, useStoredFlag } from '@/components/Period';
 import { vsText } from '@/lib/headline';
-import { groupHref, type GroupKind } from '@/lib/groupFilter';
+import { groupHref, type GroupFilter, type GroupKind } from '@/lib/groupFilter';
 import Link from 'next/link';
 import { CalendarView } from '@/components/CalendarView';
 import { isMonth } from '@/lib/calendar';
@@ -347,6 +347,16 @@ function Analytics() {
                       </tbody>
                     </table>
                   </div>
+                  {/* BT-112: by level, for the type chosen above ("Single player · Pepsi level") */}
+                  <DutchTable
+                    label="By level"
+                    rows={dutchKind ? dutches.byLevel.map((r) => ({ ...r, label: `${DUTCH_TYPE_LABEL[dutchKind]} · ${r.label}` })) : dutches.byLevel}
+                    scope={scope}
+                    fmt={fmt}
+                    units={!!unitBets}
+                    kind="dutchLevel"
+                    also={dutchKind ? [{ kind: 'dutchType', key: dutchKind }] : []}
+                  />
                   <DutchTable label="By number of splits" rows={dutches.bySplits} scope={scope} fmt={fmt} units={!!unitBets} kind="dutchSplits" />
                   <DutchTable label="By combined odds" rows={dutches.byOdds} scope={scope} fmt={fmt} units={!!unitBets} kind="dutchOdds" />
                 </div>
@@ -572,7 +582,7 @@ const TYPE_EXTRA: DutchExtra = {
 
 type DutchExtra = { heads: { label: string; title: string }[]; cells(r: Row): ReactNode };
 
-function DutchTable({ label, rows, scope, fmt, units, kind, extra, className }: { label: string; rows: Row[]; scope: MoneyScope; fmt(n: number): string; units: boolean; kind: GroupKind; extra?: DutchExtra; className?: string }) {
+function DutchTable({ label, rows, scope, fmt, units, kind, also = [], extra, className }: { label: string; rows: Row[]; scope: MoneyScope; fmt(n: number): string; units: boolean; kind: GroupKind; also?: GroupFilter[]; extra?: DutchExtra; className?: string }) {
   const router = useRouter();
   const maxAbsProfit = Math.max(...rows.map((r) => Math.abs(r.profit)), 0);
   return (
@@ -597,7 +607,7 @@ function DutchTable({ label, rows, scope, fmt, units, kind, extra, className }: 
         </thead>
         <tbody>
           {rows.map((r) => (
-            <BreakdownRow key={r.key} r={r} maxAbsProfit={maxAbsProfit} scope={scope} fmt={fmt} units={units} open={() => router.push(groupHref([{ kind, key: r.key }]))} extra={extra?.cells(r)} />
+            <BreakdownRow key={r.key} r={r} maxAbsProfit={maxAbsProfit} scope={scope} fmt={fmt} units={units} open={() => router.push(groupHref([...also, { kind, key: r.key }]))} extra={extra?.cells(r)} />
           ))}
         </tbody>
       </table>
