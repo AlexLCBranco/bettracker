@@ -169,7 +169,7 @@ function Bets() {
   }, [filtered, tab, today, gameFilter]);
   const shown = useMemo(() => tabBets(days), [days]);
   const keys = useMemo(() => rowKeys(days), [days]);
-  const counts = useMemo(() => ({ banked: rowKeys(tabDays(filtered, 'banked', today)).length, settle: settleCount(filtered, today) }), [filtered, today]);
+  const counts = useMemo(() => ({ today: rowKeys(tabDays(filtered, 'today', today)).length, banked: rowKeys(tabDays(filtered, 'banked', today)).length, settle: settleCount(filtered, today) }), [filtered, today]);
   // BT-55: the headline tiles count the period and the filters (the game filter too), never the tab
   const [unitsView] = useUnitsView();
   const headBets = useMemo(() => (gameFilter ? tabBets(daysWithGame(tabDays(filtered, 'all', today), gameFilter.key)) : filtered), [filtered, gameFilter, today]);
@@ -572,6 +572,12 @@ function Bets() {
             title={TAB_TITLE[t]}
           >
             {TAB_LABEL[t]}
+            {/* BT-108: the rows placed today */}
+            {t === 'today' && counts.today > 0 && (
+              <span className="ml-1.5 rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-xs font-semibold text-emerald-200" data-testid="today-tab-count" title={`${counts.today} placed today`}>
+                {counts.today}
+              </span>
+            )}
             {t === 'banked' && counts.banked > 0 && (
               <span className="ml-1.5 rounded-full bg-sky-500/20 px-1.5 py-0.5 text-xs font-semibold text-sky-200" data-testid="banked-tab-count">
                 {counts.banked}
@@ -637,7 +643,7 @@ function Bets() {
             annotating={annotating}
             annotate={setAnnotating}
             rollover={rollover}
-            empty={tab === 'open' ? 'Nothing open: every bet is settled.' : tab === 'settled' ? 'Nothing settled yet.' : tab === 'banked' ? 'Nothing banked: Bank a won or cashed-out bet to roll its payout on.' : all.length ? 'No bets match these filters.' : undefined}
+            empty={tab === 'today' ? 'No bets placed today.' : tab === 'open' ? 'Nothing open: every bet is settled.' : tab === 'settled' ? 'Nothing settled yet.' : tab === 'banked' ? 'Nothing banked: Bank a won or cashed-out bet to roll its payout on.' : all.length ? 'No bets match these filters.' : undefined}
           />
           </SwingContext.Provider>
         ) : (

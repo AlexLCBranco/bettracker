@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-15
+- BT-108 — A "Today" tab with the latest bet first (v0.147.0)
+  The Bets page has Today first in its tabs, with a count: every bet placed today (the day ends at 05:00), the one added last at the top, no day headings; ?tab=today opens it.
 - BT-107 — A cashed-out bet leaves the Open tab at once (v0.146.0)
   Saving a cash-out moves the bet to Settled straight away and the Open count drops; its woulda W / L is set there.
 - BT-106 — Fix: W and L on the dutch splits inside a rollover settle them again (v0.145.1)

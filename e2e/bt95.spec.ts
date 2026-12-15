@@ -8,7 +8,7 @@ test('BT-95: Open holds Ready to settle then Later; settling moves a bet to Sett
   const due = await createBet(request, { betText: `${tag} due`, gameDate: '2000-01-01', placedDate: '2000-01-01' });
   const later = await createBet(request, { betText: `${tag} later`, gameDate: '2099-01-08', placedDate: '2000-01-01' });
   await page.goto('/');
-  await expect(page.getByRole('tab')).toHaveText(['All', /^Open/, 'Settled', 'Banked']);
+  await expect(page.getByRole('tab')).toHaveText([/^Today/, 'All', /^Open/, 'Settled', 'Banked']);
   for (const t of ['Open', 'Settled']) await expect(page.getByRole('tab', { name: new RegExp(`^${t}`) })).toHaveAttribute('title', /.{20,}/);
 
   // the header's "to settle" link lands on Open

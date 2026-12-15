@@ -33,6 +33,8 @@ export interface DayGroup {
   record: DayRecord;
   /** BT-95: on the Open tab, which group the day is in ("Ready to settle" or "Later"); absent on the other tabs. */
   section?: 'ready' | 'later';
+  /** BT-108: drawn without its day heading (the Today tab). */
+  flat?: boolean;
 }
 
 export interface DayRecord {

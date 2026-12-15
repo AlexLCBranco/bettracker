@@ -435,6 +435,8 @@ export function BetTable({ days, selected, select, settle, annotating, annotate,
                   </td>
                 </tr>
               )}
+              {/* BT-108: the Today tab has no day heading */}
+              {!d.flat && (
               <tr className="border-b border-zinc-800 bg-zinc-900/70" data-testid="day-header" data-date={d.date}>
                 <td colSpan={COLS} className="px-2 py-1.5">
                   <div className="flex items-center justify-between text-xs">
@@ -474,6 +476,7 @@ export function BetTable({ days, selected, select, settle, annotating, annotate,
                   </div>
                 </td>
               </tr>
+              )}
               {games.days.has(d.date) ? (
                 <DayGameRows date={d.date} games={dayGames(d.rows, names, gameLinks)} onPick={games.pick} />
               ) : d.rows.map((r, i) => (

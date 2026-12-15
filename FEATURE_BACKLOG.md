@@ -18,17 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-108 — A "Today" tab with the latest bet first
-**In short:** A new tab on the Bets page shows only today's bets, the one added last at the top.
-**Batch:** G
-From the owner, 2026-12-15 (screenshot of the tab row: All · Open · Settled · Banked): "GIMME A TODAY TAB HERE WITH THE LATEST BETS THAT I MADE DISPLAYED FIRST CAUSE I ALWAYS GET CONFUSED".
-- Tab order: Today · All · Open · Settled · Banked. The tab that opens by default does not change. Today has a count like Open.
-- What is in it: every bet whose placed date is today, in the app's day (ends 05:00, BT-43), whatever its result: pending, settled, cashed out, banked.
-- Order: by the time the bet was added, newest first; no "Ready to settle / Later" split and no day headings. A dutch or a rollover is one row, placed by its newest part.
-- Same rows, buttons, keys and filters as the other tabs; table alignment stays exact.
-- Empty: "No bets placed today."
-**Tests:** unit: three bets added at different times today plus one yesterday at 04:00 and one at 06:00 today: order and membership around the 05:00 line; e2e: add a bet, open Today, it is the first row; the URL keeps `?tab=today`.
-
 ### BT-109 — Label suggestions that fit the sport and the market, moneylines first
 **In short:** The Label box offers labels made for the kind of bet: on an NBA moneyline "buzzer beater", on a football one "lost in injury time".
 **Batch:** H

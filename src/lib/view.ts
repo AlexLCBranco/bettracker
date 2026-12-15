@@ -1,16 +1,17 @@
-// BT-26: the Bets page's tabs (BT-95: All / Open / Settled / Banked), the order its rows are in, and where the selection goes.
+// BT-26: the Bets page's tabs (BT-95: All / Open / Settled / Banked; BT-108: Today first), the order its rows are in, and where the selection goes.
 
-import { groupRows, rowKey, type BetRow } from './dutch';
+import { groupRows, rowBets, rowKey, type BetRow } from './dutch';
 import { chainSummary } from './rollover';
 import { settleQueue } from './settle';
 import { dayGroups, newestFirst, type DayGroup } from './table';
 import type { Bet } from './types';
 
-export const TABS = ['all', 'open', 'settled', 'banked'] as const;
+export const TABS = ['today', 'all', 'open', 'settled', 'banked'] as const;
 export type Tab = (typeof TABS)[number];
-export const TAB_LABEL: Record<Tab, string> = { all: 'All', open: 'Open', settled: 'Settled', banked: 'Banked' };
+export const TAB_LABEL: Record<Tab, string> = { today: 'Today', all: 'All', open: 'Open', settled: 'Settled', banked: 'Banked' };
 /** Each tab's hover text. Open and Banked never share a row: together they are everything still in play. */
 export const TAB_TITLE: Record<Tab, string> = {
+  today: 'Every bet placed today (the day ends at 05:00), whatever its result: the one added last at the top',
   all: 'Every bet',
   open: 'Every bet not settled yet: first the ones ready to settle (game today or earlier), then the later games',
   settled: 'Every settled bet: won, lost, void or cashed out, newest day first',
@@ -51,6 +52,7 @@ const isSettledRow = (r: BetRow) => !isPendingRow(r) && !isBankedRow(r);
  * what is still in play; a cash-out goes to Settled the moment it is saved, its woulda set or not.
  */
 export function tabDays(bets: Bet[], tab: Tab, today: string): DayGroup[] {
+  if (tab === 'today') return todayDays(bets, today);
   if (tab === 'open') {
     const { ready, later } = openParts(bets, today);
     return [...ready.map((d) => ({ ...d, section: 'ready' as const })), ...later.map((d) => ({ ...d, section: 'later' as const }))];
@@ -62,6 +64,20 @@ export function tabDays(bets: Bet[], tab: Tab, today: string): DayGroup[] {
   };
   if (tab === 'settled') return latest(groupRows(bets).filter(isSettledRow));
   return latest(tab === 'banked' ? groupRows(bets).filter(isBankedRow) : groupRows(bets));
+}
+
+/** BT-108: when a row was last added to: its newest bet's creation time (a dutch or rollover goes by its newest part). */
+const addedAt = (r: BetRow) => rowBets(r).reduce((m, b) => (b.createdAt > m ? b.createdAt : m), '');
+
+/**
+ * BT-108: the Today tab. Every row with a bet placed today (the app's day, ends 05:00, so `today` is todayISO()),
+ * whatever its result, newest added first; one group with no day heading (`flat`) and no Ready / Later split.
+ */
+export function todayDays(bets: Bet[], today: string): DayGroup[] {
+  const rows = groupRows(bets)
+    .filter((r) => rowBets(r).some((b) => b.placedDate === today))
+    .sort((a, b) => addedAt(b).localeCompare(addedAt(a)));
+  return dayGroups(rows, () => today).map((d) => ({ ...d, flat: true }));
 }
 
 /**

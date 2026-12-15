@@ -106,5 +106,7 @@ export function daysWithGame(days: DayGroup[], key: string): DayGroup[] {
         dateOf.set(r, d.date);
         rows.push(r);
       }
-  return dayGroups(rows, (r) => dateOf.get(r)!);
+  const out = dayGroups(rows, (r) => dateOf.get(r)!);
+  // BT-108: the Today tab's one group keeps having no heading
+  return days.length && days.every((d) => d.flat) ? out.map((d) => ({ ...d, flat: true })) : out;
 }
