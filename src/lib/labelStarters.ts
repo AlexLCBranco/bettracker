@@ -6,6 +6,10 @@ import { normalize } from './normalize';
 
 export type StarterTone = 'positive' | 'negative' | 'neutral';
 
+/** BT-110: offered on every sport and market, written in capitals exactly like this; red (the default tone). Picking it
+ *  puts the cursor in its "why" box. */
+export const COACHING_LABEL = 'OBJECTIVELY HORRIBLE COACHING DECISION';
+
 /** Starter labels per sport, moneyline only for now (other markets get only the labels already used there). */
 const MONEYLINE: Record<'nba' | 'football', [string, StarterTone][]> = {
   nba: [

@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-15
+- BT-110 — Label "OBJECTIVELY HORRIBLE COACHING DECISION", with the reason on hover (v0.149.0)
+  The label is offered on every bet (red); any label can carry a one-line why, typed right after picking it, shown when its chip is hovered or focused, with a small ? on the chip.
 - BT-109 — Label suggestions that fit the sport and the market, moneylines first (v0.148.0)
   The Label box offers the labels used on that sport and market first, then ready-made ones for NBA and football moneylines ("buzzer beater" green, "lost in injury time" red), then the other labels.
 - BT-108 — A "Today" tab with the latest bet first (v0.147.0)
@@ -11,6 +13,9 @@ Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never 
   Saving a cash-out moves the bet to Settled straight away and the Open count drops; its woulda W / L is set there.
 - BT-106 — Fix: W and L on the dutch splits inside a rollover settle them again (v0.145.1)
   A shot whose next bet is a dutch showed twice on Open and the page kept the stale copy; it is one row now, and the To settle count counts it once.
+
+### Internal
+- The e2e login setup waits for the login page to load before typing (a fast click logged nothing in).
 
 ## 2026-12-14
 - BT-105 — Rambles: each bet, dutch and game links to its ramble in SelfChat, and SelfChat can read the day's games (v0.145.0)

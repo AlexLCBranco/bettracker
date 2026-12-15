@@ -2,6 +2,7 @@
 
 import { isValidISODate } from './dates';
 import { cleanLink } from './labelLink';
+import { cleanWhy } from './labelWhy';
 import { autoBankable } from './autoBank';
 import { isReallySolo } from './quickadd';
 import { tidyBet } from './tidy';
@@ -143,6 +144,8 @@ export function validateBet(raw: unknown): Validated {
       label: str(r.label).replace(/\s+/g, ' ').slice(0, 60),
       // BT-86: the label's link (a link with no label is dropped: no chip carries it)
       labelLink: str(r.label).trim() ? cleanLink(r.labelLink) : '',
+      // BT-110: why the bet got its label, one line (dropped with the label)
+      labelWhy: str(r.label).trim() ? cleanWhy(r.labelWhy) : '',
       // BT-44: a missing mark (older files and clients) is off
       noBrainer: r.noBrainer === true || r.noBrainer === 1,
       // BT-87: only a real or hypothetical bet under shot odds, not a ladder rung or a dutch split

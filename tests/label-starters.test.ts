@@ -25,7 +25,7 @@ const labels = (sport: string, market: string, q = '') => suggest(idx, 'label', 
 
 describe('BT-109 label suggestions', () => {
   it('NBA moneyline: used there (most used first), then the starters, then the other labels; no football label', () => {
-    expect(labels('NBA', 'ML')).toEqual(['refs', 'blew the lead', 'buzzer beater', 'lost at the buzzer', 'lost in OT', 'won in OT', 'comeback', 'lost by one', 'minutes cut', 'var']);
+    expect(labels('NBA', 'ML')).toEqual(['refs', 'blew the lead', 'buzzer beater', 'lost at the buzzer', 'lost in OT', 'won in OT', 'comeback', 'OBJECTIVELY HORRIBLE COACHING DECISION', 'lost by one', 'minutes cut', 'var']);
   });
 
   it('Football moneyline: its own used labels and starters, no NBA starter', () => {

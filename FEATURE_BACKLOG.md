@@ -18,17 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-110 — Label "OBJECTIVELY HORRIBLE COACHING DECISION", with the reason on hover
-**In short:** A ready-made label for a bet a coach ruined, and hovering it shows the sentence saying what the coach did.
-**Batch:** H
-From the owner, 2026-12-15: "and a label called OBJECTIVELY HORRIBLE COACHING DECISION with a little hover for why that is".
-- The label "OBJECTIVELY HORRIBLE COACHING DECISION" is always in the suggestions, on every sport and market, written in capitals exactly like that; red tone.
-- Any label can carry a short "why" text of its own on that bet (one line, optional). Picking this label puts the cursor straight into the why box; Enter saves, empty is allowed.
-- On the row: the label chip; hover (or keyboard focus) shows the why text. A label with a why has a small mark so it is clear there is something to hover. A label link (BT-86) keeps working next to it.
-- The row's height and the table's alignment do not change; the long label follows the no-cut-text rule the labels column already has.
-- Bet cards (betkit) show the label as today; the why is hover only.
-**Tests:** unit: why text saved, edited, cleared per bet, kept through export / import and backup; e2e: add the label with a why, hover the chip, the text shows; a bet with the label and no why shows no mark.
-
 ### BT-111 — Pictures in a bet's descriptions
 **In short:** A screenshot can be pasted into a bet's Pre, Live or Post description and is shown with it.
 **Batch:** I

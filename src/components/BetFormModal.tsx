@@ -16,7 +16,9 @@ import { quickAddLegs } from '@/lib/quickadd';
 import { newRolloverId } from '@/lib/rollover';
 import { useApp } from './AppProvider';
 import { Autocomplete } from './Autocomplete';
-import { ToneToggle } from './Annotator';
+import { ToneToggle, WhyBox } from './Annotator';
+import { COACHING_LABEL } from '@/lib/labelStarters';
+import { normalize } from '@/lib/normalize';
 import { toneOf, type LabelTone } from '@/lib/labelTone';
 import { labelContext } from '@/lib/autocomplete';
 import { MoneySelect } from './Money';
@@ -37,6 +39,10 @@ function FormBody() {
   const { form: req, bets, defaults, presets, suggestFor, create, update, closeForm, notify, units, labelTones, setLabelTone } = useApp();
   // the label's tone, once picked here (null: the label's own)
   const [tonePick, setTonePick] = useState<LabelTone | null>(null);
+  // BT-110: picking the coaching label puts the cursor in its why box
+  const whyRef = useRef<HTMLInputElement>(null);
+  // after the render that shows the box (it appears with the label)
+  const focusWhy = () => setTimeout(() => whyRef.current?.focus(), 0);
   const editing: Bet | null = req?.mode === 'edit' ? req.bet : null;
   // BT-29: adding the next bet of a rollover shot: stake and money are fixed (a different stake is not a rollover)
   const rollover = req?.mode === 'new' ? req.rollover : undefined;
@@ -398,14 +404,18 @@ function FormBody() {
 
         {/* BT-27: a label chip and what actually happened (a combination's actuals are on its legs) */}
         <div className="grid gap-3 md:grid-cols-2">
+          <div className="flex min-w-0 flex-col gap-1">
           <L label="Label">
             <span className="flex items-center gap-2">
               <span className="min-w-0 flex-1">
-                <Autocomplete value={f.label} onChange={(v) => set('label', v)} getSuggestions={(q) => { const c = labelContext(f.type === 'solo' ? [f] : f.legs); return suggestFor('label', q, c.sport, undefined, c.market); }} placeholder="lost by one" aria-label="Label" />
+                <Autocomplete value={f.label} onChange={(v) => set('label', v)} getSuggestions={(q) => { const c = labelContext(f.type === 'solo' ? [f] : f.legs); return suggestFor('label', q, c.sport, undefined, c.market); }} onAccept={(v) => normalize(v) === normalize(COACHING_LABEL) && focusWhy()} placeholder="lost by one" aria-label="Label" />
               </span>
               {f.label.trim() && <ToneToggle tone={tonePick ?? toneOf(labelTones, f.label)} onChange={setTonePick} />}
             </span>
           </L>
+          {/* BT-110: why this bet got its label (one line, optional, shown on hovering the chip) */}
+          {f.label.trim() && <WhyBox ref={whyRef} className="w-full" value={f.labelWhy ?? ''} onChange={(v) => set('labelWhy', v)} />}
+          </div>
           {f.type === 'solo' && (
             <L label="What happened">
               <span className="relative block">

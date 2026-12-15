@@ -7,7 +7,7 @@
 // BT-109: a label follows the bet's sport and market: labels used on that sport + market (most used first), then the
 // starter list (src/lib/labelStarters.ts), then the other labels.
 
-import { isStarterLabel, starterLabels } from './labelStarters';
+import { COACHING_LABEL, isStarterLabel, starterLabels } from './labelStarters';
 import { normalize } from './normalize';
 import { bestSpelling, nameCasing, showGame, tidyGame, tidyNames, tidyUnits, type NameCasing } from './tidy';
 import type { Bet } from './types';
@@ -143,13 +143,17 @@ function labels(index: SuggestIndex, query: string, sport: string, market: strin
   const starters = starterLabels(sport, market);
   // the other labels, without another sport's starter labels (a football one is never offered on an NBA bet)
   const others = rank([...index.label.values()], query, '', now).filter((v) => !isStarterLabel(v));
-  for (const v of [...used, ...starters.filter(fits), ...others]) {
+  // BT-110: the coaching label is always offered (when it matches what is typed), never cut by the limit
+  const always = fits(COACHING_LABEL) ? [COACHING_LABEL] : [];
+  for (const v of [...used, ...starters.filter(fits), ...always, ...others]) {
     const k = normalize(v);
     if (seen.has(k)) continue;
     seen.add(k);
     out.push(v);
   }
-  return out.slice(0, limit);
+  const shown = out.slice(0, limit);
+  if (always.length && !shown.some((v) => normalize(v) === normalize(COACHING_LABEL))) shown[shown.length - 1] = COACHING_LABEL;
+  return shown;
 }
 
 function rank(entries: Entry[], query: string, sport: string, now: number): string[] {

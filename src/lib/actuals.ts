@@ -6,6 +6,7 @@
 
 import { normalize } from './autocomplete';
 import { joinLabelLink } from './labelLink';
+import { cleanWhy } from './labelWhy';
 import type { Bet, BetInput, Leg, Result } from './types';
 import { legMark } from './overtime';
 
@@ -151,6 +152,8 @@ export interface ActualsEdit {
   label?: string;
   /** BT-86: the label's link, set with it on the same bets ('' = none). */
   labelLink?: string;
+  /** BT-110: why the bet got its label, set with it ('' = none). */
+  labelWhy?: string;
   legs?: LegEdit[];
 }
 
@@ -189,6 +192,8 @@ export function planActuals(group: Bet[], edit: ActualsEdit): { id: string; patc
     if (labelled.has(b.id) && label !== orig.label) patch.label = label;
     const link = label ? (edit.labelLink ?? '') : '';
     if (labelled.has(b.id) && edit.labelLink !== undefined && link !== (orig.labelLink ?? '')) patch.labelLink = link;
+    const why = label ? cleanWhy(edit.labelWhy) : '';
+    if (labelled.has(b.id) && edit.labelWhy !== undefined && why !== (orig.labelWhy ?? '')) patch.labelWhy = why;
     if (Object.keys(patch).length) out.push({ id: b.id, patch });
   }
   return out;

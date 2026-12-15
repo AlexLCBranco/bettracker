@@ -3,12 +3,13 @@
 // BT-27: the label chip, the line of losing legs, and the small inline editor (T, or "+ label / result") that sets a
 // bet's label and what actually happened on each leg. Enter saves, Esc closes without saving.
 
-import { useMemo, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { forwardRef, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { distinctLegs, knownLegResults, parseSoloLine, planActuals, soloLine, soloSettle, type LegEdit, type LossEntry } from '@/lib/actuals';
 import { dutchLabel, groupLink, planDutchLabel, planRolloverLabel, rolloverLabel } from '@/lib/dutchNotes';
 import { joinLabelLink, splitLabelLink } from '@/lib/labelLink';
 import { labelContext, normalize } from '@/lib/autocomplete';
 import { RESULT_LABEL, type Bet, type Result } from '@/lib/types';
+import { COACHING_LABEL } from '@/lib/labelStarters';
 import { INJURY_LABEL, injuryTally, injuryTitle, isInjuryLabel } from '@/lib/injury';
 import { formatMoney } from '@/lib/money';
 import { nextTone, TONE_CHIP, TONE_COLOUR, toneOf, type LabelTone } from '@/lib/labelTone';
@@ -19,8 +20,10 @@ import { OvertimePicker } from './OvertimePicker';
 /** Small uppercase chip on the bet text's line; inline-block, so it wraps whole and never adds height to the line.
  *  Red for a negative label, green for a positive one, grey for a neutral one; clicking it moves the label (every bet
  *  with it) to the next tone. The injury label ("injury", "injured", "lesão"...) gets its own chip instead. */
-export function LabelChip({ label, bets, link }: { label: string; bets?: Bet[]; link?: string | null }) {
-  const chip = bets?.length && isInjuryLabel(label) ? <InjuryChip bets={bets} /> : <ToneChip label={label} />;
+export function LabelChip({ label, bets, link, why }: { label: string; bets?: Bet[]; link?: string | null; why?: string | null }) {
+  const bare = bets?.length && isInjuryLabel(label) ? <InjuryChip bets={bets} /> : <ToneChip label={label} why={why} />;
+  // BT-110: a label with a why: a small mark, and the why shows on hovering or focusing the chip
+  const chip = why ? <WhyHover why={why}>{bare}</WhyHover> : bare;
   if (!link) return chip;
   // BT-86: a label with a link: the chip as before, then a small ↗ that opens the link in a new tab
   return (
@@ -70,7 +73,36 @@ export function InjuryChip({ bets }: { bets: Bet[] }) {
   );
 }
 
-function ToneChip({ label }: { label: string }) {
+/** BT-110: shows the why under the chip while it is hovered or focused. Fixed on the page, so the row's height and the
+ *  table's clipping never change; ? marks that there is something to hover. */
+function WhyHover({ why, children }: { why: string; children: ReactNode }) {
+  const [at, setAt] = useState<{ x: number; y: number } | null>(null);
+  const id = useId();
+  const show = (e: { currentTarget: HTMLElement }) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    setAt({ x: r.left, y: r.bottom + 4 });
+  };
+  return (
+    <span className="inline whitespace-nowrap" data-testid="label-why" aria-describedby={id} onMouseEnter={show} onMouseLeave={() => setAt(null)} onFocus={show} onBlur={() => setAt(null)}>
+      {children}
+      <span aria-hidden className="ml-px inline-block align-[1px] text-[9px] font-bold leading-4 text-zinc-400" data-testid="label-why-mark">
+        ?
+      </span>
+      <span
+        id={id}
+        role="tooltip"
+        hidden={!at}
+        className="pointer-events-none fixed z-50 max-w-xs rounded border border-zinc-700 bg-zinc-900 px-2 py-1 text-xs font-normal normal-case leading-snug tracking-normal whitespace-normal text-zinc-200 shadow-lg [overflow-wrap:anywhere]"
+        style={at ? { left: at.x, top: at.y } : undefined}
+        data-testid="label-why-text"
+      >
+        {why}
+      </span>
+    </span>
+  );
+}
+
+function ToneChip({ label, why }: { label: string; why?: string | null }) {
   const { labelTones, setLabelTone } = useApp();
   const tone = toneOf(labelTones, label);
   const other = nextTone(tone);
@@ -78,7 +110,7 @@ function ToneChip({ label }: { label: string }) {
     <button
       type="button"
       className={`ml-1.5 inline-block whitespace-nowrap rounded px-1 align-[1px] text-[10px] font-bold uppercase leading-4 tracking-wide hover:brightness-125 ${TONE_CHIP[tone]}`}
-      title={`Label: ${label} (${tone}). Click to make it ${other} (${TONE_COLOUR[other]})`}
+      title={why ? undefined : `Label: ${label} (${tone}). Click to make it ${other} (${TONE_COLOUR[other]})`}
       aria-label={`Label ${label}, ${tone}: make it ${other}`}
       data-testid="label-chip"
       data-tone={tone}
@@ -150,6 +182,15 @@ export function Annotator(props: Props) {
   const otBet = props.kind === 'bet' ? props.bet : null;
   const [overtime, setOvertime] = useState(otBet?.overtime ?? null);
   const tone = pick ?? toneOf(labelTones, currentLabel);
+  // BT-110: why this bet got its label (a bet only: one line, optional); picking the coaching label puts the cursor here
+  const initialWhy = props.kind === 'bet' ? (props.bet.labelWhy ?? '') : '';
+  const [why, setWhy] = useState(initialWhy);
+  const whyRef = useRef<HTMLInputElement>(null);
+  // after the render that shows the box (it appears with the label)
+  const focusWhy = () => setTimeout(() => whyRef.current?.focus(), 0);
+  const picked = (label: string) => {
+    if (props.kind === 'bet' && normalize(splitLabelLink(label).label) === normalize(COACHING_LABEL)) focusWhy();
+  };
   const [legs, setLegs] = useState<LegField[]>(() => {
     if (soloBet) return [];
     const entries = props.kind === 'dutch' ? distinctLegs(props.bets) : props.kind === 'rollover' ? [] : props.bet.legs.map((leg, index) => ({ betId: props.bet.id, index, leg }));
@@ -175,12 +216,13 @@ export function Annotator(props: Props) {
       edits = [{ betId: soloBet.id, index: 0, actual: parsed.actual }];
     } else edits = legs.map((l) => ({ betId: l.betId, index: l.index, actual: l.actual, ...(l.touched && l.result ? { result: l.result } : {}) }));
     const linkChanged = newLink !== initialLink;
-    const labelChanged = newLabel.trim() !== initialLabel.trim() || (props.kind === 'bet' && linkChanged);
+    const whyChanged = props.kind === 'bet' && why.trim() !== initialWhy.trim();
+    const labelChanged = newLabel.trim() !== initialLabel.trim() || (props.kind === 'bet' && (linkChanged || whyChanged));
     // BT-73: a dutch's label is saved on the dutch; splits that only carried its old shared label hand it over
     const dutchPlan = props.kind === 'dutch' ? planDutchLabel(dutchNote, props.bets, newLabel) : props.kind === 'rollover' ? planRolloverLabel(dutchNote, newLabel) : null;
     const labelFor = props.kind === 'bet' ? [props.bet.id] : (dutchPlan?.clear ?? []);
     if (pick && newLabel.trim() && pick !== toneOf(labelTones, newLabel)) void setLabelTone(newLabel, pick);
-    const plan = planActuals(group, { legs: edits, ...(labelChanged ? { label: props.kind === 'bet' ? newLabel : '', labelFor, ...(props.kind === 'bet' ? { labelLink: newLink } : {}) } : {}) });
+    const plan = planActuals(group, { legs: edits, ...(labelChanged ? { label: props.kind === 'bet' ? newLabel : '', labelFor, ...(props.kind === 'bet' ? { labelLink: newLink, labelWhy: why } : {}) } : {}) });
     // BT-86: a dutch's (or rollover's) link is saved on it with its label (a legacy shared label becomes its own)
     const notePatch = dutchPlan || (groupId && linkChanged) ? { ...(dutchPlan ? { label: dutchPlan.label } : dutchNote?.label == null ? { label: newLabel } : {}), ...(linkChanged || dutchPlan ? { labelLink: (dutchPlan ? dutchPlan.label : newLabel) ? newLink || null : null } : {}) } : null;
     if (soloBet && settle && settleAs) {
@@ -233,7 +275,7 @@ export function Annotator(props: Props) {
       {soloBet ? (
         <label className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="text-[11px] text-zinc-500">What happened, then #label, then a link if any (e.g. 24 pts #lost by one)</span>
-          <Autocomplete autoFocus className="field py-0.5 text-xs" value={line} onChange={setLine} getSuggestions={lineSuggestions} aria-label="Actual result and label" placeholder="24 pts #lost by one" />
+          <Autocomplete autoFocus className="field py-0.5 text-xs" value={line} onChange={setLine} getSuggestions={lineSuggestions} onAccept={(v) => picked(parseSoloLine(v).label)} aria-label="Actual result and label" placeholder="24 pts #lost by one" />
         </label>
       ) : (
         <>
@@ -271,7 +313,7 @@ export function Annotator(props: Props) {
           ))}
           <label className="flex w-40 flex-col gap-0.5">
             <span className="text-[11px] text-zinc-500">Label (then a link if any)</span>
-            <Autocomplete autoFocus={!legs.length} className="field py-0.5 text-xs" value={label} onChange={setLabel} getSuggestions={labelSuggestions} aria-label="Label" placeholder="lost by one" />
+            <Autocomplete autoFocus={!legs.length} className="field py-0.5 text-xs" value={label} onChange={setLabel} getSuggestions={labelSuggestions} onAccept={picked} aria-label="Label" placeholder="lost by one" />
           </label>
         </>
       )}
@@ -286,6 +328,7 @@ export function Annotator(props: Props) {
         }}
       />
       {currentLabel.trim() && !isInjuryLabel(currentLabel) && <ToneToggle tone={tone} onChange={setPick} />}
+      {props.kind === 'bet' && currentLabel.trim() && <WhyBox ref={whyRef} value={why} onChange={setWhy} />}
       {otBet && <OvertimePicker value={overtime} result={soloBet && settle && settleAs ? settleAs : otBet.result} onChange={setOvertime} />}
       {settleAs && (
         <button
@@ -310,6 +353,16 @@ export function Annotator(props: Props) {
     </form>
   );
 }
+
+/** BT-110: the label's why on this bet, one line; Enter saves (the editor's form), empty is allowed. */
+export const WhyBox = forwardRef<HTMLInputElement, { value: string; onChange(v: string): void; className?: string }>(function WhyBox({ value, onChange, className }, ref) {
+  return (
+    <label className={`flex min-w-0 flex-col gap-0.5 ${className ?? 'w-56'}`}>
+      <span className="text-[11px] text-zinc-500">Why (shown on hover)</span>
+      <input ref={ref} className="field py-0.5 text-xs" value={value} maxLength={200} aria-label="Label why" placeholder="what happened, in one line" onChange={(e) => onChange(e.target.value)} />
+    </label>
+  );
+});
 
 /** One click sets (or clears) the injury label. */
 function InjuryButton({ on, onClick }: { on: boolean; onClick(): void }) {

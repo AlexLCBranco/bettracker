@@ -1312,7 +1312,7 @@ function BetRow({ b, day, open, toggle, selected, multi, desc, select, settle, s
   const pending = b.result === 'pending';
   const returns = pending ? `Returns ${formatMoney(winReturn(b), profitMoney(b.money))} if it wins` : undefined;
   // BT-27: the label chip (a split shows its own only when it differs from the dutch's), a solo's actual, losing legs
-  const chip = b.label && !(nested && normalize(b.label) === normalize(split.sharedLabel) && !b.labelLink) ? b.label : '';
+  const chip = b.label && !(nested && normalize(b.label) === normalize(split.sharedLabel) && !b.labelLink && !b.labelWhy) ? b.label : '';
   const soloActual = solo ? (leg0?.actual ?? '') : '';
   const group = split?.group ?? [b];
   const losses = losingLegs(b, split?.group ?? []);
@@ -1401,7 +1401,7 @@ function BetRow({ b, day, open, toggle, selected, multi, desc, select, settle, s
               {b.noBrainer && !nested && <NoBrainerChip />}
               <MissionMark bets={[b]} />
               {pending && b.bankOnWin && !b.rolloverId && <BankOnWinMark bet={b} />}
-              {chip && <LabelChip label={chip} bets={[b]} link={b.labelLink} />}
+              {chip && <LabelChip label={chip} bets={[b]} link={b.labelLink} why={b.labelWhy} />}
               {/* BT-52: a dutch split or a chain's bet has its own notes, opened by hand (the switch opens its row's) */}
               <DescriptionMark rowKey={key} bets={[b]} control={desc} byHand={nested || !!link} />
               <WouldaChip bet={b} fmt={inUnits} />
