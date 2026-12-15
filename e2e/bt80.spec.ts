@@ -50,3 +50,16 @@ test('BT-80: without the cookie the API answers 401 and a page goes to the login
   expect((await ctx.request.get(`${baseURL}/bets/api/bets`)).status()).toBe(401);
   await ctx.close();
 });
+
+test('the Bets page itself (/bets, no slash, with or without a query) asks for the password before sending anything', async ({ browser, baseURL }) => {
+  const ctx = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+  for (const path of ['/bets', '/bets/', '/bets?tab=today']) {
+    const r = await ctx.request.get(`${baseURL}${path}`, { maxRedirects: 0 });
+    expect([307, 308], path).toContain(r.status());
+    const to = new URL(r.headers()['location']!, baseURL);
+    // /bets/ first goes to /bets (Next drops the slash), which then goes to the login
+    if (to.pathname === '/bets') expect((await ctx.request.get(to.href, { maxRedirects: 0 })).headers()['location'], path).toMatch(/\/bets\/login/);
+    else expect(to.pathname, path).toBe('/bets/login');
+  }
+  await ctx.close();
+});

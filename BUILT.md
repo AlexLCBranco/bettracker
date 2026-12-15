@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-15
+- Fix: the Bets page asks for the password before showing anything (v0.149.1)
+  Opening /bets without being logged in sent the empty page (no bets: those always needed the password); it now goes straight to the login like every other page.
 - BT-110 — Label "OBJECTIVELY HORRIBLE COACHING DECISION", with the reason on hover (v0.149.0)
   The label is offered on every bet (red); any label can carry a one-line why, typed right after picking it, shown when its chip is hovered or focused, with a small ? on the chip.
 - BT-109 — Label suggestions that fit the sport and the market, moneylines first (v0.148.0)

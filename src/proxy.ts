@@ -27,5 +27,7 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|icon.svg).*)'],
+  // '/' on its own: under the /bets base path the second pattern compiles to "/bets/<something>", so the Bets page
+  // itself (/bets, /bets?tab=…) was served from the prerender cache without the password
+  matcher: ['/', '/((?!_next/static|_next/image|favicon.ico|icon.svg).*)'],
 };
