@@ -126,6 +126,12 @@ export function findNbaGame(schedule: NbaSchedule, index: Map<string, string>, g
   return null;
 }
 
+/** BT-114: a bet's earliest known NBA tip-off (UTC ISO), from its legs' games; empty when none is known. */
+export function betStart(bet: Pick<Bet, 'legs' | 'gameDate'>, schedule: NbaSchedule, index: Map<string, string>): string {
+  const starts = bet.legs.flatMap((l) => splitGames(l.game)).map((game) => findNbaGame(schedule, index, game, bet.gameDate)?.id).map((id) => (id && schedule.games.find((g) => g[0] === id)?.[4]) || '').filter(Boolean);
+  return starts.sort()[0] ?? '';
+}
+
 /** NBA.com's box score of a game. */
 export const nbaBoxScoreUrl = (g: NbaGame) => `https://www.nba.com/game/${g.away.toLowerCase()}-vs-${g.home.toLowerCase()}-${g.id}/box-score`;
 

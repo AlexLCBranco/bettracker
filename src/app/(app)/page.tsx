@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Fragment, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useApp } from '@/components/AppProvider';
 import { useToggleNoBrainer } from '@/components/NoBrainer';
 import { BulkBar } from '@/components/BulkBar';
@@ -26,6 +26,7 @@ import { filterChips, withoutChip, type FilterChip } from '@/lib/filterChips';
 import { keyHints } from '@/lib/keyHints';
 import { applyGroups, GROUP_LABEL, groupHref, hasDateGroup, matchGroup, parseGroups, withoutGroup, withoutGroups } from '@/lib/groupFilter';
 import { daysWithGame } from '@/lib/gamesInvolved';
+import { betStart } from '@/lib/boxScore';
 import type { GamesControl } from '@/components/BetTable';
 import { formatMoney } from '@/lib/money';
 import { byMoney } from '@/lib/scope';
@@ -84,7 +85,9 @@ const DUTCH_KEYS_HELP = 'A dutch settles with 1-9 to toggle the splits that won,
  * is selected.
  */
 function Bets() {
-  const { bets: all, loaded, suggestFor, form, dutchForm, moneyForm, notify, lastUndo, dutchNotes } = useApp();
+  const { bets: all, loaded, suggestFor, form, dutchForm, moneyForm, notify, lastUndo, dutchNotes, nba } = useApp();
+  // BT-114: a bet's NBA tip-off, to order the Today tab's "Finishing today" rows
+  const startOf = useCallback((b: Bet) => betStart(b, nba.schedule, nba.teams), [nba]);
   const [scope] = useMoneyScope();
   const params = useSearchParams();
   const router = useRouter();
@@ -164,9 +167,9 @@ function Bets() {
     setGameFilter(null);
   };
   const days = useMemo(() => {
-    const d = tabDays(filtered, tab, today);
+    const d = tabDays(filtered, tab, today, startOf);
     return gameFilter ? daysWithGame(d, gameFilter.key) : d;
-  }, [filtered, tab, today, gameFilter]);
+  }, [filtered, tab, today, gameFilter, startOf]);
   const shown = useMemo(() => tabBets(days), [days]);
   const keys = useMemo(() => rowKeys(days), [days]);
   const counts = useMemo(() => ({ today: rowKeys(tabDays(filtered, 'today', today)).length, banked: rowKeys(tabDays(filtered, 'banked', today)).length, settle: settleCount(filtered, today) }), [filtered, today]);
@@ -574,7 +577,7 @@ function Bets() {
             {TAB_LABEL[t]}
             {/* BT-108: the rows placed today */}
             {t === 'today' && counts.today > 0 && (
-              <span className="ml-1.5 rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-xs font-semibold text-emerald-200" data-testid="today-tab-count" title={`${counts.today} placed today`}>
+              <span className="ml-1.5 rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-xs font-semibold text-emerald-200" data-testid="today-tab-count" title={`${counts.today} placed or finishing today`}>
                 {counts.today}
               </span>
             )}
@@ -643,7 +646,7 @@ function Bets() {
             annotating={annotating}
             annotate={setAnnotating}
             rollover={rollover}
-            empty={tab === 'today' ? 'No bets placed today.' : tab === 'open' ? 'Nothing open: every bet is settled.' : tab === 'settled' ? 'Nothing settled yet.' : tab === 'banked' ? 'Nothing banked: Bank a won or cashed-out bet to roll its payout on.' : all.length ? 'No bets match these filters.' : undefined}
+            empty={tab === 'today' ? 'No bets placed or finishing today.' : tab === 'open' ? 'Nothing open: every bet is settled.' : tab === 'settled' ? 'Nothing settled yet.' : tab === 'banked' ? 'Nothing banked: Bank a won or cashed-out bet to roll its payout on.' : all.length ? 'No bets match these filters.' : undefined}
           />
           </SwingContext.Provider>
         ) : (

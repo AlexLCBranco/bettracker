@@ -32,5 +32,5 @@ test('BT-108: Today shows the bet added last as its first row; the URL keeps ?ta
   // nothing today under a search that matches only the old bet
   await page.goto('/?tab=today');
   await page.getByLabel('Search bets').fill(`${tag} long ago`);
-  await expect(page.getByText('No bets placed today.')).toBeVisible();
+  await expect(page.getByText('No bets placed or finishing today.')).toBeVisible();
 });

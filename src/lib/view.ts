@@ -11,15 +11,15 @@ export type Tab = (typeof TABS)[number];
 export const TAB_LABEL: Record<Tab, string> = { today: 'Today', all: 'All', open: 'Open', settled: 'Settled', banked: 'Banked' };
 /** Each tab's hover text. Open and Banked never share a row: together they are everything still in play. */
 export const TAB_TITLE: Record<Tab, string> = {
-  today: 'Every bet placed today (the day ends at 05:00), whatever its result: the one added last at the top',
+  today: 'Every bet placed today (the day ends at 05:00), whatever its result, the one added last at the top; then, under "Finishing today", every bet placed earlier with a game today',
   all: 'Every bet',
   open: 'Every bet not settled yet: first the ones ready to settle (game today or earlier), then the later games',
   settled: 'Every settled bet: won, lost, void or cashed out, newest day first',
   banked: 'Money won and banked, waiting for its next bet',
 };
-/** BT-95: the two groups of the Open tab, each under its own line. */
-export type OpenSection = 'ready' | 'later';
-export const SECTION_LABEL: Record<OpenSection, string> = { ready: 'Ready to settle', later: 'Later' };
+/** BT-95: the two groups of the Open tab, each under its own line; BT-114: the Today tab's rows placed earlier. */
+export type OpenSection = 'ready' | 'later' | 'finishing';
+export const SECTION_LABEL: Record<OpenSection, string> = { ready: 'Ready to settle', later: 'Later', finishing: 'Finishing today' };
 /** The tab in the URL; the old "?tab=settle", "?tab=upcoming" and "?tab=pending" open Open (BT-95). */
 const OLD_TABS: Record<string, Tab> = { settle: 'open', upcoming: 'open', pending: 'open' };
 export const parseTab = (v: unknown): Tab => (typeof v === 'string' && OLD_TABS[v]) || (TABS.includes(v as Tab) ? (v as Tab) : 'all');
@@ -51,8 +51,8 @@ const isSettledRow = (r: BetRow) => !isPendingRow(r) && !isBankedRow(r);
  * Banked: the open shots, by game date like All. A row is in one of Open / Banked at most. BT-107: Open holds only
  * what is still in play; a cash-out goes to Settled the moment it is saved, its woulda set or not.
  */
-export function tabDays(bets: Bet[], tab: Tab, today: string): DayGroup[] {
-  if (tab === 'today') return todayDays(bets, today);
+export function tabDays(bets: Bet[], tab: Tab, today: string, startOf?: (b: Bet) => string): DayGroup[] {
+  if (tab === 'today') return todayDays(bets, today, startOf);
   if (tab === 'open') {
     const { ready, later } = openParts(bets, today);
     return [...ready.map((d) => ({ ...d, section: 'ready' as const })), ...later.map((d) => ({ ...d, section: 'later' as const }))];
@@ -71,13 +71,25 @@ const addedAt = (r: BetRow) => rowBets(r).reduce((m, b) => (b.createdAt > m ? b.
 
 /**
  * BT-108: the Today tab. Every row with a bet placed today (the app's day, ends 05:00, so `today` is todayISO()),
- * whatever its result, newest added first; one group with no day heading (`flat`) and no Ready / Later split.
+ * whatever its result, newest added first; drawn with no day heading (`flat`) and no Ready / Later split.
+ * BT-114: then, under "Finishing today", every other row with a bet whose game is today (any kind: bet, dutch,
+ * rollover or ladder, open or settled), by tip-off when `startOf` knows one (rows without one after), else newest
+ * added first. A row is listed once. PPs are not bets, so never here.
  */
-export function todayDays(bets: Bet[], today: string): DayGroup[] {
-  const rows = groupRows(bets)
-    .filter((r) => rowBets(r).some((b) => b.placedDate === today))
-    .sort((a, b) => addedAt(b).localeCompare(addedAt(a)));
-  return dayGroups(rows, () => today).map((d) => ({ ...d, flat: true }));
+export function todayDays(bets: Bet[], today: string, startOf: (b: Bet) => string = () => ''): DayGroup[] {
+  const rows = groupRows(bets);
+  const newest = (a: BetRow, b: BetRow) => addedAt(b).localeCompare(addedAt(a));
+  const placed = rows.filter((r) => rowBets(r).some((b) => b.placedDate === today)).sort(newest);
+  const start = (r: BetRow) => rowBets(r).filter((b) => b.gameDate === today).map(startOf).filter(Boolean).sort()[0] ?? '';
+  const finishing = rows
+    .filter((r) => !rowBets(r).some((b) => b.placedDate === today) && rowBets(r).some((b) => b.gameDate === today))
+    .map((r) => ({ r, s: start(r) }))
+    .sort((a, b) => (a.s && b.s ? a.s.localeCompare(b.s) : a.s ? -1 : b.s ? 1 : 0) || newest(a.r, b.r))
+    .map((x) => x.r);
+  return [
+    ...dayGroups(placed, () => today).map((d) => ({ ...d, flat: true })),
+    ...dayGroups(finishing, () => today).map((d) => ({ ...d, flat: true, section: 'finishing' as const })),
+  ];
 }
 
 /**

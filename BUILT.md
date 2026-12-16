@@ -2,6 +2,10 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
+## 2026-12-16
+- BT-114 — Today tab also shows what finishes today (v0.153.0)
+  Bets, dutches, rollovers and ladders placed earlier with a game today now show on the Today tab under "Finishing today" (by tip-off where the NBA schedule knows it), and the tab's count includes them.
+
 ## 2026-12-15
 - BT-113 — The ramble feed lists every NBA game of the day (v0.152.0)
   SelfChat's Bets chat can now ramble about any NBA game of the day, not only the ones with a bet: the list bettracker gives it carries the day's whole slate from calendarkit's schedule, a game with a bet still one entry.

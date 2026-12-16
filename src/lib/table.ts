@@ -31,8 +31,8 @@ export interface DayGroup {
   nets: DayNet[];
   /** BT-58: won / lost / pending, a dutch, rollover or ladder counted once (as summarize counts). */
   record: DayRecord;
-  /** BT-95: on the Open tab, which group the day is in ("Ready to settle" or "Later"); absent on the other tabs. */
-  section?: 'ready' | 'later';
+  /** BT-95: on the Open tab, which group the day is in ("Ready to settle" or "Later"); BT-114: "Finishing today" on Today. */
+  section?: 'ready' | 'later' | 'finishing';
   /** BT-108: drawn without its day heading (the Today tab). */
   flat?: boolean;
 }

@@ -1,7 +1,9 @@
 // BT-108: the Today tab: every bet placed today (the app's day, ends 05:00), the one added last at the top.
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { betStart, slimSchedule, teamIndex } from '@/lib/boxScore';
 import { todayISO } from '@/lib/dates';
-import { parseTab, rowKeys, tabDays, TABS } from '@/lib/view';
+import { parseTab, rowKeys, tabDays, TAB_TITLE, TABS, todayDays } from '@/lib/view';
 import type { Bet } from '@/lib/types';
 
 let n = 0;
@@ -72,5 +74,67 @@ describe('BT-108: the Today tab', () => {
 
   it('nothing placed today: no rows', () => {
     expect(tabDays([added(local(14, 12))], 'today', today)).toEqual([]);
+  });
+});
+
+describe('BT-114: the Today tab also lists what finishes today', () => {
+  const yesterday = todayISO(local(14, 12));
+  it('placed yesterday with its game today: listed under "Finishing today", after the bets placed today', () => {
+    const early = added(local(14, 18), { gameDate: today });
+    const placedToday = added(local(15, 10));
+    const days = todayDays([early, placedToday], today);
+    expect(days.map((d) => d.section)).toEqual([undefined, 'finishing']);
+    expect(days.every((d) => d.flat)).toBe(true);
+    expect(rowKeys(days)).toEqual([`bet:${placedToday.id}`, `bet:${early.id}`]);
+  });
+
+  it('a banked rollover whose next leg is today, and a ladder step today, are listed, settled or not', () => {
+    const r1 = added(local(13, 12), { rolloverId: 'r', result: 'won', banked: true, gameDate: yesterday });
+    const r2 = added(local(14, 12), { rolloverId: 'r', gameDate: today });
+    const l1 = added(local(14, 13), { rolloverId: 'l', ladder: { goalRungs: null, goalAmount: null, taken: false }, result: 'won', gameDate: today });
+    expect(rowKeys(todayDays([r1, r2, l1], today))).toEqual(['rollover:l', 'rollover:r']);
+  });
+
+  it('a dutch with one split today is listed once', () => {
+    const d1 = added(local(14, 9), { dutchId: 'd', gameDate: today });
+    const d2 = added(local(14, 9, 1), { dutchId: 'd', gameDate: yesterday, result: 'lost' });
+    expect(rowKeys(todayDays([d1, d2], today))).toEqual(['dutch:d']);
+  });
+
+  it('placed today with its game today: once, in the first part', () => {
+    const b = added(local(15, 9), { gameDate: today });
+    const days = todayDays([b], today);
+    expect(days).toHaveLength(1);
+    expect(days[0]!.section).toBeUndefined();
+    expect(rowKeys(days)).toEqual([`bet:${b.id}`]);
+  });
+
+  it('placed yesterday with its game yesterday: not listed', () => {
+    expect(todayDays([added(local(14, 12))], today)).toEqual([]);
+  });
+
+  it('a game at 01:00 counts for the day before (the app day ends at 05:00)', () => {
+    // at 01:00 on the 16th the app's day is still the 15th: a bet on that game is dated the 15th and is on Today
+    const at1 = local(16, 1);
+    expect(todayISO(at1)).toBe(today);
+    const b = added(local(14, 20), { gameDate: todayISO(at1) });
+    expect(rowKeys(todayDays([b], todayISO(at1)))).toEqual([`bet:${b.id}`]);
+  });
+
+  it('finishing rows go by tip-off when known (rows without one after, newest added first)', () => {
+    const schedule = slimSchedule(JSON.parse(readFileSync('tests/fixtures/nba-schedule.json', 'utf8')));
+    const teams = teamIndex(schedule.teams);
+    const day = '2026-10-22';
+    const leg = (game: string) => ({ id: game, sport: 'Basketball', game, market: 'Moneyline', selection: 'x', odds: 2, result: 'pending' as const, actual: '' });
+    const late = added(local(10, 10), { placedDate: '2026-10-21', gameDate: day, legs: [leg('Nuggets @ Thunder')] }); // 01:30Z next day
+    const early = added(local(10, 11), { placedDate: '2026-10-21', gameDate: day, legs: [leg('Cavs @ Sixers')] }); // 23:00Z
+    const noTime = added(local(10, 12), { placedDate: '2026-10-21', gameDate: day, legs: [leg('Flamengo x Palmeiras')] });
+    const startOf = (b: Bet) => betStart(b, schedule, teams);
+    expect(startOf(early)).toBe('2026-10-22T23:00:00Z');
+    expect(rowKeys(todayDays([noTime, late, early], day, startOf))).toEqual([`bet:${early.id}`, `bet:${late.id}`, `bet:${noTime.id}`]);
+  });
+
+  it('the tab says so in its hover text', () => {
+    expect(TAB_TITLE.today).toMatch(/Finishing today/);
   });
 });
