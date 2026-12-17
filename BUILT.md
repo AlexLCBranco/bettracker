@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-17
+- BT-117 — A cashed-out card says what the cash-out paid (v0.156.0)
+  Cash-out cards (day panel, Copy cards, the whiteboard) now read "Cashed out R$ 850,00 · -R$ 150,00", with woulda won / woulda lost when set; a cashed-out split or rollover bet shows the same on its line.
 - BT-116 — A dutch below shot level: "Bank it if only one wins" (v0.155.0)
   Log dutch and Edit dutch get the tick while the combined odds are under 1.80; when exactly one selection wins and the rest lose, the dutch's return goes to Banked by itself.
 - BT-115 — A dutch starts with a total stake of 1 unit (v0.154.0)

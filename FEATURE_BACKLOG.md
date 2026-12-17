@@ -18,12 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-117 — A cashed-out card says what the cash-out paid
-**In short:** A card marked "Cash-out" shows the amount cashed out and what that made or lost, plus "woulda won" / "woulda lost" when that is set.
-**Batch:** B
-**What:** from the owner 2026-12-17, with a screenshot of a card (KPJ 12 pts · 76ers @ Magic · @1.88 · H$ 1.000,00 · "Cash-out"): "these cash out cards have to give me the cash outed value maybe also the woulda won/loss if its available". On every place this bet card is drawn (the Analytics calendar's day panel, the Today tab's cards if they are the same card, the card copied for the whiteboard and the feed the gauntlet Bets widget reads): under the stake line a cashed-out bet shows "Cashed out H$ 850,00 · −H$ 150,00" (the amount, then the net in the win or loss colour, with the percentage of the stake on hover, as BT-34 stores both). When BT-37's mark is set it adds "woulda won" or "woulda lost" and, for "woulda won", what it would have paid on hover. A cashed-out split of a dutch or leg of a rollover shows the same on its line. Nothing is cut with "…": the card gets taller if needed, and all cards in a row keep the same alignment.
-**Tests:** unit: the line for a cash-out above the stake, below it, equal to it, with each woulda mark and with none. e2e: a cashed-out bet's card in the day panel shows the amount and the net; with "woulda lost" set the words show. The gauntlet feed carries the two new fields (contract test).
-
 ### BT-118 — A dead rollover still shows its total odds
 **In short:** A lost rollover's card shows the total odds it was going for and what it would have paid, never "@ 0.00".
 **Batch:** B

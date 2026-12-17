@@ -6,12 +6,32 @@ import { MONEY_TEXT } from '@/components/moneyStyle';
 import { OvertimeChip } from '@/components/OvertimeChip';
 import { TONE_BADGE, TONE_EDGE } from '@/components/tone';
 import { cardColumns, CARD_GAP, CARD_WIDTH } from '@/lib/cardLayout';
-import type { BetCard, CardLine, CardPill } from '@/lib/cards';
+import type { BetCard, CardCashout, CardLine, CardPill } from '@/lib/cards';
 import { toneOf, TONE_CHIP, type LabelTones } from '@/lib/labelTone';
 
 const Pill = ({ pill, small }: { pill: CardPill; small?: boolean }) => (
   <span className={`shrink-0 whitespace-nowrap rounded-full font-medium ${small ? 'px-1.5 text-[10px] leading-4' : 'px-2 py-0.5 text-xs'} ${TONE_BADGE[pill.tone]}`}>{pill.label}</span>
 );
+
+const signTone = (n: number) => (n > 0 ? 'text-emerald-400' : n < 0 ? 'text-red-400' : 'text-zinc-400');
+
+/** BT-117: "Cashed out H$ 850,00 · -H$ 150,00 · woulda lost", wrapping rather than cut. */
+function CashoutLine({ c, small }: { c: CardCashout; small?: boolean }) {
+  return (
+    <div className={`${small ? 'text-[11px] leading-4' : 'mt-1 text-xs'} tabular-nums text-zinc-400 [overflow-wrap:anywhere]`} data-testid="card-cashout">
+      <span title={c.title}>{c.text}</span>
+      {' · '}
+      <span className={`font-semibold ${signTone(c.net)}`} data-testid="card-cashout-net">
+        {c.netText}
+      </span>
+      {c.woulda && (
+        <span className="text-zinc-300" title={c.wouldaTitle} data-testid="card-woulda">
+          {` · woulda ${c.woulda}`}
+        </span>
+      )}
+    </div>
+  );
+}
 
 function Line({ line }: { line: CardLine }) {
   return (
@@ -29,6 +49,7 @@ function Line({ line }: { line: CardLine }) {
           {line.actual && <span className="text-zinc-400">{line.odds || line.stake ? ' · ' : ''}{line.actual}</span>}
         </div>
       )}
+      {line.cashout && <CashoutLine c={line.cashout} small />}
     </li>
   );
 }
@@ -52,6 +73,7 @@ export function Card({ card, tones }: { card: BetCard; tones: LabelTones }) {
         <span className="text-base font-bold">@ {card.odds}</span>
         <span className={`text-sm font-semibold ${MONEY_TEXT[card.money] || 'text-zinc-300'}`}>{card.stake}</span>
       </div>
+      {card.cashout && <CashoutLine c={card.cashout} />}
       {(card.noBrainer || card.label) && (
         <div className="mt-1.5 flex flex-wrap gap-1">
           {card.noBrainer && <span className="whitespace-nowrap rounded bg-yellow-400/25 px-1 text-[10px] font-bold uppercase leading-4 tracking-wide text-yellow-200">No brainer</span>}

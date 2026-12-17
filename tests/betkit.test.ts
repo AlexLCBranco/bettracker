@@ -9,8 +9,8 @@ import { DAY_CARDS_API } from '../src/lib/dayCards';
 /** The names a whiteboard uses: removing or changing one needs BETKIT_API bumped. */
 const NAMES = ['BETKIT_API', 'BETKIT_ROOT', 'BetCard', 'BetCards', 'CARD_GAP', 'CARD_WIDTH', 'DAY_CARDS_API', 'MAX_COLUMNS', 'cardColumns', 'dayCardsUrl', 'sheetWidth'];
 
-/** The bundle's budget, in bytes: today about 3.9 kB of module and 10 kB of styles. Raise it only on purpose. */
-const MAX_JS = 6_000;
+/** The bundle's budget, in bytes: about 6.2 kB of module (BT-117 added the cash-out line) and 10 kB of styles. Raise it only on purpose. */
+const MAX_JS = 7_000;
 const MAX_CSS = 14_000;
 
 let manifest: Awaited<ReturnType<typeof buildBetkit>>;

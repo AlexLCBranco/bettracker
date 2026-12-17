@@ -4,7 +4,8 @@
 import { betLabel, dutchSummary, type BetRow, type GroupOutcome } from './dutch';
 import { dutchLabel, rolloverLabel, type DutchNotes } from './dutchNotes';
 import { dutchName, dutchTag, dutchType, rolloverName } from './dutchName';
-import { formatMoney, formatOdds } from './money';
+import { cashoutPercent, formatPct } from './cashout';
+import { formatMoney, formatOdds, profit, profitMoney, winReturn } from './money';
 import { chainLegs, chainPending, chainSummary, isLadder, type ChainOutcome } from './rollover';
 import { legGames } from './table';
 import { tidyText, type NameCasing } from './tidy';
@@ -12,6 +13,25 @@ import { betTone, groupTone, resultTone, type Tone } from './tone';
 import { RESULT_LABEL, type Bet, type Leg, type Money } from './types';
 import { formatUnits } from './units';
 import { overtimeOf, type OvertimeMark } from './overtime';
+
+/**
+ * BT-117: what a cash-out paid, on a cashed-out bet's card (or its line in a dutch or rollover). `amount` and `net` are
+ * in the bet's money (net: its profit, as money.ts counts it; a bonus bet's net is real winnings).
+ */
+export interface CardCashout {
+  amount: number;
+  net: number;
+  /** "Cashed out H$ 850,00" (units in the units view). */
+  text: string;
+  /** "-H$ 150,00", "+R$ 20,00". */
+  netText: string;
+  /** On hover: the amount as a share of the stake and of the full payout. */
+  title: string;
+  /** BT-37's mark; absent = not set. */
+  woulda?: 'won' | 'lost';
+  /** On hover of "woulda won": what it would have paid. */
+  wouldaTitle?: string;
+}
 
 export interface CardPill {
   label: string;
@@ -30,6 +50,8 @@ export interface CardLine {
   actual: string;
   /** BT-104: the overtime mark; absent = none. */
   overtime?: OvertimeMark;
+  /** BT-117: a cashed-out bet's cash-out; absent otherwise. */
+  cashout?: CardCashout;
 }
 
 export interface BetCard {
@@ -55,6 +77,8 @@ export interface BetCard {
   actual: string;
   /** BT-104: a single bet's overtime mark; absent = none (a dutch or rollover carries it per line). */
   overtime?: OvertimeMark;
+  /** BT-117: a single cashed-out bet's cash-out; absent otherwise (a dutch or rollover carries it per line). */
+  cashout?: CardCashout;
   lines: CardLine[];
 }
 
@@ -80,6 +104,30 @@ function stakeText(bets: Pick<Bet, 'stake' | 'unitSize' | 'money'>[], unitsView:
   );
 }
 
+/** An amount of one bet as the card writes it: units when the view is on and the bet has a unit size, else money. */
+function amountText(n: number, b: Pick<Bet, 'unitSize' | 'money'>, unitsView: boolean, signed = false, money = b.money): string {
+  if (unitsView && b.unitSize && b.unitSize > 0) return formatUnits(n / b.unitSize, signed);
+  return formatMoney(n, money, signed);
+}
+
+/** BT-117: the cash-out line of a cashed-out bet; null for any other result. */
+export function cardCashout(b: Bet, unitsView = false): CardCashout | null {
+  if (b.result !== 'cash-out') return null;
+  const amount = b.cashout ?? 0;
+  const net = profit(b);
+  const ofStake = b.stake > 0 ? `${formatPct((amount / b.stake) * 100)} of the stake` : '';
+  const full = cashoutPercent(amount, b.stake, b.odds);
+  const title = [ofStake, full == null ? '' : `${formatPct(full)} of full payout`].filter(Boolean).join(' · ');
+  const out: CardCashout = { amount, net, text: `Cashed out ${amountText(amount, b, unitsView)}`, netText: amountText(net, b, unitsView, true, profitMoney(b.money)), title };
+  if (b.wouldHave) out.woulda = b.wouldHave;
+  if (b.wouldHave === 'won') out.wouldaTitle = `would have paid ${amountText(winReturn(b), b, unitsView, false, profitMoney(b.money))}`;
+  return out;
+}
+const co = (b: Bet, unitsView: boolean) => {
+  const c = cardCashout(b, unitsView);
+  return c ? { cashout: c } : {};
+};
+
 const betPill = (b: Bet): CardPill => ({ label: RESULT_LABEL[b.result], tone: betTone(b) });
 const nameOf = (b: Bet, names?: NameCasing) => tidyText(b.betText || betLabel(b), names);
 const legName = (l: Leg, i: number, names?: NameCasing) => tidyText(l.selection.trim() || l.game.trim() || `Leg ${i + 1}`, names);
@@ -92,7 +140,7 @@ function actualOf(b: Bet, names?: NameCasing): string {
 }
 
 /** A whole bet as a line (a dutch's split, a shot's bet). */
-const betLine = (b: Bet, o: CardOptions): CardLine => ({ text: nameOf(b, o.names), odds: formatOdds(b.odds), stake: stakeText([b], !!o.unitsView), pill: betPill(b), actual: actualOf(b, o.names), ...ot(overtimeOf(b)) });
+const betLine = (b: Bet, o: CardOptions): CardLine => ({ text: nameOf(b, o.names), odds: formatOdds(b.odds), stake: stakeText([b], !!o.unitsView), pill: betPill(b), actual: actualOf(b, o.names), ...ot(overtimeOf(b)), ...co(b, !!o.unitsView) });
 const ot = (m: OvertimeMark | null | undefined) => (m ? { overtime: m } : {});
 
 /** A combination's legs as lines; none for a solo or a combination entered without legs. */
@@ -117,6 +165,7 @@ export function rowCard(r: BetRow, o: CardOptions = {}): BetCard {
       noBrainer: b.noBrainer,
       actual: b.type === 'solo' ? actualOf(b) : '',
       ...ot(b.overtime),
+      ...co(b, units),
       lines: legLines(b, o.names),
     };
   }
