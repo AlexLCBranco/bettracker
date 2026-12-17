@@ -79,6 +79,13 @@
       "gameId": "0022600007",
       "gameDateEst": "2026-10-22T00:00:00Z",
       "gameDateTimeUTC": "2026-10-23T01:30:00Z",
+      "broadcasters": {
+       "nationalBroadcasters": [
+        {
+         "broadcasterDisplay": "ESPN"
+        }
+       ]
+      },
       "homeTeam": {
        "teamId": 1610612760,
        "teamName": "Thunder",

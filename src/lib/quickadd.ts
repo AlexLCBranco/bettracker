@@ -13,8 +13,8 @@ export interface QuickLadder {
 
 /** `units`: the stake was typed in units ("1,5u", BT-38): `stake` is that number of units, not money yet. */
 export type QuickAdd =
-  | { ok: true; stake: number; odds: number; betText: string; money?: Money; ladder?: QuickLadder; units?: true; noBrainer?: true; bankOnWin?: true; part?: GamePart; timeLeft?: string }
-  | { ok: false; stake: number | null; odds: number | null; betText: string; reason: string; money?: Money; ladder?: QuickLadder; units?: true; noBrainer?: true; bankOnWin?: true; part?: GamePart; timeLeft?: string };
+  | { ok: true; stake: number; odds: number; betText: string; money?: Money; ladder?: QuickLadder; units?: true; noBrainer?: true; bankOnWin?: true; tvGame?: true; special?: true; part?: GamePart; timeLeft?: string }
+  | { ok: false; stake: number | null; odds: number | null; betText: string; reason: string; money?: Money; ladder?: QuickLadder; units?: true; noBrainer?: true; bankOnWin?: true; tvGame?: true; special?: true; part?: GamePart; timeLeft?: string };
 
 const NUM = String.raw`\d+(?:[.,]\d+)?`;
 /** An odds token after "@": decimal, signed (American / Indonesian / Malay), fractional or a percentage. */
@@ -51,6 +51,19 @@ export function parseQuickAdd(line: string): QuickAdd {
     noBrainer = true;
     rest = (rest.slice(0, nb.index) + ' ' + rest.slice(nb.index + nb[0].length)).trim();
   }
+  // BT-120: "#tv" ticks "TV game", "#special" ticks "Special game" (its occasions are picked in the list or the form)
+  let tvGame = false;
+  const tv = /(^|\s)#tv(?=\s|$)/i.exec(rest);
+  if (tv) {
+    tvGame = true;
+    rest = (rest.slice(0, tv.index) + ' ' + rest.slice(tv.index + tv[0].length)).trim();
+  }
+  let special = false;
+  const sp = /(^|\s)#special(?=\s|$)/i.exec(rest);
+  if (sp) {
+    special = true;
+    rest = (rest.slice(0, sp.index) + ' ' + rest.slice(sp.index + sp[0].length)).trim();
+  }
   // BT-87: "#bank" sets "Bank it if it wins"
   let bankOnWin = false;
   const bk = /(^|\s)#bank(?=\s|$)/i.exec(rest);
@@ -78,7 +91,10 @@ export function parseQuickAdd(line: string): QuickAdd {
     tokens.splice(stakeIdx, 1);
   }
   const betText = tokens.join(' ');
-  const m = { ...(money ? { money } : {}), ...(ladder ? { ladder } : {}), ...(units ? { units: true as const } : {}), ...(noBrainer ? { noBrainer: true as const } : {}), ...(bankOnWin ? { bankOnWin: true as const } : {}), ...(part ? part : {}) };
+  const m = {
+    // BT-120
+    ...(tvGame ? { tvGame: true as const } : {}),
+    ...(special ? { special: true as const } : {}), ...(money ? { money } : {}), ...(ladder ? { ladder } : {}), ...(units ? { units: true as const } : {}), ...(noBrainer ? { noBrainer: true as const } : {}), ...(bankOnWin ? { bankOnWin: true as const } : {}), ...(part ? part : {}) };
   if (stake == null || !(stake > 0)) return { ok: false, stake: stake && stake > 0 ? stake : null, odds, betText, reason: 'No stake found', ...m };
   if (odds == null) return { ok: false, stake, odds: null, betText, reason: 'No @odds found', ...m };
   if (!(odds > 1)) return { ok: false, stake, odds: null, betText, reason: 'Odds must be above 1', ...m };

@@ -17,6 +17,9 @@ import { MoneySelect } from './Money';
 import { OddsInput } from './OddsInput';
 import { OutcomeTable } from './OutcomeTable';
 import { UnitsAndMoney } from './BetTable';
+import { footballBet, specialChoices } from '@/lib/occasion';
+import { nationalTv } from '@/lib/boxScore';
+import { OccasionTicks, SpecialList } from './Occasion';
 
 /** Logs a dutch as linked bets in one go: shared fields once, a book per selection, a game and market per leg. */
 export function DutchFormModal() {
@@ -28,7 +31,7 @@ export function DutchFormModal() {
 const CHIPS: Record<PickField, 'games' | 'markets'> = { game: 'games', market: 'markets' };
 
 function Body() {
-  const { dutchForm, bets, defaults, units, suggestFor, createMany, update, remove, closeDutch, notify, undoGroup } = useApp();
+  const { dutchForm, bets, defaults, units, suggestFor, createMany, update, remove, closeDutch, notify, undoGroup, nba } = useApp();
   /** BT-12: editing a logged dutch: selections, odds and stakes become editable, splits can be added and removed. */
   const edit = dutchForm!.edit;
   const [d, setD] = useState<DutchDraft>(() => dutchForm!.draft);
@@ -49,6 +52,8 @@ function Body() {
   const readTotal = readStake(totalText, d.money, units.unitSizes);
   const editTotal = readTotal?.ok && readTotal.money === d.money ? readTotal.amount : NaN;
   const [resplit, setResplit] = useState(false);
+  // BT-120: the TV box follows the schedule's national TV until it is ticked or unticked by hand (an edit: never)
+  const [tvTouched, setTvTouched] = useState(!!edit);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const first = useRef<HTMLInputElement>(null);
@@ -100,10 +105,14 @@ function Body() {
   const gameDateISO = (d.gameDate.trim() ? parseDateInput(d.gameDate) : null) ?? (d.placedDate.trim() ? parseDateInput(d.placedDate) : null);
   const editIds = new Set(edit?.bets.map((b) => b.id));
   const clashes = gameDateISO ? teamClashes([...d.games, ...[...picks.game.rows.flat(), ...picks.game.shared].map((p) => p.value ?? '')], gameDateISO, bets.filter((b) => !editIds.has(b.id))) : [];
+  // BT-120: the dutch's games (chips and picks) checked against the NBA schedule's national TV
+  const tvOn = gameDateISO ? nationalTv(nba.schedule, nba.teams, [...d.games, ...[...picks.game.rows.flat(), ...picks.game.shared].map((p) => p.value ?? '')], gameDateISO) : '';
+  // the box as shown and saved: the schedule's say until ticked or unticked by hand
+  const tvShown = tvTouched ? !!d.tvGame : !!tvOn;
   const isCombo = (i: number) => d.rows[i]!.legs.length + d.shared.length >= 2;
 
   const saveEdit = async (e: NonNullable<typeof edit>) => {
-    const v = planDutchEdit(toSave, e.bets, defaults.book, e.dutchId, undefined, units.unitSizes);
+    const v = planDutchEdit({ ...toSave, tvGame: tvShown }, e.bets, defaults.book, e.dutchId, undefined, units.unitSizes);
     if (!v.ok) {
       setError(v.error);
       return;
@@ -130,7 +139,7 @@ function Body() {
     if (edit) return saveEdit(edit);
     setSaving(true);
     const onSaved = dutchForm!.onSaved ?? ((made: Bet[]) => notify(`Dutch logged: ${made.length} bets`));
-    const r = await logDraft(toSave, defaults.book, crypto.randomUUID(), createMany, onSaved);
+    const r = await logDraft({ ...toSave, tvGame: tvShown }, defaults.book, crypto.randomUUID(), createMany, onSaved);
     setSaving(false);
     if (r.ok) closeDutch();
     else setError(r.error);
@@ -226,7 +235,19 @@ function Body() {
               Bank it if only one wins
             </label>
           )}
+          {/* BT-120: one set for the whole dutch */}
+          <OccasionTicks
+            tv={tvShown}
+            onTv={(on) => {
+              setTvTouched(true);
+              set('tvGame', on);
+            }}
+            tvTitle={tvOn ? `On national TV: ${tvOn}` : undefined}
+            special={d.special ?? null}
+            onSpecial={(s) => set('special', s)}
+          />
         </div>
+        {d.special && <SpecialList special={d.special} choices={specialChoices(footballBet([d.sport]), bets, d.special)} onChange={(s) => set('special', s)} />}
 
         <table className="w-full text-sm" aria-label="Bets to log">
           <thead>

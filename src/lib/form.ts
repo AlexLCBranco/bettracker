@@ -56,6 +56,9 @@ export interface BetForm {
   actual: string;
   /** BT-44: the no brainer mark. */
   noBrainer: boolean;
+  /** BT-120: the TV game mark and the Special game occasions (null = not ticked); missing = off. */
+  tvGame?: boolean;
+  special?: string[] | null;
   /** BT-87: "Bank it if it wins", as a prefill (quick add sending a line on to the form). */
   bankOnWin?: boolean;
   /** BT-94: the part of the game (missing = Full game) and, on More, the time left. */
@@ -166,6 +169,8 @@ export function formFromBet(b: Bet): BetForm {
     labelWhy: b.labelWhy ?? '',
     actual: solo?.actual ?? '',
     noBrainer: b.noBrainer,
+    tvGame: !!b.tvGame,
+    special: b.special ?? null,
     part: readPart(b.part),
     timeLeft: b.timeLeft ?? '',
     overtime: b.overtime ?? null,
@@ -216,6 +221,8 @@ export function nextForm(f: BetForm, sizes: UnitSizes = NO_UNITS): BetForm {
     label: '',
     actual: '',
     noBrainer: false,
+    tvGame: false,
+    special: null,
     part: 'full',
     timeLeft: '',
     overtime: null,
@@ -267,6 +274,8 @@ export function formToBet(f: BetForm, today = todayISO(), sizes: UnitSizes = NO_
     label: f.label,
     labelWhy: f.labelWhy ?? '',
     noBrainer: f.noBrainer,
+    tvGame: !!f.tvGame,
+    special: f.special ?? null,
     part: f.part ?? 'full',
     timeLeft: f.timeLeft ?? '',
     overtime: f.overtime ?? null,

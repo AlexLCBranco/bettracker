@@ -13,9 +13,9 @@ export interface NbaSchedule {
   teams: NbaTeam[];
   /**
    * [gameId, NBA (US Eastern) date "YYYY-MM-DD", away tricode, home tricode, start (real UTC ISO; "" while the time is
-   * TBD, BT-113)]
+   * TBD, BT-113), US national TV ("ESPN, ABC"; '' = none, BT-120)]
    */
-  games: [string, string, string, string, string?][];
+  games: [string, string, string, string, string?, string?][];
 }
 
 export interface NbaTeam {
@@ -126,6 +126,20 @@ export function findNbaGame(schedule: NbaSchedule, index: Map<string, string>, g
   return null;
 }
 
+/**
+ * BT-120: the US national TV of an NBA game, from the schedule ("ESPN, ABC"); '' when the game is not found in it or is on
+ * no national channel. `games`: the bet's game(s) as typed ("Lakers @ Celtics"); the first one found decides.
+ */
+export function nationalTv(schedule: NbaSchedule, index: Map<string, string>, games: string[], gameDate: string): string {
+  for (const g of games) {
+    if (!g.trim()) continue;
+    const found = findNbaGame(schedule, index, g, gameDate);
+    if (!found) continue;
+    return schedule.games.find((x) => x[0] === found.id)?.[5] ?? '';
+  }
+  return '';
+}
+
 /** BT-114: a bet's earliest known NBA tip-off (UTC ISO), from its legs' games; empty when none is known. */
 export function betStart(bet: Pick<Bet, 'legs' | 'gameDate'>, schedule: NbaSchedule, index: Map<string, string>): string {
   const starts = bet.legs.flatMap((l) => splitGames(l.game)).map((game) => findNbaGame(schedule, index, game, bet.gameDate)?.id).map((id) => (id && schedule.games.find((g) => g[0] === id)?.[4]) || '').filter(Boolean);
@@ -183,7 +197,8 @@ export function gameMarks(links: GameLink[], bets: Pick<Bet, 'legs' | 'gameDate'
 /** The feed as the NBA serves it → what the links need. Games with an undecided team are left out. */
 export function slimSchedule(raw: unknown): NbaSchedule {
   type T = { teamId?: number; teamName?: string; teamCity?: string; teamTricode?: string; teamSlug?: string };
-  type G = { gameId?: string; gameDateEst?: string; gameDateTimeUTC?: string; gameStatus?: number; gameStatusText?: string; homeTeam?: T; awayTeam?: T };
+  type B = { nationalBroadcasters?: { broadcasterDisplay?: string }[] };
+  type G = { broadcasters?: B; gameId?: string; gameDateEst?: string; gameDateTimeUTC?: string; gameStatus?: number; gameStatusText?: string; homeTeam?: T; awayTeam?: T };
   const dates = (raw as { leagueSchedule?: { gameDates?: { games?: G[] }[] } })?.leagueSchedule?.gameDates;
   if (!Array.isArray(dates)) return NO_SCHEDULE;
   const teams = new Map<string, NbaTeam>();
@@ -197,7 +212,9 @@ export function slimSchedule(raw: unknown): NbaSchedule {
       // the feed keeps a placeholder start while the time is TBD (calendarkit's parse.ts): no start then
       const tbd = g.gameStatus === 1 && /^tbd$/i.test(String(g.gameStatusText ?? '').trim());
       const start = !tbd && typeof g.gameDateTimeUTC === 'string' && !Number.isNaN(Date.parse(g.gameDateTimeUTC)) ? g.gameDateTimeUTC : '';
-      games.push([String(g.gameId), date, a.teamTricode, h.teamTricode, start]);
+      // BT-120: the national TV channels (the feed's own names), for the bet form's "TV game" box
+      const tv = (g.broadcasters?.nationalBroadcasters ?? []).map((x) => String(x?.broadcasterDisplay ?? '').trim()).filter(Boolean).join(', ');
+      games.push(tv ? [String(g.gameId), date, a.teamTricode, h.teamTricode, start, tv] : [String(g.gameId), date, a.teamTricode, h.teamTricode, start]);
     }
   return { teams: [...teams.values()], games };
 }

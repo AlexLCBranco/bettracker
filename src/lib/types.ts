@@ -94,6 +94,10 @@ export interface Bet {
   bankOnWin?: boolean;
   /** BT-44: marked as a "no brainer" (its own on/off mark, separate from the label); false on older bets. */
   noBrainer: boolean;
+  /** BT-120: the game is on (US national) TV; false / missing = off. */
+  tvGame?: boolean;
+  /** BT-120: the "Special game" mark and its occasions ("Christmas Day", "NBA Cup"); null / missing = not ticked, [] = ticked with none chosen. */
+  special?: string[] | null;
   /** BT-94: the part of the game the bet is on (src/lib/part.ts); missing = Full game. */
   part?: GamePart;
   /** BT-94: with part More, the time that was left when it was placed, as typed; empty = not given. */

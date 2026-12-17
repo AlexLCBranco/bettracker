@@ -73,8 +73,8 @@ describe('saving', () => {
   });
   it('CSV export has the link', () => {
     const csv = toCSV([bet({ label: 'x', labelLink: 'https://a.com' })]).split('\r\n');
-    expect(csv[0]!.endsWith(',label_link,part,time_left,overtime,label_why')).toBe(true);
-    expect(csv[1]!.endsWith(',https://a.com,full,,,')).toBe(true);
+    expect(csv[0]!.endsWith(',label_link,part,time_left,overtime,label_why,tv_game,special')).toBe(true);
+    expect(csv[1]!.endsWith(',https://a.com,full,,,,0,')).toBe(true);
   });
 });
 

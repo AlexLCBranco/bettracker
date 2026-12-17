@@ -2,6 +2,7 @@
 
 import { isValidISODate } from './dates';
 import { cleanLink } from './labelLink';
+import { readSpecial } from './occasion';
 import { cleanWhy } from './labelWhy';
 import { autoBankable, dutchSplitBankable } from './autoBank';
 import { isReallySolo } from './quickadd';
@@ -148,6 +149,9 @@ export function validateBet(raw: unknown): Validated {
       labelWhy: str(r.label).trim() ? cleanWhy(r.labelWhy) : '',
       // BT-44: a missing mark (older files and clients) is off
       noBrainer: r.noBrainer === true || r.noBrainer === 1,
+      // BT-120: a missing mark (older files and clients) is off
+      tvGame: r.tvGame === true || r.tvGame === 1,
+      special: readSpecial(r.special),
       // BT-87: only a real or hypothetical bet under shot odds, not a ladder rung or a dutch split
       // BT-94
       part: gp.part,

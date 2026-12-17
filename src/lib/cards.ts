@@ -13,6 +13,7 @@ import { betTone, groupTone, resultTone, type Tone } from './tone';
 import { RESULT_LABEL, type Bet, type Leg, type Money } from './types';
 import { formatUnits } from './units';
 import { overtimeOf, type OvertimeMark } from './overtime';
+import { groupTags } from './occasion';
 
 /**
  * BT-117: what a cash-out paid, on a cashed-out bet's card (or its line in a dutch or rollover). `amount` and `net` are
@@ -75,6 +76,8 @@ export interface BetCard {
   /** The label chip's text; '' = none. */
   label: string;
   noBrainer: boolean;
+  /** BT-120: the TV game and Special game tags ("TV", "Christmas Day"); absent when there are none. */
+  tags?: string[];
   /** A solo bet's actual result line; '' when not set (the other kinds carry it per line). */
   actual: string;
   /** BT-104: a single bet's overtime mark; absent = none (a dutch or rollover carries it per line). */
@@ -149,6 +152,11 @@ const ot = (m: OvertimeMark | null | undefined) => (m ? { overtime: m } : {});
 const legLines = (b: Bet, names?: NameCasing): CardLine[] =>
   b.type === 'combination' ? b.legs.map((l, i) => ({ text: legName(l, i, names), odds: formatOdds(l.odds), stake: '', pill: { label: RESULT_LABEL[l.result], tone: resultTone(l.result) }, actual: l.actual.trim(), ...ot(l.overtime) })) : [];
 
+const tagsOf = (bets: Bet[]) => {
+  const tags = groupTags(bets);
+  return tags.length ? { tags } : {};
+};
+
 /** One row as one card: a dutch, a shot or a ladder is ONE card with its bets listed inside. */
 export function rowCard(r: BetRow, o: CardOptions = {}): BetCard {
   const units = !!o.unitsView;
@@ -165,6 +173,7 @@ export function rowCard(r: BetRow, o: CardOptions = {}): BetCard {
       pill: betPill(b),
       label: b.label.trim(),
       noBrainer: b.noBrainer,
+      ...tagsOf([b]),
       actual: b.type === 'solo' ? actualOf(b) : '',
       ...ot(b.overtime),
       ...co(b, units),
@@ -187,6 +196,7 @@ export function rowCard(r: BetRow, o: CardOptions = {}): BetCard {
       pill: { label: OUTCOME_LABEL[s.outcome], tone: groupTone(s.outcome) },
       label: dutchLabel(o.dutchNotes?.[r.dutchId], r.bets).trim(),
       noBrainer: nb,
+      ...tagsOf(r.bets),
       actual: '',
       lines: r.bets.map((b) => betLine(b, o)),
     };
@@ -210,6 +220,7 @@ export function rowCard(r: BetRow, o: CardOptions = {}): BetCard {
     // its own label, else the one label its bets carry
     label: rolloverLabel(o.dutchNotes?.[r.rolloverId]).trim() || (labels.length === 1 ? labels[0]! : ''),
     noBrainer: nb,
+    ...tagsOf(s.bets),
     actual: '',
     lines: s.bets.map((b) => betLine(b, o)),
   };

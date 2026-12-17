@@ -27,6 +27,8 @@ import { splitGames, tidyText } from '@/lib/tidy';
 import { DutchSettleButtons } from './DutchSettle';
 import { GameTarget } from './GameEditor';
 import { isNoBrainer, NB_TINT, NoBrainerButton, NoBrainerChip, useToggleNoBrainer } from './NoBrainer';
+import { OccasionChips } from './Occasion';
+import { groupTags, occasionTags } from '@/lib/occasion';
 import { MissionMark } from './MissionMark';
 import { linksForBets } from '@/lib/gameLinks';
 import { gameMarks, markGameKey, pasted, type GameMark } from '@/lib/boxScore';
@@ -816,6 +818,8 @@ function DutchGroup({ bets, dutchId, day, open, toggle, selected, multi, desc, s
               </span>
             )}
             {nb && <NoBrainerChip />}
+            {/* BT-120 */}
+            <OccasionChips tags={groupTags(bets)} />
             {/* BT-116: a ticked dutch, not settled or banked yet */}
             {pending.length > 0 && bets.some((b) => b.bankOnWin) && !bets.some((b) => b.rolloverId) && <BankOnWinMark bets={bets} />}
             <MissionMark bets={bets} />
@@ -1409,6 +1413,7 @@ function BetRow({ b, day, open, toggle, selected, multi, desc, select, settle, s
                 </span>
               )}
               {b.noBrainer && !nested && <NoBrainerChip />}
+              {!nested && <OccasionChips tags={occasionTags(b)} />}
               <MissionMark bets={[b]} />
               {pending && b.bankOnWin && !b.rolloverId && !b.dutchId && <BankOnWinMark bet={b} />}
               {chip && <LabelChip label={chip} bets={[b]} link={b.labelLink} why={b.labelWhy} />}

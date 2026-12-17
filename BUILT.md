@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-17
+- BT-120 — New bet: "TV game" and "Special game" boxes (v0.158.0)
+  Two more tick boxes beside No brainer (also on Edit bet, Log dutch and quick add, "#tv" / "#special"): TV game ticks itself for an NBA game on national TV, Special game opens a list of occasions (Christmas Day, NBA Cup, against his old team ... or your own, remembered), shown as small blue tags on the row and card.
 - BT-119 — Analytics calendar: the day's bets laid out so nothing hides (v0.157.0)
   Clicking a day opens a full-height drawer on the right with the cards in 2 or 3 even columns (open bets first, then in the order placed), each settled card with its net, the header pinned, no sideways scroll; Esc or a click outside closes it.
 - BT-118 — A dead rollover still shows its total odds (v0.156.1)

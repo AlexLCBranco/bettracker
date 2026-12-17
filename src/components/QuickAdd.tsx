@@ -9,6 +9,8 @@ import { moneyPreview, previewText, unitsToMoney } from '@/lib/units';
 import { newRolloverId, SHOT_TARGET } from '@/lib/rollover';
 import { autoBankable } from '@/lib/autoBank';
 import { BankOnWinTick } from './BankOnWin';
+import { footballBet, specialChoices } from '@/lib/occasion';
+import { OccasionTicks, SpecialList } from './Occasion';
 import { isUndoKey } from '@/lib/undo';
 import { useApp } from './AppProvider';
 import { Autocomplete } from './Autocomplete';
@@ -20,6 +22,9 @@ export function QuickAdd() {
   const [busy, setBusy] = useState(false);
   // BT-87: "Bank it if it wins" for the next bet added here ("#bank" on the line does the same)
   const [bankOn, setBankOn] = useState(false);
+  // BT-120: "TV game" and "Special game" for the next bet added here ("#tv" / "#special" on the line do the same)
+  const [tvOn, setTvOn] = useState(false);
+  const [special, setSpecial] = useState<string[] | null>(null);
   const typedOdds = parseQuickAdd(line).odds;
   const bankAllowed = typedOdds == null || typedOdds < SHOT_TARGET;
   const ref = useRef<HTMLInputElement>(null);
@@ -50,6 +55,11 @@ export function QuickAdd() {
     return r.ok ? { ok: true as const, text: previewText(p.stake, r.amount, money, formatMoney) } : { ok: false as const, text: r.error };
   }, [line, defaults.money, units.unitSizes]);
 
+  const clearMarks = () => {
+    setTvOn(false);
+    setSpecial(null);
+  };
+
   const submit = async () => {
     const text = line.trim();
     if (!text || busy) return;
@@ -63,10 +73,14 @@ export function QuickAdd() {
     }
     const legs = quickAddLegs(p.betText);
     const bankOnWin = (bankOn || !!p.bankOnWin) && !p.ladder;
+    const tvGame = tvOn || !!p.tvGame;
+    const specialSet = special ?? (p.special ? [] : null);
     const base = {
       ...newForm(defaults),
       ...(p.money ? { money: p.money } : {}),
       noBrainer: !!p.noBrainer,
+      tvGame,
+      special: specialSet,
       // BT-94: an "@2h" ending
       part: p.part ?? ('full' as const),
       timeLeft: p.timeLeft ?? '',
@@ -75,8 +89,9 @@ export function QuickAdd() {
       legs: legs ? legs.map((selection) => ({ ...emptyLeg(defaults.sport), selection })) : [],
     };
     if (!p.ok) {
-      openNew({ type: base.type, legs: base.legs, stake: p.stake != null ? String(p.stake) : '', odds: p.odds != null ? String(p.odds) : '', betText: p.betText, noBrainer: base.noBrainer, part: base.part, timeLeft: base.timeLeft, bankOnWin, ...(p.money ? { money: p.money } : {}) });
+      openNew({ type: base.type, legs: base.legs, stake: p.stake != null ? String(p.stake) : '', odds: p.odds != null ? String(p.odds) : '', betText: p.betText, noBrainer: base.noBrainer, tvGame, special: specialSet, part: base.part, timeLeft: base.timeLeft, bankOnWin, ...(p.money ? { money: p.money } : {}) });
       setBankOn(false);
+      clearMarks();
       notify(`${p.reason}: finish the bet in the form`);
       setLine('');
       return;
@@ -93,6 +108,7 @@ export function QuickAdd() {
       await create(p.ladder ? { ...v.value, rolloverId: newRolloverId(), ladder: { ...p.ladder, taken: false } } : { ...v.value, bankOnWin: bankOnWin && autoBankable(v.value) });
       setLine('');
       setBankOn(false);
+      clearMarks();
       notify(`Saved: ${formatMoney(p.stake, v.value.money)} @${formatOdds(p.odds)} ${p.betText}`.trim());
     } catch (e) {
       notify((e as Error).message, 'error');
@@ -104,52 +120,56 @@ export function QuickAdd() {
 
   return (
     <form
-      className="flex items-center gap-2"
+      className="flex flex-col gap-1"
       onSubmit={(e) => {
         e.preventDefault();
         void submit();
       }}
     >
-      <div
-        className="relative flex-1"
-        // the box is empty after a bet is added: Ctrl+Z there undoes that bet (with text in it, it undoes typing)
-        onKeyDownCapture={(e) => {
-          if (!line && isUndoKey(e.nativeEvent)) {
-            e.preventDefault();
-            e.stopPropagation();
-            undo();
-          }
-        }}
-      >
-        <Autocomplete
-          ref={ref}
-          value={line}
-          onChange={setLine}
-          getSuggestions={(q) => (line.trim() ? (q.trim() ? suggestFor('betText', q) : []) : recentLines)}
-          toQuery={(v) => splitQuickAddText(v).text}
-          applySuggestion={(v, s) => (v.trim() ? splitQuickAddText(v).prefix + s : s)}
-          placeholder="Quick add: 150 @2.10 lakers ml"
-          title='Quick add: "150 @2.10 lakers ml" then Enter. "1u" = 1 unit (unit sizes on the Bankroll page). "B$150" = bonus money, "H$150" = hypothetical, "R$150" = real. "ladder" (or "ladder:5" rungs, "ladder:R$1600" amount) starts a ladder. "#nb" marks a no brainer. "#bank" banks it if it wins.'
-          aria-label="Quick add"
-          data-testid="quick-add"
-          className="field w-full"
-        />
-        {unitPreview && (
-          <span
-            className={`pointer-events-none absolute right-2 top-1/2 z-10 -translate-y-1/2 rounded bg-zinc-900 px-1.5 text-[11px] tabular-nums ${unitPreview.ok ? 'text-sky-300' : 'text-amber-300'}`}
-            data-testid="unit-preview"
-          >
-            {unitPreview.text}
-          </span>
-        )}
+      <div className="flex items-center gap-2">
+        <div
+          className="relative flex-1"
+          // the box is empty after a bet is added: Ctrl+Z there undoes that bet (with text in it, it undoes typing)
+          onKeyDownCapture={(e) => {
+            if (!line && isUndoKey(e.nativeEvent)) {
+              e.preventDefault();
+              e.stopPropagation();
+              undo();
+            }
+          }}
+        >
+          <Autocomplete
+            ref={ref}
+            value={line}
+            onChange={setLine}
+            getSuggestions={(q) => (line.trim() ? (q.trim() ? suggestFor('betText', q) : []) : recentLines)}
+            toQuery={(v) => splitQuickAddText(v).text}
+            applySuggestion={(v, s) => (v.trim() ? splitQuickAddText(v).prefix + s : s)}
+            placeholder="Quick add: 150 @2.10 lakers ml"
+            title='Quick add: "150 @2.10 lakers ml" then Enter. "1u" = 1 unit (unit sizes on the Bankroll page). "B$150" = bonus money, "H$150" = hypothetical, "R$150" = real. "ladder" (or "ladder:5" rungs, "ladder:R$1600" amount) starts a ladder. "#nb" marks a no brainer. "#bank" banks it if it wins. "#tv" = TV game, "#special" = Special game.'
+            aria-label="Quick add"
+            data-testid="quick-add"
+            className="field w-full"
+          />
+          {unitPreview && (
+            <span
+              className={`pointer-events-none absolute right-2 top-1/2 z-10 -translate-y-1/2 rounded bg-zinc-900 px-1.5 text-[11px] tabular-nums ${unitPreview.ok ? 'text-sky-300' : 'text-amber-300'}`}
+              data-testid="unit-preview"
+            >
+              {unitPreview.text}
+            </span>
+          )}
+        </div>
+        <BankOnWinTick compact on={bankOn} allowed={bankAllowed} onChange={setBankOn} />
+        <OccasionTicks compact tv={tvOn} onTv={setTvOn} special={special} onSpecial={setSpecial} />
+        <button type="submit" className="btn btn-primary" disabled={busy}>
+          Add
+        </button>
+        <button type="button" className="btn" onClick={() => openNew()} title="Full form (N)">
+          Full form
+        </button>
       </div>
-      <BankOnWinTick compact on={bankOn} allowed={bankAllowed} onChange={setBankOn} />
-      <button type="submit" className="btn btn-primary" disabled={busy}>
-        Add
-      </button>
-      <button type="button" className="btn" onClick={() => openNew()} title="Full form (N)">
-        Full form
-      </button>
+      {special && <SpecialList special={special} choices={specialChoices(footballBet([defaults.sport]), bets, special)} onChange={setSpecial} />}
     </form>
   );
 }

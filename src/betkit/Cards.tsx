@@ -82,9 +82,11 @@ export function Card({ card, tones, net }: { card: BetCard; tones: LabelTones; n
         )}
       </div>
       {card.cashout && <CashoutLine c={card.cashout} />}
-      {(card.noBrainer || card.label) && (
+      {(card.noBrainer || card.label || card.tags?.length) && (
         <div className="mt-1.5 flex flex-wrap gap-1">
           {card.noBrainer && <span className="whitespace-nowrap rounded bg-yellow-400/25 px-1 text-[10px] font-bold uppercase leading-4 tracking-wide text-yellow-200">No brainer</span>}
+          {/* BT-120 */}
+          {card.tags?.map((t) => <span key={t} className="whitespace-nowrap rounded bg-sky-400/20 px-1 text-[10px] font-bold uppercase leading-4 tracking-wide text-sky-200" data-testid="card-occasion">{t}</span>)}
           {card.label && <span className={`rounded px-1 text-[10px] font-bold uppercase leading-4 tracking-wide ${TONE_CHIP[toneOf(tones, card.label)]}`}>{card.label}</span>}
         </div>
       )}

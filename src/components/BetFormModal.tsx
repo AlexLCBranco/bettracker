@@ -30,6 +30,9 @@ import { WhatIfPreview } from './WhatIf';
 import { moneyPreview, previewText, readStake } from '@/lib/units';
 import { OvertimePicker } from './OvertimePicker';
 import { OVERTIME_HINT } from '@/lib/overtime';
+import { footballBet, specialChoices } from '@/lib/occasion';
+import { nationalTv } from '@/lib/boxScore';
+import { OccasionTicks, SpecialList } from './Occasion';
 
 /** The full bet form, as a modal. New bets, edits and duplicates. */
 export function BetFormModal() {
@@ -39,7 +42,7 @@ export function BetFormModal() {
 }
 
 function FormBody() {
-  const { form: req, bets, defaults, presets, suggestFor, create, update, closeForm, notify, units, labelTones, setLabelTone, pictures, loadPictures, addPictures, removePicture } = useApp();
+  const { form: req, bets, defaults, presets, suggestFor, create, update, closeForm, notify, units, labelTones, setLabelTone, pictures, loadPictures, addPictures, removePicture, nba } = useApp();
   // the label's tone, once picked here (null: the label's own)
   const [tonePick, setTonePick] = useState<LabelTone | null>(null);
   // BT-110: picking the coaching label puts the cursor in its why box
@@ -68,6 +71,8 @@ function FormBody() {
   const [goalAmount, setGoalAmount] = useState(ladderStart?.goalAmount != null ? String(ladderStart.goalAmount) : '');
   // BT-87: "Bank it if it wins" (a new bet under shot odds only); BT-101: on Edit bet too, from the bet's own
   const [bankOn, setBankOn] = useState(!!(req?.mode === 'new' ? req.prefill?.bankOnWin : editing?.bankOnWin));
+  // BT-120: the TV box follows the schedule's national TV until it is ticked or unticked by hand
+  const [tvTouched, setTvTouched] = useState(!!editing || !!(req?.mode === 'new' && req.prefill?.tvGame));
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   // BT-111: pictures pasted or dropped into the notes, saved with the bet; saved ones removed here, taken away on Save
@@ -120,7 +125,7 @@ function FormBody() {
 
   const save = async (another: boolean) => {
     if (saving) return;
-    const v = formToBet(f, undefined, units.unitSizes);
+    const v = formToBet({ ...f, tvGame: tvShown }, undefined, units.unitSizes);
     if (!v.ok) {
       setError(v.error);
       return;
@@ -150,6 +155,7 @@ function FormBody() {
       if (another && !editing && !rollover) {
         setF(nextForm(f, units.unitSizes));
         setOddsOverride(false);
+        setTvTouched(false);
         stakeRef.current?.focus();
       } else closeForm();
     } catch (e) {
@@ -186,6 +192,11 @@ function FormBody() {
   // BT-22: a team in two games on the game date (this bet's games and every other bet's)
   const gameDateISO = (f.gameDate.trim() ? parseDateInput(f.gameDate) : null) ?? (f.placedDate.trim() ? parseDateInput(f.placedDate) : null);
   const clashes = gameDateISO ? teamClashes(f.type === 'solo' ? [f.game] : f.legs.map((l) => l.game), gameDateISO, bets.filter((b) => b.id !== editing?.id)) : [];
+  // BT-120: the game's national TV, from the NBA schedule ('' = not found or none); football gets its own occasions
+  const tvOn = gameDateISO ? nationalTv(nba.schedule, nba.teams, f.type === 'solo' ? [f.game] : f.legs.map((l) => l.game), gameDateISO) : '';
+  // the box as shown and saved: the schedule's say until ticked or unticked by hand
+  const tvShown = tvTouched ? !!f.tvGame : !!tvOn;
+  const football = footballBet(f.type === 'solo' ? [f.sport] : f.legs.map((l) => l.sport));
   const lastSport = f.type === 'solo' ? f.sport : (f.legs.at(-1)?.sport ?? defaults.sport);
 
   return (
@@ -286,10 +297,24 @@ function FormBody() {
           </div>
         )}
 
-        <label className="flex w-fit items-center gap-1.5 text-sm text-zinc-300" title="Marks the bet as a no brainer: its bet cell is highlighted in the table (X on a selected row)">
-          <input type="checkbox" checked={f.noBrainer} onChange={(e) => set('noBrainer', e.target.checked)} aria-label="No brainer" />
-          No brainer
-        </label>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1" data-testid="tick-line">
+          <label className="flex w-fit items-center gap-1.5 text-sm text-zinc-300" title="Marks the bet as a no brainer: its bet cell is highlighted in the table (X on a selected row)">
+            <input type="checkbox" checked={f.noBrainer} onChange={(e) => set('noBrainer', e.target.checked)} aria-label="No brainer" />
+            No brainer
+          </label>
+          {/* BT-120 */}
+          <OccasionTicks
+            tv={tvShown}
+            onTv={(on) => {
+              setTvTouched(true);
+              set('tvGame', on);
+            }}
+            tvTitle={tvOn ? `On national TV: ${tvOn}` : undefined}
+            special={f.special ?? null}
+            onSpecial={(s) => set('special', s)}
+          />
+        </div>
+        {f.special && <SpecialList special={f.special} choices={specialChoices(football, bets, f.special)} onChange={(s) => set('special', s)} />}
 
         {bankTick && <BankOnWinTick on={bankOn} allowed={!ladderOn && odds != null && autoBankable({ odds, money: f.money, ladder: editing?.ladder ?? null, dutchId: editing?.dutchId ?? null })} onChange={setBankOn} />}
 

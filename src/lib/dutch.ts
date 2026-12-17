@@ -266,6 +266,9 @@ export interface DutchDraft {
   gameDate: string;
   /** BT-44: the no brainer mark, for the whole dutch. Missing = off. */
   noBrainer?: boolean;
+  /** BT-120: "TV game" and the "Special game" occasions, one set for the whole dutch. Missing = off. */
+  tvGame?: boolean;
+  special?: string[] | null;
   /** BT-116: "Bank it if only one wins", for the whole dutch (only below solo level). Missing = off. */
   bankOnWin?: boolean;
   /** BT-54: a dutch placed as the next leg of this open rollover shot (its stakes add up to the banked payout). */
@@ -330,6 +333,8 @@ function draftOf(bets: Bet[]): Omit<DutchDraft, 'placedDate' | 'gameDate'> {
     money: bets[0]!.money,
     noBrainer: bets.some((b) => b.noBrainer),
     bankOnWin: bets.some((b) => b.bankOnWin),
+    tvGame: bets.some((b) => b.tvGame),
+    special: bets.find((b) => b.special)?.special ?? null,
   };
 }
 
@@ -415,6 +420,8 @@ export function draftToBets(d: DutchDraft, lastBook: string, dutchId: string, to
       rolloverId: d.rolloverId ?? null,
       money: d.money,
       noBrainer: !!d.noBrainer,
+      tvGame: !!d.tvGame,
+      special: d.special ?? null,
       bankOnWin: !!d.bankOnWin,
       legs: combo ? legs.map((x) => leg(x, x.l.selection, x.l.odds)) : [leg(legs[0]!, legs[0]!.l.selection || r.selection, r.odds)],
     });
