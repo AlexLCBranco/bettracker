@@ -6,7 +6,7 @@ import { dutchLabel, rolloverLabel, type DutchNotes } from './dutchNotes';
 import { dutchName, dutchTag, dutchType, rolloverName } from './dutchName';
 import { cashoutPercent, formatPct } from './cashout';
 import { formatMoney, formatOdds, profit, profitMoney, winReturn } from './money';
-import { chainLegs, chainPending, chainSummary, isLadder, type ChainOutcome } from './rollover';
+import { chainLegs, chainPending, chainSummary, chainTotalOdds, chainWouldPay, isLadder, type ChainOutcome } from './rollover';
 import { legGames } from './table';
 import { tidyText, type NameCasing } from './tidy';
 import { betTone, groupTone, resultTone, type Tone } from './tone';
@@ -67,6 +67,8 @@ export interface BetCard {
   /** The game(s), "A @ B"; '' when none was entered. */
   game: string;
   odds: string;
+  /** BT-118: on hover of a lost rollover's or ladder's odds: "would have paid R$ ..."; absent otherwise. */
+  oddsTitle?: string;
   stake: string;
   money: Money;
   pill: CardPill;
@@ -198,7 +200,9 @@ export function rowCard(r: BetRow, o: CardOptions = {}): BetCard {
     // BT-89: a rollover is tagged "Rollover" and named by its bets; a ladder keeps "Ladder ×n"
     ...(ladder ? { title: `Ladder ×${s.bets.length}` } : { tag: 'Rollover', title: rolloverName(o.dutchNotes?.[r.rolloverId], r.bets, o.dutchNotes, o.names), count: `×${chainLegs(r.bets).length}` }),
     game: gameOf(s.bets, o.names),
-    odds: formatOdds(s.odds, 2),
+    // BT-118: the legs' odds multiplied, whatever the result (never the 0.00 a dead dutch leg returned)
+    odds: formatOdds(chainTotalOdds(r.bets, o.all ?? r.bets), 2),
+    ...(s.outcome === 'lost' ? { oddsTitle: `would have paid ${formatMoney(chainWouldPay(r.bets, o.all ?? r.bets), s.bets[0]!.money)}` } : {}),
     // the only money put in: the first bet's stake
     stake: stakeText([s.bets[0]!], units),
     money: s.bets[0]!.money,

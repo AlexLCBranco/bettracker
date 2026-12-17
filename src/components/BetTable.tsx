@@ -43,7 +43,7 @@ import { DUTCH_LEVEL_LABEL, dutchLevel } from '@/lib/dutchLevel';
 import { normalize } from '@/lib/autocomplete';
 import { Annotator, LabelChip, LossLine } from './Annotator';
 import { BankOnWinMark } from './BankOnWin';
-import { bankAgainNeeds, chainLegs, chainPending, chainSummary, firstFactor, goalText, isLadder, ladderOf, ladderProgress, ladderStrip, needsText, tierOf, type ChainOutcome } from '@/lib/rollover';
+import { bankAgainNeeds, chainLegs, chainPending, chainSummary, chainTotalOdds, chainWouldPay, firstFactor, goalText, isLadder, ladderOf, ladderProgress, ladderStrip, needsText, tierOf, type ChainOutcome } from '@/lib/rollover';
 import type { Rollover } from './useRollover';
 import { CopyCardsButton } from './CardsCopy';
 import { partTag, type GamePart } from '@/lib/part';
@@ -1066,8 +1066,9 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
         <td className={NUM} data-testid="rollover-stake" data-col="stake" title="The first bet's stake: the rolled stakes are the same money">
           <span className={MONEY_TEXT[money] || 'text-zinc-200'}>{us && money === 'hypothetical' ? <UnitsAndMoney units={us.stake} money={s.stake} type={money} /> : us ? formatUnits(us.stake) : formatMoney(s.stake, money)}</span>
         </td>
-        <td className={`${NUM} text-zinc-200`} data-testid="rollover-odds" data-col="odds" title={s.baseStake !== s.stake ? `The bets' odds multiplied, the dutch split counted on the whole dutch's stake (${formatMoney(s.baseStake, money)})` : "The bets' odds multiplied (a void counts 1.00)"}>
-          {formatOdds(s.odds, 2)}
+        <td className={`${NUM} text-zinc-200`} data-testid="rollover-odds" data-col="odds" title={[s.baseStake !== s.stake ? `The bets' odds multiplied, the dutch split counted on the whole dutch's stake (${formatMoney(s.baseStake, money)})` : "The bets' odds multiplied (a dutch leg at its combined odds, a void counts 1.00)", s.outcome === 'lost' && `would have paid ${formatMoney(chainWouldPay(raw, allBets), money)}`].filter(Boolean).join(' · ')}>
+          {/* BT-118: what it was going for, whatever the result */}
+          {formatOdds(chainTotalOdds(raw, allBets), 2)}
         </td>
         <td className={NUM} data-testid="profit" data-col="profit">
           <ProfitText value={s.profit} pending={chainPending(s.outcome)} money={profitMoney(money)} units={us ? us.profit : null} />

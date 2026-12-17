@@ -210,6 +210,31 @@ export function chainSummary(raw: Bet[], all: Bet[] = raw): ChainSummary {
   return { ...base, outcome: cents > 0 ? 'won' : cents < 0 ? 'lost' : 'even', profit: net };
 }
 
+/**
+ * BT-118: a chain's total odds as shown (card, Bets row): its legs' odds multiplied, a dutch leg counting as its
+ * combined odds, whatever the result (a lost, cashed-out or open chain shows what it was going for; a void counts
+ * 1.00). A shot banked from a dutch split counts that split on the whole dutch's stake (BT-39). Display only: money
+ * (profit, Analytics) uses `chainSummary`'s odds, which follow what each leg really returned.
+ */
+export function chainTotalOdds(raw: Bet[], all: Bet[] = raw): number {
+  const nominal = (b: Bet) => (b.result === 'void' ? 1 : b.odds);
+  return chainLegs(raw).reduce((p, l, i) => {
+    if (l.length > 1) {
+      const live = l.filter((b) => b.result !== 'void' && b.odds > 0);
+      return live.length ? p / live.reduce((s, b) => s + 1 / b.odds, 0) : p;
+    }
+    const b = l[0]!;
+    if (i === 0 && b.dutchId) {
+      const base = baseStakeOf(b, all);
+      return base > 0 ? (p * b.stake * nominal(b)) / base : p * nominal(b);
+    }
+    return p * nominal(b);
+  }, 1);
+}
+
+/** What a lost chain would have paid had every leg won: the stake it started from × its total odds. */
+export const chainWouldPay = (raw: Bet[], all: Bet[] = raw) => round2(baseStakeOf(chainOrder(raw)[0]!, all) * chainTotalOdds(raw, all));
+
 /** Pending for counts: a bet still to settle, or an open shot. */
 export const chainPending = (o: ChainOutcome) => o === 'pending' || o === 'open';
 

@@ -18,12 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-118 — A dead rollover still shows its total odds
-**In short:** A lost rollover's card shows the total odds it was going for and what it would have paid, never "@ 0.00".
-**Batch:** B
-**What:** from the owner 2026-12-17, with a screenshot of a lost rollover card ("ROLLOVER Wemby 6 more pts + Maxey 3 2h ass or 15 2h pts ×2 · @ 0.00 · H$ 1.000,00", legs @1.51 Won, then a dutch @2.40 and @2.94 both Lost): "i still wanna see the rollover total value if it dies this @0.00 thing makes no sense". Find first why 0.00 is shown (likely the total is read from the return, which is 0 after a loss). The total odds of a rollover are its legs' odds multiplied, a dutch step counting as its combined odds; they do not depend on the result. Lost, won, cashed out or still open, the card and the Bets table row show that number (the example: 1.51 × the dutch's combined odds). A lost one adds on hover "would have paid H$ ..." from the first stake. Check the same for a dead ladder and fix it there too if it shows 0.00. Analytics numbers must not move: this is display only, say so in the report after checking a total before and after.
-**Tests:** unit: total odds of a rollover with a single leg then a dutch step, lost at the first step, lost at the second, won, cashed out; never 0 while it has a leg with odds. e2e: the screenshot's case shows the multiplied odds and no "0.00"; Analytics' profit for that day is unchanged.
-
 ### BT-119 — Analytics calendar: the day's bets laid out so nothing hides
 **In short:** Clicking a day shows its bets in a tall panel with no sideways scroll and no holes: cards in even columns, in the order placed, each with what it made or lost.
 **Batch:** B

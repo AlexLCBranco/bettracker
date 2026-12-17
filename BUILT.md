@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-17
+- BT-118 — A dead rollover still shows its total odds (v0.156.1)
+  A lost rollover's row and card show the odds it was going for (its legs multiplied, a dutch leg at its combined odds) instead of 0.00, with "would have paid" on hover; Analytics figures are unchanged.
 - BT-117 — A cashed-out card says what the cash-out paid (v0.156.0)
   Cash-out cards (day panel, Copy cards, the whiteboard) now read "Cashed out R$ 850,00 · -R$ 150,00", with woulda won / woulda lost when set; a cashed-out split or rollover bet shows the same on its line.
 - BT-116 — A dutch below shot level: "Bank it if only one wins" (v0.155.0)

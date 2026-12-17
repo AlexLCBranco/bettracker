@@ -70,7 +70,9 @@ export function Card({ card, tones }: { card: BetCard; tones: LabelTones }) {
       </div>
       {card.game && <div className="mt-0.5 text-[11px] leading-4 text-zinc-400 [overflow-wrap:anywhere]">{card.game}</div>}
       <div className="mt-1.5 flex items-baseline gap-3 tabular-nums">
-        <span className="text-base font-bold">@ {card.odds}</span>
+        <span className="text-base font-bold" title={card.oddsTitle} data-testid="card-odds">
+          @ {card.odds}
+        </span>
         <span className={`text-sm font-semibold ${MONEY_TEXT[card.money] || 'text-zinc-300'}`}>{card.stake}</span>
       </div>
       {card.cashout && <CashoutLine c={card.cashout} />}
