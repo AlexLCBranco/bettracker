@@ -2,11 +2,56 @@
 // its earliest day, a rollover on its newest), as the calendar cell counts them; its cards are the ones "Copy cards"
 // and the whiteboard's betkit draw for that day (`dayRows`, src/lib/dayCards.ts). Pure: the panel only draws this.
 
-import { groupRows } from './dutch';
+import { CARD_GAP, CARD_WIDTH } from './cardLayout';
+import { dayRows, rowResult } from './dayCards';
+import { groupRows, type BetRow } from './dutch';
+import { formatMoney, profitMoney } from './money';
 import { rowDate } from './table';
 import type { Bet } from './types';
+import { formatUnits } from './units';
 
-export { dayRows } from './dayCards';
+export { dayRows };
+
+// BT-119: the panel is a tall drawer on the right of the window, as wide as its card columns, never scrolling sideways.
+
+/** Room around the cards inside the panel, and kept for its scrollbar (always reserved) and borders, in CSS px. */
+export const PANEL_PAD = 12;
+export const PANEL_GUTTER = 20;
+/** How much of the calendar a 3-column panel must leave in view. */
+const LEAVE = 400;
+
+/** The panel's width for this many card columns. */
+export const panelWidth = (columns: number) => columns * CARD_WIDTH + (columns - 1) * CARD_GAP + 2 * PANEL_PAD + PANEL_GUTTER;
+
+/** As many columns as fit (2 or 3), never more than there are cards (at least 1; 2 for an empty day). */
+export function panelColumns(windowWidth: number, cards: number): number {
+  const fit = windowWidth >= panelWidth(3) + LEAVE ? 3 : 2;
+  return cards === 0 ? 2 : Math.max(1, Math.min(fit, cards));
+}
+
+const placedAt = (r: BetRow) => (r.kind === 'bet' ? r.bet.createdAt : r.bets.reduce((m, b) => (b.createdAt < m ? b.createdAt : m), r.bets[0]!.createdAt));
+
+export interface PanelRow {
+  row: BetRow;
+  settled: boolean;
+  /** What it made or lost (the Bets table's profit, BT-99's rules); 0 while open. */
+  net: number;
+}
+
+/** The day's rows for the panel: open ones first, then in the order they were placed. `all` finds the rest of their groups. */
+export function panelRows(bets: Bet[], date: string, all: Bet[]): PanelRow[] {
+  return dayRows(bets, date)
+    .map((row) => ({ row, ...rowResult(row, all) }))
+    .sort((a, b) => Number(a.settled) - Number(b.settled) || (placedAt(a.row) < placedAt(b.row) ? -1 : placedAt(a.row) > placedAt(b.row) ? 1 : 0));
+}
+
+/** A settled card's net: "+H$ 560,00" / "-R$ 1.000,00" (a bonus card's winnings are real), units in the units view. */
+export function netText(row: BetRow, net: number, unitsView: boolean): string {
+  const bets = row.kind === 'bet' ? [row.bet] : row.bets;
+  const size = bets[0]!.unitSize;
+  if (unitsView && size && size > 0 && bets.every((b) => b.unitSize === size)) return formatUnits(net / size, true);
+  return formatMoney(net, profitMoney(bets[0]!.money), true);
+}
 
 /** Every day that has a bet, oldest first ("YYYY-MM-DD"). */
 export function betDays(bets: Bet[]): string[] {

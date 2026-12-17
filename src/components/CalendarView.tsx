@@ -3,7 +3,7 @@
 // BT-69: the Analytics Calendar tab: one month as a grid of Monday-to-Sunday weeks, each day green or red with its
 // net, a Week column on the right. Figures from `calendarMonth` (src/lib/calendar.ts).
 // BT-92: the grid fills the window (its weeks share the height) and each day has small buttons at its bottom.
-// BT-91: a click on a day opens its panel on the right (src/components/DayPanel.tsx); the grid narrows beside it.
+// BT-91: a click on a day opens its panel on the right (src/components/DayPanel.tsx; BT-119: a drawer over the grid).
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useApp } from './AppProvider';

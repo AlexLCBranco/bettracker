@@ -18,17 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-119 — Analytics calendar: the day's bets laid out so nothing hides
-**In short:** Clicking a day shows its bets in a tall panel with no sideways scroll and no holes: cards in even columns, in the order placed, each with what it made or lost.
-**Batch:** B
-**What:** from the owner 2026-12-17, with a screenshot of the day panel (Mon 14 Dec, 13 bets): "is this really the best way of displaying the bets of the clicked day of the calendar tab in analytics". Claude chat's answer: no. In the screenshot the panel is a small window with both a sideways and an up-down scrollbar, the right column's cards are cut off, cards of different heights leave big empty holes, and a card does not say what it made or lost. Build this (the owner checks it live and may change it):
-- The panel is as tall as the window allows (never a small box inside the page) and as wide as its cards need; it never scrolls sideways at any window width from 1366 px. Only one up-down scroll, the panel's.
-- Columns of equal width, as many as fit (2 or 3); cards are packed so no column has a hole bigger than one card (columns filled top to bottom, order kept reading down then across), in the order the bets were placed, open bets first.
-- Every settled card shows its net at the right of the stake line ("+H$ 560,00" / "−H$ 1.000,00") in the win or loss colour; BT-117 and BT-118 give the cash-out and rollover lines.
-- The header (net, record, wagered, count, the sport chips, "Open in Bets →", the note) stays pinned while the cards scroll.
-- Esc and a click outside close it; ‹ › still walk the days.
-**Tests:** e2e on a day with 13 bets including a dutch, a rollover and a cash-out, at 1366x768 and 1920x1080: the panel's scrollWidth is not larger than its clientWidth; no card is cut by the panel's edge; the cards are in placed order; each settled card shows a net; the header stays in view after scrolling to the last card.
-
 ### BT-120 — New bet: "TV game" and "Special game" boxes
 **In short:** The New bet window gets two more tick boxes: "TV game", and "Special game", which opens a short list to tick (Christmas Day, NBA Cup, against his old team ...).
 **Batch:** C

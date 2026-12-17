@@ -1,28 +1,26 @@
 'use client';
 
+// BT-119: a tall drawer on the right of the window (never a small box, never a sideways scroll): the header pinned,
+// the cards in 2 or 3 equal columns filled top to bottom (CSS columns, balanced, so no column holds a hole bigger than
+// a card), open bets first then in the order placed, each settled card with its net. Esc or a click outside closes it.
 // BT-91: the Calendar's day panel: the day's figures and links on top, then its bets as the very cards the gauntlet
 // whiteboard draws (src/betkit/Cards.tsx, same width and gap, no second style). One component, so the first design is
 // easy to change. Which bets: src/lib/dayPanel.ts. BT-93: the day's note sits under its figures.
 
 import Link from 'next/link';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from './AppProvider';
 import { DayNoteBlock } from './DayNote';
 import { useUnitsView } from './Money';
 import { Card } from '@/betkit/Cards';
 import type { CalendarDay } from '@/lib/calendar';
 import { CARD_GAP, CARD_WIDTH, betCards } from '@/lib/cards';
-import { cardHref, dayRows } from '@/lib/dayPanel';
+import { cardHref, netText, panelColumns, panelRows, panelWidth, PANEL_PAD } from '@/lib/dayPanel';
 import { footballDayUrl, nbaSlateUrl, whiteboardDayUrl } from '@/lib/dayLinks';
 import { formatDayHeader } from '@/lib/dates';
 import { groupHref } from '@/lib/groupFilter';
 import type { Bet } from '@/lib/types';
 
-/** Two cards side by side, as on the whiteboard. */
-export const PANEL_COLUMNS = 2;
-const PANEL_PAD = 12;
-/** The panel's width: two cards, their gap and its own padding. */
-export const PANEL_WIDTH = PANEL_COLUMNS * CARD_WIDTH + (PANEL_COLUMNS - 1) * CARD_GAP + 2 * PANEL_PAD;
 
 const netTone = (n: number | null) => (n == null || n === 0 ? 'text-zinc-300' : n > 0 ? 'text-emerald-300' : 'text-red-300');
 
@@ -42,13 +40,34 @@ interface Props {
 export function DayPanel({ date, day, bets, fmt, close, step, canStep, open }: Props) {
   const { names, dutchNotes, labelTones, bets: all } = useApp();
   const [unitsView] = useUnitsView();
-  const cards = useMemo(() => betCards(dayRows(bets, date), { unitsView, names, dutchNotes, all }), [bets, date, unitsView, names, dutchNotes, all]);
+  const rows = useMemo(() => panelRows(bets, date, all), [bets, date, all]);
+  const cards = useMemo(() => betCards(rows.map((r) => r.row), { unitsView, names, dutchNotes, all }), [rows, unitsView, names, dutchNotes, all]);
+  // as many columns as the window fits (2 or 3)
+  const [winWidth, setWinWidth] = useState(1920);
+  useEffect(() => {
+    const on = () => setWinWidth(window.innerWidth);
+    on();
+    window.addEventListener('resize', on);
+    return () => window.removeEventListener('resize', on);
+  }, []);
+  const columns = panelColumns(winWidth, cards.length);
+  // a click outside closes it (a day cell does its own opening and closing; a dialog over it is its own)
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const on = (e: MouseEvent) => {
+      const t = e.target as Element | null;
+      if (!t || !t.isConnected || ref.current?.contains(t) || t.closest('[data-testid=cal-cell], [role=dialog]') || document.querySelector('[role=dialog]')) return;
+      close();
+    };
+    document.addEventListener('mousedown', on);
+    return () => document.removeEventListener('mousedown', on);
+  }, [close]);
   const link = 'rounded px-1 text-[11px] font-semibold leading-5 text-zinc-400 hover:bg-zinc-800 hover:text-white';
   const label = formatDayHeader(date);
 
   return (
-    <aside className="flex min-h-0 shrink-0 flex-col rounded-md border border-zinc-800 bg-zinc-950" style={{ width: PANEL_WIDTH }} aria-label={`Bets of ${label}`} data-testid="day-panel" data-date={date}>
-      <div className="border-b border-zinc-800 px-3 py-2">
+    <aside ref={ref} className="fixed inset-y-0 right-0 z-40 flex flex-col border-l border-zinc-700 bg-zinc-950 shadow-2xl shadow-black" style={{ width: panelWidth(columns) }} data-columns={columns} aria-label={`Bets of ${label}`} data-testid="day-panel" data-date={date}>
+      <div className="shrink-0 border-b border-zinc-800 px-3 py-2" data-testid="panel-header">
         <div className="flex items-center gap-1">
           <button className="btn px-2 py-0.5" onClick={() => step(-1)} disabled={!canStep.prev} aria-label="Previous day with bets" title="Previous day with bets (←)" data-testid="panel-prev">
             ‹
@@ -93,16 +112,25 @@ export function DayPanel({ date, day, bets, fmt, close, step, canStep, open }: P
         {/* BT-93: the day's note, written and read here */}
         <DayNoteBlock date={date} />
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto" style={{ padding: PANEL_PAD }} data-testid="panel-scroll">
+      <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden" style={{ padding: PANEL_PAD, scrollbarGutter: 'stable' }} data-testid="panel-scroll">
         {cards.length === 0 ? (
           <p className="py-6 text-center text-sm text-zinc-500" data-testid="panel-empty">
             No bets on {label}
           </p>
         ) : (
-          <div className="grid items-start" style={{ gridTemplateColumns: `repeat(${PANEL_COLUMNS}, ${CARD_WIDTH}px)`, gap: CARD_GAP }} data-testid="panel-cards">
-            {cards.map((c) => (
-              <button key={c.key} type="button" className="block rounded-lg text-left outline-offset-2 hover:brightness-125" onClick={() => open(cardHref(date, c.key))} title="Open this bet on the Bets page" data-testid="panel-card" data-key={c.key}>
-                <Card card={c} tones={labelTones} />
+          <div style={{ columnCount: columns, columnGap: CARD_GAP, width: columns * CARD_WIDTH + (columns - 1) * CARD_GAP }} data-testid="panel-cards">
+            {cards.map((c, i) => (
+              <button
+                key={c.key}
+                type="button"
+                className="block break-inside-avoid rounded-lg text-left outline-offset-2 hover:brightness-125"
+                style={{ marginBottom: CARD_GAP / 2 }}
+                onClick={() => open(cardHref(date, c.key))}
+                title="Open this bet on the Bets page"
+                data-testid="panel-card"
+                data-key={c.key}
+              >
+                <Card card={c} tones={labelTones} net={rows[i]!.settled ? { value: rows[i]!.net, text: netText(rows[i]!.row, rows[i]!.net, unitsView) } : undefined} />
               </button>
             ))}
           </div>

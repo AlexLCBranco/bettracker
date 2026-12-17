@@ -54,7 +54,8 @@ function Line({ line }: { line: CardLine }) {
   );
 }
 
-export function Card({ card, tones }: { card: BetCard; tones: LabelTones }) {
+/** `net`: BT-119, what a settled card made or lost, at the right of its stake line (the day panel passes it). */
+export function Card({ card, tones, net }: { card: BetCard; tones: LabelTones; net?: { value: number; text: string } }) {
   return (
     <div className={`rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2.5 font-sans text-zinc-100 ${TONE_EDGE[card.pill.tone]}`} style={{ width: CARD_WIDTH }} data-testid="bet-card" data-kind={card.kind}>
       <div className="flex items-start justify-between gap-2">
@@ -74,6 +75,11 @@ export function Card({ card, tones }: { card: BetCard; tones: LabelTones }) {
           @ {card.odds}
         </span>
         <span className={`text-sm font-semibold ${MONEY_TEXT[card.money] || 'text-zinc-300'}`}>{card.stake}</span>
+        {net && (
+          <span className={`ml-auto text-sm font-semibold ${signTone(net.value)}`} data-testid="card-net">
+            {net.text}
+          </span>
+        )}
       </div>
       {card.cashout && <CashoutLine c={card.cashout} />}
       {(card.noBrainer || card.label) && (
