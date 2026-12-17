@@ -7,15 +7,16 @@ import { useApp } from '@/components/AppProvider';
 import { OutcomeTable } from '@/components/OutcomeTable';
 import { newDutchDraft } from '@/lib/dutch';
 import { combinedOdds, dutch, DUTCH_START_STAKE, formatAmerican, outcomeTable, solveTarget, type DutchError } from '@/lib/dutching';
-import { formatBRL, formatMoney, formatOdds, ODDS_FORMAT_LABEL, ODDS_FORMATS, parseOdds, type OddsFormat } from '@/lib/money';
-import { previewText, readStake } from '@/lib/units';
+import { formatBRL, formatMoney, formatOdds, MONEY_SYMBOL, ODDS_FORMAT_LABEL, ODDS_FORMATS, parseOdds, type OddsFormat } from '@/lib/money';
+import { previewText, readStake, startStakeText } from '@/lib/units';
 import { sharedUsed, showsLegs, splitCalc, type LegText, type SplitText } from '@/lib/splits';
 import { formatPercent } from '@/lib/stats';
 import { lineNav, type NavBox } from '@/lib/lineNav';
 import { chainSummary, isLadder, tierOf } from '@/lib/rollover';
 
 interface ToolState {
-  stake: string;
+  /** As typed. Missing = untouched: one unit of the dutch's money (BT-115), or BT-90's 1000 without a unit size. */
+  stake?: string;
   step: 0.01 | 1;
   rows: SplitText[];
   /** Legs that are part of every split, typed once. Missing in calculations saved before BT-5. */
@@ -44,7 +45,6 @@ const blankLeg = (id: number): LegText => ({
 });
 const nextId = (xs: { id: number }[] | undefined) => Math.max(0, ...(xs ?? []).map((x) => x.id)) + 1;
 const INITIAL: ToolState = {
-  stake: DUTCH_START_STAKE,
   step: 0.01,
   rows: [blank(1), blank(2), blank(3)],
   shared: [],
@@ -60,7 +60,8 @@ const ERROR_TEXT: Record<DutchError, string> = {
 function loadSaved(): ToolState {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null') as ToolState | null;
-    if (saved?.rows?.length) return saved;
+    // BT-115: a stake left at BT-90's old start (1000) was never typed: it now starts at 1u like a new dutch
+    if (saved?.rows?.length) return saved.stake === DUTCH_START_STAKE ? { ...saved, stake: undefined } : saved;
   } catch {
     // ignore a corrupt entry
   }
@@ -96,7 +97,6 @@ function Tool() {
   const chain = rolloverId ? bets.filter((b) => b.rolloverId === rolloverId) : [];
   const shotNow = chain.length ? chainSummary(chain, bets) : null;
   const ro = rolloverId && shotNow?.outcome === 'open' && !isLadder(chain) ? { id: rolloverId, banked: shotNow.banked, odds: shotNow.odds, money: chain[0]!.money } : null;
-  const fmt = (n: number, signed = false) => formatMoney(n, ro?.money ?? 'real', signed);
   const [s, setS] = useState<ToolState>(loadSaved);
   useEffect(() => localStorage.setItem(STORAGE_KEY, JSON.stringify(s)), [s]);
   // BT-9: after a dutch is logged the tool clears; this keeps what it held, for "Undo clear". Shown while the tool is
@@ -132,9 +132,13 @@ function Tool() {
   const used = s.rows.filter((r) => calcs.get(r.id)!.used);
   // unrounded decimal odds (a combination split's total odds): the maths and the logged bets use these
   const oddsValues = used.map((r) => calcs.get(r.id)!.odds);
-  // BT-38: the total stake can be typed in units ("2u", real money's unit size; "H$2u" hypothetical)
-  const typed = ro ? null : readStake(s.stake, 'real', units.unitSizes);
+  // BT-38: the total stake can be typed in units ("2u" at the unit size of the money the dutch is logged in; "H$2u")
+  // BT-115: untouched, it is one unit of that money
+  const money = ro ? ro.money : defaults.money;
+  const stakeText = s.stake ?? startStakeText(money, units.unitSizes, DUTCH_START_STAKE);
+  const typed = ro ? null : readStake(stakeText, money, units.unitSizes);
   const stake = ro ? ro.banked : typed?.ok ? typed.amount : NaN;
+  const fmt = (n: number, signed = false) => formatMoney(n, typed?.money ?? money, signed);
   const unitHint = typed && (!typed.ok ? { ok: false, text: typed.error } : typed.units != null ? { ok: true, text: previewText(typed.units, typed.amount, typed.money, formatMoney) } : null);
   const result = dutch(stake, oddsValues, ro ? 0.01 : s.step);
   const byId = new Map(used.map((r, i) => [r.id, i]));
@@ -204,14 +208,15 @@ function Tool() {
             legs: own.map((l, k) => ({ selection: legName(l.name, k, n), odds: c.combo ? l.odds : oddsValues[i]! })),
           };
         }),
-        ro ? { ...defaults, money: ro.money } : defaults,
+        { ...defaults, money: typed?.money ?? money },
         undefined,
         sharedLegs,
       );
     openDutch(
-      ro ? { ...draft, rolloverId: ro.id } : draft,
+      ro ? { ...draft, rolloverId: ro.id } : { ...draft, stakeText },
       (made) => {
-        const after = cleared(before);
+        // BT-115: the next dutch starts at 1u again (Clear all keeps a typed stake, BT-9)
+        const after = { ...cleared(before), stake: undefined };
         setS(after);
         // BT-54: back to the shot, its new leg selected
         if (ro) return router.push(`/?sel=${encodeURIComponent(`rollover:${ro.id}`)}`);
@@ -320,12 +325,12 @@ function Tool() {
             </div>
           )}
           <div className="grid grid-cols-2 gap-3">
-            <Label text={ro ? 'Total stake (the banked payout)' : 'Total stake (R$)'}>
+            <Label text={ro ? 'Total stake (the banked payout)' : `Total stake (${MONEY_SYMBOL[money]})`}>
               <span className="relative flex flex-col">
                 {ro ? (
                   <input className="field text-sky-200" value={fmt(ro.banked)} readOnly aria-label="Total stake" title="A rollover leg stakes the whole banked payout" />
                 ) : (
-                  <input className="field" inputMode="decimal" value={s.stake} onChange={(e) => setS((x) => ({ ...x, stake: e.target.value }))} aria-label="Total stake" title='An amount, or units: "2u"' />
+                  <input className="field" inputMode="decimal" value={stakeText} onChange={(e) => setS((x) => ({ ...x, stake: e.target.value }))} aria-label="Total stake" title='An amount, or units: "2u"' />
                 )}
                 {unitHint && (
                   <span className={`pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 truncate rounded bg-zinc-900 px-1 text-[11px] tabular-nums ${unitHint.ok ? 'text-sky-300' : 'text-amber-300'}`} style={{ maxWidth: '90%' }} title={unitHint.text} data-testid="unit-preview">

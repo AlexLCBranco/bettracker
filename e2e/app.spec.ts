@@ -354,11 +354,12 @@ test('dutch: odds in any format, log as linked bets, one group row, settle with 
   await dialog.getByRole('button', { name: 'Log 3 bets' }).click();
   await expect(dialog).toBeHidden();
 
-  // BT-9: the tool clears (stake kept) and says so; Undo clear puts the calculation back
+  // BT-9: the tool clears and says so; Undo clear puts the calculation back. BT-115: the next dutch starts at 1u
+  // again (1000 where its money has no unit size, BT-90)
   await expect(page.getByTestId('dutch-logged')).toContainText('Dutch logged: 3 bets, R$ 100,00');
   await expect(page.getByLabel('Selection 1 name')).toHaveValue('');
   await expect(page.getByLabel('Selection 3 odds')).toHaveValue('');
-  await expect(page.getByLabel('Total stake')).toHaveValue('100');
+  await expect(page.getByLabel('Total stake')).toHaveValue(/^(1u|1000)$/);
   await page.getByRole('button', { name: 'Undo clear' }).click();
   await expect(page.getByLabel('Selection 1 name')).toHaveValue('Home');
   await expect(page.getByLabel('Selection 3 format')).toHaveValue('hongkong');
@@ -459,7 +460,7 @@ test('dutch of combinations: shared leg, estimated and typed total, logged as co
   await page.reload();
   await expect(page.getByLabel('Selection 1 name')).toHaveValue('');
   await expect(page.getByLabel('Shared leg 1 name')).toHaveCount(0);
-  await expect(page.getByLabel('Total stake')).toHaveValue('100');
+  await expect(page.getByLabel('Total stake')).toHaveValue(/^(1u|1000)$/);
 
   const logged = (await betsTagged(request, tag)).sort((a, b) => a.betText.localeCompare(b.betText));
   expect(logged).toHaveLength(2);

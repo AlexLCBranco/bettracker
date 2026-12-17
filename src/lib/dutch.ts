@@ -268,6 +268,9 @@ export interface DutchDraft {
   noBrainer?: boolean;
   /** BT-54: a dutch placed as the next leg of this open rollover shot (its stakes add up to the banked payout). */
   rolloverId?: string;
+  /** BT-115: the total stake as it stands in the box ("1u", "100"): read again with the money chosen. Missing = the
+   *  rows' stakes added up. */
+  stakeText?: string;
 }
 
 type DraftRowIn = { selection: string; odds: number; stake: number; legs?: DraftLeg[] };

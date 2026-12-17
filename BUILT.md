@@ -2,6 +2,10 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
+## 2026-12-17
+- BT-115 — A dutch starts with a total stake of 1 unit (v0.154.0)
+  The Betting Tool and "Log dutch as bets" open with the total stake at 1u of the dutch's money, split at once; changing Money re-reads the unit, and a stake you type is kept.
+
 ## 2026-12-16
 - BT-114 — Today tab also shows what finishes today (v0.153.0)
   Bets, dutches, rollovers and ladders placed earlier with a game today now show on the Today tab under "Finishing today" (by tip-off where the NBA schedule knows it), and the tab's count includes them.

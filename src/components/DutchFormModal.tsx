@@ -6,7 +6,7 @@ import { logDraft, planDutchEdit, resolvedBooks, resolvedPicks, type DraftLeg, t
 import { outcomeTable, splitTotal } from '@/lib/dutching';
 import { formatMoney, formatOdds, oddsFromText } from '@/lib/money';
 import { SITUATIONS, type Bet, type Money } from '@/lib/types';
-import { moneyPreview, previewText, readStake } from '@/lib/units';
+import { moneyPreview, parseStakeText, previewText, readStake } from '@/lib/units';
 import { clashText, teamClashes } from '@/lib/clash';
 import { parseDateInput } from '@/lib/dates';
 import { useApp } from './AppProvider';
@@ -31,9 +31,22 @@ function Body() {
   /** BT-12: editing a logged dutch: selections, odds and stakes become editable, splits can be added and removed. */
   const edit = dutchForm!.edit;
   const [d, setD] = useState<DutchDraft>(() => dutchForm!.draft);
+  /** A total in units ("1u") is worth another amount in another money: the splits follow it. */
+  const setMoney = (m: Money) => {
+    set('money', m);
+    if (parseStakeText(totalText)?.units) setResplit(true);
+  };
   /** The dutch's total stake is what you set; each split's stake follows from it and the odds. Until the total, an
    *  odds or the splits change, the stakes it opened with stay as they are. A rollover leg stakes the banked payout. */
-  const [editTotal, setEditTotal] = useState(() => Math.round(dutchForm!.draft.rows.reduce((s, r) => s + r.stake, 0) * 100) / 100);
+  // BT-115: the box as it reads ("1u" for a new dutch), read again whenever the money changes
+  const [totalText, setTotalText] = useState(() => {
+    const draft = dutchForm!.draft;
+    if (draft.stakeText != null) return draft.stakeText;
+    const sum = Math.round(draft.rows.reduce((s, r) => s + r.stake, 0) * 100) / 100;
+    return Number.isFinite(sum) ? String(sum) : '';
+  });
+  const readTotal = readStake(totalText, d.money, units.unitSizes);
+  const editTotal = readTotal?.ok && readTotal.money === d.money ? readTotal.amount : NaN;
   const [resplit, setResplit] = useState(false);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -185,7 +198,7 @@ function Body() {
             <DateField value={d.gameDate} onChange={(v) => set('gameDate', v)} aria-label="Game date" />
           </L>
           <L label="Money">
-            <MoneySelect value={d.money} onChange={(m) => set('money', m)} disabled={!!d.rolloverId} />
+            <MoneySelect value={d.money} onChange={setMoney} disabled={!!d.rolloverId} />
           </L>
           <L label="Situation">
             <select className="field" value={d.situation} onChange={(e) => set('situation', e.target.value as DutchDraft['situation'])} aria-label="Situation">
@@ -344,9 +357,9 @@ function Body() {
                 <td className="w-28 px-3 py-2 align-top" title="The dutch's total stake (money, or units like 10u): each split's stake follows from it and the odds">
                   <TotalStake
                     money={d.money}
-                    value={editTotal}
-                    onValue={(n) => {
-                      setEditTotal(n);
+                    text={totalText}
+                    onText={(t) => {
+                      setTotalText(t);
                       setResplit(true);
                     }}
                     label="Total stake"
@@ -537,9 +550,8 @@ function StakeShown({ value, money }: { value: number; money: Money }) {
 }
 
 /** The dutch's total stake: money ("100") or units ("10u", at the money type's unit size now), with a preview. */
-function TotalStake({ value, money, onValue, label }: { value: number; money: Money; onValue(n: number): void; label: string }) {
+function TotalStake({ text, money, onText, label }: { text: string; money: Money; onText(t: string): void; label: string }) {
   const { units } = useApp();
-  const [text, setText] = useState(() => (Number.isFinite(value) ? String(value) : ''));
   const r = readStake(text, money, units.unitSizes);
   const bad = text.trim() !== '' && !(r?.ok && r.amount > 0);
   const size = units.unitSizes[money];
@@ -550,11 +562,7 @@ function TotalStake({ value, money, onValue, label }: { value: number; money: Mo
         className={`field text-right tabular-nums ${bad ? 'border-red-500' : ''}`}
         inputMode="decimal"
         value={text}
-        onChange={(e) => {
-          setText(e.target.value);
-          const v = readStake(e.target.value, money, units.unitSizes);
-          onValue(v?.ok && v.money === money ? v.amount : NaN);
-        }}
+        onChange={(e) => onText(e.target.value)}
         aria-label={label}
       />
       {hint && (

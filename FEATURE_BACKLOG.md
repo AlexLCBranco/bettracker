@@ -18,12 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-115 — A dutch starts with a total stake of 1 unit
-**In short:** "Log dutch as bets" opens with the total stake already at 1 unit, split across the selections; you only type a stake when you want another one.
-**Batch:** A
-**What:** from the owner 2026-12-17, with a screenshot of "Log dutch as bets" (total stake typed by hand as 100, shown "H$ 100,00 = 0,1u"): "dutches have to have the default total stake of one unit". Wherever a dutch is started (the Betting Tool, "Log dutch as bets", a dutch from the quick-add, a dutch inside a rollover or ladder only when no stake comes from the step before), the total stake box starts at 1u of the chosen Money (BT-38's unit for that money), shown the same way a typed "1u" shows, and the splits are worked out at once. Changing Money re-reads the unit while the box is untouched; once the owner types a stake it is never overwritten. Edit dutch keeps the saved stake.
-**Tests:** unit: the starting stake for each kind of money, with a unit set and with none (then empty, as today). e2e: open Log dutch with two selections: the total reads 1u, both splits have stakes that add up to it, and saving without touching the stake logs them; type 100, switch Money, the 100 stays.
-
 ### BT-116 — A dutch below shot level: "Bank it if only one wins"
 **In short:** A dutch whose combined odds are below shot level gets a tick box "Bank it if only one wins": when exactly one selection wins, its return goes to Banked by itself, ready to roll into the next bet.
 **Batch:** A

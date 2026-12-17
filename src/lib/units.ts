@@ -124,3 +124,9 @@ export function toStoredPatch<P extends { stake?: number; cashout?: number | nul
   if (out.cashout != null) out.cashout = round2(out.cashout * k);
   return out;
 }
+
+/**
+ * BT-115: what a new dutch's total stake box starts with: one unit of its money ("1u", read like a typed "1u"), or
+ * `fallback` when that money has no unit size.
+ */
+export const startStakeText = (money: Money, sizes: UnitSizes, fallback = ''): string => (sizes[money] ? '1u' : fallback);
