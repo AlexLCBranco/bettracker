@@ -816,6 +816,8 @@ function DutchGroup({ bets, dutchId, day, open, toggle, selected, multi, desc, s
               </span>
             )}
             {nb && <NoBrainerChip />}
+            {/* BT-116: a ticked dutch, not settled or banked yet */}
+            {pending.length > 0 && bets.some((b) => b.bankOnWin) && !bets.some((b) => b.rolloverId) && <BankOnWinMark bets={bets} />}
             <MissionMark bets={bets} />
             {label && <LabelChip label={label} bets={bets} link={groupLink(dutchNotes[dutchId])} />}
             <DescriptionMark rowKey={key} bets={bets} control={desc} own={dutchTexts(dutchNotes[dutchId])} />
@@ -1407,7 +1409,7 @@ function BetRow({ b, day, open, toggle, selected, multi, desc, select, settle, s
               )}
               {b.noBrainer && !nested && <NoBrainerChip />}
               <MissionMark bets={[b]} />
-              {pending && b.bankOnWin && !b.rolloverId && <BankOnWinMark bet={b} />}
+              {pending && b.bankOnWin && !b.rolloverId && !b.dutchId && <BankOnWinMark bet={b} />}
               {chip && <LabelChip label={chip} bets={[b]} link={b.labelLink} why={b.labelWhy} />}
               {/* BT-52: a dutch split or a chain's bet has its own notes, opened by hand (the switch opens its row's) */}
               <DescriptionMark rowKey={key} bets={[b]} control={desc} byHand={nested || !!link} />

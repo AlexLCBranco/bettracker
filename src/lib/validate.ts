@@ -3,7 +3,7 @@
 import { isValidISODate } from './dates';
 import { cleanLink } from './labelLink';
 import { cleanWhy } from './labelWhy';
-import { autoBankable } from './autoBank';
+import { autoBankable, dutchSplitBankable } from './autoBank';
 import { isReallySolo } from './quickadd';
 import { tidyBet } from './tidy';
 import { cutPartEnding, isPart, readPart, tidyTimeLeft, type GamePart } from './part';
@@ -154,7 +154,8 @@ export function validateBet(raw: unknown): Validated {
       timeLeft: gp.timeLeft,
       // BT-104: a mark that does not fit the result is dropped ("won it" on a loss)
       overtime: readOvertime(r.overtime, result),
-      bankOnWin: (r.bankOnWin === true || r.bankOnWin === 1) && autoBankable({ odds, money, ladder, dutchId }),
+      // BT-116: a dutch split keeps the dutch's tick (the dutch is judged as a whole when it settles)
+      bankOnWin: (r.bankOnWin === true || r.bankOnWin === 1) && (autoBankable({ odds, money, ladder, dutchId }) || dutchSplitBankable({ money, ladder, dutchId })),
     },
   };
 }

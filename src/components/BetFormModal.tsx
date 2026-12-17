@@ -178,7 +178,8 @@ function FormBody() {
   const unitHint = typed && (!typed.ok ? { ok: false, text: typed.error } : typed.units != null ? { ok: true, text: previewText(typed.units, typed.amount, typed.money, formatMoney) } : hypoSize && typed.amount > 0 ? { ok: true, text: moneyPreview(typed.amount, hypoSize, typed.money, formatMoney) } : null);
   const odds = oddsFromText(f.odds);
   // BT-101: the tick on a new bet and on a pending bet's Edit bet form (a settled bet has nothing left to bank)
-  const bankTick = !rollover && (!editing || f.result === 'pending');
+  // BT-116: a dutch split's tick is the dutch's (Edit dutch)
+  const bankTick = !rollover && !editing?.dutchId && (!editing || f.result === 'pending');
   const legsEstimate = f.type === 'combination' ? legsOdds(f.legs) : null;
   // BT-33: a bonus bet returns its winnings only
   const potential = stake && odds ? winReturn({ stake, odds, money: f.money }) : 0;

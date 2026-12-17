@@ -2,7 +2,8 @@
 // exactly as the hand step of BT-29 does it (useRollover's bank: a new rollover id, banked), ready for its next leg.
 // Applied on the server whenever a bet is saved, so every way of settling (buttons, keys, form, bulk) does it.
 import { newRolloverId, SHOT_TARGET } from './rollover';
-import type { Bet, BetInput } from './types';
+import { dutchLevel } from './dutchLevel';
+import type { Bet, BetInput, Money } from './types';
 
 /** Can this bet carry the tick: under shot odds, not bonus money, not a ladder rung, not a dutch split. */
 export const autoBankable = (b: Pick<BetInput, 'odds' | 'money' | 'ladder' | 'dutchId'>) => b.odds < SHOT_TARGET && b.money !== 'bonus' && !b.ladder && !b.dutchId;
@@ -14,9 +15,40 @@ export const autoBankable = (b: Pick<BetInput, 'odds' | 'money' | 'ladder' | 'du
  * `chainSize`: how many bets share its stored rollover id (only asked for when a win is taken back).
  */
 export function autoBankPatch(before: Pick<Bet, 'result'> | null, next: BetInput, chainSize = 0): Partial<BetInput> {
-  if (!next.bankOnWin) return {};
+  // a dutch split is judged with its dutch (BT-116, dutchBankPlan)
+  if (!next.bankOnWin || next.dutchId) return {};
   const wasWon = before?.result === 'won';
   if (next.result === 'won' && !wasWon && !next.rolloverId && !next.banked) return { rolloverId: newRolloverId(), banked: true };
   if (wasWon && next.result !== 'won' && next.banked && next.rolloverId && chainSize <= 1) return { rolloverId: null, banked: false };
   return {};
+}
+
+// BT-116: "Bank it if only one wins", BT-87 for a dutch whose combined odds are below solo level (BT-112's line, 1.80:
+// `dutchLevel`). The tick is kept on every split; the dutch is judged as a whole.
+
+/** Can a dutch carry the tick: below solo level, not bonus money, not a leg of a rollover or ladder. */
+export const dutchBankable = (d: { combined: number; money: Money; rolloverId?: string | null }) =>
+  Number.isFinite(d.combined) && dutchLevel(d.combined) !== 'solo' && d.money !== 'bonus' && !d.rolloverId;
+
+/** Can a split carry the tick on its own (validation: its siblings are not known there). */
+export const dutchSplitBankable = (b: Pick<BetInput, 'money' | 'ladder' | 'dutchId'>) => !!b.dutchId && b.money !== 'bonus' && !b.ladder;
+
+type Split = Pick<Bet, 'id' | 'odds' | 'money' | 'result' | 'bankOnWin' | 'rolloverId' | 'banked' | 'ladder'>;
+
+/**
+ * What a ticked dutch's splits change after one of its results changed. Exactly one won and every other lost: the
+ * won split is banked, as the hand Bank does it (one entry for the dutch: its return is that split's). Anything else
+ * (none or two won, a void, a cash-out, still pending): a split banked by itself (no next leg yet) goes back to plain.
+ * `chainSize`: how many bets share a rollover id.
+ */
+export function dutchBankPlan(splits: Split[], chainSize: (rolloverId: string) => number): { id: string; patch: Pick<BetInput, 'rolloverId' | 'banked'> }[] {
+  if (splits.length < 2 || !splits.some((s) => s.bankOnWin)) return [];
+  const combined = 1 / splits.reduce((t, s) => t + 1 / s.odds, 0);
+  // a dutch that is itself a rollover leg shares one rollover id on every split: never touched here
+  const shared = splits.every((s) => s.rolloverId && s.rolloverId === splits[0]!.rolloverId);
+  if (shared || !dutchBankable({ combined, money: splits[0]!.money }) || splits.some((s) => s.ladder)) return [];
+  const won = splits.filter((s) => s.result === 'won');
+  const oneWon = won.length === 1 && splits.every((s) => s.result === 'won' || s.result === 'lost');
+  if (oneWon) return splits.some((s) => s.rolloverId || s.banked) ? [] : [{ id: won[0]!.id, patch: { rolloverId: newRolloverId(), banked: true } }];
+  return splits.filter((s) => s.banked && s.rolloverId && chainSize(s.rolloverId) <= 1).map((s) => ({ id: s.id, patch: { rolloverId: null, banked: false } }));
 }

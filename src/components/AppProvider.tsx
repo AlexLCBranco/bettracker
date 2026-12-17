@@ -464,11 +464,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
         history.record({ label: undo.label ?? `Edited: ${describe(before)}`, key: undo.key ?? keyOf(before, betsRef.current), revert: () => (failed ? undefined : updateRef.current?.(id, back).catch(() => undefined)) });
       }
       try {
-        const bet = await write<Bet>(`/api/bets/${id}`, { method: 'PATCH', body: JSON.stringify(patch) });
+        const { also = [], ...bet } = await write<Bet & { also?: Bet[] }>(`/api/bets/${id}`, { method: 'PATCH', body: JSON.stringify(patch) });
         // a newer edit of this bet is in flight or done: its response (read after both writes) is the one to show
         if (updates.isLatest(id, token)) setBets((bs) => bs.map((b) => (b.id === id ? bet : b)));
-        // BT-87: the server banked it on its win ("Bank it if it wins")
+        // BT-116: other splits of its dutch the save banked or unbanked
+        const newlyBanked = also.filter((x) => x.bankOnWin && x.banked && !betsRef.current.find((b) => b.id === x.id)?.banked);
+        if (also.length) setBets((bs) => bs.map((b) => also.find((x) => x.id === b.id) ?? b));
+        // BT-87: the server banked it on its win ("Bank it if it wins"); BT-116: a dutch's won split
         if (before && bet.bankOnWin && bet.banked && !before.banked) notify(`Banked: ${describe(bet)}, ready for its next leg`);
+        for (const x of newlyBanked) notify(`Banked: ${describe(x)}, ready for its next leg`);
         return bet;
       } catch (e) {
         failed = true;

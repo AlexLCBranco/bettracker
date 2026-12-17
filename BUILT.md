@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-17
+- BT-116 — A dutch below shot level: "Bank it if only one wins" (v0.155.0)
+  Log dutch and Edit dutch get the tick while the combined odds are under 1.80; when exactly one selection wins and the rest lose, the dutch's return goes to Banked by itself.
 - BT-115 — A dutch starts with a total stake of 1 unit (v0.154.0)
   The Betting Tool and "Log dutch as bets" open with the total stake at 1u of the dutch's money, split at once; changing Money re-reads the unit, and a stake you type is kept.
 

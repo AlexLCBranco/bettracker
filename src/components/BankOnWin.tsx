@@ -4,22 +4,34 @@
 import type { Bet } from '@/lib/types';
 import { useApp } from './AppProvider';
 
-export function BankOnWinMark({ bet }: { bet: Bet }) {
-  const { update } = useApp();
+/** BT-116: on a dutch row (`bets` = its splits) it reads "banks if one wins" and turns off the whole dutch. */
+export function BankOnWinMark({ bet, bets }: { bet?: Bet; bets?: Bet[] }) {
+  const { update, undoGroup } = useApp();
+  const dutch = bets ?? [];
+  const off = () =>
+    bet
+      ? void update(bet.id, { bankOnWin: false }, { label: 'Bank on win turned off' }).catch(() => undefined)
+      : void undoGroup('Bank if only one wins turned off', `dutch:${dutch[0]!.dutchId}`, async () => {
+          for (const b of dutch) if (b.bankOnWin) await update(b.id, { bankOnWin: false }, {});
+        }).catch(() => undefined);
   return (
     <button
       type="button"
       className="ml-1.5 inline-block whitespace-nowrap rounded border border-teal-400/40 px-1 align-[1px] text-[10px] font-semibold leading-4 text-teal-300 hover:bg-teal-400/15"
-      title="Banks on win: when this bet wins it goes to Banked by itself, ready for its next leg. Click to turn it off"
+      title={
+        bet
+          ? 'Banks on win: when this bet wins it goes to Banked by itself, ready for its next leg. Click to turn it off'
+          : 'Banks if only one wins: when exactly one selection wins and the rest lose, the dutch goes to Banked by itself. Click to turn it off'
+      }
       aria-label="Banks on win: turn it off"
       data-testid="bank-on-win"
       onClick={(e) => {
         e.stopPropagation();
-        void update(bet.id, { bankOnWin: false }, { label: 'Bank on win turned off' }).catch(() => undefined);
+        off();
       }}
       onDoubleClick={(e) => e.stopPropagation()}
     >
-      ⤴ banks on win
+      {bet ? '⤴ banks on win' : '⤴ banks if one wins'}
     </button>
   );
 }

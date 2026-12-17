@@ -8,6 +8,7 @@ import { formatMoney, formatOdds, oddsFromText } from '@/lib/money';
 import { SITUATIONS, type Bet, type Money } from '@/lib/types';
 import { moneyPreview, parseStakeText, previewText, readStake } from '@/lib/units';
 import { clashText, teamClashes } from '@/lib/clash';
+import { dutchBankable } from '@/lib/autoBank';
 import { parseDateInput } from '@/lib/dates';
 import { useApp } from './AppProvider';
 import { Autocomplete } from './Autocomplete';
@@ -86,6 +87,9 @@ function Body() {
   const numbersOk = rowsNow.every((r) => r.odds > 1 && r.stake > 0);
   const total = numbersOk ? rowsNow.reduce((s, r) => s + r.stake, 0) : NaN;
   const combined = numbersOk ? 1 / d.rows.reduce((s, r) => s + 1 / r.odds, 0) : NaN;
+  // BT-116: only a dutch below solo level (1.80) can bank itself when one selection wins; hidden, the tick is off
+  const bankShown = numbersOk && dutchBankable({ combined, money: d.money, rolloverId: d.rolloverId });
+  const toSave = { ...d, rows: rowsNow, bankOnWin: bankShown && !!d.bankOnWin };
   const outcomes = !numbersOk ? [] : outcomeTable(
     Math.round(total * 100) / 100,
     stakes,
@@ -99,7 +103,7 @@ function Body() {
   const isCombo = (i: number) => d.rows[i]!.legs.length + d.shared.length >= 2;
 
   const saveEdit = async (e: NonNullable<typeof edit>) => {
-    const v = planDutchEdit({ ...d, rows: rowsNow }, e.bets, defaults.book, e.dutchId, undefined, units.unitSizes);
+    const v = planDutchEdit(toSave, e.bets, defaults.book, e.dutchId, undefined, units.unitSizes);
     if (!v.ok) {
       setError(v.error);
       return;
@@ -126,7 +130,7 @@ function Body() {
     if (edit) return saveEdit(edit);
     setSaving(true);
     const onSaved = dutchForm!.onSaved ?? ((made: Bet[]) => notify(`Dutch logged: ${made.length} bets`));
-    const r = await logDraft({ ...d, rows: rowsNow }, defaults.book, crypto.randomUUID(), createMany, onSaved);
+    const r = await logDraft(toSave, defaults.book, crypto.randomUUID(), createMany, onSaved);
     setSaving(false);
     if (r.ok) closeDutch();
     else setError(r.error);
@@ -211,10 +215,18 @@ function Body() {
           </L>
         </div>
 
-        <label className="flex w-fit items-center gap-1.5 text-sm text-zinc-300" title="Marks the whole dutch as a no brainer: its bet cell is highlighted in the table">
-          <input type="checkbox" checked={!!d.noBrainer} onChange={(e) => set('noBrainer', e.target.checked)} aria-label="No brainer" />
-          No brainer
-        </label>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+          <label className="flex w-fit items-center gap-1.5 text-sm text-zinc-300" title="Marks the whole dutch as a no brainer: its bet cell is highlighted in the table">
+            <input type="checkbox" checked={!!d.noBrainer} onChange={(e) => set('noBrainer', e.target.checked)} aria-label="No brainer" />
+            No brainer
+          </label>
+          {bankShown && (
+            <label className="flex w-fit items-center gap-1.5 text-sm text-zinc-300" title="When exactly one selection wins and the rest lose, the dutch's return goes to Banked by itself, ready for its next leg">
+              <input type="checkbox" checked={!!d.bankOnWin} onChange={(e) => set('bankOnWin', e.target.checked)} aria-label="Bank it if only one wins" />
+              Bank it if only one wins
+            </label>
+          )}
+        </div>
 
         <table className="w-full text-sm" aria-label="Bets to log">
           <thead>

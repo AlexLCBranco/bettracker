@@ -469,6 +469,13 @@ export async function chainSize(rolloverId: string): Promise<number> {
   return Number(r.rows[0]?.n ?? 0);
 }
 
+/** BT-116: the bets of one dutch. */
+export async function dutchSplits(dutchId: string): Promise<Bet[]> {
+  const r = await (await db()).execute({ sql: 'SELECT id FROM bets WHERE dutch_id = ? ORDER BY rowid', args: [dutchId] });
+  const bets = await Promise.all(r.rows.map((x) => getBet(String(x.id))));
+  return bets.filter((b): b is Bet => !!b);
+}
+
 export async function getBet(id: string): Promise<Bet | null> {
   const c = await db();
   const [b, l, p] = await c.batch(

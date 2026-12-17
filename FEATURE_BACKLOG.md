@@ -18,16 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-116 — A dutch below shot level: "Bank it if only one wins"
-**In short:** A dutch whose combined odds are below shot level gets a tick box "Bank it if only one wins": when exactly one selection wins, its return goes to Banked by itself, ready to roll into the next bet.
-**Batch:** A
-**What:** from the owner 2026-12-17, with a screenshot of "Edit dutch" (Avdija 30 pts @2.96 + Morant 25 pts @3.30, combined 1.56): "for non solo level dutches there should be the option of auto banking if it only one leg wins". "Solo level" is his word for a dutch whose combined odds are a shot on their own (he wrote "a 1,94 dutch solo level"); use the same line BT-112 uses for dutch levels, and write the number in the report. This is BT-87 ("Bank it if it wins") for dutches.
-- The box shows in Log dutch and Edit dutch, next to "No brainer", only while the combined odds are below that line; above it the box is hidden and the setting is off.
-- When the dutch is settled with exactly one selection won and the rest lost: the dutch's return is banked exactly as BT-87 banks a single bet (same Banked entry, same next steps, one entry for the dutch, not one per split).
-- Two or more won: nothing is banked by itself (that return is already more than a shot); the usual manual Bank stays possible. None won, a void or a cash-out among the splits: nothing is banked.
-- Changing a result afterwards undoes or redoes the banking the same way BT-87 does. A dutch inside a rollover or ladder does not show the box.
-**Tests:** unit: banked on exactly one win; not on 0, on 2, on a void, on a cash-out; hidden at and above the line; a result changed from W to L removes the banked entry. e2e: log a 2-selection dutch at combined 1.56 with the box ticked, settle one W one L, the Banked tab shows one entry with the dutch's return.
-
 ### BT-117 — A cashed-out card says what the cash-out paid
 **In short:** A card marked "Cash-out" shows the amount cashed out and what that made or lost, plus "woulda won" / "woulda lost" when that is set.
 **Batch:** B
