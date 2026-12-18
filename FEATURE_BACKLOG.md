@@ -172,30 +172,38 @@ Owner, 2026-12-18 (a batch of 20 PPs had cost 12.51 and he wants 10 at most): "a
 
 **Tests:** unit: under, exactly at and over the ceiling; the never-fits case; suggested numbers of PPs really fit and split evenly; stakes are the same with and without a ceiling and never under the minimum; a new batch takes the last one's choice; old batches have none; the ceiling survives save, export and import. e2e: set a ceiling of 10, Generate waits while over, the suggested number of PPs makes it fit and it generates; turned off, it generates as today.
 
-### BT-133 — PP: "Micro" batches, at the lowest stake the book takes
+### BT-133 — PP: batch sizes: Micro, Small, Medium, Big
 
-**In short:** A new batch has a size: Micro fills the minimum stake per PP with the lowest bet your book takes (0.50 unless you say otherwise), or you type your own amount.
+**In short:** A new batch has a size that fills in the minimum stake per PP: Micro (the lowest bet your book takes, 0.50 unless you say otherwise), Small 1.00, Medium 2.00 or Big 5.00, or you type your own.
 
-Owner, 2026-12-18: "this would be a later setting but we might as well add it right now so these are micro pps with the lowest amount u can go to create a bet which is 0,5 on most places". He calls the batches he makes now micro PPs; other sizes may come later, and he has not named any.
+Owner, 2026-12-18: "this would be a later setting but we might as well add it right now so these are micro pps with the lowest amount u can go to create a bet which is 0,5 on most places". He calls the batches he makes now micro PPs. Then: "u can see where this goes right micro pp small pp and so on", and
+to the sizes and amounts below, "Add these sizes".
 
 **The size**
-- The New batch form gets "Size": **Micro** or **Custom**. Micro to begin with; after that, the last batch's choice.
+- The New batch form gets "Size": **Micro** (the book's lowest bet), **Small** (1.00), **Medium** (2.00), **Big** (5.00)
+  or **Custom**. Micro to begin with; after that, the last batch's choice.
+- A size only fills "Minimum stake per PP", in the batch's money. Nothing else about how a batch is built changes.
+- Small, Medium and Big are the same at every book, except that none goes under the book's lowest bet: there the
+  book's lowest is used and the form says so.
 - Micro fills "Minimum stake per PP" with the book's lowest bet and shows where it comes from ("0.50, the lowest most books take"). It is the floor: the longest PP gets it, shorter ones more, as today (`equalPayoutStakes`).
-- Custom is today's typed amount. Typing another amount over Micro's turns it into Custom; picking Micro puts the book's lowest back.
-- Only these two. Do not invent other sizes or amounts; keep the sizes in one list in the code so another can be added when he names it.
+- Custom is today's typed amount. Typing over a size's amount turns it into Custom, or into the size that has exactly
+  that amount; picking a size puts its amount back.
+- Names and amounts sit in one list in the code, so changing or adding one is a single line. No other sizes for now.
 
 **The lowest bet of a book**
 - 0.50 for every book, until he sets another for one ("most places", so not all). Set from the form, next to Micro: "Lowest bet at <book>", remembered for that book, matched however its name is typed (capitals, spaces). Changing the book while on Micro changes the amount with it. No book typed: 0.50.
 - Changing a book's lowest bet counts for new batches only; batches already made keep their stake.
 
 **Where it shows**
-- "Micro" as a small label by the batch's name, on the PP list and on the batch's page. Custom shows nothing.
+- The size as a small label by the batch's name ("Micro", "Small", ...), on the PP list and on the batch's page. Custom shows nothing.
 - The size can be changed in Edit, as the minimum can today. As today, that changes no stake of a PP already generated.
-- Batches from before: a minimum of exactly 0.50 reads as Micro, anything else as Custom.
+- Batches from before: a minimum of exactly 0.50, 1.00, 2.00 or 5.00 reads as that size, anything else as Custom.
 - The label is "Micro", not "Mini": Mini already names a range of odds in the app.
 
-**With the cost ceiling (BT-132):** Micro sets the floor, the ceiling sets the top; each works without the other.
+**With the cost ceiling (BT-132):** the size sets the floor, the ceiling sets the top; each works without the other. The
+ceiling's last choice is remembered per size, so a Micro batch's 10 never lands on a Big one; a size used for the first
+time starts with no ceiling.
 
-**Tests:** unit: Micro's amount with no book, a book without its own lowest and one with it, and the same book typed differently; typing over it makes it Custom; old batches at 0.50 and at other amounts; the size and the books' lowest bets survive export and import. e2e: a new Micro batch starts at 0.50 and shows its label on the list and its page; a book with its own lowest fills that; Custom keeps the typed amount and shows no label.
+**Tests:** unit: each size's amount, also at a book whose lowest is above it; the ceiling remembered per size; Micro's amount with no book, a book without its own lowest and one with it, and the same book typed differently; typing over it makes it Custom or the matching size; old batches at each size's amount and at others; the size and the books' lowest bets survive export and import. e2e: a new Micro batch starts at 0.50 and shows its label on the list and its page; a book with its own lowest fills that; Custom keeps the typed amount and shows no label.
 
 ## Held (needs the owner's "go"; never built from "build the backlog")
