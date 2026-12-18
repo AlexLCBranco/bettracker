@@ -13,7 +13,7 @@ test('smoke: the version is live, and a bet can be added (then deleted)', async 
   await expect(page.getByTestId('site-version')).toHaveText(`v${version}`);
   await page.getByTestId('quick-add').fill(`1 @2 ${tag} smoke`);
   await page.getByTestId('quick-add').press('Enter');
-  await expect(page.getByRole('status')).toContainText('Saved');
+  await expect(page.getByRole('status')).toContainText('Bet saved.');
   // the test fixture deletes it (by id) when the test ends
   await expect.poll(async () => (await betsTagged(request, tag)).length).toBe(1);
 });

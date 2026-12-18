@@ -7,7 +7,7 @@ test('quick-add saves a pending bet with comma decimals', async ({ page, request
   await page.goto('/history');
   await page.getByTestId('quick-add').fill(`R$150 @2,10 ${tag} lakers ml`); // R$: the table shows Real by default
   await page.getByTestId('quick-add').press('Enter');
-  await expect(page.getByRole('status')).toContainText('Saved');
+  await expect(page.getByRole('status')).toContainText('Bet saved.');
   await expect(page.getByTestId('quick-add')).toHaveValue('');
   const [b] = await betsTagged(request, tag);
   expect(b).toMatchObject({ stake: 150, odds: 2.1, result: 'pending', betText: `${tag} lakers ml` });

@@ -7,7 +7,7 @@ test('Ctrl+Z: a bet added by mistake goes; an edit goes back; a deleted bet come
   await page.getByTestId('quick-add').fill(`30 @1.9 ${tag} oops`);
   await page.getByTestId('quick-add').press('Enter');
   await expect.poll(async () => (await betsTagged(request, tag)).length).toBe(1);
-  await expect(page.getByRole('status')).toContainText('Saved');
+  await expect(page.getByRole('status')).toContainText('Bet saved.');
   await page.getByTestId('quick-add').press('Control+z');
   await expect.poll(async () => (await betsTagged(request, tag)).length).toBe(0);
   await expect(page.getByRole('status')).toContainText(`Undone: Added: ${tag} oops`);
