@@ -4,7 +4,7 @@
 import { betLabel, dutchSummary, type BetRow, type GroupOutcome } from './dutch';
 import { dutchLabel, rolloverLabel, type DutchNotes } from './dutchNotes';
 import { dutchName, dutchTag, dutchType, rolloverName } from './dutchName';
-import { cashoutPercent, formatPct } from './cashout';
+import { betResultLabel, cashoutPercent, formatPct } from './cashout';
 import { formatMoney, formatOdds, profit, profitMoney, winReturn } from './money';
 import { chainLegs, chainPending, chainSummary, chainTotalOdds, chainWouldPay, isLadder, type ChainOutcome } from './rollover';
 import { legGames } from './table';
@@ -133,7 +133,7 @@ const co = (b: Bet, unitsView: boolean) => {
   return c ? { cashout: c } : {};
 };
 
-const betPill = (b: Bet): CardPill => ({ label: RESULT_LABEL[b.result], tone: betTone(b) });
+const betPill = (b: Bet): CardPill => ({ label: betResultLabel(b), tone: betTone(b) });
 const nameOf = (b: Bet, names?: NameCasing) => tidyText(b.betText || betLabel(b), names);
 const legName = (l: Leg, i: number, names?: NameCasing) => tidyText(l.selection.trim() || l.game.trim() || `Leg ${i + 1}`, names);
 const gameOf = (bets: Bet[], names?: NameCasing) => legGames(bets.flatMap((b) => b.legs), names).join(' · ');

@@ -2,6 +2,10 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
+## 2026-12-18
+- BT-121 — A cash-out that only gives the stake back says "Even cash-out" (v0.159.0)
+  A cash-out that returned exactly the stake reads "Even cash-out" with its amount and percentage, in grey, on the row, the cards and the calendar drawer; it still counts as a cash-out everywhere.
+
 ## 2026-12-17
 - BT-120 — New bet: "TV game" and "Special game" boxes (v0.158.0)
   Two more tick boxes beside No brainer (also on Edit bet, Log dutch and quick add, "#tv" / "#special"): TV game ticks itself for an NBA game on national TV, Special game opens a list of occasions (Christmas Day, NBA Cup, against his old team ... or your own, remembered), shown as small blue tags on the row and card.

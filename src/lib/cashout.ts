@@ -4,6 +4,7 @@
 
 import { formatMoney, parseNumber, potentialReturn, type MoneyScope } from './money';
 import { formatUnits } from './units';
+import { RESULT_LABEL, type Bet } from './types';
 
 export type CashoutMode = 'amount' | 'percent';
 
@@ -62,8 +63,19 @@ export function cashoutLine(r: CashoutRead, money: MoneyScope): string {
   return `${r.units != null ? `${formatUnits(r.units)} = ` : ''}${formatMoney(r.amount, money)} returned · ${formatPct(r.percent)} of full payout (${formatMoney(r.fullPayout, money)})`;
 }
 
-/** A cashed-out bet's result, both values: "Cash-out · R$ 140,00 (70%)". */
+/** BT-121: a cash-out that gave back exactly the stake (to the cent): no win, no loss. */
+export const isEvenCashout = (amount: number, stake: number): boolean => Math.round(amount * 100) === Math.round(stake * 100);
+
+/** BT-121: the word for a cashed-out bet's result: "Even cash-out" when it gave the stake back, else "Cash-out". */
+export const cashoutWord = (amount: number, stake: number): string => (isEvenCashout(amount, stake) ? 'Even cash-out' : 'Cash-out');
+
+/** A bet's result as the app writes it: RESULT_LABEL, except an even cash-out (BT-121). */
+export function betResultLabel(b: Pick<Bet, 'result' | 'stake' | 'cashout'>): string {
+  return b.result === 'cash-out' && b.cashout != null ? cashoutWord(b.cashout, b.stake) : RESULT_LABEL[b.result];
+}
+
+/** A cashed-out bet's result, both values: "Cash-out · R$ 140,00 (70%)" ("Even cash-out · …" for the stake back). */
 export function cashoutLabel(amount: number, stake: number, odds: number, money: MoneyScope, fmt?: (n: number) => string): string {
   const p = cashoutPercent(amount, stake, odds);
-  return `Cash-out · ${fmt ? fmt(amount) : formatMoney(amount, money)}${p == null ? '' : ` (${formatPct(p)})`}`;
+  return `${cashoutWord(amount, stake)} · ${fmt ? fmt(amount) : formatMoney(amount, money)}${p == null ? '' : ` (${formatPct(p)})`}`;
 }

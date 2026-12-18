@@ -12,7 +12,7 @@ import { DayNoteChip } from './DayNote';
 import { duplicateForm } from '@/lib/form';
 import { formatMoney, formatOdds, MONEY_SYMBOL, oddsFromText, parseNumber, profit, profitMoney, winReturn, type MoneyScope } from '@/lib/money';
 import { MONEY_TEXT, MONEY_TITLE } from './moneyStyle';
-import { cashoutLabel, cashoutLine, readCashout, type CashoutMode } from '@/lib/cashout';
+import { betResultLabel, cashoutLabel, cashoutLine, readCashout, type CashoutMode } from '@/lib/cashout';
 import { useCashoutMode } from './useCashoutMode';
 import { RESULT_LABEL, RESULTS, SITUATIONS, type Bet, type BetInput, type Leg, type Result, type Situation, type WouldHave } from '@/lib/types';
 import { WouldaChip } from './Woulda';
@@ -1847,7 +1847,7 @@ function ResultCell({ bet, onPick, title, onWouldHave, fmt }: { bet: Bet; onPick
   // BT-34: a cash-out shows the amount returned and its share of the full payout, on the pill and in its tooltip
   const cashout = bet.result === 'cash-out' && bet.cashout != null ? cashoutLabel(bet.cashout, bet.stake, bet.odds, bet.money, fmt) : '';
   if (cashout) {
-    const amount = cashout.slice('Cash-out · '.length);
+    const amount = cashout.slice(cashout.indexOf(' · ') + 3);
     // BT-37: the pill keeps its size, W / L sit beside it. BT-51: while no would-have is set they stay on screen (in
     // the space the hover ones used, so nothing moves); once answered they show on hover only, to change or clear it.
     const open = !bet.wouldHave;
@@ -1859,7 +1859,7 @@ function ResultCell({ bet, onPick, title, onWouldHave, fmt }: { bet: Bet; onPick
           title={[cashout, title, 'click to change'].filter(Boolean).join(' · ')}
           data-testid="result"
         >
-          <span className="block whitespace-nowrap">{RESULT_LABEL[bet.result]}</span>
+          <span className="block whitespace-nowrap">{betResultLabel(bet)}</span>
           <span className="block text-[10px] font-normal tabular-nums" data-testid="cashout-amount">
             {amount}
           </span>
