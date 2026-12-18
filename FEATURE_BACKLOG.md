@@ -330,4 +330,30 @@ Owner, 2026-12-18: "lets say i get a pp win miraculously and i start a ladder wi
 
 **Tests:** unit: the filled form for a real, a bonus and a hypothetical PP; the "From the PP" figure with the ladder open, lost and taken, with part of the payout and with more than it; hidden when the PP is no longer won. Database: the link survives save, export and import, undo, and each kind of delete. e2e: win a placed PP, start the ladder, save rung 1, lose it; the row shows both figures, the Bets totals match the same ladder made by hand, the bankroll is down the PP's stake only, the links open both ways; cancelling the form logs nothing; no button on a lost or unplaced PP.
 
+### BT-138 — Ladder from a double dutch win, and a "Ladder ready" reminder
+
+**In short:** When both sides of a dutch win, or a PP wins, the Bets page says a ladder is ready until you start it or dismiss it, and the dutch gets its own "Start ladder" button.
+
+Owner, 2026-12-18: "my current system i gotta trigger a ladder thing which is either a double dutch win that happened once but i forgot or a pp win". A double dutch win is "both sides of one dutch" winning. Build after BT-137 (the PP's button, the link and the second figure are made there and reused here).
+
+**Today:** "Start ladder" is only on a won bet outside any dutch or rollover, so neither of his two triggers offers it, and nothing reminds him.
+
+**What triggers it**
+- **Double dutch win:** a settled dutch with two or more of its splits won. One split winning is the normal case and triggers nothing; half wins, voids and cash-outs do not count as won. Nothing while a split is pending.
+- **PP win:** a won PP ticked as placed, as in BT-137.
+- A dutch already inside a rollover or ladder, or with a split banked for one, does not trigger.
+
+**Start ladder on the dutch**
+- On the dutch's row, and in its ⋯ menu. It works as BT-137's button: the bet form opens with Ladder ticked and stake, book and money type filled in, all editable, nothing saved until Save.
+- Stake: everything the dutch paid back, all its splits together. Splits at different books: the book is left empty for him to choose. Splits on different money types: only the real-money payout is used, a bonus split's winnings counting as real.
+- The dutch keeps its own row, result and totals. The ladder's row says "from <dutch name>" and shows the second figure "From the dutch: …", the dutch's profit plus the ladder's.
+
+**The reminder**
+- A line at the top of the Bets page: "Ladder ready: R$ 1.000,00 from PP 7, Batch 18/12 · Start ladder · Dismiss". One line per win, newest first.
+- It stays across reloads and devices until the ladder is started or it is dismissed. Dismissing can be undone, and leaves the button on the PP or the dutch.
+- A result changed so that the win is gone removes the line; deleting the ladder it started brings the line back.
+- Wins settled before this ships give no reminder, only the button, so the page does not open full of old ones. Hypothetical wins do remind, marked as such.
+
+**Tests:** unit: what triggers (two of two, two of three, one only, a half win, a void, a cash-out, one pending, a dutch in a rollover) and the stake for one book, two books and mixed money. Database: a dismissal survives a reload, export and import. e2e: win both sides of a dutch, the line shows, start the ladder from it, the line goes and the row shows the link and both figures; a dutch with one winner shows nothing; dismiss a PP's line, reload, it stays away and the PP's button is still there; undo brings it back.
+
 ## Held (needs the owner's "go"; never built from "build the backlog")
