@@ -348,8 +348,16 @@ Owner, 2026-12-18: "my current system i gotta trigger a ladder thing which is ei
 - **Only the extra side rides.** Owner, 2026-12-18: "one side goes for the actual win for the dutch and the other one is a plus so it starts a ladder thats the whole point". One winning split is the dutch's normal win and is kept; the other one's whole payout is the first stake.
 - When the two pay different amounts, the bigger one rides and the smaller is kept. Three or more winners: the smallest is kept and the others ride together.
 - Book and money type come from the split that rides (a bonus split rides its winnings, as real money). Several riding at different books: the book is left empty for him to choose; of different money types: only the real money rides.
-- The form says it plainly: "105,00 rides, 105,00 kept from the dutch". Example: 50 a side at 2.10, both win; the ladder loses, and "From the dutch" still reads +5.00, the normal dutch win.
-- The dutch keeps its own row, result and totals. The ladder's row says "from <dutch name>" and shows the second figure "From the dutch: …", the dutch's profit plus the ladder's.
+- The form says it plainly: "150,00 rides, 150,00 kept from the dutch".
+
+**How it is shown and counted once the ladder starts**
+- Owner's example, 2026-12-18: "i bet 100 on a 1,5 dutch [...] 2 wins means total 300 which means 150 goes to the dutch so it counts as a 1,5 and the other 150 goes to ladder and that is displayed on the dutch bet like second split win went to ladder and view ladder".
+- **The dutch's row** reads as its normal win: 100 at 1.50, paid 150, +50 (not +200), with a line "Second split's win went to a ladder: 150,00 · View ladder", which opens the ladder. The split itself still shows as won, marked "→ ladder".
+- **The ladder's row** says "from <dutch name>", which opens the dutch. Its 150 is the dutch's extra win, not new money, so its profit is whatever it ends up paying: lost = 0, taken at 600 = +600. No second "From the dutch" figure is needed.
+- **Totals never count the 150 twice or lose it.** Dutch plus ladder always equals what the bets really made: +50 and 0 = +50 if it loses, +50 and +600 = +650 if taken at 600. While the ladder is open, the totals show the dutch's +50 and the 150 as riding. Same in Bets, Analytics and missions; the 150 is not added to "wagered". The dutch stays one win; a ladder that loses the extra counts as neither a win nor a loss (it made exactly 0), one that is taken is a win. The bankroll is unchanged: it already follows the real money.
+- Putting in less than the extra: the part not laddered goes back to the dutch's profit. More than it: the part above is his own money, a normal stake that can be lost.
+- Until a ladder is started, or if it is deleted or the win dismissed, the dutch shows its full +200.
+- This changes the "money figures stay bet by bet" rule for dutches in CLAUDE.md: update that line when it ships.
 
 **The reminder**
 - A line at the top of the Bets page: "Ladder ready: R$ 1.000,00 from PP 7, Batch 18/12 · Start ladder · Dismiss". One line per win, newest first.
@@ -357,6 +365,6 @@ Owner, 2026-12-18: "my current system i gotta trigger a ladder thing which is ei
 - A result changed so that the win is gone removes the line; deleting the ladder it started brings the line back.
 - Wins settled before this ships give no reminder, only the button, so the page does not open full of old ones. Hypothetical wins do remind, marked as such.
 
-**Tests:** unit: what triggers (two of two, two of three, one only, a half win, a void, a cash-out, one pending, a dutch in a rollover) and the stake: equal payouts, different ones (the bigger rides), three winners, two books, a bonus split; a lost ladder on an equal-payout dutch leaves exactly the normal dutch win. Database: a dismissal survives a reload, export and import. e2e: win both sides of a dutch, the line shows, start the ladder from it, the line goes and the row shows the link and both figures; a dutch with one winner shows nothing; dismiss a PP's line, reload, it stays away and the PP's button is still there; undo brings it back.
+**Tests:** unit: what triggers (two of two, two of three, one only, a half win, a void, a cash-out, one pending, a dutch in a rollover) and the stake: equal payouts, different ones (the bigger rides), three winners, two books, a bonus split; the owner's example with the ladder open, lost and taken at 600; less and more than the extra; dutch plus ladder always equals the bets' real profit, in every total. Database: a dismissal survives a reload, export and import. e2e: win both sides of a dutch, the line shows, start the ladder from it, the line goes, the dutch reads +50 with "View ladder", which opens it, and the ladder links back; lose the ladder and the totals read +50; a dutch with one winner shows nothing; dismiss a PP's line, reload, it stays away and the PP's button is still there; undo brings it back.
 
 ## Held (needs the owner's "go"; never built from "build the backlog")
