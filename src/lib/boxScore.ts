@@ -1,6 +1,6 @@
 // BT-74: box score links worked out for a game, with nothing pasted. NBA: the game is found in the NBA's schedule
 // feed (scheduleLeagueV2.json, read on the server once a day from calendarkit's daily snapshot of it:
-// src/lib/server/nbaSchedule.ts) from the row's two teams and its game date, and gets a "BOX" mark (NBA.com's box score) and a Hoops Junkie mark. Football:
+// src/lib/server/nbaSchedule.ts) from the row's two teams and its game date, and gets a "BOX" mark (NBA.com's box score), a Hoops Junkie mark and (BT-126) a "CAL" mark (calendarkit's matchup page). Football:
 // a Google search for the match and its date (as footykit FK-91 builds it). A link pasted by hand (BT-42) stays first.
 
 import { normalize } from './autocomplete';
@@ -31,7 +31,7 @@ export const NO_SCHEDULE: NbaSchedule = { teams: [], games: [] };
 export interface GameMark {
   site: string;
   url: string;
-  /** What the mark says ("BOX", "HJ", "GAME"). */
+  /** What the mark says ("BOX", "HJ", "CAL", "GAME"). */
   mark: string;
   title: string;
   /** The one game it was worked out for (`markGameKey`); a pasted link has none: it belongs to the whole game text. */
@@ -149,6 +149,13 @@ export function betStart(bet: Pick<Bet, 'legs' | 'gameDate'>, schedule: NbaSched
 /** NBA.com's box score of a game. */
 export const nbaBoxScoreUrl = (g: NbaGame) => `https://www.nba.com/game/${g.away.toLowerCase()}-vs-${g.home.toLowerCase()}-${g.id}/box-score`;
 
+/**
+ * BT-126: the private calendarkit (under the gauntlet) on its matchup page for the game (CK-62): both teams' schedules.
+ * The address as calendarkit reads and writes it (its src/App.tsx, readUrlState / urlOf): view=matchup, game=<NBA id>.
+ */
+export const CALENDARKIT_URL = 'https://gauntlet-home.vercel.app/calendar/';
+export const calendarkitMatchupUrl = (g: Pick<NbaGame, 'id'>) => `${CALENDARKIT_URL}?view=matchup&game=${encodeURIComponent(g.id)}&layout=calendar`;
+
 /** The game's Hoops Junkie page, by calendarkit's rule (src/slate/links.ts): /games/<NBA date>/<away>-vs-<home>. */
 export const hoopsJunkieUrl = (g: NbaGame) => `https://hoopsjunkie.io/games/${g.date}/${g.away.toLowerCase()}-vs-${g.home.toLowerCase()}`;
 
@@ -186,6 +193,7 @@ export function gameMarks(links: GameLink[], bets: Pick<Bet, 'legs' | 'gameDate'
         const what = `${nba.away} @ ${nba.home}`;
         add({ site: 'nba', url: nbaBoxScoreUrl(nba), mark: 'BOX', title: `Box score on NBA.com: ${what}` }, nba.id, l.game);
         add({ site: 'hoopsjunkie', url: hoopsJunkieUrl(nba), mark: 'HJ', title: `Open ${what} on Hoops Junkie` }, nba.id, l.game);
+        add({ site: 'calendarkit', url: calendarkitMatchupUrl(nba), mark: 'CAL', title: "Open both teams' schedules in calendarkit" }, nba.id, l.game);
         continue;
       }
       const sides = gameTeams(l.game);

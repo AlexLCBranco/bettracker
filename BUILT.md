@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-18
+- BT-126 — A calendar link on every NBA bet's game (v0.164.0)
+  After BOX and HJ, a "CAL" mark opens calendarkit's matchup page (both teams' schedules) for that game in a new tab.
 - BT-124 — Odds box: put these odds on a banked bet (v0.163.0)
   Beside "Place this bet" in the top bar odds box, "Add to a banked bet" lists the banked shots, newest first, with the total odds and tier each would reach; picking one opens its next leg with the odds filled in.
 - BT-125 — "Even-ish" cash-out: within 20% of the stake (v0.162.0)
