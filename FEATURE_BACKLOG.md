@@ -48,4 +48,20 @@ Words the owner uses (keep them in the UI):
 - Tests: the switch shows one card per PP with its legs, odds, stake and status; a filter narrows the cards as it does
   the rows; the choice survives a reload.
 
+### BT-129 — PP: hit rate of each tier at the top of a batch
+
+**In short:** The top of a batch shows how many legs of each tier have won and the percentage, like "Major 4/5 80% · PP shot 10/20 50%".
+
+- Owner, 2026-12-18 (screenshot of the batch header: name, "2 mj /5 → 3 shot /20 per PP", the PPs / Won / Alive /
+  Dead line): "somewhere in here should show the percentage of each type of bet like mjs 4/5 80% pp shots 10/20 50%".
+- It shows on every tab of the batch (`Header` in `src/components/pp/BatchView.tsx`), next to the totals line, one entry
+  per tier that has legs, in tier order, with the batch's own tier names.
+- The count is legs won out of legs settled: won / (won + lost), the same rate the Stats tab gives
+  (`tierStats` in `src/lib/ppStats.ts`, reuse it). Void legs never count. While legs are pending, how many are left
+  shows small beside it ("4/5 80% · 2 left"). Nothing settled in a tier: "-", never 0% or NaN.
+- It counts each leg once, however many PPs it is on.
+- It must not be mistaken for the "2 mj /5 → 3 shot /20 per PP" line, which says how the PPs are built.
+- Tests: 4 won and 1 lost reads 4/5 80%; pending and void legs stay out of the count; nothing settled reads "-";
+  settling a leg updates it at once.
+
 ## Held (needs the owner's "go"; never built from "build the backlog")
