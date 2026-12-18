@@ -145,4 +145,31 @@ Owner, 2026-12-18, after a batch came out with its 5 Majors on 9, 9, 8, 7 and 7 
 
 **Tests:** unit: 20 PPs × 2 over 5 Majors gives 8 each on many seeds; a pool with one nearly full game (19 of 20 places) still comes out even; the 22 of 20 pool is refused with the game, legs and counts named; 13 × 2 over 5 is refused and every suggestion offered works for the shots as well; two Major levels; combos; every older rule on the same draws. e2e: the too-full message shows and Generate waits, then taking a leg out makes it even and it generates.
 
+### BT-132 — PP: an optional ceiling on what a batch costs
+
+**In short:** A new batch asks if you want a cost ceiling; with one set, Build never generates a batch that costs more, and says what to change to fit.
+
+Owner, 2026-12-18 (a batch of 20 PPs had cost 12.51 and he wants 10 at most): "as like a setting like do u wish to set up a ceiling cause the floor is non negotiable at this point". The floor is "Minimum stake per PP" (0.50 for him).
+
+**The setting**
+- "Set a cost ceiling?" in the New batch form, off unless turned on, with an amount. Also in Build's Scheme step, where it can be changed or turned off at any time.
+- Belongs to the batch, in the batch's own money (R$, bonus or H$). A new batch starts with the last batch's choice, on or off, as the rest of the scheme does.
+- No ceiling: everything exactly as today. Batches from before have none.
+
+**What it does**
+- It is compared with "Total stake" in Build's preview: every PP's stake added up. The preview shows both: "9.40 of 10.00", or "12.51, 2.51 over your ceiling". Exactly the ceiling is fine.
+- Over it, Generate waits and the reason shows next to it.
+- **The floor always wins:** the ceiling never lowers a stake under the minimum per PP, and the app never suggests lowering the minimum. Stakes keep paying the same on every PP (`equalPayoutStakes`); the ceiling never changes how they are worked out.
+- A ceiling under number of PPs × the minimum can never fit, whatever the draw: said at once, with the most PPs that could ("at 0.50 each, 10.00 pays for 20 PPs at the very most").
+
+**What it suggests when over, only what really fits**
+- **Fewer PPs:** the nearest lower number that fits the ceiling and still splits the shots evenly (and the Majors, once BT-131 is built), as a button, with the cost it comes to. If none does with the legs in the pool, the nearest number of PPs and shots that would, in words.
+- **The longest PP:** it sets what all the others must pay. Name it with its odds, and the leg that makes it long: "PP 11 at 33.62 raises every other stake".
+- **Shuffle:** each draw costs a little different; offered when the batch is over by little enough that another draw may fit.
+
+**After generating**
+- The ceiling holds Generate only. A stake typed higher in Place, a PP added by hand or a swapped leg (BT-130) can go over: a small amber note by the batch's "Staked" line says by how much, nothing is blocked.
+
+**Tests:** unit: under, exactly at and over the ceiling; the never-fits case; suggested numbers of PPs really fit and split evenly; stakes are the same with and without a ceiling and never under the minimum; a new batch takes the last one's choice; old batches have none; the ceiling survives save, export and import. e2e: set a ceiling of 10, Generate waits while over, the suggested number of PPs makes it fit and it generates; turned off, it generates as today.
+
 ## Held (needs the owner's "go"; never built from "build the backlog")
