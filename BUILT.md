@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-18
+- BT-124 — Odds box: put these odds on a banked bet (v0.163.0)
+  Beside "Place this bet" in the top bar odds box, "Add to a banked bet" lists the banked shots, newest first, with the total odds and tier each would reach; picking one opens its next leg with the odds filled in.
 - BT-125 — "Even-ish" cash-out: within 20% of the stake (v0.162.0)
   A cash-out that returns between 80% and 120% of the stake reads "Even-ish cash-out" on the row, the cards and the calendar drawer, still with its real amount, profit or loss and percentage.
 - BT-123 — "Copy card" right after a bet is logged (v0.161.0)
