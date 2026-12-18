@@ -29,13 +29,6 @@ Wording chosen in Claude chat: "Add to a banked bet". What to build:
 - Any odds format the box reads (American, decimal, fraction) works, as "Place this bet" does.
 **Tests:** unit: totals and tiers for the list. e2e: no button with nothing banked; list shows totals; a pick opens the next-leg form with the odds; saving makes a rollover; Esc changes nothing.
 
-### BT-125 — "Even-ish" cash-out: within 20% of the stake
-**In short:** A cash-out that gives back the stake give or take 20% is called "Even-ish cash-out" instead of counting as a plain cash-out.
-**Batch:** A
-Owner, 2026-12-18 (screenshot: "Even cash-out H$ 1.000,00 (60.24%)"): "20% plus or minus and call it even ish something i suck at wording things 20% loss is better than committing everything to a stupid decision either way thats the point".
-Today (BT-121) only a cash-out equal to the stake to the cent is "Even cash-out". Change: a cash-out between 80% and 120% of the stake (both ends included) is "Even-ish cash-out"; exactly the stake is inside that and takes the same word, so there is one word, not two. Everything BT-121 does for an even cash-out (the word on cards, lists, the calendar, the whiteboard's Bets widget data, how Analytics groups it) now goes by this range. Money is never rounded: the real amount, profit or loss and the percentage of full payout show as today. Outside the range: "Cash-out" as today. The 20% is one named number in the code.
-**Tests:** unit: 79.99%, 80%, 100%, 120%, 120.01% of the stake. e2e: a cash-out at 85% of the stake shows "Even-ish cash-out" with its real loss.
-
 ### BT-126 — A calendar link on every NBA bet's game
 **In short:** Next to BOX and HJ on an NBA bet there is a new button that opens calendarkit's page with both teams' schedules for that game.
 **Batch:** A

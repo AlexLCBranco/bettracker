@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-18
+- BT-125 — "Even-ish" cash-out: within 20% of the stake (v0.162.0)
+  A cash-out that returns between 80% and 120% of the stake reads "Even-ish cash-out" on the row, the cards and the calendar drawer, still with its real amount, profit or loss and percentage.
 - BT-123 — "Copy card" right after a bet is logged (v0.161.0)
   After New bet, quick add, Log dutch or the Betting tool saves, the notice reads "Bet saved." (or "2 bets saved.") for 8 seconds with a "Copy card" button that copies that bet's card (a dutch: all its cards in one picture).
 - BT-122 — Betting tool: "Copy picture" of the dutch on screen (v0.160.0)

@@ -63,18 +63,29 @@ export function cashoutLine(r: CashoutRead, money: MoneyScope): string {
   return `${r.units != null ? `${formatUnits(r.units)} = ` : ''}${formatMoney(r.amount, money)} returned · ${formatPct(r.percent)} of full payout (${formatMoney(r.fullPayout, money)})`;
 }
 
-/** BT-121: a cash-out that gave back exactly the stake (to the cent): no win, no loss. */
-export const isEvenCashout = (amount: number, stake: number): boolean => Math.round(amount * 100) === Math.round(stake * 100);
+/** BT-125: how far from the stake a cash-out may land and still read "even-ish": 20%, both ways. */
+export const EVEN_ISH_SHARE = 0.2;
 
-/** BT-121: the word for a cashed-out bet's result: "Even cash-out" when it gave the stake back, else "Cash-out". */
-export const cashoutWord = (amount: number, stake: number): string => (isEvenCashout(amount, stake) ? 'Even cash-out' : 'Cash-out');
+/**
+ * BT-125 (was BT-121's exact stake): a cash-out that gave back the stake give or take EVEN_ISH_SHARE, both ends
+ * included (80% to 120% of the stake). Compared in cents so 80% of the stake is never lost to float error.
+ */
+export function isEvenCashout(amount: number, stake: number): boolean {
+  if (!(stake > 0)) return Math.round(amount * 100) === Math.round(stake * 100);
+  const c = Math.round(amount * 100);
+  const s = stake * 100;
+  return c >= s * (1 - EVEN_ISH_SHARE) - 1e-6 && c <= s * (1 + EVEN_ISH_SHARE) + 1e-6;
+}
 
-/** A bet's result as the app writes it: RESULT_LABEL, except an even cash-out (BT-121). */
+/** The word for a cashed-out bet's result: "Even-ish cash-out" within 20% of the stake (BT-125), else "Cash-out". */
+export const cashoutWord = (amount: number, stake: number): string => (isEvenCashout(amount, stake) ? 'Even-ish cash-out' : 'Cash-out');
+
+/** A bet's result as the app writes it: RESULT_LABEL, except an even-ish cash-out (BT-121, BT-125). */
 export function betResultLabel(b: Pick<Bet, 'result' | 'stake' | 'cashout'>): string {
   return b.result === 'cash-out' && b.cashout != null ? cashoutWord(b.cashout, b.stake) : RESULT_LABEL[b.result];
 }
 
-/** A cashed-out bet's result, both values: "Cash-out · R$ 140,00 (70%)" ("Even cash-out · …" for the stake back). */
+/** A cashed-out bet's result, both values: "Cash-out · R$ 140,00 (70%)" ("Even-ish cash-out · …" within 20% of the stake). */
 export function cashoutLabel(amount: number, stake: number, odds: number, money: MoneyScope, fmt?: (n: number) => string): string {
   const p = cashoutPercent(amount, stake, odds);
   return `${cashoutWord(amount, stake)} · ${fmt ? fmt(amount) : formatMoney(amount, money)}${p == null ? '' : ` (${formatPct(p)})`}`;
