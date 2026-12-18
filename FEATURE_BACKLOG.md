@@ -306,4 +306,28 @@ Owner, 2026-12-18 (screenshot of the Legs tab, Majors and PP shots): "there shou
 
 **Tests:** unit: the filled form for a single leg, a whole combo, one part of it, a mix, the same selection twice and same-game legs; odds single, combo price and estimated; a Hypothetical batch never sets the money. Database: the link survives save, export and import, and each kind of delete. e2e: bet one Major, then a combo part with a shot; both are in the Bets log with the right legs and odds and counted there, the batch's totals are the same, the marks open the bets; settling a leg offers the bet and changes it only when accepted; cancelling the form logs nothing.
 
+### BT-137 — PP: start a ladder from a won PP
+
+**In short:** A won PP has a "Start ladder" button that opens the bet form with its payout as the first stake, and the ladder then shows what it really made or lost counting from the PP's own small stake.
+
+Owner, 2026-12-18: "lets say i get a pp win miraculously and i start a ladder with that amount how does that work". Today it works by hand only: he types the payout as a new bet's stake and ticks Ladder, and nothing ties the two together.
+
+**Why it matters:** a 0.50 PP pays 1,000 and all of it goes on a ladder that loses. The bankroll is right (down 0.50 in all), but the ladder's row reads −1,000, as if it had been his own money.
+
+**The button**
+- "Start ladder" on a won, placed PP in Tickets. Not on a pending, lost or void one, nor one not ticked as placed (the bankroll does not count those).
+- It opens the normal bet form with Ladder ticked, and stake, book and money type filled in, all editable. The bet itself (selection, odds) is empty. Nothing is saved until he presses Save there; this bet is rung 1.
+- Stake: what the PP really paid. A bonus PP pays its winnings without the stake, as real money, so its ladder is Real. A Hypothetical PP starts a Hypothetical ladder.
+- He can put in less than the payout (keep some, ladder the rest). More than the payout: the form says the extra is his own money, without blocking.
+- One ladder per PP: after that the button is replaced by the link below. Deleting the ladder brings the button back.
+
+**Afterwards**
+- The two are linked. The PP shows a small "Ladder" mark that opens the ladder; the ladder's row says "from PP 7, <batch name>", which opens the batch.
+- The ladder's row keeps its own profit and adds a second, smaller figure: "From the PP: −0.50", which is the PP's profit plus the ladder's. Examples with a 0.50 PP paying 1,000, all of it laddered: lost, −0.50; taken at 4,000, +3,999.50. With only 600 laddered and lost: +399.50. A bonus PP cost him nothing, so its own profit is its winnings.
+- Totals do not change: Bets and Analytics count the ladder as any ladder, from its first stake, and PPs still never count there. The bankroll already has both and must not count anything twice.
+- The PP put back to pending, or changed to lost or void, after the ladder started: the ladder stays as it is, with a warning on its row, and the "From the PP" figure is hidden until the PP is won again.
+- Deleting the PP or its batch keeps the ladder and only drops the link.
+
+**Tests:** unit: the filled form for a real, a bonus and a hypothetical PP; the "From the PP" figure with the ladder open, lost and taken, with part of the payout and with more than it; hidden when the PP is no longer won. Database: the link survives save, export and import, undo, and each kind of delete. e2e: win a placed PP, start the ladder, save rung 1, lose it; the row shows both figures, the Bets totals match the same ladder made by hand, the bankroll is down the PP's stake only, the links open both ways; cancelling the form logs nothing; no button on a lost or unplaced PP.
+
 ## Held (needs the owner's "go"; never built from "build the backlog")
