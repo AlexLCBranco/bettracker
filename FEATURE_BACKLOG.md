@@ -18,17 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-122 — Betting tool: "Copy picture" of the dutch on screen
-**In short:** The Betting tool (Dutch and Target odds) gets a "Copy picture" button that puts what is on screen, the selections and the results, on the clipboard as one picture, so no screenshot is needed.
-**Batch:** E
-
-From the owner, 2026-12-18 (screenshot of the Betting tool, Dutch tab: selections with odds on the left; "Every selection returns", "Profit if 1 wins", "Combined odds", the stake table and "If this many win" on the right): "copy button on these screens cause i be screenshotting these hypothetically hypothetical dutches".
-
-What to build (`src/app/(app)/betting-tool/page.tsx`): a "Copy picture" button beside "Clear all", in both Dutch and Target odds. It copies one PNG made with the existing `copyAsImage` (BT-75): the filled-in selections (name, odds as typed and in decimal, legs and shared legs if any) and the whole results side, on the app's dark background, without empty selection rows, buttons or dropdown arrows. Nothing is logged or saved. After the click: "Copied. Paste it anywhere." Greyed, with the reason on hover, while there is nothing to show (no selection with odds). Where the browser cannot copy pictures, the same fallback as BT-75.
-
-Tests (automatic): with two selections the button writes one PNG to the clipboard (stand-in clipboard) and the picture's source holds both selections, the three top numbers, the stake table and "If this many win", and no empty row or button; greyed with nothing filled in; works in Target odds; no bet is created.
-**Estimate:** build ~20–30 min · suite ~5 min
-
 ### BT-123 — "Copy card" right after a bet is logged
 **In short:** Right after you log a bet, the "saved" message has a "Copy card" button that puts that bet's card on the clipboard as a picture.
 **Batch:** E

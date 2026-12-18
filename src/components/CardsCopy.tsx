@@ -5,10 +5,9 @@
 // how they look is src/betkit/Cards.tsx (BT-82: the same drawing the whiteboard's betkit uses).
 
 import { useState } from 'react';
-import { flushSync } from 'react-dom';
-import { createRoot } from 'react-dom/client';
 import { useApp } from './AppProvider';
-import { canvasToBlob, copyPng, renderToCanvas } from './copyAsImage';
+import { copyPng } from './copyAsImage';
+import { drawPng } from './picture';
 import { useUnitsView } from './Money';
 import { CardSheet } from '@/betkit/Cards';
 import { betCards, copiedText, type BetCard } from '@/lib/cards';
@@ -16,21 +15,7 @@ import type { BetRow } from '@/lib/dutch';
 import type { LabelTones } from '@/lib/labelTone';
 
 /** Draws the cards off screen and returns their PNG. */
-async function cardsPng(cards: BetCard[], tones: LabelTones): Promise<Blob> {
-  const host = document.createElement('div');
-  host.setAttribute('aria-hidden', 'true');
-  host.style.cssText = 'position:fixed;left:-100000px;top:0;pointer-events:none;';
-  document.body.appendChild(host);
-  const root = createRoot(host);
-  try {
-    flushSync(() => root.render(<CardSheet cards={cards} tones={tones} />));
-    await document.fonts.ready;
-    return await canvasToBlob(await renderToCanvas(host.firstElementChild as HTMLElement));
-  } finally {
-    root.unmount();
-    host.remove();
-  }
-}
+export const cardsPng = (cards: BetCard[], tones: LabelTones): Promise<Blob> => drawPng(<CardSheet cards={cards} tones={tones} />);
 
 /** Copies these rows as cards; says "Copied 3 cards", or why it could not. `busy` while the picture is drawn. */
 export function useCopyCards(): { copy(rows: BetRow[]): Promise<void>; busy: boolean } {

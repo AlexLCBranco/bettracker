@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-18
+- BT-122 — Betting tool: "Copy picture" of the dutch on screen (v0.160.0)
+  A "Copy picture" button beside Clear all, in Dutch and Target odds, puts the filled-in selections and the whole results side on the clipboard as one dark picture; greyed until a selection has odds.
 - BT-121 — A cash-out that only gives the stake back says "Even cash-out" (v0.159.0)
   A cash-out that returned exactly the stake reads "Even cash-out" with its amount and percentage, in grey, on the row, the cards and the calendar drawer; it still counts as a cash-out everywhere.
 

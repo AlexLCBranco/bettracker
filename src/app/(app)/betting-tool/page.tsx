@@ -5,6 +5,8 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react';
 import { useApp } from '@/components/AppProvider';
 import { OutcomeTable } from '@/components/OutcomeTable';
+import { copyPng } from '@/components/copyAsImage';
+import { drawPng, PICTURE_COPIED } from '@/components/picture';
 import { newDutchDraft } from '@/lib/dutch';
 import { combinedOdds, dutch, DUTCH_START_STAKE, formatAmerican, outcomeTable, solveTarget, type DutchError } from '@/lib/dutching';
 import { formatBRL, formatMoney, formatOdds, MONEY_SYMBOL, ODDS_FORMAT_LABEL, ODDS_FORMATS, parseOdds, type OddsFormat } from '@/lib/money';
@@ -90,7 +92,7 @@ const ROW_GRID = 'grid grid-cols-[minmax(0,1fr)_7rem_7.5rem_2rem] gap-2';
 const cleared = (s: ToolState): ToolState => ({ ...INITIAL, stake: s.stake, step: s.step, mode: s.mode, target: s.target, targetFormat: s.targetFormat });
 
 function Tool() {
-  const { defaults, openDutch, units, bets, loaded } = useApp();
+  const { defaults, openDutch, units, bets, loaded, notify } = useApp();
   const router = useRouter();
   // BT-54: ?rollover=<id> dutches an open shot's whole banked payout as its next leg
   const rolloverId = useSearchParams().get('rollover');
@@ -226,6 +228,122 @@ function Tool() {
   };
 
   const shared = s.shared ?? [];
+
+  /** The results side, on screen and in the picture (BT-122). */
+  const resultView =
+    mode === 'target' ? (
+      <>{targetMessage || !solved || !missing ? (
+              <p className="py-10 text-center text-sm text-zinc-500" role={solve && !solve.ok ? 'alert' : undefined} data-testid="target-message">
+                {targetMessage ?? 'Enter the odds of the other splits.'}
+              </p>
+            ) : (
+              <TargetResult
+                needed={solved.needed}
+                target={solved.target}
+                found={foundP?.decimal ?? null}
+                stake={stake}
+                step={s.step}
+                rows={targetRows.map((r) => ({ id: r.id, name: splitName(r), solved: r === missing }))}
+                odds={withMissing(foundP?.decimal ?? solved.needed)}
+              />
+            )}</>
+    ) : (
+      <>{!ok ? (
+            <p className="py-10 text-center text-sm text-zinc-500" data-testid="dutch-error">
+              {ERROR_TEXT[(result as { error: DutchError }).error]}
+            </p>
+          ) : (
+            <>
+              <div className="grid grid-cols-2 gap-3 xl:grid-cols-3">
+                <Tile label="Every selection returns" testId="dutch-return" sub={ok.maxReturn > ok.minReturn ? `up to ${fmt(ok.maxReturn)}` : undefined}>
+                  {fmt(ok.minReturn)}
+                </Tile>
+                <Tile label="Profit if 1 wins" testId="dutch-profit" sub={ok.maxProfit > ok.minProfit ? `up to ${fmt(ok.maxProfit, true)}` : undefined}>
+                  <span className={ok.minProfit > 0 ? 'text-emerald-400' : ok.minProfit < 0 ? 'text-red-400' : ''}>{fmt(ok.minProfit, true)}</span>
+                </Tile>
+                <Tile label="Combined odds" testId="dutch-odds" sub={`book ${formatPercent(ok.book)}`}>
+                  {formatOdds(ok.combinedOdds, 2)}
+                </Tile>
+              </div>
+              {ok.book >= 1 && (
+                <p role="alert" className="rounded-md border border-red-800 bg-red-950 p-3 text-sm text-red-300">
+                  These odds add up to {formatPercent(ok.book)}, which is 100% or more: you lose money whichever selection wins.
+                </p>
+              )}
+              <table className="w-full text-sm" aria-label="Stake per selection">
+                <thead>
+                  <tr className="border-b border-zinc-800 text-left text-xs text-zinc-400">
+                    <th className="py-2 pr-3 font-medium">Selection</th>
+                    <th className="px-3 py-2 text-right font-medium">Odds</th>
+                    <th className="px-3 py-2 text-right font-medium">Stake</th>
+                    <th className="px-3 py-2 text-right font-medium">Share</th>
+                    <th className="py-2 pl-3 text-right font-medium">Returns</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {s.rows.map((r) => {
+                    const i = byId.get(r.id);
+                    if (i == null) return null;
+                    return (
+                      <tr key={r.id} className="border-b border-zinc-900" data-testid="dutch-row">
+                        <td className="py-2 pr-3 text-zinc-100">{splitName(r)}</td>
+                        <td className="px-3 py-2 text-right tabular-nums">{formatOdds(oddsValues[i])}</td>
+                        <td className="px-3 py-2 text-right font-semibold tabular-nums text-white" data-testid="dutch-stake">
+                          {fmt(ok.stakes[i]!)}
+                        </td>
+                        <td className="px-3 py-2 text-right tabular-nums text-zinc-400">{formatPercent(ok.stakes[i]! / stake)}</td>
+                        <td className="py-2 pl-3 text-right tabular-nums" data-testid="dutch-row-return">
+                          {fmt(ok.returns[i]!)}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+              <p className="text-xs text-zinc-500">Lower odds get more of the stake. Rounding can make returns differ by a few centavos.</p>
+              <div className="border-t border-zinc-800 pt-4">
+                <OutcomeTable rows={outcomes} />
+              </div>
+            </>
+          )}</>
+    );
+
+  // ---- BT-122: "Copy picture": the filled-in selections and the results side as one PNG ----
+  const [copying, setCopying] = useState(false);
+  const canPicture = used.length > 0;
+  const pictureRows = s.rows.filter((r) => calcs.get(r.id)!.used || r === missing);
+  const copyPicture = async () => {
+    if (copying || !canPicture) return;
+    const selections: PictureSelection[] = pictureRows.map((r) => {
+      const c = calcs.get(r.id)!;
+      const n = s.rows.indexOf(r) + 1;
+      const needs = r === missing ? (solved ? `needs ${formatOdds(solved.needed, 2)}` : 'solving') : null;
+      const legs = (r.legs ?? []).filter((l) => l.name.trim() || l.odds.trim());
+      return {
+        name: r.name.trim() || `Selection ${n}`,
+        odds: !c.combo && needs ? needs : shownOdds(r.odds, r.format),
+        legs: legs.map((l, k) => ({ name: l.name.trim() || `Leg ${k + 2}`, odds: shownOdds(l.odds, l.format) })),
+        total: c.combo ? (needs ?? `${Number.isFinite(c.odds) ? formatOdds(c.odds, 2) : '?'}${c.estimated ? ' (estimated)' : ''}`) : undefined,
+      };
+    });
+    const sharedShown = sharedUsed(s.shared).map((l, k) => ({ name: l.name.trim() || `Shared leg ${k + 1}`, odds: shownOdds(l.odds, l.format) }));
+    const stakeLine = Number.isFinite(stake) && stake > 0 ? `Total stake ${fmt(stake)}` : null;
+    setCopying(true);
+    try {
+      await copyPng(() =>
+        drawPng(
+          <ToolPicture title={mode === 'target' ? `Target odds${targetP ? ` ${formatOdds(targetP.decimal, 2)}` : ''}` : 'Dutch'} stake={stakeLine} shared={sharedShown} selections={selections}>
+            {resultView}
+          </ToolPicture>,
+        ),
+      );
+      notify(PICTURE_COPIED);
+    } catch (e) {
+      notify(`Could not copy the picture: ${(e as Error).message}`, 'error');
+    } finally {
+      setCopying(false);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -460,6 +578,15 @@ function Tool() {
             <button className="btn" onClick={() => setS(cleared(s))}>
               Clear all
             </button>
+            <button
+              className="btn"
+              disabled={!canPicture || copying}
+              onClick={() => void copyPicture()}
+              title={canPicture ? 'Copy the selections and the results as one picture' : 'Nothing to copy yet: type the odds of a selection'}
+              data-testid="copy-picture"
+            >
+              {copying ? 'Copying…' : 'Copy picture'}
+            </button>
             {mode === 'target' ? (
               <button className="btn btn-primary ml-auto" disabled={!solved} onClick={useInDutch} title={solved ? 'Fill the dutch calculator with these splits and odds (what you found, or the needed odds)' : 'Needs a solved target'}>
                 Use in dutch
@@ -474,85 +601,81 @@ function Tool() {
 
         {mode === 'target' ? (
           <section className="card space-y-4 p-5" data-testid="target-result">
-            {targetMessage || !solved || !missing ? (
-              <p className="py-10 text-center text-sm text-zinc-500" role={solve && !solve.ok ? 'alert' : undefined} data-testid="target-message">
-                {targetMessage ?? 'Enter the odds of the other splits.'}
-              </p>
-            ) : (
-              <TargetResult
-                needed={solved.needed}
-                target={solved.target}
-                found={foundP?.decimal ?? null}
-                stake={stake}
-                step={s.step}
-                rows={targetRows.map((r) => ({ id: r.id, name: splitName(r), solved: r === missing }))}
-                odds={withMissing(foundP?.decimal ?? solved.needed)}
-              />
-            )}
+            {resultView}
           </section>
         ) : (
-        <section className="card space-y-4 p-5" data-testid="dutch-result">
-          {!ok ? (
-            <p className="py-10 text-center text-sm text-zinc-500" data-testid="dutch-error">
-              {ERROR_TEXT[(result as { error: DutchError }).error]}
-            </p>
-          ) : (
-            <>
-              <div className="grid grid-cols-2 gap-3 xl:grid-cols-3">
-                <Tile label="Every selection returns" testId="dutch-return" sub={ok.maxReturn > ok.minReturn ? `up to ${fmt(ok.maxReturn)}` : undefined}>
-                  {fmt(ok.minReturn)}
-                </Tile>
-                <Tile label="Profit if 1 wins" testId="dutch-profit" sub={ok.maxProfit > ok.minProfit ? `up to ${fmt(ok.maxProfit, true)}` : undefined}>
-                  <span className={ok.minProfit > 0 ? 'text-emerald-400' : ok.minProfit < 0 ? 'text-red-400' : ''}>{fmt(ok.minProfit, true)}</span>
-                </Tile>
-                <Tile label="Combined odds" testId="dutch-odds" sub={`book ${formatPercent(ok.book)}`}>
-                  {formatOdds(ok.combinedOdds, 2)}
-                </Tile>
-              </div>
-              {ok.book >= 1 && (
-                <p role="alert" className="rounded-md border border-red-800 bg-red-950 p-3 text-sm text-red-300">
-                  These odds add up to {formatPercent(ok.book)}, which is 100% or more: you lose money whichever selection wins.
-                </p>
-              )}
-              <table className="w-full text-sm" aria-label="Stake per selection">
-                <thead>
-                  <tr className="border-b border-zinc-800 text-left text-xs text-zinc-400">
-                    <th className="py-2 pr-3 font-medium">Selection</th>
-                    <th className="px-3 py-2 text-right font-medium">Odds</th>
-                    <th className="px-3 py-2 text-right font-medium">Stake</th>
-                    <th className="px-3 py-2 text-right font-medium">Share</th>
-                    <th className="py-2 pl-3 text-right font-medium">Returns</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {s.rows.map((r) => {
-                    const i = byId.get(r.id);
-                    if (i == null) return null;
-                    return (
-                      <tr key={r.id} className="border-b border-zinc-900" data-testid="dutch-row">
-                        <td className="py-2 pr-3 text-zinc-100">{splitName(r)}</td>
-                        <td className="px-3 py-2 text-right tabular-nums">{formatOdds(oddsValues[i])}</td>
-                        <td className="px-3 py-2 text-right font-semibold tabular-nums text-white" data-testid="dutch-stake">
-                          {fmt(ok.stakes[i]!)}
-                        </td>
-                        <td className="px-3 py-2 text-right tabular-nums text-zinc-400">{formatPercent(ok.stakes[i]! / stake)}</td>
-                        <td className="py-2 pl-3 text-right tabular-nums" data-testid="dutch-row-return">
-                          {fmt(ok.returns[i]!)}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-              <p className="text-xs text-zinc-500">Lower odds get more of the stake. Rounding can make returns differ by a few centavos.</p>
-              <div className="border-t border-zinc-800 pt-4">
-                <OutcomeTable rows={outcomes} />
-              </div>
-            </>
-          )}
-        </section>
+          <section className="card space-y-4 p-5" data-testid="dutch-result">
+            {resultView}
+          </section>
         )}
       </div>
+    </div>
+  );
+}
+
+/** Odds as typed, with the decimal they read as when typed in another format ("+220 = 3.20"). */
+function shownOdds(text: string, format: OddsFormat | undefined): string {
+  const t = text.trim();
+  const p = t ? parseOdds(t, format ?? 'auto') : null;
+  return !p || p.plain ? t : `${t} = ${formatOdds(p.decimal)}`;
+}
+
+interface PictureLeg {
+  name: string;
+  odds: string;
+}
+interface PictureSelection extends PictureLeg {
+  legs: PictureLeg[];
+  /** A combination's total odds, with "(estimated)" when it is the legs multiplied. */
+  total?: string;
+}
+
+/** BT-122: what "Copy picture" draws: the filled-in selections beside the results side, on the app's background. */
+function ToolPicture({ title, stake, shared, selections, children }: { title: string; stake: string | null; shared: PictureLeg[]; selections: PictureSelection[]; children: ReactNode }) {
+  return (
+    <div className="grid w-[960px] grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-6 p-6 text-zinc-100" style={{ background: 'var(--background)', fontFamily: 'var(--font-geist-sans), system-ui, sans-serif' }} data-testid="tool-picture">
+      <div className="space-y-3">
+        <div>
+          <div className="text-lg font-bold">{title}</div>
+          {stake && <div className="text-sm tabular-nums text-zinc-400">{stake}</div>}
+        </div>
+        {shared.length > 0 && (
+          <div className="rounded-md border border-zinc-800 p-2 text-sm">
+            <div className="text-xs text-zinc-400">Shared legs (part of every selection)</div>
+            {shared.map((l, k) => (
+              <PictureLine key={k} leg={l} />
+            ))}
+          </div>
+        )}
+        <div className="space-y-2">
+          {selections.map((r, k) => (
+            <div key={k} className="rounded-md border border-zinc-800 p-2 text-sm" data-testid="picture-selection">
+              <PictureLine leg={r} strong />
+              {r.legs.map((l, j) => (
+                <div key={j} className="pl-4">
+                  <PictureLine leg={l} />
+                </div>
+              ))}
+              {r.total && (
+                <div className="mt-1 flex justify-between text-xs text-zinc-400">
+                  <span>Total odds</span>
+                  <span className="tabular-nums">{r.total}</span>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="card space-y-4 p-5">{children}</div>
+    </div>
+  );
+}
+
+function PictureLine({ leg, strong }: { leg: PictureLeg; strong?: boolean }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3">
+      <span className={strong ? 'font-medium text-zinc-100' : 'text-zinc-300'}>{leg.name}</span>
+      <span className="shrink-0 tabular-nums text-zinc-200">{leg.odds}</span>
     </div>
   );
 }
