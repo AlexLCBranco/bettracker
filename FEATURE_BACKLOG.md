@@ -261,4 +261,20 @@ Owner, 2026-12-18: "setting the bonus should be very important too like there wa
 
 **Tests:** unit: which batches are offered, at 10 of bonus and 0, 2 and 5 of his own; nothing fitting; every offered batch passes the builder's rules; the choice of bonus PPs uses as much as any choice can on small sets; the same real money from a win on either kind (0.50 of bonus at 20.00 pays 9.50; for 10.00 it takes 0.53), and on every PP of an all-bonus batch; profit, returned, converted and both balances with won, lost, void and pending PPs of both kinds; a hypothetical batch changes no real or bonus balance; old batches, all-bonus ones included, read the same; the new fields survive export and import. e2e: 10 of bonus and up to 3 of his own, take the offer, generate, Place shows the two kinds and the totals, settle one win of each and check the batch's line and the bankroll.
 
+### BT-135 — PP: "Reset results" puts every leg of a batch back to pending
+
+**In short:** One button on a batch's Legs tab clears every leg's result at once, so the whole batch is back to nothing settled, with an undo.
+
+Owner, 2026-12-18 (screenshot of a leg's W / L / V): "there should be a reset results button here where every bet inside goes back to not having a result".
+
+- "Reset results" sits at the top of the Legs tab, without pressing Edit, only while at least one leg is settled. Apart from W / L / V and from "Delete batch", so it is not hit by mistake, and with no keyboard key.
+- It asks first, with the numbers: "Put 14 settled legs back to pending? 9 won, 4 lost, 1 void."
+- Every won, lost and void leg goes to pending, and what was typed as "actual" is cleared with it, since it belongs to the result. Notes, odds, legs, tiers, PPs, stakes, book odds and the "placed" ticks stay.
+- Everything that follows from results follows at once, as when one leg is put back by hand: PP statuses, the batch's top line, Stats, the bankroll.
+- One save for all legs, all or nothing. One Z, or Undo on the notice, brings back every result and "actual" exactly as they were; results settled before the reset can still be undone after that.
+- This batch only, never all batches at once.
+- If BT-130 is built: a combo's void part goes back to not void with its price as it was, and a swapped leg stays swapped (a swap is not a result).
+
+**Tests:** database: one request resets every leg and nothing else, and a refused one changes nothing. e2e: settle legs as won, lost and void with an "actual" and a note; reset; all are pending, notes and placed ticks are there, the PPs are alive and the totals back to zero; undo brings it all back; cancel changes nothing; no button while nothing is settled; another batch is untouched.
+
 ## Held (needs the owner's "go"; never built from "build the backlog")
