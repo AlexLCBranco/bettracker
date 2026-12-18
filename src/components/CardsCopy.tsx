@@ -17,18 +17,18 @@ import type { LabelTones } from '@/lib/labelTone';
 /** Draws the cards off screen and returns their PNG. */
 export const cardsPng = (cards: BetCard[], tones: LabelTones): Promise<Blob> => drawPng(<CardSheet cards={cards} tones={tones} />);
 
-/** Copies these rows as cards; says "Copied 3 cards", or why it could not. `busy` while the picture is drawn. */
-export function useCopyCards(): { copy(rows: BetRow[]): Promise<void>; busy: boolean } {
+/** Copies these rows as cards; says "Copied 3 cards" (or `done`), or why it could not. `busy` while the picture is drawn. */
+export function useCopyCards(): { copy(rows: BetRow[], done?: string): Promise<void>; busy: boolean } {
   const { names, dutchNotes, bets, labelTones, notify } = useApp();
   const [unitsView] = useUnitsView();
   const [busy, setBusy] = useState(false);
-  const copy = async (rows: BetRow[]) => {
+  const copy = async (rows: BetRow[], done?: string) => {
     if (busy || !rows.length) return;
     const cards = betCards(rows, { unitsView, names, dutchNotes, all: bets });
     setBusy(true);
     try {
       await copyPng(() => cardsPng(cards, labelTones));
-      notify(copiedText(cards.length));
+      notify(done ?? copiedText(cards.length));
     } catch (e) {
       notify(`Could not copy the cards: ${(e as Error).message}`, 'error');
     } finally {

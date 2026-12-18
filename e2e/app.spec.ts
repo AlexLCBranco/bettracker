@@ -969,7 +969,7 @@ test('BT-14: hypothetical money (H$): quick-add and full form, never in Real tot
   await page.goto('/history');
   await page.getByTestId('quick-add').fill(`H$50 @2 ${tag} quick`);
   await page.getByTestId('quick-add').press('Enter');
-  await expect(page.getByRole('status')).toContainText('Saved: H$ 50,00');
+  await expect(page.getByRole('status')).toContainText('Bet saved. H$ 50,00');
   await expect.poll(async () => (await betsTagged(request, tag)).find((b) => b.betText.endsWith('quick'))?.money).toBe('hypothetical');
 
   // full form: pick Hypothetical

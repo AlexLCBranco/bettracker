@@ -17,7 +17,7 @@ import { Autocomplete } from './Autocomplete';
 
 /** One line, e.g. "150 @2.10 lakers ml" + Enter: saved as pending with the last-used defaults. */
 export function QuickAdd() {
-  const { bets, suggestFor, defaults, create, openNew, notify, undo, units } = useApp();
+  const { bets, suggestFor, defaults, create, openNew, notify, notifySaved, undo, units } = useApp();
   const [line, setLine] = useState('');
   const [busy, setBusy] = useState(false);
   // BT-87: "Bank it if it wins" for the next bet added here ("#bank" on the line does the same)
@@ -105,11 +105,11 @@ export function QuickAdd() {
     setBusy(true);
     try {
       // BT-35: "ladder" on the line: rung 1 of a new ladder
-      await create(p.ladder ? { ...v.value, rolloverId: newRolloverId(), ladder: { ...p.ladder, taken: false } } : { ...v.value, bankOnWin: bankOnWin && autoBankable(v.value) });
+      const made = await create(p.ladder ? { ...v.value, rolloverId: newRolloverId(), ladder: { ...p.ladder, taken: false } } : { ...v.value, bankOnWin: bankOnWin && autoBankable(v.value) });
       setLine('');
       setBankOn(false);
       clearMarks();
-      notify(`Saved: ${formatMoney(p.stake, v.value.money)} @${formatOdds(p.odds)} ${p.betText}`.trim());
+      notifySaved([made], `${formatMoney(p.stake, v.value.money)} @${formatOdds(p.odds)} ${p.betText}`.trim());
     } catch (e) {
       notify((e as Error).message, 'error');
     } finally {

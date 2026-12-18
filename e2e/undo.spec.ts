@@ -153,7 +153,7 @@ test('a slow first load: a bet quick-added before the page finished loading stay
   await page.goto('/');
   await page.getByTestId('quick-add').fill(`25 @2 ${tag} early`);
   await page.getByTestId('quick-add').press('Enter');
-  await expect(page.getByRole('status')).toContainText('Saved: R$ 25,00');
+  await expect(page.getByRole('status')).toContainText('Bet saved. R$ 25,00');
   await expect.poll(async () => (await betsTagged(request, tag)).length).toBe(1);
   await page.getByLabel('Search bets').fill(tag);
   // the late first load must not wipe it out

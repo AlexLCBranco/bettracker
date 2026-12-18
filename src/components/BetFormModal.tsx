@@ -42,7 +42,7 @@ export function BetFormModal() {
 }
 
 function FormBody() {
-  const { form: req, bets, defaults, presets, suggestFor, create, update, closeForm, notify, units, labelTones, setLabelTone, pictures, loadPictures, addPictures, removePicture, nba } = useApp();
+  const { form: req, bets, defaults, presets, suggestFor, create, update, closeForm, notify, notifySaved, units, labelTones, setLabelTone, pictures, loadPictures, addPictures, removePicture, nba } = useApp();
   // the label's tone, once picked here (null: the label's own)
   const [tonePick, setTonePick] = useState<LabelTone | null>(null);
   // BT-110: picking the coaching label puts the cursor in its why box
@@ -151,7 +151,9 @@ function FormBody() {
       await savePictures(saved.id);
       if (tonePick && f.label.trim() && tonePick !== toneOf(labelTones, f.label)) void setLabelTone(f.label, tonePick);
       setTonePick(null);
-      if (!rollover) notify(editing ? 'Bet updated' : 'Bet saved');
+      if (editing) notify('Bet updated');
+      // BT-123: a new bet's notice offers "Copy card"
+      else if (!rollover) notifySaved([saved]);
       if (another && !editing && !rollover) {
         setF(nextForm(f, units.unitSizes));
         setOddsOverride(false);

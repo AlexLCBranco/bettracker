@@ -18,15 +18,4 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-123 — "Copy card" right after a bet is logged
-**In short:** Right after you log a bet, the "saved" message has a "Copy card" button that puts that bet's card on the clipboard as a picture.
-**Batch:** E
-
-From the owner, 2026-12-18: "copy button when a bet is made for the card version of the logged bet on bettracker".
-
-What to build: after a bet is saved from New bet, quick add, Log dutch or the Betting tool's "Log as bets", the notice that confirms it reads "Bet saved." (or "N bets saved.") with a "Copy card" button, on screen for about 8 seconds. One click copies the same card "Copy cards" (BT-75, `CardsCopy.tsx`) makes for that bet; several bets saved together (a dutch) give one picture with all their cards. Then "Copied. Paste it anywhere." Editing a bet does not show it. Same fallback as BT-75 where pictures cannot be copied.
-
-Tests (automatic): saving one bet shows the notice with the button, a click writes one PNG whose source is that bet's card; a 2-selection dutch gives one picture with 2 cards; the notice leaves after its time; Edit bet shows none.
-**Estimate:** build ~15–25 min · suite ~5 min
-
 ## Held (needs the owner's "go"; never built from "build the backlog")

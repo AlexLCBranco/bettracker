@@ -31,7 +31,7 @@ export function DutchFormModal() {
 const CHIPS: Record<PickField, 'games' | 'markets'> = { game: 'games', market: 'markets' };
 
 function Body() {
-  const { dutchForm, bets, defaults, units, suggestFor, createMany, update, remove, closeDutch, notify, undoGroup, nba } = useApp();
+  const { dutchForm, bets, defaults, units, suggestFor, createMany, update, remove, closeDutch, notify, notifySaved, undoGroup, nba } = useApp();
   /** BT-12: editing a logged dutch: selections, odds and stakes become editable, splits can be added and removed. */
   const edit = dutchForm!.edit;
   const [d, setD] = useState<DutchDraft>(() => dutchForm!.draft);
@@ -138,7 +138,12 @@ function Body() {
     if (saving) return;
     if (edit) return saveEdit(edit);
     setSaving(true);
-    const onSaved = dutchForm!.onSaved ?? ((made: Bet[]) => notify(`Dutch logged: ${made.length} bets`));
+    // BT-123: "2 bets saved." with "Copy card"; the Betting Tool also clears itself (BT-9)
+    const after = dutchForm!.onSaved;
+    const onSaved = (made: Bet[]) => {
+      notifySaved(made);
+      after?.(made);
+    };
     const r = await logDraft({ ...toSave, tvGame: tvShown }, defaults.book, crypto.randomUUID(), createMany, onSaved);
     setSaving(false);
     if (r.ok) closeDutch();

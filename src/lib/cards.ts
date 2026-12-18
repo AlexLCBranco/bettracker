@@ -233,3 +233,9 @@ export { cardColumns, sheetWidth, CARD_GAP, CARD_WIDTH, MAX_COLUMNS } from './ca
 
 /** The note shown after a copy: "Copied 3 cards". */
 export const copiedText = (count: number) => `Copied ${count} ${count === 1 ? 'card' : 'cards'}`;
+
+/** BT-123: how long the "Bet saved." notice (with its "Copy card" button) stays on screen. */
+export const SAVED_NOTICE_MS = 8000;
+
+/** BT-123: what the notice says after bets are saved: "Bet saved." or "2 bets saved.". */
+export const savedText = (count: number) => (count === 1 ? 'Bet saved.' : `${count} bets saved.`);

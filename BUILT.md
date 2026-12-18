@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-18
+- BT-123 — "Copy card" right after a bet is logged (v0.161.0)
+  After New bet, quick add, Log dutch or the Betting tool saves, the notice reads "Bet saved." (or "2 bets saved.") for 8 seconds with a "Copy card" button that copies that bet's card (a dutch: all its cards in one picture).
 - BT-122 — Betting tool: "Copy picture" of the dutch on screen (v0.160.0)
   A "Copy picture" button beside Clear all, in Dutch and Target odds, puts the filled-in selections and the whole results side on the clipboard as one dark picture; greyed until a selection has odds.
 - BT-121 — A cash-out that only gives the stake back says "Even cash-out" (v0.159.0)

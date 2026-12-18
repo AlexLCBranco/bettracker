@@ -24,6 +24,7 @@ import { NO_SCHEDULE, teamIndex, type NbaSchedule } from '@/lib/boxScore';
 import { missionMarks as computeMissionMarks, type Mission, type MissionInput } from '@/lib/missions';
 import { bumpCount, pictureCount, shrinkPicture, type Picture, type PictureInput, type Shrunk } from '@/lib/pictures';
 import type { Slot } from '@/lib/descriptions';
+import { SAVED_NOTICE_MS, savedText } from '@/lib/cards';
 
 /** How a write goes into the undo history: false keeps it out (a step recorded elsewhere covers it). */
 export type UndoAs = false | { label?: string; key?: string };
@@ -112,8 +113,11 @@ interface AppCtx {
   openEdit(bet: Bet): void;
   closeForm(): void;
   /** `undoable`: the toast offers Undo (when there is something to undo). */
-  toast: { text: string; kind: 'ok' | 'error'; id: number; undoable: boolean } | null;
+  /** `saved`: the bets a "Bet saved." notice is about; it offers "Copy card" (BT-123). */
+  toast: { text: string; kind: 'ok' | 'error'; id: number; undoable: boolean; saved?: Bet[] } | null;
   notify(text: string, kind?: 'ok' | 'error', undoable?: boolean): void;
+  /** BT-123: "Bet saved." / "2 bets saved." (then `detail`), with a "Copy card" button for those bets, for SAVED_NOTICE_MS. */
+  notifySaved(made: Bet[], detail?: string): void;
   /** BT-33: the bankroll's money entries, newest first, and the balances they make with the bets. */
   entries: MoneyEntry[];
   bankroll: Bankroll;
@@ -360,11 +364,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setToast({ text, kind, id: Date.now(), undoable: undoable ?? (kind === 'ok' && Date.now() - history.recordedAt < 1500) }),
     [history],
   );
+  const notifySaved = useCallback(
+    (made: Bet[], detail?: string) =>
+      setToast({ text: `${savedText(made.length)}${detail ? ` ${detail}` : ''}`, kind: 'ok', id: Date.now(), undoable: Date.now() - history.recordedAt < 1500, saved: made }),
+    [history],
+  );
   const lastUndo = history.peek();
 
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(null), toast.kind === 'error' ? 6000 : toast.undoable ? 5000 : 2500);
+    const t = setTimeout(() => setToast(null), toast.saved ? SAVED_NOTICE_MS : toast.kind === 'error' ? 6000 : toast.undoable ? 5000 : 2500);
     return () => clearTimeout(t);
   }, [toast]);
 
@@ -969,6 +978,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     openEdit: (bet) => setForm({ mode: 'edit', bet, key: ++formKey.current }),
     closeForm: () => setForm(null),
     toast,
+    notifySaved,
     notify,
     entries,
     bankroll,

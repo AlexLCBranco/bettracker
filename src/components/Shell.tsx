@@ -8,6 +8,9 @@ import { countBets } from '@/lib/dutch';
 import { settleCount } from '@/lib/view';
 import { BUILD_INFO } from '@/lib/build-info';
 import { AppProvider, useApp } from './AppProvider';
+import { useCopyCards } from './CardsCopy';
+import { PICTURE_COPIED } from './picture';
+import type { Bet } from '@/lib/types';
 import { BetFormModal } from './BetFormModal';
 import { BankrollBar, MoneyFormModal } from './Bankroll';
 import { BankedBar } from './Banked';
@@ -188,6 +191,7 @@ function Frame({ children }: { children: ReactNode }) {
       {toast && (
         <div role="status" className={`fixed bottom-6 left-6 z-50 rounded-md border px-4 py-2 text-sm shadow-lg ${toast.kind === 'error' ? 'border-red-700 bg-red-950 text-red-200' : 'border-zinc-700 bg-zinc-900 text-zinc-100'}`}>
           {toast.text}
+          {toast.saved && <SavedCopy bets={toast.saved} />}
           {toast.undoable && lastUndo && (
             <button className="ml-3 font-semibold text-amber-300 hover:text-amber-200" title={`Undo: ${lastUndo.label} (Ctrl+Z)`} onClick={() => undo()}>
               Undo
@@ -197,6 +201,22 @@ function Frame({ children }: { children: ReactNode }) {
       )}
       <SiteVersion />
     </div>
+  );
+}
+
+/** BT-123: the "Bet saved." notice's button: those bets' cards, one per bet, as one picture. */
+function SavedCopy({ bets }: { bets: Bet[] }) {
+  const { copy, busy } = useCopyCards();
+  return (
+    <button
+      className="ml-3 font-semibold text-sky-300 hover:text-sky-200 disabled:opacity-50"
+      disabled={busy}
+      onClick={() => void copy(bets.map((bet) => ({ kind: 'bet', bet })), PICTURE_COPIED)}
+      title={bets.length === 1 ? 'Copy this bet as a card picture' : `Copy these ${bets.length} bets as one picture of cards`}
+      data-testid="saved-copy-card"
+    >
+      {busy ? 'Copying…' : 'Copy card'}
+    </button>
   );
 }
 
