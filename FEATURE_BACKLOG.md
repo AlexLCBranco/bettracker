@@ -33,4 +33,19 @@ Words the owner uses (keep them in the UI):
 - Tests: each tier's chips carry its tier and the key lists the tiers in use; a won or lost leg still shows its
   result along with its tier.
 
+### BT-128 — PP: see each PP as a card
+
+**In short:** A batch's Tickets tab gets a Rows / Cards switch; Cards shows each PP as its own card with its legs one per line.
+
+- Owner, 2026-12-18: "was there a way of viewing each pp in a card way?" There was not: PPs only show as rows, and the
+  bet cards ("Copy card", BT-81) are for regular bets.
+- A card shows the PP's number, its legs one per line with their odds and result, the total odds ("estimated" or the
+  book's), stake, potential return (the profit once settled) and status. The legs use BT-127's tier colours if that is
+  built, and the same-game and repeated-shot warnings show as on the rows.
+- The filters, the sorting and "PPs with this leg" work the same in both views; the rows stay as they are and stay the
+  default. The choice is remembered.
+- View only: no copying a PP as a picture, and PPs still never count in the Bets or Analytics totals.
+- Tests: the switch shows one card per PP with its legs, odds, stake and status; a filter narrows the cards as it does
+  the rows; the choice survives a reload.
+
 ## Held (needs the owner's "go"; never built from "build the backlog")
