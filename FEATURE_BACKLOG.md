@@ -121,4 +121,28 @@ Owner, 2026-12-18: "what happens if i pick void on one of these theres situation
 - Database: the new fields survive save, export and import; a refused save changes nothing.
 - e2e: V then Replace with some PPs swapped and some left out, the odds, returns and "was ..." right, then one undo puts all back; a blocked leg replaced only on PPs not placed; a same-game PP given its own different leg; V alone works as today.
 
+### BT-131 — PP builder: every Major on the same number of PPs
+
+**In short:** Build puts every Major on exactly the same number of PPs, as it already does with PP shots, and when that cannot work it says why and what to change.
+
+Owner, 2026-12-18, after a batch came out with its 5 Majors on 9, 9, 8, 7 and 7 of 20 PPs: "for future batches i think mjs should appear always the same amount of times".
+
+**Why it is uneven today** (`src/lib/ppBuilder.ts`): the Majors only take turns. `generate` fills them in last, PP by PP, after the shots, and lets an uneven count pass with "Fell short". Two causes:
+- The numbers do not divide (13 PPs × 2 Majors over 5 Majors).
+- One game has too many legs. In that batch Kings @ Pelicans had two Majors (8 PPs each) and two shots (3 each): 22 places in 20 PPs, and two legs from one game never share a PP.
+
+**The rule:** within each Major level, every Major is on exactly PPs × Majors per PP ÷ the level's Majors. Hard, like the shots' rule: Generate waits until it holds. Levels can differ from each other; "Major: per PP" 0 leaves that level out.
+
+**When it cannot hold, Build says which cause it is, before Generate:**
+- **Does not divide:** the nearest numbers that do, as the shots' planner does: Majors (fewer or more), Majors per PP, or PPs. A suggested number of PPs must split the shots evenly too; with none near, say so.
+- **A game is too full:** the places its legs need (each leg's PPs added up, Major-majors, Majors and shots, a combo through each part's game) against the number of PPs: "Kings @ Pelicans needs 22 of 20 PPs: Acuff 26 pts 8, Acuff 8 ass 8, Zion 24 pts 3, Zion 4 ass 3. Take one out or use another game."
+- **It adds up but no draw was found:** say so and offer Shuffle. Never save an uneven one.
+
+**The draw:** Majors and shots are laid out together, so a game with many legs gets its room first; filling Majors in after the shots fails even on pools where an even draw exists. What already holds stays: same game never, every shot on the same number of PPs, no PP under the minimum, two shots on one PP together at most where possible. The target, and "Avoid repeating the same pair of legs", come after all of these. Same seed, same PPs; Build must stay as quick as now while typing.
+
+- The Legs tab's planner shows it too: "5 Majors: each on 8 PPs", or what is wrong.
+- Batches already generated are not touched or warned about. PPs made or edited by hand stay free.
+
+**Tests:** unit: 20 PPs × 2 over 5 Majors gives 8 each on many seeds; a pool with one nearly full game (19 of 20 places) still comes out even; the 22 of 20 pool is refused with the game, legs and counts named; 13 × 2 over 5 is refused and every suggestion offered works for the shots as well; two Major levels; combos; every older rule on the same draws. e2e: the too-full message shows and Generate waits, then taking a leg out makes it even and it generates.
+
 ## Held (needs the owner's "go"; never built from "build the backlog")
