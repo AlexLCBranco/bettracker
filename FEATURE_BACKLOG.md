@@ -345,7 +345,10 @@ Owner, 2026-12-18: "my current system i gotta trigger a ladder thing which is ei
 
 **Start ladder on the dutch**
 - On the dutch's row, and in its ⋯ menu. It works as BT-137's button: the bet form opens with Ladder ticked and stake, book and money type filled in, all editable, nothing saved until Save.
-- Stake: everything the dutch paid back, all its splits together. Splits at different books: the book is left empty for him to choose. Splits on different money types: only the real-money payout is used, a bonus split's winnings counting as real.
+- **Only the extra side rides.** Owner, 2026-12-18: "one side goes for the actual win for the dutch and the other one is a plus so it starts a ladder thats the whole point". One winning split is the dutch's normal win and is kept; the other one's whole payout is the first stake.
+- When the two pay different amounts, the bigger one rides and the smaller is kept. Three or more winners: the smallest is kept and the others ride together.
+- Book and money type come from the split that rides (a bonus split rides its winnings, as real money). Several riding at different books: the book is left empty for him to choose; of different money types: only the real money rides.
+- The form says it plainly: "105,00 rides, 105,00 kept from the dutch". Example: 50 a side at 2.10, both win; the ladder loses, and "From the dutch" still reads +5.00, the normal dutch win.
 - The dutch keeps its own row, result and totals. The ladder's row says "from <dutch name>" and shows the second figure "From the dutch: …", the dutch's profit plus the ladder's.
 
 **The reminder**
@@ -354,6 +357,6 @@ Owner, 2026-12-18: "my current system i gotta trigger a ladder thing which is ei
 - A result changed so that the win is gone removes the line; deleting the ladder it started brings the line back.
 - Wins settled before this ships give no reminder, only the button, so the page does not open full of old ones. Hypothetical wins do remind, marked as such.
 
-**Tests:** unit: what triggers (two of two, two of three, one only, a half win, a void, a cash-out, one pending, a dutch in a rollover) and the stake for one book, two books and mixed money. Database: a dismissal survives a reload, export and import. e2e: win both sides of a dutch, the line shows, start the ladder from it, the line goes and the row shows the link and both figures; a dutch with one winner shows nothing; dismiss a PP's line, reload, it stays away and the PP's button is still there; undo brings it back.
+**Tests:** unit: what triggers (two of two, two of three, one only, a half win, a void, a cash-out, one pending, a dutch in a rollover) and the stake: equal payouts, different ones (the bigger rides), three winners, two books, a bonus split; a lost ladder on an equal-payout dutch leaves exactly the normal dutch win. Database: a dismissal survives a reload, export and import. e2e: win both sides of a dutch, the line shows, start the ladder from it, the line goes and the row shows the link and both figures; a dutch with one winner shows nothing; dismiss a PP's line, reload, it stays away and the PP's button is still there; undo brings it back.
 
 ## Held (needs the owner's "go"; never built from "build the backlog")
