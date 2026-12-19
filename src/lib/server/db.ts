@@ -115,7 +115,8 @@ const SCHEMA = [
     notes TEXT NOT NULL DEFAULT '',
     tiers TEXT NOT NULL,
     created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL
+    updated_at TEXT NOT NULL,
+    ceiling REAL
   )`,
   `CREATE TABLE IF NOT EXISTS pp_legs (
     id TEXT NOT NULL,
@@ -275,6 +276,9 @@ export async function migrate(c: Client): Promise<void> {
   if (!legCols.has('part')) await addColumn(c, "ALTER TABLE legs ADD COLUMN part TEXT NOT NULL DEFAULT 'full'");
   if (!legCols.has('time_left')) await addColumn(c, "ALTER TABLE legs ADD COLUMN time_left TEXT NOT NULL DEFAULT ''");
   if (!legCols.has('overtime')) await addColumn(c, 'ALTER TABLE legs ADD COLUMN overtime TEXT');
+  // BT-132: the most a PP batch may cost (NULL = no ceiling, as every batch from before)
+  const batchCols = new Set((await c.execute('PRAGMA table_info(pp_batches)')).rows.map((r) => String(r.name)));
+  if (!batchCols.has('ceiling')) await addColumn(c, 'ALTER TABLE pp_batches ADD COLUMN ceiling REAL');
   // existing PPs have no stake of their own: they keep the batch's
   const ppCols = new Set((await c.execute('PRAGMA table_info(pp_tickets)')).rows.map((r) => String(r.name)));
   if (!ppCols.has('stake')) await addColumn(c, 'ALTER TABLE pp_tickets ADD COLUMN stake REAL');
@@ -738,6 +742,7 @@ async function readBatches(c: Client, id?: string): Promise<PPBatch[]> {
     targetOdds: Number(r.target_odds),
     money: r.money === 'bonus' || r.money === 'hypothetical' ? r.money : 'real',
     scheme: parseJSON<Record<string, unknown> | null>(r.scheme, null),
+    ...(r.ceiling != null ? { ceiling: Number(r.ceiling) } : {}),
     notes: s(r.notes),
     tiers: parseJSON(r.tiers, []),
     legs: legs.get(s(r.id)) ?? [],
@@ -754,8 +759,8 @@ export async function getBatch(id: string): Promise<PPBatch | null> {
 function batchStatements(b: PPBatch): InStatement[] {
   return [
     {
-      sql: 'INSERT OR REPLACE INTO pp_batches (id, name, placed_date, book, stake, target_odds, money, scheme, notes, tiers, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
-      args: [b.id, b.name, b.placedDate, b.book, b.stake, b.targetOdds, b.money, b.scheme ? JSON.stringify(b.scheme) : null, b.notes, JSON.stringify(b.tiers), b.createdAt, b.updatedAt],
+      sql: 'INSERT OR REPLACE INTO pp_batches (id, name, placed_date, book, stake, target_odds, money, scheme, notes, tiers, created_at, updated_at, ceiling) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
+      args: [b.id, b.name, b.placedDate, b.book, b.stake, b.targetOdds, b.money, b.scheme ? JSON.stringify(b.scheme) : null, b.notes, JSON.stringify(b.tiers), b.createdAt, b.updatedAt, b.ceiling ?? null],
     },
     { sql: 'DELETE FROM pp_legs WHERE batch_id = ?', args: [b.id] },
     { sql: 'DELETE FROM pp_tickets WHERE batch_id = ?', args: [b.id] },

@@ -18,38 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-132 — PP: an optional ceiling on what a batch costs
-
-**In short:** A new batch asks if you want a cost ceiling; with one set, Build never generates a batch that costs more, and says what to change to fit.
-
-Owner, 2026-12-18 (a batch of 20 PPs had cost 12.51 and he wants 10 at most): "as like a setting like do u wish to set up a ceiling cause the floor is non negotiable at this point". The floor is "Minimum stake per PP" (0.50 for him). Then, once batches had sizes (BT-133): "Only Micro hard".
-
-**The setting**
-- "Set a cost ceiling?" in the New batch form, off unless turned on, with an amount. Also in Build's Scheme step, where it can be changed or turned off at any time.
-- Belongs to the batch, in the batch's own money (R$, bonus or H$). A new batch starts with the last batch's choice, on or off, as the rest of the scheme does.
-- No ceiling: everything exactly as today. Batches from before have none.
-- Once a batch can be part bonus (BT-134), the ceiling counts his own money only, not the bonus.
-
-**What it does**
-- It is compared with "Total stake" in Build's preview: every PP's stake added up. The preview shows both: "9.40 of 10.00", or "12.51, 2.51 over your ceiling". Exactly the ceiling is fine.
-- Over it, a Micro batch's Generate waits and the reason shows next to it; the other sizes first lower their stakes to fit (below).
-- **Micro's floor is hard** (it is the least the book takes): the ceiling never lowers a stake under it, and the app never suggests lowering it.
-- **Small, Medium, Big and Custom are soft** (an amount he chose; for the first three it is the average stake, BT-133): over the ceiling, every stake comes down together, only as far as needed to fit, and Generate stays open. Build says so: "Stakes lowered to fit your ceiling: 0.90 on average instead of 1.00" (Custom: "from 0.95 instead of 1.00"). Never under the book's lowest bet: if fitting would need that, Generate waits as for Micro.
-- Either way every PP keeps paying about the same (`equalPayoutStakes`, with the lowered amount), and after rounding to the cent the total is never over the ceiling.
-- The lowered amount is worked out, never saved over the size's amount: the batch is still "Small", and a higher ceiling or none brings the stakes back up until it is generated. A PP added by hand or swapped later is priced to pay what the batch's PPs pay, also when that is under the size's amount.
-- With no ceiling nothing is ever lowered.
-- A ceiling under number of PPs × the hard floor (Micro's minimum; the book's lowest bet for the other sizes) can never fit, whatever the draw: said at once, with the most PPs that could ("at 0.50 each, 10.00 pays for 20 PPs at the very most").
-
-**What it suggests when over, only what really fits**
-- **Fewer PPs:** the nearest lower number that fits the ceiling and still splits the shots evenly (and the Majors, once BT-131 is built), as a button, with the cost it comes to. If none does with the legs in the pool, the nearest number of PPs and shots that would, in words.
-- **The longest PP:** it sets what all the others must pay. Name it with its odds, and the leg that makes it long: "PP 11 at 33.62 raises every other stake".
-- **Shuffle:** each draw costs a little different; offered when the batch is over by little enough that another draw may fit.
-
-**After generating**
-- The ceiling holds Generate only. A stake typed higher in Place, a PP added by hand or a swapped leg (BT-130) can go over: a small amber note by the batch's "Staked" line says by how much, nothing is blocked.
-
-**Tests:** unit: under, exactly at and over the ceiling; the never-fits case; suggested numbers of PPs really fit and split evenly; Micro's stakes are the same with and without a ceiling; the other sizes come down just enough, pay the same on every PP, total never over the ceiling by a cent, never under the book's lowest bet, and wait when they would; built before BT-133, every batch has Micro's hard floor; a new batch takes the last one's choice; old batches have none; the ceiling survives save, export and import. e2e: set a ceiling of 10, Generate waits while over, the suggested number of PPs makes it fit and it generates; turned off, it generates as today.
-
 ### BT-133 — PP: batch sizes: Micro, Small, Medium, Big
 
 **In short:** A new batch has a size: Micro starts at the lowest bet your book takes (0.50 unless you say otherwise), Small, Medium and Big put 1.00, 2.00 or 5.00 on the average PP, or you type your own minimum; every PP of a batch returns about the same.

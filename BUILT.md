@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-19
+- BT-132 — PP: an optional ceiling on what a batch costs (v0.170.0)
+  "Set a cost ceiling?" in the New batch form and in Build: over it Generate waits and says by how much, which PP makes the batch dear, and the number of PPs or the new draw that really fits; a stake raised afterwards only gets an amber note by "Staked".
 - BT-131 — PP builder: every Major on the same number of PPs (v0.169.0)
   Within each Major level every Major is on exactly the same number of PPs, as the shots are; when that cannot be, Build and the Legs tab say why (the numbers do not divide, or a game's legs need more PPs than there are, named with their counts) with the nearest numbers that work for the shots too, and Generate waits.
 - BT-130 — PP: replace a leg, choosing PP by PP what happens (v0.168.0)

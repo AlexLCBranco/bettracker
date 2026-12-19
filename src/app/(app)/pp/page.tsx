@@ -10,10 +10,11 @@ import { Autocomplete } from '@/components/Autocomplete';
 import { DateField } from '@/components/BetFormModal';
 import { MoneySelect } from '@/components/Money';
 import { MONEY_TEXT } from '@/components/moneyStyle';
+import { CeilingField, ceilingText, parseCeiling } from '@/components/pp/Ceiling';
 import { AcrossBatches } from '@/components/pp/PPStats';
 import { formatDate, parseDateInput, todayISO } from '@/lib/dates';
 import { formatMoney, formatOdds, parseNumber, profitMoney } from '@/lib/money';
-import { batchSummary, DEFAULT_TARGET, DEFAULT_TIERS, defaultBatchName } from '@/lib/pp';
+import { batchSummary, DEFAULT_TARGET, DEFAULT_TIERS, defaultBatchName, startingCeiling } from '@/lib/pp';
 import type { Money } from '@/lib/types';
 
 const LAST_MONEY = 'bettracker:pp-money';
@@ -85,9 +86,9 @@ export default function PPPage() {
   );
 }
 
-/** A new batch: name, date, book, minimum stake per PP, target odds, money. It opens in edit mode to add legs. */
+/** A new batch: name, date, book, minimum stake per PP, target odds, money, a cost ceiling if wanted (BT-132). It opens in edit mode to add legs. */
 function NewBatch({ onClose }: { onClose(): void }) {
-  const { saveBatch, suggestFor, defaults } = useApp();
+  const { batches, saveBatch, suggestFor, defaults } = useApp();
   const router = useRouter();
   const today = todayISO();
   const [name, setName] = useState('');
@@ -100,6 +101,9 @@ function NewBatch({ onClose }: { onClose(): void }) {
     const m = typeof window === 'undefined' ? null : localStorage.getItem(LAST_MONEY);
     return m === 'real' || m === 'hypothetical' || m === 'bonus' ? m : 'bonus';
   });
+  // the last batch's choice, on or off
+  const [ceilingOn, setCeilingOn] = useState(() => startingCeiling(batches) != null);
+  const [ceiling, setCeiling] = useState(() => ceilingText(startingCeiling(batches) ?? 0).replace(/^0,00$/, ''));
   const [error, setError] = useState('');
   const create = async () => {
     const d = parseDateInput(date);
@@ -108,10 +112,12 @@ function NewBatch({ onClose }: { onClose(): void }) {
     if (!d) return setError('Date must be dd/mm/yyyy');
     if (s == null || s <= 0) return setError('Minimum stake per PP must be above 0');
     if (t == null || t <= 1) return setError('Target odds must be above 1');
+    const c = ceilingOn ? parseCeiling(ceiling) : null;
+    if (ceilingOn && c == null) return setError('Type the cost ceiling, or turn it off');
     try {
       localStorage.setItem(LAST_MONEY, money);
       localStorage.setItem(LAST_MIN, stake.trim());
-      const b = await saveBatch({ name: name.trim() || defaultBatchName(d), placedDate: d, book: book.trim(), stake: s, targetOdds: t, money, scheme: null, notes: '', tiers: DEFAULT_TIERS, legs: [], tickets: [] });
+      const b = await saveBatch({ name: name.trim() || defaultBatchName(d), placedDate: d, book: book.trim(), stake: s, targetOdds: t, money, scheme: null, ceiling: c, notes: '', tiers: DEFAULT_TIERS, legs: [], tickets: [] });
       router.push(`/pp/${b.id}?edit=1`);
     } catch (e) {
       setError((e as Error).message);
@@ -145,6 +151,9 @@ function NewBatch({ onClose }: { onClose(): void }) {
       <F label="Money">
         <MoneySelect value={money} onChange={setMoney} />
       </F>
+      <div className="col-span-full -mt-1 md:order-last">
+        <CeilingField on={ceilingOn} text={ceiling} money={money} onToggle={setCeilingOn} onText={setCeiling} />
+      </div>
       <div className="flex gap-2">
         <button type="button" className="btn" onClick={onClose}>
           Cancel

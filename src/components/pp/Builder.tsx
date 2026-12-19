@@ -8,8 +8,9 @@ import { useApp } from '@/components/AppProvider';
 import { BalanceHint } from '@/components/Bankroll';
 import { OddsInput } from '@/components/OddsInput';
 import { formatMoney, formatOdds, oddsFromText, parseNumber, profitMoney } from '@/lib/money';
-import { ppId, ticketStake, ticketView, type BatchInput, type PPBatch } from '@/lib/pp';
+import { mostPPs, newestFirst, ppId, stakeRule, ticketStake, ticketView, type BatchInput, type PPBatch } from '@/lib/pp';
 import { effectiveScheme, evenCheck, evenGroups, fullGameText, generate, type MajorFix, majorSplits, nearestCounts, repeatText, shotPairRepeats, shotsForNoRepeats, type Split, majorLevels, mmGroups, perLevel, placeLine, preview, propose, roles, shotPlan, startingScheme, typicalShotOdds, type PPScheme } from '@/lib/ppBuilder';
+import { CeilingField, CeilingNotes, useCeiling } from './Ceiling';
 
 const ROLE_TEXT = { every: 'on every PP', share: 'each on the same number of PPs', fixed: 'each on the same number of PPs' } as const;
 
@@ -26,7 +27,7 @@ export function useBatchScheme(batch: PPBatch | undefined): BatchScheme | null {
   const { batches } = useApp();
   const id = batch?.id;
   // the last batch's scheme is the starting point for this one
-  const previous = useMemo(() => batches.filter((b) => b.id !== id && b.scheme).sort((a, b) => (a.placedDate === b.placedDate ? (a.createdAt < b.createdAt ? 1 : -1) : a.placedDate < b.placedDate ? 1 : -1))[0], [batches, id]);
+  const previous = useMemo(() => newestFirst(batches.filter((b) => b.id !== id && b.scheme))[0], [batches, id]);
   const [own, setOwn] = useState<PPScheme | null>(null);
   const [shotOdds, setShotOdds] = useState<number | null>(null);
   if (!batch) return null;
@@ -49,7 +50,11 @@ export function Builder({ batch, save, editPool, scheme }: { batch: PPBatch; sav
   const eff = useMemo(() => effectiveScheme(batch, s), [batch, s]);
   const proposal = useMemo(() => propose(batch, eff), [batch, eff]);
   const gen = useMemo(() => generate(batch, eff), [batch, eff]);
-  const pv = useMemo(() => preview(batch, eff, gen), [batch, eff, gen]);
+  // BT-132: the ceiling counts as it is typed, before it is saved
+  const ceiling = useCeiling(batch, save);
+  const priced = useMemo(() => ({ ...batch, ceiling: ceiling.value }), [batch, ceiling.value]);
+  const pv = useMemo(() => preview(priced, eff, gen), [priced, eff, gen]);
+  const ceilingWaits = ceiling.missing || pv.over > 0 || (ceiling.value != null && s.count > mostPPs(stakeRule(batch), ceiling.value));
   const turns = mmGroups(batch.legs, batch.tiers).filter((g) => g.length > 1);
   const pool = shotPlan(batch, s, typicalShotOdds(batch));
   const shot = batch.tiers.at(-1)?.name ?? 'PP shot';
@@ -63,7 +68,7 @@ export function Builder({ batch, save, editPool, scheme }: { batch: PPBatch; sav
     const settled = batch.legs.some((l) => l.result !== 'pending');
     if (batch.tickets.length && !window.confirm(`Replace the ${batch.tickets.length} PPs of this batch with ${gen.tickets.length} new ones?${settled ? ' Some legs are already settled.' : ''}`)) return;
     // each PP its own stake: the longest gets the minimum, every PP pays about the same
-    void save({ tickets: gen.tickets.map((t, i) => ({ ...t, id: ppId('pp'), stake: pv.stakes[i]! })), scheme: { ...s } as unknown as Record<string, unknown> });
+    void save({ tickets: gen.tickets.map((t, i) => ({ ...t, id: ppId('pp'), stake: pv.stakes[i]! })), scheme: { ...s } as unknown as Record<string, unknown>, ceiling: ceiling.value });
     notify(`${gen.tickets.length} PPs generated: tick them as you place them`);
   };
 
@@ -112,7 +117,8 @@ export function Builder({ batch, save, editPool, scheme }: { batch: PPBatch; sav
           <span className="font-semibold">Average PP:</span> <span>{proposal.message}</span>
         </div>
         <p className="text-[11px] text-zinc-500">The target is a guide (about it is fine); the minimum is not: no PP goes under it. One Major per PP is where it starts; the last batch&apos;s scheme is where the next one starts.</p>
-        <Preview batch={batch} s={s} pv={pv} />
+        <CeilingField on={ceiling.on} text={ceiling.text} money={batch.money} onToggle={ceiling.toggle} onText={ceiling.type} onDone={ceiling.done} />
+        <Preview batch={priced} s={s} pv={pv} />
       </Step>
 
       <Step n={3} title="Generate">
@@ -123,11 +129,12 @@ export function Builder({ batch, save, editPool, scheme }: { batch: PPBatch; sav
           <button className="btn text-xs" onClick={() => set('seed', Math.floor(Math.random() * 1e6) + 1)} title="Draw again with a new seed">
             Shuffle
           </button>
-          <button className="btn btn-primary text-sm" disabled={!gen.tickets.length || gen.underMin > 0} onClick={commit}>
+          <button className="btn btn-primary text-sm" disabled={!gen.tickets.length || gen.underMin > 0 || ceilingWaits} onClick={commit}>
             Generate {gen.tickets.length} PPs
           </button>
           {gen.dropped > 0 && <span className="text-xs text-amber-300">{gen.dropped} PPs are the same as another (too few legs to make them all different).</span>}
         </div>
+        <CeilingNotes batch={priced} s={s} gen={gen} pv={pv} edit={ceiling} setS={scheme.setS} />
         {gen.even.shots && (
           <p className="text-sm text-red-300" role="alert" data-testid="not-even">
             Your {pool.have} {shot}s do not split evenly over {s.count} PPs × {eff.shotsPerPP}: every {shot} must be on the same number of PPs. <SplitFix sp={pool.poolSplit} near={nearestCounts(s.count, evenGroups(batch, s, eff.shotsPerPP))} perPP={eff.shotsPerPP} scheme={scheme} pool />
@@ -454,8 +461,9 @@ function Preview({ batch, s, pv }: { batch: PPBatch; s: PPScheme; pv: ReturnType
           {pv.stakes.length ? `${formatMoney(Math.min(...pv.stakes), batch.money)} – ${formatMoney(Math.max(...pv.stakes), batch.money)}` : '-'} <span className="text-zinc-500">(same payout on every PP)</span>
         </dd>
         <dt className="text-zinc-500">Total stake</dt>
-        <dd className="tabular-nums text-zinc-200" data-testid="pv-stake">
+        <dd className={`tabular-nums ${pv.over ? 'text-red-300' : 'text-zinc-200'}`} data-testid="pv-stake">
           {formatMoney(pv.totalStake, batch.money)}
+          {batch.ceiling != null && pv.stakes.length > 0 && (pv.over ? `, ${formatMoney(pv.over, batch.money)} over your ceiling` : ` of ${formatMoney(batch.ceiling, batch.money)}`)}
         </dd>
         <dt className="text-zinc-500">Total potential</dt>
         <dd className="tabular-nums text-zinc-200">{formatMoney(batch.money === 'bonus' ? pv.totalPotential - pv.totalStake : pv.totalPotential, profitMoney(batch.money))}</dd>

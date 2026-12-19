@@ -110,6 +110,8 @@ export interface PPBatch {
   money: Money;
   /** The scheme used to build it (BT-31); null for batches made by hand. */
   scheme: Record<string, unknown> | null;
+  /** BT-132: the most the batch may cost, in its own money; absent or null = no ceiling (every batch from before). */
+  ceiling?: number | null;
   notes: string;
   /** Ordered: the first is the most confident ("Major-major"). */
   tiers: PPTier[];
@@ -210,11 +212,82 @@ export function equalPayoutStakes(odds: number[], min: number): number[] {
   return odds.map((o) => Math.max(min, round2((min * top) / o)));
 }
 
-/** The stake a new PP at these odds gets to pay what the batch's PPs pay (the largest payout among them), never under the minimum. */
+/** How a batch's stakes are set: where they start, and what a cost ceiling (BT-132) may do to them. */
+export interface StakeRule {
+  amount: number;
+  /** minimum: the longest PP gets the amount, shorter ones more; average: the amount is the average PP's. */
+  kind: 'minimum' | 'average';
+  /** The amount is a floor a ceiling never lowers; soft: every stake comes down together to fit, never under `lowest`. */
+  hard: boolean;
+  /** The least a PP may be staked, whatever the ceiling. */
+  lowest: number;
+}
+
+/** A batch's stake rule. Until batches have sizes (BT-133) every batch is as Micro: its minimum is hard. */
+export const stakeRule = (batch: Pick<PPBatch, 'stake'>): StakeRule => ({ amount: batch.stake, kind: 'minimum', hard: true, lowest: batch.stake });
+
+export interface StakeFit {
+  stakes: number[];
+  total: number;
+  /** What the total is over the ceiling by, in whole cents; 0: it fits, or there is no ceiling. */
+  over: number;
+  /** Soft stakes brought down to fit: the amount (its minimum or average, as the rule's kind) before and after. */
+  lowered: { from: number; to: number } | null;
+}
+
+const sum2 = (xs: number[]) => round2(xs.reduce((a, x) => a + x, 0));
+
+/**
+ * The PPs' stakes at these odds, every PP paying about the same, under an optional ceiling (BT-132). A hard rule's stakes are
+ * the same with and without one. A soft rule over it comes down only as far as needed, never under `lowest`: when even that
+ * is over, the stakes are the lowest there can be and `over` says by how much.
+ */
+export function fitStakes(odds: number[], rule: StakeRule, ceiling: number | null = null): StakeFit {
+  if (!odds.length) return { stakes: [], total: 0, over: 0, lowered: null };
+  const top = Math.max(...odds);
+  const least = rule.lowest * top;
+  const at = (pays: number) => odds.map((o) => Math.max(rule.lowest, round2(pays / o)));
+  const pays = rule.kind === 'minimum' ? rule.amount * top : Math.max(least, (rule.amount * odds.length) / odds.reduce((a, o) => a + 1 / o, 0));
+  const stakes = rule.kind === 'minimum' ? equalPayoutStakes(odds, rule.amount) : at(pays);
+  const overBy = (xs: number[]) => (ceiling == null ? 0 : Math.max(0, round2(sum2(xs) - ceiling)));
+  const fit = (xs: number[], lowered: StakeFit['lowered'] = null): StakeFit => ({ stakes: xs, total: sum2(xs), over: overBy(xs), lowered });
+  if (rule.hard || !overBy(stakes) || least >= pays) return fit(stakes);
+  if (overBy(at(least))) return fit(at(least));
+  // the most every PP can pay with the total still under the ceiling
+  let lo = least;
+  let hi = pays;
+  for (let i = 0; i < 60; i++) {
+    const mid = (lo + hi) / 2;
+    if (overBy(at(mid))) hi = mid;
+    else lo = mid;
+  }
+  const level = (xs: number[]) => (rule.kind === 'minimum' ? Math.min(...xs) : round2(xs.reduce((a, x) => a + x, 0) / xs.length));
+  return fit(at(lo), { from: level(stakes), to: level(at(lo)) });
+}
+
+/** The most PPs a ceiling could ever pay for, each at the least a PP may be staked. */
+export const mostPPs = (rule: Pick<StakeRule, 'lowest'>, ceiling: number) => Math.floor(ceiling / rule.lowest + 1e-9);
+
+/** Batches newest first: by placed date, then by when they were made. */
+export const newestFirst = <T extends Pick<PPBatch, 'placedDate' | 'createdAt'>>(batches: T[]): T[] =>
+  [...batches].sort((a, b) => (a.placedDate === b.placedDate ? (a.createdAt < b.createdAt ? 1 : -1) : a.placedDate < b.placedDate ? 1 : -1));
+
+/** BT-132: the ceiling a new batch starts with: the last batch's, on or off. */
+export const startingCeiling = (batches: PPBatch[]): number | null => newestFirst(batches)[0]?.ceiling ?? null;
+
+/** BT-132: what every PP of the batch costs, placed or not, when that is over its ceiling (a stake typed higher, a PP added or a leg swapped since); else null. */
+export function overCeiling(batch: Pick<PPBatch, 'stake' | 'tickets' | 'ceiling'>): { total: number; over: number } | null {
+  if (batch.ceiling == null) return null;
+  const total = sum2(batch.tickets.map((t) => ticketStake(t, batch)));
+  const over = round2(total - batch.ceiling);
+  return over > 0 ? { total, over } : null;
+}
+
+/** The stake a new PP at these odds gets to pay what the batch's PPs pay (the largest payout among them), never under the least its rule allows. */
 export function suggestStake(odds: number, batch: Pick<PPBatch, 'stake' | 'legs' | 'tickets'>): number {
   const payouts = batch.tickets.map((t) => ticketStake(t, batch) * ticketOdds(t, batch.legs).odds);
   const payout = payouts.length ? Math.max(...payouts) : 0;
-  return odds > 1 && payout > 0 ? Math.max(batch.stake, round2(payout / odds)) : batch.stake;
+  return odds > 1 && payout > 0 ? Math.max(stakeRule(batch).lowest, round2(payout / odds)) : batch.stake;
 }
 
 export interface TicketView {
@@ -387,6 +460,8 @@ export function validateBatch(raw: unknown): ValidatedBatch {
   if (!(targetOdds > 1)) return { ok: false, error: 'Target odds must be above 1' };
   const money = (r.money ?? 'real') as Money;
   if (!MONEY.includes(money)) return { ok: false, error: 'Money must be real, bonus or hypothetical' };
+  const ceiling = r.ceiling == null || r.ceiling === '' ? null : round2(num(r.ceiling) ?? 0);
+  if (ceiling != null && !(ceiling > 0)) return { ok: false, error: 'The cost ceiling must be a number above 0' };
   const scheme = r.scheme && typeof r.scheme === 'object' && !Array.isArray(r.scheme) ? (r.scheme as Record<string, unknown>) : null;
 
   const rawTiers = Array.isArray(r.tiers) && r.tiers.length ? r.tiers : DEFAULT_TIERS;
@@ -474,7 +549,7 @@ export function validateBatch(raw: unknown): ValidatedBatch {
     });
   }
   tickets.sort((a, b) => a.number - b.number);
-  return { ok: true, value: { name, placedDate, book: str(r.book), stake, targetOdds, money, scheme, notes: str(r.notes, 2000), tiers, legs, tickets } };
+  return { ok: true, value: { name, placedDate, book: str(r.book), stake, targetOdds, money, scheme, ...(ceiling != null ? { ceiling } : {}), notes: str(r.notes, 2000), tiers, legs, tickets } };
 }
 
 /** A short random id for legs, tickets and tiers made in the browser. */

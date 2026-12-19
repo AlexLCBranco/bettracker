@@ -31,6 +31,7 @@ import {
   legUse,
   liveParts,
   nextNumber,
+  overCeiling,
   partsOdds,
   ppId,
   STATUS_LABEL,
@@ -341,6 +342,7 @@ function Header({ batch, editing, save }:{ batch: PPBatch; editing: boolean; sav
   const { suggestFor } = useApp();
   const s = batchSummary(batch);
   const hits = tierHits(batch);
+  const over = overCeiling(batch);
   const pm = profitMoney(batch.money);
   return (
     <div className="space-y-2">
@@ -391,6 +393,12 @@ function Header({ batch, editing, save }:{ batch: PPBatch; editing: boolean; sav
         </span>
         <span>
           Staked <b className={MONEY_TEXT[batch.money] || 'text-zinc-100'}>{formatMoney(s.staked, batch.money)}</b>
+          {over && (
+            <span className="text-amber-300" data-testid="over-ceiling-note">
+              {' '}
+              · all {s.tickets} PPs cost {formatMoney(over.total, batch.money)}, {formatMoney(over.over, batch.money)} over your ceiling
+            </span>
+          )}
         </span>
         <span>
           Returned <b className="text-zinc-100" data-testid="sum-returned">{formatMoney(s.returned, pm)}</b>
