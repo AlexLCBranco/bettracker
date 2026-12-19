@@ -26,6 +26,8 @@ export function BulkBar({ rows, rollover, clear, fmt }: { rows: BetRow[]; rollov
   const [mode, setMode] = useState<null | 'label' | 'date' | 'book' | 'ladder'>(null);
   const [text, setText] = useState('');
   const [note, setNote] = useState('');
+  // the ladder copies the picks and the ticked bets stay
+  const [keep, setKeep] = useState(true);
   const t = selectionTotals(rows);
   const bets = rows.flatMap(rowBets);
   const settleable = bulkSettleable(rows);
@@ -33,13 +35,14 @@ export function BulkBar({ rows, rollover, clear, fmt }: { rows: BetRow[]; rollov
   const cards = useCopyCards();
 
   // the ticked bets as one ladder, or as legs of the ladder ticked with them
-  const plan = mode === 'ladder' ? joinPlan(rows) : null;
+  const plan = mode === 'ladder' ? joinPlan(rows, keep) : null;
   const typedStake = plan?.ok && plan.stakeFree ? readStake(text, plan.money, units.unitSizes) : null;
   const ladderStake = plan?.ok ? (plan.stakeFree ? (typedStake?.ok && typedStake.amount > 0 && typedStake.money === plan.money ? typedStake.amount : null) : plan.stake) : null;
   const openLadder = () => {
-    const p = joinPlan(rows);
+    const p = joinPlan(rows, true);
     if (!p.ok) return notify(p.error, 'error');
-    setText(String(p.stake));
+    setText('');
+    setKeep(true);
     setMode('ladder');
   };
 
@@ -146,14 +149,18 @@ export function BulkBar({ rows, rollover, clear, fmt }: { rows: BetRow[]; rollov
                 <>
                   {plan.stakeFree && (
                     <>
-                      One stake on all:
+                      Ladder stake:
                       <input autoFocus className="field w-24 py-0.5 text-xs" inputMode="decimal" value={text} onChange={(e) => setText(e.target.value)} onFocus={(e) => e.target.select()} aria-label="Ladder stake" />
                     </>
                   )}
-                  <span title="They become one bet: one miss ends it. Ctrl+Z makes them separate bets again.">
+                  <span title="One stake on all the legs: one miss ends it. Ctrl+Z undoes it.">
                     {plan.legs} legs @ <b>{formatOdds(plan.odds, 2)}</b>
                     {ladderStake != null && <> · {formatMoney(ladderStake, plan.money)} pays {formatMoney(Math.round(ladderStake * (plan.odds - (plan.money === 'bonus' ? 1 : 0)) * 100) / 100, profitMoney(plan.money))}</>}
                   </span>
+                  <label className="flex items-center gap-1" title="On: the ladder copies the picks. Off: the ticked bets become the ladder and leave the log.">
+                    <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />
+                    Keep the bets too
+                  </label>
                 </>
               )}
             </span>
@@ -186,7 +193,7 @@ export function BulkBar({ rows, rollover, clear, fmt }: { rows: BetRow[]; rollov
             Void
           </Btn>
           <span className="h-4 border-l border-zinc-700" aria-hidden />
-          <Btn onClick={openLadder} cls="text-indigo-200 hover:bg-indigo-600/30" title="Put the ticked bets together as one ladder, or on the ladder ticked with them: one stake, the odds multiply">
+          <Btn onClick={openLadder} cls="text-indigo-200 hover:bg-indigo-600/30" title="Make a ladder of the ticked bets' picks, or add them to the ladder ticked with them: one stake, the odds multiply">
             Ladder…
           </Btn>
           <Btn onClick={() => setMode('label')}>Label…</Btn>

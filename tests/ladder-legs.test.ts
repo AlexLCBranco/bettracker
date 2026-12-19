@@ -50,11 +50,16 @@ describe('bets already logged become one ladder', () => {
     expect(p.patch.legs!.map((l) => l.result)).toEqual(['won', 'pending', 'pending']);
   });
   it('says why it cannot', () => {
-    expect(error([row(three[0]!)])).toBe('Pick 2 or more bets');
     expect(error([row(three[0]!), row({ ...three[1]!, money: 'real' })])).toBe('The bets are not in the same money');
     expect(error([row(three[0]!), row({ ...three[1]!, result: 'lost' })])).toContain('Flagg 8 ass is settled');
     expect(error([row(three[0]!), { kind: 'dutch', dutchId: 'd', bets: [three[1]!, three[2]!] }])).toContain('Dutches');
     expect(error([row({ ...three[0]!, pictures: { pre: 1 } }), row({ ...three[1]!, pictures: { post: 1 } })])).toContain('pictures');
+  });
+  it('or only their picks are copied: the bets stay, notes and labels are not taken', () => {
+    const p = joinPlan([row({ ...three[0]!, preAnalysis: 'mine', label: 'x', pictures: { pre: 1 } }), row({ ...three[1]!, pictures: { pre: 1 } })], true);
+    expect(p).toMatchObject({ ok: true, kind: 'start', keep: true, into: null, legs: 2, patch: { preAnalysis: '', label: '', odds: 2.72, type: 'combination' } });
+    const one = joinPlan([row(three[0]!)], true);
+    expect(one).toMatchObject({ ok: true, legs: 1, patch: { type: 'solo', odds: 1.58, betText: 'Blazers ML' } });
   });
   it('keeps the bet with the pictures', () => expect(ok([row(three[0]!), row({ ...three[1]!, pictures: { pre: 1 } })]).into!.id).toBe('2'));
 });

@@ -3,6 +3,7 @@
 // BT-29: bank a won bet, add the next bet to an open shot, close it. Each is one step of the page's undo (Z).
 // BT-35: ladders: start one from a won bet, add the next rung, take the money, set the goal.
 import { useState } from 'react';
+import { todayISO } from '@/lib/dates';
 import { betLabel } from '@/lib/dutch';
 import { playingRung, withLeg, type JoinPlan } from '@/lib/ladderLegs';
 import { formatMoney, formatOdds } from '@/lib/money';
@@ -27,7 +28,7 @@ export interface Rollover {
   closeLeg(): void;
   /** One more leg on the rung being played: same stake, the odds multiply. */
   putLeg(chain: Bet[], leg: { selection: string; odds: number; sport?: string }): void;
-  /** Puts logged bets together as a ladder, or on one (src/lib/ladderLegs.ts); one undo step. `stake`: a new ladder's. */
+  /** Puts logged bets, or a copy of their picks, together as a ladder or on one (src/lib/ladderLegs.ts); one undo step. `stake`: a new ladder's. */
   join(plan: Extract<JoinPlan, { ok: true }>, stake?: number, goal?: Pick<Ladder, 'goalRungs' | 'goalAmount'>): Promise<void>;
   /** Makes a won (or pending) bet rung 1 of a ladder; `next`: and opens the form for rung 2. */
   startLadder(b: Bet, goal?: Pick<Ladder, 'goalRungs' | 'goalAmount'>, next?: boolean): void;
@@ -105,24 +106,26 @@ export function useRollover(settle: Settler): Rollover {
       const id = plan.chain?.[0]!.rolloverId ?? newRolloverId();
       const key = `rollover:${id}`;
       const n = plan.gone.length;
-      const label = plan.kind === 'start' ? `Ladder started: ${plan.legs} legs @ ${formatOdds(plan.odds, 2)}` : plan.kind === 'rung' ? `${n} ${n === 1 ? 'bet' : 'bets'} added to the ladder: now @ ${formatOdds(plan.odds, 2)}` : `Rung added: ${formatMoney(plan.stake, plan.money)} @ ${formatOdds(plan.odds, 2)}`;
+      const label = plan.kind === 'start' ? `Ladder started: ${plan.legs} ${plan.legs === 1 ? 'leg' : 'legs'} @ ${formatOdds(plan.odds, 2)}` : plan.kind === 'rung' ? `${n} ${n === 1 ? 'bet' : 'bets'} added to the ladder: now @ ${formatOdds(plan.odds, 2)}` : `Rung added: ${formatMoney(plan.stake, plan.money)} @ ${formatOdds(plan.odds, 2)}`;
       await undoGroup(label, key, async () => {
         try {
           if (plan.into) await update(plan.into.id, { ...plan.patch, ...(plan.kind === 'start' ? { stake, rolloverId: id, ladder: { ...plan.patch.ladder!, ...goal } } : {}) }, {});
           else {
             const { id: _i, createdAt: _c, updatedAt: _u, pictures: _p, ...bet } = plan.gone[0]!;
             void [_i, _c, _u, _p];
-            await create({ ...bet, ...plan.patch, rolloverId: id, banked: false, wouldHave: null, source: ladderSource(plan.chain!) } as BetInput, {});
+            const start = plan.kind === 'start' ? { stake, ladder: { ...plan.patch.ladder!, ...goal } } : {};
+            const copied = plan.keep ? { placedDate: todayISO(), labelLink: '', labelWhy: '' } : {};
+            await create({ ...bet, ...plan.patch, ...copied, ...start, unitSize: units.unitSizes[plan.money], rolloverId: id, banked: false, wouldHave: null, source: plan.chain ? ladderSource(plan.chain) : null } as BetInput, {});
           }
         } catch (e) {
           // nothing was put together: the bets stay
           return notify((e as Error).message, 'error');
         }
         // all at once: the table redraws when its first row goes, which would lose a leg being typed
-        await Promise.all(plan.gone.map((b) => remove(b.id, {})));
+        if (!plan.keep) await Promise.all(plan.gone.map((b) => remove(b.id, {})));
         notify(label);
         // the money filter may hide it
-        if (plan.into) hidden({ ...plan.into, rolloverId: id, ladder: plan.patch.ladder ?? null });
+        if (plan.kind === 'start') hidden({ ...plan.gone[0]!, ...plan.into, money: plan.money, rolloverId: id, ladder: plan.patch.ladder ?? null });
       });
     },
     startLadder(b, goal = { goalRungs: null, goalAmount: null }, next = false) {

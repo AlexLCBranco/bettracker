@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-19
+- A ladder made from logged bets copies their picks, on a stake of its own (v0.181.0)
+  The bets stay in the log as they are, and you type what the ladder starts with; untick "Keep the original bets too" to turn the bets themselves into the ladder.
 - New ladder: start from pending bets too (v0.180.0)
   The window has a "From pending bets" choice: pick one and it is rung 1, or pick several and they become the legs of one ladder on one stake.
 - Ladders work like a parlay you keep adding legs to (v0.179.0)

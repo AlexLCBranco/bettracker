@@ -1,6 +1,6 @@
 'use client';
 
-// "New ladder" on the Ladders page: pick a win, pick pending bets (two or more become its legs), or type any amount in R$, B$ or H$; then its first bet now, or later (the
+// "New ladder" on the Ladders page: pick a win, pick pending bets (their picks are copied as its legs, or the bets themselves become it), or type any amount in R$, B$ or H$; then its first bet now, or later (the
 // ladder waits on the page, src/lib/ladderSeed.ts). And the lines of the ladders waiting.
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -41,6 +41,8 @@ export function NewLadder({ rollover, onClose }: { rollover: Rollover; onClose()
   );
   const pendings = useMemo(() => pendingStarts(bets), [bets]);
   const [how, setHow] = useState<'win' | 'pending' | 'amount'>(wins.length ? 'win' : pendings.length ? 'pending' : 'amount');
+  // only the picks are copied: the bets stay, and the ladder has a stake of its own
+  const [keep, setKeep] = useState(true);
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const [search, setSearch] = useState('');
   const [key, setKey] = useState<string | null>(null);
@@ -62,14 +64,11 @@ export function NewLadder({ rollover, onClose }: { rollover: Rollover; onClose()
   const nameOf = (b: Bet) => tidyText(b.betText || betLabel(b), names) || '(no text)';
   const open = words ? pendings.filter((b) => `${nameOf(b)} ${b.book} ${formatDate(b.gameDate)}`.toLowerCase().includes(words)) : pendings;
   const chosen = how === 'pending' ? pendings.filter((b) => ticked.has(b.id)) : [];
-  const plan = chosen.length > 1 ? joinPlan(chosen.map((b) => ({ kind: 'bet', bet: b }))) : null;
-  // the stake is the bet's own; with more than one it is for him to say
+  const plan = chosen.length ? joinPlan(chosen.map((b) => ({ kind: 'bet', bet: b })), keep) : null;
   const tick = (b: Bet) => {
     const next = new Set(ticked);
     if (!next.delete(b.id)) next.add(b.id);
-    const first = pendings.filter((x) => next.has(x.id)).at(-1);
     setTicked(next);
-    setAmount(first ? String(first.stake) : '');
     setError('');
   };
   // a won bet is rung 1 itself: all it paid rides
@@ -89,10 +88,9 @@ export function NewLadder({ rollover, onClose }: { rollover: Rollover; onClose()
     if ((gr != null && !(gr >= 1 && gr <= 100)) || (goal.trim() && !(ga != null && ga > 0))) return setError('The goal is 1 to 100 rungs, or an amount above 0');
     const goals = { goalRungs: gr, goalAmount: ga };
     if (how === 'pending') {
-      if (!plan) rollover.startLadder(chosen[0]!, goals);
-      else if (!plan.ok) return setError(plan.error);
-      else if (!read?.ok || !(read.amount > 0) || read.money !== plan.money) return setError('Type the one stake that is on all of them');
-      else void rollover.join(plan, read.amount, goals);
+      if (!plan?.ok) return setError(plan?.error ?? '');
+      if (!read?.ok || !(read.amount > 0) || read.money !== plan.money) return setError('Type what the ladder starts with');
+      void rollover.join(plan, read.amount, goals);
       return onClose();
     }
     if (bet) {
@@ -214,7 +212,7 @@ export function NewLadder({ rollover, onClose }: { rollover: Rollover; onClose()
         {(how === 'amount' || picked || chosen.length > 0) && (
           <div className="flex flex-wrap items-end gap-3">
             <Label text={`Starts with (${MONEY_SYMBOL[moneyNow]})`}>
-              <input ref={amountRef} className="field w-36" inputMode="decimal" value={amount} readOnly={!!bet || chosen.length === 1} placeholder='150 or "1u"' title={bet ? 'All it paid rides on the next rung' : chosen.length === 1 ? "The bet's own stake" : 'An amount, or units: "1u"'} onChange={(e) => setAmount(e.target.value)} aria-label="Starts with" />
+              <input ref={amountRef} className="field w-36" inputMode="decimal" value={amount} readOnly={!!bet} placeholder='150 or "1u"' title={bet ? 'All it paid rides on the next rung' : 'An amount, or units: "1u"'} onChange={(e) => setAmount(e.target.value)} aria-label="Starts with" />
             </Label>
             {how === 'amount' && (
               <Label text="Money">
@@ -230,10 +228,15 @@ export function NewLadder({ rollover, onClose }: { rollover: Rollover; onClose()
             </Label>
           </div>
         )}
-        {chosen.length === 1 && <p className="text-sm text-zinc-400">This bet is rung 1. Pick more to put them together as its legs.</p>}
+        {chosen.length > 0 && (
+          <label className="flex w-fit items-center gap-1.5 text-sm text-zinc-300" title="On: the ladder is a copy of the picks, with its own stake. Off: the bets become the ladder and leave the log.">
+            <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />
+            Keep the original {chosen.length === 1 ? 'bet' : 'bets'} too
+          </label>
+        )}
         {plan && (
           <p className={`text-sm ${plan.ok ? 'text-zinc-400' : 'text-amber-300'}`} data-testid="pending-plan">
-            {!plan.ok ? plan.error : `One bet with ${plan.legs} legs @ ${formatOdds(plan.odds, 2)}${read?.ok && read.amount > 0 ? `: ${formatMoney(read.amount, plan.money)} pays ${formatMoney(Math.round(read.amount * (plan.odds - (plan.money === 'bonus' ? 1 : 0)) * 100) / 100, profitMoney(plan.money))}` : ''}. One miss ends it.`}
+            {!plan.ok ? plan.error : `${plan.legs} ${plan.legs === 1 ? 'leg' : 'legs'} @ ${formatOdds(plan.odds, 2)}${read?.ok && read.amount > 0 ? `: ${formatMoney(read.amount, plan.money)} pays ${formatMoney(Math.round(read.amount * (plan.odds - (plan.money === 'bonus' ? 1 : 0)) * 100) / 100, profitMoney(plan.money))}` : ''}. One miss ends it.`}
           </p>
         )}
         {bet && <p className="text-sm text-zinc-400">This bet becomes rung 1. All it paid goes on rung 2.</p>}

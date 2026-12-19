@@ -69,7 +69,9 @@ export type JoinPlan =
       into: Bet | null;
       /** The ladder added to; null for `start`. */
       chain: Bet[] | null;
-      /** The bets that become legs and leave the log. */
+      /** The bets stay in the log: the ladder is a copy of their picks. */
+      keep: boolean;
+      /** The bets that become legs; without `keep` they leave the log. */
       gone: Bet[];
       legs: number;
       odds: number;
@@ -87,8 +89,11 @@ export const pendingStarts = (bets: Bet[]): Bet[] =>
 const joinText = (parts: string[]) => [...new Set(parts.map((p) => p.trim()).filter(Boolean))].join('\n\n');
 const hasPictures = (b: Bet) => Object.values(b.pictures ?? {}).some((n) => (n ?? 0) > 0);
 
-/** What the ticked rows make: a new ladder, or (with one ladder among them) more legs for it. */
-export function joinPlan(rows: BetRow[]): JoinPlan {
+/**
+ * What the ticked rows make: a new ladder, or (with one ladder among them) more legs for it. `keep`: only the picks are
+ * copied (no notes, label or pictures) and the bets stay in the log as they are; without it they become the ladder.
+ */
+export function joinPlan(rows: BetRow[], keep = false): JoinPlan {
   const ladders = rows.flatMap((r) => (r.kind === 'rollover' && isLadder(r.bets) ? [r.bets] : []));
   const bets = rows.flatMap((r) => (r.kind === 'bet' ? [r.bet] : []));
   if (ladders.length > 1) return { ok: false, error: 'Pick one ladder at a time' };
@@ -101,24 +106,27 @@ export function joinPlan(rows: BetRow[]): JoinPlan {
   const rung = chain && playingRung(chain);
   const kind = !chain ? 'start' : rung ? 'rung' : 'next';
   const placed = [...bets].sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0));
-  if (kind === 'start' && placed.length < 2) return { ok: false, error: 'Pick 2 or more bets' };
+  if (!placed.length) return { ok: false, error: 'Pick the bets to put on it' };
   const money = s ? (rung ? rung.money : s.bankedMoney) : placed[0]!.money;
   if (bets.some((b) => b.money !== money)) return { ok: false, error: chain ? 'The bets are not in the ladder’s money' : 'The bets are not in the same money' };
   // pictures stay with the bet that is kept
-  const pictured = placed.filter(hasPictures);
+  const pictured = keep ? [] : placed.filter(hasPictures);
   if (pictured.length > (kind === 'start' ? 1 : 0)) return { ok: false, error: `${textOf(pictured.at(-1)!)} has pictures, which would be lost: remove them first` };
-  const into = kind === 'start' ? (pictured[0] ?? placed[0]!) : rung;
+  const into = kind === 'start' ? (keep ? null : (pictured[0] ?? placed[0]!)) : rung;
   const all = rung ? [rung, ...placed] : placed;
   const first = all[0]!;
   const same = <T,>(f: (b: Bet) => T, other: T) => (all.every((b) => f(b) === f(first)) ? f(first) : other);
-  const legs = all.flatMap(asLegs);
+  // one bet on its own stays what it is (a combination logged as odds only too)
+  const alone = all.length === 1 ? first : null;
+  const legs = alone ? alone.legs.map(bare) : all.flatMap(asLegs);
+  const noted = keep ? (rung ? [rung] : []) : all;
   const specials = all.flatMap((b) => (b.special ? [b.special] : []));
   const won = all.every((b) => b.result === 'won');
   const stake = s ? (rung ? rung.stake : s.banked) : first.stake;
   const odds = joinedOdds(all);
   const ladder = chain ? { ...ladderOf(chain), taken: false } : { goalRungs: null, goalAmount: null, taken: false };
   const patch: Partial<BetInput> = {
-    type: legs.length > 1 ? 'combination' : 'solo',
+    type: alone ? alone.type : legs.length > 1 ? 'combination' : 'solo',
     legs,
     odds,
     ...(rung ? {} : { stake }),
@@ -129,17 +137,17 @@ export function joinPlan(rows: BetRow[]): JoinPlan {
     placedDate: all.map((b) => b.placedDate).sort()[0]!,
     // it is settled when its last game is
     gameDate: all.map((b) => b.gameDate).sort().at(-1)!,
-    preAnalysis: joinText(all.map((b) => b.preAnalysis)),
-    liveAnalysis: joinText(all.map((b) => b.liveAnalysis)),
-    postAnalysis: joinText(all.map((b) => b.postAnalysis)),
-    label: rung?.label || same((b) => b.label, ''),
+    preAnalysis: joinText(noted.map((b) => b.preAnalysis)),
+    liveAnalysis: joinText(noted.map((b) => b.liveAnalysis)),
+    postAnalysis: joinText(noted.map((b) => b.postAnalysis)),
+    label: rung?.label || (keep ? '' : same((b) => b.label, '')),
     noBrainer: rung ? rung.noBrainer : all.every((b) => b.noBrainer),
     tvGame: all.some((b) => b.tvGame),
     special: specials.length ? [...new Set(specials.flat())] : null,
     // each leg has its own
-    ...(legs.length > 1 ? { part: 'full' as const, timeLeft: '', overtime: null } : {}),
+    ...(legs.length > 1 && !alone ? { part: 'full' as const, timeLeft: '', overtime: null } : {}),
     bankOnWin: false,
     ...(chain ? { ladder } : { ladder, banked: false }),
   };
-  return { ok: true, kind, into, chain, gone: placed.filter((b) => b.id !== into?.id), legs: legs.length, odds, stake, money, stakeFree: kind === 'start', patch };
+  return { ok: true, kind, into, chain, keep, gone: placed.filter((b) => b.id !== into?.id), legs: Math.max(1, legs.length), odds, stake, money, stakeFree: kind === 'start', patch };
 }

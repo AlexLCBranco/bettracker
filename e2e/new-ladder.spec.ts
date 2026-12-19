@@ -143,7 +143,7 @@ test('from wins: a cash-out becomes rung 1 and opens rung 2; a won rollover star
   await expect(page.getByTestId('rollover-row').filter({ hasText: `${tag} climbs` }).getByTestId('ladder-from')).toContainText(`${tag} leg1`, { ignoreCase: true });
 });
 
-test('from pending bets: one is rung 1 as it is; several become its legs on one stake, and the notice shows a hidden one', async ({ page, request, tag }) => {
+test('from pending bets: their picks are copied on a stake of its own and the bets stay, or they become the ladder; the notice shows a hidden one', async ({ page, request, tag }) => {
   const make = (text: string, odds: number) => createBet(request, { betText: `${tag} ${text}`, odds, stake: 100, money: 'hypothetical', legs: [{ selection: `${tag} ${text}`, odds }] });
   for (const [t, o] of [['Blazers', 1.58], ['Flagg', 1.72], ['Jokic', 1.64], ['Alone', 2]] as const) await make(t, o);
   await page.goto('/ladders');
@@ -157,9 +157,12 @@ test('from pending bets: one is rung 1 as it is; several become its legs on one 
     for (const t of texts) await w.getByRole('option', { name: `${tag} ${t}` }).click();
   };
   await start('Blazers', 'Flagg', 'Jokic');
-  await w.getByLabel('Starts with').fill('50');
+  await expect(w.getByLabel('Starts with')).toHaveValue('');
+  await w.getByRole('button', { name: 'Start ladder' }).click();
+  await expect(w.getByRole('alert')).toHaveText('Type what the ladder starts with');
+  await w.getByLabel('Starts with').fill('20');
   await w.getByLabel('Goal rungs').fill('4');
-  await expect(w.getByTestId('pending-plan')).toContainText(/3 legs @ 4\.46: H\$\s50,00 pays H\$\s223,00/);
+  await expect(w.getByTestId('pending-plan')).toContainText(/3 legs @ 4\.46: H\$\s20,00 pays H\$\s89,20/);
   await w.getByRole('button', { name: 'Start ladder' }).click();
   await expect(w).toBeHidden();
   // the money filter is on Real
@@ -170,10 +173,11 @@ test('from pending bets: one is rung 1 as it is; several become its legs on one 
   await saved(page);
 
   await start('Alone');
-  await expect(w.getByLabel('Starts with')).toHaveValue('100');
+  await w.getByLabel('Starts with').fill('30');
+  await w.getByLabel('Keep the original bet too').uncheck();
   await w.getByRole('button', { name: 'Start ladder' }).click();
   await expect(page.getByTestId('rollover-row').filter({ hasText: `${tag} Alone` })).toHaveAttribute('data-outcome', 'pending');
   await saved(page);
   const all = await betsTagged(request, tag);
-  expect(all.map((b) => [b.stake, b.legs.length, !!b.rolloverId]).sort()).toEqual([[100, 1, true], [50, 3, true]]);
+  expect(all.map((b) => [b.stake, b.legs.length, !!b.rolloverId]).sort()).toEqual([[100, 1, false], [100, 1, false], [100, 1, false], [20, 3, true], [30, 1, true]]);
 });

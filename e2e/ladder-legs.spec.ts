@@ -16,8 +16,9 @@ test('three logged bets become a ladder; a leg and a logged bet join it; each se
   for (const i of [0, 1, 2]) await tick(i);
   const bar = page.getByTestId('bulk-bar');
   await bar.getByRole('button', { name: 'Ladder…' }).click();
-  await expect(bar.getByTestId('bulk-ladder')).toContainText(/3 legs @ 4\.46 · H\$\s100,00 pays H\$\s446,00/);
   await bar.getByLabel('Ladder stake').fill('50');
+  await expect(bar.getByTestId('bulk-ladder')).toContainText(/3 legs @ 4\.46 · H\$\s50,00 pays H\$\s223,00/);
+  await bar.getByLabel('Keep the bets too').uncheck();
   await bar.getByRole('button', { name: 'Start ladder' }).click();
 
   const row = page.getByTestId('rollover-row').filter({ hasText: tag });
@@ -44,6 +45,8 @@ test('three logged bets become a ladder; a leg and a logged bet join it; each se
     await r.continue();
   });
   await bar.getByRole('button', { name: 'Ladder…' }).click();
+  await bar.getByLabel('Ladder stake').fill('100');
+  await bar.getByLabel('Keep the bets too').uncheck();
   await bar.getByRole('button', { name: 'Start ladder' }).click();
   await expect(legs).toHaveCount(3);
   await expect(bets).toHaveCount(1);
@@ -69,6 +72,8 @@ test('three logged bets become a ladder; a leg and a logged bet join it; each se
   await bets.filter({ hasText: 'Booker' }).locator('td').first().click({ modifiers: ['Control'] });
   await bar.getByRole('button', { name: 'Ladder…' }).click();
   await bar.getByRole('button', { name: 'Add to ladder' }).click();
+  // its pick is copied: the bet itself stays
+  await expect(bets.filter({ hasText: 'Booker' })).toHaveCount(2);
   await expect(legs).toHaveCount(5);
   await expect(row.getByTestId('rollover-odds')).toHaveText('13.38');
 
@@ -85,6 +90,7 @@ test('three logged bets become a ladder; a leg and a logged bet join it; each se
   await expect(row.getByTestId('profit')).toContainText(/H\$\s100,00/);
   await saved(page);
   const all = await betsTagged(request, tag);
-  expect(all).toHaveLength(1);
-  expect(all[0]).toMatchObject({ result: 'lost', stake: 100, odds: 13.38 });
+  expect(all).toHaveLength(2);
+  expect(all.find((b) => !b.rolloverId)).toMatchObject({ result: 'pending', stake: 100, odds: 2 });
+  expect(all.find((b) => b.rolloverId)).toMatchObject({ result: 'lost', stake: 100, odds: 13.38 });
 });
