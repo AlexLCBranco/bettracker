@@ -13,6 +13,7 @@ import { DateField } from '@/components/BetFormModal';
 import { MoneySelect } from '@/components/Money';
 import { MONEY_TEXT } from '@/components/moneyStyle';
 import { OddsInput } from '@/components/OddsInput';
+import { useStoredFlag } from '@/components/Period';
 import { isTyping, isUndoKey } from '@/components/Shell';
 import { Builder, ShotPlanner, useBatchScheme, type BatchScheme } from './Builder';
 import { BatchStats } from './PPStats';
@@ -800,6 +801,10 @@ const FILTERS: { id: Filter; label: string }[] = [
   { id: 'dead', label: 'Dead' },
 ];
 type Sort = 'number' | 'odds' | 'left';
+const LEG_RESULT: Record<PPLegResult, string> = { pending: 'Pending', won: 'Won', lost: 'Lost', void: 'Void' };
+
+/** BT-128: the Tickets tab shows cards instead of rows; remembered. */
+const CARDS_KEY = 'bettracker:pp-cards';
 
 const matches = (v: TicketView, f: Filter) => f === 'all' || (f === 'alive' ? isAlive(v.status) : v.status === f);
 
@@ -807,6 +812,7 @@ function TicketsView({ batch, editing, save, legFilter, setLegFilter }: { batch:
   const [filter, setFilter] = useState<Filter>('all');
   const [sort, setSort] = useState<Sort>('number');
   const [edit, setEdit] = useState<string | 'new' | null>(null);
+  const [cards, setCards] = useStoredFlag(CARDS_KEY);
   const views = useMemo(() => batch.tickets.map((t) => ticketView(t, batch)), [batch]);
   const shown = useMemo(() => {
     const list = views.filter((v) => matches(v, filter) && (!legFilter || v.ticket.legIds.includes(legFilter)));
@@ -837,6 +843,49 @@ function TicketsView({ batch, editing, save, legFilter, setLegFilter }: { batch:
     void save({ tickets: [...batch.tickets.filter((x) => x.id !== t.id), t].sort((a, b) => a.number - b.number) });
     setEdit(null);
   };
+  // the parts of a PP the rows and the cards (BT-128) share
+  const marks = (v: TicketView) => (
+    <>
+      {!v.ticket.placed && <div className="text-[10px] font-normal text-zinc-500">not placed</div>}
+      {clashOf.has(v.ticket.id) && (
+        <div className="text-[10px] font-normal text-amber-300" data-testid="ticket-same-game" title={clashText([clashOf.get(v.ticket.id)!])}>
+          ⚠ same game
+        </div>
+      )}
+      {repeatOn(v.ticket.number).length > 0 && (
+        <div className="text-[10px] font-normal text-amber-300" data-testid="ticket-shot-repeat" title={repeatText(repeatOn(v.ticket.number))}>
+          ⚠ shots repeat
+        </div>
+      )}
+    </>
+  );
+  const payout = (v: TicketView) => (v.result === 'pending' ? formatMoney(v.potential, pm) : <span className={v.profit > 0 ? 'text-emerald-400' : v.profit < 0 ? 'text-red-400' : 'text-zinc-400'}>{formatMoney(v.profit, pm, true)}</span>);
+  const status = (v: TicketView) => (
+    <>
+      <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_PILL[v.status]}`} data-testid="ticket-status">
+        {STATUS_LABEL[v.status]}
+      </span>
+      {v.status !== 'won' && v.status !== 'dead' && v.status !== 'void' && <div className="mt-0.5 text-[10px] text-zinc-500">{v.left} left</div>}
+    </>
+  );
+  const tools = (v: TicketView) => (
+    <>
+      <button className="rounded px-1 text-xs text-zinc-400 hover:text-white" aria-label={`Edit PP ${v.ticket.number}`} onClick={() => setEdit(v.ticket.id)}>
+        ✎
+      </button>
+      <button className="rounded px-1 text-xs text-red-300" aria-label={`Delete PP ${v.ticket.number}`} onClick={() => window.confirm(`Delete PP ${v.ticket.number}?`) && void save({ tickets: batch.tickets.filter((t) => t.id !== v.ticket.id) })}>
+        ✕
+      </button>
+    </>
+  );
+  const legProps = (l: PPLeg) => ({
+    title: `${l.selection} @ ${formatOdds(l.odds)} · ${tierName.get(l.tier) ?? 'No tier'} · ${l.result} · click: the PPs with this leg`,
+    onClick: () => setLegFilter(l.id),
+    'data-testid': 'ticket-leg',
+    'data-result': l.result,
+    'data-tier': tierName.get(l.tier) ?? 'No tier',
+  });
+  const legTone = (l: PPLeg) => `rounded border-2 ${tierBorder(batch.tiers, l.tier)} ${CHIP[l.result]} ${legFilter === l.id ? 'ring-1 ring-sky-400 ring-offset-2 ring-offset-zinc-950' : ''} hover:brightness-125`;
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -864,6 +913,15 @@ function TicketsView({ batch, editing, save, legFilter, setLegFilter }: { batch:
             <option value="left">Legs left</option>
           </select>
         </label>
+        {batch.tickets.length > 0 && (
+          <div role="group" aria-label="PP view" className="flex gap-1">
+            {[false, true].map((c) => (
+              <button key={String(c)} className={`chip text-sm ${cards === c ? 'border-emerald-500 bg-emerald-500/15 text-white' : ''}`} aria-pressed={cards === c} onClick={() => setCards(c)}>
+                {c ? 'Cards' : 'Rows'}
+              </button>
+            ))}
+          </div>
+        )}
         {batch.tickets.length > 0 && (
           <button className="btn text-xs" onClick={copyTable} title="Every PP of this batch as a table, to paste and recheck later">
             Copy table
@@ -904,87 +962,118 @@ function TicketsView({ batch, editing, save, legFilter, setLegFilter }: { batch:
           ))}
         </div>
       )}
-      <section className="card px-2">
-        {shown.length === 0 ? (
-          <p className="py-8 text-center text-sm text-zinc-500">{batch.tickets.length ? 'No PPs match.' : editing ? 'No PPs yet: add them with “+ Add PP”.' : 'No PPs yet. Press Edit to add them.'}</p>
-        ) : (
-          <table className="w-full table-fixed text-sm" data-testid="tickets">
-            <colgroup>
-              <col className="w-16" />
-              <col />
-              <col className="w-[88px]" />
-              <col className="w-[100px]" />
-              <col className="w-[120px]" />
-              <col className="w-[120px]" />
-              {editing && <col className="w-16" />}
-            </colgroup>
-            <thead>
-              <tr className="text-left text-[11px] text-zinc-500">
-                <th className="px-2 py-2 font-medium">PP</th>
-                <th className="px-2 py-2 font-medium">Legs</th>
-                <th className="px-2 py-2 text-right font-medium">Odds</th>
-                <th className="px-2 py-2 text-right font-medium">Stake</th>
-                <th className="px-2 py-2 text-right font-medium">Potential</th>
-                <th className="px-2 py-2 font-medium">Status</th>
-                {editing && <th />}
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((v) => (
-                <tr key={v.ticket.id} className="border-t border-zinc-900 align-top" data-testid="ticket" data-number={v.ticket.number} data-status={v.status}>
-                  <td className="px-2 py-1.5 font-semibold text-zinc-200">
-                    PP {v.ticket.number}
-                    {!v.ticket.placed && <div className="text-[10px] font-normal text-zinc-500">not placed</div>}
-                    {clashOf.has(v.ticket.id) && (
-                      <div className="text-[10px] font-normal text-amber-300" data-testid="ticket-same-game" title={clashText([clashOf.get(v.ticket.id)!])}>
-                        ⚠ same game
-                      </div>
-                    )}
-                    {repeatOn(v.ticket.number).length > 0 && (
-                      <div className="text-[10px] font-normal text-amber-300" data-testid="ticket-shot-repeat" title={repeatText(repeatOn(v.ticket.number))}>
-                        ⚠ shots repeat
-                      </div>
-                    )}
-                  </td>
-                  <td className="px-2 py-1.5">
-                    <div className="flex flex-wrap gap-1">
-                      {v.legs.map((l) => (
-                        <button key={l.id} className={`rounded border-2 px-1.5 text-[11px] leading-5 ${tierBorder(batch.tiers, l.tier)} ${CHIP[l.result]} ${legFilter === l.id ? 'ring-1 ring-sky-400 ring-offset-2 ring-offset-zinc-950' : ''} hover:brightness-125`} title={`${l.selection} @ ${formatOdds(l.odds)} · ${tierName.get(l.tier) ?? 'No tier'} · ${l.result} · click: the PPs with this leg`} onClick={() => setLegFilter(l.id)} data-testid="ticket-leg" data-result={l.result} data-tier={tierName.get(l.tier) ?? 'No tier'}>
-                          {l.selection}
-                        </button>
-                      ))}
-                    </div>
-                  </td>
-                  <td className="whitespace-nowrap px-2 py-1.5 text-right tabular-nums text-zinc-200" data-testid="ticket-odds">
+      {cards && shown.length > 0 ? (
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,270px),1fr))] items-start gap-3" data-testid="ticket-cards">
+          {shown.map((v) => (
+            <article key={v.ticket.id} className="card space-y-2 p-3 text-sm" aria-label={`PP ${v.ticket.number}`} data-testid="ticket-card" data-number={v.ticket.number} data-status={v.status}>
+              <div className="flex items-start justify-between gap-2">
+                <div className="font-semibold text-zinc-200">
+                  PP {v.ticket.number}
+                  {marks(v)}
+                </div>
+                <div className="flex items-start gap-1">
+                  <div className="text-right">{status(v)}</div>
+                  {editing && <div className="whitespace-nowrap">{tools(v)}</div>}
+                </div>
+              </div>
+              <div className="space-y-1">
+                {v.legs.map((l) => (
+                  <button key={l.id} className={`flex w-full items-baseline gap-2 px-2 py-0.5 text-left text-xs ${legTone(l)}`} {...legProps(l)}>
+                    <span className="min-w-0 flex-1 break-words">{l.selection}</span>
+                    <span className="shrink-0 tabular-nums">{formatOdds(l.odds, 2)}</span>
+                    <span className="w-12 shrink-0 text-right text-[10px]">{LEG_RESULT[l.result]}</span>
+                  </button>
+                ))}
+              </div>
+              <dl className="grid grid-cols-3 gap-2 border-t border-zinc-800 pt-2 tabular-nums">
+                <div>
+                  <dt className="text-[11px] text-zinc-500">Odds</dt>
+                  <dd className="text-zinc-200" data-testid="ticket-odds">
                     {formatOdds(v.odds, 2)}
-                    {v.estimated && <div className="text-[10px] text-zinc-500">estimated</div>}
-                  </td>
-                  <td className={`whitespace-nowrap px-2 py-1.5 text-right tabular-nums ${MONEY_TEXT[batch.money] || 'text-zinc-200'}`}><span data-testid="ticket-stake">{formatMoney(ticketStake(v.ticket, batch), batch.money)}</span></td>
-                  <td className="whitespace-nowrap px-2 py-1.5 text-right tabular-nums text-zinc-300" data-testid="ticket-potential">
-                    {v.result === 'pending' ? formatMoney(v.potential, pm) : <span className={v.profit > 0 ? 'text-emerald-400' : v.profit < 0 ? 'text-red-400' : 'text-zinc-400'}>{formatMoney(v.profit, pm, true)}</span>}
-                  </td>
-                  <td className="px-2 py-1.5">
-                    <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_PILL[v.status]}`} data-testid="ticket-status">
-                      {STATUS_LABEL[v.status]}
-                    </span>
-                    {v.status !== 'won' && v.status !== 'dead' && v.status !== 'void' && <div className="mt-0.5 text-[10px] text-zinc-500">{v.left} left</div>}
-                  </td>
-                  {editing && (
-                    <td className="whitespace-nowrap px-1 py-1.5 text-right">
-                      <button className="rounded px-1 text-xs text-zinc-400 hover:text-white" aria-label={`Edit PP ${v.ticket.number}`} onClick={() => setEdit(v.ticket.id)}>
-                        ✎
-                      </button>
-                      <button className="rounded px-1 text-xs text-red-300" aria-label={`Delete PP ${v.ticket.number}`} onClick={() => window.confirm(`Delete PP ${v.ticket.number}?`) && void save({ tickets: batch.tickets.filter((t) => t.id !== v.ticket.id) })}>
-                        ✕
-                      </button>
-                    </td>
-                  )}
+                    <div className="text-[10px] text-zinc-500">{v.estimated ? 'estimated' : 'book’s price'}</div>
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-[11px] text-zinc-500">Stake</dt>
+                  <dd className={MONEY_TEXT[batch.money] || 'text-zinc-200'} data-testid="ticket-stake">
+                    {formatMoney(ticketStake(v.ticket, batch), batch.money)}
+                  </dd>
+                </div>
+                <div className="text-right">
+                  <dt className="text-[11px] text-zinc-500">{v.result === 'pending' ? 'Potential' : 'Profit'}</dt>
+                  <dd className="text-zinc-300" data-testid="ticket-potential">
+                    {payout(v)}
+                  </dd>
+                </div>
+              </dl>
+            </article>
+          ))}
+        </div>
+      ) : (
+        <section className="card px-2">
+          {shown.length === 0 ? (
+            <p className="py-8 text-center text-sm text-zinc-500">{batch.tickets.length ? 'No PPs match.' : editing ? 'No PPs yet: add them with “+ Add PP”.' : 'No PPs yet. Press Edit to add them.'}</p>
+          ) : (
+            <table className="w-full table-fixed text-sm" data-testid="tickets">
+              <colgroup>
+                <col className="w-16" />
+                <col />
+                <col className="w-[88px]" />
+                <col className="w-[100px]" />
+                <col className="w-[120px]" />
+                <col className="w-[120px]" />
+                {editing && <col className="w-16" />}
+              </colgroup>
+              <thead>
+                <tr className="text-left text-[11px] text-zinc-500">
+                  <th className="px-2 py-2 font-medium">PP</th>
+                  <th className="px-2 py-2 font-medium">Legs</th>
+                  <th className="px-2 py-2 text-right font-medium">Odds</th>
+                  <th className="px-2 py-2 text-right font-medium">Stake</th>
+                  <th className="px-2 py-2 text-right font-medium">Potential</th>
+                  <th className="px-2 py-2 font-medium">Status</th>
+                  {editing && <th />}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </section>
+              </thead>
+              <tbody>
+                {shown.map((v) => (
+                  <tr key={v.ticket.id} className="border-t border-zinc-900 align-top" data-testid="ticket" data-number={v.ticket.number} data-status={v.status}>
+                    <td className="px-2 py-1.5 font-semibold text-zinc-200">
+                      PP {v.ticket.number}
+                      {marks(v)}
+                    </td>
+                    <td className="px-2 py-1.5">
+                      <div className="flex flex-wrap gap-1">
+                        {v.legs.map((l) => (
+                          <button key={l.id} className={`px-1.5 text-[11px] leading-5 ${legTone(l)}`} {...legProps(l)}>
+                            {l.selection}
+                          </button>
+                        ))}
+                      </div>
+                    </td>
+                    <td className="whitespace-nowrap px-2 py-1.5 text-right tabular-nums text-zinc-200" data-testid="ticket-odds">
+                      {formatOdds(v.odds, 2)}
+                      {v.estimated && <div className="text-[10px] text-zinc-500">estimated</div>}
+                    </td>
+                    <td className={`whitespace-nowrap px-2 py-1.5 text-right tabular-nums ${MONEY_TEXT[batch.money] || 'text-zinc-200'}`}><span data-testid="ticket-stake">{formatMoney(ticketStake(v.ticket, batch), batch.money)}</span></td>
+                    <td className="whitespace-nowrap px-2 py-1.5 text-right tabular-nums text-zinc-300" data-testid="ticket-potential">
+                      {payout(v)}
+                    </td>
+                    <td className="px-2 py-1.5">
+                      {status(v)}
+                    </td>
+                    {editing && (
+                      <td className="whitespace-nowrap px-1 py-1.5 text-right">
+                        {tools(v)}
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
+      )}
     </div>
   );
 }

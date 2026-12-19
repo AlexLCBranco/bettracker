@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-19
+- BT-128 — PP: see each PP as a card (v0.166.0)
+  A batch's Tickets tab has a Rows / Cards switch, remembered; Cards shows each PP on its own card with its legs one per line (odds and result), total odds, stake, potential or profit and status, with the same filters, sorting and warnings as the rows.
 - BT-127 — PP: each leg's tier shown by colour on the Tickets tab (v0.165.0)
   Each leg's border on a batch's Tickets tab is its tier's colour (Major-major white, Major blue, Major 2 cyan, PP shot pink), with a key above the list and the tier in the tooltip; won, lost and void still show as the fill.
 
