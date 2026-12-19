@@ -343,7 +343,7 @@ export function ReplaceLeg({ batch, leg, onSave, onClose }: { batch: PPBatch; le
                       <td className="whitespace-nowrap px-2 py-1.5 text-right tabular-nums text-zinc-400" data-testid="replace-return">
                         {change(formatMoney(l.before.potential, pm), formatMoney(l.after.potential, pm))}
                       </td>
-                      <td className={`whitespace-nowrap px-2 py-1.5 text-right tabular-nums ${MONEY_TEXT[batch.money] || 'text-zinc-200'}`}>
+                      <td className={`whitespace-nowrap px-2 py-1.5 text-right tabular-nums ${MONEY_TEXT[l.after.money] || 'text-zinc-200'}`}>
                         {swap ? (
                           <input
                             className="field w-20 py-0.5 text-right text-xs"
@@ -354,7 +354,7 @@ export function ReplaceLeg({ batch, leg, onSave, onClose }: { batch: PPBatch; le
                             aria-label={`${n} stake`}
                           />
                         ) : (
-                          formatMoney(l.stake, batch.money)
+                          formatMoney(l.stake, l.after.money)
                         )}
                       </td>
                       <td className="px-2 py-1.5 text-right">

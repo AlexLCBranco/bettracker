@@ -5,9 +5,10 @@
 
 import { useMemo, useState } from 'react';
 import { formatMoney, formatOdds, MONEY_SYMBOL, parseNumber } from '@/lib/money';
-import { mostPPs, stakeRule, type BatchInput, type PPBatch } from '@/lib/pp';
+import { stakeRule, type BatchInput, type PPBatch } from '@/lib/pp';
+import { mostPaid } from '@/lib/ppBonus';
 import { type Generated, type PPScheme, type Preview } from '@/lib/ppBuilder';
-import { ceilingHelp, longestPP } from '@/lib/ppCeiling';
+import { ceilingHelp, longestPP, type Fit } from '@/lib/ppCeiling';
 import type { Money } from '@/lib/types';
 
 export const ceilingText = (n: number) => n.toFixed(2).replace('.', ',');
@@ -93,16 +94,19 @@ export function useCeiling(batch: PPBatch, save: (p: Partial<BatchInput>) => unk
   };
 }
 
-/** Under Generate: stakes lowered to fit, or why it waits and what would fit. `batch`: with the ceiling as typed. */
-export function CeilingNotes({ batch, s, gen, pv, edit, setS }: { batch: PPBatch; s: PPScheme; gen: Generated; pv: Preview; edit: CeilingEdit; setS(f: (x: PPScheme) => PPScheme): void }) {
+/** Under Generate: stakes lowered to fit, or why it waits and what would fit. `batch`: with the ceiling (and the bonus, BT-134) as typed. */
+export function CeilingNotes({ batch, s, gen, pv, missing, setS }: { batch: PPBatch; s: PPScheme; gen: Generated; pv: Preview; missing: boolean; setS(f: (x: PPScheme) => PPScheme): void }) {
   const { ceiling } = batch;
   const rule = stakeRule(batch);
-  const most = ceiling == null ? Infinity : mostPPs(rule, ceiling);
+  const most = mostPaid(batch);
   const never = s.count > most;
   const over = never || pv.over > 0;
   const help = useMemo(() => (over ? ceilingHelp(batch, s) : null), [over, batch, s]);
   const f = (n: number) => formatMoney(n, batch.money);
-  if (edit.missing)
+  // with a bonus the ceiling is what he'd add himself
+  const mixed = batch.money !== 'bonus' && batch.bonus != null;
+  const cost = (x: Pick<Fit, 'total' | 'own'>) => (mixed ? `you add ${f(x.own)}` : f(x.total));
+  if (missing)
     return (
       <p className="text-sm text-amber-300" role="alert" data-testid="ceiling-missing">
         Type the cost ceiling, or turn it off.
@@ -112,7 +116,7 @@ export function CeilingNotes({ batch, s, gen, pv, edit, setS }: { batch: PPBatch
   if (!over)
     return pv.lowered && pv.lowered.to !== pv.lowered.from ? (
       <p className="text-sm text-sky-300" data-testid="stakes-lowered">
-        Stakes lowered to fit your ceiling: {rule.kind === 'average' ? `${f(pv.lowered.to)} on average instead of ${f(pv.lowered.from)}` : `from ${f(pv.lowered.to)} instead of ${f(pv.lowered.from)}`}.
+        Stakes lowered to fit {mixed ? `the ${f(ceiling)} you'd add` : 'your ceiling'}: {rule.kind === 'average' ? `${f(pv.lowered.to)} on average instead of ${f(pv.lowered.from)}` : `from ${f(pv.lowered.to)} instead of ${f(pv.lowered.from)}`}.
       </p>
     ) : null;
   const shot = batch.tiers.at(-1)?.name ?? 'PP shot';
@@ -123,7 +127,11 @@ export function CeilingNotes({ batch, s, gen, pv, edit, setS }: { batch: PPBatch
       <p>
         {never ? (
           <>
-            Your ceiling of {f(ceiling)} can never pay for {s.count} PPs: at {f(rule.lowest)} each, it pays for {most === 0 ? 'none' : `${most} PP${most === 1 ? '' : 's'} at the very most`}.
+            {mixed ? `The bonus of ${formatMoney(batch.bonus!, batch.money === 'real' ? 'bonus' : batch.money)} and ${f(ceiling)} of your own` : `Your ceiling of ${f(ceiling)}`} can never pay for {s.count} PPs: at {f(rule.lowest)} each, {mixed ? 'they pay' : 'it pays'} for {most === 0 ? 'none' : `${most} PP${most === 1 ? '' : 's'} at the very most`}.
+          </>
+        ) : mixed ? (
+          <>
+            This batch takes {f(pv.own)} of your own money on top of the bonus{rule.hard ? '' : ', with every stake as low as it can go'}. Add {f(pv.over)} more{help?.fewer ? `, or ${s.count - help.fewer.count} fewer PPs` : ''}.
           </>
         ) : (
           <>
@@ -141,21 +149,21 @@ export function CeilingNotes({ batch, s, gen, pv, edit, setS }: { batch: PPBatch
         {(help?.fewer || (!never && help?.shuffle)) && <span>What would fit:</span>}
         {help?.fewer && (
           <button type="button" className="chip" onClick={() => setS((x) => ({ ...x, count: help.fewer!.count, seed: help.fewer!.seed }))}>
-            {help.fewer.count} PPs ({f(help.fewer.total)})
+            {help.fewer.count} PPs ({cost(help.fewer)})
           </button>
         )}
         {!never && help?.shuffle && (
           <button type="button" className="chip" title="Same PPs and legs, drawn again" onClick={() => setS((x) => ({ ...x, seed: help.shuffle!.seed }))}>
-            Shuffle to a draw that fits ({f(help.shuffle.total)})
+            Shuffle to a draw that fits ({cost(help.shuffle)})
           </button>
         )}
         {other && (
           <span>
             No lower number of PPs fits with these legs. {other.count} PPs with {other.shots} {shot}
-            {other.shots === 1 ? '' : 's'} would, for about {f(other.total)}: {other.add ? `add ${other.add} at about ${formatOdds(other.odds, 2)}` : `take out ${other.out.map((l) => l.selection || 'a shot').join(', ')}`}.
+            {other.shots === 1 ? '' : 's'} would{mixed ? ` (${cost(other)})` : `, for about ${cost(other)}`}: {other.add ? `add ${other.add} at about ${formatOdds(other.odds, 2)}` : `take out ${other.out.map((l) => l.selection || 'a shot').join(', ')}`}.
           </span>
         )}
-        {help && !help.fewer && !other && <span>No lower number of PPs fits with these legs: raise the ceiling or use {shot}s with odds closer together.</span>}
+        {help && !help.fewer && !other && <span>No lower number of PPs fits with these legs: {mixed ? 'add more' : 'raise the ceiling'} or use {shot}s with odds closer together.</span>}
       </div>
     </div>
   );

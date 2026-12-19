@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-19
+- BT-134 — PP: a batch paid with a bonus, topped up with your own money (v0.172.0)
+  Type the bonus and how much you would add; Build offers the batches that pays for, picks which PPs go on the bonus, and the batch line splits bonus from yours.
 - BT-133 — PP: batch sizes: Micro, Small, Medium, Big (v0.171.0)
   A new batch has a size, shown by its name: Micro is the lowest bet the book takes (0.50, or what you set for that book), Small, Medium and Big put 1.00, 2.00 or 5.00 on the average PP, Custom keeps your typed minimum; every PP still pays about the same, only Micro's floor is hard under a ceiling, and the ceiling is remembered per size.
 - BT-132 — PP: an optional ceiling on what a batch costs (v0.170.0)

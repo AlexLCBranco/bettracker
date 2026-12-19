@@ -226,12 +226,14 @@ export function bankroll(entries: MoneyEntry[], bets: Bet[], today: string, extr
   return out;
 }
 
-/** The balance of one type + book for the bet form ("what will be left"); null when it has no entry yet. */
-export function balanceOf(b: Bankroll, money: Money, book: string): number | null {
+/** One type + book's balance with its expiry dates; null when it has no entry yet. */
+export function bookBalance(b: Bankroll, money: Money, book: string): BookBalance | null {
   const t = b[money];
-  const hit = t.books.find((x) => normalize(x.book) === normalize(book)) ?? (money === 'hypothetical' ? t.books.find((x) => x.book === '') : undefined);
-  return hit ? hit.balance : null;
+  return t.books.find((x) => normalize(x.book) === normalize(book)) ?? (money === 'hypothetical' ? t.books.find((x) => x.book === '') : undefined) ?? null;
 }
+
+/** The balance of one type + book for the bet form ("what will be left"); null when it has no entry yet. */
+export const balanceOf = (b: Bankroll, money: Money, book: string): number | null => bookBalance(b, money, book)?.balance ?? null;
 
 /** Bonus converted for the bets of one book. */
 export const bookConversion = (bets: MoneyBet[], book: string) => conversion(bets.filter((b) => normalize(b.book) === normalize(book)));

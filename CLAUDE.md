@@ -43,6 +43,11 @@ the whole website, but a redesign wider than a backlog item asks for is talked t
   says whether the batch's stake is a hard floor (Micro) or soft (every other size); `fitStakes` prices the PPs, and lowers
   soft stakes together, only as far as needed, without saving it. Suggestions (`src/lib/ppCeiling.ts`) are drawn and priced
   first: never offer one that does not fit.
+- A PP batch with a bonus (BT-134): `bonus` on the batch, and then `ceiling` is HIS OWN money only (0 allowed). Each PP is paid whole by the
+  bonus (`ticket.bonus`) or by him. Read a PP's money and real payout from `ticketView` (`stake`, `money`, `bonus`, `potential`, `profit`),
+  never `batch.money` alone; a bonus PP always pays without the stake. `payBatch` (`src/lib/ppBonus.ts`) prices a batch and picks who is on
+  the bonus, `bonusOffers` (`src/lib/ppOffers.ts`) gives the ways to use it, each drawn and priced first. An all-bonus batch (money "bonus")
+  has no `bonus` field: every PP is on it and its ceiling is the bonus. In H$ a bonus is a rehearsal and touches no real or bonus balance.
 - PP batch sizes (BT-133, `src/lib/ppSize.ts`: names and amounts in one list, `PP_SIZES`): Micro = the book's lowest bet (a hard
   minimum), Small / Medium / Big = the AVERAGE stake, Custom = a typed minimum. Read a batch's size with `sizeOf`, never `batch.size`
   (absent on old batches: 0.50 is Micro, anything else Custom). Changing the size, the amount or a book's lowest bet

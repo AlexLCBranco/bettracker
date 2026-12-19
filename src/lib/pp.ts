@@ -98,6 +98,8 @@ export interface PPTicket {
   out?: string[];
   /** BT-130: what a swapped-in leg replaced ("was Liverpool ML"). */
   was?: { leg: string; text: string }[];
+  /** BT-134: paid whole by the batch's bonus; absent = his own money. In an all-bonus batch every PP is: read it with `onBonus`. */
+  bonus?: boolean;
 }
 
 export interface PPBatch {
@@ -115,8 +117,12 @@ export interface PPBatch {
   money: Money;
   /** The scheme used to build it (BT-31); null for batches made by hand. */
   scheme: Record<string, unknown> | null;
-  /** BT-132: the most the batch may cost, in its own money; absent or null = no ceiling (every batch from before). */
+  /** BT-132: the most the batch may cost, in its own money; absent or null = no ceiling (every batch from before). With a `bonus`: the most of HIS money, 0 or more. */
   ceiling?: number | null;
+  /** BT-134: the bonus that pays part of a real or hypothetical batch; absent or null = none. Never on an all-bonus batch (money "bonus"). */
+  bonus?: number | null;
+  /** BT-134: the book's conditions for the bonus, in his words. */
+  bonusNote?: string;
   notes: string;
   /** Ordered: the first is the most confident ("Major-major"). */
   tiers: PPTier[];
@@ -206,6 +212,26 @@ export function ticketOdds(t: PPTicket, legs: PPLeg[]): { odds: number; estimate
 /** A PP's stake: its own, else the batch's. */
 export const ticketStake = (t: Pick<PPTicket, 'stake'>, batch: Pick<PPBatch, 'stake'>) => t.stake ?? batch.stake;
 
+/** BT-134: is this PP paid by a bonus? In an all-bonus batch every PP is. */
+export const onBonus = (t: Pick<PPTicket, 'bonus'>, batch: Pick<PPBatch, 'money'>) => batch.money === 'bonus' || t.bonus === true;
+
+/** The money a PP's stake is in. A hypothetical batch's bonus is a rehearsal: H$ all the same. */
+export const stakeMoney = (t: Pick<PPTicket, 'bonus'>, batch: Pick<PPBatch, 'money'>): Money => (t.bonus && batch.money === 'real' ? 'bonus' : batch.money);
+
+/** What each 1.00 staked brings in when the PP wins: its odds, or without the stake on a bonus (BT-33). */
+export const winsPer = (odds: number, bonus: boolean) => (bonus ? odds - 1 : odds);
+
+/** BT-134: is the batch paid by both a bonus and his own money (or may it be)? */
+export const isMixed = (batch: Pick<PPBatch, 'money' | 'bonus' | 'tickets'>) => batch.money !== 'bonus' && (batch.bonus != null || batch.tickets.some((t) => t.bonus));
+
+/** BT-134: a PP moved to the bonus or to his own money by hand. Not placed yet, its stake moves with it so a win still brings in the same. */
+export function payWith(t: PPTicket, batch: Pick<PPBatch, 'legs' | 'money'> & Sized, bonus: boolean): PPTicket {
+  const { bonus: was, ...rest } = t;
+  const { odds } = ticketOdds(t, batch.legs);
+  const moved = !!was !== bonus && !t.placed && odds > 1 ? Math.max(stakeRule(batch).lowest, round2((ticketStake(t, batch) * winsPer(odds, !!was)) / winsPer(odds, bonus))) : t.stake;
+  return { ...rest, stake: moved, ...(bonus ? { bonus: true } : {}) };
+}
+
 /**
  * Owner, 2026-11-27: he types only the minimum per PP; each PP's stake follows so every PP pays about the same if it
  * wins. The longest PP gets the minimum; the others minimum × longest odds ÷ their odds, rounded to the cent, never under
@@ -255,17 +281,28 @@ export interface StakeFit {
 
 const sum2 = (xs: number[]) => round2(xs.reduce((a, x) => a + x, 0));
 
+/** What every PP pays by its rule. `odds`: what each 1.00 brings in (`winsPer`). */
+export const rulePays = (odds: number[], rule: StakeRule) => {
+  const top = Math.max(...odds);
+  return rule.kind === 'minimum' ? rule.amount * top : Math.max(rule.lowest * top, (rule.amount * odds.length) / odds.reduce((a, o) => a + 1 / o, 0));
+};
+/** The stakes that bring in `pays`, none under the lowest bet. */
+export const stakesPaying = (pays: number, odds: number[], rule: Pick<StakeRule, 'lowest'>) => odds.map((o) => Math.max(rule.lowest, round2(pays / o)));
+/** The amount these stakes are at, in the rule's own terms: the least one, or the average. */
+export const stakeLevel = (xs: number[], rule: Pick<StakeRule, 'kind'>) => (rule.kind === 'minimum' ? Math.min(...xs) : round2(xs.reduce((a, x) => a + x, 0) / xs.length));
+
 /**
  * The PPs' stakes at these odds, every PP paying about the same, under an optional ceiling (BT-132). A hard rule's stakes are
  * the same with and without one. A soft rule over it comes down only as far as needed, never under `lowest`: when even that
- * is over, the stakes are the lowest there can be and `over` says by how much.
+ * is over, the stakes are the lowest there can be and `over` says by how much. For bonus PPs the "odds" are `winsPer`:
+ * src/lib/ppBonus.ts prices a whole batch, whatever pays for it.
  */
 export function fitStakes(odds: number[], rule: StakeRule, ceiling: number | null = null): StakeFit {
   if (!odds.length) return { stakes: [], total: 0, over: 0, lowered: null };
   const top = Math.max(...odds);
   const least = rule.lowest * top;
-  const at = (pays: number) => odds.map((o) => Math.max(rule.lowest, round2(pays / o)));
-  const pays = rule.kind === 'minimum' ? rule.amount * top : Math.max(least, (rule.amount * odds.length) / odds.reduce((a, o) => a + 1 / o, 0));
+  const at = (pays: number) => stakesPaying(pays, odds, rule);
+  const pays = rulePays(odds, rule);
   const stakes = rule.kind === 'minimum' ? equalPayoutStakes(odds, rule.amount) : at(pays);
   const overBy = (xs: number[]) => (ceiling == null ? 0 : Math.max(0, round2(sum2(xs) - ceiling)));
   const fit = (xs: number[], lowered: StakeFit['lowered'] = null): StakeFit => ({ stakes: xs, total: sum2(xs), over: overBy(xs), lowered });
@@ -279,8 +316,7 @@ export function fitStakes(odds: number[], rule: StakeRule, ceiling: number | nul
     if (overBy(at(mid))) hi = mid;
     else lo = mid;
   }
-  const level = (xs: number[]) => (rule.kind === 'minimum' ? Math.min(...xs) : round2(xs.reduce((a, x) => a + x, 0) / xs.length));
-  return fit(at(lo), { from: level(stakes), to: level(at(lo)) });
+  return fit(at(lo), { from: stakeLevel(stakes, rule), to: stakeLevel(at(lo), rule) });
 }
 
 /** The most PPs a ceiling could ever pay for, each at the least a PP may be staked. */
@@ -290,8 +326,8 @@ export const mostPPs = (rule: Pick<StakeRule, 'lowest'>, ceiling: number) => Mat
 export const newestFirst = <T extends Pick<PPBatch, 'placedDate' | 'createdAt'>>(batches: T[]): T[] =>
   [...batches].sort((a, b) => (a.placedDate === b.placedDate ? (a.createdAt < b.createdAt ? 1 : -1) : a.placedDate < b.placedDate ? 1 : -1));
 
-/** BT-132: the ceiling a new batch of this size starts with: the last one of that size's, on or off (BT-133: a Micro batch's 10 never lands on a Big one). */
-export const startingCeiling = (batches: PPBatch[], size: PPSize): number | null => newestFirst(batches.filter((b) => sizeOf(b) === size))[0]?.ceiling ?? null;
+/** BT-132: the ceiling a new batch of this size starts with: the last one of that size's, on or off (BT-133: a Micro batch's 10 never lands on a Big one). With a bonus it is another number, his own money only: those batches are left out. */
+export const startingCeiling = (batches: PPBatch[], size: PPSize): number | null => newestFirst(batches.filter((b) => sizeOf(b) === size && b.bonus == null))[0]?.ceiling ?? null;
 
 /** BT-133: the size a new batch starts with: the last batch's (Micro with none), and its amount when that was typed. */
 export function startingSize(batches: PPBatch[]): { size: PPSize; typed: number | null } {
@@ -308,10 +344,10 @@ const restake = (batch: PPBatch, stake: number): StakeChange => ({
   ...(stake !== batch.stake && batch.tickets.some((t) => t.stake == null) ? { tickets: batch.tickets.map((t) => ({ ...t, stake: ticketStake(t, batch) })) } : {}),
 });
 
-/** BT-133: a size picked in Edit: its amount, and the ceiling last used with it. No PP's stake changes. */
+/** BT-133: a size picked in Edit: its amount, and the ceiling last used with it (with a bonus: what he'd add stays). No PP's stake changes. */
 export function pickSize(batch: PPBatch, size: PPSize, lows: LowestBets, batches: PPBatch[]): StakeChange {
   const lowest = lowestAt(lows, batch.book);
-  return { ...restake(batch, sizeAmount(size, lowest) ?? batch.stake), size, lowest, ceiling: startingCeiling(batches.filter((b) => b.id !== batch.id), size) };
+  return { ...restake(batch, sizeAmount(size, lowest) ?? batch.stake), size, lowest, ...(batch.bonus == null ? { ceiling: startingCeiling(batches.filter((b) => b.id !== batch.id), size) } : {}) };
 }
 
 /** BT-133: an amount typed over the size's in Edit: the batch is Custom. No PP's stake changes. */
@@ -324,19 +360,22 @@ export function moveBook(batch: PPBatch, book: string, lows: LowestBets): Partia
   return { book, lowest, ...(sizeOf(batch) === 'micro' ? { stake: lowest } : {}) };
 }
 
-/** BT-132: what every PP of the batch costs, placed or not, when that is over its ceiling (a stake typed higher, a PP added or a leg swapped since); else null. */
-export function overCeiling(batch: Pick<PPBatch, 'stake' | 'tickets' | 'ceiling'>): { total: number; over: number } | null {
+/** BT-134: another kind of money in Edit. All on the bonus: what was the batch's bonus is what it may cost. */
+export const pickMoney = (batch: Pick<PPBatch, 'bonus'>, money: Money): Partial<Pick<PPBatch, 'money' | 'bonus' | 'ceiling'>> => (money === 'bonus' && batch.bonus != null ? { money, bonus: null, ceiling: batch.bonus } : { money });
+
+/** BT-132: what every PP of the batch costs, placed or not, when that is over its ceiling (a stake typed higher, a PP added or a leg swapped since); else null. PPs on a bonus added to his own money never count (BT-134). */
+export function overCeiling(batch: Pick<PPBatch, 'stake' | 'tickets' | 'ceiling'> & Partial<Pick<PPBatch, 'money'>>): { total: number; over: number } | null {
   if (batch.ceiling == null) return null;
-  const total = sum2(batch.tickets.map((t) => ticketStake(t, batch)));
+  const total = sum2(batch.tickets.filter((t) => !t.bonus || batch.money === 'bonus').map((t) => ticketStake(t, batch)));
   const over = round2(total - batch.ceiling);
   return over > 0 ? { total, over } : null;
 }
 
-/** The stake a new PP at these odds gets to pay what the batch's PPs pay (the largest payout among them), never under the least its rule allows. */
-export function suggestStake(odds: number, batch: Pick<PPBatch, 'stake' | 'size' | 'lowest' | 'legs' | 'tickets'>): number {
-  const payouts = batch.tickets.map((t) => ticketStake(t, batch) * ticketOdds(t, batch.legs).odds);
+/** The stake a new PP at these odds gets to bring in what the batch's PPs do (the largest payout among them), on the bonus or not, never under the least its rule allows. */
+export function suggestStake(odds: number, batch: Pick<PPBatch, 'stake' | 'size' | 'lowest' | 'legs' | 'tickets' | 'money'>, bonus = batch.money === 'bonus'): number {
+  const payouts = batch.tickets.map((t) => ticketStake(t, batch) * winsPer(ticketOdds(t, batch.legs).odds, onBonus(t, batch)));
   const payout = payouts.length ? Math.max(...payouts) : 0;
-  return odds > 1 && payout > 0 ? Math.max(stakeRule(batch).lowest, round2(payout / odds)) : Math.max(stakeRule(batch).lowest, batch.stake);
+  return odds > 1 && payout > 0 ? Math.max(stakeRule(batch).lowest, round2(payout / winsPer(odds, bonus))) : Math.max(stakeRule(batch).lowest, batch.stake);
 }
 
 export interface TicketView {
@@ -348,9 +387,14 @@ export interface TicketView {
   estimated: boolean;
   /** Pending legs left. */
   left: number;
-  /** What it pays if it wins (bonus money: the winnings only). */
+  stake: number;
+  /** BT-134: paid by a bonus (`onBonus`). */
+  bonus: boolean;
+  /** The money its stake is in (`stakeMoney`). What it pays is in the batch's profit money, `profitMoney(batch.money)`. */
+  money: Money;
+  /** What it pays if it wins, as it is now; once won, what it paid (on a bonus: the winnings only, never the stake). */
   potential: number;
-  /** Settled: profit in the batch's profit money (bonus: real money won). 0 while pending. */
+  /** Settled: profit in the batch's profit money (on a bonus: real money won). 0 while pending. */
   profit: number;
 }
 
@@ -358,7 +402,10 @@ export function ticketView(t: PPTicket, batch: Pick<PPBatch, 'legs' | 'stake' | 
   const legs = ticketLegs(t, batch.legs);
   const result = ticketResult(legs);
   const { odds, estimated } = ticketOdds(t, batch.legs);
-  const asBet = { stake: ticketStake(t, batch), odds, result, cashout: null, money: batch.money };
+  const stake = ticketStake(t, batch);
+  const bonus = onBonus(t, batch);
+  // BT-33's rules, PP by PP; a hypothetical batch's bonus follows them too, in H$
+  const asBet = { stake, odds, result, cashout: null, money: bonus ? ('bonus' as const) : batch.money };
   return {
     ticket: t,
     legs,
@@ -367,6 +414,9 @@ export function ticketView(t: PPTicket, batch: Pick<PPBatch, 'legs' | 'stake' | 
     odds,
     estimated,
     left: legs.filter((l) => l.result === 'pending').length,
+    stake,
+    bonus,
+    money: stakeMoney(t, batch),
     potential: winReturn(asBet),
     profit: result === 'pending' ? 0 : profit(asBet),
   };
@@ -440,17 +490,23 @@ export interface BatchSummary {
   oneAway: number;
   dead: number;
   void: number;
-  /** Placed tickets only. */
+  /** Placed tickets only, whatever paid for them. */
   staked: number;
+  /** BT-134: of that, on a bonus and on his own (or hypothetical) money. */
+  stakedBonus: number;
+  stakedOwn: number;
   /** What the settled placed tickets paid back (bonus: real winnings; void: the stake back). */
   returned: number;
+  /** Against his own money: a bonus PP never costs any. */
   profit: number;
-  /** Bonus batches: real money won / bonus spent (BT-33). */
+  /** Real money the settled bonus PPs won. */
+  bonusWon: number;
+  /** That / the bonus they spent (BT-33); null with none spent. */
   converted: number | null;
 }
 
 export function batchSummary(batch: PPBatch): BatchSummary {
-  const s: BatchSummary = { tickets: batch.tickets.length, won: 0, alive: 0, oneAway: 0, dead: 0, void: 0, staked: 0, returned: 0, profit: 0, converted: null };
+  const s: BatchSummary = { tickets: batch.tickets.length, won: 0, alive: 0, oneAway: 0, dead: 0, void: 0, staked: 0, stakedBonus: 0, stakedOwn: 0, returned: 0, profit: 0, bonusWon: 0, converted: null };
   let bonusSpent = 0;
   for (const t of batch.tickets) {
     const v = ticketView(t, batch);
@@ -462,29 +518,37 @@ export function batchSummary(batch: PPBatch): BatchSummary {
       if (v.status === 'one-away') s.oneAway++;
     }
     if (!t.placed) continue;
-    const stake = ticketStake(t, batch);
+    const { stake } = v;
     s.staked += stake;
+    if (v.bonus) s.stakedBonus += stake;
+    else s.stakedOwn += stake;
     if (v.result === 'pending') continue;
     s.profit += v.profit;
     // bonus money: the stake was never real money, so what came back is the winnings (and nothing on a void)
-    s.returned += batch.money === 'bonus' ? v.profit : stake + v.profit;
-    if (batch.money === 'bonus') bonusSpent += bonusSpentOf({ stake, result: v.result });
+    s.returned += v.bonus ? v.profit : stake + v.profit;
+    if (!v.bonus) continue;
+    s.bonusWon += v.profit;
+    bonusSpent += bonusSpentOf({ stake, result: v.result });
   }
-  s.staked = round2(s.staked);
-  s.returned = round2(s.returned);
-  s.profit = round2(s.profit);
-  if (batch.money === 'bonus') s.converted = bonusSpent > 0 ? s.profit / bonusSpent : null;
+  for (const k of ['staked', 'stakedBonus', 'stakedOwn', 'returned', 'profit', 'bonusWon'] as const) s[k] = round2(s[k]);
+  s.converted = bonusSpent > 0 ? s.bonusWon / bonusSpent : null;
   return s;
 }
 
-/** Placed tickets as money items for the bankroll (BT-33). */
+/**
+ * Placed tickets as money items for the bankroll (BT-33), each in its own money (BT-134): a bonus PP comes out of the
+ * bonus balance and its winnings go to the real one. A hypothetical batch's bonus touches neither: in H$ its stake costs
+ * nothing, and a win brings in the winnings (the same as a cash-out of them on a stake of 0).
+ */
 export function ticketMoney(batches: PPBatch[]) {
   return batches.flatMap((b) =>
     b.tickets
       .filter((t) => t.placed)
       .map((t) => {
         const v = ticketView(t, b);
-        return { money: b.money, book: b.book, placedDate: b.placedDate, stake: ticketStake(t, b), odds: v.odds, result: v.result, cashout: null };
+        const item = { money: v.money, book: b.book, placedDate: b.placedDate, stake: v.stake, odds: v.odds, result: v.result, cashout: null };
+        if (!v.bonus || b.money !== 'hypothetical') return item;
+        return { ...item, stake: 0, ...(v.result === 'pending' ? {} : { result: 'cash-out' as const, cashout: v.profit }) };
       }),
   );
 }
@@ -513,8 +577,12 @@ export function validateBatch(raw: unknown): ValidatedBatch {
   if (!(targetOdds > 1)) return { ok: false, error: 'Target odds must be above 1' };
   const money = (r.money ?? 'real') as Money;
   if (!MONEY.includes(money)) return { ok: false, error: 'Money must be real, bonus or hypothetical' };
-  const ceiling = r.ceiling == null || r.ceiling === '' ? null : round2(num(r.ceiling) ?? 0);
-  if (ceiling != null && !(ceiling > 0)) return { ok: false, error: 'The cost ceiling must be a number above 0' };
+  const bonus = r.bonus == null || r.bonus === '' || money === 'bonus' ? null : round2(num(r.bonus) ?? 0);
+  if (bonus != null && !(bonus > 0)) return { ok: false, error: 'The bonus must be a number above 0' };
+  const bonusNote = str(r.bonusNote, 300);
+  // with a bonus the ceiling is what he adds of his own: none typed is 0
+  const ceiling = r.ceiling == null || r.ceiling === '' ? (bonus != null ? 0 : null) : round2(num(r.ceiling) ?? -1);
+  if (ceiling != null && !(bonus != null ? ceiling >= 0 : ceiling > 0)) return { ok: false, error: bonus != null ? 'Your own money must be a number, 0 or more' : 'The cost ceiling must be a number above 0' };
   const scheme = r.scheme && typeof r.scheme === 'object' && !Array.isArray(r.scheme) ? (r.scheme as Record<string, unknown>) : null;
 
   const rawTiers = Array.isArray(r.tiers) && r.tiers.length ? r.tiers : DEFAULT_TIERS;
@@ -599,10 +667,11 @@ export function validateBatch(raw: unknown): ValidatedBatch {
       ...(Object.keys(legOdds).length ? { legOdds } : {}),
       ...(out.length ? { out } : {}),
       ...(was.length ? { was } : {}),
+      ...(tr.bonus === true ? { bonus: true } : {}),
     });
   }
   tickets.sort((a, b) => a.number - b.number);
-  return { ok: true, value: { name, placedDate, book: str(r.book), stake, ...(size ? { size } : {}), ...(lowest != null ? { lowest } : {}), targetOdds, money, scheme, ...(ceiling != null ? { ceiling } : {}), notes: str(r.notes, 2000), tiers, legs, tickets } };
+  return { ok: true, value: { name, placedDate, book: str(r.book), stake, ...(size ? { size } : {}), ...(lowest != null ? { lowest } : {}), targetOdds, money, scheme, ...(ceiling != null ? { ceiling } : {}), ...(bonus != null ? { bonus } : {}), ...(bonusNote ? { bonusNote } : {}), notes: str(r.notes, 2000), tiers, legs, tickets } };
 }
 
 /** A short random id for legs, tickets and tiers made in the browser. */

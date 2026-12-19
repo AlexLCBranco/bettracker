@@ -119,7 +119,9 @@ const SCHEMA = [
     updated_at TEXT NOT NULL,
     ceiling REAL,
     size TEXT,
-    lowest REAL
+    lowest REAL,
+    bonus REAL,
+    bonus_note TEXT
   )`,
   `CREATE TABLE IF NOT EXISTS pp_legs (
     id TEXT NOT NULL,
@@ -194,6 +196,7 @@ const SCHEMA = [
     odds_override REAL,
     stake REAL,
     replaced TEXT,
+    bonus INTEGER,
     PRIMARY KEY (batch_id, id)
   )`,
   // BT-111: pictures in a bet's Pre / Live / Post description (shrunk WebP, the bytes as a blob); never read with the bets
@@ -285,11 +288,16 @@ export async function migrate(c: Client): Promise<void> {
   // BT-133: its size and the book's lowest bet then (NULL = from before: `sizeOf` reads it from the stake)
   if (!batchCols.has('size')) await addColumn(c, 'ALTER TABLE pp_batches ADD COLUMN size TEXT');
   if (!batchCols.has('lowest')) await addColumn(c, 'ALTER TABLE pp_batches ADD COLUMN lowest REAL');
+  // BT-134: the bonus that pays part of it, and the book's conditions (NULL = none, as every batch from before)
+  if (!batchCols.has('bonus')) await addColumn(c, 'ALTER TABLE pp_batches ADD COLUMN bonus REAL');
+  if (!batchCols.has('bonus_note')) await addColumn(c, 'ALTER TABLE pp_batches ADD COLUMN bonus_note TEXT');
   // existing PPs have no stake of their own: they keep the batch's
   const ppCols = new Set((await c.execute('PRAGMA table_info(pp_tickets)')).rows.map((r) => String(r.name)));
   if (!ppCols.has('stake')) await addColumn(c, 'ALTER TABLE pp_tickets ADD COLUMN stake REAL');
   // BT-130: a PP's own leg prices, the legs left out of it and what was swapped ({ legOdds, out, was } as JSON; NULL = none)
   if (!ppCols.has('replaced')) await addColumn(c, 'ALTER TABLE pp_tickets ADD COLUMN replaced TEXT');
+  // BT-134: 1 = paid by the batch's bonus; NULL = by the batch's own money, as every PP from before
+  if (!ppCols.has('bonus')) await addColumn(c, 'ALTER TABLE pp_tickets ADD COLUMN bonus INTEGER');
   // existing PP legs are single selections, not combos
   const ppLegCols = new Set((await c.execute('PRAGMA table_info(pp_legs)')).rows.map((r) => String(r.name)));
   if (!ppLegCols.has('parts')) await addColumn(c, "ALTER TABLE pp_legs ADD COLUMN parts TEXT NOT NULL DEFAULT '[]'");
@@ -737,7 +745,7 @@ async function readBatches(c: Client, id?: string): Promise<PPBatch[]> {
   for (const r of t!.rows) {
     const k = s(r.batch_id);
     if (!tickets.has(k)) tickets.set(k, []);
-    tickets.get(k)!.push({ id: s(r.id), number: Number(r.number), legIds: parseJSON<string[]>(r.leg_ids, []), placed: Number(r.placed) === 1, oddsOverride: n(r.odds_override), stake: n(r.stake), ...parseJSON<Pick<PPTicket, 'legOdds' | 'out' | 'was'>>(r.replaced, {}) });
+    tickets.get(k)!.push({ id: s(r.id), number: Number(r.number), legIds: parseJSON<string[]>(r.leg_ids, []), placed: Number(r.placed) === 1, oddsOverride: n(r.odds_override), stake: n(r.stake), ...parseJSON<Pick<PPTicket, 'legOdds' | 'out' | 'was'>>(r.replaced, {}), ...(Number(r.bonus) === 1 ? { bonus: true } : {}) });
   }
   return b!.rows.map((r) => ({
     id: s(r.id),
@@ -751,6 +759,8 @@ async function readBatches(c: Client, id?: string): Promise<PPBatch[]> {
     ...(isPPSize(r.size) ? { size: r.size } : {}),
     ...(r.lowest != null ? { lowest: Number(r.lowest) } : {}),
     ...(r.ceiling != null ? { ceiling: Number(r.ceiling) } : {}),
+    ...(r.bonus != null ? { bonus: Number(r.bonus) } : {}),
+    ...(r.bonus_note ? { bonusNote: s(r.bonus_note) } : {}),
     notes: s(r.notes),
     tiers: parseJSON(r.tiers, []),
     legs: legs.get(s(r.id)) ?? [],
@@ -767,8 +777,8 @@ export async function getBatch(id: string): Promise<PPBatch | null> {
 function batchStatements(b: PPBatch): InStatement[] {
   return [
     {
-      sql: 'INSERT OR REPLACE INTO pp_batches (id, name, placed_date, book, stake, target_odds, money, scheme, notes, tiers, created_at, updated_at, ceiling, size, lowest) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-      args: [b.id, b.name, b.placedDate, b.book, b.stake, b.targetOdds, b.money, b.scheme ? JSON.stringify(b.scheme) : null, b.notes, JSON.stringify(b.tiers), b.createdAt, b.updatedAt, b.ceiling ?? null, b.size ?? null, b.lowest ?? null],
+      sql: 'INSERT OR REPLACE INTO pp_batches (id, name, placed_date, book, stake, target_odds, money, scheme, notes, tiers, created_at, updated_at, ceiling, size, lowest, bonus, bonus_note) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+      args: [b.id, b.name, b.placedDate, b.book, b.stake, b.targetOdds, b.money, b.scheme ? JSON.stringify(b.scheme) : null, b.notes, JSON.stringify(b.tiers), b.createdAt, b.updatedAt, b.ceiling ?? null, b.size ?? null, b.lowest ?? null, b.bonus ?? null, b.bonusNote || null],
     },
     { sql: 'DELETE FROM pp_legs WHERE batch_id = ?', args: [b.id] },
     { sql: 'DELETE FROM pp_tickets WHERE batch_id = ?', args: [b.id] },
@@ -777,8 +787,8 @@ function batchStatements(b: PPBatch): InStatement[] {
       args: [l.id, b.id, i, l.sport, l.game, l.market, l.selection, l.odds, l.tier, l.result, l.actual, l.note, JSON.stringify(l.parts), l.fullOdds ?? null],
     })),
     ...b.tickets.map((t) => ({
-      sql: 'INSERT INTO pp_tickets (id, batch_id, number, leg_ids, placed, odds_override, stake, replaced) VALUES (?,?,?,?,?,?,?,?)',
-      args: [t.id, b.id, t.number, JSON.stringify(t.legIds), t.placed ? 1 : 0, t.oddsOverride, t.stake, t.legOdds || t.out || t.was ? JSON.stringify({ legOdds: t.legOdds, out: t.out, was: t.was }) : null],
+      sql: 'INSERT INTO pp_tickets (id, batch_id, number, leg_ids, placed, odds_override, stake, replaced, bonus) VALUES (?,?,?,?,?,?,?,?,?)',
+      args: [t.id, b.id, t.number, JSON.stringify(t.legIds), t.placed ? 1 : 0, t.oddsOverride, t.stake, t.legOdds || t.out || t.was ? JSON.stringify({ legOdds: t.legOdds, out: t.out, was: t.was }) : null, t.bonus ? 1 : null],
     })),
   ];
 }

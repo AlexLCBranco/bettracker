@@ -1,29 +1,31 @@
 // BT-132: a PP batch over its cost ceiling: what to change so that it fits. Every number offered was drawn and priced
 // first with the builder's own rules (even shots and Majors, games apart, minimum odds), so it really fits.
 
-import { mostPPs, stakeRule, type PPBatch, type PPLeg, type PPTicket } from './pp';
+import type { PPBatch, PPLeg, PPTicket } from './pp';
+import { mostPaid, type Paid } from './ppBonus';
 import { effectiveScheme, evenGroups, generate, majorSplits, nearestCounts, type PPScheme, preview, roles, typicalShotOdds, without } from './ppBuilder';
 
-type Pool = Pick<PPBatch, 'legs' | 'tiers' | 'stake' | 'size' | 'lowest' | 'ceiling'>;
+type Pool = Pick<PPBatch, 'legs' | 'tiers'> & Paid;
 
-/** A draw that fits: its seed and what it costs. */
+/** A draw that fits: its seed, what it costs, and how much of that is not on a bonus (BT-134). */
 export interface Fit {
   seed: number;
   total: number;
+  own: number;
 }
 
 export interface CeilingHelp {
   /** The nearest lower number of PPs that fits with the legs in the pool. */
   fewer: (Fit & { count: number }) | null;
   /** Only when there is none: the nearest number of PPs and shots that would (shots to take out, or how many to add at `odds`). */
-  withShots: { count: number; shots: number; total: number; out: PPLeg[]; add: number; odds: number } | null;
+  withShots: { count: number; shots: number; total: number; own: number; out: PPLeg[]; add: number; odds: number } | null;
   /** Another draw of the same number of PPs that fits. */
   shuffle: Fit | null;
 }
 
 /** The first of `tries` draws, from the scheme's own seed on, that breaks no rule and fits the ceiling. */
 function firstFit(pool: Pool, s: PPScheme, tries: number): Fit | null {
-  if (pool.ceiling != null && s.count > mostPPs(stakeRule(pool), pool.ceiling)) return null;
+  if (s.count > mostPaid(pool)) return null;
   const eff = effectiveScheme(pool, s);
   for (let i = 0; i < tries; i++) {
     const x = { ...eff, seed: s.seed + i };
@@ -31,10 +33,14 @@ function firstFit(pool: Pool, s: PPScheme, tries: number): Fit | null {
     if (!g.even.ok) return null; // no seed changes that
     if (!g.tickets.length || g.underMin) continue;
     const pv = preview(pool, x, g);
-    if (!pv.over) return { seed: x.seed, total: pv.totalStake };
+    if (!pv.over) return { seed: x.seed, total: pv.totalStake, own: pv.own };
   }
   return null;
 }
+
+/** Legs not found yet, each from a game of its own, to draw with. */
+export const stillToFind = (n: number, tier: string, odds: number): PPLeg[] =>
+  Array.from({ length: n }, (_, i) => ({ id: `new-${tier}-${i}`, sport: '', game: '', market: '', selection: '', odds, tier, result: 'pending', actual: '', note: '', parts: [] }));
 
 /** The PPs and shots, both near what there is, that would fit: shots taken out of the pool, or typical ones added. */
 function withOtherShots(pool: Pool, s: PPScheme, most: number): CeilingHelp['withShots'] {
@@ -57,11 +63,11 @@ function withOtherShots(pool: Pool, s: PPScheme, most: number): CeilingHelp['wit
   for (const { count, n } of near.slice(0, 25)) {
     const add = Math.max(0, n - have);
     const pools: PPLeg[][] = add
-      ? [[...pool.legs, ...Array.from({ length: add }, (_, i): PPLeg => ({ id: `new-shot-${i}`, sport: '', game: '', market: '', selection: '', odds, tier, result: 'pending', actual: '', note: '', parts: [] }))]]
+      ? [[...pool.legs, ...stillToFind(add, tier, odds)]]
       : [pool.legs.filter((l) => !longest.slice(0, have - n).includes(l)), without(pool, s, tier, have - n).legs];
     for (const legs of pools) {
       const fit = firstFit({ ...pool, legs }, { ...s, count }, 3);
-      if (fit) return { count, shots: n, total: fit.total, out: pool.legs.filter((l) => !legs.includes(l)), add, odds };
+      if (fit) return { count, shots: n, total: fit.total, own: fit.own, out: pool.legs.filter((l) => !legs.includes(l)), add, odds };
     }
   }
   return null;
@@ -71,7 +77,7 @@ function withOtherShots(pool: Pool, s: PPScheme, most: number): CeilingHelp['wit
 export function ceilingHelp(pool: Pool, s: PPScheme): CeilingHelp {
   const none: CeilingHelp = { fewer: null, withShots: null, shuffle: null };
   if (pool.ceiling == null || !pool.legs.length) return none;
-  const most = mostPPs(stakeRule(pool), pool.ceiling);
+  const most = mostPaid(pool);
   const { shotsPerPP } = effectiveScheme(pool, s);
   const tries = (count: number, draws: number) => Math.max(4, Math.min(24, Math.round(draws / count)));
   let fewer: CeilingHelp['fewer'] = null;

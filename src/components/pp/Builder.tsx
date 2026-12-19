@@ -6,11 +6,14 @@
 import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useApp } from '@/components/AppProvider';
 import { BalanceHint } from '@/components/Bankroll';
+import { MONEY_TEXT } from '@/components/moneyStyle';
 import { OddsInput } from '@/components/OddsInput';
-import { formatMoney, formatOdds, oddsFromText, parseNumber, profitMoney } from '@/lib/money';
-import { mostPPs, newestFirst, ppId, raisedAverage, stakeRule, ticketStake, ticketView, type BatchInput, type PPBatch } from '@/lib/pp';
+import { formatMoney, formatOdds, MONEY_SYMBOL, oddsFromText, parseNumber, profitMoney } from '@/lib/money';
+import { isMixed, newestFirst, payWith, ppId, raisedAverage, stakeRule, ticketView, type BatchInput, type PPBatch, type PPTicket } from '@/lib/pp';
+import { mostPaid } from '@/lib/ppBonus';
 import { effectiveScheme, evenCheck, evenGroups, fullGameText, generate, type MajorFix, majorSplits, nearestCounts, repeatText, shotPairRepeats, shotsForNoRepeats, type Split, majorLevels, mmGroups, perLevel, placeLine, preview, propose, roles, shotPlan, startingScheme, typicalShotOdds, type PPScheme } from '@/lib/ppBuilder';
 import { sizeLabel, sizeOf, stakeLabel } from '@/lib/ppSize';
+import { BonusField, bonusMoney, BonusNoteField, BonusOffers, BonusWarnings, PlaceMoney, useBonus, useBonusAt } from './Bonus';
 import { CeilingField, CeilingNotes, useCeiling } from './Ceiling';
 
 const ROLE_TEXT = { every: 'on every PP', share: 'each on the same number of PPs', fixed: 'each on the same number of PPs' } as const;
@@ -53,9 +56,16 @@ export function Builder({ batch, save, editPool, scheme }: { batch: PPBatch; sav
   const gen = useMemo(() => generate(batch, eff), [batch, eff]);
   // BT-132: the ceiling counts as it is typed, before it is saved
   const ceiling = useCeiling(batch, save);
-  const priced = useMemo(() => ({ ...batch, ceiling: ceiling.value }), [batch, ceiling.value]);
+  // BT-134: so does the bonus, and with one the ceiling is what he'd add himself
+  const bonus = useBonus(batch, save);
+  const bonusAt = useBonusAt(batch.book, batch.money);
+  const mixed = bonus.value != null;
+  const noBonus = bonus.bonusText.trim() === '' && batch.bonus == null;
+  const limit = mixed ? bonus.own : batch.bonus != null ? null : ceiling.value;
+  const limitMissing = noBonus && ceiling.missing;
+  const priced = useMemo(() => ({ ...batch, bonus: bonus.value, ceiling: limit }), [batch, bonus.value, limit]);
   const pv = useMemo(() => preview(priced, eff, gen), [priced, eff, gen]);
-  const ceilingWaits = ceiling.missing || pv.over > 0 || (ceiling.value != null && s.count > mostPPs(stakeRule(batch), ceiling.value));
+  const ceilingWaits = limitMissing || bonus.missing || pv.over > 0 || s.count > mostPaid(priced);
   const turns = mmGroups(batch.legs, batch.tiers).filter((g) => g.length > 1);
   const pool = shotPlan(batch, s, typicalShotOdds(batch));
   const shot = batch.tiers.at(-1)?.name ?? 'PP shot';
@@ -69,7 +79,7 @@ export function Builder({ batch, save, editPool, scheme }: { batch: PPBatch; sav
     const settled = batch.legs.some((l) => l.result !== 'pending');
     if (batch.tickets.length && !window.confirm(`Replace the ${batch.tickets.length} PPs of this batch with ${gen.tickets.length} new ones?${settled ? ' Some legs are already settled.' : ''}`)) return;
     // each PP its own stake, every PP paying about the same (the size says from what: BT-133)
-    void save({ tickets: gen.tickets.map((t, i) => ({ ...t, id: ppId('pp'), stake: pv.stakes[i]! })), scheme: { ...s } as unknown as Record<string, unknown>, ceiling: ceiling.value });
+    void save({ tickets: gen.tickets.map((t, i) => ({ ...t, id: ppId('pp'), stake: pv.stakes[i]!, ...(mixed && pv.onBonus[i] ? { bonus: true } : {}) })), scheme: { ...s } as unknown as Record<string, unknown>, bonus: bonus.value, ceiling: limit });
     notify(`${gen.tickets.length} PPs generated: tick them as you place them`);
   };
 
@@ -118,7 +128,18 @@ export function Builder({ batch, save, editPool, scheme }: { batch: PPBatch; sav
           <span className="font-semibold">Average PP:</span> <span>{proposal.message}</span>
         </div>
         <p className="text-[11px] text-zinc-500">The target is a guide (about it is fine); the minimum is not: no PP goes under it. One Major per PP is where it starts; the last batch&apos;s scheme is where the next one starts.</p>
-        <CeilingField on={ceiling.on} text={ceiling.text} money={batch.money} onToggle={ceiling.toggle} onText={ceiling.type} onDone={ceiling.done} />
+        <div className="flex flex-wrap items-center gap-x-8 gap-y-1">
+          <BonusField money={batch.money} bonus={bonus.bonusText} own={bonus.ownText} onBonus={bonus.typeBonus} onOwn={bonus.typeOwn} onDone={bonus.done} onUse={bonus.use} at={bonusAt} locked={bonus.locked} />
+          {noBonus && <CeilingField on={ceiling.on} text={ceiling.text} money={batch.money} onToggle={ceiling.toggle} onText={ceiling.type} onDone={ceiling.done} />}
+          {(!noBonus || batch.money === 'bonus') && <BonusNoteField value={bonus.noteText} onChange={bonus.typeNote} onDone={bonus.done} />}
+        </div>
+        {bonus.missing && (
+          <p className="text-sm text-amber-300" role="alert" data-testid="bonus-missing">
+            Type the bonus and what you&apos;d add as amounts, or leave the bonus empty.
+          </p>
+        )}
+        <BonusWarnings batch={priced} />
+        {mixed && !bonus.missing && !bonus.locked && <BonusOffers batch={priced} s={s} setS={scheme.setS} />}
         <Preview batch={priced} s={s} pv={pv} />
       </Step>
 
@@ -135,7 +156,7 @@ export function Builder({ batch, save, editPool, scheme }: { batch: PPBatch; sav
           </button>
           {gen.dropped > 0 && <span className="text-xs text-amber-300">{gen.dropped} PPs are the same as another (too few legs to make them all different).</span>}
         </div>
-        <CeilingNotes batch={priced} s={s} gen={gen} pv={pv} edit={ceiling} setS={scheme.setS} />
+        <CeilingNotes batch={priced} s={s} gen={gen} pv={pv} missing={limitMissing} setS={scheme.setS} />
         {gen.even.shots && (
           <p className="text-sm text-red-300" role="alert" data-testid="not-even">
             Your {pool.have} {shot}s do not split evenly over {s.count} PPs × {eff.shotsPerPP}: every {shot} must be on the same number of PPs. <SplitFix sp={pool.poolSplit} near={nearestCounts(s.count, evenGroups(batch, s, eff.shotsPerPP))} perPP={eff.shotsPerPP} scheme={scheme} pool />
@@ -176,7 +197,8 @@ export function Builder({ batch, save, editPool, scheme }: { batch: PPBatch; sav
             {gen.underMin} PPs would be under the minimum {s.bandMin}: add longer-priced legs, a {shot} more per PP, or lower the minimum.
           </p>
         )}
-        <BalanceHint money={batch.money} book={batch.book} stake={pv.totalStake} />
+        {mixed && batch.money === 'real' && <BalanceHint money="bonus" book={batch.book} stake={pv.bonusUsed} />}
+        <BalanceHint money={batch.money} book={batch.book} stake={mixed ? pv.own : pv.totalStake} />
       </Step>
 
       <Step n={4} title="Place">
@@ -440,6 +462,7 @@ function Preview({ batch, s, pv }: { batch: PPBatch; s: PPScheme; pv: ReturnType
   const f = (n: number) => n.toFixed(2);
   const size = sizeOf(batch);
   const raised = raisedAverage(stakeRule(batch), pv.stakes);
+  const mixed = batch.money !== 'bonus' && batch.bonus != null;
   return (
     <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]" data-testid="preview">
       <dl className="grid grid-cols-[9rem_1fr] content-start gap-x-3 gap-y-1 self-start text-xs">
@@ -475,10 +498,27 @@ function Preview({ batch, s, pv }: { batch: PPBatch; s: PPScheme; pv: ReturnType
         <dt className="text-zinc-500">Total stake</dt>
         <dd className={`tabular-nums ${pv.over ? 'text-red-300' : 'text-zinc-200'}`} data-testid="pv-stake">
           {formatMoney(pv.totalStake, batch.money)}
-          {batch.ceiling != null && pv.stakes.length > 0 && (pv.over ? `, ${formatMoney(pv.over, batch.money)} over your ceiling` : ` of ${formatMoney(batch.ceiling, batch.money)}`)}
+          {mixed && pv.stakes.length > 0 && (
+            <span data-testid="pv-split">
+              {' '}
+              · bonus <span className={MONEY_TEXT[bonusMoney(batch)]}>{formatMoney(pv.bonusUsed, bonusMoney(batch))}</span> · you add {formatMoney(pv.own, batch.money)}
+              <span className="block text-zinc-500">
+                {formatMoney(Math.round((batch.bonus! - pv.bonusUsed) * 100) / 100, bonusMoney(batch))} of the bonus left over · {pv.over > 0 ? `${formatMoney(pv.over, batch.money)} over` : 'within'} the {formatMoney(batch.ceiling ?? 0, batch.money)} you&apos;d add
+              </span>
+            </span>
+          )}
+          {!mixed && batch.ceiling != null && pv.stakes.length > 0 && (pv.over ? `, ${formatMoney(pv.over, batch.money)} over your ceiling` : ` of ${formatMoney(batch.ceiling, batch.money)}`)}
         </dd>
         <dt className="text-zinc-500">Total potential</dt>
-        <dd className="tabular-nums text-zinc-200">{formatMoney(batch.money === 'bonus' ? pv.totalPotential - pv.totalStake : pv.totalPotential, profitMoney(batch.money))}</dd>
+        <dd className="tabular-nums text-zinc-200">
+          {formatMoney(pv.totalPotential, profitMoney(batch.money))}
+          {(mixed || batch.money === 'bonus') && pv.stakes.length > 0 && (
+            <span className="text-zinc-500" data-testid="pv-win">
+              {' '}
+              (one win about {formatMoney(pv.totalPotential / pv.stakes.length, profitMoney(batch.money))}; on the bonus, without the stake)
+            </span>
+          )}
+        </dd>
       </dl>
       <div className="max-h-56 overflow-y-auto rounded border border-zinc-800">
         <table className="w-full text-xs" data-testid="pv-appearances">
@@ -513,7 +553,9 @@ function PlaceList({ batch, save }: { batch: PPBatch; save(p: Partial<BatchInput
   const box = useRef<HTMLDivElement>(null);
   const tickets = [...batch.tickets].sort((a, b) => a.number - b.number);
   const placed = tickets.filter((t) => t.placed).length;
-  const setTicket = (id: string, patch: { placed?: boolean; oddsOverride?: number | null; stake?: number | null }) => void save({ tickets: batch.tickets.map((t) => (t.id === id ? { ...t, ...patch } : t)) });
+  const putTicket = (next: PPTicket) => void save({ tickets: batch.tickets.map((t) => (t.id === next.id ? next : t)) });
+  const setTicket = (id: string, patch: { placed?: boolean; oddsOverride?: number | null; stake?: number | null }) => putTicket({ ...batch.tickets.find((t) => t.id === id)!, ...patch });
+  const mixed = isMixed(batch);
   const onKey = (e: KeyboardEvent) => {
     const t = e.target as HTMLElement;
     if (t.tagName === 'INPUT' && (t as HTMLInputElement).type !== 'checkbox') return;
@@ -537,6 +579,7 @@ function PlaceList({ batch, save }: { batch: PPBatch; save(p: Partial<BatchInput
         </b>{' '}
         placed. Click the list, then Space ticks a PP and moves down (↑ ↓ move).
       </p>
+      <PlaceMoney batch={batch} />
       <div ref={box} tabIndex={0} className="rounded border border-zinc-800 outline-none focus:border-emerald-600" onKeyDown={onKey} data-testid="place-list" aria-label="PPs to place">
         {tickets.map((t, i) => {
           const v = ticketView(t, batch);
@@ -564,7 +607,27 @@ function PlaceList({ batch, save }: { batch: PPBatch; save(p: Partial<BatchInput
               >
                 Copy
               </button>
-              <StakeCell key={`${t.id}-s-${t.stake}`} value={ticketStake(t, batch)} money={batch.money} onSave={(x) => setTicket(t.id, { stake: x })} label={`PP ${t.number} stake`} />
+              {(mixed || batch.money === 'bonus') && (
+                <span className="whitespace-nowrap text-xs tabular-nums text-zinc-500" data-testid="place-pays">
+                  pays {formatMoney(v.potential, profitMoney(batch.money))}
+                </span>
+              )}
+              {mixed && (
+                <button
+                  className={`chip w-16 shrink-0 justify-center text-xs ${v.bonus ? 'border-amber-500/60 text-amber-300' : ''}`}
+                  aria-label={`PP ${t.number} paid by`}
+                  title={`Paid ${v.bonus ? 'by the bonus' : 'with your own money'}: click to change it${t.placed ? ' (placed: the stake stays)' : ' (the stake moves with it, so a win pays the same)'}`}
+                  data-testid="place-kind"
+                  tabIndex={-1}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    putTicket(payWith(t, batch, !v.bonus));
+                  }}
+                >
+                  {v.bonus ? 'Bonus' : 'Yours'}
+                </button>
+              )}
+              <StakeCell key={`${t.id}-s-${t.stake}`} value={v.stake} money={v.money} onSave={(x) => setTicket(t.id, { stake: x })} label={`PP ${t.number} stake`} />
               <OddsCell key={`${t.id}-${t.oddsOverride}`} value={t.oddsOverride} onSave={(o) => setTicket(t.id, { oddsOverride: o })} label={`PP ${t.number} book odds`} />
             </div>
           );
@@ -584,7 +647,7 @@ function StakeCell({ value, money, onSave, label }: { value: number; money: PPBa
   };
   return (
     <span className="flex w-24 shrink-0 items-center gap-1" onClick={(e) => e.stopPropagation()} title={`Stake (${money})`}>
-      <span className="text-xs text-zinc-500">R$</span>
+      <span className="text-xs text-zinc-500">{MONEY_SYMBOL[money]}</span>
       <input className="field py-0.5 text-right text-xs tabular-nums" inputMode="decimal" value={v} onChange={(e) => setV(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === 'Enter' && commit()} aria-label={label} />
     </span>
   );

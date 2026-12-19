@@ -23,7 +23,8 @@
 
 import { normalize } from './autocomplete';
 import { drawPPs } from './ppDraw';
-import { fitStakes, legText, stakeRule, type PPBatch, type PPLeg, type PPTicket, type PPTier } from './pp';
+import { legText, winsPer, type PPBatch, type PPLeg, type PPTicket, type PPTier } from './pp';
+import { payBatch, type Paid } from './ppBonus';
 
 export interface PPScheme {
   /** Number of PPs. */
@@ -631,21 +632,27 @@ export interface Preview {
   /** Under the minimum (hard). */
   under: number;
   appearances: { leg: PPLeg; wanted: number; got: number }[];
-  /** Each PP's stake, same payout on every PP (fitStakes). */
+  /** Each PP's stake, same payout on every PP (payBatch). */
   stakes: number[];
+  /** BT-134: per PP, as `stakes`: paid by the bonus? */
+  onBonus: boolean[];
   totalStake: number;
-  /** BT-132: what the total stake is over the batch's ceiling by; 0 when it fits or there is none. */
+  bonusUsed: number;
+  /** His own (or hypothetical) money; 0 in an all-bonus batch. */
+  own: number;
+  /** BT-132: what the batch is over its ceiling by (with a bonus: his own money only); 0 when it fits or there is none. */
   over: number;
   /** BT-132: the stakes' amount before and after coming down to fit the ceiling (soft sizes only). */
   lowered: { from: number; to: number } | null;
+  /** Every PP won; a bonus PP without its stake. */
   totalPotential: number;
 }
 
 /** The live preview of a generation. */
-export function preview(batch: Pick<PPBatch, 'legs' | 'tiers' | 'stake' | 'size' | 'lowest' | 'ceiling'>, s: PPScheme, g: Generated): Preview {
+export function preview(batch: Pick<PPBatch, 'legs' | 'tiers'> & Paid, s: PPScheme, g: Generated): Preview {
   const byId = new Map(batch.legs.map((l) => [l.id, l]));
   const odds = g.tickets.map((t) => t.legIds.reduce((p, id) => p * (byId.get(id)?.odds ?? 1), 1));
-  const { stakes, total, over, lowered } = fitStakes(odds, stakeRule(batch), batch.ceiling);
+  const { stakes, total, over, lowered, onBonus, bonusUsed, own } = payBatch(odds, batch);
   const counts = g.tickets.map((t) => t.legIds.length);
   const stat = (xs: number[]) => (xs.length ? { min: Math.min(...xs), avg: xs.reduce((a, b) => a + b, 0) / xs.length, max: Math.max(...xs) } : { min: 0, avg: 0, max: 0 });
   const want = appearances(batch.legs, batch.tiers, s);
@@ -658,10 +665,13 @@ export function preview(batch: Pick<PPBatch, 'legs' | 'tiers' | 'stake' | 'size'
     under: odds.filter((o) => o < s.bandMin - 1e-9).length,
     appearances: batch.legs.map((leg) => ({ leg, wanted: want.get(leg.id) ?? 0, got: got.get(leg.id) ?? 0 })),
     stakes,
+    onBonus,
     totalStake: total,
+    bonusUsed,
+    own,
     over,
     lowered,
-    totalPotential: Math.round(odds.reduce((a, o, i) => a + o * stakes[i]!, 0) * 100) / 100,
+    totalPotential: Math.round(odds.reduce((a, o, i) => a + winsPer(o, onBonus[i]!) * stakes[i]!, 0) * 100) / 100,
   };
 }
 

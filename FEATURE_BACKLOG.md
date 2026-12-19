@@ -18,46 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-134 — PP: a batch paid with a bonus, topped up with your own money
-
-**In short:** Type the bonus you have and how much of your own you would add; Build works out which batches that pays for, which PPs go on the bonus and which on your money, and what the batch really costs you.
-
-Owner, 2026-12-18: "setting the bonus should be very important too like there was a place here where they use to give 10 bucks in bonuses every friday but i would be willing to add a little more money to make the math work i was doing shit by hand and using stupid ais to help me set up stuff". The job is to take that sum off his hands.
-
-**Today:** a batch has one kind of money for all its PPs, so 10 of bonus plus 2.51 of his own cannot be one batch.
-
-**What he types** (New batch form; changeable in Build until PPs are placed)
-- **Bonus:** the amount. For a real-money batch it offers the bonus balance at that book (the bankroll has it, with what expires first), never filled in without him seeing it.
-- **I'd add up to:** his own money, 0 or more. This is the batch's cost ceiling (BT-132): with a bonus, the ceiling counts his own money only. One number, not two settings.
-- No bonus typed: everything as without this item. All-bonus batches (money "Bonus") are a bonus with nothing added; new ones get the same stakes rule as bonus PPs below (today theirs are worked out as if the stake came back, so wins differ by a few cents). Ones already generated keep their stakes.
-- In a Hypothetical batch the same two numbers work as a rehearsal in H$ and never touch the bonus or real balance.
-
-**What Build shows: up to three ways to do it, side by side, one tap to take one**
-- **Bonus only:** the most PPs the bonus alone pays for.
-- **Bonus + a little:** the batch that uses the bonus up with the least of his own money, and the one that uses most of what he would add.
-- Each says: PPs, shots and Majors needed and how many are still to find, total staked, bonus used and left over, **his own money**, what one win pays. Example: "15 PPs · 9.40 · all bonus, 0.60 left over · you add 0" against "20 PPs · 12.51 · bonus 10.00 · you add 2.51".
-- Only batches that really work are offered: the shots split evenly (and the Majors, BT-131), no PP under the minimum odds, no stake under the book's lowest bet, his own money within what he typed. None fits: say what is missing ("add 1.20 more, or 2 fewer PPs").
-- The size (BT-133) is kept. The leftover is shown, never hidden, and stakes are not bent to use it up.
-
-**Bonus PPs and own-money PPs**
-- Each PP is paid whole by one or the other; a ticket is never split between them.
-- The app picks which go on the bonus so as much of it as possible is used; between equal ways, the longest PPs. In Place each line says "Bonus" or "Yours", with a running "bonus left" and "yours so far", and it can be changed by hand.
-- **One win feels the same whichever it is:** a winning bonus PP pays the winnings without the stake (BT-33), so its stake is a touch higher to bring in the same real money as a PP on his own money. Micro's hard minimum holds for both.
-  Owner, 2026-12-18: "a pp using 0,50 bonus money with 20 odds would only return 9,5 so the math would have to work around
-  that". So a bonus PP's stake is the wanted return ÷ (odds − 1), an own-money PP's is the return ÷ odds: for 10.00 at odds
-  20, 0.53 of bonus or 0.50 of his own. Everywhere a bonus PP's return shows (Build, Place, Tickets), it is without the stake.
-
-**Counting it afterwards**
-- A PP holds whether it was on the bonus; the batch's money stays Real or Hypothetical. Every rule of BT-33 then goes PP by PP: a lost bonus PP costs him nothing, a won one brings its winnings as real money, a void one gives the stake back to the bonus. Bankroll: bonus PPs come out of the bonus balance, the others out of the real one.
-- The batch's top line splits "Staked": "Staked 12.51 · bonus 10.00 · yours 2.51". Profit is measured against his own money, and "converted" shows how much of the bonus became real money.
-- Warnings, never a block: the bonus typed is more than the bonus balance at that book, or it expires before a dated leg of a PP on it.
-
-**The bonus's own conditions:** books often ask for minimum odds, a minimum number of legs, or one single bet for the whole amount. The app cannot know them, so a small optional note on the batch holds them, shown in Place. No rules engine.
-
-**Not in this item:** a bonus that repeats every week by itself (the Friday one is in the past), and tracking wagering requirements.
-
-**Tests:** unit: which batches are offered, at 10 of bonus and 0, 2 and 5 of his own; nothing fitting; every offered batch passes the builder's rules; the choice of bonus PPs uses as much as any choice can on small sets; the same real money from a win on either kind (0.50 of bonus at 20.00 pays 9.50; for 10.00 it takes 0.53), and on every PP of an all-bonus batch; profit, returned, converted and both balances with won, lost, void and pending PPs of both kinds; a hypothetical batch changes no real or bonus balance; old batches, all-bonus ones included, read the same; the new fields survive export and import. e2e: 10 of bonus and up to 3 of his own, take the offer, generate, Place shows the two kinds and the totals, settle one win of each and check the batch's line and the bankroll.
-
 ### BT-135 — PP: "Reset results" puts every leg of a batch back to pending
 
 **In short:** One button on a batch's Legs tab clears every leg's result at once, so the whole batch is back to nothing settled, with an undo.

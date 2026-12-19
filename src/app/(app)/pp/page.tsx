@@ -10,12 +10,13 @@ import { Autocomplete } from '@/components/Autocomplete';
 import { DateField } from '@/components/BetFormModal';
 import { MoneySelect } from '@/components/Money';
 import { MONEY_TEXT } from '@/components/moneyStyle';
+import { BonusField, BonusNoteField, parseOwn, useBonusAt } from '@/components/pp/Bonus';
 import { CeilingField, ceilingText, parseCeiling } from '@/components/pp/Ceiling';
 import { SizeSelect, SizeTag, sizeTitle, StakePer } from '@/components/pp/Size';
 import { AcrossBatches } from '@/components/pp/PPStats';
 import { formatDate, parseDateInput, todayISO } from '@/lib/dates';
 import { formatMoney, formatOdds, parseNumber, profitMoney } from '@/lib/money';
-import { batchSummary, DEFAULT_TARGET, DEFAULT_TIERS, defaultBatchName, startingCeiling, startingSize } from '@/lib/pp';
+import { batchSummary, DEFAULT_TARGET, DEFAULT_TIERS, defaultBatchName, isMixed, startingCeiling, startingSize } from '@/lib/pp';
 import { bookKey, DEFAULT_LOWEST, lowestAt, sizeAmount, stakeLabel, type PPSize } from '@/lib/ppSize';
 import type { Money } from '@/lib/types';
 
@@ -72,7 +73,10 @@ export default function PPPage() {
                     <span className="text-emerald-400">{s.won}</span> / <span className="text-zinc-200">{s.alive}</span> / <span className="text-red-400">{s.dead}</span>
                   </td>
                   <td className="whitespace-nowrap px-3 py-1.5 text-right tabular-nums text-amber-300">{s.oneAway || ''}</td>
-                  <td className={`whitespace-nowrap px-3 py-1.5 text-right tabular-nums ${MONEY_TEXT[b.money]}`}>{formatMoney(s.staked, b.money)}</td>
+                  <td className={`whitespace-nowrap px-3 py-1.5 text-right tabular-nums ${MONEY_TEXT[b.money]}`}>
+                    {formatMoney(s.staked, b.money)}
+                    {isMixed(b) && <div className="text-[11px] text-zinc-500">{formatMoney(s.stakedOwn, b.money)} yours</div>}
+                  </td>
                   <td className="whitespace-nowrap px-3 py-1.5 text-right tabular-nums" data-testid="batch-returned">
                     {formatMoney(s.returned, profitMoney(b.money))}
                   </td>
@@ -118,6 +122,13 @@ function NewBatch({ onClose }: { onClose(): void }) {
   const lastCeiling = startingCeiling(batches, size);
   const ceiling = ceilings[size] ?? { on: lastCeiling != null, text: lastCeiling != null ? ceilingText(lastCeiling) : '' };
   const setCeiling = (x: Partial<typeof ceiling>) => setCeilings((all) => ({ ...all, [size]: { ...ceiling, ...x } }));
+  // BT-134: the bonus, and what he'd add of his own: with one, that is the ceiling
+  const [bonus, setBonus] = useState('');
+  const [own, setOwn] = useState('0,00');
+  const [note, setNote] = useState('');
+  const bonusAt = useBonusAt(book, money);
+  const withBonus = money !== 'bonus' && bonus.trim() !== '';
+  const have = withBonus ? parseCeiling(bonus) : null;
   const pickSize = (next: PPSize) => {
     if (next === 'custom') setTyped(stake);
     setSize(next);
@@ -138,12 +149,14 @@ function NewBatch({ onClose }: { onClose(): void }) {
     if (!d) return setError('Date must be dd/mm/yyyy');
     if (s == null || s <= 0) return setError(`${stakeLabel(size)} must be above 0`);
     if (t == null || t <= 1) return setError('Target odds must be above 1');
-    const c = ceiling.on ? parseCeiling(ceiling.text) : null;
-    if (ceiling.on && c == null) return setError('Type the cost ceiling, or turn it off');
+    const c = withBonus ? parseOwn(own) : ceiling.on ? parseCeiling(ceiling.text) : null;
+    if (withBonus && have == null) return setError('Type the bonus as an amount, or leave it empty');
+    if (withBonus && c == null) return setError("Type how much of your own you'd add, or 0");
+    if (!withBonus && ceiling.on && c == null) return setError('Type the cost ceiling, or turn it off');
     try {
       localStorage.setItem(LAST_MONEY, money);
       await saveLowest();
-      const b = await saveBatch({ name: name.trim() || defaultBatchName(d), placedDate: d, book: book.trim(), stake: s, size, lowest, targetOdds: t, money, scheme: null, ceiling: c, notes: '', tiers: DEFAULT_TIERS, legs: [], tickets: [] });
+      const b = await saveBatch({ name: name.trim() || defaultBatchName(d), placedDate: d, book: book.trim(), stake: s, size, lowest, targetOdds: t, money, scheme: null, ceiling: c, ...(have != null ? { bonus: have } : {}), ...(note.trim() && (withBonus || money === 'bonus') ? { bonusNote: note.trim() } : {}), notes: '', tiers: DEFAULT_TIERS, legs: [], tickets: [] });
       router.push(`/pp/${b.id}?edit=1`);
     } catch (e) {
       setError((e as Error).message);
@@ -189,7 +202,14 @@ function NewBatch({ onClose }: { onClose(): void }) {
         <MoneySelect value={money} onChange={setMoney} />
       </F>
       <div className="col-span-full -mt-1 flex flex-wrap items-center gap-x-8 gap-y-1 md:order-last">
-        <CeilingField on={ceiling.on} text={ceiling.text} money={money} onToggle={(on) => setCeiling({ on })} onText={(text) => setCeiling({ text })} />
+        <BonusField money={money} bonus={bonus} own={own} onBonus={setBonus} onOwn={setOwn} onUse={(n) => setBonus(ceilingText(n))} at={bonusAt} />
+        {!withBonus && <CeilingField on={ceiling.on} text={ceiling.text} money={money} onToggle={(on) => setCeiling({ on })} onText={(text) => setCeiling({ text })} />}
+        {(withBonus || money === 'bonus') && <BonusNoteField value={note} onChange={setNote} />}
+        {have != null && bonusAt && have > bonusAt.balance && (
+          <p className="text-xs text-amber-300" data-testid="bonus-warning">
+            ⚠ More than the bonus balance at {bonusAt.book}: {formatMoney(bonusAt.balance, 'bonus')}
+          </p>
+        )}
         {size === 'micro' && (
           <div className="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-1 text-sm text-zinc-300" data-testid="lowest-bet">
             {bookKey(book) && (

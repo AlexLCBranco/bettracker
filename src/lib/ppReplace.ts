@@ -5,7 +5,7 @@
 import { isFootball, teamOf, type NbaSchedule } from './boxScore';
 import { addDays, formatShortDate, todayISO } from './dates';
 import { sameGame, shotPairRepeats } from './ppBuilder';
-import { suggestStake, ticketLegs, ticketStake, ticketView, voidFactor, type PPBatch, type PPLeg, type PPTicket, type TicketView } from './pp';
+import { onBonus, suggestStake, ticketLegs, ticketStake, ticketView, voidFactor, type PPBatch, type PPLeg, type PPTicket, type TicketView } from './pp';
 import { gameTeams, splitGames } from './tidy';
 
 type Pool = Pick<PPBatch, 'legs' | 'tickets'>;
@@ -243,7 +243,7 @@ export function replaceLeg(batch: PPBatch, plan: Plan): Replaced {
     // the book's price is for the PP as it is now; stored as for all its legs, the void ones included
     if (line.bookOdds != null) after = { ...after, oddsOverride: line.bookOdds * voidFactor(ticketLegs(after, pool)) };
     const odds = ticketView(after, { ...batch, legs: pool }).odds;
-    const suggested = t.placed ? ticketStake(t, batch) : suggestStake(odds, others);
+    const suggested = t.placed ? ticketStake(t, batch) : suggestStake(odds, others, onBonus(t, batch));
     suggestions.set(t.id, suggested);
     if (line.stake != null && !(line.stake > 0)) {
       fail('Stake must be above 0');

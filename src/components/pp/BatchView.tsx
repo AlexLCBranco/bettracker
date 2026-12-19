@@ -19,6 +19,7 @@ import { Builder, ShotPlanner, useBatchScheme, type BatchScheme } from './Builde
 import { L, LegForm, LegName } from './LegForm';
 import { BatchStats } from './PPStats';
 import { ReplaceLeg } from './ReplaceLeg';
+import { bonusMoney } from './Bonus';
 import { SizeSelect, SizeTag, StakePer } from './Size';
 import { formatDate, formatShortDate, parseDateInput } from '@/lib/dates';
 import { displayGame } from '@/lib/table';
@@ -33,7 +34,10 @@ import {
   liveParts,
   nextNumber,
   moveBook,
+  isMixed,
   overCeiling,
+  payWith,
+  pickMoney,
   partsOdds,
   pickSize,
   ppId,
@@ -351,12 +355,13 @@ function Header({ batch, editing, save }:{ batch: PPBatch; editing: boolean; sav
     const patch = pickSize(batch, next, lowestBets, batches);
     void save(patch);
     const before = batch.ceiling ?? null;
-    if ((patch.ceiling ?? null) !== before) notify(patch.ceiling != null ? `Cost ceiling now ${formatMoney(patch.ceiling, batch.money)}, as your last batch of this size` : `Cost ceiling of ${formatMoney(before!, batch.money)} turned off: your last batch of this size has none`);
+    if ('ceiling' in patch && (patch.ceiling ?? null) !== before) notify(patch.ceiling != null ? `Cost ceiling now ${formatMoney(patch.ceiling, batch.money)}, as your last batch of this size` : `Cost ceiling of ${formatMoney(before!, batch.money)} turned off: your last batch of this size has none`);
   };
   const s = batchSummary(batch);
   const hits = tierHits(batch);
   const over = overCeiling(batch);
   const pm = profitMoney(batch.money);
+  const mixed = isMixed(batch);
   return (
     <div className="space-y-2">
       <div className="text-xs text-zinc-500">
@@ -378,7 +383,7 @@ function Header({ batch, editing, save }:{ batch: PPBatch; editing: boolean; sav
           <Commit key={`Target odds-${String(batch.targetOdds)}`} label="Target odds" value={String(batch.targetOdds)} onSave={(v) => save({ targetOdds: parseNumber(v) ?? batch.targetOdds })} />
           <label className="flex min-w-0 flex-col gap-1">
             <span className="text-xs text-zinc-400">Money</span>
-            <MoneySelect value={batch.money} onChange={(m) => save({ money: m })} />
+            <MoneySelect value={batch.money} onChange={(m) => save(pickMoney(batch, m))} />
           </label>
           <Commit key={`Notes-${batch.notes}`} label="Notes" value={batch.notes} onSave={(v) => save({ notes: v })} />
         </div>
@@ -411,10 +416,16 @@ function Header({ batch, editing, save }:{ batch: PPBatch; editing: boolean; sav
         </span>
         <span>
           Staked <b className={MONEY_TEXT[batch.money] || 'text-zinc-100'}>{formatMoney(s.staked, batch.money)}</b>
+          {mixed && (
+            <span data-testid="staked-split">
+              {' '}
+              · bonus <b className={MONEY_TEXT[bonusMoney(batch)]}>{formatMoney(s.stakedBonus, bonusMoney(batch))}</b> · yours <b className="text-zinc-100">{formatMoney(s.stakedOwn, batch.money)}</b>
+            </span>
+          )}
           {over && (
             <span className="text-amber-300" data-testid="over-ceiling-note">
               {' '}
-              · all {s.tickets} PPs cost {formatMoney(over.total, batch.money)}, {formatMoney(over.over, batch.money)} over your ceiling
+              · all {s.tickets} PPs cost {formatMoney(over.total, batch.money)}{mixed ? ' of your own' : ''}, {formatMoney(over.over, batch.money)} over {batch.bonus != null ? "what you'd add" : 'your ceiling'}
             </span>
           )}
         </span>
@@ -424,9 +435,10 @@ function Header({ batch, editing, save }:{ batch: PPBatch; editing: boolean; sav
         <span>
           Profit <b className={s.profit > 0 ? 'text-emerald-400' : s.profit < 0 ? 'text-red-400' : 'text-zinc-300'} data-testid="sum-profit">{formatMoney(s.profit, pm, true)}</b>
         </span>
-        {batch.money === 'bonus' && (
-          <span title="Real money won / bonus spent">
+        {(batch.money === 'bonus' || mixed) && (
+          <span title="Real money won / bonus spent" data-testid="sum-converted">
             Bonus converted <b className="text-amber-300">{formatPercent(s.converted)}</b>
+            {mixed && s.converted != null && ` (${formatMoney(s.bonusWon, pm)})`}
           </span>
         )}
         {hits.length > 0 && (
@@ -868,6 +880,20 @@ function TicketsView({ batch, editing, save, legFilter, setLegFilter }: { batch:
       )}
     </>
   );
+  const mixed = isMixed(batch);
+  /** BT-134: the stake in the money that paid it; where there are both kinds, which. */
+  const stakeOf = (v: TicketView) => (
+    <>
+      <span className={MONEY_TEXT[v.money] || 'text-zinc-200'} data-testid="ticket-stake">
+        {formatMoney(v.stake, v.money)}
+      </span>
+      {mixed && (
+        <div className="text-[10px] text-zinc-500" data-testid="ticket-paid-by">
+          {v.bonus ? 'bonus' : 'yours'}
+        </div>
+      )}
+    </>
+  );
   const payout = (v: TicketView) => (v.result === 'pending' ? formatMoney(v.potential, pm) : <span className={v.profit > 0 ? 'text-emerald-400' : v.profit < 0 ? 'text-red-400' : 'text-zinc-400'}>{formatMoney(v.profit, pm, true)}</span>);
   const status = (v: TicketView) => (
     <>
@@ -1014,9 +1040,7 @@ function TicketsView({ batch, editing, save, legFilter, setLegFilter }: { batch:
                 </div>
                 <div>
                   <dt className="text-[11px] text-zinc-500">Stake</dt>
-                  <dd className={MONEY_TEXT[batch.money] || 'text-zinc-200'} data-testid="ticket-stake">
-                    {formatMoney(ticketStake(v.ticket, batch), batch.money)}
-                  </dd>
+                  <dd>{stakeOf(v)}</dd>
                 </div>
                 <div className="text-right">
                   <dt className="text-[11px] text-zinc-500">{v.result === 'pending' ? 'Potential' : 'Profit'}</dt>
@@ -1075,7 +1099,7 @@ function TicketsView({ batch, editing, save, legFilter, setLegFilter }: { batch:
                       {formatOdds(v.odds, 2)}
                       {v.estimated && <div className="text-[10px] text-zinc-500">estimated</div>}
                     </td>
-                    <td className={`whitespace-nowrap px-2 py-1.5 text-right tabular-nums ${MONEY_TEXT[batch.money] || 'text-zinc-200'}`}><span data-testid="ticket-stake">{formatMoney(ticketStake(v.ticket, batch), batch.money)}</span></td>
+                    <td className="whitespace-nowrap px-2 py-1.5 text-right tabular-nums">{stakeOf(v)}</td>
                     <td className="whitespace-nowrap px-2 py-1.5 text-right tabular-nums text-zinc-300" data-testid="ticket-potential">
                       {payout(v)}
                     </td>
@@ -1105,6 +1129,12 @@ function TicketEditor({ batch, ticket, onSave, onCancel }: { batch: PPBatch; tic
   const [odds, setOdds] = useState(ticket?.oddsOverride != null ? String(ticket.oddsOverride) : '');
   const [placed, setPlaced] = useState(ticket?.placed ?? true);
   const [stake, setStake] = useState(ticket ? String(ticketStake(ticket, batch)) : '');
+  // BT-134: on the bonus or his own; a PP not placed yet keeps what a win brings in
+  const [bonus, setBonus] = useState(!!ticket?.bonus);
+  const pickBonus = (on: boolean) => {
+    setBonus(on);
+    if (ticket && !ticket.placed) setStake(String(ticketStake(payWith(ticket, batch, on), batch)));
+  };
   const [error, setError] = useState('');
   const groups = legsByTier({ ...batch, tickets: [] });
   // BT-130: at this PP's own prices, without the legs left out of it
@@ -1112,7 +1142,7 @@ function TicketEditor({ batch, ticket, onSave, onCancel }: { batch: PPBatch; tic
   const legOf = (id: string) => batch.legs.find((l) => l.id === id);
   // empty stake: what pays the same as the batch's other PPs at this price (never under what the size allows)
   const price = (odds.trim() ? oddsFromText(odds) : null) ?? estimate;
-  const suggested = suggestStake(price, { ...batch, tickets: batch.tickets.filter((x) => x.id !== ticket?.id) });
+  const suggested = suggestStake(price, { ...batch, tickets: batch.tickets.filter((x) => x.id !== ticket?.id) }, bonus || batch.money === 'bonus');
   // picking a leg takes out any other leg from its game: two legs from the same game are never on one PP
   const toggle = (id: string) =>
     setLegIds((ids) => {
@@ -1129,7 +1159,9 @@ function TicketEditor({ batch, ticket, onSave, onCancel }: { batch: PPBatch; tic
     const st = stake.trim() ? parseNumber(stake) : suggested;
     if (st == null || st <= 0) return setError('Stake must be above 0');
     const order = batch.legs.map((l) => l.id);
-    const t: PPTicket = { ...ticket, id: ticket?.id ?? ppId('pp'), number: ticket?.number ?? nextNumber(batch.tickets), legIds: [...legIds].sort((a, b) => order.indexOf(a) - order.indexOf(b)), placed, oddsOverride: ov, stake: st };
+    const { bonus: _was, ...kept } = ticket ?? {};
+    void _was;
+    const t: PPTicket = { ...kept, ...(bonus ? { bonus: true } : {}), id: ticket?.id ?? ppId('pp'), number: ticket?.number ?? nextNumber(batch.tickets), legIds: [...legIds].sort((a, b) => order.indexOf(a) - order.indexOf(b)), placed, oddsOverride: ov, stake: st };
     const same = batch.tickets.find((x) => x.id !== t.id && x.legIds.length === t.legIds.length && x.legIds.every((id) => t.legIds.includes(id)));
     if (same && !window.confirm(`PP ${same.number} has exactly these legs. Save anyway?`)) return;
     onSave(t);
@@ -1170,6 +1202,12 @@ function TicketEditor({ batch, ticket, onSave, onCancel }: { batch: PPBatch; tic
           <input type="checkbox" checked={placed} onChange={(e) => setPlaced(e.target.checked)} aria-label="Placed" />
           Placed
         </label>
+        {isMixed(batch) && (
+          <label className="flex items-center gap-1.5 pb-1.5 text-zinc-300">
+            <input type="checkbox" checked={bonus} onChange={(e) => pickBonus(e.target.checked)} aria-label="On the bonus" />
+            On the bonus
+          </label>
+        )}
         <span className="ml-auto flex gap-1">
           <button type="button" className="btn" onClick={onCancel}>
             Cancel

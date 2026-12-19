@@ -8,7 +8,7 @@ import { DateField } from '@/components/BetFormModal';
 import { MONEY_TEXT } from '@/components/moneyStyle';
 import { formatDate, formatShortDate, parseDateInput } from '@/lib/dates';
 import { formatMoney, profitMoney } from '@/lib/money';
-import { batchSummary, type PPBatch } from '@/lib/pp';
+import { batchSummary, isMixed, type PPBatch } from '@/lib/pp';
 import { batchesBetween, legBreakdown, lostByOne, tierHitOverTime, tierStats, type HitRow } from '@/lib/ppStats';
 import { formatPercent } from '@/lib/stats';
 
@@ -60,7 +60,15 @@ export function BatchStats({ batch }: { batch: PPBatch }) {
         <Fig label="Won" value={<span className="text-emerald-400">{s.won}</span>} />
         <Fig label="Dead" value={<span className="text-red-400">{s.dead}</span>} />
         <Fig label="Alive" value={s.alive} />
-        <Fig label="Staked" value={<span className={MONEY_TEXT[batch.money]}>{formatMoney(s.staked, batch.money)}</span>} />
+        <Fig
+          label="Staked"
+          value={
+            <span className={MONEY_TEXT[batch.money]}>
+              {formatMoney(s.staked, batch.money)}
+              {isMixed(batch) && <span className="block text-[11px] font-normal text-zinc-500">{formatMoney(s.stakedOwn, batch.money)} yours</span>}
+            </span>
+          }
+        />
         <Fig label="Returned" value={formatMoney(s.returned, pm)} />
         <Fig label="Profit" value={<span className={s.profit > 0 ? 'text-emerald-400' : s.profit < 0 ? 'text-red-400' : ''}>{formatMoney(s.profit, pm, true)}</span>} />
       </section>

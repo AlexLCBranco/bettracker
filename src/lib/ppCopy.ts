@@ -4,12 +4,12 @@
 import { formatDate } from './dates';
 import { formatMoney, formatOdds, profitMoney } from './money';
 import { sameGameClashes, shotPairRepeats } from './ppBuilder';
-import { legText, STATUS_LABEL, ticketStake, ticketView, wasText, type PPBatch, type TicketView } from './pp';
+import { legText, STATUS_LABEL, ticketView, wasText, type PPBatch, type TicketView } from './pp';
 
 export const COPY_HEADER = ['PP', 'Legs', 'Odds', 'Stake', 'Potential', 'Status'] as const;
 
 /** One PP's cells, as the PPs tab shows them. `clash`: it holds two legs from the same game. */
-export function ticketRow(v: TicketView, batch: Pick<PPBatch, 'stake' | 'money'>, clash = false, repeat = false): string[] {
+export function ticketRow(v: TicketView, batch: Pick<PPBatch, 'money'>, clash = false, repeat = false): string[] {
   const pm = profitMoney(batch.money);
   const left = v.status !== 'won' && v.status !== 'dead' && v.status !== 'void' ? ` (${v.left} left)` : '';
   const was = wasText(v.ticket);
@@ -18,7 +18,7 @@ export function ticketRow(v: TicketView, batch: Pick<PPBatch, 'stake' | 'money'>
     `PP ${v.ticket.number}${v.ticket.placed ? '' : ' (not placed)'}${clash ? ' ⚠ same game' : ''}${repeat ? ' ⚠ shots repeat' : ''}`,
     `${v.legs.map(legName).join(', ')}${was ? ` (was ${was})` : ''}`,
     `${formatOdds(v.odds, 2)}${v.estimated ? ' (est.)' : ''}`,
-    formatMoney(ticketStake(v.ticket, batch), batch.money),
+    `${formatMoney(v.stake, v.money)}${v.bonus && batch.money === 'hypothetical' ? ' (bonus)' : ''}`,
     v.result === 'pending' ? formatMoney(v.potential, pm) : formatMoney(v.profit, pm, true),
     `${STATUS_LABEL[v.status]}${left}`,
   ];
