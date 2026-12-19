@@ -80,7 +80,7 @@ the whole website, but a redesign wider than a backlog item asks for is talked t
   its id becomes the ladder's, so it stops waiting by itself and waits again if the ladder is deleted. Only double dutches and PPs get a "Ladder ready" line.
 - A ladder is a parlay built over time (owner, 2026-12-19): ONE stake, every leg multiplies the odds, one miss ends it; never several stakes pooled on a rung. Legs whose games run
   together share a rung, an ordinary combination bet, each leg settled on its own. `src/lib/ladderLegs.ts`: `joinPlan` (ticked bets become one ladder, or join the ladder ticked with them; the
-  bets put together leave the log, one undo step) and `withLeg` ("+ Leg" on the rung being played). Once a rung is won, the next leg is the next rung.
+  bets put together leave the log, one undo step; the New ladder window does the same from `pendingStarts`) and `withLeg` ("+ Leg" on the rung being played). Once a rung is won, the next leg is the next rung.
 - Missions (BT-76, `src/lib/missions.ts`, page `/missions`, table `missions`): a bet counts by itself when it is real
   money at the mission's book, placed from the start to the end date, not void, and meets the conditions set; bets put
   on or taken off by hand always win over the rule. A claim inserts the reward into the bankroll once

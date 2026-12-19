@@ -142,3 +142,38 @@ test('from wins: a cash-out becomes rung 1 and opens rung 2; a won rollover star
   await page.goto('/ladders');
   await expect(page.getByTestId('rollover-row').filter({ hasText: `${tag} climbs` }).getByTestId('ladder-from')).toContainText(`${tag} leg1`, { ignoreCase: true });
 });
+
+test('from pending bets: one is rung 1 as it is; several become its legs on one stake, and the notice shows a hidden one', async ({ page, request, tag }) => {
+  const make = (text: string, odds: number) => createBet(request, { betText: `${tag} ${text}`, odds, stake: 100, money: 'hypothetical', legs: [{ selection: `${tag} ${text}`, odds }] });
+  for (const [t, o] of [['Blazers', 1.58], ['Flagg', 1.72], ['Jokic', 1.64], ['Alone', 2]] as const) await make(t, o);
+  await page.goto('/ladders');
+  const w = window_(page);
+  const start = async (...texts: string[]) => {
+    await page.getByRole('button', { name: 'New ladder' }).click();
+    await w.getByRole('radio', { name: 'From pending bets' }).click();
+    await w.getByRole('button', { name: 'Start ladder' }).click();
+    await expect(w.getByRole('alert')).toHaveText('Pick the pending bet it starts from');
+    await w.getByLabel('Search your pending bets').fill(tag);
+    for (const t of texts) await w.getByRole('option', { name: `${tag} ${t}` }).click();
+  };
+  await start('Blazers', 'Flagg', 'Jokic');
+  await w.getByLabel('Starts with').fill('50');
+  await w.getByLabel('Goal rungs').fill('4');
+  await expect(w.getByTestId('pending-plan')).toContainText(/3 legs @ 4\.46: H\$\s50,00 pays H\$\s223,00/);
+  await w.getByRole('button', { name: 'Start ladder' }).click();
+  await expect(w).toBeHidden();
+  // the money filter is on Real
+  await page.getByRole('button', { name: 'Show it' }).click();
+  const row = page.getByTestId('rollover-row').filter({ hasText: `${tag} Blazers` });
+  await expect(row.getByTestId('ladder-legs')).toHaveText('3 legs');
+  await expect(row.getByTestId('ladder-goal')).toHaveText('rung 1 of 4');
+  await saved(page);
+
+  await start('Alone');
+  await expect(w.getByLabel('Starts with')).toHaveValue('100');
+  await w.getByRole('button', { name: 'Start ladder' }).click();
+  await expect(page.getByTestId('rollover-row').filter({ hasText: `${tag} Alone` })).toHaveAttribute('data-outcome', 'pending');
+  await saved(page);
+  const all = await betsTagged(request, tag);
+  expect(all.map((b) => [b.stake, b.legs.length, !!b.rolloverId]).sort()).toEqual([[100, 1, true], [50, 3, true]]);
+});

@@ -10,6 +10,7 @@ import { ladderSource } from '@/lib/ladderStart';
 import { canBank, canBeRungOne, payoutOf, canStartLadder, chainLegs, chainOrder, chainSummary, detachPlan, isLadder, ladderOf, newRolloverId, ridesOn } from '@/lib/rollover';
 import type { Bet, BetInput, Ladder } from '@/lib/types';
 import { useApp } from './AppProvider';
+import { useHiddenLadder } from './useOpenLadder';
 import type { Settler } from './useSettle';
 
 export interface Rollover {
@@ -27,7 +28,7 @@ export interface Rollover {
   /** One more leg on the rung being played: same stake, the odds multiply. */
   putLeg(chain: Bet[], leg: { selection: string; odds: number; sport?: string }): void;
   /** Puts logged bets together as a ladder, or on one (src/lib/ladderLegs.ts); one undo step. `stake`: a new ladder's. */
-  join(plan: Extract<JoinPlan, { ok: true }>, stake?: number): Promise<void>;
+  join(plan: Extract<JoinPlan, { ok: true }>, stake?: number, goal?: Pick<Ladder, 'goalRungs' | 'goalAmount'>): Promise<void>;
   /** Makes a won (or pending) bet rung 1 of a ladder; `next`: and opens the form for rung 2. */
   startLadder(b: Bet, goal?: Pick<Ladder, 'goalRungs' | 'goalAmount'>, next?: boolean): void;
   /** Closes an open ladder as won at the amount banked. */
@@ -39,6 +40,7 @@ export interface Rollover {
 
 export function useRollover(settle: Settler): Rollover {
   const { bets, create, update, remove, openNew, notify, undoGroup, units } = useApp();
+  const hidden = useHiddenLadder();
   const [legFor, setLegFor] = useState<string | null>(null);
   const save = (id: string, patch: Partial<Bet>) => void update(id, patch).catch(() => undefined);
   const chainOf = (b: Bet) => (b.rolloverId ? bets.filter((x) => x.rolloverId === b.rolloverId) : [b]);
@@ -99,14 +101,14 @@ export function useRollover(settle: Settler): Rollover {
       void update(rung.id, patch, { label: `Leg added: ${leg.selection} @ ${formatOdds(leg.odds, 2)}`, key: `rollover:${rung.rolloverId}` }).catch(() => undefined);
       notify(`Leg added: ${leg.selection} · now @ ${formatOdds(patch.odds, 2)}`);
     },
-    async join(plan, stake = plan.stake) {
+    async join(plan, stake = plan.stake, goal) {
       const id = plan.chain?.[0]!.rolloverId ?? newRolloverId();
       const key = `rollover:${id}`;
       const n = plan.gone.length;
       const label = plan.kind === 'start' ? `Ladder started: ${plan.legs} legs @ ${formatOdds(plan.odds, 2)}` : plan.kind === 'rung' ? `${n} ${n === 1 ? 'bet' : 'bets'} added to the ladder: now @ ${formatOdds(plan.odds, 2)}` : `Rung added: ${formatMoney(plan.stake, plan.money)} @ ${formatOdds(plan.odds, 2)}`;
       await undoGroup(label, key, async () => {
         try {
-          if (plan.into) await update(plan.into.id, { ...plan.patch, ...(plan.kind === 'start' ? { stake, rolloverId: id } : {}) }, {});
+          if (plan.into) await update(plan.into.id, { ...plan.patch, ...(plan.kind === 'start' ? { stake, rolloverId: id, ladder: { ...plan.patch.ladder!, ...goal } } : {}) }, {});
           else {
             const { id: _i, createdAt: _c, updatedAt: _u, pictures: _p, ...bet } = plan.gone[0]!;
             void [_i, _c, _u, _p];
@@ -119,6 +121,8 @@ export function useRollover(settle: Settler): Rollover {
         // all at once: the table redraws when its first row goes, which would lose a leg being typed
         await Promise.all(plan.gone.map((b) => remove(b.id, {})));
         notify(label);
+        // the money filter may hide it
+        if (plan.into) hidden({ ...plan.into, rolloverId: id, ladder: plan.patch.ladder ?? null });
       });
     },
     startLadder(b, goal = { goalRungs: null, goalAmount: null }, next = false) {
@@ -129,6 +133,7 @@ export function useRollover(settle: Settler): Rollover {
       const rides = ridesOn(b);
       save(b.id, { rolloverId: id, ladder, ...(b.bankOnWin ? { bankOnWin: false } : {}) });
       settle.record(`rollover:${id}`, pending ? `Ladder started: ${formatMoney(b.stake, b.money)} on rung 1` : `Ladder started: ${formatMoney(rides.amount, rides.money)} rides on the next rung`, () => save(b.id, { rolloverId: null, ladder: null, ...(b.bankOnWin ? { bankOnWin: true } : {}) }));
+      if (pending) hidden({ ...b, rolloverId: id, ladder });
       if (next && !pending) self.addLeg([{ ...b, rolloverId: id, ladder }]);
     },
     take(chain) {

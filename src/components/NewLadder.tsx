@@ -1,6 +1,6 @@
 'use client';
 
-// "New ladder" on the Ladders page: pick a win, or type any amount in R$, B$ or H$; then its first bet now, or later (the
+// "New ladder" on the Ladders page: pick a win, pick pending bets (two or more become its legs), or type any amount in R$, B$ or H$; then its first bet now, or later (the
 // ladder waits on the page, src/lib/ladderSeed.ts). And the lines of the ladders waiting.
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -10,9 +10,12 @@ import type { LadderSeed } from '@/lib/ladderSeed';
 import { betWinName, ppOf } from '@/lib/ladderStart';
 import { dutchName } from '@/lib/dutchName';
 import { winKey } from '@/lib/betSource';
-import { formatMoney, MONEY_SYMBOL, parseNumber, profitMoney } from '@/lib/money';
+import { formatMoney, formatOdds, MONEY_SYMBOL, parseNumber, profitMoney } from '@/lib/money';
 import { newRolloverId } from '@/lib/rollover';
-import type { Money } from '@/lib/types';
+import { betLabel } from '@/lib/dutch';
+import { joinPlan, pendingStarts } from '@/lib/ladderLegs';
+import { tidyText } from '@/lib/tidy';
+import type { Bet, Money } from '@/lib/types';
 import { readStake } from '@/lib/units';
 import { useApp } from './AppProvider';
 import { MoneySelect } from './Money';
@@ -36,7 +39,9 @@ export function NewLadder({ rollover, onClose }: { rollover: Rollover; onClose()
     () => pickWins(readyWins([...ladderWins.values()], bets, waitingLadders.flatMap((s) => (s.source ? [winKey(s.source)] : []))), bets, names),
     [ladderWins, bets, waitingLadders, names],
   );
-  const [how, setHow] = useState<'win' | 'amount'>(wins.length ? 'win' : 'amount');
+  const pendings = useMemo(() => pendingStarts(bets), [bets]);
+  const [how, setHow] = useState<'win' | 'pending' | 'amount'>(wins.length ? 'win' : pendings.length ? 'pending' : 'amount');
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const [search, setSearch] = useState('');
   const [key, setKey] = useState<string | null>(null);
   const [amount, setAmount] = useState('');
@@ -54,20 +59,42 @@ export function NewLadder({ rollover, onClose }: { rollover: Rollover; onClose()
   const words = search.trim().toLowerCase();
   const found = words ? wins.filter((w) => `${w.name} ${w.what} ${formatDate(w.date)}`.toLowerCase().includes(words)) : wins;
   const picked = how === 'win' ? found.find((w) => w.key === key) : undefined;
+  const nameOf = (b: Bet) => tidyText(b.betText || betLabel(b), names) || '(no text)';
+  const open = words ? pendings.filter((b) => `${nameOf(b)} ${b.book} ${formatDate(b.gameDate)}`.toLowerCase().includes(words)) : pendings;
+  const chosen = how === 'pending' ? pendings.filter((b) => ticked.has(b.id)) : [];
+  const plan = chosen.length > 1 ? joinPlan(chosen.map((b) => ({ kind: 'bet', bet: b }))) : null;
+  // the stake is the bet's own; with more than one it is for him to say
+  const tick = (b: Bet) => {
+    const next = new Set(ticked);
+    if (!next.delete(b.id)) next.add(b.id);
+    const first = pendings.filter((x) => next.has(x.id)).at(-1);
+    setTicked(next);
+    setAmount(first ? String(first.stake) : '');
+    setError('');
+  };
   // a won bet is rung 1 itself: all it paid rides
   const bet = picked?.bet;
-  const moneyNow = picked ? picked.money : money;
+  const moneyNow = picked ? picked.money : (chosen[0]?.money ?? (how === 'pending' ? 'real' : money));
+  const read = plan?.ok ? readStake(amount, plan.money, units.unitSizes) : null;
   const pick = (w: PickWin) => {
     setKey(w.key);
     setAmount(String(w.amount));
     setError('');
   };
   const go = (now: boolean) => {
+    if (how === 'pending' && !chosen.length) return setError('Pick the pending bet it starts from');
     if (how === 'win' && !picked) return setError('Pick the win it starts from');
     const gr = rungs.trim() ? Math.round(parseNumber(rungs) ?? NaN) : null;
     const ga = goal.trim() ? parseNumber(goal) : null;
     if ((gr != null && !(gr >= 1 && gr <= 100)) || (goal.trim() && !(ga != null && ga > 0))) return setError('The goal is 1 to 100 rungs, or an amount above 0');
     const goals = { goalRungs: gr, goalAmount: ga };
+    if (how === 'pending') {
+      if (!plan) rollover.startLadder(chosen[0]!, goals);
+      else if (!plan.ok) return setError(plan.error);
+      else if (!read?.ok || !(read.amount > 0) || read.money !== plan.money) return setError('Type the one stake that is on all of them');
+      else void rollover.join(plan, read.amount, goals);
+      return onClose();
+    }
     if (bet) {
       rollover.startLadder(bet, goals, now);
       return onClose();
@@ -104,10 +131,10 @@ export function NewLadder({ rollover, onClose }: { rollover: Rollover; onClose()
       >
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-semibold">New ladder</h2>
-          <span className="text-xs text-zinc-500">Enter adds the first bet · Esc closes</span>
+          <span className="text-xs text-zinc-500">{how === 'pending' ? 'Enter starts it' : 'Enter adds the first bet'} · Esc closes</span>
         </div>
         <div role="radiogroup" aria-label="Starts from" className="inline-flex rounded-md border border-zinc-700 p-0.5 text-sm">
-          {(['win', 'amount'] as const).map((h) => (
+          {(['win', 'pending', 'amount'] as const).map((h) => (
             <button
               key={h}
               type="button"
@@ -117,11 +144,13 @@ export function NewLadder({ rollover, onClose }: { rollover: Rollover; onClose()
               onClick={() => {
                 setHow(h);
                 setKey(null);
+                setTicked(new Set());
+                setSearch('');
                 setAmount('');
                 setError('');
               }}
             >
-              {h === 'win' ? 'From a win' : 'Any amount'}
+              {{ win: 'From a win', pending: 'From pending bets', amount: 'Any amount' }[h]}
             </button>
           ))}
         </div>
@@ -153,10 +182,39 @@ export function NewLadder({ rollover, onClose }: { rollover: Rollover; onClose()
           </div>
         )}
 
-        {(how === 'amount' || picked) && (
+        {how === 'pending' && (
+          <div className="space-y-2">
+            <input type="search" className="field" placeholder="Search your pending bets" aria-label="Search your pending bets" value={search} onChange={(e) => setSearch(e.target.value)} />
+            <div role="listbox" aria-multiselectable="true" aria-label="Pending bets" className="max-h-64 divide-y divide-zinc-800 overflow-y-auto rounded-md border border-zinc-800">
+              {open.slice(0, SHOWN).map((b) => (
+                <button
+                  key={b.id}
+                  type="button"
+                  role="option"
+                  aria-selected={ticked.has(b.id)}
+                  className={`flex w-full items-baseline gap-3 px-3 py-1.5 text-left text-sm ${ticked.has(b.id) ? 'bg-indigo-500/20' : 'hover:bg-zinc-900'}`}
+                  onClick={() => tick(b)}
+                >
+                  <span aria-hidden className={`w-3 shrink-0 ${ticked.has(b.id) ? 'text-indigo-200' : 'text-zinc-600'}`}>
+                    {ticked.has(b.id) ? '✓' : '+'}
+                  </span>
+                  <span className="min-w-0 flex-1 text-zinc-200 [overflow-wrap:anywhere]">
+                    {nameOf(b)} <span className="text-zinc-400">@ {formatOdds(b.odds, 2)}</span>
+                  </span>
+                  <b className={`shrink-0 tabular-nums ${MONEY_TEXT[b.money] || 'text-white'}`}>{formatMoney(b.stake, b.money)}</b>
+                  <span className="shrink-0 text-xs text-zinc-500">{formatDate(b.gameDate)}</span>
+                </button>
+              ))}
+              {!open.length && <p className="px-3 py-4 text-center text-sm text-zinc-500">{pendings.length ? 'No pending bet matches.' : 'No pending bet can start a ladder: log one first, or use any amount.'}</p>}
+            </div>
+            {open.length > SHOWN && <p className="text-xs text-zinc-500">The newest {SHOWN} of {open.length}. Search to find an older one.</p>}
+          </div>
+        )}
+
+        {(how === 'amount' || picked || chosen.length > 0) && (
           <div className="flex flex-wrap items-end gap-3">
             <Label text={`Starts with (${MONEY_SYMBOL[moneyNow]})`}>
-              <input ref={amountRef} className="field w-36" inputMode="decimal" value={amount} readOnly={!!bet} placeholder='150 or "1u"' title={bet ? 'All it paid rides on the next rung' : 'An amount, or units: "1u"'} onChange={(e) => setAmount(e.target.value)} aria-label="Starts with" />
+              <input ref={amountRef} className="field w-36" inputMode="decimal" value={amount} readOnly={!!bet || chosen.length === 1} placeholder='150 or "1u"' title={bet ? 'All it paid rides on the next rung' : chosen.length === 1 ? "The bet's own stake" : 'An amount, or units: "1u"'} onChange={(e) => setAmount(e.target.value)} aria-label="Starts with" />
             </Label>
             {how === 'amount' && (
               <Label text="Money">
@@ -172,6 +230,12 @@ export function NewLadder({ rollover, onClose }: { rollover: Rollover; onClose()
             </Label>
           </div>
         )}
+        {chosen.length === 1 && <p className="text-sm text-zinc-400">This bet is rung 1. Pick more to put them together as its legs.</p>}
+        {plan && (
+          <p className={`text-sm ${plan.ok ? 'text-zinc-400' : 'text-amber-300'}`} data-testid="pending-plan">
+            {!plan.ok ? plan.error : `One bet with ${plan.legs} legs @ ${formatOdds(plan.odds, 2)}${read?.ok && read.amount > 0 ? `: ${formatMoney(read.amount, plan.money)} pays ${formatMoney(Math.round(read.amount * (plan.odds - (plan.money === 'bonus' ? 1 : 0)) * 100) / 100, profitMoney(plan.money))}` : ''}. One miss ends it.`}
+          </p>
+        )}
         {bet && <p className="text-sm text-zinc-400">This bet becomes rung 1. All it paid goes on rung 2.</p>}
         {moneyNow === 'bonus' && <p className="text-sm text-amber-300">Bonus money: when rung 1 wins, only its winnings go on, as R$.</p>}
         {error && (
@@ -183,11 +247,13 @@ export function NewLadder({ rollover, onClose }: { rollover: Rollover; onClose()
           <button type="button" className="btn" onClick={onClose}>
             Cancel
           </button>
-          <button type="button" className="btn" onClick={() => go(false)} title="The ladder waits on this page until you add its bet">
-            Start, bet later
-          </button>
+          {how !== 'pending' && (
+            <button type="button" className="btn" onClick={() => go(false)} title="The ladder waits on this page until you add its bet">
+              Start, bet later
+            </button>
+          )}
           <button type="submit" className="btn btn-primary">
-            {bet ? 'Add rung 2' : 'Add first bet'}
+            {how === 'pending' ? 'Start ladder' : bet ? 'Add rung 2' : 'Add first bet'}
           </button>
         </div>
       </form>

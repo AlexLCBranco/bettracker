@@ -1,7 +1,7 @@
 // A ladder built like a parlay over time: logged bets put together, or one more leg on the rung being played.
 import { describe, expect, it } from 'vitest';
 import type { BetRow } from '@/lib/dutch';
-import { asLegs, joinPlan, ladderLegCount, playingRung, withLeg } from '@/lib/ladderLegs';
+import { asLegs, joinPlan, ladderLegCount, pendingStarts, playingRung, withLeg } from '@/lib/ladderLegs';
 import { canBeRungOne } from '@/lib/rollover';
 import { legResultChanges } from '@/lib/settle';
 import type { Bet, Ladder, Leg } from '@/lib/types';
@@ -90,4 +90,9 @@ it('a pending bet can be rung 1; a bet typed as odds only is one leg', () => {
   expect(canBeRungOne(three[0]!)).toBe(true);
   expect(canBeRungOne({ ...three[0]!, result: 'lost' })).toBe(false);
   expect(asLegs(bet({ type: 'combination', legs: [], betText: 'x + y', odds: 3 }))).toMatchObject([{ selection: 'x + y', odds: 3 }]);
+});
+
+it('a ladder can start from any pending bet that is in no dutch or ladder, newest first', () => {
+  const list = [...three, solo('5', 'won', 2, { result: 'won' }), solo('6', 'split', 2, { dutchId: 'd' }), solo('7', 'rung', 2, { rolloverId: 'l', ladder: L })];
+  expect(pendingStarts(list).map((b) => b.id)).toEqual(['3', '2', '1']);
 });

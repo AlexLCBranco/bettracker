@@ -4,7 +4,7 @@
 // the next leg is the next rung with the whole payout (src/lib/rollover.ts).
 
 import { betLabel, type BetRow } from './dutch';
-import { chainSummary, isLadder, ladderOf } from './rollover';
+import { canBeRungOne, chainSummary, isLadder, ladderOf } from './rollover';
 import type { Bet, BetInput, Leg, Money } from './types';
 
 type LegInput = Omit<Leg, 'id'>;
@@ -79,6 +79,10 @@ export type JoinPlan =
       stakeFree: boolean;
       patch: Partial<BetInput>;
     };
+
+/** The pending bets a ladder can start from, newest first. */
+export const pendingStarts = (bets: Bet[]): Bet[] =>
+  bets.filter((b) => b.result === 'pending' && canBeRungOne(b)).sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0));
 
 const joinText = (parts: string[]) => [...new Set(parts.map((p) => p.trim()).filter(Boolean))].join('\n\n');
 const hasPictures = (b: Bet) => Object.values(b.pictures ?? {}).some((n) => (n ?? 0) > 0);

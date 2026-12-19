@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-19
+- New ladder: start from pending bets too (v0.180.0)
+  The window has a "From pending bets" choice: pick one and it is rung 1, or pick several and they become the legs of one ladder on one stake.
 - Ladders work like a parlay you keep adding legs to (v0.179.0)
   Tick bets you logged and press "Ladder…" to make them one ladder: one stake, the odds multiply, each leg settles on its own and one miss ends it; "+ Leg" on a ladder still playing, or ticking a new bet with it, adds more.
 - New ladder: start one from any win or any amount, in R$, B$ or H$, with its first bet now or later (v0.178.0)
