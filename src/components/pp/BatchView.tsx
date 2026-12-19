@@ -64,6 +64,7 @@ import { tierHits } from '@/lib/ppStats';
 import { tierBorder, tierKey } from '@/lib/ppTierColor';
 import { batchTableHtml, batchTableText } from '@/lib/ppCopy';
 import { canReplace, undoOf, undoReplace, type Replaced, type ReplaceUndo } from '@/lib/ppReplace';
+import { resetCounts, resetLegs, resetQuestion, undoReset } from '@/lib/ppReset';
 
 export type BatchTab = 'legs' | 'tickets';
 
@@ -107,8 +108,8 @@ export const STATUS_PILL: Record<TicketStatus, string> = {
   void: 'bg-zinc-500/15 text-zinc-300',
 };
 
-/** One step Z puts back: a leg's settle or note, a whole leg (a combo's void parts), or a replace (BT-130). */
-type UndoStep = { legId: string; before: Pick<PPLeg, 'result' | 'actual' | 'note'> } | { leg: PPLeg } | { replace: ReplaceUndo };
+/** One step Z puts back: a leg's settle or note, a whole leg (a combo's void parts), a replace (BT-130), or a reset (BT-135: the legs before it). */
+type UndoStep = { legId: string; before: Pick<PPLeg, 'result' | 'actual' | 'note'> } | { leg: PPLeg } | { replace: ReplaceUndo } | { reset: PPLeg[] };
 
 /** Extra tabs a later item adds to the batch (BT-31 builder, BT-32 stats). */
 export interface ExtraTab {
@@ -187,9 +188,24 @@ export function BatchView({ id, extraTabs = [] }: { id: string; extraTabs?: Extr
     const n = step.tickets.length;
     dropAction.current = notifyAction(`Replaced ${leg.selection || 'leg'}: ${n} ${n === 1 ? 'PP' : 'PPs'} changed`, { label: 'Undo', run: () => undoNow.current() });
   };
+  /** BT-135: every settled leg back to pending, in one save and one undo step. */
+  const resetResults = () => {
+    if (!batch || !window.confirm(resetQuestion(batch.legs))) return;
+    const step: UndoStep = { reset: batch.legs };
+    const n = resetCounts(batch.legs).settled;
+    setVoiding(null);
+    setUndo((u) => [...u, step]);
+    saveBatch({ ...inputOf(batch), legs: resetLegs(batch.legs) }, batch.id, 'at-once').catch((e: Error) => {
+      setUndo((u) => u.filter((x) => x !== step));
+      notify(`Results not reset: ${e.message}`, 'error');
+    });
+    dropAction.current = notifyAction(`${n} ${n === 1 ? 'leg' : 'legs'} back to pending`, { label: 'Undo', run: () => undoNow.current() });
+  };
   const annotate = (leg: PPLeg, patch: Pick<PPLeg, 'actual' | 'note'>) => {
     if (!batch) return;
     if (patch.actual === leg.actual && patch.note === leg.note) return;
+    // a notice's Undo would now undo this instead
+    dropAction.current?.();
     setUndo((u) => [...u, { legId: leg.id, before: { result: leg.result, actual: leg.actual, note: leg.note } }]);
     void patchPPLeg(batch.id, leg.id, patch);
   };
@@ -197,9 +213,10 @@ export function BatchView({ id, extraTabs = [] }: { id: string; extraTabs?: Extr
     const last = undo.at(-1);
     if (!last || !batch) return;
     setUndo((u) => u.slice(0, -1));
-    if ('replace' in last) {
+    if ('replace' in last || 'reset' in last) {
       // all or nothing too: refused or failed, the step stays to be tried again
-      saveBatch({ ...inputOf(batch), ...undoReplace(batch, last.replace) }, batch.id, true).then(
+      const undone = 'reset' in last ? saveBatch({ ...inputOf(batch), legs: undoReset(batch.legs, last.reset) }, batch.id, 'at-once') : saveBatch({ ...inputOf(batch), ...undoReplace(batch, last.replace) }, batch.id, true);
+      undone.then(
         () => notify('Undone'),
         (e: Error) => {
           setUndo((u) => [...u, last]);
@@ -295,7 +312,7 @@ export function BatchView({ id, extraTabs = [] }: { id: string; extraTabs?: Extr
           </button>
         ))}
         <span className="ml-auto flex items-center gap-2 pb-1">
-          {undo.length > 0 && <span className="text-xs text-zinc-500">{'replace' in undo.at(-1)! ? 'Z undoes the replace' : 'Z undoes the last settle'}</span>}
+          {undo.length > 0 && <span className="text-xs text-zinc-500">{'replace' in undo.at(-1)! ? 'Z undoes the replace' : 'reset' in undo.at(-1)! ? 'Z undoes the reset' : 'Z undoes the last settle'}</span>}
           {editing && (
             <button className="btn text-xs text-red-300" onClick={() => void del()}>
               Delete batch
@@ -307,7 +324,7 @@ export function BatchView({ id, extraTabs = [] }: { id: string; extraTabs?: Extr
         </span>
       </div>
       {tab === 'legs' && (
-        <LegsView batch={batch} groups={groups} editing={editing} save={save} selected={selected} select={setSelected} settle={settle} annotating={annotating} setAnnotating={setAnnotating} annotate={annotate} showTickets={(legId) => { setLegFilter(legId); setTab('tickets'); }} scheme={scheme!} replace={setReplacing} voiding={voiding} setVoiding={setVoiding} voidParts={voidParts} />
+        <LegsView batch={batch} groups={groups} editing={editing} save={save} selected={selected} select={setSelected} settle={settle} annotating={annotating} setAnnotating={setAnnotating} annotate={annotate} showTickets={(legId) => { setLegFilter(legId); setTab('tickets'); }} scheme={scheme!} replace={setReplacing} voiding={voiding} setVoiding={setVoiding} voidParts={voidParts} resetResults={resetResults} />
       )}
       {tab === 'tickets' && <TicketsView batch={batch} editing={editing} save={save} legFilter={legFilter} setLegFilter={setLegFilter} />}
       {tab === 'build' && (
@@ -486,6 +503,7 @@ interface LegsProps {
   voiding: string | null;
   setVoiding(id: string | null): void;
   voidParts(leg: PPLeg, flags: boolean[], price: number | null): void;
+  resetResults(): void;
 }
 
 /** A settled leg's result: click it to change (Pending / Won / Lost / Void), as the result pill on the Bets page. */
@@ -532,7 +550,7 @@ function LegResultPill({ result, onPick }: { result: PPLegResult; onPick(r: PPLe
   );
 }
 
-function LegsView({ batch, groups, editing, save, selected, select, settle, annotating, setAnnotating, annotate, showTickets, scheme, replace, voiding, setVoiding, voidParts }: LegsProps) {
+function LegsView({ batch, groups, editing, save, selected, select, settle, annotating, setAnnotating, annotate, showTickets, scheme, replace, voiding, setVoiding, voidParts, resetResults }: LegsProps) {
   const use = useMemo(() => legUse(batch), [batch]);
   const [edit, setEdit] = useState<string | null>(null);
   const tierName = new Map(batch.tiers.map((t) => [t.id, t.name]));
@@ -546,6 +564,12 @@ function LegsView({ batch, groups, editing, save, selected, select, settle, anno
   };
   return (
     <div className="space-y-3">
+      {/* on the left: away from W / L / V and "Delete batch" */}
+      {resetCounts(batch.legs).settled > 0 && (
+        <button className="btn text-xs" title="Every leg of this batch back to pending" onClick={resetResults} data-testid="reset-results">
+          Reset results
+        </button>
+      )}
       {editing && <TierEditor batch={batch} save={save} />}
       {editing && <ShotPlanner batch={batch} scheme={scheme} />}
       {editing && <LegForm batch={batch} onSave={(leg) => void save({ legs: [...batch.legs, leg] })} />}

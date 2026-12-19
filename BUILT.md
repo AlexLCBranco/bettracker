@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-19
+- BT-135 — PP: "Reset results" puts every leg of a batch back to pending (v0.173.0)
+  A button at the top of the Legs tab, there once a leg is settled, asks with the numbers and clears every result and "actual" of that batch in one save; one Z, or Undo on the notice, brings them all back.
 - BT-134 — PP: a batch paid with a bonus, topped up with your own money (v0.172.0)
   Type the bonus and how much you would add; Build offers the batches that pays for, picks which PPs go on the bonus, and the batch line splits bonus from yours.
 - BT-133 — PP: batch sizes: Micro, Small, Medium, Big (v0.171.0)

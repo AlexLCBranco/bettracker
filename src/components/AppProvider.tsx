@@ -176,9 +176,9 @@ interface AppCtx {
   /**
    * Creates (no id) or replaces a whole batch; shown at once, put back if the server refuses. `strict` (BT-130): shown only
    * once saved, refused when the batch changed somewhere else meanwhile (this page then loads the new one), and the
-   * caller shows the error.
+   * caller shows the error. 'at-once' (BT-135): strict, but shown at once and put back when refused.
    */
-  saveBatch(input: BatchInput, id?: string, strict?: boolean): Promise<PPBatch>;
+  saveBatch(input: BatchInput, id?: string, strict?: boolean | 'at-once'): Promise<PPBatch>;
   /** Settles a leg or sets its actual / note. */
   patchPPLeg(batchId: string, legId: string, patch: Partial<Pick<PPLeg, 'result' | 'actual' | 'note'>>): Promise<void>;
   /** Deletes a batch; the returned function puts it back. */
@@ -673,8 +673,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return p;
   }, [track]);
   const saveBatch = useCallback(
-    async (input: BatchInput, id?: string, strict = false) => {
-      const before = id && !strict ? batchesRef.current.find((b) => b.id === id) : undefined;
+    async (input: BatchInput, id?: string, strict: boolean | 'at-once' = false) => {
+      const before = id && strict !== true ? batchesRef.current.find((b) => b.id === id) : undefined;
       if (before) setBatches((bs) => bs.map((b) => (b.id === id ? { ...b, ...input } : b)));
       const token = id ? ppGate.begin(id) : 0;
       try {
@@ -690,9 +690,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (!id || ppGate.isLatest(id, token)) setBatches((bs) => [...bs.filter((b) => b.id !== saved.id), saved].sort(byPlaced));
         return saved;
       } catch (e) {
-        if (before && ppGate.isLatest(id!, token)) setBatches((bs) => bs.map((b) => (b.id === id ? before : b)));
+        const latest = !!id && ppGate.isLatest(id, token);
+        if (before && latest) setBatches((bs) => bs.map((b) => (b.id === id ? before : b)));
         if (!strict) notify((e as Error).message, 'error');
-        else if (e instanceof ApiError && (e.status === 409 || e.status === 404)) await api<PPBatch[]>('/api/pp').then(loadBatches).catch(() => undefined);
+        else if ((before && !latest) || (e instanceof ApiError && (e.status === 409 || e.status === 404))) {
+          // what the server has, once this page's later writes to the batch are in it
+          await ppQueue.current.get(id!)?.catch(() => undefined);
+          await api<PPBatch[]>('/api/pp').then(loadBatches).catch(() => undefined);
+        }
         throw e;
       }
     },
