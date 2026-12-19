@@ -1,4 +1,4 @@
-// Owner, 2026-11-27: only the minimum per PP is typed (0,50 most of the time, prefilled and remembered); each PP's
+// Owner, 2026-11-27: only the minimum per PP is typed (0,50 most of the time: Micro since BT-133; the last one used is remembered); each PP's
 // stake follows so every PP pays about the same: the longest gets the minimum, shorter ones more.
 import { expect, test } from './helpers';
 
@@ -8,13 +8,10 @@ const brl = (n: number) => `R$ ${n.toFixed(2).replace('.', ',')}`;
 test('minimum stake prefilled and remembered; each PP its own stake, same payout', async ({ page, request, tag }) => {
   // New batch: the minimum is prefilled with 0,50; the last one used is remembered
   await page.goto('/pp');
-  await page.evaluate(() => localStorage.removeItem('bettracker:pp-min-stake'));
-  await page.reload();
   await page.getByRole('button', { name: 'New batch' }).click();
   let nb = page.getByRole('form', { name: 'New batch' });
   await expect(nb.getByLabel('Minimum stake per PP')).toHaveValue('0,50');
   await nb.getByLabel('Batch name').fill(`${tag} stakes`);
-  await nb.getByLabel('Placed date').fill('01/01/2000');
   await nb.getByLabel('Minimum stake per PP').fill('0,75');
   await nb.getByRole('button', { name: 'Create' }).click();
   await expect(page).toHaveURL(/\/pp\/[^/?]+\?edit=1/);
@@ -23,7 +20,6 @@ test('minimum stake prefilled and remembered; each PP its own stake, same payout
   await page.getByRole('button', { name: 'New batch' }).click();
   nb = page.getByRole('form', { name: 'New batch' });
   await expect(nb.getByLabel('Minimum stake per PP')).toHaveValue('0,75');
-  await page.evaluate(() => localStorage.removeItem('bettracker:pp-min-stake'));
 
   // a pool, then Generate: each PP gets its own stake
   const legs = [

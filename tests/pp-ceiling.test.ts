@@ -1,7 +1,7 @@
 // BT-132: an optional ceiling on what a PP batch costs. Owner, 2026-12-18 (20 PPs had cost 12.51, he wants 10 at most):
 // Micro's minimum is hard, so over the ceiling Generate waits; the other sizes' stakes come down together to fit.
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_TIERS, equalPayoutStakes, fitStakes, mostPPs, overCeiling, stakeRule, startingCeiling, suggestStake, validateBatch, type PPBatch, type PPLeg, type PPTicket, type StakeRule } from '@/lib/pp';
+import { DEFAULT_TIERS, equalPayoutStakes, fitStakes, mostPPs, overCeiling, startingCeiling, suggestStake, validateBatch, type PPBatch, type PPLeg, type PPTicket, type StakeRule } from '@/lib/pp';
 import { ceilingHelp, longestPP } from '@/lib/ppCeiling';
 import { effectiveScheme, generate, preview, rng, startingScheme, type PPScheme } from '@/lib/ppBuilder';
 import { buildExport, parseImport } from '@/lib/transfer';
@@ -23,7 +23,7 @@ const payTheSame = (odds: number[], stakes: number[]) => {
   expect(low).toBeLessThanOrEqual(high);
 };
 
-describe('a hard minimum (Micro, and every batch until BT-133)', () => {
+describe('a hard minimum (Micro)', () => {
   const odds = [30, 20, 15, 24]; // 0.50 + 0.75 + 1.00 + 0.63 = 2.88
   it('under, exactly at and over the ceiling; the stakes are the same with and without one', () => {
     const plain = { stakes: equalPayoutStakes(odds, 0.5), total: 2.88, lowered: null };
@@ -33,10 +33,6 @@ describe('a hard minimum (Micro, and every batch until BT-133)', () => {
     expect(fitStakes(odds, micro, 2.87)).toEqual({ ...plain, over: 0.01 });
     expect(fitStakes(odds, micro, 1)).toEqual({ ...plain, over: 1.88 });
     expect(fitStakes([], micro, 1)).toEqual({ stakes: [], total: 0, over: 0, lowered: null });
-  });
-  it('every batch has it, whatever its minimum', () => {
-    expect(stakeRule({ stake: 0.5 })).toEqual(micro);
-    expect(stakeRule({ stake: 2 })).toMatchObject({ hard: true, lowest: 2 });
   });
   it('the most PPs a ceiling could ever pay for', () => {
     expect(mostPPs(micro, 10)).toBe(20);
@@ -172,10 +168,10 @@ describe('the setting', () => {
   it('a new batch takes the last one’s choice, on or off', () => {
     const on = batchOf({ id: 'a', placedDate: '2026-12-10', ceiling: 10 });
     const off = batchOf({ id: 'c', placedDate: '2026-12-11' });
-    expect(startingCeiling([])).toBeNull();
-    expect(startingCeiling([on])).toBe(10);
-    expect(startingCeiling([on, off])).toBeNull();
-    expect(startingCeiling([off, { ...on, placedDate: '2026-12-11', createdAt: '2' }])).toBe(10);
+    expect(startingCeiling([], 'micro')).toBeNull();
+    expect(startingCeiling([on], 'micro')).toBe(10);
+    expect(startingCeiling([on, off], 'micro')).toBeNull();
+    expect(startingCeiling([off, { ...on, placedDate: '2026-12-11', createdAt: '2' }], 'micro')).toBe(10);
     // it belongs to the batch, not to its scheme
     expect(startingScheme(on, { ceiling: 10 })).not.toHaveProperty('ceiling');
   });

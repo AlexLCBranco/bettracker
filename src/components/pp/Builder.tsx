@@ -8,8 +8,9 @@ import { useApp } from '@/components/AppProvider';
 import { BalanceHint } from '@/components/Bankroll';
 import { OddsInput } from '@/components/OddsInput';
 import { formatMoney, formatOdds, oddsFromText, parseNumber, profitMoney } from '@/lib/money';
-import { mostPPs, newestFirst, ppId, stakeRule, ticketStake, ticketView, type BatchInput, type PPBatch } from '@/lib/pp';
+import { mostPPs, newestFirst, ppId, raisedAverage, stakeRule, ticketStake, ticketView, type BatchInput, type PPBatch } from '@/lib/pp';
 import { effectiveScheme, evenCheck, evenGroups, fullGameText, generate, type MajorFix, majorSplits, nearestCounts, repeatText, shotPairRepeats, shotsForNoRepeats, type Split, majorLevels, mmGroups, perLevel, placeLine, preview, propose, roles, shotPlan, startingScheme, typicalShotOdds, type PPScheme } from '@/lib/ppBuilder';
+import { sizeLabel, sizeOf, stakeLabel } from '@/lib/ppSize';
 import { CeilingField, CeilingNotes, useCeiling } from './Ceiling';
 
 const ROLE_TEXT = { every: 'on every PP', share: 'each on the same number of PPs', fixed: 'each on the same number of PPs' } as const;
@@ -67,7 +68,7 @@ export function Builder({ batch, save, editPool, scheme }: { batch: PPBatch; sav
     if (pairRepeats.length && !window.confirm(`${pairsLabel} of ${shot}s will be together on more than one PP: ${repeatText(pairRepeats)}.\n\nGenerate anyway?`)) return;
     const settled = batch.legs.some((l) => l.result !== 'pending');
     if (batch.tickets.length && !window.confirm(`Replace the ${batch.tickets.length} PPs of this batch with ${gen.tickets.length} new ones?${settled ? ' Some legs are already settled.' : ''}`)) return;
-    // each PP its own stake: the longest gets the minimum, every PP pays about the same
+    // each PP its own stake, every PP paying about the same (the size says from what: BT-133)
     void save({ tickets: gen.tickets.map((t, i) => ({ ...t, id: ppId('pp'), stake: pv.stakes[i]! })), scheme: { ...s } as unknown as Record<string, unknown>, ceiling: ceiling.value });
     notify(`${gen.tickets.length} PPs generated: tick them as you place them`);
   };
@@ -437,6 +438,8 @@ function PlannedShots({ batch, scheme, odds }: { batch: PPBatch; scheme: BatchSc
 
 function Preview({ batch, s, pv }: { batch: PPBatch; s: PPScheme; pv: ReturnType<typeof preview> }) {
   const f = (n: number) => n.toFixed(2);
+  const size = sizeOf(batch);
+  const raised = raisedAverage(stakeRule(batch), pv.stakes);
   return (
     <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]" data-testid="preview">
       <dl className="grid grid-cols-[9rem_1fr] content-start gap-x-3 gap-y-1 self-start text-xs">
@@ -455,6 +458,15 @@ function Preview({ batch, s, pv }: { batch: PPBatch; s: PPScheme; pv: ReturnType
         <dt className="text-zinc-500">Over {s.bandMax}</dt>
         <dd className={`tabular-nums ${pv.outside - pv.under ? 'text-amber-300' : 'text-zinc-200'}`} data-testid="pv-outside">
           {pv.outside - pv.under} PPs
+        </dd>
+        <dt className="text-zinc-500">{stakeLabel(size)}</dt>
+        <dd className="tabular-nums text-zinc-200" data-testid="pv-size">
+          {formatMoney(batch.stake, batch.money)} <span className="text-zinc-500">({sizeLabel(batch) || 'Custom'})</span>
+          {raised != null && (
+            <span className="block text-sky-300" data-testid="pv-raised">
+              {formatMoney(raised, batch.money)} on average here, {formatMoney(raised - batch.stake, batch.money)} over: no PP goes under {formatMoney(stakeRule(batch).lowest, batch.money)}, the book&apos;s lowest bet
+            </span>
+          )}
         </dd>
         <dt className="text-zinc-500">Stake per PP</dt>
         <dd className="tabular-nums text-zinc-200" data-testid="pv-stakes">

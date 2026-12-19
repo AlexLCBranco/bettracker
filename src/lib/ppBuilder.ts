@@ -642,7 +642,7 @@ export interface Preview {
 }
 
 /** The live preview of a generation. */
-export function preview(batch: Pick<PPBatch, 'legs' | 'tiers' | 'stake' | 'ceiling'>, s: PPScheme, g: Generated): Preview {
+export function preview(batch: Pick<PPBatch, 'legs' | 'tiers' | 'stake' | 'size' | 'lowest' | 'ceiling'>, s: PPScheme, g: Generated): Preview {
   const byId = new Map(batch.legs.map((l) => [l.id, l]));
   const odds = g.tickets.map((t) => t.legIds.reduce((p, id) => p * (byId.get(id)?.odds ?? 1), 1));
   const { stakes, total, over, lowered } = fitStakes(odds, stakeRule(batch), batch.ceiling);

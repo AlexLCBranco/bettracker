@@ -19,6 +19,7 @@ import { Builder, ShotPlanner, useBatchScheme, type BatchScheme } from './Builde
 import { L, LegForm, LegName } from './LegForm';
 import { BatchStats } from './PPStats';
 import { ReplaceLeg } from './ReplaceLeg';
+import { SizeSelect, SizeTag, StakePer } from './Size';
 import { formatDate, formatShortDate, parseDateInput } from '@/lib/dates';
 import { displayGame } from '@/lib/table';
 import { formatMoney, formatOdds, oddsFromText, parseNumber, profitMoney } from '@/lib/money';
@@ -31,11 +32,14 @@ import {
   legUse,
   liveParts,
   nextNumber,
+  moveBook,
   overCeiling,
   partsOdds,
+  pickSize,
   ppId,
   STATUS_LABEL,
   suggestStake,
+  typeStake,
   ticketLegs,
   ticketStake,
   ticketView,
@@ -49,6 +53,7 @@ import {
   type TicketStatus,
   type TicketView,
 } from '@/lib/pp';
+import { sizeOf, stakeLabel, type PPSize } from '@/lib/ppSize';
 import { formatPercent } from '@/lib/stats';
 import { clashText, mmGroups, repeatText, sameGame, sameGameClashes, shotPairRepeats } from '@/lib/ppBuilder';
 import { tierHits } from '@/lib/ppStats';
@@ -339,7 +344,15 @@ function BatchSystem({ batch }: { batch: PPBatch }) {
 }
 
 function Header({ batch, editing, save }:{ batch: PPBatch; editing: boolean; save(p: Partial<BatchInput>): unknown }) {
-  const { suggestFor } = useApp();
+  const { suggestFor, lowestBets, batches, notify } = useApp();
+  const size = sizeOf(batch);
+  // BT-133: a size has its own ceiling: say so when picking one changes it
+  const changeSize = (next: PPSize) => {
+    const patch = pickSize(batch, next, lowestBets, batches);
+    void save(patch);
+    const before = batch.ceiling ?? null;
+    if ((patch.ceiling ?? null) !== before) notify(patch.ceiling != null ? `Cost ceiling now ${formatMoney(patch.ceiling, batch.money)}, as your last batch of this size` : `Cost ceiling of ${formatMoney(before!, batch.money)} turned off: your last batch of this size has none`);
+  };
   const s = batchSummary(batch);
   const hits = tierHits(batch);
   const over = overCeiling(batch);
@@ -353,11 +366,15 @@ function Header({ batch, editing, save }:{ batch: PPBatch; editing: boolean; sav
         ›
       </div>
       {editing ? (
-        <div className="card grid grid-cols-2 items-end gap-3 p-3 md:grid-cols-7" data-testid="batch-fields">
+        <div className="card grid grid-cols-2 items-end gap-3 p-3 md:grid-cols-4 xl:grid-cols-8" data-testid="batch-fields">
           <Commit key={`Name-${batch.name}`} label="Name" value={batch.name} onSave={(v) => save({ name: v || batch.name })} />
           <Commit key={`Placed date-${formatDate(batch.placedDate)}`} label="Placed date" value={formatDate(batch.placedDate)} date onSave={(v) => save({ placedDate: parseDateInput(v) ?? batch.placedDate })} />
-          <Commit key={`Book-${batch.book}`} label="Book" value={batch.book} suggest={(q) => suggestFor('book', q)} onSave={(v) => save({ book: v })} />
-          <Commit key={`Minimum stake per PP-${String(batch.stake)}`} label="Minimum stake per PP" value={String(batch.stake)} onSave={(v) => save({ stake: parseNumber(v) ?? batch.stake })} />
+          <Commit key={`Book-${batch.book}`} label="Book" value={batch.book} suggest={(q) => suggestFor('book', q)} onSave={(v) => save(moveBook(batch, v, lowestBets))} />
+          <label className="flex min-w-0 flex-col gap-1">
+            <span className="text-xs text-zinc-400">Size</span>
+            <SizeSelect value={size} onChange={changeSize} />
+          </label>
+          <Commit key={`${stakeLabel(size)}-${String(batch.stake)}`} label={stakeLabel(size)} value={String(batch.stake)} onSave={(v) => parseNumber(v) != null && save(typeStake(batch, parseNumber(v)!))} />
           <Commit key={`Target odds-${String(batch.targetOdds)}`} label="Target odds" value={String(batch.targetOdds)} onSave={(v) => save({ targetOdds: parseNumber(v) ?? batch.targetOdds })} />
           <label className="flex min-w-0 flex-col gap-1">
             <span className="text-xs text-zinc-400">Money</span>
@@ -369,10 +386,11 @@ function Header({ batch, editing, save }:{ batch: PPBatch; editing: boolean; sav
         <div>
           <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
             <h1 className="text-2xl font-bold [overflow-wrap:anywhere]">{batch.name}</h1>
+            <SizeTag batch={batch} />
             <BatchSystem batch={batch} />
           </div>
           <p className="text-sm text-zinc-400">
-            {formatDate(batch.placedDate)} · {batch.book || 'no book'} · min <span className={MONEY_TEXT[batch.money]}>{formatMoney(batch.stake, batch.money)}</span> per PP · target {formatOdds(batch.targetOdds, 2)}
+            {formatDate(batch.placedDate)} · {batch.book || 'no book'} · <StakePer batch={batch} /> · target {formatOdds(batch.targetOdds, 2)}
             {batch.notes && <span className="text-zinc-500"> · {batch.notes}</span>}
           </p>
         </div>
@@ -1092,7 +1110,7 @@ function TicketEditor({ batch, ticket, onSave, onCancel }: { batch: PPBatch; tic
   // BT-130: at this PP's own prices, without the legs left out of it
   const estimate = ticketLegs({ ...(ticket ?? { id: '', number: 0, placed: true, oddsOverride: null, stake: null }), legIds }, batch.legs.filter((l) => !ticket?.out?.includes(l.id))).reduce((p, l) => p * l.odds, 1);
   const legOf = (id: string) => batch.legs.find((l) => l.id === id);
-  // empty stake: what pays the same as the batch's other PPs at this price (never under the minimum)
+  // empty stake: what pays the same as the batch's other PPs at this price (never under what the size allows)
   const price = (odds.trim() ? oddsFromText(odds) : null) ?? estimate;
   const suggested = suggestStake(price, { ...batch, tickets: batch.tickets.filter((x) => x.id !== ticket?.id) });
   // picking a leg takes out any other leg from its game: two legs from the same game are never on one PP

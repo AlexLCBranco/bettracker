@@ -4,7 +4,7 @@
 import { mostPPs, stakeRule, type PPBatch, type PPLeg, type PPTicket } from './pp';
 import { effectiveScheme, evenGroups, generate, majorSplits, nearestCounts, type PPScheme, preview, roles, typicalShotOdds, without } from './ppBuilder';
 
-type Pool = Pick<PPBatch, 'legs' | 'tiers' | 'stake' | 'ceiling'>;
+type Pool = Pick<PPBatch, 'legs' | 'tiers' | 'stake' | 'size' | 'lowest' | 'ceiling'>;
 
 /** A draw that fits: its seed and what it costs. */
 export interface Fit {

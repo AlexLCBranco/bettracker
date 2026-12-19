@@ -110,7 +110,7 @@ export function CeilingNotes({ batch, s, gen, pv, edit, setS }: { batch: PPBatch
     );
   if (ceiling == null) return null;
   if (!over)
-    return pv.lowered ? (
+    return pv.lowered && pv.lowered.to !== pv.lowered.from ? (
       <p className="text-sm text-sky-300" data-testid="stakes-lowered">
         Stakes lowered to fit your ceiling: {rule.kind === 'average' ? `${f(pv.lowered.to)} on average instead of ${f(pv.lowered.from)}` : `from ${f(pv.lowered.to)} instead of ${f(pv.lowered.from)}`}.
       </p>

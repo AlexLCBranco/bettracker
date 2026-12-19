@@ -7,6 +7,7 @@
 
 import { isValidISODate } from './dates';
 import { bonusSpentOf, profit, winReturn } from './money';
+import { DEFAULT_LOWEST, isAverage, isPPSize, lowestAt, sizeAmount, sizeOf, stakeLabel, type LowestBets, type PPSize, type Sized } from './ppSize';
 import { MONEY, type Money } from './types';
 
 export const PP_LEG_RESULTS = ['pending', 'won', 'lost', 'void'] as const;
@@ -104,8 +105,12 @@ export interface PPBatch {
   name: string;
   placedDate: string;
   book: string;
-  /** The minimum stake per PP: the longest PP gets it, shorter ones more (equalPayoutStakes). Old batches: every PP's stake. */
+  /** The size's amount (BT-133): the minimum stake per PP (the longest PP gets it, shorter ones more) or the average one. A PP with no stake of its own is at it. */
   stake: number;
+  /** BT-133: absent on batches from before: read it with `sizeOf`. */
+  size?: PPSize;
+  /** BT-133: the book's lowest bet when the size was chosen; absent = 0.50. */
+  lowest?: number;
   targetOdds: number;
   money: Money;
   /** The scheme used to build it (BT-31); null for batches made by hand. */
@@ -223,8 +228,21 @@ export interface StakeRule {
   lowest: number;
 }
 
-/** A batch's stake rule. Until batches have sizes (BT-133) every batch is as Micro: its minimum is hard. */
-export const stakeRule = (batch: Pick<PPBatch, 'stake'>): StakeRule => ({ amount: batch.stake, kind: 'minimum', hard: true, lowest: batch.stake });
+/** A batch's stake rule, by its size (BT-133): only Micro's minimum is hard. A Custom amount typed under the book's lowest bet is taken at his word. */
+export function stakeRule(batch: Sized): StakeRule {
+  const size = sizeOf(batch);
+  const amount = batch.stake;
+  if (size === 'micro') return { amount, kind: 'minimum', hard: true, lowest: amount };
+  const lowest = batch.lowest ?? DEFAULT_LOWEST;
+  return isAverage(size) ? { amount, kind: 'average', hard: false, lowest } : { amount, kind: 'minimum', hard: false, lowest: Math.min(lowest, amount) };
+}
+
+/** BT-133: the average stake when it is over the size's amount, because the longest PP is held at the book's lowest bet and the others rose with it; else null. */
+export function raisedAverage(rule: StakeRule, stakes: number[]): number | null {
+  if (rule.kind !== 'average' || !stakes.length) return null;
+  const average = round2(sum2(stakes) / stakes.length);
+  return average > rule.amount ? average : null;
+}
 
 export interface StakeFit {
   stakes: number[];
@@ -272,8 +290,39 @@ export const mostPPs = (rule: Pick<StakeRule, 'lowest'>, ceiling: number) => Mat
 export const newestFirst = <T extends Pick<PPBatch, 'placedDate' | 'createdAt'>>(batches: T[]): T[] =>
   [...batches].sort((a, b) => (a.placedDate === b.placedDate ? (a.createdAt < b.createdAt ? 1 : -1) : a.placedDate < b.placedDate ? 1 : -1));
 
-/** BT-132: the ceiling a new batch starts with: the last batch's, on or off. */
-export const startingCeiling = (batches: PPBatch[]): number | null => newestFirst(batches)[0]?.ceiling ?? null;
+/** BT-132: the ceiling a new batch of this size starts with: the last one of that size's, on or off (BT-133: a Micro batch's 10 never lands on a Big one). */
+export const startingCeiling = (batches: PPBatch[], size: PPSize): number | null => newestFirst(batches.filter((b) => sizeOf(b) === size))[0]?.ceiling ?? null;
+
+/** BT-133: the size a new batch starts with: the last batch's (Micro with none), and its amount when that was typed. */
+export function startingSize(batches: PPBatch[]): { size: PPSize; typed: number | null } {
+  const last = newestFirst(batches)[0];
+  const size = last ? sizeOf(last) : 'micro';
+  return { size, typed: last && size === 'custom' ? last.stake : null };
+}
+
+type StakeChange = Partial<Pick<PPBatch, 'stake' | 'size' | 'lowest' | 'ceiling' | 'tickets'>>;
+
+/** Another amount for the batch; PPs without a stake of their own (from before) keep the one they had. */
+const restake = (batch: PPBatch, stake: number): StakeChange => ({
+  stake,
+  ...(stake !== batch.stake && batch.tickets.some((t) => t.stake == null) ? { tickets: batch.tickets.map((t) => ({ ...t, stake: ticketStake(t, batch) })) } : {}),
+});
+
+/** BT-133: a size picked in Edit: its amount, and the ceiling last used with it. No PP's stake changes. */
+export function pickSize(batch: PPBatch, size: PPSize, lows: LowestBets, batches: PPBatch[]): StakeChange {
+  const lowest = lowestAt(lows, batch.book);
+  return { ...restake(batch, sizeAmount(size, lowest) ?? batch.stake), size, lowest, ceiling: startingCeiling(batches.filter((b) => b.id !== batch.id), size) };
+}
+
+/** BT-133: an amount typed over the size's in Edit: the batch is Custom. No PP's stake changes. */
+export const typeStake = (batch: PPBatch, stake: number): StakeChange => ({ ...restake(batch, stake), size: 'custom' });
+
+/** BT-133: another book in Edit: its lowest bet counts (Micro's amount too) while the batch has no PPs; one already made keeps its stake. */
+export function moveBook(batch: PPBatch, book: string, lows: LowestBets): Partial<Pick<PPBatch, 'book' | 'stake' | 'lowest'>> {
+  if (batch.tickets.length) return { book };
+  const lowest = lowestAt(lows, book);
+  return { book, lowest, ...(sizeOf(batch) === 'micro' ? { stake: lowest } : {}) };
+}
 
 /** BT-132: what every PP of the batch costs, placed or not, when that is over its ceiling (a stake typed higher, a PP added or a leg swapped since); else null. */
 export function overCeiling(batch: Pick<PPBatch, 'stake' | 'tickets' | 'ceiling'>): { total: number; over: number } | null {
@@ -284,10 +333,10 @@ export function overCeiling(batch: Pick<PPBatch, 'stake' | 'tickets' | 'ceiling'
 }
 
 /** The stake a new PP at these odds gets to pay what the batch's PPs pay (the largest payout among them), never under the least its rule allows. */
-export function suggestStake(odds: number, batch: Pick<PPBatch, 'stake' | 'legs' | 'tickets'>): number {
+export function suggestStake(odds: number, batch: Pick<PPBatch, 'stake' | 'size' | 'lowest' | 'legs' | 'tickets'>): number {
   const payouts = batch.tickets.map((t) => ticketStake(t, batch) * ticketOdds(t, batch.legs).odds);
   const payout = payouts.length ? Math.max(...payouts) : 0;
-  return odds > 1 && payout > 0 ? Math.max(stakeRule(batch).lowest, round2(payout / odds)) : batch.stake;
+  return odds > 1 && payout > 0 ? Math.max(stakeRule(batch).lowest, round2(payout / odds)) : Math.max(stakeRule(batch).lowest, batch.stake);
 }
 
 export interface TicketView {
@@ -454,8 +503,12 @@ export function validateBatch(raw: unknown): ValidatedBatch {
   const placedDate = str(r.placedDate);
   if (!isValidISODate(placedDate)) return { ok: false, error: 'Placed date must be a valid date' };
   const name = str(r.name, 80) || defaultBatchName(placedDate);
+  const size = r.size == null || r.size === '' ? undefined : r.size;
+  if (size !== undefined && !isPPSize(size)) return { ok: false, error: 'Unknown batch size' };
   const stake = num(r.stake);
-  if (stake == null || stake <= 0) return { ok: false, error: 'Minimum stake per PP must be a number above 0' };
+  if (stake == null || stake <= 0) return { ok: false, error: `${stakeLabel(size ?? 'custom')} must be a number above 0` };
+  const lowest = r.lowest == null || r.lowest === '' ? null : round2(num(r.lowest) ?? 0);
+  if (lowest != null && !(lowest > 0)) return { ok: false, error: "The book's lowest bet must be a number above 0" };
   const targetOdds = num(r.targetOdds) ?? DEFAULT_TARGET;
   if (!(targetOdds > 1)) return { ok: false, error: 'Target odds must be above 1' };
   const money = (r.money ?? 'real') as Money;
@@ -549,7 +602,7 @@ export function validateBatch(raw: unknown): ValidatedBatch {
     });
   }
   tickets.sort((a, b) => a.number - b.number);
-  return { ok: true, value: { name, placedDate, book: str(r.book), stake, targetOdds, money, scheme, ...(ceiling != null ? { ceiling } : {}), notes: str(r.notes, 2000), tiers, legs, tickets } };
+  return { ok: true, value: { name, placedDate, book: str(r.book), stake, ...(size ? { size } : {}), ...(lowest != null ? { lowest } : {}), targetOdds, money, scheme, ...(ceiling != null ? { ceiling } : {}), notes: str(r.notes, 2000), tiers, legs, tickets } };
 }
 
 /** A short random id for legs, tickets and tiers made in the browser. */

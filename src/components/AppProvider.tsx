@@ -13,6 +13,7 @@ import type { Bet, BetInput, Ladder, Money } from '@/lib/types';
 import { bankroll as computeBankroll, type Bankroll, type EntryInput, type MoneyEntry } from '@/lib/bankroll';
 import { todayISO } from '@/lib/dates';
 import { withTone, type LabelTone, type LabelTones } from '@/lib/labelTone';
+import { withLowest, type LowestBets } from '@/lib/ppSize';
 import { ticketMoney, type BatchInput, type PPBatch, type PPLeg } from '@/lib/pp';
 import { revertPatch, UndoHistory, type UndoStep } from '@/lib/undo';
 import { atCurrentUnit, NO_UNITS, toStoredPatch, type UnitSettings } from '@/lib/units';
@@ -169,6 +170,9 @@ interface AppCtx {
   unclaimMission(m: Mission): Promise<void>;
   /** BT-30: PP batches, newest first. */
   batches: PPBatch[];
+  /** BT-133: the lowest bet of each book he set one for (`lowestAt`: 0.50 for any other). */
+  lowestBets: LowestBets;
+  setLowestBet(book: string, amount: number): Promise<void>;
   /**
    * Creates (no id) or replaces a whole batch; shown at once, put back if the server refuses. `strict` (BT-130): shown only
    * once saved, refused when the batch changed somewhere else meanwhile (this page then loads the new one), and the
@@ -247,6 +251,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     ppStamps.current = new Map(bs.map((b) => [b.id, b.updatedAt]));
     setBatches(bs);
   }, []);
+  const [lowestBets, setLowestBets] = useState<LowestBets>({});
   const [missions, setMissions] = useState<Mission[]>([]);
   const [units, setUnits] = useState<UnitSettings>({ unitSizes: NO_UNITS, offered: [] });
   const [gameLinks, setGameLinks] = useState<GameLink[]>([]);
@@ -291,8 +296,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [writes] = useState(refreshGate);
   useEffect(() => {
     // the quick-add box works before the bets have loaded: a bet saved meanwhile must not be wiped out by the first load
-    loadWhenQuiet(writes, () => Promise.all([api<Bet[]>('/api/bets'), api<MoneyEntry[]>('/api/money'), api<PPBatch[]>('/api/pp'), api<UnitSettings>('/api/units'), api<GameLink[]>('/api/game-links'), api<LabelTones>('/api/label-tones'), api<DutchNote[]>('/api/dutch-notes'), api<Mission[]>('/api/missions'), api<DayNote[]>('/api/day-notes')]))
-      .then(([b, e, p, u, g, t, dn, ms, days]) => {
+    loadWhenQuiet(writes, () => Promise.all([api<Bet[]>('/api/bets'), api<MoneyEntry[]>('/api/money'), api<PPBatch[]>('/api/pp'), api<UnitSettings>('/api/units'), api<GameLink[]>('/api/game-links'), api<LabelTones>('/api/label-tones'), api<DutchNote[]>('/api/dutch-notes'), api<Mission[]>('/api/missions'), api<DayNote[]>('/api/day-notes'), api<LowestBets>('/api/lowest-bets')]))
+      .then(([b, e, p, u, g, t, dn, ms, days, lows]) => {
+        setLowestBets(lows);
         setMissions(ms);
         dayNotesRef.current = toDayNotes(days);
         setDayNotes(dayNotesRef.current);
@@ -375,6 +381,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setMissions(await api<Mission[]>('/api/missions'));
     dayNotesRef.current = toDayNotes(await api<DayNote[]>('/api/day-notes'));
     setDayNotes(dayNotesRef.current);
+    setLowestBets(await api<LowestBets>('/api/lowest-bets'));
     return r;
   }, [write, loadBatches]);
 
@@ -782,6 +789,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
     },
     [write, notify],
   );
+  const setLowestBet = useCallback(
+    async (book: string, amount: number) => {
+      setLowestBets((all) => withLowest(all, book, amount));
+      try {
+        setLowestBets(await write<LowestBets>('/api/lowest-bets', { method: 'PUT', body: JSON.stringify({ book, amount }) }));
+      } catch (e) {
+        notify((e as Error).message, 'error');
+        const saved = await api<LowestBets>('/api/lowest-bets').catch(() => null);
+        if (saved) setLowestBets(saved);
+      }
+    },
+    [write, notify],
+  );
   const applyUnits = useCallback(
     async (money: Money) => {
       const { updated } = await write<{ updated: number }>('/api/units/apply', { method: 'POST', body: JSON.stringify({ money }) });
@@ -990,6 +1010,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     saveUnits,
     labelTones,
     setLabelTone,
+    lowestBets,
+    setLowestBet,
     applyUnits,
     restoreRescale,
     bets: shown,

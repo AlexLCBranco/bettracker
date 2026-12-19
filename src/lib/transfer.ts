@@ -4,6 +4,7 @@ import type { Bet, BetInput, Leg } from './types';
 import { validateBet } from './validate';
 import { validateEntry, type MoneyEntry } from './bankroll';
 import { validateBatch, type PPBatch } from './pp';
+import { readLowestBets, type LowestBets } from './ppSize';
 import { readDutchNote, type DutchNote } from './dutchNotes';
 import { validateMission, type Mission } from './missions';
 import { readDayNote, type DayNote } from './dayNotes';
@@ -31,16 +32,18 @@ export interface ExportFile {
   dayNotes?: DayNote[];
   /** BT-111: the pictures in the bets' descriptions, each with its data URL (files from before BT-111 have none). */
   pictures?: Picture[];
+  /** BT-133: the lowest bet of each book he set one for (files from before BT-133 have none). */
+  lowestBets?: LowestBets;
 }
 
-export function buildExport(bets: Bet[], appVersion: string, exportedAt = new Date().toISOString(), moneyEntries: MoneyEntry[] = [], ppBatches: PPBatch[] = [], dutchNotes: DutchNote[] = [], missions: Mission[] = [], dayNotes: DayNote[] = [], pictures: Picture[] = []): ExportFile {
+export function buildExport(bets: Bet[], appVersion: string, exportedAt = new Date().toISOString(), moneyEntries: MoneyEntry[] = [], ppBatches: PPBatch[] = [], dutchNotes: DutchNote[] = [], missions: Mission[] = [], dayNotes: DayNote[] = [], pictures: Picture[] = [], lowestBets: LowestBets = {}): ExportFile {
   // BT-111: a bet's picture counts are read from its pictures, never imported
   const plain = bets.map((b) => {
     const { pictures, ...rest } = b;
     void pictures;
     return rest;
   });
-  return { format: EXPORT_FORMAT, formatVersion: EXPORT_FORMAT_VERSION, appVersion, exportedAt, bets: plain, moneyEntries, ppBatches, dutchNotes, missions, dayNotes, pictures };
+  return { format: EXPORT_FORMAT, formatVersion: EXPORT_FORMAT_VERSION, appVersion, exportedAt, bets: plain, moneyEntries, ppBatches, dutchNotes, missions, dayNotes, pictures, lowestBets };
 }
 
 /** A bet ready to insert as it was exported: same ids and timestamps. */
@@ -52,7 +55,7 @@ export interface ImportBet {
   legIds: (string | null)[];
 }
 
-export type ParsedImport = { ok: true; bets: ImportBet[]; entries: MoneyEntry[]; batches: PPBatch[]; dutchNotes: DutchNote[]; missions: Mission[]; dayNotes: DayNote[]; pictures: Picture[] } | { ok: false; error: string };
+export type ParsedImport = { ok: true; bets: ImportBet[]; entries: MoneyEntry[]; batches: PPBatch[]; dutchNotes: DutchNote[]; missions: Mission[]; dayNotes: DayNote[]; pictures: Picture[]; lowestBets: LowestBets } | { ok: false; error: string };
 
 const ID = /^[A-Za-z0-9_-]{1,100}$/;
 const isTimestamp = (v: unknown): v is string => typeof v === 'string' && !Number.isNaN(Date.parse(v));
@@ -61,7 +64,7 @@ const isTimestamp = (v: unknown): v is string => typeof v === 'string' && !Numbe
 export function parseImport(raw: unknown, now = new Date().toISOString()): ParsedImport {
   if (!raw || typeof raw !== 'object' || (raw as { format?: unknown }).format !== EXPORT_FORMAT)
     return { ok: false, error: 'This is not a BetTracker export file' };
-  const file = raw as { formatVersion?: unknown; bets?: unknown; moneyEntries?: unknown; ppBatches?: unknown; dutchNotes?: unknown; missions?: unknown; dayNotes?: unknown; pictures?: unknown };
+  const file = raw as { formatVersion?: unknown; bets?: unknown; moneyEntries?: unknown; ppBatches?: unknown; dutchNotes?: unknown; missions?: unknown; dayNotes?: unknown; pictures?: unknown; lowestBets?: unknown };
   if (typeof file.formatVersion !== 'number' || file.formatVersion > EXPORT_FORMAT_VERSION)
     return { ok: false, error: 'This export comes from a newer BetTracker version' };
   if (!Array.isArray(file.bets)) return { ok: false, error: 'The file has no bets list' };
@@ -139,7 +142,7 @@ export function parseImport(raw: unknown, now = new Date().toISOString()): Parse
     if (pictures.some((x) => x.id === id)) return { ok: false, error: `Picture ${i + 1}: the id ${id} appears twice` };
     pictures.push({ ...v.value, id, createdAt: v.value.createdAt ?? now, position: v.value.position ?? 0 });
   }
-  return { ok: true, bets: out, entries, batches, dutchNotes, missions, dayNotes, pictures };
+  return { ok: true, bets: out, entries, batches, dutchNotes, missions, dayNotes, pictures, lowestBets: readLowestBets(file.lowestBets) };
 }
 
 const CSV_COLUMNS = [

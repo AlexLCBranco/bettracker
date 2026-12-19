@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-19
+- BT-133 — PP: batch sizes: Micro, Small, Medium, Big (v0.171.0)
+  A new batch has a size, shown by its name: Micro is the lowest bet the book takes (0.50, or what you set for that book), Small, Medium and Big put 1.00, 2.00 or 5.00 on the average PP, Custom keeps your typed minimum; every PP still pays about the same, only Micro's floor is hard under a ceiling, and the ceiling is remembered per size.
 - BT-132 — PP: an optional ceiling on what a batch costs (v0.170.0)
   "Set a cost ceiling?" in the New batch form and in Build: over it Generate waits and says by how much, which PP makes the batch dear, and the number of PPs or the new draw that really fits; a stake raised afterwards only gets an amber note by "Staked".
 - BT-131 — PP builder: every Major on the same number of PPs (v0.169.0)

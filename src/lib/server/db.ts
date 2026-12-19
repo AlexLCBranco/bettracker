@@ -9,6 +9,7 @@ import { readLabelTones, type LabelTones } from '../labelTone';
 import type { ImportBet } from '../transfer';
 import type { EntryInput, MoneyEntry } from '../bankroll';
 import type { BatchInput, PPBatch, PPLeg, PPTicket } from '../pp';
+import { isPPSize, readLowestBets, withLowest, type LowestBets } from '../ppSize';
 import { asSolo } from '../games';
 import { repairLegs } from '../settle';
 import type { GameLink } from '../gameLinks';
@@ -116,7 +117,9 @@ const SCHEMA = [
     tiers TEXT NOT NULL,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
-    ceiling REAL
+    ceiling REAL,
+    size TEXT,
+    lowest REAL
   )`,
   `CREATE TABLE IF NOT EXISTS pp_legs (
     id TEXT NOT NULL,
@@ -279,6 +282,9 @@ export async function migrate(c: Client): Promise<void> {
   // BT-132: the most a PP batch may cost (NULL = no ceiling, as every batch from before)
   const batchCols = new Set((await c.execute('PRAGMA table_info(pp_batches)')).rows.map((r) => String(r.name)));
   if (!batchCols.has('ceiling')) await addColumn(c, 'ALTER TABLE pp_batches ADD COLUMN ceiling REAL');
+  // BT-133: its size and the book's lowest bet then (NULL = from before: `sizeOf` reads it from the stake)
+  if (!batchCols.has('size')) await addColumn(c, 'ALTER TABLE pp_batches ADD COLUMN size TEXT');
+  if (!batchCols.has('lowest')) await addColumn(c, 'ALTER TABLE pp_batches ADD COLUMN lowest REAL');
   // existing PPs have no stake of their own: they keep the batch's
   const ppCols = new Set((await c.execute('PRAGMA table_info(pp_tickets)')).rows.map((r) => String(r.name)));
   if (!ppCols.has('stake')) await addColumn(c, 'ALTER TABLE pp_tickets ADD COLUMN stake REAL');
@@ -742,6 +748,8 @@ async function readBatches(c: Client, id?: string): Promise<PPBatch[]> {
     targetOdds: Number(r.target_odds),
     money: r.money === 'bonus' || r.money === 'hypothetical' ? r.money : 'real',
     scheme: parseJSON<Record<string, unknown> | null>(r.scheme, null),
+    ...(isPPSize(r.size) ? { size: r.size } : {}),
+    ...(r.lowest != null ? { lowest: Number(r.lowest) } : {}),
     ...(r.ceiling != null ? { ceiling: Number(r.ceiling) } : {}),
     notes: s(r.notes),
     tiers: parseJSON(r.tiers, []),
@@ -759,8 +767,8 @@ export async function getBatch(id: string): Promise<PPBatch | null> {
 function batchStatements(b: PPBatch): InStatement[] {
   return [
     {
-      sql: 'INSERT OR REPLACE INTO pp_batches (id, name, placed_date, book, stake, target_odds, money, scheme, notes, tiers, created_at, updated_at, ceiling) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
-      args: [b.id, b.name, b.placedDate, b.book, b.stake, b.targetOdds, b.money, b.scheme ? JSON.stringify(b.scheme) : null, b.notes, JSON.stringify(b.tiers), b.createdAt, b.updatedAt, b.ceiling ?? null],
+      sql: 'INSERT OR REPLACE INTO pp_batches (id, name, placed_date, book, stake, target_odds, money, scheme, notes, tiers, created_at, updated_at, ceiling, size, lowest) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+      args: [b.id, b.name, b.placedDate, b.book, b.stake, b.targetOdds, b.money, b.scheme ? JSON.stringify(b.scheme) : null, b.notes, JSON.stringify(b.tiers), b.createdAt, b.updatedAt, b.ceiling ?? null, b.size ?? null, b.lowest ?? null],
     },
     { sql: 'DELETE FROM pp_legs WHERE batch_id = ?', args: [b.id] },
     { sql: 'DELETE FROM pp_tickets WHERE batch_id = ?', args: [b.id] },
@@ -891,6 +899,32 @@ export async function saveLabelTones(tones: unknown): Promise<LabelTones> {
   const clean = readLabelTones(tones);
   await (await db()).execute({ sql: 'INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)', args: ['label-tones', JSON.stringify(clean)] });
   return clean;
+}
+
+// ---- BT-133: the lowest bet of each book he set one for ----
+
+const LOWEST_BETS = 'pp-lowest-bets';
+
+export async function getLowestBets(): Promise<LowestBets> {
+  return readLowestBets(await metaJSON(await db(), LOWEST_BETS));
+}
+
+async function putLowestBets(all: LowestBets): Promise<LowestBets> {
+  await (await db()).execute({ sql: 'INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)', args: [LOWEST_BETS, JSON.stringify(all)] });
+  return all;
+}
+
+/** One book's lowest bet; the others stay. Returns them all. */
+export async function saveLowestBet(book: string, amount: number): Promise<LowestBets> {
+  return putLowestBets(withLowest(await getLowestBets(), book, amount));
+}
+
+/** Import: only the books that have none here yet. Returns how many were added. */
+export async function importLowestBets(items: LowestBets): Promise<number> {
+  const here = await getLowestBets();
+  const added = Object.keys(items).filter((k) => !Object.hasOwn(here, k)).length;
+  if (added) await putLowestBets({ ...items, ...here });
+  return added;
 }
 
 /** Gives every bet of a money type that has no unit size this one; returns how many changed. */

@@ -182,7 +182,7 @@ export function replaceLeg(batch: PPBatch, plan: Plan): Replaced {
 
   // what the other PPs pay: the ones not swapped; when all are, what they paid with the old leg still counting
   const rest = batch.tickets.filter((t) => !isSwap(t));
-  const others = rest.length ? { stake: batch.stake, legs: pool, tickets: rest } : { stake: batch.stake, legs: pool.map((l) => (l.id === old.id && l.result === 'void' ? { ...l, result: 'pending' as const } : l)), tickets: batch.tickets };
+  const others = rest.length ? { ...batch, legs: pool, tickets: rest } : { ...batch, legs: pool.map((l) => (l.id === old.id && l.result === 'void' ? { ...l, result: 'pending' as const } : l)), tickets: batch.tickets };
 
   const done = new Map<string, PPTicket>();
   const errors = new Map<string, string>();
