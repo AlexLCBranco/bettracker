@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-19
+- Fix: a ladder you took counts as a win in the Analytics tables (v0.176.1)
+  A taken ladder of two or more rungs was counted as pending there, so the win rates and "Needs" left it out; its profit, stake and the bankroll were right and have not moved.
 - BT-138 — Ladder from a double dutch win, and a "Ladder ready" reminder (v0.176.0)
   When both sides of a dutch win, or a PP wins, a line on the Bets page offers to start a ladder until you start or dismiss it, and a dutch's extra win counts in its ladder instead of in the dutch.
 - BT-137 — PP: start a ladder from a won PP (v0.175.0)

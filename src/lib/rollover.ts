@@ -280,11 +280,12 @@ export function chainAsBet(raw: Bet[], all: Bet[] = raw): Bet {
   const first = s.bets[0]!;
   const last = s.bets.at(-1)!;
   const shown = { ...first, id: `rollover:${first.rolloverId}`, odds: s.odds, legs: s.bets.flatMap((b) => b.legs), placedDate: last.placedDate, gameDate: last.gameDate, banked: false, cashout: null };
+  // the mark is on the last rung: without it here, whoever counts this one bet reads a taken ladder as still open
+  if (isLadder(s.bets)) shown.ladder = ladderOf(s.bets);
   if (s.given) {
     // BT-138: only his own part of the first stake was put in; the rest came from a dutch's extra win
     delete shown.fromWin;
     shown.stake = s.stake - s.given;
-    if (s.bets.some((b) => b.ladder?.taken)) shown.ladder = { ...first.ladder!, taken: true };
   }
   if (chainPending(s.outcome)) return { ...shown, result: 'pending' };
   if (s.outcome === 'lost' && chainLegs(s.bets).some(legLost)) return { ...shown, result: 'lost' };

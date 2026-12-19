@@ -1,10 +1,11 @@
 // BT-35: ladders on the rollover chain: outcomes per rung, goal progress, take, counts, the Analytics group; shots unchanged.
 import { describe, expect, it } from 'vitest';
 import { breakdown } from '@/lib/analytics';
+import { bankroll, type MoneyEntry } from '@/lib/bankroll';
 import { countBets } from '@/lib/dutch';
 import { formatMoney } from '@/lib/money';
 import { parseQuickAdd } from '@/lib/quickadd';
-import { canBank, canStartLadder, chainSummary, goalText, isLadder, ladderOf, ladderProgress, ladderReport, ladderStrip, needsText } from '@/lib/rollover';
+import { canBank, canStartLadder, chainSummary, collapseRollovers, goalText, isLadder, ladderOf, ladderProgress, ladderReport, ladderStrip, needsText } from '@/lib/rollover';
 import { summarize } from '@/lib/stats';
 import type { Bet, Ladder } from '@/lib/types';
 import { validateBet } from '@/lib/validate';
@@ -104,6 +105,25 @@ describe('counting and Analytics', () => {
   it('one bet each in counts and win rate: won when closed above the first stake, lost when a rung loses, pending while open', () => {
     expect(countBets(all)).toMatchObject({ count: 4, pending: 1, wins: 2, losses: 1 });
     expect(summarize(all)).toMatchObject({ totalWagered: 180, netProfit: 300 - 50 + 20, pendingAmount: 30 });
+  });
+  // the breakdown tables read the collapsed chain, which kept only the first rung's mark: "open", so pending
+  it('a taken ladder of two or more rungs is a win in the breakdown tables, with the same money', () => {
+    for (const d of ['type', 'book', 'market'] as const) {
+      const [row] = breakdown(won, d);
+      expect(row).toMatchObject({ bets: 1, pending: 0, wins: 1, losses: 0, winRate: 1, wagered: 100, settledStake: 100, profit: 300 });
+      expect(row!.needs).toBeCloseTo(1 / 4);
+    }
+    const even = ladder('v', [{ stake: 100, odds: 2, result: 'void' }, { stake: 100, odds: 2, result: 'void', ladder: L({ taken: true }) }]);
+    expect(breakdown(even, 'type')[0]).toMatchObject({ bets: 1, pending: 0, wins: 0, losses: 0, wagered: 100, profit: 0 });
+    expect(breakdown(open, 'type')[0]).toMatchObject({ pending: 1, wins: 0, wagered: 10, profit: 0 });
+    // the same counts as the headline, and the money everywhere is what it was
+    const c = countBets(all);
+    expect(breakdown(all, 'book')[0]).toMatchObject({ pending: c.pending, wins: c.wins, losses: c.losses, profit: 270, wagered: 180 });
+    expect(summarize(all)).toMatchObject({ totalWagered: 180, settledStake: 170, netProfit: 270, pendingAmount: 30 });
+    const start: MoneyEntry = { id: 'm', money: 'real', direction: 'in', amount: 1000, book: 'Bet365', date: '2026-11-01', expiry: null, note: '', createdAt: '', updatedAt: '' };
+    expect(bankroll([start], all, '2026-12-19').real).toMatchObject({ total: 1000 + 270 - 10, pending: 10 });
+    // collapsing twice changes nothing
+    expect(collapseRollovers(collapseRollovers(won))).toEqual(collapseRollovers(won));
   });
   it('the Ladder group: started, average rungs, best, goals reached, net profit', () => {
     const r = ladderReport(all);
