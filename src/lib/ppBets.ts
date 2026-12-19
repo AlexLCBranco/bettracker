@@ -2,7 +2,7 @@
 // legs (`Bet.source`, src/lib/betSource.ts) and the batch is never changed by it. Results stay separate: a result set on
 // one side is only ever OFFERED to the other, worked out here from how the two are now.
 
-import type { BetSource, PPLegRef, PPLegsSource } from './betSource';
+import type { PPLegRef, PPLegsSource } from './betSource';
 import { formatDate } from './dates';
 import { legsOdds, type BetForm } from './form';
 import { formatOdds } from './money';
@@ -138,7 +138,7 @@ export function refLegs(source: PPLegsSource, legs: BetLeg[]): (number | null)[]
 }
 
 /** The link a bet is saved with: its legs as they left the form. Null when none of the picked legs is on it any more. */
-export function settleSource(source: BetSource, legs: BetLeg[]): BetSource | null {
+export function settleSource(source: PPLegsSource, legs: BetLeg[]): PPLegsSource | null {
   const at = refLegs(source, legs);
   const refs = source.refs.flatMap((r, i) => (at[i] == null ? [] : [{ ...r, at: at[i]!, text: legs[at[i]!]!.selection }]));
   return refs.length ? { ...source, count: legs.length, refs } : null;
@@ -188,7 +188,7 @@ export function betsOnLeg(bets: Bet[], batchId: string, leg: PPLeg): LegBet[] {
 }
 
 /** Open bets already logged from the same legs of that batch, or from another leg of it with the same selection. `legs`: the new bet's, as the form has them. */
-export function openBetsFrom(bets: Bet[], source: BetSource, legs: Pick<Leg, 'game' | 'selection'>[]): Bet[] {
+export function openBetsFrom(bets: Bet[], source: PPLegsSource, legs: Pick<Leg, 'game' | 'selection'>[]): Bet[] {
   const mine = refLegs(source, legs);
   const keys = new Set(source.refs.flatMap((r, i) => (mine[i] == null ? [] : [pickKey(r), `=${sel(legs[mine[i]!]!)}`])));
   return bets.filter((b) => {

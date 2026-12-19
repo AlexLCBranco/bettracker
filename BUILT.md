@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-19
+- BT-137 — PP: start a ladder from a won PP (v0.175.0)
+  "Start ladder" on a won, placed PP opens the bet form with Ladder ticked and what it paid as the stake; the PP then shows a "Ladder" mark that opens it, and the ladder's row links back and adds "From the PP": what both made counting from the PP's own stake.
 - BT-136 — PP: log a batch's legs as a real bet (v0.174.0)
   "Bet this" on a leg or a PP, or tick legs and parts of combos and "Bet these": the normal bet form opens filled in, the leg then shows its bet, the bet's menu opens the batch, and a result marked on one side is offered to the other, never copied by itself.
 - BT-135 — PP: "Reset results" puts every leg of a batch back to pending (v0.173.0)

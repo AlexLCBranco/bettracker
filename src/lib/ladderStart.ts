@@ -1,0 +1,100 @@
+// BT-137: a ladder started from a win. The bet form is filled with what the win paid; every rung of the ladder keeps
+// where it came from (`Bet.source`, src/lib/betSource.ts), so the link holds whichever rung is edited or deleted. The PP
+// and its batch are never written, and no total changes: the ladder is a ladder like any other.
+
+import type { BetSource, PPWinSource } from './betSource';
+import type { BetForm } from './form';
+import { formatMoney, MONEY_SYMBOL, profitMoney } from './money';
+import { ticketView, type PPBatch, type TicketResult, type TicketView } from './pp';
+import { chainOrder, chainPending, chainSummary } from './rollover';
+import type { Bet, Money } from './types';
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+/** A ladder about to start from a win: the form's prefill and the link its rungs will keep. */
+export interface LadderFrom {
+  prefill: Pick<BetForm, 'stake' | 'money' | 'book'>;
+  source: PPWinSource;
+}
+
+/** What a PP's win paid, and can be put on a ladder; null when it is not won, or not placed (the bankroll leaves it out). */
+export const ppPaid = (v: Pick<TicketView, 'result' | 'potential' | 'ticket'>): number | null => (v.result === 'won' && v.ticket.placed && v.potential > 0 ? v.potential : null);
+
+/**
+ * The bet form for a ladder from a PP: its payout (a bonus PP's winnings, as real money), the batch's book. `unit`: the
+ * H$ unit size now, kept with a hypothetical ladder (its money is shown at today's unit, the PP's is not).
+ */
+export function ladderFromPP(v: TicketView, batch: Pick<PPBatch, 'id' | 'book' | 'money'>, unit: number | null = null): LadderFrom | null {
+  const paid = ppPaid(v);
+  if (paid == null) return null;
+  const money = profitMoney(batch.money);
+  return {
+    prefill: { stake: String(paid), money, book: batch.book },
+    source: { kind: 'pp-win', batch: batch.id, ticket: v.ticket.id, ...(money === 'hypothetical' && unit ? { unit } : {}) },
+  };
+}
+
+/** The win a ladder came from, read from any of its rungs; null for any other chain. */
+export function ladderSource(chain: Pick<Bet, 'source' | 'ladder'>[]): PPWinSource | null {
+  for (const b of chain) if (b.ladder && b.source?.kind === 'pp-win') return b.source;
+  return null;
+}
+
+/** The ladder started from each PP of a batch, by the PP's id (the oldest one, should there ever be two). */
+export function laddersFrom(bets: Bet[], batchId: string): Map<string, string> {
+  const m = new Map<string, string>();
+  for (const b of chainOrder(bets)) {
+    const s = b.rolloverId ? ladderSource([b]) : null;
+    if (s?.batch === batchId && !m.has(s.ticket)) m.set(s.ticket, b.rolloverId!);
+  }
+  return m;
+}
+
+/** What a source points at now; null when its PP or batch is gone. */
+export function ppOf(source: BetSource | null | undefined, batches: PPBatch[]): { batch: PPBatch; view: TicketView; name: string } | null {
+  if (source?.kind !== 'pp-win') return null;
+  const batch = batches.find((b) => b.id === source.batch);
+  const ticket = batch?.tickets.find((t) => t.id === source.ticket);
+  if (!batch || !ticket) return null;
+  return { batch, view: ticketView(ticket, batch), name: `PP ${ticket.number}, ${batch.name}` };
+}
+
+const NOT_WON: Record<Exclude<TicketResult, 'won'>, string> = { pending: 'back to pending', lost: 'now lost', void: 'now void' };
+
+export interface LadderOrigin {
+  batch: PPBatch;
+  /** "PP 7, Batch 18/12" */
+  name: string;
+  /** The PP's win is gone (its result changed, or it is not ticked as placed): what the ladder's row warns of. */
+  warning: string | null;
+  /** The PP's profit plus the ladder's, in `money`; null while the ladder plays, or when it would not be true. */
+  total: number | null;
+  /** Whether the row shows that figure at all ("-" while the ladder plays). */
+  counts: boolean;
+  money: Money;
+}
+
+/** Where a ladder came from, as its row shows it; null for a ladder that came from nothing (or from a PP deleted since). */
+export function ladderOrigin(chain: Bet[], batches: PPBatch[]): LadderOrigin | null {
+  const source = ladderSource(chain);
+  const pp = ppOf(source, batches);
+  if (!pp) return null;
+  const { batch, view, name } = pp;
+  const money = profitMoney(batch.money);
+  const s = chainSummary(chain);
+  const warning = view.result !== 'won' ? `PP ${view.ticket.number} is ${NOT_WON[view.result]}` : !view.ticket.placed ? `PP ${view.ticket.number} is not ticked as placed` : null;
+  const counts = !warning && s.bets[0]!.money === money;
+  // an H$ ladder is shown at today's unit size: the PP's side follows it, or the two would not add up
+  const unit = s.bets[0]!.unitSize;
+  const scale = money === 'hypothetical' && source!.unit && unit ? unit / source!.unit : 1;
+  return { batch, name, warning, total: counts && !chainPending(s.outcome) ? round2(view.profit * scale + s.profit) : null, counts, money };
+}
+
+/** What the form says about the first stake against what the win paid; `own`: it has his own money in it. */
+export function stakeNote(stake: number | null, money: Money, paid: number, paidIn: Money): { text: string; own: boolean } | null {
+  if (!stake || stake <= 0) return null;
+  if (money !== paidIn) return { text: `The win paid in ${MONEY_SYMBOL[paidIn]}: a ladder in ${MONEY_SYMBOL[money]} is not that money.`, own: true };
+  const extra = round2(stake - paid);
+  if (extra > 0) return { text: `More than it paid: ${formatMoney(extra, money)} of this stake is your own money.`, own: true };
+  return { text: extra < 0 ? `${formatMoney(stake, money)} rides, ${formatMoney(-extra, money)} kept.` : 'All of it rides.', own: false };
+}

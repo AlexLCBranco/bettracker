@@ -54,13 +54,15 @@ export interface RolloverAdd {
   ladder?: Ladder;
   /** BT-49: a shot (not a ladder): what it is now, for the form's "if it wins" preview, and its unit size. */
   shot?: { odds: number; banked: number; stake: number; unitSize: number | null };
+  /** BT-137: the win its ladder started from: every rung keeps it. */
+  source?: BetSource | null;
   onSaved?(bet: Bet): void;
 }
 
 /** BT-36: a new bet that starts a ladder (from the Ladder sim), with its goal. */
 export type LadderStart = { goalRungs: number | null; goalAmount: number | null };
 
-/** BT-136: what a new bet is made from: the bet keeps `source`; `onSaved` runs once it is saved. */
+/** BT-136: what a new bet is made from (BT-137: with the Ladder tick, the win a ladder starts from): the bet keeps `source`; `onSaved` runs once it is saved. */
 export interface BetFrom {
   source: BetSource;
   onSaved?(bet: Bet): void;
@@ -538,7 +540,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       // (legs patched from the settle queue get the bet's existing leg ids until the server answers)
       // (updatedAt too, so the row reads as just changed until the server answers)
       if (before) setBets((bs) => bs.map((b) => (b.id === id ? ({ ...b, ...patch, updatedAt: new Date().toISOString(), legs: patch.legs ? patch.legs.map((l, i) => ({ ...l, id: b.legs[i]?.id ?? `new-${i}` })) : b.legs } as Bet) : b)));
-      if (before?.source && (patch.result || patch.legs)) offerResult('batch', legsTouched(before, patch).map((leg) => ({ batch: before.source!.batch, leg, bet: id })));
+      const from = before?.source;
+      if (before && from?.kind === 'pp-legs' && (patch.result || patch.legs)) offerResult('batch', legsTouched(before, patch).map((leg) => ({ batch: from.batch, leg, bet: id })));
       const token = updates.begin(id);
       // the undo step is there at once (Z right after works); writes go in order, so its revert follows this edit
       let failed = false;

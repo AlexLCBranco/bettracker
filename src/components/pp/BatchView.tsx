@@ -21,6 +21,7 @@ import { BatchStats } from './PPStats';
 import { ReplaceLeg } from './ReplaceLeg';
 import { BetMark, BetThis, PickBar, PickBox } from './BetLegs';
 import { bonusMoney } from './Bonus';
+import { LadderButton } from './LadderButton';
 import { SizeSelect, SizeTag, StakePer } from './Size';
 import { formatDate, formatShortDate, parseDateInput } from '@/lib/dates';
 import { displayGame } from '@/lib/table';
@@ -65,6 +66,7 @@ import { tierHits } from '@/lib/ppStats';
 import { tierBorder, tierKey } from '@/lib/ppTierColor';
 import { batchTableHtml, batchTableText } from '@/lib/ppCopy';
 import { canReplace, undoOf, undoReplace, type Replaced, type ReplaceUndo } from '@/lib/ppReplace';
+import { laddersFrom, ppPaid } from '@/lib/ladderStart';
 import { betsOnLeg, legPicks, pickKey, type Pick1 } from '@/lib/ppBets';
 import { resetCounts, resetLegs, resetQuestion, undoReset } from '@/lib/ppReset';
 
@@ -899,7 +901,8 @@ function TicketsView({ batch, editing, save, legFilter, setLegFilter }: { batch:
   const key = useMemo(() => tierKey(batch), [batch]);
   const tierName = new Map(batch.tiers.map((t) => [t.id, t.name]));
   const repeatOn = (n: number) => repeats.filter((x) => x.numbers.includes(n));
-  const { notify } = useApp();
+  const { notify, bets } = useApp();
+  const ladders = useMemo(() => laddersFrom(bets, batch.id), [bets, batch.id]);
   // every PP of the batch (not only the filtered ones): HTML for apps that paste tables, plain text for the rest
   const copyTable = async () => {
     const text = batchTableText(batch);
@@ -957,6 +960,11 @@ function TicketsView({ batch, editing, save, legFilter, setLegFilter }: { batch:
   );
   /** BT-136: the PP's pending legs as a real bet, at its own prices. */
   const betThis = (v: TicketView) => <BetThis batch={batch} legs={v.legs} what={v.legs.every((l) => l.result === 'pending') ? `PP ${v.ticket.number}'s legs` : `the pending legs of PP ${v.ticket.number}`} />;
+  /** BT-137: a won PP starts a ladder, or opens the one it started (which stays when the win is gone). */
+  const ladder = (v: TicketView) => {
+    const id = ladders.get(v.ticket.id);
+    return (id || ppPaid(v) != null) && <LadderButton batch={batch} view={v} ladderId={id} />;
+  };
   const tools = (v: TicketView) => (
     <>
       <button className="rounded px-1 text-xs text-zinc-400 hover:text-white" aria-label={`Edit PP ${v.ticket.number}`} onClick={() => setEdit(v.ticket.id)}>
@@ -1071,6 +1079,7 @@ function TicketsView({ batch, editing, save, legFilter, setLegFilter }: { batch:
                   <div className="space-y-1 text-right">
                     {status(v)}
                     <div>{betThis(v)}</div>
+                    <div>{ladder(v)}</div>
                   </div>
                   {editing && <div className="whitespace-nowrap">{tools(v)}</div>}
                 </div>
@@ -1163,6 +1172,7 @@ function TicketsView({ batch, editing, save, legFilter, setLegFilter }: { batch:
                     <td className="px-2 py-1.5">
                       {status(v)}
                       <div className="mt-1">{betThis(v)}</div>
+                      <div className="mt-1">{ladder(v)}</div>
                     </td>
                     {editing && (
                       <td className="whitespace-nowrap px-1 py-1.5 text-right">

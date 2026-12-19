@@ -2,6 +2,7 @@
 
 import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { formatDate, formatDayHeader, formatDayMonth, parseDateInput } from '@/lib/dates';
 import { betLabel, duplicateDutchDraft, dutchSummary, dutchWithShots, editDutchDraft, rowBets, rowKey, type GroupOutcome } from '@/lib/dutch';
@@ -53,6 +54,7 @@ import { PartTag } from './PartChips';
 import { SwingLine, SwingTotal } from './Swing';
 import { rambleBetUrl, rambleGameUrl } from '@/lib/ramble';
 import { ppLegsOf } from '@/lib/ppBets';
+import { ladderOrigin } from '@/lib/ladderStart';
 import { dutchQueue, sharedLegOf } from '@/lib/settle';
 import { OvertimeChip } from './OvertimeChip';
 
@@ -938,7 +940,7 @@ const CHAIN_LABEL: Record<ChainOutcome, string> = { pending: 'Pending', open: 'O
  * bet needs, with Add leg and Close.
  */
 function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, multi, desc, whatIf = NO_WHATIF, select, settle, annotating, annotate, rollover }: { bets: Bet[]; rolloverId: string } & RowProps) {
-  const { names: nameCasing, remove, undoGroup, bets: allBets, units, dutchNotes } = useApp();
+  const { names: nameCasing, remove, undoGroup, bets: allBets, units, dutchNotes, batches } = useApp();
   // BT-39: a shot banked from a dutch split counts the whole dutch's stake in its odds
   const s = chainSummary(raw, allBets);
   const bets = s.bets;
@@ -968,6 +970,8 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
   const ladder = isLadder(bets);
   const progress = ladder ? ladderProgress(bets) : null;
   const strip = ladder ? ladderStrip(bets, (n) => formatMoney(n, money)) : '';
+  // BT-137: the PP its first stake came from
+  const origin = ladder ? ladderOrigin(bets, batches) : null;
   const [goalOpen, setGoalOpen] = useState(false);
   const router = useRouter();
   // the rollover's own label and notes (each bet under it keeps its own)
@@ -1055,6 +1059,19 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
               {strip}
             </div>
           )}
+          {origin && (
+            <div className="text-[12px] leading-5 text-zinc-400 [overflow-wrap:anywhere]" data-testid="ladder-origin">
+              from{' '}
+              <Link href={`/pp/${origin.batch.id}?tab=tickets`} className="text-indigo-200 hover:underline" title="Open the PP batch" onClick={(e) => e.stopPropagation()} data-testid="ladder-from">
+                {origin.name}
+              </Link>
+              {origin.warning && (
+                <span className="text-amber-300" title="What the PP and the ladder made together is hidden until that PP is won again" data-testid="ladder-warning">
+                  {' · '}⚠ {origin.warning}
+                </span>
+              )}
+            </div>
+          )}
           {goalOpen && ladder && (
             <GoalEditor
               goal={ladderOf(bets)}
@@ -1077,6 +1094,11 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
         </td>
         <td className={NUM} data-testid="profit" data-col="profit">
           <ProfitText value={s.profit} pending={chainPending(s.outcome)} money={profitMoney(money)} units={us ? us.profit : null} />
+          {origin?.counts && (
+            <div className="whitespace-normal text-[11px] leading-4 text-zinc-500" title="The PP's own profit plus this ladder's: what both made, counted from the PP's stake" data-testid="from-the-pp">
+              From the PP: {origin.total == null ? '-' : <span className={`whitespace-nowrap ${origin.total > 0 ? 'text-emerald-400' : origin.total < 0 ? 'text-red-400' : ''}`}>{formatMoney(origin.total, origin.money, true)}</span>}
+            </div>
+          )}
           <SwingLine bets={bets} />
         </td>
         <td className={CELL} data-col="result">
@@ -1288,7 +1310,7 @@ function BetRow({ b, day, open, toggle, selected, multi, desc, select, settle, s
   const { update, remove, openEdit, openNew, names, bets: allBets, gameLinks, units, nba, batches } = useApp();
   const router = useRouter();
   // BT-136: the PP batch it was logged from, while that has the leg still
-  const ppBatch = b.source ? batches.find((x) => x.id === b.source!.batch && ppLegsOf(b, x).length > 0) : undefined;
+  const ppBatch = b.source?.kind === 'pp-legs' ? batches.find((x) => x.id === b.source!.batch && ppLegsOf(b, x).length > 0) : undefined;
   const openBatch = () => ppBatch && router.push(`/pp/${ppBatch.id}`);
   // BT-38: amounts in units when the view is on and the bet has a unit size
   const [unitsView] = useUnitsView();

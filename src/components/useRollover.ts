@@ -4,6 +4,7 @@
 // BT-35: ladders: start one from a won bet, add the next rung, take the money, set the goal.
 import { betLabel } from '@/lib/dutch';
 import { formatMoney, formatOdds } from '@/lib/money';
+import { ladderSource } from '@/lib/ladderStart';
 import { canBank, payoutOf, canStartLadder, chainLegs, chainOrder, chainSummary, detachPlan, isLadder, ladderOf, newRolloverId } from '@/lib/rollover';
 import type { Bet, Ladder } from '@/lib/types';
 import { useApp } from './AppProvider';
@@ -53,6 +54,7 @@ export function useRollover(settle: Settler): Rollover {
           stake: s.banked,
           money: first.money,
           ladder: ladder ? { ...ladderOf(chain), taken: false } : undefined,
+          source: ladderSource(chain),
           shot: ladder ? undefined : { odds: s.odds, banked: s.banked, stake: s.stake, unitSize: first.unitSize ?? units.unitSizes[first.money] },
           onSaved: (bet) =>
             settle.record(`rollover:${id}`, `${ladder ? 'Rung' : 'Leg'} added: ${formatMoney(bet.stake, bet.money)} @ ${formatOdds(bet.odds)} ${bet.betText || betLabel(bet)}`, () => void remove(bet.id, false)),

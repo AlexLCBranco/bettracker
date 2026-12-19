@@ -62,6 +62,9 @@ the whole website, but a redesign wider than a backlog item asks for is talked t
   the batch. `src/lib/ppBets.ts` fills the form from PP legs (`betFromLegs`; never the batch's stake or money) and finds the bets of a leg
   and the legs of a bet. Nothing is cleaned up on a delete: a link that finds nothing is not shown. `openNew(…, from)` saves the source
   with the new bet. A result is only OFFERED to the other side (`offerResult`, `src/components/pp/Offer.tsx`), never copied.
+- A ladder from a won PP (BT-137, `src/lib/ladderStart.ts`): `source` of kind `pp-win` on EVERY rung (a new rung copies it, one taken out of the
+  ladder loses it), so read it from the chain with `ladderSource`, never from the first rung only. It only links: no total, count or bankroll
+  figure reads it, and "From the PP" (`ladderOrigin`) is shown only while the PP is won and placed. `useOpenLadder` is the one way to open a ladder.
 - Missions (BT-76, `src/lib/missions.ts`, page `/missions`, table `missions`): a bet counts by itself when it is real
   money at the mission's book, placed from the start to the end date, not void, and meets the conditions set; bets put
   on or taken off by hand always win over the rule. A claim inserts the reward into the bankroll once

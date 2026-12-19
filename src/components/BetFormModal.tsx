@@ -33,6 +33,7 @@ import { OVERTIME_HINT } from '@/lib/overtime';
 import { footballBet, specialChoices } from '@/lib/occasion';
 import { nationalTv } from '@/lib/boxScore';
 import { OccasionTicks, SpecialList } from './Occasion';
+import { laddersFrom, ppOf, stakeNote } from '@/lib/ladderStart';
 import { legsText, openBetsFrom, settleSource, sharesGame } from '@/lib/ppBets';
 import { betLabel } from '@/lib/dutch';
 
@@ -136,16 +137,22 @@ function FormBody() {
       setError(v.error);
       return;
     }
+    if (from?.source.kind === 'pp-win' && ladderOn && laddersFrom(bets, from.source.batch).has(from.source.ticket)) {
+      setError('This PP already has a ladder');
+      return;
+    }
     setSaving(true);
     setError('');
-    const source = from ? settleSource(from.source, v.value.legs) : null;
+    // BT-137: a win's link is the ladder's: unticked, this is a plain bet
+    const source = !from ? null : from.source.kind === 'pp-legs' ? settleSource(from.source, v.value.legs) : ladderOn ? from.source : null;
+    const fromWin = from?.source.kind === 'pp-win';
     const made = source ? { source } : {};
     try {
       // the form has no dutch, rollover or ladder field: the edited bet keeps them (editPatch)
       let saved: Bet;
       if (editing) saved = await update(editing.id, editPatch(editing, v.value, units.unitSizes, bankTick ? bankOn : undefined), {});
       else if (rollover) {
-        const input = { ...v.value, stake: rollover.stake, money: rollover.money, rolloverId: rollover.rolloverId, banked: false, ladder: rollover.ladder ?? null };
+        const input = { ...v.value, stake: rollover.stake, money: rollover.money, rolloverId: rollover.rolloverId, banked: false, ladder: rollover.ladder ?? null, ...(rollover.source ? { source: rollover.source } : {}) };
         // the rollover records its own undo step ("Rung added")
         saved = await create(input, false);
         if (rollover.onSaved) rollover.onSaved(saved);
@@ -168,6 +175,8 @@ function FormBody() {
         setF(nextForm(f, units.unitSizes));
         setOddsOverride(false);
         setTvTouched(false);
+        // BT-137: the next bet is not a ladder of that win too
+        if (fromWin) setLadderOn(false);
         stakeRef.current?.focus();
       } else closeForm();
     } catch (e) {
@@ -211,8 +220,13 @@ function FormBody() {
   const football = footballBet(f.type === 'solo' ? [f.sport] : f.legs.map((l) => l.sport));
   // BT-136
   const formLegs = f.type === 'solo' ? [{ game: f.game, selection: f.selection }] : f.legs;
-  const already = from ? openBetsFrom(bets, from.source, formLegs) : [];
-  const guessed = !!from && f.type === 'combination' && legsEstimate != null && !oddsOverride && sharesGame(formLegs.map((l) => l.game));
+  const legsFrom = from?.source.kind === 'pp-legs' ? from.source : null;
+  const already = legsFrom ? openBetsFrom(bets, legsFrom, formLegs) : [];
+  // BT-137: a ladder's first stake against what the win paid
+  const win = from ? ppOf(from.source, batches) : null;
+  const winIn = win && profitMoney(win.batch.money);
+  const winNote = win && stakeNote(stake, typed?.ok ? typed.money : f.money, win.view.potential, winIn!);
+  const guessed = !!legsFrom && f.type === 'combination' && legsEstimate != null && !oddsOverride && sharesGame(formLegs.map((l) => l.game));
   const lastSport = f.type === 'solo' ? f.sport : (f.legs.at(-1)?.sport ?? defaults.sport);
 
   return (
@@ -233,10 +247,24 @@ function FormBody() {
           <span className="text-xs text-zinc-500">Enter saves · Ctrl+Shift+Enter saves and adds another · Esc closes</span>
         </div>
 
-        {from && (
+        {win && (
+          <div className="space-y-1 rounded-md border border-indigo-500/40 bg-indigo-500/10 px-3 py-2 text-sm text-indigo-200" data-testid="from-win">
+            <p>
+              From {win.name}: it paid <b className={MONEY_TEXT[winIn!] || 'text-white'}>{formatMoney(win.view.potential, winIn!)}</b>.{' '}
+              {!ladderOn ? <span className="text-amber-300">⚠ Not a ladder any more: saved as a plain bet, with no link to the PP.</span> : winNote && !winNote.own && <span data-testid="win-stake">{winNote.text}</span>}
+            </p>
+            {ladderOn && winNote?.own && (
+              <p className="text-amber-300" data-testid="win-stake">
+                ⚠ {winNote.text}
+              </p>
+            )}
+          </div>
+        )}
+
+        {legsFrom && (
           <div className="space-y-1 rounded-md border border-sky-500/40 bg-sky-500/10 px-3 py-2 text-sm text-sky-200" data-testid="from-pp">
             <p>
-              From {batches.find((b) => b.id === from.source.batch)?.name ?? 'a PP batch'}. This bet is in <b className={MONEY_TEXT[f.money] || 'text-white'}>{MONEY_OPTION_LABEL[f.money]}</b> money and goes in the Bets log; the batch does not change.
+              From {batches.find((b) => b.id === legsFrom.batch)?.name ?? 'a PP batch'}. This bet is in <b className={MONEY_TEXT[f.money] || 'text-white'}>{MONEY_OPTION_LABEL[f.money]}</b> money and goes in the Bets log; the batch does not change.
             </p>
             {already.length > 0 && (
               <p className="text-amber-300" data-testid="already-bet">

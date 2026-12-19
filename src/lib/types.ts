@@ -105,7 +105,7 @@ export interface Bet {
   timeLeft?: string;
   /** BT-104: the game went to overtime: whether that won the bet, lost it, or it was already decided; missing / null = no mark. */
   overtime?: OvertimeMark | null;
-  /** BT-136: what in the app the bet was made from (a PP batch's legs); missing / null = nothing. */
+  /** BT-136: what in the app the bet was made from (a PP batch's legs; BT-137: a ladder's rungs, the win it started from); missing / null = nothing. */
   source?: BetSource | null;
   /** BT-111: how many pictures each description slot holds (read from the database, never written with the bet); missing = none. */
   pictures?: PictureCounts;

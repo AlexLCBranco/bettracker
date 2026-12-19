@@ -1,5 +1,5 @@
 // Where a bet came from inside the app (`Bet.source`), kept on the bet's side only: what it came from never changes and
-// never knows. One JSON column (`bets.source`), one `kind` per origin, so a new one (a ladder from a won PP) is one more
+// never knows. One JSON column (`bets.source`), one `kind` per origin, so a new one is one more
 // shape here. Nothing is cleaned up when the origin is deleted: a source that finds nothing simply shows no link, and
 // one put back by undo finds it again.
 
@@ -23,7 +23,17 @@ export interface PPLegsSource {
   refs: PPLegRef[];
 }
 
-export type BetSource = PPLegsSource;
+/** BT-137: a ladder started with what a won PP paid; every rung of the ladder carries it (src/lib/ladderStart.ts). */
+export interface PPWinSource {
+  kind: 'pp-win';
+  batch: string;
+  /** The PP's id in its batch. */
+  ticket: string;
+  /** A hypothetical ladder only: the H$ unit size when it started. */
+  unit?: number;
+}
+
+export type BetSource = PPLegsSource | PPWinSource;
 
 const ID = /^[A-Za-z0-9_-]{1,100}$/;
 const isId = (v: unknown): v is string => typeof v === 'string' && ID.test(v);
@@ -40,7 +50,13 @@ export function readSource(raw: unknown): BetSource | null {
       return null;
     }
   }
-  if (!r || typeof r !== 'object' || r.kind !== 'pp-legs' || !isId(r.batch) || !place(r.count) || !Array.isArray(r.refs)) return null;
+  if (!r || typeof r !== 'object') return null;
+  if (r.kind === 'pp-win') {
+    if (!isId(r.batch) || !isId(r.ticket)) return null;
+    const unit = typeof r.unit === 'number' && Number.isFinite(r.unit) && r.unit > 0 ? r.unit : null;
+    return { kind: 'pp-win', batch: r.batch, ticket: r.ticket, ...(unit ? { unit } : {}) };
+  }
+  if (r.kind !== 'pp-legs' || !isId(r.batch) || !place(r.count) || !Array.isArray(r.refs)) return null;
   const refs: PPLegRef[] = [];
   for (const x of r.refs.slice(0, 200) as (Record<string, unknown> | null)[]) {
     if (!x || !isId(x.leg) || !place(x.at)) continue;
