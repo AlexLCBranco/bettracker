@@ -33,6 +33,8 @@ import { OVERTIME_HINT } from '@/lib/overtime';
 import { footballBet, specialChoices } from '@/lib/occasion';
 import { nationalTv } from '@/lib/boxScore';
 import { OccasionTicks, SpecialList } from './Occasion';
+import { legsText, openBetsFrom, settleSource, sharesGame } from '@/lib/ppBets';
+import { betLabel } from '@/lib/dutch';
 
 /** The full bet form, as a modal. New bets, edits and duplicates. */
 export function BetFormModal() {
@@ -42,7 +44,7 @@ export function BetFormModal() {
 }
 
 function FormBody() {
-  const { form: req, bets, defaults, presets, suggestFor, create, update, closeForm, notify, notifySaved, units, labelTones, setLabelTone, pictures, loadPictures, addPictures, removePicture, nba } = useApp();
+  const { form: req, bets, batches, defaults, presets, suggestFor, create, update, closeForm, notify, notifySaved, units, labelTones, setLabelTone, pictures, loadPictures, addPictures, removePicture, nba } = useApp();
   // the label's tone, once picked here (null: the label's own)
   const [tonePick, setTonePick] = useState<LabelTone | null>(null);
   // BT-110: picking the coaching label puts the cursor in its why box
@@ -73,6 +75,8 @@ function FormBody() {
   const [bankOn, setBankOn] = useState(!!(req?.mode === 'new' ? req.prefill?.bankOnWin : editing?.bankOnWin));
   // BT-120: the TV box follows the schedule's national TV until it is ticked or unticked by hand
   const [tvTouched, setTvTouched] = useState(!!editing || !!(req?.mode === 'new' && req.prefill?.tvGame));
+  // BT-136: what the bet is made from (legs of a PP batch); "Save and add another" starts a bet from nothing
+  const [from, setFrom] = useState(req?.mode === 'new' ? req.from : undefined);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   // BT-111: pictures pasted or dropped into the notes, saved with the bet; saved ones removed here, taken away on Save
@@ -125,13 +129,17 @@ function FormBody() {
 
   const save = async (another: boolean) => {
     if (saving) return;
-    const v = formToBet({ ...f, tvGame: tvShown }, undefined, units.unitSizes);
+    // BT-136: the text filled in from the legs follows them (one taken off, another line) until it is typed over
+    const filledText = from && f.betText && req?.mode === 'new' && f.betText === req.prefill?.betText;
+    const v = formToBet({ ...f, ...(filledText ? { betText: legsText(formLegs) } : {}), tvGame: tvShown }, undefined, units.unitSizes);
     if (!v.ok) {
       setError(v.error);
       return;
     }
     setSaving(true);
     setError('');
+    const source = from ? settleSource(from.source, v.value.legs) : null;
+    const made = source ? { source } : {};
     try {
       // the form has no dutch, rollover or ladder field: the edited bet keeps them (editPatch)
       let saved: Bet;
@@ -146,8 +154,10 @@ function FormBody() {
         const gr = goalRungs.trim() ? Math.round(parseNumber(goalRungs) ?? NaN) : null;
         const ga = goalAmount.trim() ? parseNumber(goalAmount) : null;
         if ((gr != null && !(gr >= 1)) || (goalAmount.trim() && ga == null)) throw new Error('The ladder goal must be a number of rungs or an amount');
-        saved = await create({ ...v.value, rolloverId: newRolloverId(), banked: false, ladder: { goalRungs: gr, goalAmount: ga, taken: false } });
-      } else saved = await create({ ...v.value, bankOnWin: bankOn && autoBankable(v.value) });
+        saved = await create({ ...v.value, ...made, rolloverId: newRolloverId(), banked: false, ladder: { goalRungs: gr, goalAmount: ga, taken: false } });
+      } else saved = await create({ ...v.value, ...made, bankOnWin: bankOn && autoBankable(v.value) });
+      from?.onSaved?.(saved);
+      setFrom(undefined);
       await savePictures(saved.id);
       if (tonePick && f.label.trim() && tonePick !== toneOf(labelTones, f.label)) void setLabelTone(f.label, tonePick);
       setTonePick(null);
@@ -199,6 +209,10 @@ function FormBody() {
   // the box as shown and saved: the schedule's say until ticked or unticked by hand
   const tvShown = tvTouched ? !!f.tvGame : !!tvOn;
   const football = footballBet(f.type === 'solo' ? [f.sport] : f.legs.map((l) => l.sport));
+  // BT-136
+  const formLegs = f.type === 'solo' ? [{ game: f.game, selection: f.selection }] : f.legs;
+  const already = from ? openBetsFrom(bets, from.source, formLegs) : [];
+  const guessed = !!from && f.type === 'combination' && legsEstimate != null && !oddsOverride && sharesGame(formLegs.map((l) => l.game));
   const lastSport = f.type === 'solo' ? f.sport : (f.legs.at(-1)?.sport ?? defaults.sport);
 
   return (
@@ -218,6 +232,24 @@ function FormBody() {
           <h2 className="text-lg font-semibold">{editing ? 'Edit bet' : rollover ? (rollover.ladder ? 'Add ladder rung' : 'Add rollover leg') : 'New bet'}</h2>
           <span className="text-xs text-zinc-500">Enter saves · Ctrl+Shift+Enter saves and adds another · Esc closes</span>
         </div>
+
+        {from && (
+          <div className="space-y-1 rounded-md border border-sky-500/40 bg-sky-500/10 px-3 py-2 text-sm text-sky-200" data-testid="from-pp">
+            <p>
+              From {batches.find((b) => b.id === from.source.batch)?.name ?? 'a PP batch'}. This bet is in <b className={MONEY_TEXT[f.money] || 'text-white'}>{MONEY_OPTION_LABEL[f.money]}</b> money and goes in the Bets log; the batch does not change.
+            </p>
+            {already.length > 0 && (
+              <p className="text-amber-300" data-testid="already-bet">
+                ⚠ Already on {already.length === 1 ? 'an open bet' : `${already.length} open bets`}: {already.map((b) => `${betLabel(b)} (${formatMoney(b.stake, b.money)} @ ${formatOdds(b.odds, 2)})`).join(', ')}
+              </p>
+            )}
+            {guessed && (
+              <p className="text-amber-300" data-testid="same-game-guess">
+                ⚠ Legs from the same game: the book prices them differently, so the odds multiplied are only a guess.
+              </p>
+            )}
+          </div>
+        )}
 
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <L label={`Stake (${MONEY_SYMBOL[f.money]}) *`}>

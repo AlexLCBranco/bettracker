@@ -19,6 +19,7 @@ import { Builder, ShotPlanner, useBatchScheme, type BatchScheme } from './Builde
 import { L, LegForm, LegName } from './LegForm';
 import { BatchStats } from './PPStats';
 import { ReplaceLeg } from './ReplaceLeg';
+import { BetMark, BetThis, PickBar, PickBox } from './BetLegs';
 import { bonusMoney } from './Bonus';
 import { SizeSelect, SizeTag, StakePer } from './Size';
 import { formatDate, formatShortDate, parseDateInput } from '@/lib/dates';
@@ -64,6 +65,7 @@ import { tierHits } from '@/lib/ppStats';
 import { tierBorder, tierKey } from '@/lib/ppTierColor';
 import { batchTableHtml, batchTableText } from '@/lib/ppCopy';
 import { canReplace, undoOf, undoReplace, type Replaced, type ReplaceUndo } from '@/lib/ppReplace';
+import { betsOnLeg, legPicks, pickKey, type Pick1 } from '@/lib/ppBets';
 import { resetCounts, resetLegs, resetQuestion, undoReset } from '@/lib/ppReset';
 
 export type BatchTab = 'legs' | 'tickets';
@@ -119,7 +121,7 @@ export interface ExtraTab {
 }
 
 export function BatchView({ id, extraTabs = [] }: { id: string; extraTabs?: ExtraTab[] }) {
-  const { batches, loaded, saveBatch, patchPPLeg, removeBatch, notify, notifyAction, form, dutchForm, moneyForm } = useApp();
+  const { batches, loaded, saveBatch, patchPPLeg, removeBatch, notify, notifyAction, offerResult, form, dutchForm, moneyForm } = useApp();
   const params = useSearchParams();
   const router = useRouter();
   const batch = batches.find((b) => b.id === id);
@@ -132,6 +134,8 @@ export function BatchView({ id, extraTabs = [] }: { id: string; extraTabs?: Extr
   // BT-130: the leg in the Replace window, and the combo V is asking about
   const [replacing, setReplacing] = useState<string | null>(null);
   const [voiding, setVoiding] = useState<string | null>(null);
+  // BT-136: what is ticked to bet (`pickKey`)
+  const [picked, setPicked] = useState<string[]>([]);
   const dropAction = useRef<(() => void) | null>(null);
   const undoNow = useRef(() => {});
   useEffect(() => () => dropAction.current?.(), []);
@@ -158,6 +162,8 @@ export function BatchView({ id, extraTabs = [] }: { id: string; extraTabs?: Extr
   const settled = (leg: PPLeg) => {
     if (!batch) return;
     const r = leg.result;
+    // BT-136: offered to the bets logged from it, never done by itself
+    if (r !== 'pending') offerResult('bets', [{ batch: batch.id, leg: leg.id }]);
     const n = order.indexOf(leg.id);
     if (selected === leg.id) setSelected(order[n + 1] ?? order[n - 1] ?? leg.id);
     const text = `${r === 'pending' ? 'Back to pending' : r[0]!.toUpperCase() + r.slice(1)}: ${leg.selection || 'leg'}`;
@@ -170,8 +176,9 @@ export function BatchView({ id, extraTabs = [] }: { id: string; extraTabs?: Extr
     if (!batch) return;
     setUndo((u) => [...u, { leg: before }]);
     void save({ legs: batch.legs.map((l) => (l.id === after.id ? after : l)) });
-    if (settle) settled(after);
-    else notify(`${after.parts.some((x) => x.void) ? 'Void' : 'No void parts'}: ${legText(after)}`);
+    if (settle) return settled(after);
+    offerResult('bets', [{ batch: batch.id, leg: after.id }]);
+    notify(`${after.parts.some((x) => x.void) ? 'Void' : 'No void parts'}: ${legText(after)}`);
   };
   const voidParts = (leg: PPLeg, flags: boolean[], price: number | null) => {
     setVoiding(null);
@@ -237,7 +244,7 @@ export function BatchView({ id, extraTabs = [] }: { id: string; extraTabs?: Extr
   const handler = useRef<(e: KeyboardEvent) => void>(() => {});
   useEffect(() => {
     handler.current = (e) => {
-      if (!batch || form || dutchForm || moneyForm || replacing || isTyping(e)) return;
+      if (!batch || form || dutchForm || moneyForm || replacing || (isTyping(e) && (e.target as HTMLInputElement).type !== 'checkbox')) return;
       if ((e.target as HTMLElement | null)?.closest?.('[role=dialog], [role=menu]')) return;
       if (tab !== 'legs' && tab !== 'tickets') return;
       if (isUndoKey(e)) {
@@ -324,7 +331,7 @@ export function BatchView({ id, extraTabs = [] }: { id: string; extraTabs?: Extr
         </span>
       </div>
       {tab === 'legs' && (
-        <LegsView batch={batch} groups={groups} editing={editing} save={save} selected={selected} select={setSelected} settle={settle} annotating={annotating} setAnnotating={setAnnotating} annotate={annotate} showTickets={(legId) => { setLegFilter(legId); setTab('tickets'); }} scheme={scheme!} replace={setReplacing} voiding={voiding} setVoiding={setVoiding} voidParts={voidParts} resetResults={resetResults} />
+        <LegsView batch={batch} groups={groups} editing={editing} save={save} selected={selected} select={setSelected} settle={settle} annotating={annotating} setAnnotating={setAnnotating} annotate={annotate} showTickets={(legId) => { setLegFilter(legId); setTab('tickets'); }} scheme={scheme!} replace={setReplacing} voiding={voiding} setVoiding={setVoiding} voidParts={voidParts} resetResults={resetResults} picked={picked} setPicked={setPicked} />
       )}
       {tab === 'tickets' && <TicketsView batch={batch} editing={editing} save={save} legFilter={legFilter} setLegFilter={setLegFilter} />}
       {tab === 'build' && (
@@ -504,6 +511,8 @@ interface LegsProps {
   setVoiding(id: string | null): void;
   voidParts(leg: PPLeg, flags: boolean[], price: number | null): void;
   resetResults(): void;
+  picked: string[];
+  setPicked(keys: string[]): void;
 }
 
 /** A settled leg's result: click it to change (Pending / Won / Lost / Void), as the result pill on the Bets page. */
@@ -550,7 +559,17 @@ function LegResultPill({ result, onPick }: { result: PPLegResult; onPick(r: PPLe
   );
 }
 
-function LegsView({ batch, groups, editing, save, selected, select, settle, annotating, setAnnotating, annotate, showTickets, scheme, replace, voiding, setVoiding, voidParts, resetResults }: LegsProps) {
+function LegsView({ batch, groups, editing, save, selected, select, settle, annotating, setAnnotating, annotate, showTickets, scheme, replace, voiding, setVoiding, voidParts, resetResults, picked, setPicked }: LegsProps) {
+  const { bets } = useApp();
+  const logged = useMemo(() => new Map(batch.legs.map((l) => [l.id, betsOnLeg(bets, batch.id, l)])), [bets, batch]);
+  // BT-136: ticks on legs settled, voided or removed since no longer count
+  const shown = groups.flatMap((g) => g.legs);
+  const ticks = shown.flatMap(legPicks).filter((p) => picked.includes(pickKey(p)));
+  const ticked = new Set(ticks.map(pickKey));
+  const tick = (ps: Pick1[], on: boolean) => {
+    const keys = ps.map(pickKey);
+    setPicked([...[...ticked].filter((k) => !keys.includes(k)), ...(on ? keys : [])]);
+  };
   const use = useMemo(() => legUse(batch), [batch]);
   const [edit, setEdit] = useState<string | null>(null);
   const tierName = new Map(batch.tiers.map((t) => [t.id, t.name]));
@@ -574,6 +593,7 @@ function LegsView({ batch, groups, editing, save, selected, select, settle, anno
       {editing && <ShotPlanner batch={batch} scheme={scheme} />}
       {editing && <LegForm batch={batch} onSave={(leg) => void save({ legs: [...batch.legs, leg] })} />}
       {!batch.legs.length && <p className="py-6 text-center text-sm text-zinc-500">No legs yet. {editing ? 'Add the pool above.' : 'Press Edit to add the pool.'}</p>}
+      <PickBar batch={batch} legs={shown} picks={ticks} onClear={() => setPicked([])} />
       {groups.map(
         (g) =>
           g.legs.length > 0 && (
@@ -586,11 +606,12 @@ function LegsView({ batch, groups, editing, save, selected, select, settle, anno
                   <col />
                   <col className="w-[72px]" />
                   <col className="w-[170px]" />
-                  <col className="w-[180px]" />
+                  <col className="w-[260px]" />
                 </colgroup>
                 <tbody>
                   {g.legs.map((l) => {
                     const u = use.get(l.id)!;
+                    const can = legPicks(l);
                     if (edit === l.id)
                       return (
                         <tr key={l.id}>
@@ -623,6 +644,7 @@ function LegsView({ batch, groups, editing, save, selected, select, settle, anno
                         >
                           <td className={`px-2 py-1.5 align-top ${RESULT_EDGE[l.result]}`}>
                             <div className="flex flex-wrap items-baseline gap-x-1.5">
+                              {can.length > 0 && <PickBox on={can.every((p) => ticked.has(pickKey(p)))} some={can.some((p) => ticked.has(pickKey(p)))} label={`Pick ${l.selection || 'leg'}`} onChange={(on) => tick(can, on)} />}
                               <span className="font-semibold text-zinc-100 [overflow-wrap:anywhere]" data-testid="leg-selection">
                                 {l.selection ? <LegName leg={l} /> : '(no selection)'}
                               </span>
@@ -638,10 +660,11 @@ function LegsView({ batch, groups, editing, save, selected, select, settle, anno
                                   decides {u.decides} {u.decides === 1 ? 'PP' : 'PPs'}
                                 </span>
                               )}
+                              <BetMark on={logged.get(l.id) ?? []} />
                             </div>
                             <div className="text-[11px] leading-5 text-zinc-500 [overflow-wrap:anywhere]">
                               {l.parts.length ? (
-                                <span data-testid="leg-parts">{l.parts.map((x, i) => { const about = [displayGame(x.game, x.sport), x.sport, x.date && formatShortDate(x.date)].filter(Boolean).join(' · '); const text = `${x.selection} @ ${formatOdds(x.odds, 2)}${about ? ` (${about})` : ''}`; return <Fragment key={i}>{i > 0 && ' · '}{x.void ? <><s>{text}</s> void</> : text}</Fragment>; })}</span>
+                                <span data-testid="leg-parts">{l.parts.map((x, i) => { const about = [displayGame(x.game, x.sport), x.sport, x.date && formatShortDate(x.date)].filter(Boolean).join(' · '); const text = `${x.selection} @ ${formatOdds(x.odds, 2)}${about ? ` (${about})` : ''}`; return <Fragment key={i}>{i > 0 && ' · '}{l.result === 'pending' && !x.void && <><PickBox on={ticked.has(pickKey({ leg: l.id, part: i }))} label={`Pick part ${x.selection || i + 1}`} onChange={(on) => tick([{ leg: l.id, part: i }], on)} />{' '}</>}{x.void ? <><s>{text}</s> void</> : text}</Fragment>; })}</span>
                               ) : (
                                 [displayGame(l.game, l.sport), l.sport, l.market].filter(Boolean).join(' · ')
                               )}
@@ -661,6 +684,11 @@ function LegsView({ batch, groups, editing, save, selected, select, settle, anno
                           </td>
                           <td className="whitespace-nowrap px-2 py-1 text-right align-top">
                             <span className="inline-flex items-center gap-0.5">
+                              {can.length > 0 && (
+                                <span className="mr-5">
+                                  <BetThis batch={batch} legs={[l]} what={l.selection || 'this leg'} />
+                                </span>
+                              )}
                               {l.result === 'pending' ? (
                                 RESULT_KEYS.map(({ r, key, cls, label }) => (
                                   <button key={r} className={`rounded px-1.5 py-0.5 text-xs font-semibold ${cls}`} title={`${label} (${key})`} aria-label={`Mark ${label}`} onClick={(e) => { e.stopPropagation(); settle(l, r); }}>
@@ -927,6 +955,8 @@ function TicketsView({ batch, editing, save, legFilter, setLegFilter }: { batch:
       {v.status !== 'won' && v.status !== 'dead' && v.status !== 'void' && <div className="mt-0.5 text-[10px] text-zinc-500">{v.left} left</div>}
     </>
   );
+  /** BT-136: the PP's pending legs as a real bet, at its own prices. */
+  const betThis = (v: TicketView) => <BetThis batch={batch} legs={v.legs} what={v.legs.every((l) => l.result === 'pending') ? `PP ${v.ticket.number}'s legs` : `the pending legs of PP ${v.ticket.number}`} />;
   const tools = (v: TicketView) => (
     <>
       <button className="rounded px-1 text-xs text-zinc-400 hover:text-white" aria-label={`Edit PP ${v.ticket.number}`} onClick={() => setEdit(v.ticket.id)}>
@@ -1038,7 +1068,10 @@ function TicketsView({ batch, editing, save, legFilter, setLegFilter }: { batch:
                   {marks(v)}
                 </div>
                 <div className="flex items-start gap-1">
-                  <div className="text-right">{status(v)}</div>
+                  <div className="space-y-1 text-right">
+                    {status(v)}
+                    <div>{betThis(v)}</div>
+                  </div>
                   {editing && <div className="whitespace-nowrap">{tools(v)}</div>}
                 </div>
               </div>
@@ -1129,6 +1162,7 @@ function TicketsView({ batch, editing, save, legFilter, setLegFilter }: { batch:
                     </td>
                     <td className="px-2 py-1.5">
                       {status(v)}
+                      <div className="mt-1">{betThis(v)}</div>
                     </td>
                     {editing && (
                       <td className="whitespace-nowrap px-1 py-1.5 text-right">

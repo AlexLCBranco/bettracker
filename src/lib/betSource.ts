@@ -1,0 +1,53 @@
+// Where a bet came from inside the app (`Bet.source`), kept on the bet's side only: what it came from never changes and
+// never knows. One JSON column (`bets.source`), one `kind` per origin, so a new one (a ladder from a won PP) is one more
+// shape here. Nothing is cleaned up when the origin is deleted: a source that finds nothing simply shows no link, and
+// one put back by undo finds it again.
+
+/** BT-136: one bet leg and the PP leg (or the part of a combo) it was picked from. */
+export interface PPLegRef {
+  /** The PP leg's id in its batch. */
+  leg: string;
+  /** A combo's part: its place and its selection when picked (parts have no id of their own). Absent = the whole leg. */
+  part?: number;
+  of?: string;
+  /** The bet's leg: its place and its selection when the bet was saved. */
+  at: number;
+  text: string;
+}
+
+/** BT-136: a bet logged from legs of a PP batch. `count`: how many legs the bet had then. */
+export interface PPLegsSource {
+  kind: 'pp-legs';
+  batch: string;
+  count: number;
+  refs: PPLegRef[];
+}
+
+export type BetSource = PPLegsSource;
+
+const ID = /^[A-Za-z0-9_-]{1,100}$/;
+const isId = (v: unknown): v is string => typeof v === 'string' && ID.test(v);
+const place = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < 200;
+const text = (v: unknown) => (typeof v === 'string' ? v.trim().slice(0, 200) : '');
+
+/** Reads a source from a client, a file or the database (an object or its JSON). Anything unreadable is no source, never an error. */
+export function readSource(raw: unknown): BetSource | null {
+  let r = raw as Record<string, unknown> | null;
+  if (typeof raw === 'string') {
+    try {
+      r = JSON.parse(raw) as Record<string, unknown>;
+    } catch {
+      return null;
+    }
+  }
+  if (!r || typeof r !== 'object' || r.kind !== 'pp-legs' || !isId(r.batch) || !place(r.count) || !Array.isArray(r.refs)) return null;
+  const refs: PPLegRef[] = [];
+  for (const x of r.refs.slice(0, 200) as (Record<string, unknown> | null)[]) {
+    if (!x || !isId(x.leg) || !place(x.at)) continue;
+    refs.push({ leg: x.leg, ...(place(x.part) ? { part: x.part, of: text(x.of) } : {}), at: x.at, text: text(x.text) });
+  }
+  return refs.length ? { kind: 'pp-legs', batch: r.batch, count: r.count, refs } : null;
+}
+
+/** As stored; null = none. */
+export const sourceJSON = (s: BetSource | null | undefined): string | null => (s ? JSON.stringify(s) : null);

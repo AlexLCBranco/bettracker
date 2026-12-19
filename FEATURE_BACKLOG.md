@@ -18,35 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-136 — PP: log a batch's legs as a real bet
-
-**In short:** From a batch's Legs tab, one leg, part of a combo or several legs picked together open the normal bet form already filled in, and the bet goes in the Bets log.
-
-Owner, 2026-12-18 (screenshot of the Legs tab, Majors and PP shots): "there should be a button somewhere in here where i get the option of betting a pp shot or a major or sections of these bets as an actual proper shot that goes into the actual bet log".
-
-**Picking what to bet**
-- **One leg:** a "Bet this" button on the leg's row, without pressing Edit, beside W / L / V but apart from them.
-- **Several legs:** a tick box on each row, any mix of tiers. Ticking shows a bar: "3 legs · 7.52 estimated · Bet these · Clear". A PP in Tickets has "Bet this" too, for all its legs.
-- **Part of a combo:** a combo's parts can be ticked one by one ("just Barcelona 3G"), alone or with other legs.
-- Pending legs only: a won, lost or void one cannot be picked. The same selection twice (Barcelona 3G is in three combos) goes in once.
-
-**The form:** the app's own full bet form, filled in and all editable. Nothing is saved until he presses Save there.
-- One selection opens a solo bet; two or more a combination, with sport, game, market and selection of each. A combo leg becomes its parts as the bet's legs, each with its own odds.
-- Total odds: a single leg's or one whole combo's price as it is in the pool (the book's combo price, not its parts multiplied). Anything else is the prices multiplied, marked "estimated", following the form's own rule.
-- Legs from one game may be bet together here (the PPs' same-game rule is not for his real bets), with a note that the book will price them differently, so the multiplied odds are only a guess.
-- Book: the batch's. Placed date: today. Game date: a part's date when there is one, else as the form does for a new bet.
-- Stake and money are the form's usual ones for a new bet, never the batch's 0.50, and never Hypothetical just because the batch is. The money type is plain to see, since a rehearsal batch can lead to a real bet.
-- A leg's note goes in the bet's Pre note.
-
-**Afterwards**
-- It is a bet like any other: it counts in Bets, Analytics, the bankroll and missions. The batch does not change: same legs, PPs, stakes and totals, and PPs still never count there.
-- The bet and the legs stay linked. The leg shows a small "Bet" mark with the stake and odds, which opens the bet; the bet's menu has "Open the PP batch". Several bets from one leg show a count.
-- The form warns, without blocking, when an open bet was already logged from the same legs.
-- **Results stay separate, with an offer:** marking a leg in the batch offers "Also mark it on your bet" (that leg only in a combination), and the same the other way round. Never done by itself: the bet may be at another line or already cashed out. Resetting a batch's results (BT-135) never touches the bets.
-- Deleting the bet removes the mark. Deleting the batch or a leg keeps the bet and only drops the link.
-
-**Tests:** unit: the filled form for a single leg, a whole combo, one part of it, a mix, the same selection twice and same-game legs; odds single, combo price and estimated; a Hypothetical batch never sets the money. Database: the link survives save, export and import, and each kind of delete. e2e: bet one Major, then a combo part with a shot; both are in the Bets log with the right legs and odds and counted there, the batch's totals are the same, the marks open the bets; settling a leg offers the bet and changes it only when accepted; cancelling the form logs nothing.
-
 ### BT-137 — PP: start a ladder from a won PP
 
 **In short:** A won PP has a "Start ladder" button that opens the bet form with its payout as the first stake, and the ladder then shows what it really made or lost counting from the PP's own small stake.

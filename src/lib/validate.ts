@@ -3,6 +3,7 @@
 import { isValidISODate } from './dates';
 import { cleanLink } from './labelLink';
 import { readSpecial } from './occasion';
+import { readSource } from './betSource';
 import { cleanWhy } from './labelWhy';
 import { autoBankable, dutchSplitBankable } from './autoBank';
 import { isReallySolo } from './quickadd';
@@ -117,6 +118,8 @@ export function validateBet(raw: unknown): Validated {
 
   // BT-20: one game format, stat units in one form (name casing is applied by the client, which knows the names)
   const tidy = tidyBet({ betText: gp.text, legs });
+  // BT-136: left out when there is none, so a patch that does not name it never clears it
+  const source = readSource(r.source);
   return {
     ok: true,
     value: {
@@ -160,6 +163,7 @@ export function validateBet(raw: unknown): Validated {
       overtime: readOvertime(r.overtime, result),
       // BT-116: a dutch split keeps the dutch's tick (the dutch is judged as a whole when it settles)
       bankOnWin: (r.bankOnWin === true || r.bankOnWin === 1) && (autoBankable({ odds, money, ladder, dutchId }) || dutchSplitBankable({ money, ladder, dutchId })),
+      ...(source ? { source } : {}),
     },
   };
 }

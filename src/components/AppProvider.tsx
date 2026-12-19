@@ -26,6 +26,9 @@ import { missionMarks as computeMissionMarks, type Mission, type MissionInput } 
 import { bumpCount, pictureCount, shrinkPicture, type Picture, type PictureInput, type Shrunk } from '@/lib/pictures';
 import type { Slot } from '@/lib/descriptions';
 import { SAVED_NOTICE_MS, savedText } from '@/lib/cards';
+import type { BetSource } from '@/lib/betSource';
+import { betChanges, legFromBet, legsTouched, undoChanges } from '@/lib/ppBets';
+import type { SettleChange } from '@/lib/settle';
 
 /** How a write goes into the undo history: false keeps it out (a step recorded elsewhere covers it). */
 export type UndoAs = false | { label?: string; key?: string };
@@ -57,7 +60,24 @@ export interface RolloverAdd {
 /** BT-36: a new bet that starts a ladder (from the Ladder sim), with its goal. */
 export type LadderStart = { goalRungs: number | null; goalAmount: number | null };
 
-export type FormRequest = { mode: 'new'; prefill?: Partial<BetForm>; rollover?: RolloverAdd; ladder?: LadderStart; key: number } | { mode: 'edit'; bet: Bet; key: number };
+/** BT-136: what a new bet is made from: the bet keeps `source`; `onSaved` runs once it is saved. */
+export interface BetFrom {
+  source: BetSource;
+  onSaved?(bet: Bet): void;
+}
+
+/**
+ * BT-136: results just marked on one side of a bet and its PP batch, offered to the other (`to`). Only which legs: what
+ * the offer says and does is worked out from how the two are when it is read, so an undone result offers nothing.
+ */
+export interface PPOffer {
+  to: 'bets' | 'batch';
+  /** `bet`: only with `to: 'batch'`, the bet marked. */
+  refs: { batch: string; leg: string; bet?: string }[];
+  at: number;
+}
+
+export type FormRequest = { mode: 'new'; prefill?: Partial<BetForm>; rollover?: RolloverAdd; ladder?: LadderStart; from?: BetFrom; key: number } | { mode: 'edit'; bet: Bet; key: number };
 
 interface AppCtx {
   bets: Bet[];
@@ -110,7 +130,7 @@ interface AppCtx {
   defaults: ReturnType<typeof lastUsed>;
   presets: number[];
   form: FormRequest | null;
-  openNew(prefill?: Partial<BetForm>, rollover?: RolloverAdd, ladder?: LadderStart): void;
+  openNew(prefill?: Partial<BetForm>, rollover?: RolloverAdd, ladder?: LadderStart, from?: BetFrom): void;
   openEdit(bet: Bet): void;
   closeForm(): void;
   /** `undoable`: the toast offers Undo (when there is something to undo). */
@@ -181,6 +201,12 @@ interface AppCtx {
   saveBatch(input: BatchInput, id?: string, strict?: boolean | 'at-once'): Promise<PPBatch>;
   /** Settles a leg or sets its actual / note. */
   patchPPLeg(batchId: string, legId: string, patch: Partial<Pick<PPLeg, 'result' | 'actual' | 'note'>>): Promise<void>;
+  /** BT-136: the offer to mark a result on the other side too (src/components/pp/Offer.tsx shows it). */
+  ppOffer: PPOffer | null;
+  offerResult(to: PPOffer['to'], refs: PPOffer['refs']): void;
+  /** Does what the offer says, as one undo step; or lets it go. */
+  acceptOffer(): void;
+  closeOffer(): void;
   /** Deletes a batch; the returned function puts it back. */
   removeBatch(b: PPBatch): Promise<() => Promise<void>>;
 }
@@ -491,6 +517,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [notify, write, history, restore],
   );
 
+  // BT-136: results marked one after another while the offer stands are offered together
+  const [ppOffer, setPPOffer] = useState<PPOffer | null>(null);
+  const offerResult = useCallback((to: PPOffer['to'], refs: PPOffer['refs']) => {
+    if (!refs.length) return;
+    const id = (r: PPOffer['refs'][number]) => `${r.batch}|${r.leg}|${r.bet ?? ''}`;
+    const fresh = new Set(refs.map(id));
+    setPPOffer((o) => ({ to, refs: [...(o?.to === to ? o.refs.filter((r) => !fresh.has(id(r))) : []), ...refs], at: Date.now() }));
+  }, []);
+
   // undoing an edit patches the bet back (through update itself, without a new undo step)
   const updateRef = useRef<AppCtx['update'] | null>(null);
   const update = useCallback(
@@ -503,6 +538,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       // (legs patched from the settle queue get the bet's existing leg ids until the server answers)
       // (updatedAt too, so the row reads as just changed until the server answers)
       if (before) setBets((bs) => bs.map((b) => (b.id === id ? ({ ...b, ...patch, updatedAt: new Date().toISOString(), legs: patch.legs ? patch.legs.map((l, i) => ({ ...l, id: b.legs[i]?.id ?? `new-${i}` })) : b.legs } as Bet) : b)));
+      if (before?.source && (patch.result || patch.legs)) offerResult('batch', legsTouched(before, patch).map((leg) => ({ batch: before.source!.batch, leg, bet: id })));
       const token = updates.begin(id);
       // the undo step is there at once (Z right after works); writes go in order, so its revert follows this edit
       let failed = false;
@@ -528,7 +564,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         throw e;
       }
     },
-    [notify, updates, write, history],
+    [notify, updates, write, history, offerResult],
   );
   useEffect(() => {
     updateRef.current = update;
@@ -721,6 +757,59 @@ export function AppProvider({ children }: { children: ReactNode }) {
     },
     [notify, write, queued, ppGate],
   );
+  const acceptOffer = () => {
+    const o = ppOffer;
+    setPPOffer(null);
+    if (!o) return;
+    const all = batchesRef.current;
+    if (o.to === 'bets') {
+      const before = betsRef.current;
+      let now = before;
+      for (const r of o.refs) {
+        const leg = all.find((b) => b.id === r.batch)?.legs.find((l) => l.id === r.leg);
+        if (!leg) continue;
+        for (const c of betChanges(now, r.batch, leg).changes)
+          now = now.map((b) => (b.id === c.id ? { ...b, result: c.result, cashout: c.cashout, legs: c.legs ? c.legs.map((l, i) => ({ ...l, id: b.legs[i]?.id ?? String(i) })) : b.legs } : b));
+      }
+      const changed = now.filter((b, i) => b !== before[i]);
+      if (!changed.length) return;
+      const apply = (cs: SettleChange[]) => {
+        for (const c of cs) void update(c.id, { result: c.result, cashout: c.cashout, ...(c.legs ? { legs: c.legs } : {}), ...(c.wouldHave !== undefined ? { wouldHave: c.wouldHave } : {}) }).catch(() => undefined);
+      };
+      const changes = changed.map((b): SettleChange => ({ id: b.id, result: b.result, cashout: b.cashout, ...(b.type === 'combination' ? { legs: b.legs } : {}) }));
+      const back = undoChanges(before, changes);
+      apply(changes);
+      const label = changed.length === 1 ? `Also marked on your bet: ${describe(changed[0]!)}` : `Also marked on your ${changed.length} bets`;
+      history.record({ label, key: keyOf(changed[0]!, before), revert: () => apply(back) });
+      return notify(label);
+    }
+    for (const id of new Set(o.refs.map((r) => r.batch))) {
+      const batch = all.find((b) => b.id === id);
+      if (!batch) continue;
+      let legs = batch.legs;
+      for (const r of o.refs) {
+        const bet = r.batch === id ? betsRef.current.find((b) => b.id === r.bet) : undefined;
+        if (bet) legs = legs.map((l) => (l.id === r.leg ? (legFromBet(bet, id, l) ?? l) : l));
+      }
+      const was = batch.legs.filter((l, i) => l !== legs[i]);
+      if (!was.length) continue;
+      /** Puts these legs on the batch as it is then: only what they change, a leg at a time when that is just its result. */
+      const put = (next: PPLeg[]) => {
+        const cur = batchesRef.current.find((b) => b.id === id);
+        if (!cur) return;
+        const { id: _i, createdAt: _c, updatedAt: _u, ...input } = cur;
+        void [_i, _c, _u];
+        const by = new Map(next.map((l) => [l.id, l]));
+        if (next.every((l) => cur.legs.find((x) => x.id === l.id)?.parts === l.parts)) for (const l of next) void patchPPLeg(id, l.id, { result: l.result });
+        else
+          void saveBatch({ ...input, legs: cur.legs.map((l) => { const n = by.get(l.id); return n ? { ...l, result: n.result, parts: n.parts, odds: n.odds, fullOdds: n.fullOdds } : l; }) }, id, 'at-once').catch((e: Error) => notify(`Not marked on the batch: ${e.message}`, 'error'));
+      };
+      put(legs.filter((l, i) => l !== batch.legs[i]));
+      const label = `Also marked on ${batch.name}: ${was.length === 1 ? was[0]!.selection || 'leg' : `${was.length} legs`}`;
+      history.record({ label, revert: () => put(was) });
+      notify(label);
+    }
+  };
   const removeBatch = useCallback(
     async (b: PPBatch) => {
       setBatches((bs) => bs.filter((x) => x.id !== b.id));
@@ -1043,7 +1132,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     defaults,
     presets,
     form,
-    openNew: (prefill, rollover, ladder) => setForm({ mode: 'new', prefill, rollover, ladder, key: ++formKey.current }),
+    openNew: (prefill, rollover, ladder, from) => setForm({ mode: 'new', prefill, rollover, ladder, from, key: ++formKey.current }),
     openEdit: (bet) => setForm({ mode: 'edit', bet, key: ++formKey.current }),
     closeForm: () => setForm(null),
     toast,
@@ -1066,6 +1155,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     batches,
     saveBatch,
     patchPPLeg,
+    ppOffer,
+    offerResult,
+    acceptOffer,
+    closeOffer: () => setPPOffer(null),
     removeBatch,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

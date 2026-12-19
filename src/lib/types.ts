@@ -1,5 +1,6 @@
 // The data model. Dates are local calendar dates as "YYYY-MM-DD" strings: never Date objects, never UTC.
 
+import type { BetSource } from './betSource';
 import type { GamePart } from './part';
 import type { OvertimeMark } from './overtime';
 import type { PictureCounts } from './pictures';
@@ -104,6 +105,8 @@ export interface Bet {
   timeLeft?: string;
   /** BT-104: the game went to overtime: whether that won the bet, lost it, or it was already decided; missing / null = no mark. */
   overtime?: OvertimeMark | null;
+  /** BT-136: what in the app the bet was made from (a PP batch's legs); missing / null = nothing. */
+  source?: BetSource | null;
   /** BT-111: how many pictures each description slot holds (read from the database, never written with the bet); missing = none. */
   pictures?: PictureCounts;
   /** ISO timestamps, used for "most recent" ordering. */

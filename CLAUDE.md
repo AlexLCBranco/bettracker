@@ -58,6 +58,10 @@ the whole website, but a redesign wider than a backlog item asks for is talked t
   `odds` for the rest and `fullOdds` for all its parts. "Started" is only what the app knows; never a guess.
 - "Reset results" (BT-135, `src/lib/ppReset.ts`) clears what belongs to a result: a leg's result, its `actual` and a combo's void parts.
   Never the PPs: a swap, a leg left out of a PP and its own prices stay. A new result field on a leg is cleared and undone there too.
+- Where a bet came from (BT-136): `source` on the bet (`src/lib/betSource.ts`, one JSON column, one `kind` per origin), never anything on
+  the batch. `src/lib/ppBets.ts` fills the form from PP legs (`betFromLegs`; never the batch's stake or money) and finds the bets of a leg
+  and the legs of a bet. Nothing is cleaned up on a delete: a link that finds nothing is not shown. `openNew(…, from)` saves the source
+  with the new bet. A result is only OFFERED to the other side (`offerResult`, `src/components/pp/Offer.tsx`), never copied.
 - Missions (BT-76, `src/lib/missions.ts`, page `/missions`, table `missions`): a bet counts by itself when it is real
   money at the mission's book, placed from the start to the end date, not void, and meets the conditions set; bets put
   on or taken off by hand always win over the rule. A claim inserts the reward into the bankroll once

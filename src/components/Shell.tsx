@@ -14,6 +14,7 @@ import type { Bet } from '@/lib/types';
 import { BetFormModal } from './BetFormModal';
 import { BankrollBar, MoneyFormModal } from './Bankroll';
 import { BankedBar } from './Banked';
+import { ResultOffer } from './pp/Offer';
 import { DutchFormModal } from './DutchFormModal';
 import { useMoneyScope, useUnitsView, ViewMenu } from './Money';
 import { QuickAdd } from './QuickAdd';
@@ -204,6 +205,7 @@ function Frame({ children }: { children: ReactNode }) {
           )}
         </div>
       )}
+      <ResultOffer />
       <SiteVersion />
     </div>
   );

@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-19
+- BT-136 — PP: log a batch's legs as a real bet (v0.174.0)
+  "Bet this" on a leg or a PP, or tick legs and parts of combos and "Bet these": the normal bet form opens filled in, the leg then shows its bet, the bet's menu opens the batch, and a result marked on one side is offered to the other, never copied by itself.
 - BT-135 — PP: "Reset results" puts every leg of a batch back to pending (v0.173.0)
   A button at the top of the Legs tab, there once a leg is settled, asks with the numbers and clears every result and "actual" of that batch in one save; one Z, or Undo on the notice, brings them all back.
 - BT-134 — PP: a batch paid with a bonus, topped up with your own money (v0.172.0)

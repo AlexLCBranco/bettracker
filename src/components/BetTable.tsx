@@ -52,6 +52,7 @@ import { partTag, type GamePart } from '@/lib/part';
 import { PartTag } from './PartChips';
 import { SwingLine, SwingTotal } from './Swing';
 import { rambleBetUrl, rambleGameUrl } from '@/lib/ramble';
+import { ppLegsOf } from '@/lib/ppBets';
 import { dutchQueue, sharedLegOf } from '@/lib/settle';
 import { OvertimeChip } from './OvertimeChip';
 
@@ -1284,7 +1285,11 @@ interface Split {
 }
 
 function BetRow({ b, day, open, toggle, selected, multi, desc, select, settle, split, link, annotating, annotate, rollover }: { b: Bet; split?: Split; link?: ChainLink } & RowProps) {
-  const { update, remove, openEdit, openNew, names, bets: allBets, gameLinks, units, nba } = useApp();
+  const { update, remove, openEdit, openNew, names, bets: allBets, gameLinks, units, nba, batches } = useApp();
+  const router = useRouter();
+  // BT-136: the PP batch it was logged from, while that has the leg still
+  const ppBatch = b.source ? batches.find((x) => x.id === b.source!.batch && ppLegsOf(b, x).length > 0) : undefined;
+  const openBatch = () => ppBatch && router.push(`/pp/${ppBatch.id}`);
   // BT-38: amounts in units when the view is on and the bet has a unit size
   const [unitsView] = useUnitsView();
   const inUnits = unitsView && b.unitSize ? (n: number, signed = false) => formatUnits(n / b.unitSize!, signed) : undefined;
@@ -1495,6 +1500,11 @@ function BetRow({ b, day, open, toggle, selected, multi, desc, select, settle, s
                   </button>
                 )}
                 <AnnotateButton onClick={annotateHere} />
+                {ppBatch && (
+                  <IconButton label="Open the PP batch" onClick={openBatch}>
+                    PP
+                  </IconButton>
+                )}
                 {/* BT-100: one split is edited on its own; the dutch's top line follows from its bets */}
                 <IconButton label="Edit" onClick={() => openEdit(b)}>
                   ✎
@@ -1551,6 +1561,7 @@ function BetRow({ b, day, open, toggle, selected, multi, desc, select, settle, s
                       ...(bankable ? [{ label: 'Bank for rollover', icon: '⤴', onClick: () => rollover.bank(b) }] : []),
                       ...(startable ? [{ label: 'Start ladder', icon: '⇈', onClick: () => rollover.startLadder(b) }] : []),
                       ...(b.rolloverId && !nested ? [{ label: `Remove from ${link?.ladder ? 'ladder' : 'rollover'}`, icon: '⤓', onClick: () => rollover.detach(b) }] : []),
+                      ...(ppBatch ? [{ label: 'Open the PP batch', icon: '↗', onClick: openBatch }] : []),
                       { label: 'Duplicate', icon: '⧉', onClick: () => openNew(duplicateForm(b)) },
                       {
                         label: 'Delete',
