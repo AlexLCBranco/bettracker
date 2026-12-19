@@ -361,8 +361,10 @@ function Bets() {
         e.preventDefault();
         const one = selected.startsWith('bet:') ? byId.get(selected.slice(4)) : undefined;
         const dutchId = selected.startsWith('dutch:') ? selected.slice(6) : one?.dutchId;
-        const rowBets = dutchId ? shown.filter((b) => b.dutchId === dutchId) : one ? [one] : [];
-        if (!rowBets.length) return notify('X marks a bet or a dutch as a no brainer', 'error');
+        // a ladder's or rollover's row: all its bets
+        const chainOn = selected.startsWith('rollover:') ? shown.filter((b) => b.rolloverId === selected.slice(9)) : [];
+        const rowBets = chainOn.length ? chainOn : dutchId ? shown.filter((b) => b.dutchId === dutchId) : one ? [one] : [];
+        if (!rowBets.length) return notify('X marks a bet, a dutch or a ladder as a no brainer', 'error');
         void toggleNoBrainer(rowBets);
         return;
       }

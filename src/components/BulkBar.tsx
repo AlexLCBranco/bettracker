@@ -6,6 +6,7 @@ import { Autocomplete } from './Autocomplete';
 import { useCopyCards } from './CardsCopy';
 import type { Rollover } from './useRollover';
 import { joinPlan } from '@/lib/ladderLegs';
+import { markBet } from '@/lib/noBrainer';
 import { formatMoney, formatOdds, profitMoney } from '@/lib/money';
 import { readStake } from '@/lib/units';
 import { parseDateInput } from '@/lib/dates';
@@ -199,10 +200,10 @@ export function BulkBar({ rows, rollover, clear, fmt }: { rows: BetRow[]; rollov
           <Btn onClick={() => setMode('label')}>Label…</Btn>
           <Btn onClick={() => setMode('date')}>Game date…</Btn>
           <Btn onClick={() => setMode('book')}>Book…</Btn>
-          <Btn onClick={() => void patchAll(`No brainer on ${bets.length} bets`, (b) => (b.noBrainer ? null : { noBrainer: true }))} cls="text-yellow-300 hover:bg-yellow-600/30">
+          <Btn onClick={() => void patchAll(`No brainer on ${bets.length} bets`, (b) => (b.noBrainer ? null : markBet(b, true)))} cls="text-yellow-300 hover:bg-yellow-600/30">
             NB on
           </Btn>
-          <Btn onClick={() => void patchAll(`No brainer off on ${bets.length} bets`, (b) => (b.noBrainer ? { noBrainer: false } : null))}>NB off</Btn>
+          <Btn onClick={() => void patchAll(`No brainer off on ${bets.length} bets`, (b) => (b.noBrainer || b.legs.some((l) => l.noBrainer) ? markBet(b, false) : null))}>NB off</Btn>
           <Btn onClick={() => void cards.copy(rows)} title="Copy the selected bets as a picture of cards (paste it on the whiteboard)">
             {cards.busy ? 'Copying…' : 'Copy cards'}
           </Btn>

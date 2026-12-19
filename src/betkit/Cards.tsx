@@ -37,7 +37,10 @@ function Line({ line }: { line: CardLine }) {
   return (
     <li className="border-t border-zinc-800 py-1" data-testid="card-line">
       <div className="flex items-start justify-between gap-2">
-        <span className="text-xs font-medium text-zinc-200 [overflow-wrap:anywhere]">{line.text}</span>
+        <span className="text-xs font-medium text-zinc-200 [overflow-wrap:anywhere]">
+          {line.text}
+          {line.noBrainer && <span className="ml-1 whitespace-nowrap rounded bg-yellow-400/25 px-1 text-[10px] font-bold uppercase leading-4 tracking-wide text-yellow-200">No brainer</span>}
+        </span>
         <span className="flex shrink-0 items-center gap-1">
           {line.overtime && <OvertimeChip mark={line.overtime} />}
           <Pill pill={line.pill} small />

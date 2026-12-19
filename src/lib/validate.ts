@@ -1,5 +1,6 @@
 // Checks and normalizes a bet coming from a client (create, update, import). Shared by server and form.
 
+import { nbMark, settleMarks } from './noBrainer';
 import { isValidISODate } from './dates';
 import { cleanLink } from './labelLink';
 import { readSpecial } from './occasion';
@@ -95,7 +96,7 @@ export function validateBet(raw: unknown): Validated {
     const lp = readGamePart(lr.part, lr.timeLeft, str(lr.selection));
     if (typeof lp === 'string') return { ok: false, error: lp };
     if (lp.cut && !legCut) legCut = { part: lp.part, timeLeft: lp.timeLeft };
-    legs.push({ sport: str(lr.sport), game: str(lr.game), market: str(lr.market), selection: lp.text, odds: legOdds, result: legResult, actual: str(lr.actual).slice(0, 200), part: lp.part, timeLeft: lp.timeLeft, ...legMark(readOvertime(lr.overtime, legResult)) });
+    legs.push({ sport: str(lr.sport), game: str(lr.game), market: str(lr.market), selection: lp.text, odds: legOdds, result: legResult, actual: str(lr.actual).slice(0, 200), part: lp.part, timeLeft: lp.timeLeft, ...legMark(readOvertime(lr.overtime, legResult)), ...nbMark(lr.noBrainer) });
   }
 
   const gp = readGamePart(r.part, r.timeLeft, str(r.betText));
@@ -117,7 +118,9 @@ export function validateBet(raw: unknown): Validated {
   }
 
   // BT-20: one game format, stat units in one form (name casing is applied by the client, which knows the names)
-  const tidy = tidyBet({ betText: gp.text, legs });
+  // a combination's mark follows its legs
+  const marks = settleMarks(type, r.noBrainer === true || r.noBrainer === 1, legs);
+  const tidy = tidyBet({ betText: gp.text, legs: marks.legs });
   // BT-136: left out when there is none, so a patch that does not name it never clears it
   const source = readSource(r.source);
   return {
@@ -151,7 +154,7 @@ export function validateBet(raw: unknown): Validated {
       // BT-110: why the bet got its label, one line (dropped with the label)
       labelWhy: str(r.label).trim() ? cleanWhy(r.labelWhy) : '',
       // BT-44: a missing mark (older files and clients) is off
-      noBrainer: r.noBrainer === true || r.noBrainer === 1,
+      noBrainer: marks.noBrainer,
       // BT-120: a missing mark (older files and clients) is off
       tvGame: r.tvGame === true || r.tvGame === 1,
       special: readSpecial(r.special),

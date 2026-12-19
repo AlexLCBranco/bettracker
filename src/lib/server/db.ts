@@ -18,6 +18,7 @@ import { nameCasing, type NameCasing } from '../tidy';
 import type { Mission, MissionInput } from '../missions';
 import { cleanNote, type DayNote } from '../dayNotes';
 import { readPart } from '../part';
+import { nbMark, settleMarks } from '../noBrainer';
 import { isOvertimeMark, legMark } from '../overtime';
 import { readSpecial, specialJSON } from '../occasion';
 import { readSource, sourceJSON } from '../betSource';
@@ -89,7 +90,8 @@ const SCHEMA = [
     actual TEXT NOT NULL DEFAULT '',
     part TEXT NOT NULL DEFAULT 'full',
     time_left TEXT NOT NULL DEFAULT '',
-    overtime TEXT
+    overtime TEXT,
+    no_brainer INTEGER NOT NULL DEFAULT 0
   )`,
   `CREATE INDEX IF NOT EXISTS legs_bet ON legs (bet_id)`,
   // one-time data passes already run (BT-28)
@@ -298,6 +300,7 @@ export async function migrate(c: Client): Promise<void> {
   if (!legCols.has('part')) await addColumn(c, "ALTER TABLE legs ADD COLUMN part TEXT NOT NULL DEFAULT 'full'");
   if (!legCols.has('time_left')) await addColumn(c, "ALTER TABLE legs ADD COLUMN time_left TEXT NOT NULL DEFAULT ''");
   if (!legCols.has('overtime')) await addColumn(c, 'ALTER TABLE legs ADD COLUMN overtime TEXT');
+  if (!legCols.has('no_brainer')) await addColumn(c, 'ALTER TABLE legs ADD COLUMN no_brainer INTEGER NOT NULL DEFAULT 0');
   // BT-132: the most a PP batch may cost (NULL = no ceiling, as every batch from before)
   const batchCols = new Set((await c.execute('PRAGMA table_info(pp_batches)')).rows.map((r) => String(r.name)));
   if (!batchCols.has('ceiling')) await addColumn(c, 'ALTER TABLE pp_batches ADD COLUMN ceiling REAL');
@@ -438,7 +441,8 @@ function rowToBet(r: Row, legs: Leg[]): Bet {
     liveAnalysis: s(r.live_analysis),
     postAnalysis: s(r.post_analysis),
     betText: s(r.bet_text),
-    legs,
+    // bets marked before legs had a mark: every leg has it
+    ...settleMarks(s(r.type) as Bet['type'], Number(r.no_brainer ?? 0) === 1, legs),
     dutchId: r.dutch_id == null || r.dutch_id === '' ? null : s(r.dutch_id),
     money: r.money === 'hypothetical' || r.money === 'bonus' ? r.money : 'real',
     label: s(r.label),
@@ -447,7 +451,6 @@ function rowToBet(r: Row, legs: Leg[]): Bet {
     bankOnWin: Number(r.bank_on_win ?? 0) === 1,
     tvGame: Number(r.tv_game ?? 0) === 1,
     special: readSpecial(r.special),
-    noBrainer: Number(r.no_brainer ?? 0) === 1,
     part: readPart(r.part),
     timeLeft: s(r.time_left),
     overtime: isOvertimeMark(r.overtime) ? r.overtime : null,
@@ -485,6 +488,7 @@ function rowToLeg(r: Row): Leg {
     part: readPart(r.part),
     timeLeft: s(r.time_left),
     ...legMark(isOvertimeMark(r.overtime) ? r.overtime : null),
+    ...nbMark(Number(r.no_brainer ?? 0)),
   };
 }
 
@@ -627,8 +631,8 @@ function writeStatements(bet: Bet): InStatement[] {
     },
     { sql: 'DELETE FROM legs WHERE bet_id = ?', args: [bet.id] },
     ...bet.legs.map((l, i) => ({
-      sql: 'INSERT INTO legs (id, bet_id, position, sport, game, market, selection, odds, result, actual, part, time_left, overtime) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
-      args: [l.id, bet.id, i, l.sport, l.game, l.market, l.selection, l.odds, l.result, l.actual, readPart(l.part), l.timeLeft ?? '', l.overtime ?? null],
+      sql: 'INSERT INTO legs (id, bet_id, position, sport, game, market, selection, odds, result, actual, part, time_left, overtime, no_brainer) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+      args: [l.id, bet.id, i, l.sport, l.game, l.market, l.selection, l.odds, l.result, l.actual, readPart(l.part), l.timeLeft ?? '', l.overtime ?? null, l.noBrainer ? 1 : 0],
     })),
   ];
 }
@@ -657,7 +661,7 @@ const COLUMNS = {
 } as const satisfies Partial<Record<keyof Bet, string>>;
 
 const sameLegs = (a: BetInput['legs'], b: Leg[]) =>
-  a.length === b.length && a.every((l, i) => (['sport', 'game', 'market', 'selection', 'odds', 'result', 'actual'] as const).every((k) => l[k] === b[i]![k]) && readPart(l.part) === readPart(b[i]!.part) && (l.timeLeft ?? '') === (b[i]!.timeLeft ?? '') && (l.overtime ?? null) === (b[i]!.overtime ?? null));
+  a.length === b.length && a.every((l, i) => (['sport', 'game', 'market', 'selection', 'odds', 'result', 'actual'] as const).every((k) => l[k] === b[i]![k]) && readPart(l.part) === readPart(b[i]!.part) && (l.timeLeft ?? '') === (b[i]!.timeLeft ?? '') && (l.overtime ?? null) === (b[i]!.overtime ?? null) && !!l.noBrainer === !!b[i]!.noBrainer);
 
 /**
  * Writes only what differs from `existing` (the bet as the caller read it), then returns the bet as stored.
@@ -686,8 +690,8 @@ export async function updateBet(existing: Bet, input: BetInput): Promise<Bet> {
           ? [
               { sql: 'DELETE FROM legs WHERE bet_id = ?', args: [existing.id] },
               ...legs.map((l, i) => ({
-                sql: 'INSERT INTO legs (id, bet_id, position, sport, game, market, selection, odds, result, actual, part, time_left, overtime) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
-                args: [l.id, existing.id, i, l.sport, l.game, l.market, l.selection, l.odds, l.result, l.actual, readPart(l.part), l.timeLeft ?? '', l.overtime ?? null],
+                sql: 'INSERT INTO legs (id, bet_id, position, sport, game, market, selection, odds, result, actual, part, time_left, overtime, no_brainer) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                args: [l.id, existing.id, i, l.sport, l.game, l.market, l.selection, l.odds, l.result, l.actual, readPart(l.part), l.timeLeft ?? '', l.overtime ?? null, l.noBrainer ? 1 : 0],
               })),
             ]
           : []),

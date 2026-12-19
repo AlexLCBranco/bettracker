@@ -81,6 +81,8 @@ the whole website, but a redesign wider than a backlog item asks for is talked t
 - A ladder is a parlay built over time (owner, 2026-12-19): ONE stake, every leg multiplies the odds, one miss ends it; never several stakes pooled on a rung. Legs whose games run
   together share a rung, an ordinary combination bet, each leg settled on its own. `src/lib/ladderLegs.ts`: `joinPlan` (a ladder from ticked bets, or more legs for the ladder ticked with them; by
   default only the picks are copied, the bets stay and the ladder has its own stake; `keep` off: the bets become the ladder; one undo step; the New ladder window does the same from `pendingStarts`) and `withLeg` ("+ Leg" on the rung being played). Once a rung is won, the next leg is the next rung.
+- The no brainer mark is per pick (`src/lib/noBrainer.ts`): on each leg of a combination (a ladder rung too), and the bet's own `noBrainer` follows: on only when every leg has it
+  (`settleMarks`, applied on save and on read; change it with `markBet` / `markLeg`, never `noBrainer` alone). A ladder or rollover is one when all its bets are; a dutch is marked as a whole.
 - Missions (BT-76, `src/lib/missions.ts`, page `/missions`, table `missions`): a bet counts by itself when it is real
   money at the mission's book, placed from the start to the end date, not void, and meets the conditions set; bets put
   on or taken off by hand always win over the rule. A claim inserts the reward into the bankroll once

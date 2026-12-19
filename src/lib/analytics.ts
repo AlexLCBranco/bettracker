@@ -5,6 +5,7 @@ import type { DutchNotes } from './dutchNotes';
 import { normalize } from './autocomplete';
 import { countBets } from './dutch';
 import { profit, realStake } from './money';
+import { groupNoBrainer } from './noBrainer';
 import { collapseRollovers, TIERS, tierOf } from './rollover';
 import type { Bet, Leg, Result } from './types';
 import { PART_LABEL, PARTS, readPart, type GamePart } from './part';
@@ -156,9 +157,9 @@ function labelOf(b: Bet, g: Groups, notes: DutchNotes): { key: string; label: st
 
 function groupOf(b: Bet, d: Dimension, g: Groups, notes: DutchNotes): { key: string; label: string } {
   switch (d) {
-    // BT-64: a dutch or chain by its own mark (X marks the whole dutch)
+    // BT-64: a dutch or chain by its own mark (X marks the whole dutch; a chain is one when all its bets are)
     case 'noBrainer':
-      return membersOf(b, g).some((m) => m.noBrainer) ? { key: 'nb', label: 'No brainer' } : { key: 'other', label: 'Other' };
+      return groupNoBrainer(membersOf(b, g), !!b.rolloverId) ? { key: 'nb', label: 'No brainer' } : { key: 'other', label: 'Other' };
     case 'label':
       return labelOf(b, g, notes);
     case 'sport':

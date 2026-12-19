@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-19
+- No brainer goes on each leg of a combination or ladder (v0.182.0)
+  Point at a leg and press NB; the bet or rung shows it only when every leg has it, and a ladder only when every rung does. New bets no longer start with the tests' "E2E Book".
 - A ladder made from logged bets copies their picks, on a stake of its own (v0.181.0)
   The bets stay in the log as they are, and you type what the ladder starts with; untick "Keep the original bets too" to turn the bets themselves into the ladder.
 - New ladder: start from pending bets too (v0.180.0)

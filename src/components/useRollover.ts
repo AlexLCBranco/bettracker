@@ -27,7 +27,7 @@ export interface Rollover {
   legFor: string | null;
   closeLeg(): void;
   /** One more leg on the rung being played: same stake, the odds multiply. */
-  putLeg(chain: Bet[], leg: { selection: string; odds: number; sport?: string }): void;
+  putLeg(chain: Bet[], leg: { selection: string; odds: number; sport?: string; noBrainer?: boolean }): void;
   /** Puts logged bets, or a copy of their picks, together as a ladder or on one (src/lib/ladderLegs.ts); one undo step. `stake`: a new ladder's. */
   join(plan: Extract<JoinPlan, { ok: true }>, stake?: number, goal?: Pick<Ladder, 'goalRungs' | 'goalAmount'>): Promise<void>;
   /** Makes a won (or pending) bet rung 1 of a ladder; `next`: and opens the form for rung 2. */

@@ -7,6 +7,7 @@ import type { Bet, BetInput, BetType, Money, Result, Situation } from './types';
 import { validateBet, type Validated } from './validate';
 import { NO_UNITS, readStake, type UnitSizes } from './units';
 import { cutPartEnding, readPart, type GamePart } from './part';
+import { everyLeg, nbMark, settleMarks } from './noBrainer';
 import { legMark, type OvertimeMark } from './overtime';
 
 export interface LegForm {
@@ -23,6 +24,8 @@ export interface LegForm {
   timeLeft?: string;
   /** BT-104: the overtime mark; missing / null = none. */
   overtime?: OvertimeMark | null;
+  /** The leg is a no brainer. */
+  noBrainer?: boolean;
 }
 
 export interface BetForm {
@@ -100,13 +103,18 @@ export function overridesLegs(odds: string, legs: Pick<LegForm, 'odds'>[]): bool
  * The form with new legs. Unless the total is the book's price (`override`), it becomes the legs' estimate; while
  * there is none it stays, except a total that was the previous estimate, which blanks.
  */
-export function withLegs(f: BetForm, legs: LegForm[], override: boolean): BetForm {
+export function withLegs(form: BetForm, legs: LegForm[], override: boolean): BetForm {
+  // the bet is a no brainer when every leg is
+  const f = form.type === 'combination' && legs.length ? { ...form, noBrainer: everyLeg(legs) } : form;
   if (override || f.type !== 'combination') return { ...f, legs };
   const est = legsOdds(legs);
   if (est != null) return { ...f, legs, odds: String(est) };
   const prev = legsOdds(f.legs);
   return { ...f, legs, odds: prev != null && oddsFromText(f.odds) === prev ? '' : f.odds };
 }
+
+/** The whole bet marked a no brainer or not, its legs with it. */
+export const withNoBrainer = (f: BetForm, on: boolean): BetForm => ({ ...f, ...settleMarks(f.type, on, f.legs.map(({ noBrainer: _n, ...l }) => (void _n, l as LegForm))) });
 
 export interface Defaults {
   book: string;
@@ -163,7 +171,7 @@ export function formFromBet(b: Bet): BetForm {
     preAnalysis: b.preAnalysis,
     liveAnalysis: b.liveAnalysis,
     postAnalysis: b.postAnalysis,
-    legs: b.type === 'combination' ? b.legs.map((l) => ({ sport: l.sport, game: l.game, market: l.market, selection: l.selection, odds: formatOdds(l.odds), result: l.result, actual: l.actual, part: readPart(l.part), timeLeft: l.timeLeft ?? '', overtime: l.overtime ?? null })) : [],
+    legs: b.type === 'combination' ? b.legs.map((l) => ({ sport: l.sport, game: l.game, market: l.market, selection: l.selection, odds: formatOdds(l.odds), result: l.result, actual: l.actual, part: readPart(l.part), timeLeft: l.timeLeft ?? '', overtime: l.overtime ?? null, ...nbMark(l.noBrainer) })) : [],
     money: b.money,
     label: b.label,
     labelWhy: b.labelWhy ?? '',
@@ -258,7 +266,7 @@ export function formToBet(f: BetForm, today = todayISO(), sizes: UnitSizes = NO_
       ? [{ sport: f.sport, game: f.game, market: f.market, selection: f.selection, odds, result: f.result, actual: f.actual }]
       : f.legs.map((l) => {
           const lo = l.odds.trim() ? oddsFromText(l.odds) : null;
-          return { sport: l.sport, game: l.game, market: l.market, selection: l.selection, odds: l.odds.trim() && lo == null ? NaN : lo, result: l.result, actual: l.actual, part: l.part ?? 'full', timeLeft: l.timeLeft ?? '', ...legMark(l.overtime) };
+          return { sport: l.sport, game: l.game, market: l.market, selection: l.selection, odds: l.odds.trim() && lo == null ? NaN : lo, result: l.result, actual: l.actual, part: l.part ?? 'full', timeLeft: l.timeLeft ?? '', ...legMark(l.overtime), ...nbMark(l.noBrainer) };
         });
   return validateBet({
     book: f.book,

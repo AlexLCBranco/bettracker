@@ -4,6 +4,7 @@
 // the next leg is the next rung with the whole payout (src/lib/rollover.ts).
 
 import { betLabel, type BetRow } from './dutch';
+import { everyLeg, nbMark } from './noBrainer';
 import { canBeRungOne, chainSummary, isLadder, ladderOf } from './rollover';
 import type { Bet, BetInput, Leg, Money } from './types';
 
@@ -31,6 +32,7 @@ export function asLegs(b: Bet): LegInput[] {
       part: b.part ?? 'full',
       timeLeft: b.timeLeft ?? '',
       ...(b.overtime ? { overtime: b.overtime } : {}),
+      ...nbMark(b.noBrainer),
     },
   ];
 }
@@ -46,11 +48,13 @@ const textOf = (b: Bet) => b.betText || betLabel(b);
 export const playingRung = (chain: Bet[]): Bet | null => (isLadder(chain) && chainSummary(chain).outcome === 'pending' ? (chainSummary(chain).bets.findLast((b) => b.result === 'pending') ?? null) : null);
 
 /** The rung with one more leg: the odds multiply, the stake stays. */
-export function withLeg(rung: Bet, leg: { selection: string; odds: number; sport?: string; game?: string }): Pick<BetInput, 'type' | 'legs' | 'odds' | 'betText' | 'part' | 'timeLeft' | 'overtime'> {
+export function withLeg(rung: Bet, leg: { selection: string; odds: number; sport?: string; game?: string; noBrainer?: boolean }): Pick<BetInput, 'type' | 'legs' | 'noBrainer' | 'odds' | 'betText' | 'part' | 'timeLeft' | 'overtime'> {
   const selection = leg.selection.trim();
+  const legs: LegInput[] = [...asLegs(rung), { sport: leg.sport ?? '', game: leg.game ?? '', market: '', selection, odds: leg.odds, result: 'pending', actual: '', part: 'full', timeLeft: '', ...nbMark(leg.noBrainer) }];
   return {
     type: 'combination',
-    legs: [...asLegs(rung), { sport: leg.sport ?? '', game: leg.game ?? '', market: '', selection, odds: leg.odds, result: 'pending', actual: '', part: 'full', timeLeft: '' }],
+    legs,
+    noBrainer: everyLeg(legs),
     odds: joinedOdds([rung, leg]),
     betText: [textOf(rung), selection].filter(Boolean).join(' + '),
     part: 'full',
@@ -141,7 +145,8 @@ export function joinPlan(rows: BetRow[], keep = false): JoinPlan {
     liveAnalysis: joinText(noted.map((b) => b.liveAnalysis)),
     postAnalysis: joinText(noted.map((b) => b.postAnalysis)),
     label: rung?.label || (keep ? '' : same((b) => b.label, '')),
-    noBrainer: rung ? rung.noBrainer : all.every((b) => b.noBrainer),
+    // each leg keeps its own mark; the rung is a no brainer when all are
+    noBrainer: all.every((b) => b.noBrainer),
     tvGame: all.some((b) => b.tvGame),
     special: specials.length ? [...new Set(specials.flat())] : null,
     // each leg has its own

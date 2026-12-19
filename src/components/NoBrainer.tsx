@@ -1,6 +1,7 @@
 'use client';
 
 import { useApp } from './AppProvider';
+import { groupNoBrainer, markBet, markLeg } from '@/lib/noBrainer';
 import type { Bet } from '@/lib/types';
 
 // BT-44: the "no brainer" mark, yellow (owner, 2026-11-27; labels are red). The colour lives here only: change NB_TINT and the chip's classes to restyle it.
@@ -18,29 +19,42 @@ export function NoBrainerChip() {
   );
 }
 
-/** Turns the mark on or off for a row's bets (a dutch: all its bets), as one undo step. */
+/** A row's bets: a ladder's or rollover's go by every one of them, a dutch's by any. */
+const isOn = (bets: Bet[]) => groupNoBrainer(bets, bets.length > 0 && bets.every((b) => b.rolloverId));
+
+/** Turns the mark on or off for a row's bets (a dutch or a ladder: all its bets; a combination: all its legs), as one undo step. */
 export function useToggleNoBrainer() {
   const { update, undoGroup } = useApp();
   return (bets: Bet[]) => {
-    const on = !isNoBrainer(bets);
-    return undoGroup(on ? 'Marked no brainer' : 'No brainer removed', undefined, () => Promise.all(bets.map((b) => update(b.id, { noBrainer: on }, {}).catch(() => undefined))));
+    const on = !isOn(bets);
+    return undoGroup(on ? 'Marked no brainer' : 'No brainer removed', undefined, () => Promise.all(bets.map((b) => update(b.id, markBet(b, on), {}).catch(() => undefined))));
   };
 }
 
 /** The row's one-click toggle, next to "+ label / result". */
 export function NoBrainerButton({ bets }: { bets: Bet[] }) {
   const toggle = useToggleNoBrainer();
-  const on = isNoBrainer(bets);
+  return <NBButton on={isOn(bets)} what="no brainer" keyHint onClick={() => void toggle(bets)} />;
+}
+
+/** One leg's toggle: its bet is a no brainer once every leg is. */
+export function LegNoBrainerButton({ bet, index }: { bet: Bet; index: number }) {
+  const { update } = useApp();
+  const on = !!bet.legs[index]?.noBrainer;
+  return <NBButton on={on} what={`leg ${index + 1} no brainer`} onClick={() => void update(bet.id, markLeg(bet, index, !on), { label: on ? 'No brainer removed from a leg' : 'Leg marked no brainer' }).catch(() => undefined)} />;
+}
+
+function NBButton({ on, what, keyHint, onClick }: { on: boolean; what: string; keyHint?: boolean; onClick(): void }) {
   return (
     <button
       className={`whitespace-nowrap rounded px-0.5 py-0.5 text-[11px] hover:bg-zinc-800 ${on ? 'text-yellow-300 hover:text-white' : 'text-zinc-500 hover:text-white'}`}
-      title={on ? 'Remove the no brainer mark (X)' : 'Mark as a no brainer (X)'}
-      aria-label={on ? 'Remove no brainer' : 'Mark no brainer'}
+      title={`${on ? 'Remove the no brainer mark' : 'Mark as a no brainer'}${keyHint ? ' (X)' : ''}`}
+      aria-label={`${on ? 'Remove' : 'Mark'} ${what}`}
       aria-pressed={on}
       data-testid="toggle-no-brainer"
       onClick={(e) => {
         e.stopPropagation();
-        void toggle(bets);
+        onClick();
       }}
     >
       NB

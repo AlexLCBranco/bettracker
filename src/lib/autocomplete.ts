@@ -192,11 +192,18 @@ export function stakePresets(bets: Bet[], limit = 5): number[] {
 }
 
 /** Defaults for a new bet: the values of the most recently entered bet. */
+/** The book the tests' own bets carry: never offered as the next bet's, or every bet after it would inherit it. */
+const TEST_BOOK = 'E2E Book';
+
 export function lastUsed(bets: Bet[]) {
   let latest: Bet | undefined;
-  for (const b of bets) if (!latest || b.createdAt > latest.createdAt) latest = b;
+  let booked: Bet | undefined;
+  for (const b of bets) {
+    if (!latest || b.createdAt > latest.createdAt) latest = b;
+    if (b.book !== TEST_BOOK && (!booked || b.createdAt > booked.createdAt)) booked = b;
+  }
   return {
-    book: latest?.book ?? '',
+    book: booked?.book ?? '',
     sport: latest?.legs.find((l) => l.sport)?.sport ?? '',
     situation: latest?.situation ?? 'pregame',
     type: latest?.type ?? 'solo',

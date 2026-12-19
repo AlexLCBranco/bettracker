@@ -27,7 +27,7 @@ import { comboHits, dutchHits, missesTitle, multiWinLabel } from '@/lib/hits';
 import { splitGames, tidyText } from '@/lib/tidy';
 import { DutchSettleButtons } from './DutchSettle';
 import { GameTarget } from './GameEditor';
-import { isNoBrainer, NB_TINT, NoBrainerButton, NoBrainerChip, useToggleNoBrainer } from './NoBrainer';
+import { isNoBrainer, LegNoBrainerButton, NB_TINT, NoBrainerButton, NoBrainerChip, useToggleNoBrainer } from './NoBrainer';
 import { OccasionChips } from './Occasion';
 import { groupTags, occasionTags } from '@/lib/occasion';
 import { MissionMark } from './MissionMark';
@@ -47,6 +47,7 @@ import { normalize } from '@/lib/autocomplete';
 import { Annotator, LabelChip, LossLine } from './Annotator';
 import { BankOnWinMark } from './BankOnWin';
 import { ladderLegCount, playingRung } from '@/lib/ladderLegs';
+import { groupNoBrainer } from '@/lib/noBrainer';
 import { AddLeg } from './AddLeg';
 import { bankAgainNeeds, canBeRungOne, chainLegs, chainPending, chainSummary, chainTotalOdds, chainWouldPay, firstFactor, goalText, isLadder, ladderOf, ladderProgress, ladderStrip, needsText, tierOf, type ChainOutcome } from '@/lib/rollover';
 import type { Rollover } from './useRollover';
@@ -1099,6 +1100,7 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
                 )}
               </>
             )}
+            {bets.length > 1 && groupNoBrainer(bets, true) && <NoBrainerChip />}
             {label && <LabelChip label={label} bets={raw} link={groupLink(dutchNotes[rolloverId])} />}
             {isSituation(situation) && <SituationTag bets={raw} situation={situation} />}
             <DescriptionMark rowKey={key} bets={raw} control={desc} own={dutchTexts(dutchNotes[rolloverId])} />
@@ -1784,11 +1786,11 @@ function BetRow({ b, day, open, toggle, selected, multi, desc, select, settle, s
           const lt = resultTone(l.result);
           const legLost = l.result === 'lost' || l.result === 'half-lost';
           return (
-            <tr key={l.id} className={`${ROW} text-xs`} data-testid="leg-row" data-leg-of={b.id} data-lost={legLost || undefined} data-tone={lt}>
+            <tr key={l.id} className={`group ${ROW} text-xs`} data-testid="leg-row" data-leg-of={b.id} data-lost={legLost || undefined} data-tone={lt}>
               <td className={`relative px-1 ${TONE_EDGE[lt]}`}>
                 <Connector last={i === b.legs.length - 1 && (nested ? split.last : link ? link.last : true)} />
               </td>
-              <td className={`${CELL} ${indent ? 'pl-9' : 'pl-5'}`}>
+              <td className={`${CELL} ${indent ? 'pl-9' : 'pl-5'} ${combo && l.noBrainer && !nested ? NB_TINT : ''}`} data-no-brainer={(combo && l.noBrainer && !nested) || undefined}>
                 <div className="flex items-start gap-1.5">
                   <span className="mt-px shrink-0 text-[10px] leading-4 text-zinc-500">Leg {i + 1}</span>
                   <div className="min-w-0 flex-1 [overflow-wrap:anywhere]" data-testid="bet-text">
@@ -1799,6 +1801,7 @@ function BetRow({ b, day, open, toggle, selected, multi, desc, select, settle, s
                         {l.actual}
                       </span>
                     )}
+                    {combo && l.noBrainer && !nested && <NoBrainerChip />}
                   </div>
                 </div>
                 <SubLine parts={[]}>
@@ -1817,7 +1820,14 @@ function BetRow({ b, day, open, toggle, selected, multi, desc, select, settle, s
                 <LegResult leg={l} bet={b} n={i + 1} onPick={(r) => settle.settleLeg(group, b, i, r)} />
                 {l.overtime && <OvertimeChip mark={l.overtime} className="ml-1 align-middle" />}
               </td>
-              <td />
+              {/* a dutch is marked as a whole, on its own row */}
+              <td className={ACTIONS}>
+                {combo && !nested && (
+                  <span className={HOVER_ONLY} data-testid="row-actions">
+                    <LegNoBrainerButton bet={b} index={i} />
+                  </span>
+                )}
+              </td>
             </tr>
           );
         })}

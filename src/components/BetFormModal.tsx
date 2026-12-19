@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import { autoBankable } from '@/lib/autoBank';
 import { BankOnWinTick } from './BankOnWin';
 import { formatDate, parseDateInput } from '@/lib/dates';
-import { defaultStake, editPatch, emptyLeg, formFromBet, formToBet, legsOdds, newForm, nextForm, withMoney, withSizes, overridesLegs, withLegs, withPartEnding, type BetForm, type LegForm } from '@/lib/form';
+import { defaultStake, editPatch, emptyLeg, formFromBet, formToBet, legsOdds, newForm, nextForm, withMoney, withSizes, overridesLegs, withLegs, withNoBrainer, withPartEnding, type BetForm, type LegForm } from '@/lib/form';
 import { PartChips } from './PartChips';
 import { formatMoney, formatOdds, MONEY_SYMBOL, oddsFromText, parseNumber, profitMoney, winReturn } from '@/lib/money';
 import { MONEY_OPTION_LABEL, MONEY_TEXT } from './moneyStyle';
@@ -14,6 +14,7 @@ import { BET_TYPES, RESULT_LABEL, RESULTS, SITUATIONS, type Bet } from '@/lib/ty
 import { clashText, teamClashes } from '@/lib/clash';
 import { quickAddLegs } from '@/lib/quickadd';
 import { newRolloverId } from '@/lib/rollover';
+import { nbMark, settleMarks } from '@/lib/noBrainer';
 import { pictureUrl, useApp } from './AppProvider';
 import { PictureStrip, pictureInput, type Thumb } from './Pictures';
 import { picturesIn, shrinkPicture, type Shrunk } from '@/lib/pictures';
@@ -46,6 +47,9 @@ export function BetFormModal() {
   return <FormBody key={req.key} />;
 }
 
+/** A prefill marked as a whole (quick add's "#nb"): its legs are too. */
+const markedForm = (f: BetForm): BetForm => ({ ...f, ...settleMarks(f.type, f.noBrainer, f.legs) });
+
 function FormBody() {
   const { form: req, bets, batches, defaults, presets, suggestFor, create, update, closeForm, notify, notifySaved, units, labelTones, setLabelTone, pictures, loadPictures, addPictures, removePicture, nba, dutchNotes, names } = useApp();
   // the label's tone, once picked here (null: the label's own)
@@ -64,7 +68,7 @@ function FormBody() {
     return prefill.stake ? n : { ...n, stake: defaultStake(n.money, units.unitSizes) };
   };
   const [f, setF] = useState<BetForm>(() =>
-    editing ? formFromBet(editing) : { ...newFormWithStake(req?.mode === 'new' ? req.prefill : {}), ...(rollover ? { stake: String(rollover.stake), money: rollover.money } : {}) },
+    editing ? formFromBet(editing) : markedForm({ ...newFormWithStake(req?.mode === 'new' ? req.prefill : {}), ...(rollover ? { stake: String(rollover.stake), money: rollover.money } : {}) }),
   );
   // opened before the app had loaded: the unit sizes come later, and a stake nobody typed starts at 1u then
   const [sizes, setSizes] = useState(units.unitSizes);
@@ -378,8 +382,8 @@ function FormBody() {
 
         <div className="flex flex-wrap items-center gap-x-5 gap-y-1" data-testid="tick-line">
           <label className="flex w-fit items-center gap-1.5 text-sm text-zinc-300" title="Marks the bet as a no brainer: its bet cell is highlighted in the table (X on a selected row)">
-            <input type="checkbox" checked={f.noBrainer} onChange={(e) => set('noBrainer', e.target.checked)} aria-label="No brainer" />
-            No brainer
+            <input type="checkbox" checked={f.noBrainer} onChange={(e) => setF((x) => withNoBrainer(x, e.target.checked))} aria-label="No brainer" />
+            No brainer{f.type === 'combination' && f.legs.length > 1 && <span className="text-xs text-zinc-500">(all legs)</span>}
           </label>
           {/* BT-120 */}
           <OccasionTicks
@@ -466,7 +470,7 @@ function FormBody() {
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-sm font-medium">Legs (optional)</span>
-              <button type="button" className="btn text-xs" onClick={() => setLegs((legs) => [...legs, emptyLeg(lastSport)])}>
+              <button type="button" className="btn text-xs" onClick={() => setLegs((legs) => [...legs, { ...emptyLeg(lastSport), ...nbMark(f.noBrainer) }])}>
                 + Add leg
               </button>
             </div>
@@ -507,6 +511,10 @@ function FormBody() {
                   <PartChips small part={l.part} timeLeft={l.timeLeft} label={`Leg ${i + 1} part of game`} onChange={(part, timeLeft) => setLeg(i, { part, timeLeft })} />
                   {/* BT-104 */}
                   <OvertimePicker value={l.overtime ?? null} result={l.result} name={`leg ${i + 1}`} onChange={(overtime) => setLeg(i, { overtime })} />
+                  <label className="flex items-center gap-1 text-xs text-zinc-300">
+                    <input type="checkbox" checked={!!l.noBrainer} onChange={(e) => setLeg(i, { noBrainer: e.target.checked })} aria-label={`Leg ${i + 1} no brainer`} />
+                    No brainer
+                  </label>
                 </div>
                 <button type="button" className="btn mb-0.5 text-xs" aria-label={`Remove leg ${i + 1}`} onClick={() => setLegs((legs) => legs.filter((_, j) => j !== i))}>
                   ✕

@@ -9,10 +9,11 @@ import { Autocomplete } from './Autocomplete';
 import { OddsInput } from './OddsInput';
 
 /** One more leg on a ladder still playing: what it is and its odds. Stays open for the next one; Esc closes it. */
-export function AddLeg({ rung, onAdd, onClose }: { rung: Bet; onAdd(leg: { selection: string; odds: number; sport?: string }): void; onClose(): void }) {
+export function AddLeg({ rung, onAdd, onClose }: { rung: Bet; onAdd(leg: { selection: string; odds: number; sport?: string; noBrainer?: boolean }): void; onClose(): void }) {
   const { suggestFor } = useApp();
   const [text, setText] = useState('');
   const [price, setPrice] = useState('');
+  const [nb, setNb] = useState(false);
   const box = useRef<HTMLFormElement>(null);
   const odds = price.trim() ? oddsFromText(price) : null;
   const sport = asLegs(rung).at(-1)!.sport;
@@ -33,7 +34,8 @@ export function AddLeg({ rung, onAdd, onClose }: { rung: Bet; onAdd(leg: { selec
       onSubmit={(e) => {
         e.preventDefault();
         if (!ready) return;
-        onAdd({ selection: text.trim(), odds: odds!, sport });
+        onAdd({ selection: text.trim(), odds: odds!, sport, noBrainer: nb });
+        setNb(false);
         setText('');
         setPrice('');
         box.current?.querySelector('input')?.focus();
@@ -43,6 +45,10 @@ export function AddLeg({ rung, onAdd, onClose }: { rung: Bet; onAdd(leg: { selec
       <span className="w-28">
         <OddsInput className="field py-0.5 text-xs" value={price} onChange={setPrice} placeholder="1.64, -156" aria-label="New leg odds" />
       </span>
+      <label className="flex items-center gap-1 py-0.5 text-zinc-300">
+        <input type="checkbox" checked={nb} onChange={(e) => setNb(e.target.checked)} />
+        No brainer
+      </label>
       <button type="submit" className="btn py-0.5 text-xs" disabled={!ready}>
         Add leg
       </button>

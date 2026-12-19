@@ -12,6 +12,7 @@ import { tidyText, type NameCasing } from './tidy';
 import { betTone, groupTone, resultTone, type Tone } from './tone';
 import { RESULT_LABEL, type Bet, type Leg, type Money } from './types';
 import { formatUnits } from './units';
+import { groupNoBrainer, nbMark } from './noBrainer';
 import { overtimeOf, type OvertimeMark } from './overtime';
 import { groupTags } from './occasion';
 
@@ -53,6 +54,8 @@ export interface CardLine {
   overtime?: OvertimeMark;
   /** BT-117: a cashed-out bet's cash-out; absent otherwise. */
   cashout?: CardCashout;
+  /** This leg or bet is a no brainer while the whole card is not; absent otherwise. */
+  noBrainer?: boolean;
 }
 
 export interface BetCard {
@@ -150,7 +153,7 @@ const ot = (m: OvertimeMark | null | undefined) => (m ? { overtime: m } : {});
 
 /** A combination's legs as lines; none for a solo or a combination entered without legs. */
 const legLines = (b: Bet, names?: NameCasing): CardLine[] =>
-  b.type === 'combination' ? b.legs.map((l, i) => ({ text: legName(l, i, names), odds: formatOdds(l.odds), stake: '', pill: { label: RESULT_LABEL[l.result], tone: resultTone(l.result) }, actual: l.actual.trim(), ...ot(l.overtime) })) : [];
+  b.type === 'combination' ? b.legs.map((l, i) => ({ text: legName(l, i, names), odds: formatOdds(l.odds), stake: '', pill: { label: RESULT_LABEL[l.result], tone: resultTone(l.result) }, actual: l.actual.trim(), ...ot(l.overtime), ...(b.noBrainer ? {} : nbMark(l.noBrainer)) })) : [];
 
 const tagsOf = (bets: Bet[]) => {
   const tags = groupTags(bets);
@@ -180,7 +183,7 @@ export function rowCard(r: BetRow, o: CardOptions = {}): BetCard {
       lines: legLines(b, o.names),
     };
   }
-  const nb = r.bets.some((b) => b.noBrainer);
+  const nb = groupNoBrainer(r.bets, r.kind === 'rollover');
   if (r.kind === 'dutch') {
     const s = dutchSummary(r.bets);
     return {
@@ -222,7 +225,7 @@ export function rowCard(r: BetRow, o: CardOptions = {}): BetCard {
     noBrainer: nb,
     ...tagsOf(s.bets),
     actual: '',
-    lines: s.bets.map((b) => betLine(b, o)),
+    lines: s.bets.map((b) => ({ ...betLine(b, o), ...(nb ? {} : nbMark(b.noBrainer)) })),
   };
 }
 

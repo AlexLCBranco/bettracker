@@ -40,6 +40,8 @@ export interface Leg {
   timeLeft?: string;
   /** BT-104: the game went to overtime: what it did to this leg (src/lib/overtime.ts); missing / null = no mark. */
   overtime?: OvertimeMark | null;
+  /** The leg is a no brainer; missing = no. The bet's own mark follows its legs (src/lib/noBrainer.ts). */
+  noBrainer?: boolean;
 }
 
 export interface Bet {
@@ -93,7 +95,7 @@ export interface Bet {
   labelWhy?: string;
   /** BT-87: "Bank it if it wins": banked for a rollover by itself once it is settled as won; false / missing = off. */
   bankOnWin?: boolean;
-  /** BT-44: marked as a "no brainer" (its own on/off mark, separate from the label); false on older bets. */
+  /** BT-44: marked as a "no brainer" (its own on/off mark, separate from the label); false on older bets. A combination's: every leg is one. */
   noBrainer: boolean;
   /** BT-120: the game is on (US national) TV; false / missing = off. */
   tvGame?: boolean;

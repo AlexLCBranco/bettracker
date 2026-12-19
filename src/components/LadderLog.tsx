@@ -88,7 +88,7 @@ export function LadderLog({ openSim }: { openSim(): void }) {
       if (k === 't') act(() => setAnnotating(selected));
       else if (k === 'd') act(() => desc.toggle(selected, rung ? [rung] : current.bets));
       else if (k === 'a') act(() => rollover.addLeg(current.bets));
-      else if (k === 'x' && rung) act(() => void toggleNoBrainer([rung]));
+      else if (k === 'x') act(() => void toggleNoBrainer(rung ? [rung] : current.bets));
       else if (k in SETTLE_KEYS) act(() => (rung ? settleBetKey(settle, notify, rung, k) : settleChainKey(settle, notify, current.bets, k)));
     };
   });
