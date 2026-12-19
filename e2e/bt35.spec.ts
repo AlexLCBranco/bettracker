@@ -51,14 +51,14 @@ test('BT-35: start ladder → next rung → win → take → rungs and profit; Z
   await expect.poll(async () => (await betsTagged(request, tag)).map((b) => [b.rolloverId, b.ladder])).toEqual([[null, null]]);
 });
 
-test('BT-35: a lost rung ends the ladder (first stake lost); quick-add "ladder:3" and the form start one with a goal', async ({ page, request, tag }) => {
+test('BT-35: a lost rung ends the ladder (first stake lost); quick-add "ladder:300" and the form start one with a goal', async ({ page, request, tag }) => {
   await page.goto('/');
-  await page.getByTestId('quick-add').fill(`50 @2 ${tag} quick ladder:3`);
+  await page.getByTestId('quick-add').fill(`50 @2 ${tag} quick ladder:300`);
   await page.getByTestId('quick-add').press('Enter');
   await page.getByLabel('Search bets').fill(tag);
   const row = page.getByTestId('rollover-row');
   await expect(row.getByTestId('type')).toHaveText('Ladder ×1');
-  await expect(row.getByTestId('ladder-goal')).toHaveText('rung 1 of 3');
+  await expect(row.getByTestId('ladder-goal')).toHaveText(/R\$\s50,00 of R\$\s300,00/);
   await row.getByRole('button', { name: 'Mark Lost' }).click();
   await expect(row.getByTestId('result')).toHaveText('Lost');
   await expect(row.getByTestId('profit')).toHaveText(/-R\$\s50,00/);

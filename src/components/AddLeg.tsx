@@ -3,21 +3,25 @@
 import { useRef, useState } from 'react';
 import { asLegs, joinedOdds } from '@/lib/ladderLegs';
 import { formatMoney, formatOdds, oddsFromText, profitMoney } from '@/lib/money';
-import type { Bet } from '@/lib/types';
+import { formatDate, parseDateInput } from '@/lib/dates';
+import type { Bet, PlannedPick } from '@/lib/types';
 import { useApp } from './AppProvider';
 import { Autocomplete } from './Autocomplete';
+import { DayInput } from './LadderPlan';
 import { OddsInput } from './OddsInput';
 
-/** One more leg on a ladder still playing: what it is and its odds. Stays open for the next one; Esc closes it. */
-export function AddLeg({ rung, onAdd, onClose }: { rung: Bet; onAdd(leg: { selection: string; odds: number; sport?: string; noBrainer?: boolean }): void; onClose(): void }) {
+/** One more leg on a ladder still playing: what it is and its odds. Stays open for the next one; Esc closes it. `pick`: the planned one being placed. */
+export function AddLeg({ rung, pick, onAdd, onClose }: { rung: Bet; pick?: PlannedPick | null; onAdd(leg: { selection: string; odds: number; sport?: string; noBrainer?: boolean; date?: string }): void; onClose(): void }) {
   const { suggestFor } = useApp();
-  const [text, setText] = useState('');
-  const [price, setPrice] = useState('');
+  const [text, setText] = useState(pick?.selection ?? '');
+  const [price, setPrice] = useState(pick?.odds == null ? '' : formatOdds(pick.odds));
+  const [day, setDay] = useState(pick?.date ? formatDate(pick.date) : '');
   const [nb, setNb] = useState(false);
   const box = useRef<HTMLFormElement>(null);
   const odds = price.trim() ? oddsFromText(price) : null;
   const sport = asLegs(rung).at(-1)!.sport;
-  const ready = !!text.trim() && odds != null && odds > 1;
+  const date = day.trim() ? parseDateInput(day) : '';
+  const ready = !!text.trim() && odds != null && odds > 1 && date != null;
   const total = odds != null && odds > 1 ? joinedOdds([rung, { odds }]) : null;
   return (
     <form
@@ -34,10 +38,11 @@ export function AddLeg({ rung, onAdd, onClose }: { rung: Bet; onAdd(leg: { selec
       onSubmit={(e) => {
         e.preventDefault();
         if (!ready) return;
-        onAdd({ selection: text.trim(), odds: odds!, sport, noBrainer: nb });
+        onAdd({ selection: text.trim(), odds: odds!, sport, noBrainer: nb, date: date ?? '' });
         setNb(false);
         setText('');
         setPrice('');
+        setDay('');
         box.current?.querySelector('input')?.focus();
       }}
     >
@@ -45,6 +50,7 @@ export function AddLeg({ rung, onAdd, onClose }: { rung: Bet; onAdd(leg: { selec
       <span className="w-28">
         <OddsInput className="field py-0.5 text-xs" value={price} onChange={setPrice} placeholder="1.64, -156" aria-label="New leg odds" />
       </span>
+      <DayInput value={day} onChange={setDay} label="New leg game day" />
       <label className="flex items-center gap-1 py-0.5 text-zinc-300">
         <input type="checkbox" checked={nb} onChange={(e) => setNb(e.target.checked)} />
         No brainer

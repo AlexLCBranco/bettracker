@@ -148,7 +148,7 @@ export function QuickAdd() {
             toQuery={(v) => splitQuickAddText(v).text}
             applySuggestion={(v, s) => (v.trim() ? splitQuickAddText(v).prefix + s : s)}
             placeholder="Quick add: 150 @2.10 lakers ml"
-            title='Quick add: "150 @2.10 lakers ml" then Enter. "1u" = 1 unit (unit sizes on the Bankroll page). "B$150" = bonus money, "H$150" = hypothetical, "R$150" = real. "ladder" (or "ladder:5" rungs, "ladder:R$1600" amount) starts a ladder. "#nb" marks a no brainer. "#bank" banks it if it wins. "#tv" = TV game, "#special" = Special game.'
+            title='Quick add: "150 @2.10 lakers ml" then Enter. "1u" = 1 unit (unit sizes on the Bankroll page). "B$150" = bonus money, "H$150" = hypothetical, "R$150" = real. "ladder" (or "ladder:1600", its goal) starts a ladder. "#nb" marks a no brainer. "#bank" banks it if it wins. "#tv" = TV game, "#special" = Special game.'
             aria-label="Quick add"
             data-testid="quick-add"
             className="field w-full"

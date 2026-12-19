@@ -169,7 +169,7 @@ describe('input', () => {
   });
   it('quick-add: "ladder", "ladder:5" (rungs), "ladder:R$1600" (amount)', () => {
     expect(parseQuickAdd('100 @2 lakers ml ladder')).toMatchObject({ ok: true, betText: 'lakers ml', ladder: { goalRungs: null, goalAmount: null } });
-    expect(parseQuickAdd('100 @2 ladder:5 lakers ml')).toMatchObject({ ok: true, betText: 'lakers ml', ladder: { goalRungs: 5, goalAmount: null } });
+    expect(parseQuickAdd('100 @2 ladder:1600 lakers ml')).toMatchObject({ ok: true, betText: 'lakers ml', ladder: { goalRungs: null, goalAmount: 1600 } });
     expect(parseQuickAdd('100 @2 lakers ml ladder:R$1600')).toMatchObject({ ladder: { goalRungs: null, goalAmount: 1600 } });
     expect(parseQuickAdd('100 @2 ladderman props')).not.toHaveProperty('ladder');
   });

@@ -1,0 +1,147 @@
+'use client';
+
+import { useRef, useState } from 'react';
+import { formatDate, formatDayMonth, parseDateInput, todayISO } from '@/lib/dates';
+import { plannedOf, planOutlook } from '@/lib/ladderPlan';
+import { formatMoney, formatOdds, oddsFromText } from '@/lib/money';
+import type { Bet, PlannedPick } from '@/lib/types';
+import { useApp } from './AppProvider';
+import { Autocomplete } from './Autocomplete';
+import { OddsInput } from './OddsInput';
+import type { Rollover } from './useRollover';
+
+/** The picks planned next on a ladder still going: added, changed, placed when he is ready, or taken off. */
+export function LadderPlan({ chain, open, rollover, onGoal }: { chain: Bet[]; open: boolean; rollover: Rollover; onGoal: (() => void) | null }) {
+  const { bets } = useApp();
+  // the pick being typed: 'new', or the id of the one being changed
+  const [typing, setTyping] = useState<string | null>(null);
+  const picks = plannedOf(chain);
+  const outlook = planOutlook(chain, bets);
+  const today = todayISO();
+  const put = (p: PlannedPick) => rollover.setPlanned(chain, picks.some((x) => x.id === p.id) ? picks.map((x) => (x.id === p.id ? p : x)) : [...picks, p], picks.some((x) => x.id === p.id) ? `Planned pick changed: ${p.selection}` : `Planned: ${p.selection}`);
+  const link = 'rounded border border-dashed border-zinc-700 px-1.5 text-[11px] leading-5 text-zinc-300 hover:border-zinc-500 hover:text-white';
+  return (
+    <div className="mt-1 space-y-1 text-xs" data-testid="ladder-plan" onClick={(e) => e.stopPropagation()}>
+      {picks.map((p) =>
+        typing === p.id ? (
+          <PlanForm
+            key={p.id}
+            pick={p}
+            onSave={(next) => {
+              put(next);
+              setTyping(null);
+            }}
+            onClose={() => setTyping(null)}
+          />
+        ) : (
+          <div key={p.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded border border-dashed border-zinc-700 px-2 py-1" data-testid="planned-pick">
+            <span className="text-[10px] font-bold uppercase tracking-wide text-zinc-400">Planned</span>
+            <button type="button" className="min-w-0 text-left text-zinc-200 [overflow-wrap:anywhere] hover:underline" title="Change it" onClick={() => setTyping(p.id)}>
+              {p.selection}
+            </button>
+            <span className="tabular-nums text-zinc-400">{p.odds == null ? 'no odds yet' : `@ ${formatOdds(p.odds, 2)}`}</span>
+            {p.date && (
+              <span className={p.date < today ? 'text-amber-300' : 'text-zinc-400'} title={p.date < today ? 'Its game day has passed' : undefined}>
+                {p.date === today ? 'today' : formatDayMonth(p.date)}
+              </span>
+            )}
+            <span className="ml-auto flex gap-1">
+              <button type="button" className="rounded px-1.5 font-semibold text-indigo-200 hover:bg-indigo-600/30" title={open ? 'Place it as the next rung, with the whole payout' : 'Place it on the ladder now, next to the legs still playing'} onClick={() => rollover.placePlanned(chain, p)}>
+                {open ? 'Place as next rung' : 'Place as leg'}
+              </button>
+              <button type="button" className="rounded px-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-white" title="Take it off the plan" aria-label={`Remove planned ${p.selection}`} onClick={() => rollover.setPlanned(chain, picks.filter((x) => x.id !== p.id), `Not planned any more: ${p.selection}`)}>
+                ✕
+              </button>
+            </span>
+          </div>
+        ),
+      )}
+      {outlook && (
+        <div className="text-zinc-400" data-testid="plan-outlook">
+          With the planned: {formatOdds(outlook.odds, 2)}, pays {formatMoney(outlook.amount, outlook.money)} if it all wins
+        </div>
+      )}
+      {typing === 'new' ? (
+        <PlanForm onSave={put} onClose={() => setTyping(null)} stay />
+      ) : (
+        <div className="flex gap-1.5">
+          <button type="button" className={link} title="A pick you mean to add: it counts for nothing until you place it" onClick={() => setTyping('new')} data-testid="plan-add">
+            + Plan next
+          </button>
+          {onGoal && (
+            <button type="button" className={link} title="Give this ladder a goal: the amount you want it to reach" onClick={onGoal} data-testid="goal-add">
+              + Goal
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** `stay`: it empties for the next pick after each one; Esc closes it. */
+function PlanForm({ pick, onSave, onClose, stay = false }: { pick?: PlannedPick; onSave(p: PlannedPick): void; onClose(): void; stay?: boolean }) {
+  const { suggestFor } = useApp();
+  const [text, setText] = useState(pick?.selection ?? '');
+  const [price, setPrice] = useState(pick?.odds == null ? '' : formatOdds(pick.odds));
+  const [day, setDay] = useState(pick?.date ? formatDate(pick.date) : '');
+  const box = useRef<HTMLFormElement>(null);
+  const odds = price.trim() ? oddsFromText(price) : null;
+  const date = day.trim() ? parseDateInput(day) : '';
+  const ready = !!text.trim() && (!price.trim() || (odds != null && odds > 1)) && date != null;
+  return (
+    <form
+      ref={box}
+      className="flex flex-wrap items-start gap-2"
+      data-testid="plan-form"
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape' || e.defaultPrevented) return;
+        e.preventDefault();
+        e.stopPropagation();
+        onClose();
+      }}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!ready) return;
+        onSave({ id: pick?.id ?? crypto.randomUUID(), selection: text.trim(), odds, date: date ?? '' });
+        if (!stay) return;
+        setText('');
+        setPrice('');
+        setDay('');
+        box.current?.querySelector('input')?.focus();
+      }}
+    >
+      <Autocomplete autoFocus className="field w-48 py-0.5 text-xs" value={text} onChange={setText} getSuggestions={(q) => (q ? suggestFor('selection', q) : [])} placeholder="Pacers ML" aria-label="Planned pick" />
+      <span className="w-32">
+        <OddsInput className="field py-0.5 text-xs" value={price} onChange={setPrice} placeholder="odds (optional)" aria-label="Planned odds" />
+      </span>
+      <DayInput value={day} onChange={setDay} label="Planned game day" />
+      <button type="submit" className="btn py-0.5 text-xs" disabled={!ready}>
+        {pick ? 'Save' : 'Plan it'}
+      </button>
+      <button type="button" className="py-0.5 text-zinc-400 hover:text-white" onClick={onClose}>
+        Close
+      </button>
+    </form>
+  );
+}
+
+/** A game day typed: "20/12", "today", "tomorrow"; a red border while it does not read. */
+export function DayInput({ value, onChange, label }: { value: string; onChange(v: string): void; label: string }) {
+  const bad = !!value.trim() && !parseDateInput(value);
+  return (
+    <input
+      className={`field w-32 py-0.5 text-xs ${bad ? 'border-red-500' : ''}`}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      onBlur={() => {
+        const d = value.trim() ? parseDateInput(value) : null;
+        if (d) onChange(formatDate(d));
+      }}
+      placeholder="20/12, tomorrow"
+      title="Game day: dd/mm, today or tomorrow"
+      aria-label={label}
+      aria-invalid={bad || undefined}
+    />
+  );
+}

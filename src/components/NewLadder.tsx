@@ -48,7 +48,6 @@ export function NewLadder({ rollover, onClose }: { rollover: Rollover; onClose()
   const [key, setKey] = useState<string | null>(null);
   const [amount, setAmount] = useState('');
   const [money, setMoney] = useState<Money>('real');
-  const [rungs, setRungs] = useState('');
   const [goal, setGoal] = useState('');
   const [error, setError] = useState('');
   const amountRef = useRef<HTMLInputElement>(null);
@@ -83,10 +82,9 @@ export function NewLadder({ rollover, onClose }: { rollover: Rollover; onClose()
   const go = (now: boolean) => {
     if (how === 'pending' && !chosen.length) return setError('Pick the pending bet it starts from');
     if (how === 'win' && !picked) return setError('Pick the win it starts from');
-    const gr = rungs.trim() ? Math.round(parseNumber(rungs) ?? NaN) : null;
     const ga = goal.trim() ? parseNumber(goal) : null;
-    if ((gr != null && !(gr >= 1 && gr <= 100)) || (goal.trim() && !(ga != null && ga > 0))) return setError('The goal is 1 to 100 rungs, or an amount above 0');
-    const goals = { goalRungs: gr, goalAmount: ga };
+    if (goal.trim() && !(ga != null && ga > 0)) return setError('The goal is an amount above 0');
+    const goals = { goalRungs: null, goalAmount: ga };
     if (how === 'pending') {
       if (!plan?.ok) return setError(plan?.error ?? '');
       if (!read?.ok || !(read.amount > 0) || read.money !== plan.money) return setError('Type what the ladder starts with');
@@ -220,11 +218,7 @@ export function NewLadder({ rollover, onClose }: { rollover: Rollover; onClose()
               </Label>
             )}
             <Label text="Goal (optional)">
-              <span className="flex items-center gap-2">
-                <input className="field w-20" inputMode="numeric" placeholder="rungs" value={rungs} onChange={(e) => setRungs(e.target.value)} aria-label="Goal rungs" />
-                <span className="text-xs text-zinc-500">or</span>
-                <input className="field w-28" inputMode="decimal" placeholder={`${MONEY_SYMBOL[profitMoney(moneyNow)]} amount`} value={goal} onChange={(e) => setGoal(e.target.value)} aria-label="Goal amount" />
-              </span>
+              <input className="field w-28" inputMode="decimal" placeholder={`${MONEY_SYMBOL[profitMoney(moneyNow)]} amount`} value={goal} onChange={(e) => setGoal(e.target.value)} aria-label="Goal amount" />
             </Label>
           </div>
         )}

@@ -77,7 +77,7 @@ function Sim() {
   };
   const startLadder = () => {
     const r1 = sim.rows[1]!;
-    openNew({ stake: String(plan.start), odds: formatOdds(r1.odds), money }, undefined, { goalRungs: plan.target == null ? n : null, goalAmount: plan.target });
+    openNew({ stake: String(plan.start), odds: formatOdds(r1.odds), money }, undefined, { goalRungs: null, goalAmount: plan.target });
   };
 
   return (
@@ -99,7 +99,7 @@ function Sim() {
             Reset
           </button>
           {!plan.fromLadder && (
-            <button className="btn btn-primary" onClick={startLadder} title="Open the bet form as rung 1 of a new ladder, with this plan's rungs or target as its goal">
+            <button className="btn btn-primary" onClick={startLadder} title="Open the bet form as rung 1 of a new ladder, with this plan's target as its goal">
               Start this ladder
             </button>
           )}

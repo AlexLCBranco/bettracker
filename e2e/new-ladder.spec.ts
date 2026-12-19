@@ -23,12 +23,12 @@ test('any amount, bet later, in H$: it waits whatever the filter, then its first
     await expect(w.getByRole('alert')).toHaveText('Type the amount it starts with');
     await w.getByLabel('Starts with').fill(String(amount));
     await w.getByLabel('Money', { exact: true }).selectOption('hypothetical');
-    await w.getByLabel('Goal rungs').fill('4');
+    await w.getByLabel('Goal amount').fill('9000');
     await w.getByRole('button', { name: 'Start, bet later' }).click();
     await expect(w).toBeHidden();
     const line = waiting(page, shown(amount));
     await expect(line).toContainText('H$');
-    await expect(line).toContainText('goal 4 rungs');
+    await expect(line).toContainText(/goal H\$\s9\.000,00/);
 
     // removed, undone, and still there after a reload
     await line.getByRole('button', { name: 'Remove' }).click();
@@ -50,7 +50,7 @@ test('any amount, bet later, in H$: it waits whatever the filter, then its first
     await page.getByRole('button', { name: 'Show it' }).click();
     const row = page.getByTestId('rollover-row').filter({ hasText: `${tag} one` });
     await expect(row).toHaveAttribute('data-selected', 'true');
-    await expect(row.getByTestId('ladder-goal')).toHaveText('rung 1 of 4');
+    await expect(row.getByTestId('ladder-goal')).toHaveText(/of H\$\s9\.000,00/);
     await saved(page);
     const [bet] = await betsTagged(request, tag);
     expect(bet).toMatchObject({ money: 'hypothetical', stake: amount });
@@ -161,7 +161,7 @@ test('from pending bets: their picks are copied on a stake of its own and the be
   await w.getByRole('button', { name: 'Start ladder' }).click();
   await expect(w.getByRole('alert')).toHaveText('Type what the ladder starts with');
   await w.getByLabel('Starts with').fill('20');
-  await w.getByLabel('Goal rungs').fill('4');
+  await w.getByLabel('Goal amount').fill('9000');
   await expect(w.getByTestId('pending-plan')).toContainText(/3 legs @ 4\.46: H\$\s20,00 pays H\$\s89,20/);
   await w.getByRole('button', { name: 'Start ladder' }).click();
   await expect(w).toBeHidden();
@@ -169,7 +169,7 @@ test('from pending bets: their picks are copied on a stake of its own and the be
   await page.getByRole('button', { name: 'Show it' }).click();
   const row = page.getByTestId('rollover-row').filter({ hasText: `${tag} Blazers` });
   await expect(row.getByTestId('ladder-legs')).toHaveText('3 legs');
-  await expect(row.getByTestId('ladder-goal')).toHaveText('rung 1 of 4');
+  await expect(row.getByTestId('ladder-goal')).toHaveText(/of H\$\s9\.000,00/);
   await saved(page);
 
   await start('Alone');

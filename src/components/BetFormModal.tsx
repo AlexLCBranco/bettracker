@@ -78,14 +78,13 @@ function FormBody() {
   }
   // a bet in a rollover keeps the shot's money
   const moneyLocked = !!rollover || !!editing?.rolloverId;
-  // BT-35: a new bet can be rung 1 of a new ladder, with an optional goal (rungs or an amount)
+  // BT-35: a new bet can be rung 1 of a new ladder, with an optional goal (an amount)
   // BT-36: "Start this ladder" in the Ladder sim opens the form with the ladder ticked and the plan's goal
   const ladderStart = req?.mode === 'new' ? req.ladder : undefined;
   const [ladderOn, setLadderOn] = useState(!!ladderStart);
   // a ladder that waited for this bet keeps its id; the next bet added starts one of its own
   const [startId, setStartId] = useState(ladderStart?.id);
   const hiddenLadder = useHiddenLadder();
-  const [goalRungs, setGoalRungs] = useState(ladderStart?.goalRungs != null ? String(ladderStart.goalRungs) : '');
   const [goalAmount, setGoalAmount] = useState(ladderStart?.goalAmount != null ? String(ladderStart.goalAmount) : '');
   // BT-87: "Bank it if it wins" (a new bet under shot odds only); BT-101: on Edit bet too, from the bet's own
   const [bankOn, setBankOn] = useState(!!(req?.mode === 'new' ? req.prefill?.bankOnWin : editing?.bankOnWin));
@@ -181,10 +180,9 @@ function FormBody() {
         if (rollover.onSaved) rollover.onSaved(saved);
       }
       else if (ladderOn) {
-        const gr = goalRungs.trim() ? Math.round(parseNumber(goalRungs) ?? NaN) : null;
         const ga = goalAmount.trim() ? parseNumber(goalAmount) : null;
-        if ((gr != null && !(gr >= 1)) || (goalAmount.trim() && ga == null)) throw new Error('The ladder goal must be a number of rungs or an amount');
-        saved = await create({ ...v.value, ...made, rolloverId: startId ?? newRolloverId(), banked: false, ladder: { goalRungs: gr, goalAmount: ga, taken: false } });
+        if (goalAmount.trim() && !(ga != null && ga > 0)) throw new Error('The ladder goal must be an amount above 0');
+        saved = await create({ ...v.value, ...made, rolloverId: startId ?? newRolloverId(), banked: false, ladder: { goalRungs: ga == null ? (ladderStart?.goalRungs ?? null) : null, goalAmount: ga, taken: false } });
       } else saved = await create({ ...v.value, ...made, bankOnWin: bankOn && autoBankable(v.value) });
       if (ladderOn) setStartId(undefined);
       from?.onSaved?.(saved);
@@ -372,8 +370,6 @@ function FormBody() {
             {ladderOn && (
               <>
                 <span className="text-xs text-zinc-500">goal (optional):</span>
-                <input className="field w-20 py-0.5 text-xs" inputMode="numeric" placeholder="rungs" value={goalRungs} onChange={(e) => setGoalRungs(e.target.value)} aria-label="Goal rungs" />
-                <span className="text-xs text-zinc-500">or</span>
                 <input className="field w-28 py-0.5 text-xs" inputMode="decimal" placeholder={`${MONEY_SYMBOL[profitMoney(f.money)]} amount`} value={goalAmount} onChange={(e) => setGoalAmount(e.target.value)} aria-label="Goal amount" />
               </>
             )}

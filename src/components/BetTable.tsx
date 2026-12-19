@@ -13,6 +13,7 @@ import { DayNoteChip } from './DayNote';
 import { duplicateForm } from '@/lib/form';
 import { isEstimated } from '@/lib/voidLegs';
 import { GoalBars, RungBar } from './LadderBars';
+import { LadderPlan } from './LadderPlan';
 import { formatMoney, formatOdds, MONEY_SYMBOL, oddsFromText, ownProfit, parseNumber, profitMoney, winReturn, type MoneyScope } from '@/lib/money';
 import { MONEY_TEXT, MONEY_TITLE } from './moneyStyle';
 import { betResultLabel, cashoutLabel, cashoutLine, readCashout, type CashoutMode } from '@/lib/cashout';
@@ -1035,6 +1036,7 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
   const progress = ladder ? ladderProgress(bets) : null;
   // a ladder still playing takes more legs: same stake, the odds multiply
   const rung = ladder ? playingRung(bets) : null;
+  const hasGoal = !!progress && (progress.goal.goalRungs != null || progress.goal.goalAmount != null);
   const strip = ladder ? ladderStrip(bets, formatMoney) : '';
   // BT-137: the PP its first stake came from
   const origin = ladder ? ladderOrigin(bets, batches) : null;
@@ -1066,10 +1068,19 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
                     {ladderLegCount(bets)} legs
                   </span>
                 )}
-                <span className={`whitespace-nowrap rounded px-1 text-[10px] font-bold uppercase leading-4 tracking-wide ${progress!.reached ? 'bg-emerald-500/15 text-emerald-300' : 'bg-indigo-500/15 text-indigo-200'}`} data-testid="ladder-goal" title={progress!.reached ? 'Goal reached' : 'Ladder progress'}>
+                <button
+                  type="button"
+                  className={`whitespace-nowrap rounded px-1 text-[10px] font-bold uppercase leading-4 tracking-wide ${progress!.reached ? 'bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/30' : 'bg-indigo-500/15 text-indigo-200 hover:bg-indigo-500/30'}`}
+                  data-testid="ladder-goal"
+                  title={`${progress!.reached ? 'Goal reached' : 'Ladder progress'}: click to ${hasGoal ? 'change the goal' : 'set a goal'}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setGoalOpen(!goalOpen);
+                  }}
+                >
                   {goalText(progress!, formatMoney)}
                   {progress!.reached && ' ✓'}
-                </span>
+                </button>
               </>
             ) : (
               <>
@@ -1205,7 +1216,8 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
               {{ dutch: 'from a double dutch deleted since', pp: 'from a PP deleted since', win: 'from a rollover or dutch deleted since', bet: 'from a plain bet' }[ladderFromKind(bets)]}
             </div>
           )}
-          {rung && rollover.legFor === rolloverId && <AddLeg key={rung.id} rung={rung} onAdd={(leg) => rollover.putLeg(bets, leg)} onClose={rollover.closeLeg} />}
+          {rung && rollover.legFor === rolloverId && <AddLeg key={`${rung.id}:${rollover.legPick?.id ?? ''}`} rung={rung} pick={rollover.legPick} onAdd={(leg) => rollover.putLeg(bets, leg)} onClose={rollover.closeLeg} />}
+          {ladder && chainPending(s.outcome) && <LadderPlan chain={bets} open={isOpen} rollover={rollover} onGoal={goalOpen || hasGoal ? null : () => setGoalOpen(true)} />}
           {goalOpen && ladder && (
             <GoalEditor
               goal={ladderOf(bets)}
@@ -1376,7 +1388,7 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
                   ...(win ? [{ label: 'Start ladder', icon: '⇈', onClick: () => startLadder(win.from) }] : []),
                   ...(startedId ? [{ label: 'View ladder', icon: '⇈', onClick: () => openLadder(startedId) }] : []),
                   ...(isOpen && !ladder ? [{ label: 'Close shot', icon: '■', onClick: () => rollover.close(bets) }] : []),
-                  ...(ladder ? [{ label: 'Set goal', icon: '◎', onClick: () => setGoalOpen(true) }] : []),
+                  ...(ladder ? [{ label: hasGoal ? 'Change goal' : 'Set goal', icon: '◎', onClick: () => setGoalOpen(true) }] : []),
                   ...(ladderLog ? [{ label: 'Show in Bets', icon: '↗', onClick: () => openRow(key, raw) }] : []),
                   // BT-36: plan the remaining rungs in the Sim
                   ...(ladder && chainPending(s.outcome) ? [{ label: 'Open in sim', icon: '↗', onClick: () => router.push(`/ladders?tab=sim&ladder=${encodeURIComponent(rolloverId)}`) }] : []),
@@ -1841,7 +1853,6 @@ function BetRow({ b, day, open, toggle, selected, multi, desc, select, settle, s
 
 /** BT-35: a ladder's goal: a number of rungs or a target amount (either can be empty). Enter saves, Esc closes. */
 function GoalEditor({ goal, money, onSave, onClose }: { goal: { goalRungs: number | null; goalAmount: number | null }; money: MoneyScope; onSave(g: { goalRungs: number | null; goalAmount: number | null }): void; onClose(): void }) {
-  const [rungs, setRungs] = useState(goal.goalRungs == null ? '' : String(goal.goalRungs));
   const [amount, setAmount] = useState(goal.goalAmount == null ? '' : String(goal.goalAmount));
   return (
     <form
@@ -1857,19 +1868,21 @@ function GoalEditor({ goal, money, onSave, onClose }: { goal: { goalRungs: numbe
       }}
       onSubmit={(e) => {
         e.preventDefault();
-        const r = rungs.trim() ? Math.round(parseNumber(rungs) ?? 0) : null;
         const a = amount.trim() ? parseNumber(amount) : null;
-        if ((r != null && r < 1) || (amount.trim() && a == null)) return;
-        onSave({ goalRungs: r, goalAmount: a });
+        if (amount.trim() ? !(a != null && a > 0) : goal.goalAmount == null) return;
+        onSave({ goalRungs: null, goalAmount: a });
       }}
     >
       <span className="text-zinc-400">Goal:</span>
-      <input autoFocus className="field w-20 py-0.5 text-xs" inputMode="numeric" placeholder="rungs" value={rungs} onChange={(e) => setRungs(e.target.value)} aria-label="Goal rungs" />
-      <span className="text-zinc-500">or</span>
-      <input className="field w-28 py-0.5 text-xs" inputMode="decimal" placeholder={`${MONEY_SYMBOL[money]} amount`} value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="Goal amount" />
+      <input autoFocus className="field w-28 py-0.5 text-xs" inputMode="decimal" placeholder={`${MONEY_SYMBOL[money]} amount`} value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="Goal amount" />
       <button type="submit" className="btn py-0.5 text-xs">
         Save goal
       </button>
+      {(goal.goalRungs != null || goal.goalAmount != null) && (
+        <button type="button" className="py-0.5 text-zinc-400 hover:text-white" onClick={() => onSave({ goalRungs: null, goalAmount: null })}>
+          Remove goal
+        </button>
+      )}
     </form>
   );
 }

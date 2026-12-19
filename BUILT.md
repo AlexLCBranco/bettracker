@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-19
+- Planned picks on a ladder, and its goal set or changed right on the row (v0.185.0)
+  "+ Plan next" parks a pick with its game day and rough odds, counting for nothing until you place it as a leg or the next rung; "+ Goal", or a click on the rung chip, sets, changes or removes the goal (an amount only, no longer a number of rungs), and "+ Leg" takes a game day too.
 - Progress bars on ladders (v0.184.0)
   Each rung has a bar with one piece per leg that colours as it settles, and a ladder with a goal has a bar for the whole climb (rungs, money or both), its pale part showing where the rung being played takes it.
 - A void leg comes off a combination or ladder rung (v0.183.0)

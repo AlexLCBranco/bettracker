@@ -51,7 +51,7 @@ test('BT-139: a ladder on both pages: won here, seen in Bets, next rung, taken, 
   await expect(page.locator(key).getByTestId('result')).toHaveText('Open');
   await page.locator(key).hover();
   await page.locator(key).getByRole('button', { name: 'More ladder actions' }).click();
-  await expect(page.getByRole('menuitem', { name: 'Set goal' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Change goal' })).toBeVisible();
   await expect(page.getByRole('menuitem', { name: 'Show in Bets' })).toHaveCount(0);
   await page.keyboard.press('Escape');
 

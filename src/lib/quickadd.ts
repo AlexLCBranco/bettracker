@@ -36,12 +36,12 @@ export function parseQuickAdd(line: string): QuickAdd {
     part = { part: cut.part, timeLeft: cut.timeLeft };
     rest = cut.text;
   }
-  // BT-35: "ladder" makes the bet rung 1 of a new ladder; "ladder:5" with a goal of 5 rungs, "ladder:R$1600" of an amount
+  // BT-35: "ladder" makes the bet rung 1 of a new ladder; "ladder:1600" or "ladder:R$1600" with that amount as its goal
   let ladder: QuickLadder | undefined;
   const lad = /(^|\s)ladder(?::(R\$|\$)?(\d+(?:[.,]\d+)?))?(?=\s|$)/i.exec(rest);
   if (lad) {
     const v = lad[3] ? Number(lad[3].replace(',', '.')) : null;
-    ladder = { goalRungs: v != null && !lad[2] ? Math.round(v) : null, goalAmount: v != null && lad[2] ? v : null };
+    ladder = { goalRungs: null, goalAmount: v || null };
     rest = (rest.slice(0, lad.index) + ' ' + rest.slice(lad.index + lad[0].length)).trim();
   }
   // BT-44: "#nb" (at the end of the line) marks the bet as a no brainer

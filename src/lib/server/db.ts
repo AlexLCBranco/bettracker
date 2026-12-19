@@ -20,6 +20,7 @@ import { cleanNote, type DayNote } from '../dayNotes';
 import { readPart } from '../part';
 import { nbMark, settleMarks } from '../noBrainer';
 import { isOvertimeMark, legMark } from '../overtime';
+import { readPlanned, withPlanned } from '../ladderPlan';
 import { readSpecial, specialJSON } from '../occasion';
 import { readSource, sourceJSON } from '../betSource';
 import { pastWins } from '../ladderReady';
@@ -473,7 +474,7 @@ function readLadder(v: unknown): Bet['ladder'] {
   if (v == null || v === '') return null;
   try {
     const o = JSON.parse(String(v)) as Partial<NonNullable<Bet['ladder']>>;
-    return { goalRungs: typeof o.goalRungs === 'number' ? o.goalRungs : null, goalAmount: typeof o.goalAmount === 'number' ? o.goalAmount : null, taken: o.taken === true };
+    return withPlanned({ goalRungs: typeof o.goalRungs === 'number' ? o.goalRungs : null, goalAmount: typeof o.goalAmount === 'number' ? o.goalAmount : null, taken: o.taken === true }, readPlanned(o.planned));
   } catch {
     return null;
   }

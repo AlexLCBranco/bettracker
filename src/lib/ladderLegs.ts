@@ -51,7 +51,7 @@ const textOf = (b: Bet) => b.betText || betLabel(b);
 export const playingRung = (chain: Bet[]): Bet | null => (isLadder(chain) && chainSummary(chain).outcome === 'pending' ? (chainSummary(chain).bets.findLast((b) => b.result === 'pending') ?? null) : null);
 
 /** The rung with one more leg: the odds multiply, the stake stays. */
-export function withLeg(rung: Bet, leg: { selection: string; odds: number; sport?: string; game?: string; noBrainer?: boolean }): Pick<BetInput, 'type' | 'legs' | 'noBrainer' | 'odds' | 'fullOdds' | 'betText' | 'part' | 'timeLeft' | 'overtime'> {
+export function withLeg(rung: Bet, leg: { selection: string; odds: number; sport?: string; game?: string; noBrainer?: boolean; date?: string }): Pick<BetInput, 'type' | 'legs' | 'noBrainer' | 'odds' | 'fullOdds' | 'betText' | 'part' | 'timeLeft' | 'overtime' | 'gameDate'> {
   const selection = leg.selection.trim();
   const legs: LegInput[] = [...asLegs(rung), { sport: leg.sport ?? '', game: leg.game ?? '', market: '', selection, odds: leg.odds, result: 'pending', actual: '', part: 'full', timeLeft: '', ...nbMark(leg.noBrainer) }];
   return {
@@ -64,6 +64,8 @@ export function withLeg(rung: Bet, leg: { selection: string; odds: number; sport
     part: 'full',
     timeLeft: '',
     overtime: null,
+    // the rung is over when its last game is
+    gameDate: leg.date && leg.date > rung.gameDate ? leg.date : rung.gameDate,
   };
 }
 

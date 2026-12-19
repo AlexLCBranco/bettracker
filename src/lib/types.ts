@@ -128,11 +128,22 @@ export interface Bet {
 export const WOULD_HAVE = ['won', 'lost'] as const;
 export type WouldHave = (typeof WOULD_HAVE)[number];
 
-/** BT-35: a ladder's goal (either can be empty) and whether the money was taken. */
+/** BT-35: a ladder's goal and whether the money was taken. A goal is an amount; `goalRungs` is only on ladders from before v0.185.0. */
 export interface Ladder {
   goalRungs: number | null;
   goalAmount: number | null;
   taken: boolean;
+  /** Picks he means to add, not placed: they count nowhere (src/lib/ladderPlan.ts); missing = none. */
+  planned?: PlannedPick[];
+}
+
+export interface PlannedPick {
+  id: string;
+  selection: string;
+  /** Rough odds; null = not known yet. */
+  odds: number | null;
+  /** Its game day, "YYYY-MM-DD"; empty = not given. */
+  date: string;
 }
 
 /** What a client sends to create a bet. */
