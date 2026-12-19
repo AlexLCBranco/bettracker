@@ -2,6 +2,10 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
+## 2026-12-19
+- BT-127 — PP: each leg's tier shown by colour on the Tickets tab (v0.165.0)
+  Each leg's border on a batch's Tickets tab is its tier's colour (Major-major white, Major blue, Major 2 cyan, PP shot pink), with a key above the list and the tier in the tooltip; won, lost and void still show as the fill.
+
 ## 2026-12-18
 - BT-126 — A calendar link on every NBA bet's game (v0.164.0)
   After BOX and HJ, a "CAL" mark opens calendarkit's matchup page (both teams' schedules) for that game in a new tab.

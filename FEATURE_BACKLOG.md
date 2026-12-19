@@ -18,21 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-127 — PP: each leg's tier shown by colour on the Tickets tab
-
-**In short:** On a batch's Tickets tab, each leg's border colour says whether it is a Major-major, a Major or a PP shot, with a key at the top.
-
-- Owner, 2026-12-18: looking at the PPs in Tickets, he cannot tell which legs are PP shots, Majors or Major-majors.
-  His idea: "maybe a color in the border with something at the top explaining what each color is".
-- Today a leg's chip (`ticket-leg` in `src/components/pp/BatchView.tsx`) takes its border and text colour from its result
-  (`CHIP`: pending, won, lost, void). The result must stay readable once legs settle, so the tier colours must not
-  look like the result colours (green, red) or the amber warnings.
-- The key sits above the list, uses the batch's own tier names (they can be renamed), and covers extra Major levels
-  ("Major 2"), each with its own colour. Tiers with no legs on any PP are left out of it.
-- The tier is also in the chip's tooltip, so colour is not the only sign.
-- Tests: each tier's chips carry its tier and the key lists the tiers in use; a won or lost leg still shows its
-  result along with its tier.
-
 ### BT-128 — PP: see each PP as a card
 
 **In short:** A batch's Tickets tab gets a Rows / Cards switch; Cards shows each PP as its own card with its legs one per line.

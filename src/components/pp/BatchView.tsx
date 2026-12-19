@@ -42,6 +42,7 @@ import {
 } from '@/lib/pp';
 import { formatPercent } from '@/lib/stats';
 import { clashText, mmGroups, repeatText, sameGame, sameGameClashes, shotPairRepeats } from '@/lib/ppBuilder';
+import { tierBorder, tierKey } from '@/lib/ppTierColor';
 import { batchTableHtml, batchTableText } from '@/lib/ppCopy';
 
 export type BatchTab = 'legs' | 'tickets';
@@ -71,11 +72,12 @@ const RESULT_EDGE: Record<PPLegResult, string> = {
   lost: 'border-l-[3px] border-l-red-500',
   void: 'border-l-[3px] border-l-zinc-600',
 };
+/** A leg on a PP: the result is the fill and the text; the border is its tier (BT-127, `tierBorder`). */
 const CHIP: Record<PPLegResult, string> = {
-  pending: 'border-zinc-700 text-zinc-300',
-  won: 'border-emerald-600/60 bg-emerald-500/15 text-emerald-300',
-  lost: 'border-red-600/60 bg-red-500/15 text-red-300',
-  void: 'border-zinc-600 bg-zinc-700/30 text-zinc-500 line-through',
+  pending: 'text-zinc-300',
+  won: 'bg-emerald-500/20 text-emerald-300',
+  lost: 'bg-red-500/20 text-red-300',
+  void: 'bg-zinc-700/30 text-zinc-500 line-through',
 };
 export const STATUS_PILL: Record<TicketStatus, string> = {
   alive: 'bg-zinc-700/40 text-zinc-200',
@@ -815,6 +817,8 @@ function TicketsView({ batch, editing, save, legFilter, setLegFilter }: { batch:
   const clashes = useMemo(() => sameGameClashes(batch), [batch]);
   const clashOf = new Map(clashes.map((c) => [c.ticket.id, c]));
   const repeats = useMemo(() => shotPairRepeats(batch), [batch]);
+  const key = useMemo(() => tierKey(batch), [batch]);
+  const tierName = new Map(batch.tiers.map((t) => [t.id, t.name]));
   const repeatOn = (n: number) => repeats.filter((x) => x.numbers.includes(n));
   const { notify } = useApp();
   // every PP of the batch (not only the filtered ones): HTML for apps that paste tables, plain text for the rest
@@ -889,6 +893,17 @@ function TicketsView({ batch, editing, save, legFilter, setLegFilter }: { batch:
           onCancel={() => setEdit(null)}
         />
       )}
+      {key.length > 0 && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-zinc-400" data-testid="tier-key">
+          <span className="text-zinc-500">Leg borders:</span>
+          {key.map(({ tier, border }) => (
+            <span key={tier.id} className="inline-flex items-center gap-1.5" data-testid="tier-key-item" data-tier={tier.name}>
+              <span aria-hidden className={`h-3.5 w-5 rounded border-2 ${border}`} />
+              {tier.name}
+            </span>
+          ))}
+        </div>
+      )}
       <section className="card px-2">
         {shown.length === 0 ? (
           <p className="py-8 text-center text-sm text-zinc-500">{batch.tickets.length ? 'No PPs match.' : editing ? 'No PPs yet: add them with “+ Add PP”.' : 'No PPs yet. Press Edit to add them.'}</p>
@@ -934,7 +949,7 @@ function TicketsView({ batch, editing, save, legFilter, setLegFilter }: { batch:
                   <td className="px-2 py-1.5">
                     <div className="flex flex-wrap gap-1">
                       {v.legs.map((l) => (
-                        <button key={l.id} className={`rounded border px-1.5 text-[11px] leading-5 ${CHIP[l.result]} ${legFilter === l.id ? 'ring-1 ring-sky-400' : ''} hover:brightness-125`} title={`${l.selection} @ ${formatOdds(l.odds)} · ${l.result} · click: the PPs with this leg`} onClick={() => setLegFilter(l.id)} data-testid="ticket-leg" data-result={l.result}>
+                        <button key={l.id} className={`rounded border-2 px-1.5 text-[11px] leading-5 ${tierBorder(batch.tiers, l.tier)} ${CHIP[l.result]} ${legFilter === l.id ? 'ring-1 ring-sky-400 ring-offset-2 ring-offset-zinc-950' : ''} hover:brightness-125`} title={`${l.selection} @ ${formatOdds(l.odds)} · ${tierName.get(l.tier) ?? 'No tier'} · ${l.result} · click: the PPs with this leg`} onClick={() => setLegFilter(l.id)} data-testid="ticket-leg" data-result={l.result} data-tier={tierName.get(l.tier) ?? 'No tier'}>
                           {l.selection}
                         </button>
                       ))}
