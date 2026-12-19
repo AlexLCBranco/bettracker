@@ -2,6 +2,7 @@
 // odds implied (1 / odds), and which leg killed PPs that were otherwise complete. No settled legs → null ("-").
 
 import { normalize } from './autocomplete';
+import { formatPercent } from './stats';
 import { ticketLegs, type PPBatch, type PPLeg } from './pp';
 
 export interface HitRow {
@@ -46,6 +47,21 @@ export function tierStats(batches: PPBatch[]): HitRow[] {
     }
   }
   return [...groups.entries()].map(([k, g]) => row(k, g.label, g.legs));
+}
+
+/**
+ * BT-129: the top of a batch, "Major 4/5 80%": legs won out of legs won or lost, per tier that has legs, in tier order.
+ * Void legs never count, pending ones are only "left"; each leg once, however many PPs it is on. Nothing settled: "-".
+ */
+export function tierHits(batch: PPBatch): { key: string; label: string; rate: string; left: number }[] {
+  return tierStats([batch])
+    .filter((r) => r.won + r.lost + r.void + r.pending > 0)
+    .map((r) => ({
+      key: r.key,
+      label: r.label,
+      rate: r.hitRate == null ? '-' : `${r.won}/${r.won + r.lost} ${formatPercent(r.hitRate).replace('.0%', '%')}`,
+      left: r.pending,
+    }));
 }
 
 /** Leg hit rate by sport or by market, most legs first ("Not set" for empty). */

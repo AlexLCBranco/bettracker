@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-19
+- BT-129 — PP: hit rate of each tier at the top of a batch (v0.167.0)
+  Under a batch's totals, on every tab, "Legs won" shows each tier's legs won out of settled and the percentage ("Major 4/5 80% · 2 left"); void legs never count and nothing settled reads "-".
 - BT-128 — PP: see each PP as a card (v0.166.0)
   A batch's Tickets tab has a Rows / Cards switch, remembered; Cards shows each PP on its own card with its legs one per line (odds and result), total odds, stake, potential or profit and status, with the same filters, sorting and warnings as the rows.
 - BT-127 — PP: each leg's tier shown by colour on the Tickets tab (v0.165.0)

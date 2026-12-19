@@ -43,6 +43,7 @@ import {
 } from '@/lib/pp';
 import { formatPercent } from '@/lib/stats';
 import { clashText, mmGroups, repeatText, sameGame, sameGameClashes, shotPairRepeats } from '@/lib/ppBuilder';
+import { tierHits } from '@/lib/ppStats';
 import { tierBorder, tierKey } from '@/lib/ppTierColor';
 import { batchTableHtml, batchTableText } from '@/lib/ppCopy';
 
@@ -267,6 +268,7 @@ function BatchSystem({ batch }: { batch: PPBatch }) {
 function Header({ batch, editing, save }:{ batch: PPBatch; editing: boolean; save(p: Partial<BatchInput>): unknown }) {
   const { suggestFor } = useApp();
   const s = batchSummary(batch);
+  const hits = tierHits(batch);
   const pm = profitMoney(batch.money);
   return (
     <div className="space-y-2">
@@ -328,6 +330,17 @@ function Header({ batch, editing, save }:{ batch: PPBatch; editing: boolean; sav
           <span title="Real money won / bonus spent">
             Bonus converted <b className="text-amber-300">{formatPercent(s.converted)}</b>
           </span>
+        )}
+        {hits.length > 0 && (
+          <div className="flex basis-full flex-wrap items-baseline gap-x-5 gap-y-1" data-testid="tier-hits" title="Legs won out of legs won or lost, each leg counted once. Void legs do not count.">
+            <span className="text-zinc-500">Legs won</span>
+            {hits.map((h) => (
+              <span key={h.key} data-testid="tier-hit">
+                {h.label} <b className="tabular-nums text-zinc-100">{h.rate}</b>
+                {h.left > 0 && <span className="text-[11px] text-zinc-500"> · {h.left} left</span>}
+              </span>
+            ))}
+          </div>
         )}
       </div>
     </div>

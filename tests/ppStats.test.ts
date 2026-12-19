@@ -1,7 +1,7 @@
 // BT-32: every PP stats figure, including empty and all-void batches.
 import { describe, expect, it } from 'vitest';
 import { batchSummary, DEFAULT_TIERS, type PPBatch, type PPLeg, type PPTicket } from '@/lib/pp';
-import { batchesBetween, legBreakdown, lostByOne, tierHitOverTime, tierStats } from '@/lib/ppStats';
+import { batchesBetween, legBreakdown, lostByOne, tierHitOverTime, tierHits, tierStats } from '@/lib/ppStats';
 import { formatPercent } from '@/lib/stats';
 
 const leg = (id: string, over: Partial<PPLeg> = {}): PPLeg => ({ id, sport: 'NBA', game: '', market: 'Points', selection: id, odds: 2, tier: 'major', result: 'pending', actual: '', note: '', parts: [], ...over });
@@ -23,6 +23,27 @@ const batch = (legs: PPLeg[], tickets: PPTicket[] = [], over: Partial<PPBatch> =
   createdAt: `2026-11-20T00:00:0${n % 10}Z`,
   updatedAt: '',
   ...over,
+});
+
+describe('BT-129: hit rate of each tier at the top of a batch', () => {
+  const many = (tier: string, result: PPLeg['result'], k: number) => Array.from({ length: k }, (_, i) => leg(`${tier}-${result}-${i}`, { tier, result }));
+  const shown = (b: PPBatch) => tierHits(b).map((h) => `${h.label} ${h.rate}${h.left ? ` · ${h.left} left` : ''}`);
+
+  it('4 won and 1 lost reads 4/5 80%, in tier order', () => {
+    expect(shown(batch([...many('shot', 'won', 10), ...many('shot', 'lost', 10), ...many('major', 'won', 4), ...many('major', 'lost', 1)]))).toEqual(['Major 4/5 80%', 'PP shot 10/20 50%']);
+  });
+  it('void and pending legs stay out of the count; pending ones show as left', () => {
+    expect(shown(batch([...many('major', 'won', 4), ...many('major', 'lost', 1), ...many('major', 'void', 3), ...many('major', 'pending', 2)]))).toEqual(['Major 4/5 80% · 2 left']);
+  });
+  it('nothing settled reads "-"; all lost reads 0%; a tier without legs is not listed', () => {
+    expect(shown(batch([...many('mm', 'void', 1), ...many('major', 'pending', 2), ...many('shot', 'lost', 3)]))).toEqual(['Major-major -', 'Major - · 2 left', 'PP shot 0/3 0%']);
+    expect(shown(batch([]))).toEqual([]);
+  });
+  it('a leg counts once however many PPs it is on; the batch’s own tier names; decimals as in Stats', () => {
+    const legs = [...many('major', 'won', 2), ...many('major', 'lost', 1)];
+    const b = batch(legs, [1, 2, 3].map((k) => ticket(k, [legs[0]!.id])), { tiers: [{ id: 'major', name: 'Banker' }] });
+    expect(shown(b)).toEqual(['Banker 2/3 66.7%']);
+  });
 });
 
 describe('per tier', () => {
