@@ -9,7 +9,6 @@ test('same game never on one PP: generator turns, hand-made PP swaps', async ({ 
     { id: 'mmA', selection: `${tag} MMA`, odds: 1.5, tier: 'mm', game: 'Lakers v Celtics' },
     { id: 'mmB', selection: `${tag} MMB`, odds: 1.6, tier: 'mm', game: 'Lakers v Celtics' },
     { id: 'mmC', selection: `${tag} MMC`, odds: 1.4, tier: 'mm', game: 'G9' },
-    { id: 'x', selection: `${tag} X`, odds: 2.1, tier: 'major', game: 'Lakers v Celtics' },
     ...[1.6, 1.7, 1.8, 1.9].map((odds, i) => ({ id: `m${i}`, selection: `${tag} M${i}`, odds, tier: 'major', game: `G${i % 2}` })),
     // 8 shots over two games: enough pairs for two shots to share one PP at most (v0.85.0)
     ...[3, 3.5, 4, 2.5, 3, 3.5, 4, 2.5].map((odds, i) => ({ id: `s${i}`, selection: `${tag} S${i}`, odds, tier: 'shot', game: `H${i % 2}` })),
@@ -41,10 +40,21 @@ test('same game never on one PP: generator turns, hand-made PP swaps', async ({ 
   const lakers = saved.legs.filter((l) => l.game === 'Lakers v Celtics').map((l) => l.id);
   for (const t of saved.tickets) expect(t.legIds.filter((id) => lakers.includes(id))).toHaveLength(1);
 
+  // a Major from the Major-majors' game, added once the PPs are made: it fits on none the builder draws (BT-131)
+  await page.getByRole('tab', { name: /Legs/ }).click();
+  await page.getByTestId('edit-toggle').click();
+  const add = page.getByRole('form', { name: 'Add leg' });
+  await add.getByLabel('Leg tier').selectOption({ label: 'Major' });
+  await add.getByLabel('Leg game').fill('Lakers v Celtics');
+  await add.getByLabel('Leg selection').fill(`${tag} X`);
+  await add.getByLabel('Leg odds').fill('2.1');
+  await add.getByRole('button', { name: 'Add leg' }).click();
+  await expect.poll(async () => (await fetchBatch()).legs.length).toBe(16);
+  const x = (await fetchBatch()).legs.at(-1)!.id;
+
   // by hand: a new PP starts with one Major-major per game; picking a same-game leg swaps the other out
   const before = saved.tickets.length;
   await page.getByRole('tab', { name: /Tickets/ }).click();
-  await page.getByTestId('edit-toggle').click();
   await page.getByRole('button', { name: '+ Add PP' }).click();
   const f = page.getByRole('form', { name: /New PP/ });
   await expect(f.getByLabel(`Leg ${tag} MMA`)).toBeChecked();
@@ -59,6 +69,6 @@ test('same game never on one PP: generator turns, hand-made PP swaps', async ({ 
   await f.getByRole('button', { name: 'Save PP' }).click();
   await expect(f).toBeHidden();
   await expect.poll(async () => (await fetchBatch()).tickets.length).toBe(before + 1);
-  const made = (await fetchBatch()).tickets.find((t) => t.legIds.includes('x') && t.legIds.includes('s0') && t.legIds.length === 3);
-  expect(made?.legIds.sort()).toEqual(['mmC', 's0', 'x']);
+  const made = (await fetchBatch()).tickets.find((t) => t.legIds.includes(x) && t.legIds.includes('s0') && t.legIds.length === 3);
+  expect(made?.legIds.sort()).toEqual(['mmC', 's0', x].sort());
 });

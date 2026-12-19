@@ -52,12 +52,13 @@ describe('combo legs', () => {
         leg('s1', 'shot', 3, 'G7'),
         leg('s2', 'shot', 3.5, 'G6'),
       ];
-      const g = generate({ legs, tiers: DEFAULT_TIERS }, scheme({ seed }));
-      expect(g.tickets.length).toBeGreaterThan(0);
-      for (const t of g.tickets) {
-        expect(t.legIds).not.toContain('c2'); // shares the Major-major's game: never on any PP
-        if (t.legIds.includes('c1')) expect(t.legIds).not.toContain('m1');
-      }
+      // c2 shares the Major-major's game, which is on every PP: no room for it, so nothing is generated (BT-131)
+      const full = generate({ legs, tiers: DEFAULT_TIERS }, scheme({ seed }));
+      expect(full.tickets).toEqual([]);
+      expect(full.even.full.map((x) => [x.game, x.need])).toEqual([['MMgame', 15]]);
+      const g = generate({ legs: legs.filter((l) => l.id !== 'c2'), tiers: DEFAULT_TIERS }, scheme({ seed, shotCount: 4 }));
+      expect(g.tickets).toHaveLength(12);
+      for (const t of g.tickets) if (t.legIds.includes('c1')) expect(t.legIds).not.toContain('m1');
       expect(g.tickets.some((t) => t.legIds.includes('c1'))).toBe(true);
     });
   }

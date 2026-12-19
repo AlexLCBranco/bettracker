@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-19
+- BT-131 — PP builder: every Major on the same number of PPs (v0.169.0)
+  Within each Major level every Major is on exactly the same number of PPs, as the shots are; when that cannot be, Build and the Legs tab say why (the numbers do not divide, or a game's legs need more PPs than there are, named with their counts) with the nearest numbers that work for the shots too, and Generate waits.
 - BT-130 — PP: replace a leg, choosing PP by PP what happens (v0.168.0)
   "Replace" (⇄ on a leg's row, or in the notice after V) lists every PP the leg is on and swaps it, leaves it out or keeps it on each, with odds, return and stake before and after, saved and undone in one go; V on a combo asks whether the whole leg or only a part is void.
 - BT-129 — PP: hit rate of each tier at the top of a batch (v0.167.0)

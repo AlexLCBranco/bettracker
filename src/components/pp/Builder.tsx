@@ -9,9 +9,9 @@ import { BalanceHint } from '@/components/Bankroll';
 import { OddsInput } from '@/components/OddsInput';
 import { formatMoney, formatOdds, oddsFromText, parseNumber, profitMoney } from '@/lib/money';
 import { ppId, ticketStake, ticketView, type BatchInput, type PPBatch } from '@/lib/pp';
-import { effectiveScheme, generate, repeatText, shotPairRepeats, shotsForNoRepeats, type Split, majorLevels, mmGroups, perLevel, placeLine, preview, propose, roles, shotPlan, startingScheme, typicalShotOdds, type PPScheme } from '@/lib/ppBuilder';
+import { effectiveScheme, evenCheck, evenGroups, fullGameText, generate, type MajorFix, majorSplits, nearestCounts, repeatText, shotPairRepeats, shotsForNoRepeats, type Split, majorLevels, mmGroups, perLevel, placeLine, preview, propose, roles, shotPlan, startingScheme, typicalShotOdds, type PPScheme } from '@/lib/ppBuilder';
 
-const ROLE_TEXT = { every: 'on every PP', share: 'one per PP, taking turns', fixed: 'each on the same number of PPs' } as const;
+const ROLE_TEXT = { every: 'on every PP', share: 'each on the same number of PPs', fixed: 'each on the same number of PPs' } as const;
 
 export interface BatchScheme {
   s: PPScheme;
@@ -50,7 +50,6 @@ export function Builder({ batch, save, editPool, scheme }: { batch: PPBatch; sav
   const proposal = useMemo(() => propose(batch, eff), [batch, eff]);
   const gen = useMemo(() => generate(batch, eff), [batch, eff]);
   const pv = useMemo(() => preview(batch, eff, gen), [batch, eff, gen]);
-  const legName = new Map(batch.legs.map((l) => [l.id, l.selection]));
   const turns = mmGroups(batch.legs, batch.tiers).filter((g) => g.length > 1);
   const pool = shotPlan(batch, s, typicalShotOdds(batch));
   const shot = batch.tiers.at(-1)?.name ?? 'PP shot';
@@ -129,9 +128,24 @@ export function Builder({ batch, save, editPool, scheme }: { batch: PPBatch; sav
           </button>
           {gen.dropped > 0 && <span className="text-xs text-amber-300">{gen.dropped} PPs are the same as another (too few legs to make them all different).</span>}
         </div>
-        {gen.notEven && (
+        {gen.even.shots && (
           <p className="text-sm text-red-300" role="alert" data-testid="not-even">
-            Your {pool.have} {shot}s do not split evenly over {s.count} PPs × {eff.shotsPerPP}: every {shot} must be on the same number of PPs. <SplitFix sp={pool.poolSplit} scheme={scheme} pool />
+            Your {pool.have} {shot}s do not split evenly over {s.count} PPs × {eff.shotsPerPP}: every {shot} must be on the same number of PPs. <SplitFix sp={pool.poolSplit} near={nearestCounts(s.count, evenGroups(batch, s, eff.shotsPerPP))} perPP={eff.shotsPerPP} scheme={scheme} pool />
+          </p>
+        )}
+        {gen.even.majors.map((x) => (
+          <p key={x.major.tier.id} className="text-sm text-red-300" role="alert" data-testid="majors-not-even">
+            Every {x.major.tier.name} must be on the same number of PPs. <MajorProblem fix={x} scheme={scheme} />
+          </p>
+        ))}
+        {gen.even.full.map((g) => (
+          <p key={g.game} className="text-sm text-red-300" role="alert" data-testid="game-full">
+            {fullGameText(g, s.count)} <span className="text-xs text-red-300/80">(Two legs from one game never share a PP.)</span>
+          </p>
+        ))}
+        {gen.noDraw && (
+          <p className="text-sm text-red-300" role="alert" data-testid="no-draw">
+            The numbers add up, but this draw found no way to keep every game apart with every Major and {shot} on its number of PPs: press Shuffle to try another, or use legs from more games.
           </p>
         )}
         {gen.shotPairs !== 'ok' && (
@@ -154,11 +168,6 @@ export function Builder({ batch, save, editPool, scheme }: { batch: PPBatch; sav
             {gen.underMin} PPs would be under the minimum {s.bandMin}: add longer-priced legs, a {shot} more per PP, or lower the minimum.
           </p>
         )}
-        {gen.shortfalls.length > 0 && (
-          <p className="text-xs text-amber-300" data-testid="shortfalls">
-            Fell short: {gen.shortfalls.map((x) => `${legName.get(x.legId)} on ${x.got} of ${x.wanted}`).join(' · ')}
-          </p>
-        )}
         <BalanceHint money={batch.money} book={batch.book} stake={pv.totalStake} />
       </Step>
 
@@ -172,14 +181,19 @@ export function Builder({ batch, save, editPool, scheme }: { batch: PPBatch; sav
 /**
  * The PP-shot planner (owner, 2026-11-27): the average PP before shots, the shots per PP the target needs (never under
  * the minimum), the shots he plans to send and whether they split evenly (every shot on the same number of PPs), with the
- * nearest numbers that do; then the pool's shots the same way.
+ * nearest numbers that do; then the pool's shots the same way, and the Majors (BT-131).
  */
 export function ShotPlanner({ batch, scheme, inputs = true }: { batch: PPBatch; scheme: BatchScheme; inputs?: boolean }) {
   const { s } = scheme;
   const set = <K extends keyof PPScheme>(k: K, v: PPScheme[K]) => scheme.setS((x) => ({ ...x, [k]: v }));
   const odds = scheme.shotOdds ?? typicalShotOdds(batch);
   const p = shotPlan(batch, s, odds);
-  if (!p.hasShotTier) return null;
+  if (!p.hasShotTier)
+    return batch.legs.length && majorSplits(batch, s).some((x) => x.per > 0 && x.split.shots > 0) ? (
+      <section className="space-y-2 rounded-md border border-zinc-800 bg-zinc-900/60 p-2.5" data-testid="shot-planner" aria-label="Majors">
+        <MajorPlan batch={batch} scheme={scheme} />
+      </section>
+    ) : null;
   const shot = batch.tiers.at(-1)!.name;
   const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
   let need: ReactNode;
@@ -196,6 +210,8 @@ export function ShotPlanner({ batch, scheme, inputs = true }: { batch: PPBatch; 
       </>
     );
   const ps = p.plannedSplit;
+  // a number of PPs is only offered when the Majors split evenly over it too
+  const near = (shots: number) => nearestCounts(s.count, evenGroups(batch, s, p.perPP, shots));
   return (
     <section className="space-y-2 rounded-md border border-zinc-800 bg-zinc-900/60 p-2.5" data-testid="shot-planner" aria-label={`${shot}s needed`}>
       {inputs && (
@@ -221,7 +237,7 @@ export function ShotPlanner({ batch, scheme, inputs = true }: { batch: PPBatch; 
             </span>
           ) : (
             <span className="text-amber-300">
-              {plural(ps.shots, shot)} do not split evenly ({ps.places} ÷ {ps.shots} = {(ps.places / Math.max(1, ps.shots)).toFixed(2)}). <SplitFix sp={ps} scheme={scheme} />
+              {plural(ps.shots, shot)} do not split evenly ({ps.places} ÷ {ps.shots} = {(ps.places / Math.max(1, ps.shots)).toFixed(2)}). <SplitFix sp={ps} near={near(ps.shots)} perPP={p.perPP} scheme={scheme} />
             </span>
           )}
         </p>
@@ -237,11 +253,12 @@ export function ShotPlanner({ batch, scheme, inputs = true }: { batch: PPBatch; 
           ) : (
             <span className="text-amber-300">
               Your {plural(p.have, shot)} do not split evenly: Generate waits. {p.have < ps.shots ? `Find ${ps.shots - p.have} more for the ${ps.shots} planned, or: ` : ''}
-              <SplitFix sp={p.poolSplit} scheme={scheme} pool />
+              <SplitFix sp={p.poolSplit} near={near(p.have)} perPP={p.perPP} scheme={scheme} pool />
             </span>
           )}
         </p>
       )}
+      <MajorPlan batch={batch} scheme={scheme} />
       {inputs && scheme.shotOdds == null && (
         <p className="text-[11px] text-zinc-500">
           {shot} odds: {p.have ? `your ${p.have} at their average` : 'none in the pool yet, so 3.00'}. Type over it to plan with another price.
@@ -251,8 +268,78 @@ export function ShotPlanner({ batch, scheme, inputs = true }: { batch: PPBatch; 
   );
 }
 
-/** The nearest numbers that split evenly: shots (fewer / more) and PPs, as buttons. In the pool, shots are found or taken out, so they are words. */
-function SplitFix({ sp, scheme, pool = false }: { sp: Split; scheme: BatchScheme; pool?: boolean }) {
+/** BT-131: every Major level's line: "5 Majors: each on 8 PPs", or what is wrong and what to change; then the games too full. */
+function MajorPlan({ batch, scheme }: { batch: PPBatch; scheme: BatchScheme }) {
+  const { s } = scheme;
+  const even = evenCheck(batch, effectiveScheme(batch, s));
+  return (
+    <>
+      {majorSplits(batch, s)
+        .filter((x) => x.per > 0 && x.split.shots > 0 && x.split.places > 0)
+        .map((x) => {
+          const fix = even.majors.find((f) => f.major.level === x.level);
+          return (
+            <p key={x.tier.id} className="text-sm" data-testid="major-plan">
+              {fix ? (
+                <span className="text-amber-300">
+                  <MajorProblem fix={fix} scheme={scheme} />
+                </span>
+              ) : (
+                <span className="text-emerald-400">
+                  {x.split.shots} {x.tier.name}
+                  {x.split.shots === 1 ? '' : 's'}: {x.split.shots === 1 ? '' : 'each '}on {x.split.each} PPs
+                </span>
+              )}
+            </p>
+          );
+        })}
+      {even.full.map((g) => (
+        <p key={g.game} className="text-sm text-amber-300" data-testid="plan-game-full">
+          {fullGameText(g, s.count)}
+        </p>
+      ))}
+    </>
+  );
+}
+
+/** Why a Major level does not split evenly, and the nearest numbers that work for the shots and the other levels too. */
+function MajorProblem({ fix, scheme }: { fix: MajorFix; scheme: BatchScheme }) {
+  const { tier, level, per, split: sp } = fix.major;
+  const { count } = scheme.s;
+  const n = (x: number) => `${x} ${tier.name}${x === 1 ? '' : 's'}`;
+  const setPer = (v: number) => scheme.setS((x) => ({ ...x, majorsPerPP: x.majorsPerPP.map((p, i) => (i === level ? v : p)) }));
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1.5" data-testid="major-fix">
+      <span>
+        {per > sp.shots ? `${per} ${tier.name}s per PP need at least ${per}, and there ${sp.shots === 1 ? 'is' : 'are'} ${sp.shots}.` : `${n(sp.shots)} do not split evenly over ${count} PPs × ${per} (${sp.places} ÷ ${sp.shots} = ${(sp.places / sp.shots).toFixed(2)}).`}
+      </span>
+      {fix.fewer && (
+        <span>
+          Take {sp.shots - fix.fewer.majors} out ({n(fix.fewer.majors)}, {fix.fewer.each} PPs each){fix.more || fix.per.length ? ' or' : ''}
+        </span>
+      )}
+      {fix.more && (
+        <span>
+          add {fix.more.majors - sp.shots} ({n(fix.more.majors)}, {fix.more.each} PPs each){fix.per.length ? ' or' : ''}
+        </span>
+      )}
+      {fix.per.map((x) => (
+        <button key={x.per} type="button" className="chip" onClick={() => setPer(x.per)}>
+          {x.per} per PP ({x.each} PPs each)
+        </button>
+      ))}
+      {fix.counts.length > 0 ? <span>or keep {sp.shots} with</span> : <span>(no number of PPs near {count} works for every tier)</span>}
+      {fix.counts.map((x) => (
+        <button key={x.count} type="button" className="chip" onClick={() => scheme.setS((y) => ({ ...y, count: x.count }))}>
+          {x.count} PPs ({x.each} each)
+        </button>
+      ))}
+    </span>
+  );
+}
+
+/** The nearest numbers that split evenly: shots (fewer / more) and PPs (`near`: the Majors split over them too), as buttons. In the pool, shots are found or taken out, so they are words. */
+function SplitFix({ sp, near, perPP, scheme, pool = false }: { sp: Split; near: { fewer: number | null; more: number | null }; perPP: number; scheme: BatchScheme; pool?: boolean }) {
   const shots = (n: number, each: number) => `${n} shots (${each} PPs each)`;
   const setPlanned = (n: number) => scheme.setS((x) => ({ ...x, plannedShots: n }));
   const setCount = (n: number) => scheme.setS((x) => ({ ...x, count: n }));
@@ -278,16 +365,14 @@ function SplitFix({ sp, scheme, pool = false }: { sp: Split; scheme: BatchScheme
           )}
         </>
       )}
-      {(sp.fewerPPs || sp.morePPs) && <span>or keep {sp.shots} with</span>}
-      {sp.fewerPPs && (
-        <button type="button" className="chip" onClick={() => setCount(sp.fewerPPs!.count)}>
-          {sp.fewerPPs.count} PPs ({sp.fewerPPs.each} each)
-        </button>
-      )}
-      {sp.morePPs && (
-        <button type="button" className="chip" onClick={() => setCount(sp.morePPs!.count)}>
-          {sp.morePPs.count} PPs ({sp.morePPs.each} each)
-        </button>
+      {sp.shots === 0 ? null : near.fewer || near.more ? <span>or keep {sp.shots} with</span> : <span>(no number of PPs near {scheme.s.count} splits them and the Majors evenly)</span>}
+      {[near.fewer, near.more].map(
+        (n) =>
+          n && sp.shots > 0 && (
+            <button key={n} type="button" className="chip" onClick={() => setCount(n)}>
+              {n} PPs ({(n * perPP) / sp.shots} each)
+            </button>
+          ),
       )}
     </span>
   );

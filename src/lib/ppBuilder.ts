@@ -2,7 +2,7 @@
 //
 // Tier roles come from the batch's tier order: the first tier (Major-major) is on EVERY PP; the last (PP shot, when
 // there are 3+ tiers) is the shots; the tiers between are Major levels. Owner, 2026-11-27: one Major per PP ("Majors per
-// PP", per level, 1 by default), the Majors taking turns evenly.
+// PP", per level, 1 by default).
 //
 // PP shots (owner, 2026-11-27, "VERY IMPORTANT"): every shot has the same weight: each is on EXACTLY the same number of
 // PPs. Shots per PP is worked out from the target (or typed), and the shots split evenly only when
@@ -10,16 +10,19 @@
 // evenly the planner suggests the nearest numbers of shots (fewer or more) or of PPs that do, and Generate waits until
 // the pool's shots split evenly.
 //
-// Generator: every PP gets its Major-majors, then its shots (the shots with the most places left first, so every shot
-// ends on exactly its PPs), then its Majors (the most places left first, then the one bringing the PP closest to the
-// target). Owner, 2026-11-27: the target (about 20) is flexible a little, the MINIMUM is not: no PP may end under
-// bandMin. The Majors are picked so each PP reaches it, and Generate waits while any PP would still be under it.
-// bandMax is only reported.
+// Majors (owner, 2026-12-18, BT-131: "mjs should appear always the same amount of times"): the same hard rule within
+// each Major level (levels can differ). `evenCheck` says whether it can hold and, when not, why: the numbers do not
+// divide, or a game's legs need more PPs than there are (gameRoom).
+//
+// Generator (ppDraw.ts): Majors and shots are laid out together, every count exact from the start. Owner, 2026-11-27: the
+// target (about 20) is flexible a little, the MINIMUM is not: no PP may end under bandMin, and Generate waits while any
+// PP would still be under it. bandMax is only reported.
 //
 // Hard rule (owner, 2026-11-27): two legs from the same game are never on the same PP, whatever their tiers (a combo:
 // any of its parts' games). Major-majors from one game take turns: each PP gets exactly one of them, spread evenly.
 
 import { normalize } from './autocomplete';
+import { drawPPs } from './ppDraw';
 import { equalPayoutStakes, legText, type PPBatch, type PPLeg, type PPTicket, type PPTier } from './pp';
 
 export interface PPScheme {
@@ -221,21 +224,13 @@ export function appearances(legs: PPLeg[], tiers: PPTier[], s: PPScheme): Map<st
   const mmTurns = new Map<string, number>();
   const groups = mmGroups(legs, tiers);
   for (let n = 0; n < s.count; n++) for (const l of mmFor(groups, n)) mmTurns.set(l.id, (mmTurns.get(l.id) ?? 0) + 1);
-  // a Major level's places (PPs × Majors per PP) shared out evenly over its legs, in pool order
-  const levelLegs = new Map<number, PPLeg[]>();
-  for (const l of legs) {
-    const role = r.get(l.tier);
-    if (role?.role === 'share') levelLegs.set(role.level, [...(levelLegs.get(role.level) ?? []), l]);
-  }
-  for (const [k, ls] of levelLegs) {
-    const places = s.count * Math.min(perLevel(s, k), ls.length);
-    ls.forEach((l, i) => m.set(l.id, Math.floor(places / ls.length) + (i < places % ls.length ? 1 : 0)));
-  }
+  // a Major level's places (PPs × Majors per PP) split evenly over its legs; 0 while they do not
+  const each = majorSplits({ legs, tiers }, s).map((x) => x.split.each ?? 0);
   for (const l of legs) {
     const role = r.get(l.tier);
     if (!role) continue;
     if (role.role === 'every') m.set(l.id, mmTurns.get(l.id) ?? 0);
-    else if (role.role === 'fixed') m.set(l.id, s.shotCount);
+    else m.set(l.id, role.role === 'fixed' ? s.shotCount : (each[role.level] ?? 0));
   }
   return m;
 }
@@ -279,42 +274,198 @@ export function typicalShotOdds(batch: Pick<PPBatch, 'legs' | 'tiers'>): number 
   return shots.length ? Math.round(Math.exp(shots.reduce((a, l) => a + ln(l.odds), 0) / shots.length) * 100) / 100 : DEFAULT_SHOT_ODDS;
 }
 
-/** How shots split over the PPs: every shot on the same number of PPs. */
+/** How a tier's legs (shots, or a Major level) split over the PPs: every one on the same number of PPs. */
 export interface Split {
   /** Shot places: PPs × shots per PP. */
   places: number;
   shots: number;
   /** PPs each shot is on; null when they do not split evenly. */
   each: number | null;
-  /** The nearest numbers of shots that split evenly (fewer / more), and of PPs (keeping the shots). */
+  /** The nearest numbers of shots that split evenly (fewer / more). Numbers of PPs: nearestCounts, the whole batch at once. */
   fewer: { shots: number; each: number } | null;
   more: { shots: number; each: number } | null;
-  fewerPPs: { count: number; each: number } | null;
-  morePPs: { count: number; each: number } | null;
 }
 
 const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
 
-/** Owner, 2026-11-27: the shots split evenly when PPs × shots per PP = shots × PPs each, all whole numbers. */
+/** Owner, 2026-11-27: the shots split evenly when PPs × shots per PP = shots × PPs each, all whole numbers (and no shot twice on a PP). */
 export function split(count: number, perPP: number, shots: number): Split {
   const places = count * perPP;
-  const each = shots > 0 && places > 0 && places % shots === 0 ? places / shots : null;
+  const each = shots >= perPP && places > 0 && places % shots === 0 ? places / shots : null;
   let fewer: Split['fewer'] = null;
   let more: Split['more'] = null;
-  let fewerPPs: Split['fewerPPs'] = null;
-  let morePPs: Split['morePPs'] = null;
   if (places > 0 && shots > 0) {
-    for (let d = Math.min(shots - 1, places); d >= 1; d--) if (places % d === 0) { fewer = { shots: d, each: places / d }; break; }
-    for (let d = shots + 1; d <= places; d++) if (places % d === 0) { more = { shots: d, each: places / d }; break; }
-    // PPs that make it split with these shots: multiples of shots ÷ gcd(shots, shots per PP)
-    const step = shots / gcd(shots, perPP);
-    const below = Math.floor((count - 1) / step) * step;
-    if (below >= step) fewerPPs = { count: below, each: (below * perPP) / shots };
-    const above = (Math.floor(count / step) + 1) * step;
-    morePPs = { count: above, each: (above * perPP) / shots };
+    for (let d = Math.min(shots - 1, places); d >= perPP; d--) if (places % d === 0) { fewer = { shots: d, each: places / d }; break; }
+    for (let d = Math.max(shots + 1, perPP); d <= places; d++) if (places % d === 0) { more = { shots: d, each: places / d }; break; }
   }
-  return { places, shots, each, fewer, more, fewerPPs, morePPs };
+  return { places, shots, each, fewer, more };
 }
+
+/** A tier that has to split evenly: its legs, and how many of them each PP takes. */
+export interface EvenGroup {
+  legs: number;
+  per: number;
+}
+
+/**
+ * The numbers of PPs nearest to `count` (fewer / more) that split EVERY group evenly, shots and Major levels alike; null
+ * when there is none near (from half of it to double). Groups with no legs or 0 per PP are left out.
+ */
+export function nearestCounts(count: number, groups: EvenGroup[]): { fewer: number | null; more: number | null } {
+  const on = groups.filter((g) => g.legs > 0 && g.per > 0);
+  if (count < 1 || on.some((g) => g.per > g.legs)) return { fewer: null, more: null };
+  const step = on.reduce((a, g) => {
+    const x = g.legs / gcd(g.legs, g.per);
+    return (a * x) / gcd(a, x);
+  }, 1);
+  const fewer = Math.floor((count - 1) / step) * step;
+  const more = (Math.floor(count / step) + 1) * step;
+  return { fewer: fewer > 0 && fewer >= count / 2 ? fewer : null, more: more <= count * 2 ? more : null };
+}
+
+/** A Major level on the PPs, and (BT-131) what to change when its Majors cannot all be on the same number of them. */
+export interface MajorSplit {
+  tier: PPTier;
+  level: number;
+  per: number;
+  /** `shots` is the level's Majors here; `each` null: they do not split evenly. */
+  split: Split;
+}
+
+/** Every Major level of the batch, highest first (also the ones with no Majors yet, or with 0 per PP). */
+export function majorSplits(batch: Pick<PPBatch, 'legs' | 'tiers'>, s: Pick<PPScheme, 'count' | 'majorsPerPP'>): MajorSplit[] {
+  const r = roles(batch.tiers);
+  return batch.tiers.flatMap((tier) => {
+    const role = r.get(tier.id)!;
+    if (role.role !== 'share') return [];
+    const per = perLevel(s, role.level);
+    return [{ tier, level: role.level, per, split: split(s.count, per, batch.legs.filter((l) => l.tier === tier.id).length) }];
+  });
+}
+
+const uneven = (x: MajorSplit) => x.per > 0 && x.split.shots > 0 && x.split.places > 0 && x.split.each == null;
+
+/** The batch's shots and Major levels as even groups (`shots`: that many shots instead of the pool's, for a plan). */
+export function evenGroups(batch: Pick<PPBatch, 'legs' | 'tiers'>, s: PPScheme, shotsPerPP: number, shots?: number): EvenGroup[] {
+  const r = roles(batch.tiers);
+  const have = shots ?? batch.legs.filter((l) => r.get(l.tier)?.role === 'fixed').length;
+  return [...majorSplits(batch, s).map((x) => ({ legs: x.split.shots, per: x.per })), { legs: have, per: shotsPerPP }];
+}
+
+/** A game whose legs need more PPs than there are: two legs from one game never share a PP. */
+export interface FullGame {
+  game: string;
+  /** PPs its legs need, each leg's added up. */
+  need: number;
+  legs: { leg: PPLeg; on: number }[];
+}
+
+/** The PPs each game's legs need (a combo counts in each part's game), most first. `s`: an effective scheme. */
+export function gameRoom(batch: Pick<PPBatch, 'legs' | 'tiers'>, s: PPScheme): FullGame[] {
+  const want = appearances(batch.legs, batch.tiers, s);
+  const games = new Map<string, FullGame>();
+  for (const leg of batch.legs) {
+    const on = want.get(leg.id) ?? 0;
+    if (!on) continue;
+    for (const k of gameKeys(leg)) {
+      const name = [leg.game, ...leg.parts.map((x) => x.game)].find((g) => g.trim() && gameKey({ id: '', game: g }) === k)?.trim() || leg.selection;
+      const g = games.get(k) ?? { game: name, need: 0, legs: [] };
+      g.need += on;
+      g.legs.push({ leg, on });
+      games.set(k, g);
+    }
+  }
+  return [...games.values()].sort((a, b) => b.need - a.need);
+}
+
+/** What stops a Major level from splitting evenly, and the nearest changes that work for the rest of the batch too. */
+export interface MajorFix {
+  major: MajorSplit;
+  /** Majors in the level: fewer / more (the PPs stay). */
+  fewer: { majors: number; each: number } | null;
+  more: { majors: number; each: number } | null;
+  /** Majors per PP, with the average PP still inside the odds wanted. */
+  per: { per: number; each: number }[];
+  /** PPs: the shots and every Major level split evenly with them. */
+  counts: { count: number; each: number }[];
+}
+
+export interface EvenCheck {
+  /** The pool's shots do not split evenly (shotPlan has its suggestions). */
+  shots: boolean;
+  /** The Major levels that do not, each with what to change. */
+  majors: MajorFix[];
+  /** Only once everything divides: the games whose legs need more PPs than there are. */
+  full: FullGame[];
+  ok: boolean;
+}
+
+/** Whether every shot and every Major can be on the same number of PPs (counted, nothing drawn). `s`: an effective scheme. */
+function evenState(batch: Pick<PPBatch, 'legs' | 'tiers'>, s: PPScheme): { shots: boolean; majors: MajorSplit[]; full: FullGame[]; ok: boolean } {
+  const r = roles(batch.tiers);
+  const have = batch.legs.filter((l) => r.get(l.tier)?.role === 'fixed').length;
+  const shots = have > 0 && s.shotsPerPP > 0 && (s.shotsPerPP > have || s.shotCount <= 0 || s.count * s.shotsPerPP !== have * s.shotCount);
+  const majors = majorSplits(batch, s).filter(uneven);
+  const full = shots || majors.length ? [] : gameRoom(batch, s).filter((g) => g.need > s.count);
+  return { shots, majors, full, ok: !shots && !majors.length && !full.length };
+}
+
+/** Takes Majors of a level out, one by one, each time the one whose game is the fullest. */
+function without(batch: Pick<PPBatch, 'legs' | 'tiers'>, s: PPScheme, tier: string, n: number): Pick<PPBatch, 'legs' | 'tiers'> {
+  let legs = batch.legs;
+  for (let i = 0; i < n; i++) {
+    const load = (l: PPLeg) => Math.max(...gameKeys(l).map((k) => legs.filter((x) => gameKeys(x).includes(k)).length));
+    const out = legs.filter((l) => l.tier === tier).reduce((a, l) => (load(l) > load(a) ? l : a));
+    legs = legs.filter((l) => l !== out);
+  }
+  return { legs, tiers: batch.tiers };
+}
+
+/**
+ * BT-131: can every Major (within its level) and every shot be on the same number of PPs? When not, which cause it is and
+ * what to change. Every suggestion is tried on the whole batch first, so it never breaks the shots or another level.
+ * `s`: an effective scheme. Meant for BT-132 and BT-134 too.
+ */
+export function evenCheck(batch: Pick<PPBatch, 'legs' | 'tiers'>, s: PPScheme): EvenCheck {
+  const state = evenState(batch, s);
+  const majors = state.majors.map((major): MajorFix => {
+    const { tier, level, per, split: sp } = major;
+    // the other levels have their own message: here it is this level, the shots and the games that must come out right
+    const works = (b: Pick<PPBatch, 'legs' | 'tiers'>, x: PPScheme) => {
+      const after = evenState(b, x);
+      return !after.shots && !after.full.length && !after.majors.some((m) => m.level === level);
+    };
+    const eachOf = (count: number, p: number, n: number) => (count * p) / n;
+    const inBand = (x: PPScheme) => !propose(batch, x).short;
+    let fewer: MajorFix['fewer'] = null;
+    for (let d = sp.shots - 1; d >= per && !fewer; d--) {
+      if (sp.places % d) continue;
+      // a game the remaining Majors would overfill rules a number out; uneven shots have their own message
+      const b = without(batch, s, tier.id, sp.shots - d);
+      if (!gameRoom(b, s).some((g) => g.need > s.count)) fewer = { majors: d, each: sp.places / d };
+    }
+    const perOptions = [-1, 1].flatMap((dir) => {
+      for (let p = per + dir; p >= 1 && p <= sp.shots; p += dir) {
+        if ((s.count * p) % sp.shots) continue;
+        const typed = { ...s, majorsPerPP: s.majorsPerPP.map((x, i) => (i === level ? p : x)) };
+        const x = effectiveScheme(batch, typed);
+        if (works(batch, x) && inBand(x)) return [{ per: p, each: eachOf(s.count, p, sp.shots) }];
+      }
+      return [];
+    });
+    const near = nearestCounts(s.count, evenGroups(batch, s, s.shotsPerPP));
+    const counts = [near.fewer, near.more].flatMap((count) => {
+      if (count == null) return [];
+      const x = effectiveScheme(batch, { ...s, count });
+      return works(batch, x) ? [{ count, each: eachOf(count, per, sp.shots) }] : [];
+    });
+    return { major, fewer, more: sp.more && { majors: sp.more.shots, each: sp.more.each }, per: perOptions, counts };
+  });
+  return { shots: state.shots, majors, full: state.full, ok: state.ok };
+}
+
+/** "Kings @ Pelicans needs 22 of 20 PPs: Acuff 26 pts 8, Acuff 8 ass 8, Zion 24 pts 3, Zion 4 ass 3. Take one out or use another game." */
+export const fullGameText = (g: FullGame, count: number) => `${g.game} needs ${g.need} of ${count} PPs: ${g.legs.map((x) => `${x.leg.selection || 'a leg'} ${x.on}`).join(', ')}. Take one out or use another game.`;
 
 /** The shots the planner suggests sending: the number that splits evenly with each shot nearest PLANNING_EACH PPs. */
 export function suggestedShots(count: number, perPP: number): number {
@@ -407,19 +558,14 @@ export function rng(seed: number): () => number {
   };
 }
 
-export interface Shortfall {
-  legId: string;
-  wanted: number;
-  got: number;
-}
-
 export interface Generated {
   tickets: PPTicket[];
-  shortfalls: Shortfall[];
   /** PPs the same as an earlier one (too few legs to make them all different). */
   dropped: number;
-  /** The pool's shots do not split evenly over the PPs: nothing is generated (every shot must have the same weight). */
-  notEven: boolean;
+  /** The shots and every Major level can each be on the same number of PPs; when not, nothing is generated and this says why. */
+  even: EvenCheck;
+  /** It all adds up, but no draw kept every game apart: nothing is generated, another seed may. */
+  noDraw: boolean;
   /**
    * Owner, 2026-11-27: two shots together on more than one PP is heavily discouraged, and said plainly when it happens.
    * ok: no pair repeats; unavoidable: each shot needs more different partners than there are other shots, so some pairs
@@ -440,180 +586,42 @@ export function shotsForNoRepeats(count: number, perPP: number): number {
   return n;
 }
 
-/** Search steps for the shot layout: per try (a fresh random order), and over all the tries of one generation (the Build tab regenerates live). */
-const LAYOUT_TRY = 5_000;
-export const LAYOUT_BUDGET = 100_000;
-
-/**
- * Lays the shots out over the PPs before anything else (owner, 2026-11-27): each shot on exactly `each` PPs, `perPP` per
- * PP, never two from one game on a PP (nor from a game already on it: `taken`), and two shots together on ONE PP at
- * most. A depth-first search, slot by slot: the shot with the most places left first, ties in the random order. null
- * when it finds none within its steps (budget.left is shared by every try).
- */
-export function shotLayout(shots: PPLeg[], count: number, perPP: number, each: number, taken: Set<string>[], rand: () => number, budget = { left: LAYOUT_TRY }): string[][] | null {
-  const tie = new Map(shots.map((l) => [l.id, rand()]));
-  const keys = new Map(shots.map((l) => [l.id, gameKeys(l)]));
-  const rem = new Map(shots.map((l) => [l.id, each]));
-  const together = new Set<string>();
-  const pps: string[][] = Array.from({ length: count }, () => []);
-  let steps = 0;
-  const max = Math.min(LAYOUT_TRY, budget.left);
-  const fill = (slot: number): boolean => {
-    if (slot === count * perPP) return true;
-    if (++steps > max) return false;
-    const n = Math.floor(slot / perPP);
-    const mine = pps[n]!;
-    // places left must still fit in the slots left
-    const left = count * perPP - slot;
-    const cands = shots.filter((l) => {
-      if (!rem.get(l.id) || mine.includes(l.id)) return false;
-      if (keys.get(l.id)!.some((k) => taken[n]?.has(k) || mine.some((id) => keys.get(id)!.includes(k)))) return false;
-      return !mine.some((id) => together.has(pairKey(id, l.id)));
-    });
-    // a shot needing more PPs than are left cannot finish
-    if ([...rem.values()].some((r) => r > count - n)) return false;
-    if (!cands.length || left <= 0) return false;
-    // within a PP, shots in pool order (the same PP is not tried in every order)
-    const last = mine.length ? shots.findIndex((l) => l.id === mine.at(-1)) : -1;
-    // partners a shot can still be paired with: the fewer per place left, the sooner it goes (most constrained first)
-    const slack = (l: PPLeg) => shots.filter((x) => x.id !== l.id && rem.get(x.id)! > 0 && !together.has(pairKey(x.id, l.id))).length / rem.get(l.id)!;
-    const ordered = cands.filter((l) => shots.indexOf(l) > last).sort((a, b) => rem.get(b.id)! - rem.get(a.id)! || slack(a) - slack(b) || tie.get(a.id)! - tie.get(b.id)!);
-    for (const l of ordered) {
-      mine.push(l.id);
-      rem.set(l.id, rem.get(l.id)! - 1);
-      const added = mine.slice(0, -1).map((id) => pairKey(id, l.id));
-      for (const k of added) together.add(k);
-      if (fill(slot + 1)) return true;
-      for (const k of added) together.delete(k);
-      rem.set(l.id, rem.get(l.id)! + 1);
-      mine.pop();
-      if (steps > max) return false;
-    }
-    return false;
-  };
-  const ok = fill(0);
-  budget.left -= steps;
-  return ok ? pps : null;
-}
-
-/** Generates the PPs (reproducible by seed). Tickets are numbered 1..n, not placed yet. Every shot ends on exactly s.shotCount PPs. */
+/** Generates the PPs (reproducible by seed). Tickets are numbered 1..n, not placed yet. Every shot ends on exactly s.shotCount PPs, every Major on its level's number. */
 export function generate(batch: Pick<PPBatch, 'legs' | 'tiers'>, s: PPScheme, makeId: (i: number) => string = (i) => `pp-${s.seed}-${i + 1}`): Generated {
-  const r = roles(batch.tiers);
+  const even = evenCheck(batch, s);
+  const none = { tickets: [], dropped: 0, even, noDraw: false, underMin: 0, shotPairs: 'ok' as const, shotRepeats: 0 };
+  // every shot, and every Major of a level, the same weight: nothing until they can be
+  if (!even.ok) return none;
   const order = new Map(batch.legs.map((l, i) => [l.id, i]));
   const tierPos = new Map(batch.tiers.map((t, i) => [t.id, i]));
   const byId = new Map(batch.legs.map((l) => [l.id, l]));
   const sortLegs = (ids: string[]) => [...ids].sort((a, b) => tierPos.get(byId.get(a)!.tier)! - tierPos.get(byId.get(b)!.tier)! || order.get(a)! - order.get(b)!);
-  const want = appearances(batch.legs, batch.tiers, s);
+  const r = roles(batch.tiers);
   const shots = batch.legs.filter((l) => r.get(l.tier)?.role === 'fixed');
-  const mmIds = new Set(batch.legs.filter((l) => r.get(l.tier)?.role === 'every').map((l) => l.id));
-  const majorLevelsLegs: PPLeg[][] = [];
-  for (const l of batch.legs) {
-    const role = r.get(l.tier);
-    if (role?.role === 'share') (majorLevelsLegs[role.level] ??= []).push(l);
-  }
-  const perPP = shots.length ? s.shotsPerPP : 0;
-  // every shot the same weight: nothing until the shots split evenly
-  if (perPP > 0 && (s.shotCount <= 0 || s.count * perPP !== shots.length * s.shotCount)) return { tickets: [], shortfalls: [], dropped: 0, notEven: true, underMin: 0, shotPairs: 'ok', shotRepeats: 0 };
-  // each shot sits with perPP - 1 others on each of its PPs: when that is more than the other shots, pairs must repeat
-  const unavoidable = perPP > 1 && s.shotCount * (perPP - 1) > shots.length - 1;
-  const groups = mmGroups(batch.legs, batch.tiers);
-  const T = ln(s.target);
-
-  const budget = { left: unavoidable ? 0 : LAYOUT_BUDGET };
-  const taken = Array.from({ length: s.count }, (_, n) => new Set(mmFor(groups, n).flatMap(gameKeys)));
-  // fallback (no layout): fewest repeated shot pairs first, or most places left first; the attempts take turns
-  const attempt = (seed: number, pairsFirst: boolean) => {
-    const rand = rng(seed);
-    const rem = new Map(want);
-    const pairs = new Map<string, number>();
-    const seen = new Set<string>();
-    let repeats = 0;
-    let underMin = 0;
-    const made: string[][] = [];
-    // a random order for ties, fixed per attempt
-    const tie = new Map(batch.legs.map((l) => [l.id, rand()]));
-    // the shots laid out first (two shots share one PP at most); the greedy below only when no layout was found
-    let layout: string[][] | null = null;
-    while (perPP > 0 && !layout && budget.left > 0) layout = shotLayout(shots, s.count, perPP, s.shotCount, taken, rand, budget);
-    for (let n = 0; n < s.count; n++) {
-      const mine = mmFor(groups, n);
-      const ids = mine.map((l) => l.id);
-      let odds = mine.reduce((p, l) => p * l.odds, 1);
-      const games = new Set(mine.flatMap(gameKeys));
-      const free = (l: PPLeg) => !ids.includes(l.id) && !gameKeys(l).some((k) => games.has(k));
-      const repeatsOf = (l: PPLeg) => (s.avoidPairs ? ids.filter((id) => !mmIds.has(id)).reduce((a, id) => a + (pairs.get(pairKey(id, l.id)) ?? 0), 0) : 0);
-      const add = (l: PPLeg) => {
-        ids.push(l.id);
-        odds *= l.odds;
-        for (const k of gameKeys(l)) games.add(k);
-      };
-      // shots with no layout: places left (so each ends on exactly its PPs) and shots already paired with this PP's
-      // (heavily discouraged), in the attempt's order, then the one with the most partners still free, then the tie order
-      const myShots: string[] = [];
-      const paired = (a: string, b: string) => (pairs.get(pairKey(a, b)) ?? 0) > 0;
-      const partnersLeft = (l: PPLeg) => shots.filter((x) => x.id !== l.id && (rem.get(x.id) ?? 0) > 0 && !paired(x.id, l.id)).length;
-      // times this shot already sits with this PP's shots: a pair on 3 PPs is worse than two pairs on 2
-      const pairedWith = (l: PPLeg) => myShots.reduce((x, id) => x + (pairs.get(pairKey(id, l.id)) ?? 0) ** 2, 0);
-      for (const id of layout?.[n] ?? []) {
-        add(byId.get(id)!);
-        myShots.push(id);
-      }
-      for (let j = myShots.length; j < perPP; j++) {
-        const cands = shots.filter((l) => free(l) && (rem.get(l.id) ?? 0) > 0);
-        if (!cands.length) break;
-        const places = (a: PPLeg, b: PPLeg) => rem.get(b.id)! - rem.get(a.id)!;
-        const pairsOf = (a: PPLeg, b: PPLeg) => pairedWith(a) - pairedWith(b);
-        cands.sort((a, b) => (pairsFirst ? pairsOf(a, b) || places(a, b) : places(a, b) || pairsOf(a, b)) || partnersLeft(b) - partnersLeft(a) || repeatsOf(a) - repeatsOf(b) || tie.get(a.id)! - tie.get(b.id)!);
-        add(cands[0]!);
-        myShots.push(cands[0]!.id);
-      }
-      // Majors: the most places left first, then the one bringing the PP closest to the target, and a PP unlike the others
-      majorLevelsLegs.forEach((ls, k) => {
-        for (let j = 0; j < perLevel(s, k); j++) {
-          const cands = ls.filter(free);
-          if (!cands.length) break;
-          const last = j === perLevel(s, k) - 1 && k === majorLevelsLegs.length - 1;
-          const key = (l: PPLeg) => [...ids, l.id].sort().join(',');
-          // the last Major: one that lifts the PP to the minimum first (the minimum is hard)
-          const under = (l: PPLeg) => Number(last && odds * l.odds < s.bandMin - 1e-9);
-          cands.sort(
-            (a, b) =>
-              under(a) - under(b) ||
-              (last ? Number(seen.has(key(a))) - Number(seen.has(key(b))) : 0) ||
-              Math.max(0, rem.get(b.id) ?? 0) - Math.max(0, rem.get(a.id) ?? 0) ||
-              repeatsOf(a) - repeatsOf(b) ||
-              Math.abs(ln(odds * a.odds) - T) - Math.abs(ln(odds * b.odds) - T) ||
-              tie.get(a.id)! - tie.get(b.id)!,
-          );
-          add(cands[0]!);
-        }
-      });
-      if (odds < s.bandMin - 1e-9) underMin++;
-      const key = [...ids].sort().join(',');
-      if (seen.has(key)) repeats++;
-      seen.add(key);
-      for (const id of ids) if (rem.has(id)) rem.set(id, rem.get(id)! - 1);
-      for (let a = 0; a < ids.length; a++) for (let b = a + 1; b < ids.length; b++) pairs.set(pairKey(ids[a]!, ids[b]!), (pairs.get(pairKey(ids[a]!, ids[b]!)) ?? 0) + 1);
-      made.push(sortLegs(ids));
-    }
-    const short = shots.reduce((a, l) => a + Math.max(0, rem.get(l.id) ?? 0), 0);
-    const isShot = new Set(shots.map((l) => l.id));
-    let shotRepeats = 0;
-    for (const [k, c] of pairs) if (c > 1 && k.split('|').every((id) => isShot.has(id))) shotRepeats += c - 1;
-    return { made, repeats, short, underMin, shotRepeats };
+  const groups = [
+    ...majorSplits(batch, s).map((x) => ({ shots: false, per: x.per, each: x.split.each ?? 0, legs: batch.legs.filter((l) => l.tier === x.tier.id) })),
+    { shots: true, per: s.shotsPerPP, each: s.shotCount, legs: shots },
+  ]
+    .filter((g) => g.per > 0 && g.legs.length > 0)
+    .map((g) => ({ ...g, legs: g.legs.map((l) => ({ id: l.id, odds: l.odds, games: gameKeys(l) })) }));
+  const mms = mmGroups(batch.legs, batch.tiers);
+  const fixed = Array.from({ length: s.count }, (_, n) => {
+    const mine = mmFor(mms, n);
+    return { ids: mine.map((l) => l.id), games: mine.flatMap(gameKeys), odds: mine.reduce((p, l) => p * l.odds, 1) };
+  });
+  const draw = drawPPs({ fixed, groups, min: s.bandMin, target: s.target, avoidPairs: s.avoidPairs, rand: rng(s.seed) });
+  if (draw.clashes) return { ...none, noDraw: true };
+  // each shot sits with shotsPerPP - 1 others on each of its PPs: when that is more than the other shots, pairs must repeat
+  const unavoidable = s.shotsPerPP > 1 && s.shotCount * (s.shotsPerPP - 1) > shots.length - 1;
+  return {
+    tickets: draw.pps.map((ids, i) => ({ id: makeId(i), number: i + 1, legIds: sortLegs([...fixed[i]!.ids, ...ids]), placed: false, oddsOverride: null, stake: null })),
+    dropped: draw.repeats,
+    even,
+    noDraw: false,
+    underMin: draw.underMin,
+    shotPairs: draw.shotRepeats === 0 ? 'ok' : unavoidable ? 'unavoidable' : 'repeats',
+    shotRepeats: draw.shotRepeats,
   };
-  // a few tie orders: the first where every shot is on exactly its PPs (the same-game rule can get in the way)
-  // every shot on exactly its PPs first (hard), then the minimum (hard), then the fewest repeated shot pairs
-  let best = attempt(s.seed, true);
-  const worse = (a: typeof best, b: typeof best) => a.short - b.short || a.underMin - b.underMin || a.shotRepeats - b.shotRepeats || a.repeats - b.repeats;
-  for (let i = 1; i < 40 && (best.short > 0 || best.underMin > 0 || best.shotRepeats > 0 || best.repeats > 0); i++) {
-    const a = attempt(s.seed * 7919 + i, i % 2 === 0);
-    if (worse(a, best) < 0) best = a;
-  }
-  const got = new Map<string, number>();
-  for (const ids of best.made) for (const id of ids) got.set(id, (got.get(id) ?? 0) + 1);
-  const shortfalls = batch.legs.filter((l) => want.has(l.id) && (got.get(l.id) ?? 0) < want.get(l.id)!).map((l) => ({ legId: l.id, wanted: want.get(l.id)!, got: got.get(l.id) ?? 0 }));
-  return { tickets: best.made.map((legIds, i) => ({ id: makeId(i), number: i + 1, legIds, placed: false, oddsOverride: null, stake: null })), shortfalls, dropped: best.repeats, notEven: false, underMin: best.underMin, shotPairs: best.shotRepeats === 0 ? 'ok' : unavoidable ? 'unavoidable' : 'repeats', shotRepeats: best.shotRepeats };
 }
 
 export interface Preview {

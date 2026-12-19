@@ -35,6 +35,10 @@ the whole website, but a redesign wider than a backlog item asks for is talked t
 - PP batches (BT-30, `src/lib/pp.ts`, page `/pp`) live in their own tables and never count in the Bets or Analytics
   totals. Bonus money (BT-33): a loss costs no real money, a win pays the winnings only as real money; bonus stakes
   never count in real "wagered" (`src/lib/money.ts`, bankroll in `src/lib/bankroll.ts`).
+- Even PP batches (BT-131): every PP shot, and every Major within its level, is on exactly the same number of PPs. Hard:
+  Generate waits until it holds. `evenCheck` (`src/lib/ppBuilder.ts`) says whether it can and why not, `nearestCounts` gives
+  numbers of PPs that split every tier; suggest no number they refuse. `src/lib/ppDraw.ts` is the draw (swaps only, so the counts always
+  hold). PPs edited by hand are free.
 - Replacing a PP leg (BT-130, `src/lib/ppReplace.ts`, window `src/components/pp/ReplaceLeg.tsx`): one PP can hold its own
   price for a leg (`legOdds`), have a leg left out (`out`, void on that PP only) and remember what was swapped (`was`).
   Read a PP's legs through `ticketLegs`, never from the pool by id, or these are missed. A combo with some parts void has

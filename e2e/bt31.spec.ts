@@ -4,7 +4,7 @@ import { expect, test } from './helpers';
 test('BT-31: pool → scheme → generate → tick placed', async ({ page, request, tag }) => {
   const legs = [
     { id: 'mm', selection: `${tag} MM`, odds: 2, tier: 'mm' },
-    ...[1.6, 1.7, 1.8, 1.9].map((odds, i) => ({ id: `m${i}`, selection: `${tag} M${i}`, odds, tier: 'major', game: `G${i}` })),
+    ...[1.6, 1.7, 1.8, 1.9, 2].map((odds, i) => ({ id: `m${i}`, selection: `${tag} M${i}`, odds, tier: 'major', game: `G${i}` })),
     ...[3, 3.5, 4, 2.5, 3].map((odds, i) => ({ id: `s${i}`, selection: `${tag} S${i}`, odds, tier: 'shot', game: `H${i}` })),
   ];
   const res = await request.post('/api/pp', { data: { name: `${tag} build`, placedDate: '2000-01-01', book: tag, stake: 2, money: 'real', legs, tickets: [] } });
@@ -16,7 +16,7 @@ test('BT-31: pool → scheme → generate → tick placed', async ({ page, reque
   const builder = page.getByTestId('builder');
   // step 1: the pool by tier
   await expect(builder.getByRole('region', { name: 'Step 1: Pool' })).toContainText('1 Major-major');
-  await expect(builder.getByRole('region', { name: 'Step 1: Pool' })).toContainText('4 Major');
+  await expect(builder.getByRole('region', { name: 'Step 1: Pool' })).toContainText('5 Major');
   // step 2: one Major and one PP shot per PP; 10 PPs: the 5 shots on 2 PPs each
   await expect(builder.getByLabel('Major: per PP')).toHaveValue('1');
   await builder.getByLabel('Minimum odds').fill('8');

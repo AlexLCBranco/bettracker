@@ -28,7 +28,7 @@ test('minimum stake prefilled and remembered; each PP its own stake, same payout
   // a pool, then Generate: each PP gets its own stake
   const legs = [
     { id: 'mm', selection: `${tag} MM`, odds: 2, tier: 'mm', game: 'G0' },
-    ...[1.6, 1.7, 1.8, 1.9].map((odds, i) => ({ id: `m${i}`, selection: `${tag} M${i}`, odds, tier: 'major', game: `G${i + 1}` })),
+    ...[1.6, 1.7, 1.8, 1.9, 2].map((odds, i) => ({ id: `m${i}`, selection: `${tag} M${i}`, odds, tier: 'major', game: `G${i + 1}` })),
     ...[3, 3.5, 4, 2.5, 3].map((odds, i) => ({ id: `s${i}`, selection: `${tag} S${i}`, odds, tier: 'shot', game: `H${i}` })),
   ];
   const res = await request.post('/api/pp', { data: { name: `${tag} gen`, placedDate: '2000-01-01', book: tag, stake: 0.5, money: 'real', legs, tickets: [] } });

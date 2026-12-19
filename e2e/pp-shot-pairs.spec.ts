@@ -7,7 +7,7 @@ type Saved = { id: string; tickets: { legIds: string[] }[] };
 test('Generate never puts two PP shots together on more than one PP', async ({ page, request, tag }) => {
   const legs = [
     { id: 'mm', selection: `${tag} MM`, odds: 1.5, tier: 'mm', game: 'G0' },
-    ...[1.6, 1.7, 1.8, 1.9].map((odds, i) => ({ id: `m${i}`, selection: `${tag} M${i}`, odds, tier: 'major', game: `M${i}` })),
+    ...[1.6, 1.7, 1.8, 1.9, 2].map((odds, i) => ({ id: `m${i}`, selection: `${tag} M${i}`, odds, tier: 'major', game: `M${i}` })),
     ...Array.from({ length: 10 }, (_, i) => ({ id: `s${i}`, selection: `${tag} S${i}`, odds: 2.5 + (i % 4) * 0.3, tier: 'shot', game: `S${i}` })),
   ];
   const res = await request.post('/api/pp', { data: { name: `${tag} pairs`, placedDate: '2000-01-01', book: tag, stake: 0.5, money: 'hypothetical', legs, tickets: [] } });

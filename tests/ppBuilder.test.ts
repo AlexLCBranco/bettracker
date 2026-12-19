@@ -3,7 +3,7 @@
 // flexible a little, the minimum is not; two legs from the same game never on one PP.
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_TIERS, type PPLeg, type PPTier } from '@/lib/pp';
-import { appearances, repeatText, shotPairRepeats, shotsForNoRepeats, effectiveScheme, gameKey, generate, majorLevels, mmFor, mmGroups, placeLine, preview, propose, rng, roles, shotPlan, split, startingScheme, suggestedShots, typicalShotOdds, type PPScheme } from '@/lib/ppBuilder';
+import { appearances, fullGameText, repeatText, shotPairRepeats, shotsForNoRepeats, effectiveScheme, gameKey, generate, majorLevels, mmFor, mmGroups, placeLine, preview, propose, rng, roles, shotPlan, nearestCounts, split, startingScheme, suggestedShots, typicalShotOdds, type PPScheme } from '@/lib/ppBuilder';
 
 const leg = (id: string, tier: string, odds: number, game = `${id} game`): PPLeg => ({ id, sport: '', game, market: '', selection: id, odds, tier, result: 'pending', actual: '', note: '', parts: [] });
 const scheme = (over: Partial<PPScheme> = {}): PPScheme => ({ count: 20, target: 20, bandMin: 8, bandMax: 30, majorsPerPP: [1], shotsPerPP: 1, shotsPerPPAuto: false, plannedShots: null, shotCount: 2, avoidPairs: false, seed: 7, ...over });
@@ -11,7 +11,7 @@ const scheme = (over: Partial<PPScheme> = {}): PPScheme => ({ count: 20, target:
 // the owner's shape: one major-major around 2, majors, PP shots (10 shots × 2 PPs each = 20 PPs × 1 shot)
 const pool = [
   leg('mm', 'mm', 2),
-  ...['m1', 'm2', 'm3', 'm4', 'm5', 'm6'].map((id, i) => leg(id, 'major', 1.6 + i * 0.1)),
+  ...['m1', 'm2', 'm3', 'm4', 'm5'].map((id, i) => leg(id, 'major', 1.7 + i * 0.1)),
   ...['s1', 's2', 's3', 's4', 's5', 's6', 's7', 's8', 's9', 's10'].map((id, i) => leg(id, 'shot', 2.5 + (i % 4) * 0.5)),
 ];
 const batch = { legs: pool, tiers: DEFAULT_TIERS, stake: 5 };
@@ -52,9 +52,10 @@ describe('roles and starting scheme', () => {
   it('a scheme from before (a % share per Major level) starts again at one Major per PP', () => {
     expect(startingScheme({ tiers: DEFAULT_TIERS, targetOdds: 20, scheme: null }, { count: 20, majorShares: [50] }).majorsPerPP).toEqual([1]);
   });
-  it('appearances: a Major level’s places shared evenly; every shot exactly its PPs each', () => {
+  it('appearances: a Major level’s places split evenly (0 while they do not); every shot exactly its PPs each', () => {
     const a = appearances(pool, DEFAULT_TIERS, scheme());
-    expect([a.get('mm'), a.get('m1'), a.get('m2'), a.get('m3'), a.get('s1'), a.get('s10')]).toEqual([20, 4, 4, 3, 2, 2]);
+    expect([a.get('mm'), a.get('m1'), a.get('m5'), a.get('s1'), a.get('s10')]).toEqual([20, 4, 4, 2, 2]);
+    expect(appearances(pool, DEFAULT_TIERS, scheme({ count: 18 })).get('m1')).toBe(0);
   });
 });
 
@@ -64,9 +65,15 @@ describe('even split (every shot the same weight)', () => {
     expect(split(20, 2, 10)).toMatchObject({ places: 40, each: 4 });
   });
   it('7 shots over 20 PPs do not: the nearest that do, fewer or more shots, or PPs', () => {
-    expect(split(20, 1, 7)).toEqual({ places: 20, shots: 7, each: null, fewer: { shots: 5, each: 4 }, more: { shots: 10, each: 2 }, fewerPPs: { count: 14, each: 2 }, morePPs: { count: 21, each: 3 } });
+    expect(split(20, 1, 7)).toEqual({ places: 20, shots: 7, each: null, fewer: { shots: 5, each: 4 }, more: { shots: 10, each: 2 } });
+    expect(nearestCounts(20, [{ legs: 7, per: 1 }])).toEqual({ fewer: 14, more: 21 });
     // 2 shots per PP: 40 places
-    expect(split(20, 2, 7)).toMatchObject({ each: null, fewer: { shots: 5, each: 8 }, more: { shots: 8, each: 5 }, fewerPPs: { count: 14, each: 4 }, morePPs: { count: 21, each: 6 } });
+    expect(split(20, 2, 7)).toMatchObject({ each: null, fewer: { shots: 5, each: 8 }, more: { shots: 8, each: 5 } });
+    expect(nearestCounts(20, [{ legs: 7, per: 2 }])).toEqual({ fewer: 14, more: 21 });
+  });
+  it('a shot is never twice on a PP: 2 shots cannot fill 3 per PP', () => {
+    expect(split(20, 3, 2)).toEqual({ places: 60, shots: 2, each: null, fewer: null, more: { shots: 3, each: 20 } });
+    expect(split(20, 3, 3).each).toBe(20);
   });
   it('suggested shots: split evenly, each on about 2 PPs (fewer shots on a tie)', () => {
     expect(suggestedShots(20, 1)).toBe(10);
@@ -89,7 +96,7 @@ describe('shot plan', () => {
     const ten = shotPlan({ legs: [...his, ...shots(10)], tiers: DEFAULT_TIERS }, scheme({ shotsPerPPAuto: true, bandMin: 15 }), 3);
     expect(ten.poolSplit).toMatchObject({ shots: 10, each: 2 });
     const seven = shotPlan({ legs: [...his, ...shots(7)], tiers: DEFAULT_TIERS }, scheme({ shotsPerPPAuto: true, bandMin: 15 }), 3);
-    expect(seven.poolSplit).toMatchObject({ each: null, fewer: { shots: 5 }, more: { shots: 10 }, fewerPPs: { count: 14 }, morePPs: { count: 21 } });
+    expect(seven.poolSplit).toMatchObject({ each: null, fewer: { shots: 5 }, more: { shots: 10 } });
   });
   it('shots per PP: the nearer to the target, never leaving the average PP under the minimum', () => {
     const legs = [leg('mm', 'mm', 5)];
@@ -143,10 +150,8 @@ describe('generator hard rules (fixed seeds)', () => {
     it(`seed ${seed}: every shot on EXACTLY 2 PPs; MM, one Major and one shot on each PP; never under the minimum`, () => {
       const s = scheme({ seed, bandMin: 9.5 });
       const g = generate(batch, s);
-      expect(g).toMatchObject({ notEven: false, underMin: 0 });
-      // the shots are exact; a Major may be one PP off when the minimum needs a longer one
-      expect(g.shortfalls.filter((x) => x.legId.startsWith('s'))).toEqual([]);
-      for (const x of g.shortfalls) expect(x.wanted - x.got).toBeLessThanOrEqual(1);
+      expect(g).toMatchObject({ noDraw: false, underMin: 0 });
+      for (const id of ['m1', 'm2', 'm3', 'm4', 'm5']) expect(on(g, id)).toBe(4);
       expect(g.tickets).toHaveLength(20);
       for (const id of ['s1', 's2', 's3', 's4', 's5', 's6', 's7', 's8', 's9', 's10']) expect(on(g, id)).toBe(2);
       for (const t of g.tickets) {
@@ -163,7 +168,8 @@ describe('generator hard rules (fixed seeds)', () => {
     const legs = [...his, ...[2.5, 3, 3.5, 4, 2.8, 3.2, 3, 2.6, 3.4, 3.6].map((o, i) => leg(`s${i}`, 'shot', o, `H${i}`))];
     const s = effectiveScheme({ legs, tiers: DEFAULT_TIERS }, scheme({ shotsPerPPAuto: true, bandMin: 15, bandMax: 40 }));
     const g = generate({ legs, tiers: DEFAULT_TIERS }, s);
-    expect(g).toMatchObject({ notEven: false, underMin: 0 });
+    expect(g).toMatchObject({ noDraw: false, underMin: 0 });
+    for (const m of his.slice(3)) expect(on(g, m.id)).toBe(5);
     for (let i = 0; i < 10; i++) expect(on(g, `s${i}`)).toBe(2);
     for (const t of g.tickets) {
       expect(t.legIds.filter((id) => id.startsWith('maxey') || id.startsWith('scottie'))).toHaveLength(1);
@@ -173,7 +179,7 @@ describe('generator hard rules (fixed seeds)', () => {
   it('shots that do not split evenly: nothing generated', () => {
     const legs = [...his, ...shots(7)];
     const g = generate({ legs, tiers: DEFAULT_TIERS }, effectiveScheme({ legs, tiers: DEFAULT_TIERS }, scheme({ shotsPerPPAuto: true, bandMin: 15 })));
-    expect(g).toMatchObject({ notEven: true, tickets: [] });
+    expect(g).toMatchObject({ even: { ok: false, shots: true }, tickets: [] });
   });
   it('says how many PPs would be under the minimum when the legs cannot reach it', () => {
     // a 2.5 shot with the best Major (2.1) and the MM (2) is 10.5: under 11
@@ -181,15 +187,10 @@ describe('generator hard rules (fixed seeds)', () => {
     expect(g.underMin).toBeGreaterThan(0);
     expect(on(g, 's1')).toBe(2); // the equal weights are never given up
   });
-  it('the Majors take turns evenly', () => {
-    const g = generate(batch, scheme({ seed: 4 }));
-    const counts = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6'].map((id) => on(g, id));
-    expect(counts.reduce((a, b) => a + b, 0)).toBe(20);
-    expect(Math.max(...counts) - Math.min(...counts)).toBeLessThanOrEqual(1);
-  });
   it('two Majors per PP when asked, never two from the same game', () => {
     const legs = [...pool.filter((l) => l.tier !== 'major'), leg('m1', 'major', 1.6, 'A'), leg('m2', 'major', 1.7, 'A'), leg('m3', 'major', 1.8, 'B'), leg('m4', 'major', 1.9, 'C')];
     const g = generate({ legs, tiers: DEFAULT_TIERS }, scheme({ seed: 2, majorsPerPP: [2] }));
+    expect(g.tickets).toHaveLength(20);
     for (const t of g.tickets) {
       const majors = t.legIds.filter((id) => /^m\d/.test(id));
       expect(majors).toHaveLength(2);
@@ -199,11 +200,11 @@ describe('generator hard rules (fixed seeds)', () => {
   it('the same seed gives the same PPs', () => {
     expect(generate(batch, scheme({ seed: 5 })).tickets).toEqual(generate(batch, scheme({ seed: 5 })).tickets);
   });
-  it('a shot from a Major-major’s game can never be placed: reported as short', () => {
+  it('a shot from a Major-major’s game can never be placed: refused, with the game named', () => {
     const legs = [leg('mm', 'mm', 2, 'G0'), leg('m1', 'major', 2), leg('a', 'shot', 3, 'G0'), leg('b', 'shot', 3, 'G1')];
     const g = generate({ legs, tiers: DEFAULT_TIERS }, scheme({ count: 4, shotCount: 2 }));
-    expect(g.shortfalls.find((x) => x.legId === 'a')).toEqual({ legId: 'a', wanted: 2, got: 0 });
-    expect(on(g, 'b')).toBe(2);
+    expect(g.tickets).toEqual([]);
+    expect(g.even.full.map((x) => fullGameText(x, 4))).toEqual(['G0 needs 6 of 4 PPs: mm 4, a 2. Take one out or use another game.']);
   });
   it('a tiny pool: the PPs that repeat another are counted', () => {
     const tiny = { legs: [leg('mm', 'mm', 2), leg('a', 'major', 8), leg('b', 'major', 9)], tiers: DEFAULT_TIERS };
@@ -212,6 +213,7 @@ describe('generator hard rules (fixed seeds)', () => {
     expect(g.dropped).toBe(8);
   });
   // owner, 2026-11-27: always, every tier, no toggle
+  // (12 PPs: G1, G2 and G3 need 8 each; the Lakers' 12 are the two Major-majors')
   const sameGameLegs = [
     leg('mmA', 'mm', 1.5, 'Lakers v Celtics'),
     leg('mmB', 'mm', 1.6, 'lakers  v celtics'),
@@ -219,7 +221,6 @@ describe('generator hard rules (fixed seeds)', () => {
     leg('a', 'major', 2, 'G1'),
     leg('b', 'major', 2.2, 'G1'),
     leg('c', 'major', 2.4, 'G2'),
-    leg('x', 'major', 2.1, 'Lakers v Celtics'),
     leg('d', 'shot', 3, 'G2'),
     leg('e', 'shot', 3, 'G3'),
     leg('f', 'shot', 3.5, 'G3'),
@@ -297,7 +298,7 @@ describe('preview and place line', () => {
     expect(p.outside).toBe(g.tickets.filter((t) => { const o = oddsOf(pool, t.legIds); return o < 9.5 || o > 30; }).length);
   });
   it('an empty generation has zeros, never NaN', () => {
-    const p = preview(batch, scheme({ count: 0 }), { tickets: [], shortfalls: [], dropped: 0, notEven: false, underMin: 0, shotPairs: 'ok', shotRepeats: 0 });
+    const p = preview(batch, scheme({ count: 0 }), { tickets: [], dropped: 0, even: { shots: false, majors: [], full: [], ok: true }, noDraw: false, underMin: 0, shotPairs: 'ok', shotRepeats: 0 });
     expect(p).toMatchObject({ legs: { min: 0, avg: 0, max: 0 }, odds: { min: 0, avg: 0, max: 0 }, outside: 0, under: 0, totalStake: 0, totalPotential: 0 });
   });
   it('copy-friendly line', () => expect(placeLine({ id: 't', number: 3, legIds: ['mm', 'm1'], placed: false, oddsOverride: null, stake: null }, pool, 3.2)).toBe('PP 3 · mm + m1 · 3.20'));
@@ -314,7 +315,8 @@ describe('preview and place line', () => {
 describe('two PP shots together on one PP at most', () => {
   const shotPool = (n: number) => [
     leg('mm', 'mm', 1.5),
-    ...[1.6, 1.7, 1.8, 1.9].map((o, i) => leg(`m${i}`, 'major', o)),
+    // 2 Majors: they split evenly over every number of PPs here
+    ...[1.6, 1.9].map((o, i) => leg(`m${i}`, 'major', o)),
     ...Array.from({ length: n }, (_, i) => leg(`s${i}`, 'shot', 2.5 + (i % 4) * 0.3)),
   ];
   const shotPairsTwice = (g: { tickets: { legIds: string[] }[] }) => {
@@ -359,10 +361,11 @@ describe('two PP shots together on one PP at most', () => {
   });
   it('one shot per PP: nothing to pair', () => expect(generate({ legs: shotPool(10), tiers: DEFAULT_TIERS }, scheme({ count: 20, shotsPerPP: 1, shotCount: 2 })).shotPairs).toBe('ok'));
   it('a shot layout keeps the same-game rule with the Major-majors and between shots', () => {
-    const legs = [leg('mm', 'mm', 1.5, 'G'), leg('m0', 'major', 1.8), ...Array.from({ length: 8 }, (_, i) => leg(`s${i}`, 'shot', 3, i < 2 ? 'G' : i < 4 ? 'H' : `S${i}`))];
+    const legs = [leg('mm', 'mm', 1.5, 'G'), leg('m0', 'major', 1.8), ...Array.from({ length: 8 }, (_, i) => leg(`s${i}`, 'shot', 3, i < 4 ? 'H' : `S${i}`))];
     const g = generate({ legs, tiers: DEFAULT_TIERS }, scheme({ count: 8, shotsPerPP: 2, shotCount: 2, bandMin: 1 }));
     expect(g.tickets.length).toBe(8);
-    for (const t of g.tickets) expect(t.legIds.filter((id) => ['s0', 's1', 'mm'].includes(id))).toHaveLength(1);
+    // H's four shots, 2 PPs each, take every one of the 8 PPs: exactly one on each
+    for (const t of g.tickets) expect(t.legIds.filter((id) => ['s0', 's1', 's2', 's3'].includes(id))).toHaveLength(1);
   });
 });
 

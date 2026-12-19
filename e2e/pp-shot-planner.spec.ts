@@ -28,15 +28,15 @@ test('shot planner: shots per PP, planned shots split evenly or suggestions, Gen
   // the pool's 3 shots: 40 ÷ 3 does not split
   await expect(planner.getByTestId('pool-split')).toContainText('Your 3 PP shots do not split evenly: Generate waits. Find 17 more for the 20 planned');
 
-  // 7 planned: not even; the nearest that are: 5 (8 each) or 8 (5 each), or 14 / 21 PPs
+  // 7 planned: not even; the nearest that are: 5 (8 each) or 8 (5 each), or 28 PPs (the nearest that splits the 4 Majors evenly too, BT-131)
   await planner.getByLabel("PP shots you'll send").fill('7');
   await expect(planner.getByTestId('plan-split')).toContainText('7 PP shots do not split evenly (40 ÷ 7 = 5.71)');
   await planner.getByTestId('plan-split').getByRole('button', { name: '8 shots (5 PPs each)' }).click();
   await expect(planner.getByLabel("PP shots you'll send")).toHaveValue('8');
   await expect(planner.getByTestId('plan-ok')).toHaveText('Sending 8 PP shots: each on 5 PPs, every PP shot the same weight.');
   await planner.getByLabel("PP shots you'll send").fill('7');
-  await planner.getByTestId('plan-split').getByRole('button', { name: '21 PPs (6 each)' }).click();
-  await expect(planner.getByLabel('Number of PPs')).toHaveValue('21');
+  await planner.getByTestId('plan-split').getByRole('button', { name: '28 PPs (8 each)' }).click();
+  await expect(planner.getByLabel('Number of PPs')).toHaveValue('28');
   await planner.getByLabel('Number of PPs').fill('20');
   await planner.getByRole('button', { name: 'Suggest' }).click();
   await expect(planner.getByLabel("PP shots you'll send")).toHaveValue('20');
