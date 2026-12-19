@@ -59,6 +59,29 @@ describe('UndoHistory', () => {
     expect(h.size).toBe(2);
   });
 
+  it('a group still being saved is already the step to undo: it waits for the rest, then puts everything back', async () => {
+    const done: string[] = [];
+    const h = new UndoHistory();
+    h.record({ label: 'an older edit', revert: () => done.push('older') });
+    let next = () => {};
+    const saving = new Promise<void>((r) => (next = r));
+    const group = h.group('Deleted a ladder (2 bets)', undefined, async () => {
+      h.record({ label: 'Deleted: 1', revert: () => done.push('1 back') });
+      await saving;
+      h.record({ label: 'Deleted: 2', revert: () => done.push('2 back') });
+    });
+    expect(h.undo()?.label).toBe('Deleted a ladder (2 bets)');
+    await tick();
+    expect(done).toEqual([]);
+    next();
+    await group;
+    await tick();
+    expect(done).toEqual(['2 back', '1 back']);
+    // undone already: it does not come back as a step, nor offer Undo for the older one
+    expect(h.peek()?.label).toBe('an older edit');
+    expect(h.size).toBe(1);
+  });
+
   it('a revert that throws does not break the history', async () => {
     const h = new UndoHistory();
     h.record({ label: 'ok', revert: () => {} });

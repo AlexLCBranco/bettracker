@@ -15,13 +15,22 @@ export interface UndoStep {
 /** The most steps kept; older ones drop off. */
 export const UNDO_LIMIT = 50;
 
+/** A group still running: its steps so far, the one step they make, and the group it runs in. */
+interface Group {
+  steps: UndoStep[];
+  step: UndoStep;
+  outer?: Group;
+}
+
 /**
  * A stack of steps. `group(label, fn)` turns every step recorded while `fn` runs (until its promise settles) into
- * ONE step, undone in reverse order: saving a dutch edit (updates, adds, deletes) undoes in one go.
+ * ONE step, undone in reverse order: saving a dutch edit (updates, adds, deletes) undoes in one go. The step is there
+ * from the first change on, so Ctrl+Z while the rest is still being saved undoes the group (once it has finished), never
+ * whatever was done before it.
  */
 export class UndoHistory {
   private steps: UndoStep[] = [];
-  private open: UndoStep[][] = [];
+  private open: Group[] = [];
   /** When the last step was added (ms): a toast shown right after it offers Undo. */
   recordedAt = 0;
   constructor(private readonly changed: () => void = () => {}) {}
@@ -36,24 +45,43 @@ export class UndoHistory {
 
   record(step: UndoStep): void {
     const g = this.open.at(-1);
-    if (g) {
-      g.push(step);
+    if (!g) this.recordedAt = Date.now();
+    this.add(step, g);
+  }
+
+  private add(step: UndoStep, group?: Group): void {
+    if (group) {
+      group.steps.push(step);
+      if (group.steps.length === 1) this.add(group.step, group.outer);
       return;
     }
     this.steps = [...this.steps, step].slice(-UNDO_LIMIT);
-    this.recordedAt = Date.now();
     this.changed();
   }
 
   async group<T>(label: string, key: string | undefined, fn: () => Promise<T>): Promise<T> {
     const steps: UndoStep[] = [];
-    this.open.push(steps);
+    let finish = () => {};
+    const finished = new Promise<void>((r) => (finish = r));
+    const step: UndoStep = {
+      label,
+      get key() {
+        return key ?? steps.at(-1)?.key;
+      },
+      revert: () => finished.then(() => Promise.all([...steps].reverse().map((s) => s.revert()))),
+    };
+    const group = { steps, step, outer: this.open.at(-1) };
+    this.open.push(group);
     try {
       return await fn();
     } finally {
-      this.open.splice(this.open.indexOf(steps), 1);
-      if (steps.length === 1) this.record({ ...steps[0]!, label, key: key ?? steps[0]!.key });
-      else if (steps.length) this.record({ label, key: key ?? steps.at(-1)!.key, revert: () => Promise.all([...steps].reverse().map((s) => s.revert())) });
+      this.open.splice(this.open.indexOf(group), 1);
+      // a toast shown now offers Undo, unless the group was undone meanwhile
+      if (this.steps.includes(step)) {
+        this.recordedAt = Date.now();
+        this.changed();
+      }
+      finish();
     }
   }
 

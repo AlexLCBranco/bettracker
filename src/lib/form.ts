@@ -203,6 +203,11 @@ export function withMoney(f: BetForm, money: Money, sizes: UnitSizes): BetForm {
   return { ...f, money, stake: f.stake === defaultStake(f.money, sizes) ? defaultStake(money, sizes) : f.stake };
 }
 
+/** The unit sizes arrived or changed while the form is open: a stake still at its default follows them, a typed one stays. */
+export function withSizes(f: BetForm, before: UnitSizes, now: UnitSizes): BetForm {
+  return f.stake === defaultStake(f.money, before) ? { ...f, stake: defaultStake(f.money, now) } : f;
+}
+
 /** After "Save and add another": keep book, sport, dates, type and situation; clear the rest (stake back to its default). */
 export function nextForm(f: BetForm, sizes: UnitSizes = NO_UNITS): BetForm {
   return {

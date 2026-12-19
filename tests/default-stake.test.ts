@@ -1,6 +1,6 @@
 // 2026-12-05: a new bet's stake starts at 1u when its money type has a unit size.
 import { describe, expect, it } from 'vitest';
-import { defaultStake, formToBet, newForm, nextForm, withMoney } from '@/lib/form';
+import { defaultStake, formToBet, newForm, nextForm, withMoney, withSizes } from '@/lib/form';
 import type { UnitSizes } from '@/lib/units';
 
 const D = { book: 'Betano', sport: 'Football', situation: 'pregame', type: 'solo', money: 'hypothetical' } as const;
@@ -28,5 +28,15 @@ describe('default stake 1u', () => {
   it('"Save and add another" puts the stake back to 1u', () => {
     expect(nextForm({ ...newForm(D, TODAY), stake: '3u' }, SIZES).stake).toBe('1u');
     expect(nextForm({ ...newForm(D, TODAY), money: 'real', stake: '50' }, SIZES).stake).toBe('');
+  });
+
+  it('sizes that load after the form opened: an untouched stake becomes 1u, a typed one stays', () => {
+    const none = { real: null, bonus: null, hypothetical: null };
+    const f = { ...newForm(D, TODAY), money: 'hypothetical' as const };
+    expect(withSizes({ ...f, stake: '' }, none, SIZES).stake).toBe('1u');
+    expect(withSizes({ ...f, stake: '25' }, none, SIZES).stake).toBe('25');
+    expect(withSizes({ ...f, money: 'real', stake: '' }, none, SIZES).stake).toBe('');
+    // emptied by hand: the same sizes loaded again do not fill it back in
+    expect(withSizes({ ...f, stake: '' }, SIZES, SIZES).stake).toBe('');
   });
 });

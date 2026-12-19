@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-19
+- Fix: the stake starts at 1u even when the bet form opens before the page has loaded, and Ctrl+Z works while a delete is still saving (v0.177.1)
+  Ctrl+Z pressed while a ladder, or any change to several bets, is still being saved now undoes that whole change as soon as it is saved; before, it found nothing or undid the change before it.
 - BT-139 — Ladders tab: the ladder log, with the sim beside it (v0.177.0)
   "Ladder sim" in the menu is now "Ladders": the wins ready for one, every ladder open and finished with the Bets log's own buttons, and their record (won, lost, profit, and by double dutch, PP or plain bet); the sim is its second tab, and Analytics' Ladders tab moved here.
 - Fix: a ladder you took counts as a win in the Analytics tables (v0.176.1)

@@ -161,3 +161,35 @@ test('a slow first load: a bet quick-added before the page finished loading stay
   await page.waitForTimeout(3000);
   await expect(page.locator('[data-testid="bet-row"]').filter({ hasText: `${tag} early` })).toHaveCount(1);
 });
+
+test('a slow server: delete a ladder of two rungs and press Ctrl+Z at once, the whole ladder comes back and the change before it stays', async ({ page, request, tag }) => {
+  const rolloverId = `ro-${tag}`;
+  const ladder = { goalRungs: null, goalAmount: null, taken: false };
+  const one = await createBet(request, { betText: `${tag} one`, stake: 10, odds: 2, result: 'won', money: 'real', rolloverId, ladder });
+  const two = await createBet(request, { betText: `${tag} two`, stake: 20, odds: 2, result: 'pending', money: 'real', rolloverId, ladder });
+  const other = await createBet(request, { betText: `${tag} other`, stake: 5, odds: 2, result: 'pending', money: 'real' });
+  await page.goto('/');
+  await page.getByLabel('Search bets').fill(tag);
+  // a change before the delete: Ctrl+Z must not undo this one
+  await page.locator(`[data-bet-id="${other.id}"]`).first().click();
+  await page.keyboard.press('l');
+  await saved(page);
+  await page.route('**/api/bets/*', async (route) => {
+    if (route.request().method() === 'DELETE') await new Promise((r) => setTimeout(r, 1000));
+    await route.continue();
+  });
+  page.once('dialog', (d) => void d.accept());
+  await page.getByRole('button', { name: 'More ladder actions' }).click();
+  await page.getByRole('menuitem', { name: 'Delete ladder' }).click();
+  await expect(page.getByTestId('saving')).toBeVisible();
+  await page.locator('body').click({ position: { x: 5, y: 300 } });
+  await page.keyboard.press('Control+z');
+  await expect(page.getByRole('status')).toContainText('Undone: Deleted a ladder (2 bets)');
+  await expect.poll(async () => (await betsTagged(request, tag)).find((b) => b.id === one.id), { timeout: 15_000 }).toBeTruthy();
+  await saved(page);
+  const now = await betsTagged(request, tag);
+  expect(now.map((b) => b.id).sort()).toEqual([one.id, two.id, other.id].sort());
+  expect(now.filter((b) => b.rolloverId === rolloverId)).toHaveLength(2);
+  expect(now.find((b) => b.id === other.id)).toMatchObject({ result: 'lost' });
+  await expect(page.getByRole('button', { name: 'More ladder actions' })).toBeVisible();
+});

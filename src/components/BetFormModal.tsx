@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import { autoBankable } from '@/lib/autoBank';
 import { BankOnWinTick } from './BankOnWin';
 import { formatDate, parseDateInput } from '@/lib/dates';
-import { defaultStake, editPatch, emptyLeg, formFromBet, formToBet, legsOdds, newForm, nextForm, withMoney, overridesLegs, withLegs, withPartEnding, type BetForm, type LegForm } from '@/lib/form';
+import { defaultStake, editPatch, emptyLeg, formFromBet, formToBet, legsOdds, newForm, nextForm, withMoney, withSizes, overridesLegs, withLegs, withPartEnding, type BetForm, type LegForm } from '@/lib/form';
 import { PartChips } from './PartChips';
 import { formatMoney, formatOdds, MONEY_SYMBOL, oddsFromText, parseNumber, profitMoney, winReturn } from '@/lib/money';
 import { MONEY_OPTION_LABEL, MONEY_TEXT } from './moneyStyle';
@@ -65,6 +65,12 @@ function FormBody() {
   const [f, setF] = useState<BetForm>(() =>
     editing ? formFromBet(editing) : { ...newFormWithStake(req?.mode === 'new' ? req.prefill : {}), ...(rollover ? { stake: String(rollover.stake), money: rollover.money } : {}) },
   );
+  // opened before the app had loaded: the unit sizes come later, and a stake nobody typed starts at 1u then
+  const [sizes, setSizes] = useState(units.unitSizes);
+  if (sizes !== units.unitSizes) {
+    setSizes(units.unitSizes);
+    if (!editing && !rollover) setF((x) => withSizes(x, sizes, units.unitSizes));
+  }
   // a bet in a rollover keeps the shot's money
   const moneyLocked = !!rollover || !!editing?.rolloverId;
   // BT-35: a new bet can be rung 1 of a new ladder, with an optional goal (rungs or an amount)
@@ -117,6 +123,11 @@ function FormBody() {
     stakeRef.current?.focus();
     stakeRef.current?.select();
   }, []);
+  // the "1u" filled in late is selected too, so typing replaces it
+  useEffect(() => {
+    const el = stakeRef.current;
+    if (el && el === document.activeElement && el.value === '1u') el.select();
+  }, [sizes]);
 
   const set = <K extends keyof BetForm>(k: K, v: BetForm[K]) => setF((x) => ({ ...x, [k]: v }));
   // a combination's total odds follow its legs (multiplied, "estimated") until the book's price is typed over them
