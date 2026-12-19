@@ -1,0 +1,207 @@
+'use client';
+
+// BT-139: the Ladders page's Log: the wins ready to start a ladder, the ladders playing, the finished ones and their
+// record. The rows, their buttons and the keys are the Bets log's own (BetTable, useSettle, useRollover).
+
+import { useSearchParams } from 'next/navigation';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ladderGroups, ladderItems, ladderRecord, LADDER_FROM_LABEL, isPlaying, type LadderItem, type LadderTally } from '@/lib/ladderLog';
+import { formatMoney, profitMoney, type MoneyScope } from '@/lib/money';
+import { MONEY_SCOPE_LABEL } from '@/lib/scope';
+import { SETTLE_KEYS } from '@/lib/settle';
+import { formatPercent } from '@/lib/stats';
+import type { DayGroup } from '@/lib/table';
+import { asUnitBets, formatUnits } from '@/lib/units';
+import { moveKey } from '@/lib/view';
+import { useApp } from './AppProvider';
+import { BetTable } from './BetTable';
+import { useDescriptionControl } from './Description';
+import { LadderReady } from './LadderReady';
+import { useMoneyScope, useUnitsView } from './Money';
+import { useToggleNoBrainer } from './NoBrainer';
+import { isTyping } from './Shell';
+import { Tile } from './Tile';
+import { useRollover } from './useRollover';
+import { settleBetKey, settleChainKey, useSettle } from './useSettle';
+
+/** Finished ladders shown before "Show all", so the record under them stays in reach. */
+const FINISHED_SHOWN = 10;
+
+const keyOf = (x: LadderItem) => `rollover:${x.id}`;
+
+/** Ladders as the bet table takes them: one group with no day heading, so each rung shows its own date. */
+const asDays = (items: LadderItem[]): DayGroup[] =>
+  items.length ? [{ date: '', flat: true, rows: items.map((x) => ({ kind: 'rollover', rolloverId: x.id, bets: x.bets })), count: 0, nets: [], record: { wins: 0, losses: 0, pending: 0 } }] : [];
+
+export function LadderLog({ openSim }: { openSim(): void }) {
+  const { bets, loaded, form, dutchForm, moneyForm, notify } = useApp();
+  const [scope] = useMoneyScope();
+  const items = useMemo(() => ladderItems(bets, scope), [bets, scope]);
+  const anywhere = useMemo(() => items.length > 0 || ladderItems(bets).length > 0, [items, bets]);
+  const playing = useMemo(() => items.filter(isPlaying), [items]);
+  const finished = useMemo(() => items.filter((x) => !isPlaying(x)), [items]);
+
+  // "View ladder" on a dutch and the mark on a PP open one here: /ladders?sel=rollover:<id>
+  const sel = useSearchParams().get('sel');
+  const [picked, setPicked] = useState<string | null>(sel);
+  const [seen, setSeen] = useState(sel);
+  if (sel !== seen) {
+    setSeen(sel);
+    if (sel) setPicked(sel);
+  }
+  const find = (key: string | null) => (key ? items.find((x) => keyOf(x) === key || x.bets.some((b) => `bet:${b.id}` === key)) : undefined);
+  const current = find(picked);
+  const selected = current ? picked : null;
+  useEffect(() => {
+    if (selected) document.querySelector(`[data-key="${selected}"]`)?.scrollIntoView({ block: 'nearest' });
+  }, [selected]);
+
+  const [all, setAll] = useState(false);
+  const showAll = all || (!!current && finished.indexOf(current) >= FINISHED_SHOWN);
+  const shown = showAll ? finished : finished.slice(0, FINISHED_SHOWN);
+
+  // a settled or undone ladder stays the selected one, wherever it is listed now
+  const settle = useSettle({ settled: () => {}, restored: setPicked });
+  const rollover = useRollover(settle);
+  const toggleNoBrainer = useToggleNoBrainer();
+  const { desc } = useDescriptionControl();
+  const [annotating, setAnnotating] = useState<string | null>(null);
+
+  // the keys its buttons name, as on the Bets page (Ctrl+Z is the app's own, Shell.tsx)
+  const handler = useRef<(e: KeyboardEvent) => void>(() => {});
+  useEffect(() => {
+    handler.current = (e) => {
+      if (form || dutchForm || moneyForm || isTyping(e) || e.ctrlKey || e.metaKey || e.altKey) return;
+      if ((e.target as HTMLElement | null)?.closest?.('[role=dialog], [role=menu]')) return;
+      const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+      const act = (fn: () => void) => {
+        e.preventDefault();
+        fn();
+      };
+      if (k === 'z') return act(settle.undo);
+      if (k === 'ArrowDown' || k === 'ArrowUp') return act(() => setPicked(moveKey([...playing, ...shown].map(keyOf), current ? keyOf(current) : null, k === 'ArrowDown' ? 1 : -1)));
+      if (k === 'Escape') return setPicked(null);
+      if (!current || !selected) return;
+      const rung = current.bets.find((b) => `bet:${b.id}` === selected);
+      if (k === 't') act(() => setAnnotating(selected));
+      else if (k === 'd') act(() => desc.toggle(selected, rung ? [rung] : current.bets));
+      else if (k === 'a') act(() => rollover.addLeg(current.bets));
+      else if (k === 'x' && rung) act(() => void toggleNoBrainer([rung]));
+      else if (k in SETTLE_KEYS) act(() => (rung ? settleBetKey(settle, notify, rung, k) : settleChainKey(settle, notify, current.bets, k)));
+    };
+  });
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => handler.current(e);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  if (!loaded) return <p className="py-10 text-center text-sm text-zinc-500">Loading…</p>;
+  const table = { selected, select: setPicked, settle, annotating, annotate: setAnnotating, rollover, desc, ladderLog: true };
+
+  return (
+    <div className="space-y-4" data-testid="ladder-log">
+      <LadderReady />
+      {!items.length ? (
+        <section className="card flex flex-col items-center gap-3 p-8 text-center text-sm text-zinc-400" data-testid="ladders-empty">
+          <p>{anywhere ? `No ladders in ${MONEY_SCOPE_LABEL[scope]}: the money filter at the top hides the others.` : 'No ladders yet. A double dutch win, a PP win, or the Ladder tick on a new bet starts one.'}</p>
+          <button className="btn" onClick={openSim}>
+            Plan one in the Sim
+          </button>
+        </section>
+      ) : (
+        <>
+          <section className="card px-2 pb-2" aria-label="Open ladders" data-testid="ladders-open">
+            <h2 className="px-2 pt-3 font-semibold">
+              Open <span className="text-sm font-normal text-zinc-500">{playing.length}</span>
+            </h2>
+            <BetTable {...table} days={asDays(playing)} empty="No ladder is playing." />
+          </section>
+          <section className="card px-2 pb-2" aria-label="Finished ladders" data-testid="ladders-finished">
+            <h2 className="px-2 pt-3 font-semibold">
+              Finished <span className="text-sm font-normal text-zinc-500">{finished.length}</span>
+            </h2>
+            <BetTable {...table} days={asDays(shown)} empty="No ladder has finished yet." />
+            {finished.length > shown.length && (
+              <button className="mt-2 px-2 text-xs text-zinc-400 hover:text-white" onClick={() => setAll(true)} data-testid="ladders-show-all">
+                Show all {finished.length}
+              </button>
+            )}
+          </section>
+          <Record items={items} scope={scope} />
+        </>
+      )}
+    </div>
+  );
+}
+
+const tone = (n: number) => (n > 0 ? 'text-emerald-400' : n < 0 ? 'text-red-400' : 'text-zinc-400');
+
+/** One block per money shown, never added together. */
+function Record({ items, scope }: { items: LadderItem[]; scope: MoneyScope }) {
+  const groups = ladderGroups(items, scope);
+  return (
+    <section className="card space-y-5 p-5" aria-label="Record" data-testid="ladder-report">
+      <div>
+        <h2 className="font-semibold">Record</h2>
+        <p className="text-xs text-zinc-500">
+          Each ladder is one bet: its first stake in, its final payout out. Won, lost and net profit count finished ladders only; a ladder lost on a dutch&apos;s extra win is a loss at 0. Rungs climbed = rungs that did not lose.
+        </p>
+      </div>
+      {groups.map((g) => (
+        <MoneyRecord key={g.money} {...g} titled={groups.length > 1} />
+      ))}
+    </section>
+  );
+}
+
+const counts = (t: LadderTally) => [t.even > 0 && `${t.even} even`, t.playing > 0 && `${t.playing} playing`].filter(Boolean).join(' · ');
+
+function MoneyRecord({ money, items, titled }: { money: Exclude<MoneyScope, 'both'>; items: LadderItem[]; titled: boolean }) {
+  // BT-38: in units when every rung has a unit size
+  const [unitsView] = useUnitsView();
+  const r = useMemo(() => {
+    const u = unitsView ? asUnitBets(items.flatMap((x) => x.bets)) : null;
+    return { units: !!u, ...ladderRecord(u ? ladderItems(u) : items) };
+  }, [items, unitsView]);
+  const fmt = (n: number) => (r.units ? formatUnits(n, true) : formatMoney(n, profitMoney(money), true));
+  const { best, avgRungs, reachedGoal, withGoal } = r.report;
+  return (
+    <div className="space-y-4" data-testid="ladder-record" data-money={money}>
+      {titled && <h3 className={`text-sm font-medium ${money === 'hypothetical' ? 'text-violet-300' : 'text-zinc-300'}`}>{MONEY_SCOPE_LABEL[money]}</h3>}
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-6">
+        <Tile label="Won / lost" value={`${r.won} / ${r.lost}`} sub={[`${formatPercent(r.winRate)} won`, counts(r)].filter(Boolean).join(' · ')} testId="ladders-record" />
+        <Tile label="Net profit" value={<span className={tone(r.netProfit)}>{fmt(r.netProfit)}</span>} sub="finished ladders" testId="ladders-net" />
+        <Tile label="Ladders started" value={String(r.started)} sub="each counted as one bet" testId="ladders-started" />
+        <Tile label="Average rungs climbed" value={avgRungs == null ? '-' : avgRungs.toFixed(1)} sub="per ladder" testId="ladders-rungs" />
+        <Tile label="Best ladder" value={best ? fmt(best.profit) : '-'} sub={best ? `${best.rungs} ${best.rungs === 1 ? 'rung' : 'rungs'}` : 'none finished yet'} testId="ladders-best" />
+        <Tile label="Reached their goal" value={String(reachedGoal)} sub={`of ${withGoal} with a goal`} testId="ladders-goal" />
+      </div>
+      <table className="w-full max-w-3xl text-sm" aria-label="By where they came from">
+        <thead>
+          <tr className="border-b border-zinc-800 text-left text-xs text-zinc-400">
+            <th className="py-2 pr-3 font-medium">Came from</th>
+            {['Started', 'Playing', 'Won', 'Lost', 'Net profit'].map((h) => (
+              <th key={h} className="px-3 py-2 text-right font-medium">
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {r.from.map((f) => (
+            <tr key={f.kind} className={`border-b border-zinc-900 tabular-nums ${f.started ? '' : 'text-zinc-600'}`} data-testid="ladders-from" data-from={f.kind}>
+              <td className="py-2 pr-3">{LADDER_FROM_LABEL[f.kind]}</td>
+              {[f.started, f.playing, f.won, f.lost].map((n, i) => (
+                <td key={i} className="px-3 py-2 text-right">
+                  {n}
+                </td>
+              ))}
+              <td className={`px-3 py-2 text-right ${f.won + f.lost + f.even ? tone(f.netProfit) : ''}`}>{f.won + f.lost + f.even ? fmt(f.netProfit) : '-'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}

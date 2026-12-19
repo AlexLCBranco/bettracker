@@ -6,10 +6,11 @@
 // slot (Pre when empty), the three slots one click apart. A note's web addresses are links; a click on its text edits it. A click away
 // saves, Esc discards. The "Descriptions" switch opens every row that has one.
 
-import { Fragment, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { betLabel } from '@/lib/dutch';
-import { descriptionChanges, filledSlots, linkParts, nextSlot, notesOf, rowHasDescription, SLOT_FIELD, SLOT_LABEL, SLOTS, startSlot, type Slot, type Texts } from '@/lib/descriptions';
+import { descriptionChanges, filledSlots, isDescriptionOpen, linkParts, nextSlot, notesOf, rowHasDescription, SLOT_FIELD, SLOT_LABEL, SLOTS, startSlot, type Slot, type Texts } from '@/lib/descriptions';
 import { dutchTexts } from '@/lib/dutchNotes';
+import { toggleKey } from '@/lib/selection';
 import type { Bet } from '@/lib/types';
 import { pictureUrl, useApp } from './AppProvider';
 import { pictureCount, picturesIn, type PictureCounts } from '@/lib/pictures';
@@ -45,6 +46,34 @@ export interface DescriptionControl {
   /** Closes a row; `byHand` false = a click away while the switch keeps it open (nothing to close). */
   close(key: string, bets: Partial<Texts>[]): void;
   switchOn: boolean;
+}
+
+/** The table's description control with its switch: the rows opened or closed by hand, over what the switch opens. */
+export function useDescriptionControl(): { desc: DescriptionControl; setSwitch(on: boolean): void } {
+  const [switchOn, setSwitchRaw] = useDescriptionsSwitch();
+  const [flipped, setFlipped] = useState<ReadonlySet<string>>(new Set());
+  const desc = useMemo<DescriptionControl>(
+    () => ({
+      switchOn,
+      isOpen: (k, bets, byHand) => isDescriptionOpen(k, !byHand && rowHasDescription(bets), switchOn, flipped),
+      toggle: (k) => setFlipped((f) => toggleKey(f, k)),
+      close: (k, bets) =>
+        setFlipped((f) => {
+          const n = new Set(f);
+          if (switchOn && rowHasDescription(bets)) n.add(k);
+          else n.delete(k);
+          return n;
+        }),
+    }),
+    [switchOn, flipped],
+  );
+  return {
+    desc,
+    setSwitch(on) {
+      setFlipped(new Set());
+      setSwitchRaw(on);
+    },
+  };
 }
 
 const nameOf = (b: Bet) => b.betText || betLabel(b);

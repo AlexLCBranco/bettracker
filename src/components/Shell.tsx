@@ -83,8 +83,8 @@ const LINKS = [
   { href: '/', label: 'Bets' },
   { href: '/analytics', label: 'Analytics' },
   { href: '/betting-tool', label: 'Dutch tool' },
-  // BT-36
-  { href: '/ladder-sim', label: 'Ladder sim' },
+  // BT-139: the ladder log, and the sim (BT-36) as its second tab
+  { href: '/ladders', label: 'Ladders' },
   // BT-30
   { href: '/pp', label: 'PP' },
   // BT-76

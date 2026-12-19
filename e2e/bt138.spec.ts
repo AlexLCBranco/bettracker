@@ -61,17 +61,20 @@ test('BT-138: both sides win: the line, the ladder from it, +50 with "View ladde
   await expect(page.getByTestId('stat-net-value')).toHaveText(/\+R\$\s50,00/);
   await expect(page.getByTestId('stat-open-amount')).toHaveText(/R\$\s150,00/);
 
-  // the links work inside the log, twice in a row, and past a filter that hides the other row
+  // "View ladder" opens it on the Ladders page (BT-139); "from <dutch>" works from there and inside the log, past a
+  // filter that hides the dutch
   const ladder = page.locator(`[data-rollover-id="${rung.rolloverId}"]`);
-  await page.getByLabel('Search bets').fill(`${tag} one`);
-  await expect(ladder).toHaveCount(0);
   await row.getByRole('button', { name: 'View ladder' }).click();
+  await expect(page).toHaveURL(/\/ladders\?sel=/);
   await expect(ladder).toHaveAttribute('data-selected', 'true');
-  await page.getByLabel('Search bets').fill(tag);
   await ladder.getByTestId('ladder-from').click();
   await expect(row).toHaveAttribute('data-selected', 'true');
-  await row.getByRole('button', { name: 'View ladder' }).click();
-  await expect(ladder).toHaveAttribute('data-selected', 'true');
+  for (let i = 0; i < 2; i++) {
+    await page.getByLabel('Search bets').fill(`${tag} rung`);
+    await expect(row).toHaveCount(0);
+    await ladder.getByTestId('ladder-from').click();
+    await expect(row).toHaveAttribute('data-selected', 'true');
+  }
 
   // lost: a ladder loss at 0, the totals read +50
   await page.getByLabel('Search bets').fill(tag);

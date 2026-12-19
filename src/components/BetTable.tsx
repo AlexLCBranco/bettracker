@@ -55,6 +55,7 @@ import { SwingLine, SwingTotal } from './Swing';
 import { rambleBetUrl, rambleGameUrl } from '@/lib/ramble';
 import { ppLegsOf } from '@/lib/ppBets';
 import { dutchOrigin, ladderOrigin } from '@/lib/ladderStart';
+import { ladderFromKind, ladderLine } from '@/lib/ladderLog';
 import { movedText } from '@/lib/ladderMoney';
 import { winKey } from '@/lib/ladderReady';
 import { useStartLadder } from './LadderReady';
@@ -374,6 +375,8 @@ interface TableProps {
   empty?: string;
   /** BT-58: a subtotal row after each week (the All tab). */
   weekly?: boolean;
+  /** BT-139: the table is on the Ladders page: a ladder's row says what rides or what it came to, and has "Show in Bets". */
+  ladderLog?: boolean;
 }
 
 export interface GamesControl {
@@ -388,7 +391,7 @@ export interface GamesControl {
  * two lines: the bet text (wraps, never cut) and a muted line with game, sport, market, book and tags. A dutch is a
  * summary row with one such block per split under it. A click selects a row (keyboard settling), a double click edits.
  */
-export function BetTable({ days, selected, select, settle, annotating, annotate, rollover, multi = NO_KEYS, desc = NO_DESC, whatIf = NO_WHATIF, games = NO_GAMES, empty = 'No bets yet. Type one in the quick-add line above.', weekly = false }: TableProps) {
+export function BetTable({ days, selected, select, settle, annotating, annotate, rollover, multi = NO_KEYS, desc = NO_DESC, whatIf = NO_WHATIF, games = NO_GAMES, empty = 'No bets yet. Type one in the quick-add line above.', weekly = false, ladderLog }: TableProps) {
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [unitsView] = useUnitsView();
   const { names, gameLinks } = useApp();
@@ -402,7 +405,7 @@ export function BetTable({ days, selected, select, settle, annotating, annotate,
 
   if (!days.length) return <p className="py-10 text-center text-sm text-zinc-500">{empty}</p>;
   const th = 'sticky top-14 z-[2] bg-zinc-950 px-2 py-2 text-[11px] font-medium text-zinc-500 shadow-[inset_0_-1px_0_rgb(39_39_42)]';
-  const row = { open, toggle, selected, multi, desc, whatIf, select, settle, annotating, annotate, rollover };
+  const row = { open, toggle, selected, multi, desc, whatIf, select, settle, annotating, annotate, rollover, ladderLog };
   const weeks = weekly ? weekTotals(days) : null;
   // 2026-11-28: a hypothetical day net shows its units with the money beside it, whatever the view
   const netText = (n: DayNet) => (n.money === 'hypothetical' && n.units != null ? <UnitsAndMoney units={n.units} money={n.value} type={n.money} signed /> : unitsView && n.units != null ? formatUnits(n.units, true) : formatMoney(n.value, n.money, true));
@@ -659,7 +662,7 @@ function shared(bets: Bet[], pick: (b: Bet) => string) {
 }
 
 /** `day`: the date of the day header the row is under (a game date): a bet shows its game date only when it is another day. */
-type RowProps = { day?: string; open: Set<string>; toggle(id: string): void; selected: string | null; multi: ReadonlySet<string>; desc: DescriptionControl; whatIf?: WhatIfControl; select(key: string): void; settle: Settler; annotating: string | null; annotate(key: string | null): void; rollover: Rollover };
+type RowProps = { day?: string; open: Set<string>; toggle(id: string): void; selected: string | null; multi: ReadonlySet<string>; desc: DescriptionControl; whatIf?: WhatIfControl; select(key: string): void; settle: Settler; annotating: string | null; annotate(key: string | null): void; rollover: Rollover; ladderLog?: boolean };
 
 /**
  * BT-27: "+ label / result", faint, on row hover (T on the selected row does the same). `short` (BT-73, a pending
@@ -986,7 +989,7 @@ const CHAIN_LABEL: Record<ChainOutcome, string> = { pending: 'Pending', open: 'O
  * first stake) with its bets under it, like a dutch's splits. An open shot shows what is banked and the odds the next
  * bet needs, with Add leg and Close.
  */
-function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, multi, desc, whatIf = NO_WHATIF, select, settle, annotating, annotate, rollover }: { bets: Bet[]; rolloverId: string } & RowProps) {
+function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, multi, desc, whatIf = NO_WHATIF, select, settle, annotating, annotate, rollover, ladderLog }: { bets: Bet[]; rolloverId: string } & RowProps) {
   const { names: nameCasing, remove, undoGroup, bets: allBets, units, dutchNotes, batches } = useApp();
   // BT-39: a shot banked from a dutch split counts the whole dutch's stake in its odds
   const s = chainSummary(raw, allBets);
@@ -1109,6 +1112,12 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
               {strip}
             </div>
           )}
+          {/* BT-139: on the Ladders page: what rides now, or what it came to */}
+          {ladderLog && progress && (
+            <div className="text-[12px] leading-5 text-zinc-300 [overflow-wrap:anywhere]" data-testid="ladder-line">
+              {ladderLine(s, progress, (n) => formatMoney(n, money))}
+            </div>
+          )}
           {origin && (
             <div className="text-[12px] leading-5 text-zinc-400 [overflow-wrap:anywhere]" data-testid="ladder-origin">
               from{' '}
@@ -1142,6 +1151,12 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
                   {' · '}⚠ {dutchFrom.warning}
                 </span>
               )}
+            </div>
+          )}
+          {/* BT-139: no link to show: a plain bet, or a win whose PP or dutch is gone */}
+          {ladderLog && ladder && !origin && !dutchFrom && (
+            <div className="text-[12px] leading-5 text-zinc-400" data-testid="ladder-origin">
+              {{ dutch: 'from a double dutch deleted since', pp: 'from a PP deleted since', bet: 'from a plain bet' }[ladderFromKind(bets)]}
             </div>
           )}
           {goalOpen && ladder && (
@@ -1286,8 +1301,9 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
                   ...(bankable ? [{ label: 'Bank for rollover', icon: '⤴', onClick: () => rollover.bank(last) }] : []),
                   ...(isOpen && !ladder ? [{ label: 'Close shot', icon: '■', onClick: () => rollover.close(bets) }] : []),
                   ...(ladder ? [{ label: 'Set goal', icon: '◎', onClick: () => setGoalOpen(true) }] : []),
-                  // BT-36: plan the remaining rungs in the Ladder sim
-                  ...(ladder && chainPending(s.outcome) ? [{ label: 'Open in sim', icon: '↗', onClick: () => router.push(`/ladder-sim?ladder=${encodeURIComponent(rolloverId)}`) }] : []),
+                  ...(ladderLog ? [{ label: 'Show in Bets', icon: '↗', onClick: () => openRow(key, raw) }] : []),
+                  // BT-36: plan the remaining rungs in the Sim
+                  ...(ladder && chainPending(s.outcome) ? [{ label: 'Open in sim', icon: '↗', onClick: () => router.push(`/ladders?tab=sim&ladder=${encodeURIComponent(rolloverId)}`) }] : []),
                   {
                     label: ladder ? 'Delete ladder' : 'Delete rollover',
                     icon: '🗑',

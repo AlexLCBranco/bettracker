@@ -77,7 +77,7 @@ test('BT-137: win a PP, start its ladder, lose it: both figures, the same totals
   const [one] = await betsTagged(request, tag);
   expect(one).toMatchObject({ stake: 1000, money: 'real', book: tag, source: { kind: 'pp-win', batch: b.id, ticket: 't7' }, ladder: { taken: false } });
 
-  // the mark opens it, even when the log's remembered period leaves it out
+  // the mark opens it on the Ladders page (BT-139)
   await page.evaluate(() => localStorage.setItem('bettracker:period', 'today'));
   await page.reload();
   await pp(page, 7).getByTestId('pp-ladder').click();
@@ -96,7 +96,11 @@ test('BT-137: win a PP, start its ladder, lose it: both figures, the same totals
   await expect(row.getByTestId('from-the-pp')).toHaveText(/^From the PP: -R\$\s0,50$/);
   await saved(page);
 
-  // the Bets totals are those of the same ladder made by hand
+  // in the Bets log, the remembered period widened; its totals are those of the same ladder made by hand
+  await row.hover();
+  await row.getByRole('button', { name: 'More ladder actions' }).click();
+  await page.getByRole('menuitem', { name: 'Show in Bets' }).click();
+  await expect(row).toHaveAttribute('data-selected', 'true');
   await page.getByLabel('Search bets').fill(`${tag} rung`);
   const net = page.getByTestId('stat-net-value');
   await expect(net).toHaveText(/-R\$\s1\.000,00/);

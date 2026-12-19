@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useMemo, useState, type ReactNode } from 'react';
+import { Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useApp } from '@/components/AppProvider';
 import { ProfitText } from '@/components/BetTable';
 import { FixOldBets } from '@/components/FixOldBets';
@@ -12,12 +12,12 @@ import { formatDate } from '@/lib/dates';
 import { dutchHitReport } from '@/lib/hits';
 import { dutchStats, dutchTypeRows, onlyDutchType, type TypeRow } from '@/lib/dutchStats';
 import { DUTCH_TYPE_LABEL, DUTCH_TYPES, type DutchType } from '@/lib/dutchNotes';
-import { ladderReport } from '@/lib/rollover';
 import { formatMoney, formatOdds, type MoneyScope } from '@/lib/money';
 import { byMoney } from '@/lib/scope';
 import { useMoneyScope, useUnitsView } from '@/components/Money';
 import { asUnitBets, formatUnits } from '@/lib/units';
 import { ProfitChart } from '@/components/ProfitChart';
+import { Tile } from '@/components/Tile';
 import { formatPercent } from '@/lib/stats';
 import { cashoutVerdict } from '@/lib/woulda';
 import { AnalyticsHeadline, type AnalyticsGroup } from '@/components/Headline';
@@ -47,9 +47,9 @@ const COLUMNS: { key: SortKey; label: string; title?: string }[] = [
 const tone = (n: number | null) => (n == null || n === 0 ? 'text-zinc-400' : n > 0 ? 'text-emerald-400' : 'text-red-400');
 
 // BT-67: the page's sections as tabs; the chosen one is in the address (/analytics?tab=dutches)
-const TABS = ['overview', 'calendar', 'dutches', 'combinations', 'ladders', 'cashouts'] as const;
+const TABS = ['overview', 'calendar', 'dutches', 'combinations', 'cashouts'] as const;
 type Tab = (typeof TABS)[number];
-const TAB_LABEL: Record<Tab, string> = { overview: 'Overview', calendar: 'Calendar', dutches: 'Dutches', combinations: 'Combinations', ladders: 'Ladders', cashouts: 'Cash-outs' };
+const TAB_LABEL: Record<Tab, string> = { overview: 'Overview', calendar: 'Calendar', dutches: 'Dutches', combinations: 'Combinations', cashouts: 'Cash-outs' };
 const parseTab = (v: string | null): Tab => (TABS.includes(v as Tab) ? (v as Tab) : 'overview');
 
 export default function AnalyticsPage() {
@@ -66,6 +66,11 @@ function Analytics() {
   const params = useSearchParams();
   const router = useRouter();
   const tab = parseTab(params.get('tab'));
+  // BT-139: the Ladders tab is the Ladders page now; its old address goes there
+  const moved = params.get('tab') === 'ladders';
+  useEffect(() => {
+    if (moved) router.replace('/ladders');
+  }, [moved, router]);
   const setTab = (x: Tab) => router.replace(x === 'overview' ? '/analytics' : `/analytics?tab=${x}`, { scroll: false });
   // BT-14: real and hypothetical money never mix unless "Both" is picked
   const [scope] = useMoneyScope();
@@ -104,7 +109,6 @@ function Analytics() {
   const hits = useMemo(() => dutchHitReport(typed), [typed]);
   const dutches = useMemo(() => dutchStats(typed), [typed]);
   const byType = useMemo(() => dutchTypeRows(bets, dutchNotes), [bets, dutchNotes]);
-  const ladders = useMemo(() => ladderReport(bets), [bets]);
   const verdict = useMemo(() => cashoutVerdict(bets), [bets]);
   const profitScope: MoneyScope = scope === 'bonus' ? 'real' : scope;
   // BT-62: the headline, per money type (scope All: side by side, never summed), in units when it can
@@ -122,7 +126,7 @@ function Analytics() {
     [money, previous, scope, unitsView, dutchNotes],
   );
 
-  if (!loaded) return <p className="py-10 text-center text-sm text-zinc-500">Loading…</p>;
+  if (!loaded || moved) return <p className="py-10 text-center text-sm text-zinc-500">Loading…</p>;
 
   return (
     <div className="space-y-6">
@@ -443,30 +447,6 @@ function Analytics() {
           </section>
         </>
       )}
-      {tab === 'ladders' && (
-        <>
-          {/* BT-35: ladders; BT-67: their own tab (before, only inside the Type breakdown) */}
-          <section className="card p-5">
-            {ladders.started === 0 ? (
-              <p className="py-6 text-center text-sm text-zinc-500" data-testid="ladders-empty">
-                No ladders yet. Start one from a won bet on the Bets page.
-              </p>
-            ) : (
-              <div data-testid="ladder-report">
-                <h3 className="mb-1 text-sm font-medium text-zinc-300">Ladders</h3>
-                <p className="mb-3 text-xs text-zinc-500">Each ladder is one bet: its first stake in, its final payout out. Rungs climbed = rungs that did not lose.</p>
-                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-                  <Tile label="Ladders started" value={String(ladders.started)} sub="each counted as one bet" testId="ladders-started" />
-                  <Tile label="Average rungs climbed" value={ladders.avgRungs == null ? '-' : ladders.avgRungs.toFixed(1)} sub="per ladder" testId="ladders-rungs" />
-                  <Tile label="Best ladder" value={ladders.best ? fmt(ladders.best.profit, true) : '-'} sub={ladders.best ? `${ladders.best.rungs} ${ladders.best.rungs === 1 ? 'rung' : 'rungs'}` : 'none closed yet'} testId="ladders-best" />
-                  <Tile label="Reached their goal" value={String(ladders.reachedGoal)} sub={`of ${ladders.withGoal} with a goal`} testId="ladders-goal" />
-                  <Tile label="Net profit" value={fmt(ladders.netProfit, true)} sub="closed ladders" testId="ladders-net" />
-                </div>
-              </div>
-            )}
-          </section>
-        </>
-      )}
       {tab === 'cashouts' && (
         <>
           {/* BT-37: what cashing out did, by the would-haves set on cash-outs (W / L on a cashed-out bet) */}
@@ -621,17 +601,5 @@ function SortButton({ active, arrow = true, onClick, children }: { active: boole
       {children}
       {active && arrow && ' ↓'}
     </button>
-  );
-}
-
-function Tile({ label, value, sub, testId }: { label: string; value: ReactNode; sub: ReactNode; testId: string }) {
-  return (
-    <div className="rounded-lg border border-zinc-800 p-4" data-testid={testId}>
-      <div className="text-xs text-zinc-400">{label}</div>
-      <div className="mt-1 text-2xl font-bold tabular-nums" data-testid={`${testId}-value`}>
-        {value}
-      </div>
-      <div className="mt-0.5 text-xs text-zinc-500">{sub}</div>
-    </div>
   );
 }

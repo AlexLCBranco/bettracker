@@ -16,13 +16,12 @@ import { RestoreRescale } from '@/components/RestoreRescale';
 import { SELECT_ROW } from '@/components/useOpenLadder';
 import { useMoneyScope, useUnitsView } from '@/components/Money';
 import { isTyping, isUndoKey } from '@/components/Shell';
-import { useSettle } from '@/components/useSettle';
+import { settleBetKey, settleChainKey, useSettle } from '@/components/useSettle';
 import { useRollover } from '@/components/useRollover';
 import { chainSummary, isLadder } from '@/lib/rollover';
 import { parseDateInput, todayISO } from '@/lib/dates';
 import { chainDutchIds, countBets, rowBets, rowKey, rowKeyOf } from '@/lib/dutch';
-import { useDescriptionsSwitch, type DescriptionControl } from '@/components/Description';
-import { isDescriptionOpen, rowHasDescription } from '@/lib/descriptions';
+import { useDescriptionControl } from '@/components/Description';
 import { filterBets, NO_FILTERS, type Filters } from '@/lib/filters';
 import { filterChips, withoutChip, type FilterChip } from '@/lib/filterChips';
 import { keyHints } from '@/lib/keyHints';
@@ -286,29 +285,9 @@ function Bets() {
     if (multi.size) setMulti(new Set());
   };
   // BT-47: descriptions opened under their rows; the switch opens every row that has one
-  const [descSwitch, setDescSwitchRaw] = useDescriptionsSwitch();
+  const { desc, setSwitch: setDescSwitch } = useDescriptionControl();
   // BT-97: off by default and not remembered
   const [swingOn, setSwingOn] = useState(false);
-  const [flipped, setFlipped] = useState<ReadonlySet<string>>(new Set());
-  const setDescSwitch = (on: boolean) => {
-    setFlipped(new Set());
-    setDescSwitchRaw(on);
-  };
-  const desc = useMemo<DescriptionControl>(
-    () => ({
-      switchOn: descSwitch,
-      isOpen: (k, bets, byHand) => isDescriptionOpen(k, !byHand && rowHasDescription(bets), descSwitch, flipped),
-      toggle: (k) => setFlipped((f) => toggleKey(f, k)),
-      close: (k, bets) =>
-        setFlipped((f) => {
-          const n = new Set(f);
-          if (descSwitch && rowHasDescription(bets)) n.add(k);
-          else n.delete(k);
-          return n;
-        }),
-    }),
-    [descSwitch, flipped],
-  );
 
   // a click on empty space (outside the table rows and the bar) clears the selection
   useEffect(() => {
@@ -412,11 +391,7 @@ function Bets() {
       if (selected.startsWith('rollover:')) {
         if (!(k in SETTLE_KEYS)) return;
         e.preventDefault();
-        const p = chain.find((b) => b.result === 'pending');
-        if (!p) return notify('Nothing pending in this shot: settle its bets on their own rows', 'error');
-        if (k === 'c') settle.startCashout(p.id);
-        else settle.settleBet(p, SETTLE_KEYS[k]!, null, [p]);
-        return;
+        return settleChainKey(settle, notify, chain, k);
       }
       if (selected.startsWith('dutch:')) {
         const dutchId = selected.slice(6);
@@ -449,11 +424,7 @@ function Bets() {
       const b: Bet | undefined = byId.get(selected.slice(4));
       if (!b || !(k in SETTLE_KEYS)) return;
       e.preventDefault();
-      // BT-37: on a cash-out, W / L record what would have happened (again: cleared)
-      if (b.result === 'cash-out' && (k === 'w' || k === 'l')) return settle.wouldHave(b, k === 'w' ? 'won' : 'lost');
-      if (b.result !== 'pending') return notify(`Already settled (${RESULT_LABEL[b.result]}): change it on its result pill`, 'error');
-      if (k === 'c') settle.startCashout(b.id);
-      else settle.settleBet(b, SETTLE_KEYS[k]!, null, b.dutchId ? shown.filter((x) => x.dutchId === b.dutchId) : [b]);
+      settleBetKey(settle, notify, b, k, b.dutchId ? shown.filter((x) => x.dutchId === b.dutchId) : [b]);
     };
   });
   useEffect(() => {
@@ -615,7 +586,7 @@ function Bets() {
           </button>
         ))}
         <label className={`${settle.canUndo && lastUndo ? '' : 'ml-auto'} mr-3 flex items-center gap-1.5 text-xs text-zinc-400`} title="Open every bet's description under its row (D opens one)">
-          <input type="checkbox" checked={descSwitch} onChange={(e) => setDescSwitch(e.target.checked)} aria-label="Descriptions" />
+          <input type="checkbox" checked={desc.switchOn} onChange={(e) => setDescSwitch(e.target.checked)} aria-label="Descriptions" />
           Descriptions
         </label>
         <label className="mr-3 flex items-center gap-1.5 text-xs text-zinc-400" title="Each settled bet's swing: profit if it wins + stake if it loses; summed for each day and the period">

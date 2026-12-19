@@ -1,11 +1,12 @@
 'use client';
 
-// BT-137: opens a ladder in the Bets log, selected. The one place that knows where a ladder is opened.
+// BT-137: the one place that knows where a ladder is opened (BT-139: on the Ladders page), and a row of the Bets log.
 
 import { useRouter } from 'next/navigation';
 import { todayISO } from '@/lib/dates';
 import { filterBets, NO_FILTERS } from '@/lib/filters';
 import { periodRange } from '@/lib/period';
+import { ladderItems } from '@/lib/ladderLog';
 import { byMoney } from '@/lib/scope';
 import type { Bet } from '@/lib/types';
 import { useApp } from './AppProvider';
@@ -29,8 +30,14 @@ export function useOpenRow() {
   };
 }
 
+/** Opens a ladder on the Ladders page, selected. */
 export function useOpenLadder() {
   const { bets } = useApp();
-  const open = useOpenRow();
-  return (rolloverId: string) => open(`rollover:${rolloverId}`, bets.filter((b) => b.rolloverId === rolloverId));
+  const router = useRouter();
+  const [scope, setScope] = useMoneyScope();
+  return (rolloverId: string) => {
+    // the remembered money switch may leave it out: it widens, only then
+    if (!ladderItems(bets, scope).some((x) => x.id === rolloverId)) setScope('both');
+    router.push(`/ladders?sel=${encodeURIComponent(`rollover:${rolloverId}`)}`);
+  };
 }

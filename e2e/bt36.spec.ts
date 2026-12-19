@@ -3,7 +3,7 @@
 import { createBet, expect, test } from './helpers';
 
 test('BT-36: start / odds / rungs → table → override a rung → note and plan survive reload → Reset', async ({ page }) => {
-  await page.goto('/ladder-sim');
+  await page.goto('/ladders?tab=sim');
   await page.getByRole('button', { name: 'Reset' }).click();
   const rows = page.getByTestId('sim-row');
   // defaults: 100 @ 2.00 × 10
@@ -42,7 +42,7 @@ test('BT-36: start / odds / rungs → table → override a rung → note and pla
 });
 
 test('BT-36: target, needed odds, Try it, and Start this ladder opens the form as rung 1 with the goal', async ({ page, request, tag }) => {
-  await page.goto('/ladder-sim');
+  await page.goto('/ladders?tab=sim');
   await page.getByRole('button', { name: 'Reset' }).click();
   await page.getByLabel('Target').fill('1500');
   await expect(page.getByTestId('target-info')).toContainText('reached at rung 4');
@@ -75,7 +75,7 @@ test('BT-36: target, needed odds, Try it, and Start this ladder opens the form a
   await row.click();
   await row.getByRole('button', { name: 'More ladder actions' }).click();
   await page.getByRole('menuitem', { name: 'Open in sim' }).click();
-  await expect(page).toHaveURL(/\/ladder-sim$/);
+  await expect(page).toHaveURL(/\/ladders\?tab=sim$/);
   await expect(page.getByTestId('from-ladder')).toContainText('1 placed rung is locked');
   await expect(page.locator('[data-testid="sim-row"][data-rung="1"]').getByTestId('locked-rung')).toContainText('Pending');
   await expect(page.getByLabel('Note rung 1', { exact: true })).toHaveValue(`${tag} from sim`);
@@ -87,7 +87,7 @@ test('BT-36: an open ladder loads with its won rungs locked', async ({ page, req
   const id = `ro-${tag}`;
   const L = { goalRungs: 4, goalAmount: null, taken: false };
   await createBet(request, { betText: `${tag} one`, stake: 50, odds: 2, result: 'won', rolloverId: id, ladder: L });
-  await page.goto(`/ladder-sim?ladder=${id}`);
+  await page.goto(`/ladders?tab=sim&ladder=${id}`);
   await expect(page.getByTestId('from-ladder')).toBeVisible();
   await expect(page.getByTestId('sim-row')).toHaveCount(5);
   await expect(page.locator('[data-testid="sim-row"][data-rung="1"]').getByTestId('locked-rung')).toContainText('Won');

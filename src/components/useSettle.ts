@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { betLabel } from '@/lib/dutch';
-import { beforeOf, betResultChanges, legResultChanges, settleDutchRow, type DutchRowAction, type SettleChange, type SettleStep } from '@/lib/settle';
+import { beforeOf, betResultChanges, legResultChanges, SETTLE_KEYS, settleDutchRow, type DutchRowAction, type SettleChange, type SettleStep } from '@/lib/settle';
 import { RESULT_LABEL, type Bet, type Result, type WouldHave } from '@/lib/types';
 import { nextWouldHave } from '@/lib/woulda';
 import { useApp } from './AppProvider';
@@ -28,6 +28,24 @@ export interface Settler {
   /** The splits toggled as won (1-9) on a dutch, before Enter. */
   winners(dutchId: string): number[];
   toggleWinner(dutchId: string, n: number): void;
+}
+
+type Notify = (text: string, kind?: 'error') => void;
+
+/** A settle key (SETTLE_KEYS) on a bet's own row. */
+export function settleBetKey(settle: Settler, notify: Notify, b: Bet, key: string, group: Bet[] = [b]): void {
+  // BT-37: on a cash-out, W / L record what would have happened (again: cleared)
+  if (b.result === 'cash-out' && (key === 'w' || key === 'l')) return settle.wouldHave(b, key === 'w' ? 'won' : 'lost');
+  if (b.result !== 'pending') return notify(`Already settled (${RESULT_LABEL[b.result]}): change it on its result pill`, 'error');
+  if (key === 'c') settle.startCashout(b.id);
+  else settle.settleBet(b, SETTLE_KEYS[key]!, null, group);
+}
+
+/** The same on a shot's or ladder's row: it settles the bet being played. */
+export function settleChainKey(settle: Settler, notify: Notify, chain: Bet[], key: string): void {
+  const p = chain.find((b) => b.result === 'pending');
+  if (!p) return notify('Nothing pending in this shot: settle its bets on their own rows', 'error');
+  settleBetKey(settle, notify, p, key);
 }
 
 const ACTION_LABEL = (a: DutchRowAction, bets: Bet[]) =>
