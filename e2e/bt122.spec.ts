@@ -86,7 +86,8 @@ test('BT-122: Copy picture holds the selections and the results, greyed with not
   expect(targetPic.controls).toBe(0);
   for (const s of ['Target odds 1.50', `${tag} Home`, `${tag} Away`, `needs ${needed}`, 'Missing split needs', 'Every split returns']) expect(targetPic.text).toContain(s);
   expect(targetPic.tables).toEqual(['Stake per split']);
-  expect((await clipboardPng(page)).types).toContain('image/png');
+  // the first copy's notice can still be up while this picture is being written: a read then is refused ("Clipboard data has changed")
+  await expect(async () => expect((await clipboardPng(page)).types).toContain('image/png')).toPass({ timeout: 10_000 });
 
   // nothing is logged or saved
   expect(await betsTagged(request, tag)).toHaveLength(0);
