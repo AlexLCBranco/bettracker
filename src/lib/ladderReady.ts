@@ -2,18 +2,19 @@
 // The list is worked out from the bets and the batches, so a win that is gone leaves it, and one whose ladder is deleted
 // comes back. Only dismissals are saved (table `ladder_dismissed`, by `winKey`), so they hold on every device.
 
-import type { WinSource } from './betSource';
-import { dutchName } from './dutchName';
+import { winKey, type WinSource } from './betSource';
+import { dutchName, rolloverName } from './dutchName';
 import type { DutchNotes } from './dutchNotes';
-import { dutchLadders, wonSplits } from './ladderMoney';
-import { ladderFromDutch, ladderFromPP, laddersFrom, type LadderFrom } from './ladderStart';
+import { wonSplits } from './ladderMoney';
+import { ladderFromDutch, ladderFromPP, laddersByWin, type LadderFrom } from './ladderStart';
+import { dutchOneWin, rolloverWin, type BetWin } from './ladderWins';
 import { ticketView, type PPBatch } from './pp';
-import { chainOrder } from './rollover';
-import type { NameCasing } from './tidy';
-import type { Bet } from './types';
+import { canStartLadder, chainOrder, chainsOf, ridesOn } from './rollover';
+import { betLabel } from './dutch';
+import { tidyText, type NameCasing } from './tidy';
+import type { Bet, Money } from './types';
 
-/** A win's name in the dismissals. */
-export const winKey = (s: WinSource): string => (s.kind === 'pp-win' ? `pp:${s.batch}:${s.ticket}` : `dutch:${s.dutch}`);
+export { winKey };
 
 const KEY = /^(dutch:[A-Za-z0-9_-]{1,100}|pp:[A-Za-z0-9_-]{1,100}:[A-Za-z0-9_-]{1,100})$/;
 export const isWinKey = (v: unknown): v is string => typeof v === 'string' && KEY.test(v);
@@ -59,18 +60,54 @@ export function dutchWins(bets: Bet[], notes: DutchNotes = {}, names?: NameCasin
   });
 }
 
+const lastDay = (bets: Bet[]) => bets.map((b) => b.gameDate || b.placedDate).sort().at(-1)!;
+const lastLogged = (bets: Bet[]) => bets.map((b) => b.createdAt).sort().at(-1)!;
+
+/** Every finished rollover that won, and every dutch won on one side. Never reminded of: a ladder starts from their row or from "New ladder". */
+export function betWins(bets: Bet[], notes: DutchNotes = {}, names?: NameCasing): ReadyWin[] {
+  const line = (of: 'rollover' | 'dutch', id: string, group: Bet[], win: BetWin | null, name: () => string): ReadyWin[] => {
+    if (!win) return [];
+    const source: WinSource = { kind: 'bet-win', of, id };
+    return [{ key: winKey(source), from: { prefill: { stake: String(win.amount), money: win.money, book: win.book }, source }, amount: win.amount, name: name(), date: lastDay(group), createdAt: lastLogged(group) }];
+  };
+  return [
+    ...[...chainsOf(bets)].flatMap(([id, chain]) => line('rollover', id, chain, rolloverWin(chain), () => rolloverName(notes[id], chain, notes, names))),
+    ...[...groupDutches(bets)].flatMap(([id, dutch]) => line('dutch', id, dutch, dutchOneWin(dutch), () => dutchName(notes[id], dutch, names))),
+  ];
+}
+
+/** A win in the New ladder window: `bet`, a won single bet or combination, which becomes rung 1; else `win`, whose payout is the first stake. */
+export interface PickWin extends Pick<ReadyWin, 'key' | 'amount' | 'name' | 'date' | 'createdAt'> {
+  money: Money;
+  what: string;
+  win?: ReadyWin;
+  bet?: Bet;
+}
+
+const whatOf = (s: WinSource) => (s.kind === 'pp-win' ? 'PP' : s.kind === 'dutch-win' ? 'Double dutch' : s.of === 'rollover' ? 'Rollover' : 'Dutch');
+
+/** Every win a ladder can start from now, newest first. `wins`: the ones `readyWins` keeps. */
+export function pickWins(wins: ReadyWin[], bets: Bet[], names?: NameCasing): PickWin[] {
+  return [
+    ...wins.map((win) => ({ key: win.key, amount: win.amount, name: win.name, date: win.date, createdAt: win.createdAt, money: win.from.prefill.money!, what: whatOf(win.from.source), win })),
+    ...bets.filter(canStartLadder).map((bet) => ({
+      key: `bet:${bet.id}`,
+      ...ridesOn(bet),
+      name: tidyText(bet.betText || betLabel(bet), names) || 'Bet',
+      date: bet.gameDate || bet.placedDate,
+      createdAt: bet.createdAt,
+      what: bet.result === 'cash-out' ? 'Cash-out' : bet.type === 'combination' ? 'Combination' : 'Single',
+      bet,
+    })),
+  ].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt) || a.key.localeCompare(b.key));
+}
+
 /** The lines to show, newest first: no ladder started from the win, and not dismissed. */
 export function readyWins(wins: ReadyWin[], bets: Bet[], dismissed: readonly string[]): ReadyWin[] {
   const gone = new Set(dismissed);
-  const dutches = dutchLadders(bets);
-  const started = new Map<string, Map<string, string>>();
-  const hasLadder = (s: WinSource) => {
-    if (s.kind === 'dutch-win') return dutches.has(s.dutch);
-    if (!started.has(s.batch)) started.set(s.batch, laddersFrom(bets, s.batch));
-    return started.get(s.batch)!.has(s.ticket);
-  };
+  const started = laddersByWin(bets);
   return wins
-    .filter((w) => !gone.has(w.key) && !hasLadder(w.from.source))
+    .filter((w) => !gone.has(w.key) && !started.has(w.key))
     .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt) || b.name.localeCompare(a.name, undefined, { numeric: true }));
 }
 

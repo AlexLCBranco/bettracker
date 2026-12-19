@@ -3,11 +3,12 @@
 // and its batch, or the dutch, are never written. A PP's win changes no total: the ladder is a ladder like any other. A
 // dutch's is money its bets made already, so it is moved from the dutch to the ladder (src/lib/ladderMoney.ts).
 
-import { isWinSource, type BetSource, type PPWinSource, type WinSource } from './betSource';
-import { dutchName } from './dutchName';
+import { isWinSource, winKey, type BetSource, type PPWinSource, type WinSource } from './betSource';
+import { dutchName, rolloverName } from './dutchName';
 import type { DutchNotes } from './dutchNotes';
 import type { BetForm } from './form';
 import { dutchExtra, dutchLadders, dutchWin } from './ladderMoney';
+import { betsOfWin, betWin } from './ladderWins';
 import { formatMoney, MONEY_SYMBOL, profitMoney } from './money';
 import { ticketView, type PPBatch, type TicketResult, type TicketView } from './pp';
 import { chainOrder, chainPending, chainSummary } from './rollover';
@@ -49,6 +50,16 @@ export function ladderFromDutch(dutch: Bet[]): LadderFrom | null {
 export function ladderSource(chain: Pick<Bet, 'source' | 'ladder'>[]): WinSource | null {
   for (const b of chain) if (b.ladder && isWinSource(b.source)) return b.source;
   return null;
+}
+
+/** The ladder started from each win, by the win's key (the oldest one, should there ever be two). */
+export function laddersByWin(bets: Bet[]): Map<string, string> {
+  const m = new Map<string, string>();
+  for (const b of chainOrder(bets.filter((x) => x.rolloverId && x.ladder))) {
+    const s = ladderSource([b]);
+    if (s && !m.has(winKey(s))) m.set(winKey(s), b.rolloverId!);
+  }
+  return m;
 }
 
 /** The ladder started from each PP of a batch, by the PP's id (the oldest one, should there ever be two). */
@@ -118,10 +129,26 @@ export function dutchOrigin(chain: Bet[], bets: Bet[], notes: DutchNotes, names?
   return { dutch: dutch[0]!.dutchId!, name: dutchName(notes[dutch[0]!.dutchId!], dutch, names), warning };
 }
 
+/** The name of the rollover or the one-sided dutch win a source points at; null when it is gone. */
+export function betWinName(source: BetSource | null | undefined, bets: Bet[], notes: DutchNotes, names?: NameCasing): string | null {
+  if (source?.kind !== 'bet-win') return null;
+  const of = chainOrder(betsOfWin(source, bets));
+  if (!of.length) return null;
+  return source.of === 'rollover' ? rolloverName(notes[source.id], of, notes, names) : dutchName(notes[source.id], of, names);
+}
+
+/** Where a ladder came from, when it was a won rollover or a dutch won on one side; null otherwise, or when it is deleted since. */
+export function betWinOrigin(chain: Bet[], bets: Bet[], notes: DutchNotes, names?: NameCasing): { key: string; name: string; bets: Bet[]; warning: string | null } | null {
+  const source = ladderSource(chain);
+  const name = betWinName(source, bets, notes, names);
+  if (source?.kind !== 'bet-win' || name == null) return null;
+  return { key: `${source.of}:${source.id}`, name, bets: betsOfWin(source, bets), warning: betWin(source, bets) ? null : `that ${source.of} is not a win any more` };
+}
+
 export interface WinInfo {
   /** "PP 7, Batch 18/12", or the dutch's name. */
   name: string;
-  what: 'PP' | 'dutch';
+  what: 'PP' | 'dutch' | 'rollover';
   /** What can ride. */
   paid: number;
   money: Money;
@@ -137,6 +164,10 @@ export function winInfo(source: BetSource | null | undefined, o: { bets: Bet[]; 
     const dutch = chainOrder(o.bets.filter((b) => b.dutchId === source.dutch));
     const win = dutchExtra(dutch);
     return win && { name: dutchName(o.notes[source.dutch], dutch, o.names), what: 'dutch', paid: win.amount, money: win.money, kept: win.kept, ladder: dutchLadders(o.bets).get(source.dutch) };
+  }
+  if (source?.kind === 'bet-win') {
+    const win = betWin(source, o.bets);
+    return win && { name: betWinName(source, o.bets, o.notes, o.names)!, what: source.of, paid: win.amount, money: win.money, ladder: laddersByWin(o.bets).get(winKey(source)) };
   }
   const pp = ppOf(source, o.batches);
   return pp && { name: pp.name, what: 'PP', paid: pp.view.potential, money: profitMoney(pp.batch.money), ladder: laddersFrom(o.bets, pp.batch.id).get(pp.view.ticket.id) };

@@ -110,6 +110,10 @@ test('BT-138: one winner shows nothing; a hypothetical double win is marked, and
   await expect(line(page, tag)).toHaveCount(0);
   await row.hover();
   await expect(row.getByTestId('dutch-start-ladder')).toHaveCount(0);
+  // only in its menu
+  await row.getByRole('button', { name: 'More dutch actions' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Start ladder' })).toBeVisible();
+  await page.keyboard.press('Escape');
   await saved(page);
 
   const lost = (await betsTagged(request, tag)).find((b) => b.result === 'lost')!;

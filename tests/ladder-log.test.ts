@@ -62,6 +62,7 @@ describe('the record', () => {
     expect(r.from.map((f) => [f.kind, f.started, f.playing, f.won, f.lost, f.netProfit])).toEqual([
       ['dutch', 1, 0, 0, 1, 0],
       ['pp', 1, 0, 0, 1, -1000],
+      ['win', 0, 0, 0, 0, 0],
       ['bet', 5, 2, 1, 1, 250],
     ]);
     const alone = ladderRecord(ladderItems(withLadderWins(all.filter((b) => b.dutchId !== 'd')), 'real'));

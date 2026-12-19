@@ -1,0 +1,237 @@
+'use client';
+
+// "New ladder" on the Ladders page: pick a win, or type any amount in R$, B$ or H$; then its first bet now, or later (the
+// ladder waits on the page, src/lib/ladderSeed.ts). And the lines of the ladders waiting.
+
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { formatDate } from '@/lib/dates';
+import { pickWins, readyWins, type PickWin } from '@/lib/ladderReady';
+import type { LadderSeed } from '@/lib/ladderSeed';
+import { betWinName, ppOf } from '@/lib/ladderStart';
+import { dutchName } from '@/lib/dutchName';
+import { winKey } from '@/lib/betSource';
+import { formatMoney, MONEY_SYMBOL, parseNumber, profitMoney } from '@/lib/money';
+import { newRolloverId } from '@/lib/rollover';
+import type { Money } from '@/lib/types';
+import { readStake } from '@/lib/units';
+import { useApp } from './AppProvider';
+import { MoneySelect } from './Money';
+import { MONEY_TEXT } from './moneyStyle';
+import type { Rollover } from './useRollover';
+
+/** Wins listed before typing in the search box narrows them. */
+const SHOWN = 50;
+
+/** Opens the bet form for a ladder's first bet: its amount, money, goal and where it came from filled in. */
+function useFirstBet() {
+  const { openNew } = useApp();
+  return (s: LadderSeed) =>
+    openNew({ stake: String(s.amount), money: s.money, ...(s.book ? { book: s.book } : {}) }, undefined, { goalRungs: s.goalRungs, goalAmount: s.goalAmount, id: s.id }, s.source ? { source: s.source } : undefined);
+}
+
+export function NewLadder({ rollover, onClose }: { rollover: Rollover; onClose(): void }) {
+  const { bets, ladderWins, waitingLadders, names, units, saveLadderSeed } = useApp();
+  const firstBet = useFirstBet();
+  const wins = useMemo(
+    () => pickWins(readyWins([...ladderWins.values()], bets, waitingLadders.flatMap((s) => (s.source ? [winKey(s.source)] : []))), bets, names),
+    [ladderWins, bets, waitingLadders, names],
+  );
+  const [how, setHow] = useState<'win' | 'amount'>(wins.length ? 'win' : 'amount');
+  const [search, setSearch] = useState('');
+  const [key, setKey] = useState<string | null>(null);
+  const [amount, setAmount] = useState('');
+  const [money, setMoney] = useState<Money>('real');
+  const [rungs, setRungs] = useState('');
+  const [goal, setGoal] = useState('');
+  const [error, setError] = useState('');
+  const amountRef = useRef<HTMLInputElement>(null);
+  const box = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (how === 'amount') amountRef.current?.focus();
+    else box.current?.querySelector<HTMLInputElement>('input[type=search]')?.focus();
+  }, [how]);
+
+  const words = search.trim().toLowerCase();
+  const found = words ? wins.filter((w) => `${w.name} ${w.what} ${formatDate(w.date)}`.toLowerCase().includes(words)) : wins;
+  const picked = how === 'win' ? found.find((w) => w.key === key) : undefined;
+  // a won bet is rung 1 itself: all it paid rides
+  const bet = picked?.bet;
+  const moneyNow = picked ? picked.money : money;
+  const pick = (w: PickWin) => {
+    setKey(w.key);
+    setAmount(String(w.amount));
+    setError('');
+  };
+  const go = (now: boolean) => {
+    if (how === 'win' && !picked) return setError('Pick the win it starts from');
+    const gr = rungs.trim() ? Math.round(parseNumber(rungs) ?? NaN) : null;
+    const ga = goal.trim() ? parseNumber(goal) : null;
+    if ((gr != null && !(gr >= 1 && gr <= 100)) || (goal.trim() && !(ga != null && ga > 0))) return setError('The goal is 1 to 100 rungs, or an amount above 0');
+    const goals = { goalRungs: gr, goalAmount: ga };
+    if (bet) {
+      rollover.startLadder(bet, goals, now);
+      return onClose();
+    }
+    const typed = readStake(amount, moneyNow, units.unitSizes);
+    if (!typed) return setError('Type the amount it starts with');
+    if (!typed.ok) return setError(typed.error);
+    if (!(typed.amount > 0)) return setError('The amount must be above 0');
+    if (picked && typed.money !== picked.money) return setError(`That win paid in ${MONEY_SYMBOL[picked.money]}`);
+    const from = picked?.win?.from;
+    const seed: LadderSeed = { id: newRolloverId(), amount: typed.amount, money: typed.money, book: from?.prefill.book ?? '', source: from?.source ?? null, ...goals, createdAt: new Date().toISOString() };
+    if (now) firstBet(seed);
+    else saveLadderSeed(seed);
+    onClose();
+  };
+
+  return (
+    <div className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-black/70 p-4 pt-10" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <form
+        ref={box}
+        role="dialog"
+        aria-modal="true"
+        aria-label="New ladder"
+        className="card w-full max-w-xl space-y-4 p-5"
+        onKeyDown={(e) => {
+          // the page's own keys (N, A, Z…) stay out of it
+          e.stopPropagation();
+          if (e.key === 'Escape') onClose();
+        }}
+        onSubmit={(e) => {
+          e.preventDefault();
+          go(true);
+        }}
+      >
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-semibold">New ladder</h2>
+          <span className="text-xs text-zinc-500">Enter adds the first bet · Esc closes</span>
+        </div>
+        <div role="radiogroup" aria-label="Starts from" className="inline-flex rounded-md border border-zinc-700 p-0.5 text-sm">
+          {(['win', 'amount'] as const).map((h) => (
+            <button
+              key={h}
+              type="button"
+              role="radio"
+              aria-checked={how === h}
+              className={`rounded px-3 py-1 ${how === h ? 'bg-indigo-500/25 text-indigo-100' : 'text-zinc-400 hover:text-white'}`}
+              onClick={() => {
+                setHow(h);
+                setKey(null);
+                setAmount('');
+                setError('');
+              }}
+            >
+              {h === 'win' ? 'From a win' : 'Any amount'}
+            </button>
+          ))}
+        </div>
+
+        {how === 'win' && (
+          <div className="space-y-2">
+            <input type="search" className="field" placeholder="Search your wins" aria-label="Search your wins" value={search} onChange={(e) => setSearch(e.target.value)} />
+            <div role="listbox" aria-label="Wins" className="max-h-64 divide-y divide-zinc-800 overflow-y-auto rounded-md border border-zinc-800">
+              {found.slice(0, SHOWN).map((w) => (
+                <button
+                  key={w.key}
+                  type="button"
+                  role="option"
+                  aria-selected={key === w.key}
+                  className={`flex w-full items-baseline gap-3 px-3 py-1.5 text-left text-sm ${key === w.key ? 'bg-indigo-500/20' : 'hover:bg-zinc-900'}`}
+                  onClick={() => pick(w)}
+                  data-win={w.key}
+                >
+                  <b className={`shrink-0 tabular-nums ${MONEY_TEXT[w.money] || 'text-white'}`}>{formatMoney(w.amount, w.money)}</b>
+                  <span className="min-w-0 flex-1 text-zinc-200 [overflow-wrap:anywhere]">{w.name}</span>
+                  <span className="shrink-0 text-xs text-zinc-500">
+                    {w.what} · {formatDate(w.date)}
+                  </span>
+                </button>
+              ))}
+              {!found.length && <p className="px-3 py-4 text-center text-sm text-zinc-500">{wins.length ? 'No win matches.' : 'No win is free to start a ladder. Use any amount instead.'}</p>}
+            </div>
+            {found.length > SHOWN && <p className="text-xs text-zinc-500">The newest {SHOWN} of {found.length}. Search to find an older one.</p>}
+          </div>
+        )}
+
+        {(how === 'amount' || picked) && (
+          <div className="flex flex-wrap items-end gap-3">
+            <Label text={`Starts with (${MONEY_SYMBOL[moneyNow]})`}>
+              <input ref={amountRef} className="field w-36" inputMode="decimal" value={amount} readOnly={!!bet} placeholder='150 or "1u"' title={bet ? 'All it paid rides on the next rung' : 'An amount, or units: "1u"'} onChange={(e) => setAmount(e.target.value)} aria-label="Starts with" />
+            </Label>
+            {how === 'amount' && (
+              <Label text="Money">
+                <MoneySelect value={money} onChange={setMoney} className="field w-44" />
+              </Label>
+            )}
+            <Label text="Goal (optional)">
+              <span className="flex items-center gap-2">
+                <input className="field w-20" inputMode="numeric" placeholder="rungs" value={rungs} onChange={(e) => setRungs(e.target.value)} aria-label="Goal rungs" />
+                <span className="text-xs text-zinc-500">or</span>
+                <input className="field w-28" inputMode="decimal" placeholder={`${MONEY_SYMBOL[profitMoney(moneyNow)]} amount`} value={goal} onChange={(e) => setGoal(e.target.value)} aria-label="Goal amount" />
+              </span>
+            </Label>
+          </div>
+        )}
+        {bet && <p className="text-sm text-zinc-400">This bet becomes rung 1. All it paid goes on rung 2.</p>}
+        {moneyNow === 'bonus' && <p className="text-sm text-amber-300">Bonus money: when rung 1 wins, only its winnings go on, as R$.</p>}
+        {error && (
+          <p role="alert" className="text-sm text-red-400">
+            {error}
+          </p>
+        )}
+        <div className="flex justify-end gap-2">
+          <button type="button" className="btn" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="button" className="btn" onClick={() => go(false)} title="The ladder waits on this page until you add its bet">
+            Start, bet later
+          </button>
+          <button type="submit" className="btn btn-primary">
+            {bet ? 'Add rung 2' : 'Add first bet'}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+const Label = ({ text, children }: { text: string; children: ReactNode }) => (
+  <label className="block space-y-1 text-xs text-zinc-400">
+    <span className="block">{text}</span>
+    {children}
+  </label>
+);
+
+/** The ladders waiting for their first bet, in any money: the money filter never hides them. */
+export function WaitingLadders() {
+  const { waitingLadders: seeds, removeLadderSeed, loaded, bets, batches, dutchNotes, names } = useApp();
+  const firstBet = useFirstBet();
+  if (!loaded || !seeds.length) return null;
+  const from = (s: LadderSeed) => {
+    if (!s.source) return 'a typed amount';
+    const d = s.source.kind === 'dutch-win' ? s.source.dutch : null;
+    const dutch = d ? bets.filter((b) => b.dutchId === d) : [];
+    return (dutch.length ? dutchName(dutchNotes[d!], dutch, names) : (ppOf(s.source, batches)?.name ?? betWinName(s.source, bets, dutchNotes, names))) ?? 'a win deleted since';
+  };
+  return (
+    <section aria-label="Ladders waiting for their first bet" className="card divide-y divide-zinc-800 border-indigo-500/40" data-testid="ladders-waiting">
+      {seeds.map((s) => (
+        <div key={s.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1.5 text-sm text-zinc-200" data-testid="ladder-waiting" data-seed={s.id}>
+          <span className="min-w-0 [overflow-wrap:anywhere]">
+            <span className="font-semibold text-indigo-200">Waiting for its first bet:</span> <b className={MONEY_TEXT[s.money] || 'text-white'}>{formatMoney(s.amount, s.money)}</b> from {from(s)}
+            {s.goalRungs != null && <span className="text-zinc-400"> · goal {s.goalRungs} rungs</span>}
+            {s.goalRungs == null && s.goalAmount != null && <span className="text-zinc-400"> · goal {formatMoney(s.goalAmount, profitMoney(s.money))}</span>}
+          </span>
+          <span className="ml-auto flex shrink-0 items-center gap-2">
+            <button type="button" className="rounded border border-indigo-700 px-2 py-0.5 text-xs font-semibold text-indigo-200 hover:bg-indigo-600/30" onClick={() => firstBet(s)}>
+              Add first bet
+            </button>
+            <button type="button" className="rounded px-1.5 py-0.5 text-xs text-zinc-400 hover:bg-zinc-800 hover:text-white" onClick={() => removeLadderSeed(s)}>
+              Remove
+            </button>
+          </span>
+        </div>
+      ))}
+    </section>
+  );
+}

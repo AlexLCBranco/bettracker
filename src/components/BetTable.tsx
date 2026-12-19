@@ -54,10 +54,10 @@ import { PartTag } from './PartChips';
 import { SwingLine, SwingTotal } from './Swing';
 import { rambleBetUrl, rambleGameUrl } from '@/lib/ramble';
 import { ppLegsOf } from '@/lib/ppBets';
-import { dutchOrigin, ladderOrigin } from '@/lib/ladderStart';
+import { betWinOrigin, dutchOrigin, ladderOrigin } from '@/lib/ladderStart';
 import { ladderFromKind, ladderLine } from '@/lib/ladderLog';
 import { movedText } from '@/lib/ladderMoney';
-import { winKey } from '@/lib/ladderReady';
+import { winKey } from '@/lib/betSource';
 import { useStartLadder } from './LadderReady';
 import { useOpenLadder, useOpenRow } from './useOpenLadder';
 import { dutchQueue, sharedLegOf } from '@/lib/settle';
@@ -736,11 +736,13 @@ function RolloverNotesRow({ rolloverId, bets, control }: { rolloverId: string; b
 }
 
 function DutchGroup({ bets, dutchId, day, open, toggle, selected, multi, desc, select, settle, annotating, annotate, rollover }: { bets: Bet[]; dutchId: string } & RowProps) {
-  const { removeDutch, openDutch, names: nameCasing, gameLinks, dutchNotes, nba, saveDutchNote, ladderWins, dutchLadders } = useApp();
+  const { removeDutch, openDutch, names: nameCasing, gameLinks, dutchNotes, nba, saveDutchNote, ladderWins, dutchLadders, startedLadders } = useApp();
   // BT-138: the ladder its extra win started, or the win to start one with
-  const ladderId = dutchLadders.get(dutchId);
-  const win = ladderId ? undefined : ladderWins.get(winKey({ kind: 'dutch-win', dutch: dutchId }));
-  const moved = ladderId ? movedText(bets) : null;
+  const extraLadder = dutchLadders.get(dutchId);
+  const oneWin = winKey({ kind: 'bet-win', of: 'dutch', id: dutchId });
+  const ladderId = extraLadder ?? startedLadders.get(oneWin);
+  const win = ladderId ? undefined : (ladderWins.get(winKey({ kind: 'dutch-win', dutch: dutchId })) ?? ladderWins.get(oneWin));
+  const moved = extraLadder ? movedText(bets) : null;
   const startLadder = useStartLadder();
   const openLadder = useOpenLadder();
   const s = dutchSummary(bets);
@@ -860,7 +862,7 @@ function DutchGroup({ bets, dutchId, day, open, toggle, selected, multi, desc, s
                   {moved.text}: <span className={MONEY_TEXT[moved.money] || 'text-zinc-200'}>{formatMoney(moved.amount, moved.money)}</span>
                 </>
               ) : (
-                'Its extra win started a ladder'
+                `Its ${extraLadder ? 'extra win' : 'win'} started a ladder`
               )}
               {' · '}
               <button
@@ -902,7 +904,8 @@ function DutchGroup({ bets, dutchId, day, open, toggle, selected, multi, desc, s
               <DutchSettleButtons dutchId={dutchId} bets={bets} onSettle={(a) => settle.settleDutch(dutchId, bets, a)} />
             )}
             <span className={HOVER_ONLY} data-testid="row-actions">
-              {win && (
+              {/* a dutch won on one side has it in the ⋯ menu only */}
+              {win?.from.source.kind === 'dutch-win' && (
                 <button
                   className="whitespace-nowrap rounded px-1.5 py-0.5 text-xs font-semibold text-indigo-200 hover:bg-indigo-600/30"
                   title={`Start a ladder with the dutch's extra win, ${formatMoney(win.amount, win.from.prefill.money)}: opens the bet form filled in`}
@@ -990,7 +993,13 @@ const CHAIN_LABEL: Record<ChainOutcome, string> = { pending: 'Pending', open: 'O
  * bet needs, with Add leg and Close.
  */
 function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, multi, desc, whatIf = NO_WHATIF, select, settle, annotating, annotate, rollover, ladderLog }: { bets: Bet[]; rolloverId: string } & RowProps) {
-  const { names: nameCasing, remove, undoGroup, bets: allBets, units, dutchNotes, batches } = useApp();
+  const { names: nameCasing, remove, undoGroup, bets: allBets, units, dutchNotes, batches, ladderWins, startedLadders } = useApp();
+  // a finished rollover that won can start a ladder with what it paid
+  const winOf = winKey({ kind: 'bet-win', of: 'rollover', id: rolloverId });
+  const startedId = startedLadders.get(winOf);
+  const win = startedId ? undefined : ladderWins.get(winOf);
+  const startLadder = useStartLadder();
+  const openLadder = useOpenLadder();
   // BT-39: a shot banked from a dutch split counts the whole dutch's stake in its odds
   const s = chainSummary(raw, allBets);
   const bets = s.bets;
@@ -1024,6 +1033,7 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
   const origin = ladder ? ladderOrigin(bets, batches) : null;
   // BT-138: or the dutch
   const dutchFrom = ladder ? dutchOrigin(bets, allBets, dutchNotes, nameCasing) : null;
+  const winFrom = ladder ? betWinOrigin(bets, allBets, dutchNotes, nameCasing) : null;
   const openRow = useOpenRow();
   const [goalOpen, setGoalOpen] = useState(false);
   const router = useRouter();
@@ -1153,10 +1163,32 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
               )}
             </div>
           )}
+          {winFrom && (
+            <div className="text-[12px] leading-5 text-zinc-400 [overflow-wrap:anywhere]" data-testid="ladder-origin">
+              from{' '}
+              <button
+                type="button"
+                className="text-left text-indigo-200 hover:underline"
+                title="Show where the money came from"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  openRow(winFrom.key, winFrom.bets);
+                }}
+                data-testid="ladder-from"
+              >
+                {winFrom.name}
+              </button>
+              {winFrom.warning && (
+                <span className="text-amber-300" data-testid="ladder-warning">
+                  {' · '}⚠ {winFrom.warning}
+                </span>
+              )}
+            </div>
+          )}
           {/* BT-139: no link to show: a plain bet, or a win whose PP or dutch is gone */}
-          {ladderLog && ladder && !origin && !dutchFrom && (
+          {ladderLog && ladder && !origin && !dutchFrom && !winFrom && (
             <div className="text-[12px] leading-5 text-zinc-400" data-testid="ladder-origin">
-              {{ dutch: 'from a double dutch deleted since', pp: 'from a PP deleted since', bet: 'from a plain bet' }[ladderFromKind(bets)]}
+              {{ dutch: 'from a double dutch deleted since', pp: 'from a PP deleted since', win: 'from a rollover or dutch deleted since', bet: 'from a plain bet' }[ladderFromKind(bets)]}
             </div>
           )}
           {goalOpen && ladder && (
@@ -1292,6 +1324,19 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
                   Bank
                 </button>
               )}
+              {win && (
+                <button
+                  className="whitespace-nowrap rounded px-1.5 py-0.5 text-xs font-semibold text-indigo-200 hover:bg-indigo-600/30"
+                  title={`Start a ladder with the ${formatMoney(win.amount, win.from.prefill.money)} this rollover paid: opens the bet form filled in`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    startLadder(win.from);
+                  }}
+                  data-testid="rollover-start-ladder"
+                >
+                  Start ladder
+                </button>
+              )}
               {/* the label button, when the row has no settle or leg buttons to share the column with (always in the ⋯ menu, and T) */}
               {!isOpen && !pendingBet && <AnnotateButton onClick={annotateHere} short />}
               <RowMenu
@@ -1299,6 +1344,8 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
                 items={[
                   { label: 'Label', icon: '#', onClick: annotateHere },
                   ...(bankable ? [{ label: 'Bank for rollover', icon: '⤴', onClick: () => rollover.bank(last) }] : []),
+                  ...(win ? [{ label: 'Start ladder', icon: '⇈', onClick: () => startLadder(win.from) }] : []),
+                  ...(startedId ? [{ label: 'View ladder', icon: '⇈', onClick: () => openLadder(startedId) }] : []),
                   ...(isOpen && !ladder ? [{ label: 'Close shot', icon: '■', onClick: () => rollover.close(bets) }] : []),
                   ...(ladder ? [{ label: 'Set goal', icon: '◎', onClick: () => setGoalOpen(true) }] : []),
                   ...(ladderLog ? [{ label: 'Show in Bets', icon: '↗', onClick: () => openRow(key, raw) }] : []),

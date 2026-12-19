@@ -10,11 +10,11 @@ import { byMoney } from './scope';
 import type { Bet, Money } from './types';
 
 /** Where a ladder came from. It stays what it was when the dutch or the PP is deleted since. */
-export type LadderFromKind = 'dutch' | 'pp' | 'bet';
-export const LADDER_FROM: LadderFromKind[] = ['dutch', 'pp', 'bet'];
-export const LADDER_FROM_LABEL: Record<LadderFromKind, string> = { dutch: 'Double dutch', pp: 'PP', bet: 'Plain bet' };
+export type LadderFromKind = 'dutch' | 'pp' | 'win' | 'bet';
+export const LADDER_FROM: LadderFromKind[] = ['dutch', 'pp', 'win', 'bet'];
+export const LADDER_FROM_LABEL: Record<LadderFromKind, string> = { dutch: 'Double dutch', pp: 'PP', win: 'Rollover or dutch win', bet: 'Plain bet' };
 
-const KIND: Record<WinSource['kind'], LadderFromKind> = { 'dutch-win': 'dutch', 'pp-win': 'pp' };
+const KIND: Record<WinSource['kind'], LadderFromKind> = { 'dutch-win': 'dutch', 'pp-win': 'pp', 'bet-win': 'win' };
 export const ladderFromKind = (chain: Bet[]): LadderFromKind => {
   const s = ladderSource(chain);
   return s ? KIND[s.kind] : 'bet';

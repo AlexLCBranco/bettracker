@@ -199,7 +199,7 @@ test('BT-139: with no ladders, one line on what starts one and a button to the S
   // an empty log, whatever the database holds
   await page.route(/\/bets\/api\/bets$/, (r) => (r.request().method() === 'GET' ? r.fulfill({ json: [] }) : r.continue()));
   await page.goto('/ladders');
-  await expect(page.getByTestId('ladders-empty')).toContainText('No ladders yet. A double dutch win, a PP win, or the Ladder tick on a new bet starts one.');
+  await expect(page.getByTestId('ladders-empty')).toContainText('No ladders yet. Press New ladder: start from a win or from any amount.');
   await expect(page.getByTestId('ladder-report')).toHaveCount(0);
   await page.getByRole('button', { name: 'Plan one in the Sim' }).click();
   await expect(page).toHaveURL(/\/ladders\?tab=sim$/);

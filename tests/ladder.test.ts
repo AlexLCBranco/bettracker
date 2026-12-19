@@ -143,11 +143,13 @@ describe('shots unaffected', () => {
     const notBanked = [bet({ rolloverId: 's', stake: 100, odds: 1.6, result: 'won' }), bet({ rolloverId: 's', stake: 160, odds: 1.2, result: 'won', createdAt: '2026-11-21T00:00:00Z' })];
     expect(chainSummary(notBanked).outcome).toBe('won');
   });
-  it('rungs are never banked; a won plain bet can start a ladder (not bonus, not in a dutch or chain)', () => {
+  it('rungs are never banked; a bet won or cashed out in profit can start a ladder, in any money (not in a dutch or chain)', () => {
     const r = ladder('x', [{ result: 'won' }]);
     expect(canBank(r[0]!, r)).toBe(false);
     expect(canStartLadder(bet({ result: 'won' }))).toBe(true);
-    expect(canStartLadder(bet({ result: 'won', money: 'bonus' }))).toBe(false);
+    expect(canStartLadder(bet({ result: 'won', money: 'bonus' }))).toBe(true);
+    expect(canStartLadder(bet({ result: 'cash-out', cashout: 150 }))).toBe(true);
+    expect(canStartLadder(bet({ result: 'cash-out', cashout: 90 }))).toBe(false);
     expect(canStartLadder(bet({ result: 'pending' }))).toBe(false);
     expect(canStartLadder(bet({ result: 'won', dutchId: 'd' }))).toBe(false);
   });

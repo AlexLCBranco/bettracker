@@ -22,6 +22,7 @@ import { isOvertimeMark, legMark } from '../overtime';
 import { readSpecial, specialJSON } from '../occasion';
 import { readSource, sourceJSON } from '../betSource';
 import { pastWins } from '../ladderReady';
+import { readSeed, type LadderSeed } from '../ladderSeed';
 import { countPictures, readDataUrl, type Picture, type PictureCounts, type PictureInput } from '../pictures';
 import type { Slot } from '../descriptions';
 
@@ -220,6 +221,11 @@ const SCHEMA = [
     win TEXT PRIMARY KEY,
     at TEXT NOT NULL
   )`,
+  // the ladders waiting for their first bet (src/lib/ladderSeed.ts), each as JSON
+  `CREATE TABLE IF NOT EXISTS ladder_seeds (
+    id TEXT PRIMARY KEY,
+    data TEXT NOT NULL
+  )`,
 ];
 
 export async function db(): Promise<Client> {
@@ -353,6 +359,30 @@ export async function listLadderDismissed(): Promise<string[]> {
 
 export async function setLadderDismissed(win: string, dismissed: boolean): Promise<void> {
   await (await db()).execute(dismissed ? dismissWrite(win, new Date().toISOString()) : { sql: 'DELETE FROM ladder_dismissed WHERE win = ?', args: [win] });
+}
+
+/** The ladders waiting for their first bet, and the ones whose ladder has started since (src/lib/ladderSeed.ts tells them apart). */
+export async function listLadderSeeds(): Promise<LadderSeed[]> {
+  return (await (await db()).execute('SELECT data FROM ladder_seeds ORDER BY id')).rows.flatMap((r) => {
+    try {
+      return readSeed(JSON.parse(s(r.data))) ?? [];
+    } catch {
+      return [];
+    }
+  });
+}
+
+export async function saveLadderSeed(seed: LadderSeed): Promise<void> {
+  await (await db()).execute({ sql: 'INSERT INTO ladder_seeds (id, data) VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET data = excluded.data', args: [seed.id, JSON.stringify(seed)] });
+}
+
+export async function deleteLadderSeed(id: string): Promise<void> {
+  await (await db()).execute({ sql: 'DELETE FROM ladder_seeds WHERE id = ?', args: [id] });
+}
+
+/** Import: only the ones not here yet. */
+export async function importLadderSeeds(seeds: LadderSeed[]): Promise<void> {
+  if (seeds.length) await (await db()).batch(seeds.map((x) => ({ sql: 'INSERT OR IGNORE INTO ladder_seeds (id, data) VALUES (?, ?)', args: [x.id, JSON.stringify(x)] })), 'write');
 }
 
 /**

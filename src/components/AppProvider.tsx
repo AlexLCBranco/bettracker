@@ -30,7 +30,11 @@ import type { BetSource } from '@/lib/betSource';
 import { betChanges, legFromBet, legsTouched, undoChanges } from '@/lib/ppBets';
 import type { SettleChange } from '@/lib/settle';
 import { dutchLadders as laddersOfDutches, withLadderWins } from '@/lib/ladderMoney';
-import { dutchWins, ppWins, readyWins, type ReadyWin } from '@/lib/ladderReady';
+import { betWins, dutchWins, ppWins, readyWins, type ReadyWin } from '@/lib/ladderReady';
+import { waitingSeeds, type LadderSeed } from '@/lib/ladderSeed';
+import { laddersByWin } from '@/lib/ladderStart';
+import { winKey } from '@/lib/betSource';
+import { formatMoney } from '@/lib/money';
 
 /** How a write goes into the undo history: false keeps it out (a step recorded elsewhere covers it). */
 export type UndoAs = false | { label?: string; key?: string };
@@ -61,8 +65,8 @@ export interface RolloverAdd {
   onSaved?(bet: Bet): void;
 }
 
-/** BT-36: a new bet that starts a ladder (from the Ladder sim), with its goal. */
-export type LadderStart = { goalRungs: number | null; goalAmount: number | null };
+/** BT-36: a new bet that starts a ladder (from the Ladder sim), with its goal. `id`: the ladder's, when it was waiting for this bet. */
+export type LadderStart = { goalRungs: number | null; goalAmount: number | null; id?: string };
 
 /** BT-136: what a new bet is made from (BT-137: with the Ladder tick, the win a ladder starts from): the bet keeps `source`; `onSaved` runs once it is saved. */
 export interface BetFrom {
@@ -205,6 +209,13 @@ interface AppCtx {
   /** The reminders dismissed (for the export). Dismissing goes into the undo history. */
   ladderDismissed: string[];
   setLadderDismissed(win: Pick<ReadyWin, 'key' | 'name'>, dismissed: boolean): void;
+  /** Win key -> the ladder started from it. */
+  startedLadders: Map<string, string>;
+  /** The ladders put aside (for the export), and the ones still waiting for their first bet, newest first. Both changes go into the undo history. */
+  ladderSeeds: LadderSeed[];
+  waitingLadders: LadderSeed[];
+  saveLadderSeed(seed: LadderSeed): void;
+  removeLadderSeed(seed: LadderSeed): void;
   /**
    * Creates (no id) or replaces a whole batch; shown at once, put back if the server refuses. `strict` (BT-130): shown only
    * once saved, refused when the batch changed somewhere else meanwhile (this page then loads the new one), and the
@@ -291,6 +302,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
   const [lowestBets, setLowestBets] = useState<LowestBets>({});
   const [ladderDismissed, setDismissed] = useState<string[]>([]);
+  const [ladderSeeds, setSeeds] = useState<LadderSeed[]>([]);
   const [missions, setMissions] = useState<Mission[]>([]);
   const [units, setUnits] = useState<UnitSettings>({ unitSizes: NO_UNITS, offered: [] });
   const [gameLinks, setGameLinks] = useState<GameLink[]>([]);
@@ -336,10 +348,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [writes] = useState(refreshGate);
   useEffect(() => {
     // the quick-add box works before the bets have loaded: a bet saved meanwhile must not be wiped out by the first load
-    loadWhenQuiet(writes, () => Promise.all([api<Bet[]>('/api/bets'), api<MoneyEntry[]>('/api/money'), api<PPBatch[]>('/api/pp'), api<UnitSettings & { lowestBets: LowestBets; ladderDismissed: string[] }>('/api/units'), api<GameLink[]>('/api/game-links'), api<LabelTones>('/api/label-tones'), api<DutchNote[]>('/api/dutch-notes'), api<Mission[]>('/api/missions'), api<DayNote[]>('/api/day-notes')]))
-      .then(([b, e, p, { lowestBets: lows, ladderDismissed: gone, ...u }, g, t, dn, ms, days]) => {
+    loadWhenQuiet(writes, () => Promise.all([api<Bet[]>('/api/bets'), api<MoneyEntry[]>('/api/money'), api<PPBatch[]>('/api/pp'), api<UnitSettings & { lowestBets: LowestBets; ladderDismissed: string[]; ladderSeeds: LadderSeed[] }>('/api/units'), api<GameLink[]>('/api/game-links'), api<LabelTones>('/api/label-tones'), api<DutchNote[]>('/api/dutch-notes'), api<Mission[]>('/api/missions'), api<DayNote[]>('/api/day-notes')]))
+      .then(([b, e, p, { lowestBets: lows, ladderDismissed: gone, ladderSeeds: seeds, ...u }, g, t, dn, ms, days]) => {
         setLowestBets(lows);
         setDismissed(gone);
+        setSeeds(seeds);
         setMissions(ms);
         dayNotesRef.current = toDayNotes(days);
         setDayNotes(dayNotesRef.current);
@@ -422,9 +435,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setMissions(await api<Mission[]>('/api/missions'));
     dayNotesRef.current = toDayNotes(await api<DayNote[]>('/api/day-notes'));
     setDayNotes(dayNotesRef.current);
-    const u = await api<{ lowestBets: LowestBets; ladderDismissed: string[] }>('/api/units');
+    const u = await api<{ lowestBets: LowestBets; ladderDismissed: string[]; ladderSeeds: LadderSeed[] }>('/api/units');
     setLowestBets(u.lowestBets);
     setDismissed(u.ladderDismissed);
+    setSeeds(u.ladderSeeds);
     return r;
   }, [write, loadBatches]);
 
@@ -648,8 +662,43 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [notify, write],
   );
   // BT-138
-  const ladderWins = useMemo(() => new Map([...dutchWins(shown, dutchNotes, names), ...ppWins(batches, hypoUnit)].map((w) => [w.key, w])), [shown, dutchNotes, names, batches, hypoUnit]);
-  const readyLadders = useMemo(() => readyWins([...ladderWins.values()], shown, ladderDismissed), [ladderWins, shown, ladderDismissed]);
+  const ladderWins = useMemo(() => new Map([...dutchWins(shown, dutchNotes, names), ...ppWins(batches, hypoUnit), ...betWins(shown, dutchNotes, names)].map((w) => [w.key, w])), [shown, dutchNotes, names, batches, hypoUnit]);
+  const startedLadders = useMemo(() => laddersByWin(shown), [shown]);
+  const waitingLadders = useMemo(() => waitingSeeds(ladderSeeds, shown, startedLadders), [ladderSeeds, shown, startedLadders]);
+  // reminded of: double dutch wins and PPs (other wins start one from their row), not put aside for a ladder already
+  const readyLadders = useMemo(
+    () => readyWins([...ladderWins.values()].filter((w) => w.from.source.kind !== 'bet-win'), shown, [...ladderDismissed, ...waitingLadders.flatMap((s) => (s.source ? [winKey(s.source)] : []))]),
+    [ladderWins, shown, ladderDismissed, waitingLadders],
+  );
+  const putSeed = useCallback(
+    async (seed: LadderSeed, on: boolean) => {
+      const show = (v: boolean) => setSeeds((all) => [...all.filter((x) => x.id !== seed.id), ...(v ? [seed] : [])]);
+      show(on);
+      try {
+        await write('/api/ladder-seeds', { method: on ? 'PUT' : 'DELETE', body: JSON.stringify(on ? seed : { id: seed.id }) });
+      } catch (e) {
+        show(!on);
+        notify((e as Error).message, 'error');
+      }
+    },
+    [write, notify],
+  );
+  const saveLadderSeed = useCallback(
+    (seed: LadderSeed) => {
+      history.record({ label: `Ladder started: ${formatMoney(seed.amount, seed.money)}`, revert: () => putSeed(seed, false) });
+      void putSeed(seed, true);
+      notify('Ladder started. It waits here for its first bet.');
+    },
+    [history, putSeed, notify],
+  );
+  const removeLadderSeed = useCallback(
+    (seed: LadderSeed) => {
+      history.record({ label: `Removed a ladder of ${formatMoney(seed.amount, seed.money)}`, revert: () => putSeed(seed, true) });
+      void putSeed(seed, false);
+      notify('Ladder removed.');
+    },
+    [history, putSeed, notify],
+  );
   const dutchLadders = useMemo(() => laddersOfDutches(shown), [shown]);
   const setLadderDismissed = useCallback(
     (win: Pick<ReadyWin, 'key' | 'name'>, dismissed: boolean) => {
@@ -1151,6 +1200,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     dutchLadders,
     ladderDismissed,
     setLadderDismissed,
+    startedLadders,
+    ladderSeeds,
+    waitingLadders,
+    saveLadderSeed,
+    removeLadderSeed,
     applyUnits,
     restoreRescale,
     bets: shown,

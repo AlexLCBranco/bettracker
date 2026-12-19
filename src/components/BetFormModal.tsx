@@ -35,6 +35,7 @@ import { nationalTv } from '@/lib/boxScore';
 import { OccasionTicks, SpecialList } from './Occasion';
 import { stakeNote, winInfo } from '@/lib/ladderStart';
 import { isWinSource } from '@/lib/betSource';
+import { useHiddenLadder } from './useOpenLadder';
 import { legsText, openBetsFrom, settleSource, sharesGame } from '@/lib/ppBets';
 import { betLabel } from '@/lib/dutch';
 
@@ -77,6 +78,9 @@ function FormBody() {
   // BT-36: "Start this ladder" in the Ladder sim opens the form with the ladder ticked and the plan's goal
   const ladderStart = req?.mode === 'new' ? req.ladder : undefined;
   const [ladderOn, setLadderOn] = useState(!!ladderStart);
+  // a ladder that waited for this bet keeps its id; the next bet added starts one of its own
+  const [startId, setStartId] = useState(ladderStart?.id);
+  const hiddenLadder = useHiddenLadder();
   const [goalRungs, setGoalRungs] = useState(ladderStart?.goalRungs != null ? String(ladderStart.goalRungs) : '');
   const [goalAmount, setGoalAmount] = useState(ladderStart?.goalAmount != null ? String(ladderStart.goalAmount) : '');
   // BT-87: "Bank it if it wins" (a new bet under shot odds only); BT-101: on Edit bet too, from the bet's own
@@ -176,8 +180,9 @@ function FormBody() {
         const gr = goalRungs.trim() ? Math.round(parseNumber(goalRungs) ?? NaN) : null;
         const ga = goalAmount.trim() ? parseNumber(goalAmount) : null;
         if ((gr != null && !(gr >= 1)) || (goalAmount.trim() && ga == null)) throw new Error('The ladder goal must be a number of rungs or an amount');
-        saved = await create({ ...v.value, ...made, rolloverId: newRolloverId(), banked: false, ladder: { goalRungs: gr, goalAmount: ga, taken: false } });
+        saved = await create({ ...v.value, ...made, rolloverId: startId ?? newRolloverId(), banked: false, ladder: { goalRungs: gr, goalAmount: ga, taken: false } });
       } else saved = await create({ ...v.value, ...made, bankOnWin: bankOn && autoBankable(v.value) });
+      if (ladderOn) setStartId(undefined);
       from?.onSaved?.(saved);
       setFrom(undefined);
       await savePictures(saved.id);
@@ -185,7 +190,7 @@ function FormBody() {
       setTonePick(null);
       if (editing) notify('Bet updated');
       // BT-123: a new bet's notice offers "Copy card"
-      else if (!rollover) notifySaved([saved]);
+      else if (!rollover && !hiddenLadder(saved)) notifySaved([saved]);
       if (another && !editing && !rollover) {
         setF(nextForm(f, units.unitSizes));
         setOddsOverride(false);
@@ -262,7 +267,7 @@ function FormBody() {
         {win && (
           <div className="space-y-1 rounded-md border border-indigo-500/40 bg-indigo-500/10 px-3 py-2 text-sm text-indigo-200" data-testid="from-win">
             <p>
-              From {win.name}: {win.what === 'dutch' ? 'its extra win' : 'it'} paid <b className={MONEY_TEXT[win.money] || 'text-white'}>{formatMoney(win.paid, win.money)}</b>.{' '}
+              From {win.name}: {win.kept != null ? 'its extra win' : 'it'} paid <b className={MONEY_TEXT[win.money] || 'text-white'}>{formatMoney(win.paid, win.money)}</b>.{' '}
               {!ladderOn ? <span className="text-amber-300">⚠ Not a ladder any more: saved as a plain bet, with no link to the {win.what}.</span> : winNote && !winNote.own && <span data-testid="win-stake">{winNote.text}</span>}
             </p>
             {ladderOn && winNote?.own && (

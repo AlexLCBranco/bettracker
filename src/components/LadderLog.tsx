@@ -17,6 +17,7 @@ import { useApp } from './AppProvider';
 import { BetTable } from './BetTable';
 import { useDescriptionControl } from './Description';
 import { LadderReady } from './LadderReady';
+import { NewLadder, WaitingLadders } from './NewLadder';
 import { useMoneyScope, useUnitsView } from './Money';
 import { useToggleNoBrainer } from './NoBrainer';
 import { isTyping } from './Shell';
@@ -65,13 +66,14 @@ export function LadderLog({ openSim }: { openSim(): void }) {
   const rollover = useRollover(settle);
   const toggleNoBrainer = useToggleNoBrainer();
   const { desc } = useDescriptionControl();
+  const [adding, setAdding] = useState(false);
   const [annotating, setAnnotating] = useState<string | null>(null);
 
   // the keys its buttons name, as on the Bets page (Ctrl+Z is the app's own, Shell.tsx)
   const handler = useRef<(e: KeyboardEvent) => void>(() => {});
   useEffect(() => {
     handler.current = (e) => {
-      if (form || dutchForm || moneyForm || isTyping(e) || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (adding || form || dutchForm || moneyForm || isTyping(e) || e.ctrlKey || e.metaKey || e.altKey) return;
       if ((e.target as HTMLElement | null)?.closest?.('[role=dialog], [role=menu]')) return;
       const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
       const act = (fn: () => void) => {
@@ -101,10 +103,17 @@ export function LadderLog({ openSim }: { openSim(): void }) {
 
   return (
     <div className="space-y-4" data-testid="ladder-log">
+      <div className="flex justify-end">
+        <button className="btn btn-primary" onClick={() => setAdding(true)}>
+          New ladder
+        </button>
+      </div>
+      {adding && <NewLadder rollover={rollover} onClose={() => setAdding(false)} />}
       <LadderReady />
+      <WaitingLadders />
       {!items.length ? (
         <section className="card flex flex-col items-center gap-3 p-8 text-center text-sm text-zinc-400" data-testid="ladders-empty">
-          <p>{anywhere ? `No ladders in ${MONEY_SCOPE_LABEL[scope]}: the money filter at the top hides the others.` : 'No ladders yet. A double dutch win, a PP win, or the Ladder tick on a new bet starts one.'}</p>
+          <p>{anywhere ? `No ladders in ${MONEY_SCOPE_LABEL[scope]}: the money filter at the top hides the others.` : 'No ladders yet. Press New ladder: start from a win or from any amount.'}</p>
           <button className="btn" onClick={openSim}>
             Plan one in the Sim
           </button>

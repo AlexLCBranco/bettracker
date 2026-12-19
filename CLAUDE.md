@@ -70,9 +70,14 @@ the whole website, but a redesign wider than a backlog item asks for is talked t
   `ownStake`; a bet's own line, win or loss, the CSV and the bankroll read `ownProfit` and the real stake. Dutch + ladder is always what the bets made.
   The wins to remind of are `readyLadders` (`src/lib/ladderReady.ts`, shown by `src/components/LadderReady.tsx`), worked out each time; only
   dismissals are saved (table `ladder_dismissed`, sent with `/api/units`). Wins older than BT-138 were dismissed once, when it first opened the database.
-- The Ladders page (BT-139, `/ladders`: Log, and the sim at `?tab=sim`) stores nothing: it is the Bets log's ladders. Lists and record are `src/lib/ladderLog.ts`; its rows are
+- The Ladders page (BT-139, `/ladders`: Log, and the sim at `?tab=sim`) stores only the ladders waiting for a first bet: the rest is the Bets log's ladders. Lists and record are `src/lib/ladderLog.ts`; its rows are
   `BetTable` with `ladderLog`, never a second ladder row, and a new settle key goes in `useSettle.ts` (`settleBetKey`, `settleChainKey`), used by both pages. All time, no period. The ladder
   figures live only here (Analytics keeps the Ladder row of its Type breakdown). `/ladder-sim` and `/analytics?tab=ladders` go there in the browser.
+- A ladder on bonus money: what a rung puts on the next one, and in which money, is `ridesOn` (`src/lib/rollover.ts`): a won bonus rung rides its winnings only, as REAL money
+  (`bankedMoney` on the chain, never the first bet's `money`); lost, it costs no real money. The Bonus filter keeps such a ladder whole (`byMoney`).
+- Starting a ladder ("New ladder", `src/components/NewLadder.tsx`): a won or cashed-out-in-profit bet becomes rung 1 (`canStartLadder`); a won rollover or one-sided dutch (`src/lib/ladderWins.ts`,
+  source `bet-win`) only links, like a PP: no money is moved. A ladder waiting for its first bet is a `LadderSeed` (`src/lib/ladderSeed.ts`, table `ladder_seeds`, sent with `/api/units`): no bet, counts nowhere;
+  its id becomes the ladder's, so it stops waiting by itself and waits again if the ladder is deleted. Only double dutches and PPs get a "Ladder ready" line.
 - Missions (BT-76, `src/lib/missions.ts`, page `/missions`, table `missions`): a bet counts by itself when it is real
   money at the mission's book, placed from the start to the end date, not void, and meets the conditions set; bets put
   on or taken off by hand always win over the rule. A claim inserts the reward into the bankroll once

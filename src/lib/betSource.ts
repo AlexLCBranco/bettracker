@@ -39,9 +39,19 @@ export interface DutchWinSource {
   dutch: string;
 }
 
+/** A ladder started with what a won rollover, or a dutch won on one side, paid (src/lib/ladderWins.ts); every rung carries it. It only links: no money is moved. */
+export interface BetWinSource {
+  kind: 'bet-win';
+  of: 'rollover' | 'dutch';
+  id: string;
+}
+
 /** The wins a ladder can start from. */
-export type WinSource = PPWinSource | DutchWinSource;
-export const isWinSource = (s: BetSource | null | undefined): s is WinSource => s?.kind === 'pp-win' || s?.kind === 'dutch-win';
+export type WinSource = PPWinSource | DutchWinSource | BetWinSource;
+export const isWinSource = (s: BetSource | null | undefined): s is WinSource => s?.kind === 'pp-win' || s?.kind === 'dutch-win' || s?.kind === 'bet-win';
+
+/** A win's name: in the dismissals, and to find the ladder started from it. */
+export const winKey = (s: WinSource): string => (s.kind === 'pp-win' ? `pp:${s.batch}:${s.ticket}` : s.kind === 'dutch-win' ? `dutch:${s.dutch}` : `${s.of}-win:${s.id}`);
 
 export type BetSource = PPLegsSource | WinSource;
 
@@ -67,6 +77,7 @@ export function readSource(raw: unknown): BetSource | null {
     return { kind: 'pp-win', batch: r.batch, ticket: r.ticket, ...(unit ? { unit } : {}) };
   }
   if (r.kind === 'dutch-win') return isId(r.dutch) ? { kind: 'dutch-win', dutch: r.dutch } : null;
+  if (r.kind === 'bet-win') return isId(r.id) && (r.of === 'rollover' || r.of === 'dutch') ? { kind: 'bet-win', of: r.of, id: r.id } : null;
   if (r.kind !== 'pp-legs' || !isId(r.batch) || !place(r.count) || !Array.isArray(r.refs)) return null;
   const refs: PPLegRef[] = [];
   for (const x of r.refs.slice(0, 200) as (Record<string, unknown> | null)[]) {

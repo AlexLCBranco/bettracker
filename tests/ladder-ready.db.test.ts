@@ -132,3 +132,13 @@ it("one day's cards: the dutch and its ladder on different days share the money 
   expect(await nets('2026-12-11')).toEqual([0]);
   expect((await app.db.readDay('2026-12-12')).bets).toHaveLength(1);
 });
+
+it('a ladder waiting for its first bet survives a restart, is exported and imported once, and can be removed', async () => {
+  const seed = { id: 'ro-wait', amount: 150, money: 'hypothetical' as const, book: '', source: null, goalRungs: null, goalAmount: 900, createdAt: '2026-12-19T10:00:00.000Z' };
+  await app.db.saveLadderSeed(seed);
+  expect(((await (await app.units.GET()).json()) as { ladderSeeds: unknown[] }).ladderSeeds).toEqual([seed]);
+  await app.db.importLadderSeeds([{ ...seed, amount: 1 }]);
+  expect(await app.db.listLadderSeeds()).toEqual([seed]);
+  await app.db.deleteLadderSeed('ro-wait');
+  expect(await app.db.listLadderSeeds()).toEqual([]);
+});

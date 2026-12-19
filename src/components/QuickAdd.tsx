@@ -13,11 +13,13 @@ import { footballBet, specialChoices } from '@/lib/occasion';
 import { OccasionTicks, SpecialList } from './Occasion';
 import { isUndoKey } from '@/lib/undo';
 import { useApp } from './AppProvider';
+import { useHiddenLadder } from './useOpenLadder';
 import { Autocomplete } from './Autocomplete';
 
 /** One line, e.g. "150 @2.10 lakers ml" + Enter: saved as pending with the last-used defaults. */
 export function QuickAdd() {
   const { bets, suggestFor, defaults, create, openNew, notify, notifySaved, undo, units } = useApp();
+  const hiddenLadder = useHiddenLadder();
   const [line, setLine] = useState('');
   const [busy, setBusy] = useState(false);
   // BT-87: "Bank it if it wins" for the next bet added here ("#bank" on the line does the same)
@@ -109,7 +111,7 @@ export function QuickAdd() {
       setLine('');
       setBankOn(false);
       clearMarks();
-      notifySaved([made], `${formatMoney(p.stake, v.value.money)} @${formatOdds(p.odds)} ${p.betText}`.trim());
+      if (!hiddenLadder(made)) notifySaved([made], `${formatMoney(p.stake, v.value.money)} @${formatOdds(p.odds)} ${p.betText}`.trim());
     } catch (e) {
       notify((e as Error).message, 'error');
     } finally {

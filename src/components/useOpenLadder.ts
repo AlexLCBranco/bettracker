@@ -7,7 +7,8 @@ import { todayISO } from '@/lib/dates';
 import { filterBets, NO_FILTERS } from '@/lib/filters';
 import { periodRange } from '@/lib/period';
 import { ladderItems } from '@/lib/ladderLog';
-import { byMoney } from '@/lib/scope';
+import { MONEY_SYMBOL } from '@/lib/money';
+import { byMoney, MONEY_SCOPE_LABEL } from '@/lib/scope';
 import type { Bet } from '@/lib/types';
 import { useApp } from './AppProvider';
 import { useMoneyScope } from './Money';
@@ -39,5 +40,18 @@ export function useOpenLadder() {
     // the remembered money switch may leave it out: it widens, only then
     if (!ladderItems(bets, scope).some((x) => x.id === rolloverId)) setScope('both');
     router.push(`/ladders?sel=${encodeURIComponent(`rollover:${rolloverId}`)}`);
+  };
+}
+
+/** After a bet is saved: when it started a ladder the money filter hides, says so with a button that shows it (true: said). */
+export function useHiddenLadder() {
+  const { notifyAction } = useApp();
+  const [scope] = useMoneyScope();
+  const open = useOpenLadder();
+  return (b: Bet): boolean => {
+    if (!b.ladder || !b.rolloverId || byMoney([b], scope).length) return false;
+    const id = b.rolloverId;
+    notifyAction(`Ladder started in ${MONEY_SYMBOL[b.money]}. The money filter (${MONEY_SCOPE_LABEL[scope]}) hides it.`, { label: 'Show it', run: () => open(id) });
+    return true;
   };
 }
