@@ -114,8 +114,11 @@ interface AppCtx {
   closeForm(): void;
   /** `undoable`: the toast offers Undo (when there is something to undo). */
   /** `saved`: the bets a "Bet saved." notice is about; it offers "Copy card" (BT-123). */
-  toast: { text: string; kind: 'ok' | 'error'; id: number; undoable: boolean; saved?: Bet[] } | null;
+  /** `action`: a button of its own (BT-130: "Replace", "Undo" on the PP page). */
+  toast: { text: string; kind: 'ok' | 'error'; id: number; undoable: boolean; saved?: Bet[]; action?: { label: string; run(): void } } | null;
   notify(text: string, kind?: 'ok' | 'error', undoable?: boolean): void;
+  /** A notice with one button, for ACTION_NOTICE_MS; the returned function takes the button off (its page went away). */
+  notifyAction(text: string, action: { label: string; run(): void }): () => void;
   /** BT-123: "Bet saved." / "2 bets saved." (then `detail`), with a "Copy card" button for those bets, for SAVED_NOTICE_MS. */
   notifySaved(made: Bet[], detail?: string): void;
   /** BT-33: the bankroll's money entries, newest first, and the balances they make with the bets. */
@@ -166,8 +169,12 @@ interface AppCtx {
   unclaimMission(m: Mission): Promise<void>;
   /** BT-30: PP batches, newest first. */
   batches: PPBatch[];
-  /** Creates (no id) or replaces a whole batch; shown at once, put back if the server refuses. */
-  saveBatch(input: BatchInput, id?: string): Promise<PPBatch>;
+  /**
+   * Creates (no id) or replaces a whole batch; shown at once, put back if the server refuses. `strict` (BT-130): shown only
+   * once saved, refused when the batch changed somewhere else meanwhile (this page then loads the new one), and the
+   * caller shows the error.
+   */
+  saveBatch(input: BatchInput, id?: string, strict?: boolean): Promise<PPBatch>;
   /** Settles a leg or sets its actual / note. */
   patchPPLeg(batchId: string, legId: string, patch: Partial<Pick<PPLeg, 'result' | 'actual' | 'note'>>): Promise<void>;
   /** Deletes a batch; the returned function puts it back. */
@@ -204,6 +211,15 @@ export function useApp(): AppCtx {
   return c;
 }
 
+class ApiError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
+}
+
+/** How long a notice with a button of its own stays. */
+const ACTION_NOTICE_MS = 8000;
+
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(withBase(url), { ...init, headers: { 'content-type': 'application/json', ...init?.headers }, cache: 'no-store' });
   if (res.status === 401) {
@@ -212,7 +228,7 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
     throw new Error('Not logged in');
   }
   const body = (await res.json().catch(() => ({}))) as T & { error?: string };
-  if (!res.ok) throw new Error(body.error ?? `Request failed (${res.status})`);
+  if (!res.ok) throw new ApiError(body.error ?? `Request failed (${res.status})`, res.status);
   return body;
 }
 
@@ -225,6 +241,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<AppCtx['toast']>(null);
   const [entries, setEntries] = useState<MoneyEntry[]>([]);
   const [batches, setBatches] = useState<PPBatch[]>([]);
+  // BT-130: each batch's `updatedAt` as the server last told this page, known before the next render
+  const ppStamps = useRef(new Map<string, string>());
+  const loadBatches = useCallback((bs: PPBatch[]) => {
+    ppStamps.current = new Map(bs.map((b) => [b.id, b.updatedAt]));
+    setBatches(bs);
+  }, []);
   const [missions, setMissions] = useState<Mission[]>([]);
   const [units, setUnits] = useState<UnitSettings>({ unitSizes: NO_UNITS, offered: [] });
   const [gameLinks, setGameLinks] = useState<GameLink[]>([]);
@@ -281,12 +303,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setGameLinks(g);
         setBets(b);
         setEntries(e);
-        setBatches(p);
+        loadBatches(p);
         setUnits(u);
         setLoaded(true);
       })
       .catch((e: Error) => setLoadError(e.message));
-  }, [writes]);
+  }, [writes, loadBatches]);
 
   // Writes not yet answered: the live server takes ~0.5 s each and they go one at a time, so a fast run of edits can
   // be seconds ahead of the server. Leaving or reloading the page then would drop the rest: the browser asks first.
@@ -325,7 +347,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           if (!writes.canApply(token)) return;
           setBets(b);
           setEntries(e);
-          setBatches(p);
+          loadBatches(p);
         })
         .catch(() => undefined);
     };
@@ -335,7 +357,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('focus', reload);
       document.removeEventListener('visibilitychange', reload);
     };
-  }, [writes]);
+  }, [writes, loadBatches]);
 
   const importExport = useCallback(async (json: unknown) => {
     // BT-111: the pictures go one by one after the bets (the whole file in one request could pass Vercel's 4.5 MB cap);
@@ -347,14 +369,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     for (const p of parsed.pictures) await write('/api/pictures', { method: 'POST', body: JSON.stringify(p) }).catch(() => undefined);
     setBets(await api<Bet[]>('/api/bets'));
     setEntries(await api<MoneyEntry[]>('/api/money'));
-    setBatches(await api<PPBatch[]>('/api/pp'));
+    loadBatches(await api<PPBatch[]>('/api/pp'));
     dutchNotesRef.current = toDutchNotes(await api<DutchNote[]>('/api/dutch-notes'));
     setDutchNotes(dutchNotesRef.current);
     setMissions(await api<Mission[]>('/api/missions'));
     dayNotesRef.current = toDayNotes(await api<DayNote[]>('/api/day-notes'));
     setDayNotes(dayNotesRef.current);
     return r;
-  }, [write]);
+  }, [write, loadBatches]);
 
   const [, setUndoTick] = useState(0);
   const [history] = useState(() => new UndoHistory(() => setUndoTick((t) => t + 1)));
@@ -364,6 +386,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setToast({ text, kind, id: Date.now(), undoable: undoable ?? (kind === 'ok' && Date.now() - history.recordedAt < 1500) }),
     [history],
   );
+  const notifyAction = useCallback((text: string, action: { label: string; run(): void }) => {
+    const id = Date.now();
+    const run = () => {
+      setToast((t) => (t?.id === id ? null : t));
+      action.run();
+    };
+    setToast({ text, kind: 'ok', id, undoable: false, action: { label: action.label, run } });
+    return () => setToast((t) => (t?.id === id ? { ...t, action: undefined } : t));
+  }, []);
   const notifySaved = useCallback(
     (made: Bet[], detail?: string) =>
       setToast({ text: `${savedText(made.length)}${detail ? ` ${detail}` : ''}`, kind: 'ok', id: Date.now(), undoable: Date.now() - history.recordedAt < 1500, saved: made }),
@@ -373,7 +404,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(null), toast.saved ? SAVED_NOTICE_MS : toast.kind === 'error' ? 6000 : toast.undoable ? 5000 : 2500);
+    const t = setTimeout(() => setToast(null), toast.saved ? SAVED_NOTICE_MS : toast.action ? ACTION_NOTICE_MS : toast.kind === 'error' ? 6000 : toast.undoable ? 5000 : 2500);
     return () => clearTimeout(t);
   }, [toast]);
 
@@ -635,23 +666,30 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return p;
   }, [track]);
   const saveBatch = useCallback(
-    async (input: BatchInput, id?: string) => {
-      const before = id ? batchesRef.current.find((b) => b.id === id) : undefined;
+    async (input: BatchInput, id?: string, strict = false) => {
+      const before = id && !strict ? batchesRef.current.find((b) => b.id === id) : undefined;
       if (before) setBatches((bs) => bs.map((b) => (b.id === id ? { ...b, ...input } : b)));
       const token = id ? ppGate.begin(id) : 0;
       try {
         const saved = id
-          ? await queued(id, () => write<PPBatch>(`/api/pp/${id}`, { method: 'PUT', body: JSON.stringify(input) }))
+          ? await queued(id, async () => {
+              // the stamp is read when its turn comes: after the answers of this page's own writes before it
+              const r = await write<PPBatch>(`/api/pp/${id}`, { method: 'PUT', body: JSON.stringify(strict ? { ...input, expect: ppStamps.current.get(id) ?? '' } : input) });
+              ppStamps.current.set(id, r.updatedAt);
+              return r;
+            })
           : await write<PPBatch>('/api/pp', { method: 'POST', body: JSON.stringify(input) });
+        if (!id) ppStamps.current.set(saved.id, saved.updatedAt);
         if (!id || ppGate.isLatest(id, token)) setBatches((bs) => [...bs.filter((b) => b.id !== saved.id), saved].sort(byPlaced));
         return saved;
       } catch (e) {
         if (before && ppGate.isLatest(id!, token)) setBatches((bs) => bs.map((b) => (b.id === id ? before : b)));
-        notify((e as Error).message, 'error');
+        if (!strict) notify((e as Error).message, 'error');
+        else if (e instanceof ApiError && (e.status === 409 || e.status === 404)) await api<PPBatch[]>('/api/pp').then(loadBatches).catch(() => undefined);
         throw e;
       }
     },
-    [notify, write, queued, ppGate],
+    [notify, write, queued, ppGate, loadBatches],
   );
   const patchPPLeg = useCallback(
     async (batchId: string, legId: string, patch: Partial<Pick<PPLeg, 'result' | 'actual' | 'note'>>) => {
@@ -660,7 +698,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setBatches((bs) => apply(bs, patch));
       ppGate.begin(batchId);
       try {
-        await queued(batchId, () => write(`/api/pp/${batchId}/legs/${legId}`, { method: 'PATCH', body: JSON.stringify(patch) }));
+        await queued(batchId, async () => {
+          const r = await write<{ updatedAt?: string }>(`/api/pp/${batchId}/legs/${legId}`, { method: 'PATCH', body: JSON.stringify(patch) });
+          if (r.updatedAt) ppStamps.current.set(batchId, r.updatedAt);
+        });
       } catch (e) {
         if (old) setBatches((bs) => apply(bs, { result: old.result, actual: old.actual, note: old.note }));
         notify((e as Error).message, 'error');
@@ -682,6 +723,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const { id, createdAt, updatedAt: _u, ...input } = b;
         void _u;
         const back = await write<PPBatch>('/api/pp', { method: 'POST', body: JSON.stringify({ ...input, restore: { id, createdAt } }) });
+        ppStamps.current.set(back.id, back.updatedAt);
         setBatches((bs) => [...bs.filter((x) => x.id !== back.id), back].sort(byPlaced));
       };
     },
@@ -979,6 +1021,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     closeForm: () => setForm(null),
     toast,
     notifySaved,
+    notifyAction,
     notify,
     entries,
     bankroll,

@@ -20,7 +20,7 @@
 // any of its parts' games). Major-majors from one game take turns: each PP gets exactly one of them, spread evenly.
 
 import { normalize } from './autocomplete';
-import { equalPayoutStakes, type PPBatch, type PPLeg, type PPTicket, type PPTier } from './pp';
+import { equalPayoutStakes, legText, type PPBatch, type PPLeg, type PPTicket, type PPTier } from './pp';
 
 export interface PPScheme {
   /** Number of PPs. */
@@ -92,10 +92,10 @@ export function startingScheme(batch: Pick<PPBatch, 'tiers' | 'targetOdds' | 'sc
 /** The game a leg is from; a leg with no game typed is a game of its own. */
 export const gameKey = (l: Pick<PPLeg, 'id' | 'game'>) => (l.game.trim() ? `g:${normalize(l.game).replace(/\s+/g, ' ')}` : `id:${l.id}`);
 
-/** Every game a leg is from: a combo's parts' games (a part with no game typed is a game of its own), else its game. */
+/** Every game a leg is from: a combo's parts' games (a part with no game typed is a game of its own; a void part's no longer counts, BT-130), else its game. */
 export function gameKeys(l: Pick<PPLeg, 'id' | 'game'> & { parts?: PPLeg['parts'] }): string[] {
   if (!l.parts?.length) return [gameKey(l)];
-  return [...new Set(l.parts.map((x, i) => gameKey({ id: `${l.id}#${i}`, game: x.game })))];
+  return [...new Set(l.parts.flatMap((x, i) => (x.void ? [] : [gameKey({ id: `${l.id}#${i}`, game: x.game })])))];
 }
 
 /** Two different legs sharing a game (a combo: any of its parts' games): they can never share a PP. */
@@ -651,8 +651,8 @@ export function preview(batch: Pick<PPBatch, 'legs' | 'tiers' | 'stake'>, s: PPS
   };
 }
 
-/** The copy-friendly line of a PP: "PP 3 · Jokic 12+ ast + Celtics ML + Curry 5+ threes · 18.40". */
+/** The copy-friendly line of a PP: "PP 3 · Jokic 12+ ast + Celtics ML + Curry 5+ threes · 18.40"; a leg left out of it (BT-130) is not in it. */
 export function placeLine(t: PPTicket, legs: PPLeg[], odds: number): string {
   const byId = new Map(legs.map((l) => [l.id, l]));
-  return `PP ${t.number} · ${t.legIds.map((id) => byId.get(id)?.selection ?? '?').join(' + ')} · ${odds.toFixed(2)}`;
+  return `PP ${t.number} · ${t.legIds.filter((id) => !t.out?.includes(id)).map((id) => (byId.has(id) ? legText(byId.get(id)!) : '?')).join(' + ')} · ${odds.toFixed(2)}`;
 }

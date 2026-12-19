@@ -4,7 +4,7 @@
 import { formatDate } from './dates';
 import { formatMoney, formatOdds, profitMoney } from './money';
 import { sameGameClashes, shotPairRepeats } from './ppBuilder';
-import { STATUS_LABEL, ticketStake, ticketView, type PPBatch, type TicketView } from './pp';
+import { legText, STATUS_LABEL, ticketStake, ticketView, wasText, type PPBatch, type TicketView } from './pp';
 
 export const COPY_HEADER = ['PP', 'Legs', 'Odds', 'Stake', 'Potential', 'Status'] as const;
 
@@ -12,9 +12,11 @@ export const COPY_HEADER = ['PP', 'Legs', 'Odds', 'Stake', 'Potential', 'Status'
 export function ticketRow(v: TicketView, batch: Pick<PPBatch, 'stake' | 'money'>, clash = false, repeat = false): string[] {
   const pm = profitMoney(batch.money);
   const left = v.status !== 'won' && v.status !== 'dead' && v.status !== 'void' ? ` (${v.left} left)` : '';
+  const was = wasText(v.ticket);
+  const legName = (l: TicketView['legs'][number]) => `${legText(l)}${v.ticket.out?.includes(l.id) ? ' (left out)' : ''}`;
   return [
     `PP ${v.ticket.number}${v.ticket.placed ? '' : ' (not placed)'}${clash ? ' ⚠ same game' : ''}${repeat ? ' ⚠ shots repeat' : ''}`,
-    v.legs.map((l) => l.selection).join(', '),
+    `${v.legs.map(legName).join(', ')}${was ? ` (was ${was})` : ''}`,
     `${formatOdds(v.odds, 2)}${v.estimated ? ' (est.)' : ''}`,
     formatMoney(ticketStake(v.ticket, batch), batch.money),
     v.result === 'pending' ? formatMoney(v.potential, pm) : formatMoney(v.profit, pm, true),

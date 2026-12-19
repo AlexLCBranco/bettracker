@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-19
+- BT-130 — PP: replace a leg, choosing PP by PP what happens (v0.168.0)
+  "Replace" (⇄ on a leg's row, or in the notice after V) lists every PP the leg is on and swaps it, leaves it out or keeps it on each, with odds, return and stake before and after, saved and undone in one go; V on a combo asks whether the whole leg or only a part is void.
 - BT-129 — PP: hit rate of each tier at the top of a batch (v0.167.0)
   Under a batch's totals, on every tab, "Legs won" shows each tier's legs won out of settled and the percentage ("Major 4/5 80% · 2 left"); void legs never count and nothing settled reads "-".
 - BT-128 — PP: see each PP as a card (v0.166.0)

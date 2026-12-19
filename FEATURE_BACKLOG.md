@@ -18,63 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-130 — PP: replace a leg, choosing PP by PP what happens
-
-**In short:** When a leg is void or cannot be bet, "Replace" lists every PP it is on and lets you swap it, leave it out or keep it on each one, with the new odds and return shown before you save.
-
-Owner, 2026-12-18: "what happens if i pick void on one of these theres situations where i can go back and add another leg and there are situations where i cant cause some bets already started happening or happened or the odds changed or the thing is blocked for whatever reason"; then, on adding this: "this has several branches so u cant do it poorly man". Every branch below is part of the item.
-
-**Today:** V takes the leg out of the odds of every PP it is on. A swap is by hand: add the new leg in Legs, then edit each PP in Tickets. Editing the void leg into another pick changes every PP at once, the ones underway too, and the new pick keeps the old result.
-
-**Where it starts**
-- Marking a leg V still works exactly as today, at once and with Z to undo. Nothing is ever forced: the notice only gains a "Replace" button when at least one PP could take a new leg.
-- "Replace" is also on every leg's row in Legs, without pressing Edit, for a leg that is not void but is blocked, or whose odds moved before every PP was placed.
-
-**One part of a combo is void (not the whole leg)**
-- For a combo, V asks: the whole leg, or which part. A void part stays on the leg, struck through, and no longer counts; the leg stays pending and its price becomes the remaining parts' odds multiplied, marked "estimated" and editable (the book's price can be typed). All parts void: the whole leg is void.
-- The same-game rule ignores a void part's game from then on.
-
-**The list: one line per PP the leg is on, with its own choice**
-- **Swap**: the new leg takes its place.
-- **Leave out**: the leg counts as void on this PP: shorter odds, same stake. Today's behaviour.
-- **Keep**: only when the leg is not void (the book took it on this PP before it was blocked): nothing changes.
-- What is picked to begin with, always changeable:
-  - Not placed yet, nothing on it started: Swap.
-  - Placed, or any of its legs started: Leave out when the leg is void, Keep when it is not.
-  - Dead: no choice, listed greyed as "already dead". Every other leg settled: no Swap ("already decided").
-- "Started" is what the app can know: a leg of the PP is won or lost; an NBA game whose tip-off has passed (the schedule the app already loads, BT-74); a combo part dated before today. Each line says why ("Knicks @ Wizards started"). Football games and unmatched ones read "start not known"; never guess. It sets the first choice and warns; it never forbids, because he knows what his book allows.
-- "Swap all that can" and "Leave out all" set every line at once.
-
-**The new leg**
-- Typed in the same form as "Add leg" (combo included), or picked from the pool. It takes the old leg's tier; this can be changed.
-- From the pool: pending legs only, never one already won, lost or void, nor one whose game is known to have started. Each shows how many PPs it is on now and after the swap, since a swap can give one leg more weight than the others.
-- A different new leg can be picked for a single PP, for when the main one does not fit there.
-- **Odds that moved:** a pool leg's price can be changed for the swapped PPs only. The PPs that already have it keep the price they were placed at, and it is still one leg, settled once. So a PP can hold its own price for a leg; everything that multiplies legs reads that price first (`ticketOdds`, the table copy, the stakes).
-
-**Rules checked on each line before saving**
-- Two legs from the same game on a PP: hard, that line cannot swap with this leg; pick another or leave out.
-- The leg already on that PP: cannot swap.
-- Two PP shots together on more than one PP, a PP the same as another one, odds under the batch's minimum: a warning on the line, saving stays possible.
-
-**Odds and stake on each line**
-- Shows odds and return now → after.
-- A placed PP keeps its stake. A PP not placed yet gets the stake that pays what the others do (`suggestStake`, never under the minimum). Both are editable on the line.
-- If the book's odds were typed on a swapped PP, that price was for the old legs: it is cleared, the line says so, and the new book odds can be typed there. Left empty, the PP goes back to "estimated".
-
-**Saving**
-- One save for everything, all or nothing, and one Z or Undo puts back every PP, stake, price and leg. Cancel or Esc changes nothing (a V already pressed stays). If the batch changed elsewhere meanwhile, or the save fails, nothing is half done and the choices stay on screen.
-- It never runs Generate and never touches a PP that is not in the list.
-- A swapped PP remembers what it had: "was Liverpool ML" on its line in Tickets and in "Copy table".
-- The old leg stays in the pool while any PP has it, or if it is void. Not void and on no PP any more: it asks whether to remove it.
-- Hit rates (Stats, BT-129): void legs stay out; the new leg counts once. "Killed PPs" goes by the legs a PP has now.
-- If the void is later undone (the game is played after all), it counts again only on the PPs that still have the leg.
-- Batches saved before this, and their export and import, read exactly as today; the new fields are in the export.
-
-**Tests** (throwaway batches)
-- Unit: the first choice for every state (not placed, placed, started, dead, decided; leg void and not void); each "started" source and "not known"; every rule above; a price held by one PP only, also when a leg is then void; typed book odds cleared; stakes for placed and not placed; a combo with one part void, then all; old batches unchanged.
-- Database: the new fields survive save, export and import; a refused save changes nothing.
-- e2e: V then Replace with some PPs swapped and some left out, the odds, returns and "was ..." right, then one undo puts all back; a blocked leg replaced only on PPs not placed; a same-game PP given its own different leg; V alone works as today.
-
 ### BT-131 — PP builder: every Major on the same number of PPs
 
 **In short:** Build puts every Major on exactly the same number of PPs, as it already does with PP shots, and when that cannot work it says why and what to change.

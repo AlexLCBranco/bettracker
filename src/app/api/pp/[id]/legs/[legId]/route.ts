@@ -16,6 +16,8 @@ export async function PATCH(request: NextRequest, ctx: RouteContext<'/api/pp/[id
   }
   if (body.actual != null) patch.actual = String(body.actual).trim().slice(0, 200);
   if (body.note != null) patch.note = String(body.note).trim().slice(0, 300);
-  if (!(await patchLeg(id, legId, patch))) return NextResponse.json({ error: 'Leg not found' }, { status: 404 });
-  return NextResponse.json({ ok: true });
+  const updatedAt = new Date().toISOString();
+  if (!(await patchLeg(id, legId, patch, updatedAt))) return NextResponse.json({ error: 'Leg not found' }, { status: 404 });
+  // the batch's new `updatedAt` (BT-130: a save that must not overwrite newer changes sends it back)
+  return NextResponse.json(Object.keys(patch).length ? { ok: true, updatedAt } : { ok: true });
 }

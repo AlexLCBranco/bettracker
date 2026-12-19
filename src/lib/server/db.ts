@@ -131,6 +131,7 @@ const SCHEMA = [
     actual TEXT NOT NULL DEFAULT '',
     note TEXT NOT NULL DEFAULT '',
     parts TEXT NOT NULL DEFAULT '[]',
+    full_odds REAL,
     PRIMARY KEY (batch_id, id)
   )`,
   // BT-42: a game's page links (one per site), by the game's normalized text and its game date
@@ -188,6 +189,7 @@ const SCHEMA = [
     placed INTEGER NOT NULL DEFAULT 1,
     odds_override REAL,
     stake REAL,
+    replaced TEXT,
     PRIMARY KEY (batch_id, id)
   )`,
   // BT-111: pictures in a bet's Pre / Live / Post description (shrunk WebP, the bytes as a blob); never read with the bets
@@ -276,9 +278,13 @@ export async function migrate(c: Client): Promise<void> {
   // existing PPs have no stake of their own: they keep the batch's
   const ppCols = new Set((await c.execute('PRAGMA table_info(pp_tickets)')).rows.map((r) => String(r.name)));
   if (!ppCols.has('stake')) await addColumn(c, 'ALTER TABLE pp_tickets ADD COLUMN stake REAL');
+  // BT-130: a PP's own leg prices, the legs left out of it and what was swapped ({ legOdds, out, was } as JSON; NULL = none)
+  if (!ppCols.has('replaced')) await addColumn(c, 'ALTER TABLE pp_tickets ADD COLUMN replaced TEXT');
   // existing PP legs are single selections, not combos
   const ppLegCols = new Set((await c.execute('PRAGMA table_info(pp_legs)')).rows.map((r) => String(r.name)));
   if (!ppLegCols.has('parts')) await addColumn(c, "ALTER TABLE pp_legs ADD COLUMN parts TEXT NOT NULL DEFAULT '[]'");
+  // BT-130: a combo's price with every part counting, while some are void
+  if (!ppLegCols.has('full_odds')) await addColumn(c, 'ALTER TABLE pp_legs ADD COLUMN full_odds REAL');
   // BT-84: a dutch's own name (NULL = the one written from its splits)
   const noteCols = new Set((await c.execute('PRAGMA table_info(dutch_notes)')).rows.map((r) => String(r.name)));
   if (!noteCols.has('name')) await addColumn(c, 'ALTER TABLE dutch_notes ADD COLUMN name TEXT');
@@ -715,13 +721,13 @@ async function readBatches(c: Client, id?: string): Promise<PPBatch[]> {
   for (const r of l!.rows) {
     const k = s(r.batch_id);
     if (!legs.has(k)) legs.set(k, []);
-    legs.get(k)!.push({ id: s(r.id), sport: s(r.sport), game: s(r.game), market: s(r.market), selection: s(r.selection), odds: Number(r.odds), tier: s(r.tier), result: s(r.result) as PPLeg['result'], actual: s(r.actual), note: s(r.note), parts: parseJSON<Partial<PPLeg['parts'][number]>[]>(r.parts, []).map((x) => ({ sport: x.sport ?? '', date: x.date ?? '', game: x.game ?? '', market: x.market ?? '', selection: x.selection ?? '', odds: Number(x.odds) })) });
+    legs.get(k)!.push({ id: s(r.id), sport: s(r.sport), game: s(r.game), market: s(r.market), selection: s(r.selection), odds: Number(r.odds), tier: s(r.tier), result: s(r.result) as PPLeg['result'], actual: s(r.actual), note: s(r.note), parts: parseJSON<Partial<PPLeg['parts'][number]>[]>(r.parts, []).map((x) => ({ sport: x.sport ?? '', date: x.date ?? '', game: x.game ?? '', market: x.market ?? '', selection: x.selection ?? '', odds: Number(x.odds), ...(x.void ? { void: true } : {}) })), ...(r.full_odds != null ? { fullOdds: Number(r.full_odds) } : {}) });
   }
   const tickets = new Map<string, PPTicket[]>();
   for (const r of t!.rows) {
     const k = s(r.batch_id);
     if (!tickets.has(k)) tickets.set(k, []);
-    tickets.get(k)!.push({ id: s(r.id), number: Number(r.number), legIds: parseJSON<string[]>(r.leg_ids, []), placed: Number(r.placed) === 1, oddsOverride: n(r.odds_override), stake: n(r.stake) });
+    tickets.get(k)!.push({ id: s(r.id), number: Number(r.number), legIds: parseJSON<string[]>(r.leg_ids, []), placed: Number(r.placed) === 1, oddsOverride: n(r.odds_override), stake: n(r.stake), ...parseJSON<Pick<PPTicket, 'legOdds' | 'out' | 'was'>>(r.replaced, {}) });
   }
   return b!.rows.map((r) => ({
     id: s(r.id),
@@ -754,28 +760,50 @@ function batchStatements(b: PPBatch): InStatement[] {
     { sql: 'DELETE FROM pp_legs WHERE batch_id = ?', args: [b.id] },
     { sql: 'DELETE FROM pp_tickets WHERE batch_id = ?', args: [b.id] },
     ...b.legs.map((l, i) => ({
-      sql: 'INSERT INTO pp_legs (id, batch_id, position, sport, game, market, selection, odds, tier, result, actual, note, parts) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
-      args: [l.id, b.id, i, l.sport, l.game, l.market, l.selection, l.odds, l.tier, l.result, l.actual, l.note, JSON.stringify(l.parts)],
+      sql: 'INSERT INTO pp_legs (id, batch_id, position, sport, game, market, selection, odds, tier, result, actual, note, parts, full_odds) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+      args: [l.id, b.id, i, l.sport, l.game, l.market, l.selection, l.odds, l.tier, l.result, l.actual, l.note, JSON.stringify(l.parts), l.fullOdds ?? null],
     })),
     ...b.tickets.map((t) => ({
-      sql: 'INSERT INTO pp_tickets (id, batch_id, number, leg_ids, placed, odds_override, stake) VALUES (?,?,?,?,?,?,?)',
-      args: [t.id, b.id, t.number, JSON.stringify(t.legIds), t.placed ? 1 : 0, t.oddsOverride, t.stake],
+      sql: 'INSERT INTO pp_tickets (id, batch_id, number, leg_ids, placed, odds_override, stake, replaced) VALUES (?,?,?,?,?,?,?,?)',
+      args: [t.id, b.id, t.number, JSON.stringify(t.legIds), t.placed ? 1 : 0, t.oddsOverride, t.stake, t.legOdds || t.out || t.was ? JSON.stringify({ legOdds: t.legOdds, out: t.out, was: t.was }) : null],
     })),
   ];
 }
 
-/** Creates a batch (`id` given: with that id, as an import or an undo does) or replaces it as a whole. */
-export async function saveBatch(input: BatchInput, id?: string, createdAt?: string): Promise<PPBatch> {
+/** BT-130: a save made from a batch that has changed since: nothing was written. */
+export class StaleBatchError extends Error {
+  constructor() {
+    super('This batch changed somewhere else');
+  }
+}
+
+/**
+ * Creates a batch (`id` given: with that id, as an import or an undo does) or replaces it as a whole. `expect`: the
+ * `updatedAt` the change was made from; any other one in the database refuses the save (StaleBatchError).
+ */
+export async function saveBatch(input: BatchInput, id?: string, createdAt?: string, expect?: string): Promise<PPBatch> {
   const c = await db();
   const existing = id ? await getBatch(id) : null;
   const at = new Date().toISOString();
   const b: PPBatch = { ...input, id: id ?? crypto.randomUUID(), createdAt: existing?.createdAt ?? createdAt ?? at, updatedAt: at };
-  await c.batch(batchStatements(b), 'write');
+  if (expect == null) {
+    await c.batch(batchStatements(b), 'write');
+    return b;
+  }
+  if (existing?.updatedAt !== expect) throw new StaleBatchError();
+  // and again inside the same transaction: a batch changed since the read above breaks NOT NULL, so nothing is written
+  const guard: InStatement = { sql: 'UPDATE pp_batches SET name = CASE WHEN updated_at = ? THEN name END WHERE id = ?', args: [expect, b.id] };
+  try {
+    await c.batch([guard, ...batchStatements(b)], 'write');
+  } catch (e) {
+    if ((await getBatch(b.id))?.updatedAt !== expect) throw new StaleBatchError();
+    throw e;
+  }
   return b;
 }
 
 /** Changes one leg's result, actual or note. */
-export async function patchLeg(batchId: string, legId: string, patch: Partial<Pick<PPLeg, 'result' | 'actual' | 'note'>>): Promise<boolean> {
+export async function patchLeg(batchId: string, legId: string, patch: Partial<Pick<PPLeg, 'result' | 'actual' | 'note'>>, at = new Date().toISOString()): Promise<boolean> {
   const sets: string[] = [];
   const args: string[] = [];
   for (const k of ['result', 'actual', 'note'] as const) {
@@ -788,7 +816,7 @@ export async function patchLeg(batchId: string, legId: string, patch: Partial<Pi
   const [r] = await c.batch(
     [
       { sql: `UPDATE pp_legs SET ${sets.join(', ')} WHERE batch_id = ? AND id = ?`, args: [...args, batchId, legId] },
-      { sql: 'UPDATE pp_batches SET updated_at = ? WHERE id = ?', args: [new Date().toISOString(), batchId] },
+      { sql: 'UPDATE pp_batches SET updated_at = ? WHERE id = ?', args: [at, batchId] },
     ],
     'write',
   );

@@ -192,6 +192,11 @@ function Frame({ children }: { children: ReactNode }) {
         <div role="status" className={`fixed bottom-6 left-6 z-50 rounded-md border px-4 py-2 text-sm shadow-lg ${toast.kind === 'error' ? 'border-red-700 bg-red-950 text-red-200' : 'border-zinc-700 bg-zinc-900 text-zinc-100'}`}>
           {toast.text}
           {toast.saved && <SavedCopy bets={toast.saved} />}
+          {toast.action && (
+            <button className="ml-3 font-semibold text-amber-300 hover:text-amber-200" onClick={toast.action.run}>
+              {toast.action.label}
+            </button>
+          )}
           {toast.undoable && lastUndo && (
             <button className="ml-3 font-semibold text-amber-300 hover:text-amber-200" title={`Undo: ${lastUndo.label} (Ctrl+Z)`} onClick={() => undo()}>
               Undo

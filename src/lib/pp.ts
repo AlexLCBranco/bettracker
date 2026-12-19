@@ -29,6 +29,8 @@ export interface PPLegPart {
   market: string;
   selection: string;
   odds: number;
+  /** BT-130: this part is void: it stays on the leg but no longer counts (price, same-game rule). Absent = it counts. */
+  void?: boolean;
 }
 
 export interface PPLeg {
@@ -47,10 +49,37 @@ export interface PPLeg {
   note: string;
   /** A combo's selections (empty: a single selection). Its odds are the book's combo price; it settles as one leg. */
   parts: PPLegPart[];
+  /** BT-130: only while some parts are void: the price with every part counting (`odds` is the remaining parts'). */
+  fullOdds?: number;
 }
 
 /** A combo's parts multiplied: the estimate its price starts from (never forced: the book's price is typed over it). */
 export const partsOdds = (parts: Pick<PPLegPart, 'odds'>[]) => Math.round(parts.reduce((p, x) => p * x.odds, 1) * 100) / 100;
+
+/** The parts of a combo that still count (BT-130). */
+export const liveParts = (parts: PPLegPart[]) => parts.filter((x) => !x.void);
+
+/** A leg's text where it cannot be struck through: a combo with a void part says so, "A + B (void)". */
+export const legText = (l: Pick<PPLeg, 'selection' | 'parts'>) => (l.parts.some((x) => x.void) ? l.parts.map((x) => (x.void ? `${x.selection} (void)` : x.selection)).join(' + ') : l.selection);
+
+/**
+ * BT-130: a combo with these parts void (one flag per part). The leg stays pending at `price`, or at the remaining parts'
+ * odds multiplied (estimated); every part void: the whole leg is void; none: it is back at its full price.
+ */
+export function withVoidParts(leg: PPLeg, flags: boolean[], price?: number | null): PPLeg {
+  const { fullOdds, ...rest } = leg;
+  const full = fullOdds ?? leg.odds;
+  const wasAllVoid = leg.parts.length > 0 && leg.parts.every((x) => x.void);
+  const parts = leg.parts.map((x, i): PPLegPart => {
+    const { void: _was, ...p } = x;
+    void _was;
+    return flags[i] ? { ...p, void: true } : p;
+  });
+  if (parts.length && parts.every((x) => x.void)) return { ...rest, parts, odds: full, result: 'void' };
+  const result = wasAllVoid && leg.result === 'void' ? 'pending' : leg.result;
+  if (!parts.some((x) => x.void)) return { ...rest, parts, odds: full, result };
+  return { ...rest, parts, odds: price ?? partsOdds(liveParts(parts)), fullOdds: full, result };
+}
 
 export interface PPTicket {
   id: string;
@@ -62,6 +91,12 @@ export interface PPTicket {
   oddsOverride: number | null;
   /** This PP's own stake (owner, 2026-11-27: same payout on every PP); null = the batch's stake (batches from before). */
   stake: number | null;
+  /** BT-130: this PP's own price for a leg (by leg id), when the odds moved between one PP and another. A combo: with every part counting. */
+  legOdds?: Record<string, number>;
+  /** BT-130: legs left out of this PP only: they count as void here, whatever they do elsewhere. */
+  out?: string[];
+  /** BT-130: what a swapped-in leg replaced ("was Liverpool ML"). */
+  was?: { leg: string; text: string }[];
 }
 
 export interface PPBatch {
@@ -104,11 +139,32 @@ export type TicketStatus = 'alive' | 'one-away' | 'won' | 'dead' | 'void';
 
 export const STATUS_LABEL: Record<TicketStatus, string> = { alive: 'Alive', 'one-away': 'One leg away', won: 'Won', dead: 'Dead', void: 'Void' };
 
-/** A ticket's legs, in the ticket's order (unknown ids dropped). */
+/** BT-130: a leg as one PP has it: at that PP's own price, and void when left out of it. */
+function legOn(t: PPTicket, l: PPLeg): PPLeg {
+  const own = t.legOdds?.[l.id];
+  const out = t.out?.includes(l.id);
+  if (own == null && !out) return l;
+  const view = { ...l };
+  if (own != null) {
+    view.odds = l.fullOdds ? (own * l.odds) / l.fullOdds : own;
+    if (l.fullOdds) view.fullOdds = own;
+  }
+  if (out) view.result = 'void';
+  return view;
+}
+
+/** A ticket's legs as this PP has them (its own prices, the ones left out void), in the ticket's order (unknown ids dropped). */
 export function ticketLegs(t: PPTicket, legs: PPLeg[]): PPLeg[] {
   const byId = new Map(legs.map((l) => [l.id, l]));
-  return t.legIds.map((id) => byId.get(id)).filter((l): l is PPLeg => !!l);
+  return t.legIds.map((id) => byId.get(id)).filter((l): l is PPLeg => !!l).map((l) => legOn(t, l));
 }
+
+/** What the legs (and combo parts) that went void took out of a price the book gave for all of them. */
+export const voidFactor = (mine: Pick<PPLeg, 'result' | 'odds' | 'fullOdds'>[]) =>
+  mine.reduce((p, l) => (l.result === 'void' ? p * (l.fullOdds ?? l.odds) : l.fullOdds ? (p * l.fullOdds) / l.odds : p), 1);
+
+/** "Liverpool ML, Kane 2+": what the legs swapped into this PP replaced (BT-130); '' when nothing was. */
+export const wasText = (t: Pick<PPTicket, 'was' | 'legIds'>) => (t.was ?? []).filter((w) => t.legIds.includes(w.leg)).map((w) => w.text).join(', ');
 
 /** Derived, never typed: lost as soon as a leg is lost; won when every leg is won or void and one is won; void when all are void. */
 export function ticketResult(legs: Pick<PPLeg, 'result'>[]): TicketResult {
@@ -131,15 +187,12 @@ export const isAlive = (s: TicketStatus) => s === 'alive' || s === 'one-away';
 
 /**
  * The odds a ticket is at. Estimated: the non-void legs' odds multiplied (a void leg drops out). Typed over: the book's
- * price, divided by the odds of legs that went void since (the book recalculates the same way).
+ * price, divided by the odds of legs (and combo parts) that went void since (the book recalculates the same way).
  */
 export function ticketOdds(t: PPTicket, legs: PPLeg[]): { odds: number; estimated: boolean } {
   const mine = ticketLegs(t, legs);
   const live = mine.filter((l) => l.result !== 'void').reduce((p, l) => p * l.odds, 1);
-  if (t.oddsOverride != null) {
-    const voided = mine.filter((l) => l.result === 'void').reduce((p, l) => p * l.odds, 1);
-    return { odds: t.oddsOverride / voided, estimated: false };
-  }
+  if (t.oddsOverride != null) return { odds: t.oddsOverride / voidFactor(mine), estimated: false };
   return { odds: live, estimated: true };
 }
 
@@ -367,10 +420,14 @@ export function validateBatch(raw: unknown): ValidatedBatch {
       if (po == null || po <= 1) return { ok: false, error: `Leg ${i + 1}, part ${j + 1}: odds must be above 1` };
       const date = str(xr.date);
       if (date && !isValidISODate(date)) return { ok: false, error: `Leg ${i + 1}, part ${j + 1}: the date must be a valid date` };
-      parts.push({ sport: str(xr.sport), date, game: str(xr.game), market: str(xr.market), selection: str(xr.selection), odds: po });
+      parts.push({ sport: str(xr.sport), date, game: str(xr.game), market: str(xr.market), selection: str(xr.selection), odds: po, ...(xr.void === true ? { void: true } : {}) });
     }
     if (parts.length === 1) return { ok: false, error: `Leg ${i + 1}: a combo needs two parts or more` };
-    legs.push({ id, sport: str(lr.sport), game: str(lr.game), market: str(lr.market), selection: str(lr.selection), odds, tier, result, actual: str(lr.actual), note: str(lr.note, 300), parts });
+    // the price with every part counting only means something while some, not all, of the parts are void
+    const full = num(lr.fullOdds);
+    const someVoid = parts.some((x) => x.void) && !parts.every((x) => x.void);
+    if (someVoid && full != null && full <= 1) return { ok: false, error: `Leg ${i + 1}: odds must be above 1` };
+    legs.push({ id, sport: str(lr.sport), game: str(lr.game), market: str(lr.market), selection: str(lr.selection), odds, tier, result, actual: str(lr.actual), note: str(lr.note, 300), parts, ...(someVoid && full != null ? { fullOdds: full } : {}) });
   }
   const legIds = new Set(legs.map((l) => l.id));
 
@@ -391,7 +448,30 @@ export function validateBatch(raw: unknown): ValidatedBatch {
     if (tr.oddsOverride != null && tr.oddsOverride !== '' && (ov == null || ov <= 1)) return { ok: false, error: `PP ${number}: odds must be above 1` };
     const tstake = tr.stake == null || tr.stake === '' ? null : num(tr.stake);
     if (tr.stake != null && tr.stake !== '' && (tstake == null || tstake <= 0)) return { ok: false, error: `PP ${number}: stake must be above 0` };
-    tickets.push({ id, number, legIds: ids, placed: tr.placed !== false, oddsOverride: ov, stake: tstake });
+    // BT-130: kept only for legs still on this PP
+    const legOdds: Record<string, number> = {};
+    for (const [k, v] of Object.entries(tr.legOdds && typeof tr.legOdds === 'object' ? tr.legOdds : {})) {
+      if (!ids.includes(k)) continue;
+      const o = num(v);
+      if (o == null || o <= 1) return { ok: false, error: `PP ${number}: a leg's own odds must be above 1` };
+      legOdds[k] = o;
+    }
+    const out = ids.filter((x) => Array.isArray(tr.out) && tr.out.includes(x));
+    const was = (Array.isArray(tr.was) ? tr.was : [])
+      .map((w) => ({ leg: str((w as Record<string, unknown> | null)?.leg, 100), text: str((w as Record<string, unknown> | null)?.text, 300) }))
+      .filter((w) => w.text && ids.includes(w.leg))
+      .slice(0, 50);
+    tickets.push({
+      id,
+      number,
+      legIds: ids,
+      placed: tr.placed !== false,
+      oddsOverride: ov,
+      stake: tstake,
+      ...(Object.keys(legOdds).length ? { legOdds } : {}),
+      ...(out.length ? { out } : {}),
+      ...(was.length ? { was } : {}),
+    });
   }
   tickets.sort((a, b) => a.number - b.number);
   return { ok: true, value: { name, placedDate, book: str(r.book), stake, targetOdds, money, scheme, notes: str(r.notes, 2000), tiers, legs, tickets } };

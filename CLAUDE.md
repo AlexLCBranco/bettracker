@@ -35,6 +35,10 @@ the whole website, but a redesign wider than a backlog item asks for is talked t
 - PP batches (BT-30, `src/lib/pp.ts`, page `/pp`) live in their own tables and never count in the Bets or Analytics
   totals. Bonus money (BT-33): a loss costs no real money, a win pays the winnings only as real money; bonus stakes
   never count in real "wagered" (`src/lib/money.ts`, bankroll in `src/lib/bankroll.ts`).
+- Replacing a PP leg (BT-130, `src/lib/ppReplace.ts`, window `src/components/pp/ReplaceLeg.tsx`): one PP can hold its own
+  price for a leg (`legOdds`), have a leg left out (`out`, void on that PP only) and remember what was swapped (`was`).
+  Read a PP's legs through `ticketLegs`, never from the pool by id, or these are missed. A combo with some parts void has
+  `odds` for the rest and `fullOdds` for all its parts. "Started" is only what the app knows; never a guess.
 - Missions (BT-76, `src/lib/missions.ts`, page `/missions`, table `missions`): a bet counts by itself when it is real
   money at the mission's book, placed from the start to the end date, not void, and meets the conditions set; bets put
   on or taken off by hand always win over the rule. A claim inserts the reward into the bankroll once

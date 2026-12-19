@@ -16,7 +16,9 @@ import { OddsInput } from '@/components/OddsInput';
 import { useStoredFlag } from '@/components/Period';
 import { isTyping, isUndoKey } from '@/components/Shell';
 import { Builder, ShotPlanner, useBatchScheme, type BatchScheme } from './Builder';
+import { L, LegForm, LegName } from './LegForm';
 import { BatchStats } from './PPStats';
+import { ReplaceLeg } from './ReplaceLeg';
 import { formatDate, formatShortDate, parseDateInput } from '@/lib/dates';
 import { displayGame } from '@/lib/table';
 import { formatMoney, formatOdds, oddsFromText, parseNumber, profitMoney } from '@/lib/money';
@@ -25,14 +27,19 @@ import {
   batchSystem,
   isAlive,
   legsByTier,
+  legText,
   legUse,
+  liveParts,
   nextNumber,
   partsOdds,
   ppId,
   STATUS_LABEL,
   suggestStake,
+  ticketLegs,
   ticketStake,
   ticketView,
+  wasText,
+  withVoidParts,
   type BatchInput,
   type PPBatch,
   type PPLeg,
@@ -46,6 +53,7 @@ import { clashText, mmGroups, repeatText, sameGame, sameGameClashes, shotPairRep
 import { tierHits } from '@/lib/ppStats';
 import { tierBorder, tierKey } from '@/lib/ppTierColor';
 import { batchTableHtml, batchTableText } from '@/lib/ppCopy';
+import { canReplace, undoOf, undoReplace, type Replaced, type ReplaceUndo } from '@/lib/ppReplace';
 
 export type BatchTab = 'legs' | 'tickets';
 
@@ -89,6 +97,9 @@ export const STATUS_PILL: Record<TicketStatus, string> = {
   void: 'bg-zinc-500/15 text-zinc-300',
 };
 
+/** One step Z puts back: a leg's settle or note, a whole leg (a combo's void parts), or a replace (BT-130). */
+type UndoStep = { legId: string; before: Pick<PPLeg, 'result' | 'actual' | 'note'> } | { leg: PPLeg } | { replace: ReplaceUndo };
+
 /** Extra tabs a later item adds to the batch (BT-31 builder, BT-32 stats). */
 export interface ExtraTab {
   id: string;
@@ -97,7 +108,7 @@ export interface ExtraTab {
 }
 
 export function BatchView({ id, extraTabs = [] }: { id: string; extraTabs?: ExtraTab[] }) {
-  const { batches, loaded, saveBatch, patchPPLeg, removeBatch, notify, form, dutchForm, moneyForm } = useApp();
+  const { batches, loaded, saveBatch, patchPPLeg, removeBatch, notify, notifyAction, form, dutchForm, moneyForm } = useApp();
   const params = useSearchParams();
   const router = useRouter();
   const batch = batches.find((b) => b.id === id);
@@ -106,7 +117,13 @@ export function BatchView({ id, extraTabs = [] }: { id: string; extraTabs?: Extr
   const [selected, setSelected] = useState<string | null>(null);
   const [annotating, setAnnotating] = useState<string | null>(null);
   const [legFilter, setLegFilter] = useState<string | null>(null);
-  const [undo, setUndo] = useState<{ legId: string; before: Pick<PPLeg, 'result' | 'actual' | 'note'> }[]>([]);
+  const [undo, setUndo] = useState<UndoStep[]>([]);
+  // BT-130: the leg in the Replace window, and the combo V is asking about
+  const [replacing, setReplacing] = useState<string | null>(null);
+  const [voiding, setVoiding] = useState<string | null>(null);
+  const dropAction = useRef<(() => void) | null>(null);
+  const undoNow = useRef(() => {});
+  useEffect(() => () => dropAction.current?.(), []);
   const scheme = useBatchScheme(batch);
 
   const groups = useMemo(() => (batch ? legsByTier(batch) : []), [batch]);
@@ -118,11 +135,47 @@ export function BatchView({ id, extraTabs = [] }: { id: string; extraTabs?: Extr
     if (!batch) return;
     if (leg.result === r) return;
     if (leg.result !== 'pending' && !editing && !fromPill) return notify('Already settled: change it on its result pill', 'error');
+    if (r === 'void' && leg.parts.length && !fromPill && voiding !== leg.id) return setVoiding(leg.id);
+    setVoiding(null);
+    // a combo whose every part was void counts with all of them again
+    if (leg.parts.length && leg.parts.every((x) => x.void)) return saveLeg(leg, { ...withVoidParts(leg, []), result: r }, true);
     setUndo((u) => [...u, { legId: leg.id, before: { result: leg.result, actual: leg.actual, note: leg.note } }]);
     void patchPPLeg(batch.id, leg.id, { result: r });
+    settled({ ...leg, result: r });
+  };
+  // after a settle: the next leg is selected, and the notice of a void offers Replace when a PP could take another leg
+  const settled = (leg: PPLeg) => {
+    if (!batch) return;
+    const r = leg.result;
     const n = order.indexOf(leg.id);
     if (selected === leg.id) setSelected(order[n + 1] ?? order[n - 1] ?? leg.id);
-    notify(`${r === 'pending' ? 'Back to pending' : r[0]!.toUpperCase() + r.slice(1)}: ${leg.selection || 'leg'}`);
+    const text = `${r === 'pending' ? 'Back to pending' : r[0]!.toUpperCase() + r.slice(1)}: ${leg.selection || 'leg'}`;
+    const legs = batch.legs.map((l) => (l.id === leg.id ? leg : l));
+    if (r === 'void' && canReplace({ legs, tickets: batch.tickets }, leg.id)) dropAction.current = notifyAction(text, { label: 'Replace', run: () => setReplacing(leg.id) });
+    else notify(text);
+  };
+  /** A change to a leg that is more than its result: a combo's void parts and the price they leave. */
+  const saveLeg = (before: PPLeg, after: PPLeg, settle: boolean) => {
+    if (!batch) return;
+    setUndo((u) => [...u, { leg: before }]);
+    void save({ legs: batch.legs.map((l) => (l.id === after.id ? after : l)) });
+    if (settle) settled(after);
+    else notify(`${after.parts.some((x) => x.void) ? 'Void' : 'No void parts'}: ${legText(after)}`);
+  };
+  const voidParts = (leg: PPLeg, flags: boolean[], price: number | null) => {
+    setVoiding(null);
+    const after = withVoidParts(leg, flags, price);
+    saveLeg(leg, after, after.result === 'void');
+  };
+  const saveReplace = async (leg: PPLeg, r: Replaced) => {
+    if (!batch) return;
+    const step = undoOf(batch, r);
+    if (!step.tickets.length && !step.added.length && !step.removed) return setReplacing(null);
+    await saveBatch({ ...inputOf(batch), legs: r.legs, tickets: r.tickets }, batch.id, true);
+    setReplacing(null);
+    setUndo((u) => [...u, { replace: step }]);
+    const n = step.tickets.length;
+    dropAction.current = notifyAction(`Replaced ${leg.selection || 'leg'}: ${n} ${n === 1 ? 'PP' : 'PPs'} changed`, { label: 'Undo', run: () => undoNow.current() });
   };
   const annotate = (leg: PPLeg, patch: Pick<PPLeg, 'actual' | 'note'>) => {
     if (!batch) return;
@@ -134,23 +187,40 @@ export function BatchView({ id, extraTabs = [] }: { id: string; extraTabs?: Extr
     const last = undo.at(-1);
     if (!last || !batch) return;
     setUndo((u) => u.slice(0, -1));
-    void patchPPLeg(batch.id, last.legId, last.before);
-    setSelected(last.legId);
+    if ('replace' in last) {
+      // all or nothing too: refused or failed, the step stays to be tried again
+      saveBatch({ ...inputOf(batch), ...undoReplace(batch, last.replace) }, batch.id, true).then(
+        () => notify('Undone'),
+        (e: Error) => {
+          setUndo((u) => [...u, last]);
+          notify(`Not undone: ${e.message}`, 'error');
+        },
+      );
+      return;
+    }
+    if ('leg' in last) void save({ legs: batch.legs.map((l) => (l.id === last.leg.id ? last.leg : l)) });
+    else void patchPPLeg(batch.id, last.legId, last.before);
+    setSelected('leg' in last ? last.leg.id : last.legId);
     notify('Undone');
   };
+  useEffect(() => {
+    undoNow.current = doUndo;
+  });
 
   const handler = useRef<(e: KeyboardEvent) => void>(() => {});
   useEffect(() => {
     handler.current = (e) => {
-      if (!batch || form || dutchForm || moneyForm || isTyping(e)) return;
+      if (!batch || form || dutchForm || moneyForm || replacing || isTyping(e)) return;
       if ((e.target as HTMLElement | null)?.closest?.('[role=dialog], [role=menu]')) return;
-      if (tab !== 'legs') return;
+      if (tab !== 'legs' && tab !== 'tickets') return;
       if (isUndoKey(e)) {
         e.preventDefault();
         return doUndo();
       }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+      // the Tickets tab only undoes (BT-130: a replace is read there)
+      if (tab !== 'legs' && k !== 'z') return;
       if (k === 'ArrowDown' || k === 'ArrowUp') {
         e.preventDefault();
         const i = selected ? order.indexOf(selected) : -1;
@@ -192,6 +262,7 @@ export function BatchView({ id, extraTabs = [] }: { id: string; extraTabs?: Extr
     );
 
   const tabs: { id: string; label: string }[] = [{ id: 'legs', label: `Legs · ${batch.legs.length}` }, { id: 'tickets', label: `Tickets · ${batch.tickets.length}` }, { id: 'build', label: 'Build' }, { id: 'stats', label: 'Stats' }, ...extraTabs.map((t) => ({ id: t.id, label: t.label }))];
+  const replacingLeg = batch.legs.find((l) => l.id === replacing);
   const del = async () => {
     if (!window.confirm(`Delete ${batch.name} with its ${batch.legs.length} legs and ${batch.tickets.length} PPs? This cannot be undone.`)) return;
     await removeBatch(batch).catch(() => undefined);
@@ -214,7 +285,7 @@ export function BatchView({ id, extraTabs = [] }: { id: string; extraTabs?: Extr
           </button>
         ))}
         <span className="ml-auto flex items-center gap-2 pb-1">
-          {undo.length > 0 && <span className="text-xs text-zinc-500">Z undoes the last settle</span>}
+          {undo.length > 0 && <span className="text-xs text-zinc-500">{'replace' in undo.at(-1)! ? 'Z undoes the replace' : 'Z undoes the last settle'}</span>}
           {editing && (
             <button className="btn text-xs text-red-300" onClick={() => void del()}>
               Delete batch
@@ -226,7 +297,7 @@ export function BatchView({ id, extraTabs = [] }: { id: string; extraTabs?: Extr
         </span>
       </div>
       {tab === 'legs' && (
-        <LegsView batch={batch} groups={groups} editing={editing} save={save} selected={selected} select={setSelected} settle={settle} annotating={annotating} setAnnotating={setAnnotating} annotate={annotate} showTickets={(legId) => { setLegFilter(legId); setTab('tickets'); }} scheme={scheme!} />
+        <LegsView batch={batch} groups={groups} editing={editing} save={save} selected={selected} select={setSelected} settle={settle} annotating={annotating} setAnnotating={setAnnotating} annotate={annotate} showTickets={(legId) => { setLegFilter(legId); setTab('tickets'); }} scheme={scheme!} replace={setReplacing} voiding={voiding} setVoiding={setVoiding} voidParts={voidParts} />
       )}
       {tab === 'tickets' && <TicketsView batch={batch} editing={editing} save={save} legFilter={legFilter} setLegFilter={setLegFilter} />}
       {tab === 'build' && (
@@ -242,6 +313,7 @@ export function BatchView({ id, extraTabs = [] }: { id: string; extraTabs?: Extr
       )}
       {tab === 'stats' && <BatchStats batch={batch} />}
       {extraTabs.map((t) => tab === t.id && <Fragment key={t.id}>{t.render(batch, editing)}</Fragment>)}
+      {replacingLeg && <ReplaceLeg key={replacingLeg.id} batch={batch} leg={replacingLeg} onClose={() => setReplacing(null)} onSave={(r) => saveReplace(replacingLeg, r)} />}
     </div>
   );
 }
@@ -372,6 +444,10 @@ interface LegsProps {
   annotate(leg: PPLeg, p: Pick<PPLeg, 'actual' | 'note'>): void;
   showTickets(legId: string): void;
   scheme: BatchScheme;
+  replace(legId: string): void;
+  voiding: string | null;
+  setVoiding(id: string | null): void;
+  voidParts(leg: PPLeg, flags: boolean[], price: number | null): void;
 }
 
 /** A settled leg's result: click it to change (Pending / Won / Lost / Void), as the result pill on the Bets page. */
@@ -418,7 +494,7 @@ function LegResultPill({ result, onPick }: { result: PPLegResult; onPick(r: PPLe
   );
 }
 
-function LegsView({ batch, groups, editing, save, selected, select, settle, annotating, setAnnotating, annotate, showTickets, scheme }: LegsProps) {
+function LegsView({ batch, groups, editing, save, selected, select, settle, annotating, setAnnotating, annotate, showTickets, scheme, replace, voiding, setVoiding, voidParts }: LegsProps) {
   const use = useMemo(() => legUse(batch), [batch]);
   const [edit, setEdit] = useState<string | null>(null);
   const tierName = new Map(batch.tiers.map((t) => [t.id, t.name]));
@@ -448,7 +524,7 @@ function LegsView({ batch, groups, editing, save, selected, select, settle, anno
                   <col />
                   <col className="w-[72px]" />
                   <col className="w-[170px]" />
-                  <col className="w-[150px]" />
+                  <col className="w-[180px]" />
                 </colgroup>
                 <tbody>
                   {g.legs.map((l) => {
@@ -486,7 +562,7 @@ function LegsView({ batch, groups, editing, save, selected, select, settle, anno
                           <td className={`px-2 py-1.5 align-top ${RESULT_EDGE[l.result]}`}>
                             <div className="flex flex-wrap items-baseline gap-x-1.5">
                               <span className="font-semibold text-zinc-100 [overflow-wrap:anywhere]" data-testid="leg-selection">
-                                {l.selection || '(no selection)'}
+                                {l.selection ? <LegName leg={l} /> : '(no selection)'}
                               </span>
                               {l.actual && <span className="text-zinc-400" data-testid="leg-actual">→ {l.actual}</span>}
                               <span className="rounded bg-sky-500/10 px-1 text-[10px] font-bold uppercase leading-4 tracking-wide text-sky-300">{tierName.get(l.tier) ?? 'No tier'}</span>
@@ -503,15 +579,19 @@ function LegsView({ batch, groups, editing, save, selected, select, settle, anno
                             </div>
                             <div className="text-[11px] leading-5 text-zinc-500 [overflow-wrap:anywhere]">
                               {l.parts.length ? (
-                                <span data-testid="leg-parts">{l.parts.map((x) => { const about = [displayGame(x.game, x.sport), x.sport, x.date && formatShortDate(x.date)].filter(Boolean).join(' · '); return `${x.selection} @ ${formatOdds(x.odds, 2)}${about ? ` (${about})` : ''}`; }).join(' · ')}</span>
+                                <span data-testid="leg-parts">{l.parts.map((x, i) => { const about = [displayGame(x.game, x.sport), x.sport, x.date && formatShortDate(x.date)].filter(Boolean).join(' · '); const text = `${x.selection} @ ${formatOdds(x.odds, 2)}${about ? ` (${about})` : ''}`; return <Fragment key={i}>{i > 0 && ' · '}{x.void ? <><s>{text}</s> void</> : text}</Fragment>; })}</span>
                               ) : (
                                 [displayGame(l.game, l.sport), l.sport, l.market].filter(Boolean).join(' · ')
                               )}
                               {l.note && <span className="italic text-zinc-400" data-testid="leg-note"> · {l.note}</span>}
                             </div>
                             {annotating === l.id && <LegAnnotator leg={l} onSave={(p) => { annotate(l, p); setAnnotating(null); }} onClose={() => setAnnotating(null)} />}
+                            {voiding === l.id && <VoidChooser leg={l} onWhole={() => settle(l, 'void')} onParts={(flags, price) => voidParts(l, flags, price)} onClose={() => setVoiding(null)} />}
                           </td>
-                          <td className="whitespace-nowrap px-2 py-1.5 text-right align-top tabular-nums text-zinc-200">{formatOdds(l.odds)}</td>
+                          <td className="whitespace-nowrap px-2 py-1.5 text-right align-top tabular-nums text-zinc-200" data-testid="leg-odds">
+                            {formatOdds(l.odds)}
+                            {l.fullOdds != null && l.odds === partsOdds(liveParts(l.parts)) && <div className="text-[10px] text-zinc-500">estimated</div>}
+                          </td>
                           <td className="whitespace-nowrap px-2 py-1.5 align-top text-xs text-zinc-400">
                             <button className="hover:text-white hover:underline" onClick={(e) => { e.stopPropagation(); showTickets(l.id); }} title="Show the PPs with this leg" data-testid="leg-use">
                               on {u.on} {u.on === 1 ? 'PP' : 'PPs'} · {u.alive} alive
@@ -527,6 +607,11 @@ function LegsView({ batch, groups, editing, save, selected, select, settle, anno
                                 ))
                               ) : (
                                 <LegResultPill result={l.result} onPick={(r) => settle(l, r, true)} />
+                              )}
+                              {u.on > 0 && (l.result === 'pending' || l.result === 'void') && (
+                                <button className="rounded px-1 py-0.5 text-sm leading-none text-zinc-400 hover:bg-zinc-800 hover:text-white" title="Replace this leg on its PPs (blocked, void, or its odds moved)" aria-label="Replace leg" onClick={(e) => { e.stopPropagation(); replace(l.id); }}>
+                                  ⇄
+                                </button>
                               )}
                               {editing && l.result !== 'pending' && (
                                 <button className="rounded px-1 text-xs text-zinc-400 hover:text-white" title="Back to pending" aria-label="Back to pending" onClick={(e) => { e.stopPropagation(); settle(l, 'pending'); }}>
@@ -562,6 +647,67 @@ function LegsView({ batch, groups, editing, save, selected, select, settle, anno
   );
 }
 
+/** BT-130: V on a combo asks: the whole leg, or which part(s), and the price the book gives for what is left. Esc closes. */
+function VoidChooser({ leg, onWhole, onParts, onClose }: { leg: PPLeg; onWhole(): void; onParts(flags: boolean[], price: number | null): void; onClose(): void }) {
+  const [flags, setFlags] = useState(leg.parts.map((x) => !!x.void));
+  const [price, setPrice] = useState(leg.fullOdds ? String(leg.odds) : '');
+  const [error, setError] = useState('');
+  const some = flags.some(Boolean);
+  const all = flags.every(Boolean);
+  const estimate = partsOdds(leg.parts.filter((_, i) => !flags[i]));
+  const save = () => {
+    const p = price.trim() ? oddsFromText(price) : null;
+    if (price.trim() && p == null) return setError('Odds must be above 1');
+    onParts(flags, p);
+  };
+  return (
+    <div
+      role="group"
+      aria-label="What is void"
+      className="mt-1 flex flex-wrap items-center gap-2 text-xs"
+      data-testid="void-chooser"
+      onClick={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        e.stopPropagation();
+        if (e.key === 'Escape') onClose();
+      }}
+    >
+      <span className="text-zinc-400">Void:</span>
+      <button autoFocus type="button" className="btn py-0.5 text-xs" onClick={onWhole}>
+        The whole leg
+      </button>
+      <span className="text-zinc-500">or only</span>
+      {leg.parts.map((x, i) => (
+        <button
+          key={i}
+          type="button"
+          className={`chip ${flags[i] ? 'border-zinc-400 text-zinc-400 line-through' : ''}`}
+          aria-pressed={flags[i]}
+          onClick={() => {
+            setFlags((f) => f.map((v, j) => (j === i ? !v : v)));
+            // a price typed for other parts no longer fits
+            setPrice('');
+          }}
+        >
+          {x.selection}
+        </button>
+      ))}
+      {some && !all && <OddsInput className="field w-24 py-0.5 text-xs" value={price} placeholder={`${estimate.toFixed(2)} est.`} onChange={setPrice} aria-label="Odds of the remaining parts" />}
+      <button type="button" className="btn btn-primary py-0.5 text-xs" onClick={save} disabled={!some && !leg.parts.some((x) => x.void)}>
+        Save
+      </button>
+      <button type="button" className="text-zinc-400 hover:text-white" onClick={onClose}>
+        Cancel
+      </button>
+      {error && (
+        <span role="alert" className="text-red-400">
+          {error}
+        </span>
+      )}
+    </div>
+  );
+}
+
 /** T: what actually happened and his note on the leg. Enter saves, Esc closes. */
 function LegAnnotator({ leg, onSave, onClose }: { leg: PPLeg; onSave(p: Pick<PPLeg, 'actual' | 'note'>): void; onClose(): void }) {
   const [actual, setActual] = useState(leg.actual);
@@ -587,182 +733,6 @@ function LegAnnotator({ leg, onSave, onClose }: { leg: PPLeg; onSave(p: Pick<PPL
       <button type="submit" className="btn py-0.5 text-xs">
         Save
       </button>
-    </form>
-  );
-}
-
-type PartText = { sport: string; date: string; game: string; market: string; selection: string; odds: string };
-/** A new part keeps the previous part's sport, day and game. */
-const blankPart = (prev?: PartText): PartText => ({ sport: prev?.sport ?? '', date: prev?.date ?? '', game: prev?.game ?? '', market: '', selection: '', odds: '' });
-
-/**
- * Adds a leg to the pool (or edits one): sport, game, market, selection, odds in any format, tier, note. Any leg, of
- * any tier, can be a combo (owner, 2026-11-27): its parts (sport, day, game, market, selection, odds each: a combo can mix sports and days) at the book's combo price, which starts
- * as the parts multiplied, marked "estimated", until the book's price is typed over it.
- */
-function LegForm({ batch, leg, onSave, onCancel }: { batch: PPBatch; leg?: PPLeg; onSave(l: PPLeg): void; onCancel?(): void }) {
-  const { suggestFor } = useApp();
-  const blank = { sport: '', game: '', market: '', selection: '', odds: '', tier: batch.tiers[0]?.id ?? '', note: '' };
-  const [f, setF] = useState(leg ? { sport: leg.sport, game: leg.game, market: leg.market, selection: leg.selection, odds: String(leg.odds), tier: leg.tier, note: leg.note } : blank);
-  const [combo, setCombo] = useState(!!leg?.parts.length);
-  const [parts, setParts] = useState<PartText[]>(leg?.parts.length ? leg.parts.map((x) => ({ sport: x.sport, date: x.date ? formatDate(x.date) : '', game: x.game, market: x.market, selection: x.selection, odds: String(x.odds) })) : [blankPart(), blankPart()]);
-  const [price, setPrice] = useState(leg?.parts.length ? String(leg.odds) : '');
-  const [priced, setPriced] = useState(!!leg?.parts.length && leg.odds !== partsOdds(leg.parts));
-  const [error, setError] = useState('');
-  const sel = useRef<HTMLInputElement>(null);
-  const set = (k: keyof typeof blank, v: string) => setF((x) => ({ ...x, [k]: v }));
-  const setPart = (i: number, k: keyof PartText, v: string) => setParts((ps) => ps.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
-  const partOdds = parts.map((x) => oddsFromText(x.odds));
-  const estimate = parts.length >= 2 && partOdds.every((o) => o != null) ? partsOdds(partOdds.map((o) => ({ odds: o! }))) : null;
-  const shownPrice = priced ? price : estimate != null ? estimate.toFixed(2) : '';
-  const submit = () => {
-    const base = { id: leg?.id ?? ppId('leg'), sport: f.sport.trim(), tier: f.tier, result: leg?.result ?? 'pending', actual: leg?.actual ?? '', note: f.note.trim() } as const;
-    if (combo) {
-      if (parts.length < 2) return setError('A combo needs two parts or more');
-      for (const [i, x] of parts.entries()) {
-        if (!x.selection.trim()) return setError(`Part ${i + 1}: selection is needed`);
-        if (partOdds[i] == null) return setError(`Part ${i + 1}: odds must be above 1`);
-        if (x.date.trim() && !parseDateInput(x.date)) return setError(`Part ${i + 1}: the date is not a valid date`);
-      }
-      const odds = oddsFromText(shownPrice);
-      if (odds == null) return setError('Combo odds must be above 1');
-      const ps = parts.map((x, i) => ({ sport: x.sport.trim(), date: x.date.trim() ? parseDateInput(x.date)! : '', game: x.game.trim(), market: x.market.trim(), selection: x.selection.trim(), odds: partOdds[i]! }));
-      setError('');
-      onSave({ ...base, sport: [...new Set(ps.map((x) => x.sport).filter(Boolean))].join(' / '), game: [...new Set(ps.map((x) => x.game).filter(Boolean))].join(' / '), market: '', selection: ps.map((x) => x.selection).join(' + '), odds, parts: ps });
-      if (!leg) {
-        setParts([blankPart(), blankPart()]);
-        setPrice('');
-        setPriced(false);
-        setF((x) => ({ ...x, note: '' }));
-      }
-      return;
-    }
-    const odds = oddsFromText(f.odds);
-    if (!f.selection.trim()) return setError('Selection is needed');
-    if (odds == null) return setError('Odds must be above 1');
-    setError('');
-    onSave({ ...base, game: f.game.trim(), market: f.market.trim(), selection: f.selection.trim(), odds, parts: [] });
-    // the next leg keeps sport, game and tier
-    if (!leg) {
-      setF((x) => ({ ...x, market: '', selection: '', odds: '', note: '' }));
-      sel.current?.focus();
-    }
-  };
-  return (
-    <form
-      className="card grid grid-cols-[repeat(4,minmax(0,1fr))_6rem_9rem_minmax(0,1fr)_auto] items-end gap-2 p-3"
-      aria-label={leg ? 'Edit leg' : 'Add leg'}
-      onSubmit={(e) => {
-        e.preventDefault();
-        submit();
-      }}
-      onKeyDown={(e) => e.key === 'Escape' && onCancel?.()}
-    >
-      {combo ? (
-        <>
-          <p className="col-span-4 self-center pt-4 text-xs text-zinc-400">Combo: its parts below, each with its own sport and day. It goes on PPs as one leg and settles as one (W / L / V), as the book settles it.</p>
-          <L label={priced ? 'Odds *' : 'Odds (est.)'}>
-            <OddsInput
-              value={shownPrice}
-              onChange={(v) => {
-                setPrice(v);
-                setPriced(v.trim() !== '');
-              }}
-              aria-label="Combo odds"
-            />
-          </L>
-        </>
-      ) : (
-        <>
-          <L label="Sport">
-            <Autocomplete value={f.sport} onChange={(v) => set('sport', v)} getSuggestions={(q) => suggestFor('sport', q)} aria-label="Leg sport" />
-          </L>
-          <L label="Game">
-            <Autocomplete value={f.game} onChange={(v) => set('game', v)} getSuggestions={(q) => suggestFor('game', q, f.sport)} aria-label="Leg game" />
-          </L>
-          <L label="Market">
-            <Autocomplete value={f.market} onChange={(v) => set('market', v)} getSuggestions={(q) => suggestFor('market', q, f.sport, f.game)} aria-label="Leg market" />
-          </L>
-          <L label="Selection *">
-            <Autocomplete ref={sel} value={f.selection} onChange={(v) => set('selection', v)} getSuggestions={(q) => suggestFor('selection', q, f.sport, f.game)} aria-label="Leg selection" />
-          </L>
-          <L label="Odds *">
-            <OddsInput value={f.odds} onChange={(v) => set('odds', v)} aria-label="Leg odds" />
-          </L>
-        </>
-      )}
-      <div className="flex min-w-0 flex-col gap-1">
-        <span className="text-xs text-zinc-400">Tier</span>
-        <select className="field" value={f.tier} onChange={(e) => set('tier', e.target.value)} aria-label="Leg tier">
-          {batch.tiers.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.name}
-            </option>
-          ))}
-        </select>
-      </div>
-      <L label="Note">
-        <input className="field" value={f.note} onChange={(e) => set('note', e.target.value)} placeholder="confidence, theory" aria-label="Leg note" />
-      </L>
-      <span className="flex gap-1">
-        {onCancel && (
-          <button type="button" className="btn" onClick={onCancel}>
-            Cancel
-          </button>
-        )}
-        <button type="submit" className="btn btn-primary">
-          {leg ? 'Save' : 'Add leg'}
-        </button>
-      </span>
-      <label className="col-span-full flex items-center gap-1.5 text-xs text-zinc-300">
-        <input
-          type="checkbox"
-          checked={combo}
-          onChange={(e) => {
-            setCombo(e.target.checked);
-            // the first part starts from what was typed as a single selection
-            if (e.target.checked && !leg && parts.every((x) => !x.selection && !x.odds)) {
-              const first = { sport: f.sport, date: '', game: f.game, market: f.market, selection: f.selection, odds: f.odds };
-              setParts([first, blankPart(first)]);
-            }
-          }}
-          aria-label="Combo"
-        />
-        Combo: this leg is several selections at the book&apos;s combo price
-      </label>
-      {combo && (
-        <div className="col-span-full space-y-1.5 rounded-md border border-zinc-800 p-2" data-testid="combo-parts">
-          {parts.map((x, i) => (
-            <div key={i} className="grid grid-cols-[3.5rem_minmax(0,0.7fr)_7rem_repeat(3,minmax(0,1fr))_6rem_2rem] items-center gap-2">
-              <span className="text-xs text-zinc-500">Part {i + 1}</span>
-              <Autocomplete value={x.sport} onChange={(v) => setPart(i, 'sport', v)} getSuggestions={(q) => suggestFor('sport', q)} aria-label={`Part ${i + 1} sport`} placeholder="sport" />
-              <DateField value={x.date} onChange={(v) => setPart(i, 'date', v)} aria-label={`Part ${i + 1} date`} />
-              <Autocomplete value={x.game} onChange={(v) => setPart(i, 'game', v)} getSuggestions={(q) => suggestFor('game', q, x.sport)} aria-label={`Part ${i + 1} game`} placeholder="game" />
-              <Autocomplete value={x.market} onChange={(v) => setPart(i, 'market', v)} getSuggestions={(q) => suggestFor('market', q, x.sport, x.game)} aria-label={`Part ${i + 1} market`} placeholder="market" />
-              <Autocomplete value={x.selection} onChange={(v) => setPart(i, 'selection', v)} getSuggestions={(q) => suggestFor('selection', q, x.sport, x.game)} aria-label={`Part ${i + 1} selection`} placeholder="selection *" />
-              <OddsInput value={x.odds} onChange={(v) => setPart(i, 'odds', v)} aria-label={`Part ${i + 1} odds`} placeholder="odds *" />
-              {parts.length > 2 ? (
-                <button type="button" className="text-xs text-red-300 hover:text-red-200" aria-label={`Remove part ${i + 1}`} onClick={() => setParts((ps) => ps.filter((_, j) => j !== i))}>
-                  ✕
-                </button>
-              ) : (
-                <span />
-              )}
-            </div>
-          ))}
-          <div className="flex items-center gap-3">
-            <button type="button" className="chip" onClick={() => setParts((ps) => [...ps, blankPart(ps.at(-1))])}>
-              + Part
-            </button>
-            <span className="text-[11px] text-zinc-500">{priced ? 'Your price from the book.' : 'Combo odds: the parts multiplied (estimated). Type the book’s price over it.'}</span>
-          </div>
-        </div>
-      )}
-      {error && (
-        <p role="alert" className="col-span-full text-xs text-red-400">
-          {error}
-        </p>
-      )}
     </form>
   );
 }
@@ -891,8 +861,15 @@ function TicketsView({ batch, editing, save, legFilter, setLegFilter }: { batch:
       </button>
     </>
   );
-  const legProps = (l: PPLeg) => ({
-    title: `${l.selection} @ ${formatOdds(l.odds)} · ${tierName.get(l.tier) ?? 'No tier'} · ${l.result} · click: the PPs with this leg`,
+  /** BT-130: what the swapped-in legs replaced. */
+  const was = (v: TicketView) =>
+    wasText(v.ticket) && (
+      <div className="mt-1 text-[11px] text-zinc-500 [overflow-wrap:anywhere]" data-testid="ticket-was">
+        was {wasText(v.ticket)}
+      </div>
+    );
+  const legProps = (l: PPLeg, v: TicketView) => ({
+    title: `${legText(l)} @ ${formatOdds(l.odds)} · ${tierName.get(l.tier) ?? 'No tier'} · ${v.ticket.out?.includes(l.id) ? 'left out of this PP' : l.result} · click: the PPs with this leg`,
     onClick: () => setLegFilter(l.id),
     'data-testid': 'ticket-leg',
     'data-result': l.result,
@@ -991,12 +968,15 @@ function TicketsView({ batch, editing, save, legFilter, setLegFilter }: { batch:
               </div>
               <div className="space-y-1">
                 {v.legs.map((l) => (
-                  <button key={l.id} className={`flex w-full items-baseline gap-2 px-2 py-0.5 text-left text-xs ${legTone(l)}`} {...legProps(l)}>
-                    <span className="min-w-0 flex-1 break-words">{l.selection}</span>
+                  <button key={l.id} className={`flex w-full items-baseline gap-2 px-2 py-0.5 text-left text-xs ${legTone(l)}`} {...legProps(l, v)}>
+                    <span className="min-w-0 flex-1 break-words">
+                      <LegName leg={l} />
+                    </span>
                     <span className="shrink-0 tabular-nums">{formatOdds(l.odds, 2)}</span>
                     <span className="w-12 shrink-0 text-right text-[10px]">{LEG_RESULT[l.result]}</span>
                   </button>
                 ))}
+                {was(v)}
               </div>
               <dl className="grid grid-cols-3 gap-2 border-t border-zinc-800 pt-2 tabular-nums">
                 <div>
@@ -1058,11 +1038,12 @@ function TicketsView({ batch, editing, save, legFilter, setLegFilter }: { batch:
                     <td className="px-2 py-1.5">
                       <div className="flex flex-wrap gap-1">
                         {v.legs.map((l) => (
-                          <button key={l.id} className={`px-1.5 text-[11px] leading-5 ${legTone(l)}`} {...legProps(l)}>
-                            {l.selection}
+                          <button key={l.id} className={`px-1.5 text-[11px] leading-5 ${legTone(l)}`} {...legProps(l, v)}>
+                            <LegName leg={l} />
                           </button>
                         ))}
                       </div>
+                      {was(v)}
                     </td>
                     <td className="whitespace-nowrap px-2 py-1.5 text-right tabular-nums text-zinc-200" data-testid="ticket-odds">
                       {formatOdds(v.odds, 2)}
@@ -1100,7 +1081,8 @@ function TicketEditor({ batch, ticket, onSave, onCancel }: { batch: PPBatch; tic
   const [stake, setStake] = useState(ticket ? String(ticketStake(ticket, batch)) : '');
   const [error, setError] = useState('');
   const groups = legsByTier({ ...batch, tickets: [] });
-  const estimate = legIds.map((id) => batch.legs.find((l) => l.id === id)!).filter(Boolean).reduce((p, l) => p * l.odds, 1);
+  // BT-130: at this PP's own prices, without the legs left out of it
+  const estimate = ticketLegs({ ...(ticket ?? { id: '', number: 0, placed: true, oddsOverride: null, stake: null }), legIds }, batch.legs.filter((l) => !ticket?.out?.includes(l.id))).reduce((p, l) => p * l.odds, 1);
   const legOf = (id: string) => batch.legs.find((l) => l.id === id);
   // empty stake: what pays the same as the batch's other PPs at this price (never under the minimum)
   const price = (odds.trim() ? oddsFromText(odds) : null) ?? estimate;
@@ -1121,7 +1103,7 @@ function TicketEditor({ batch, ticket, onSave, onCancel }: { batch: PPBatch; tic
     const st = stake.trim() ? parseNumber(stake) : suggested;
     if (st == null || st <= 0) return setError('Stake must be above 0');
     const order = batch.legs.map((l) => l.id);
-    const t = { id: ticket?.id ?? ppId('pp'), number: ticket?.number ?? nextNumber(batch.tickets), legIds: [...legIds].sort((a, b) => order.indexOf(a) - order.indexOf(b)), placed, oddsOverride: ov, stake: st };
+    const t: PPTicket = { ...ticket, id: ticket?.id ?? ppId('pp'), number: ticket?.number ?? nextNumber(batch.tickets), legIds: [...legIds].sort((a, b) => order.indexOf(a) - order.indexOf(b)), placed, oddsOverride: ov, stake: st };
     const same = batch.tickets.find((x) => x.id !== t.id && x.legIds.length === t.legIds.length && x.legIds.every((id) => t.legIds.includes(id)));
     if (same && !window.confirm(`PP ${same.number} has exactly these legs. Save anyway?`)) return;
     onSave(t);
@@ -1177,14 +1159,5 @@ function TicketEditor({ batch, ticket, onSave, onCancel }: { batch: PPBatch; tic
         </p>
       )}
     </form>
-  );
-}
-
-function L({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <label className="flex min-w-0 flex-col gap-1">
-      <span className="text-xs text-zinc-400">{label}</span>
-      {children}
-    </label>
   );
 }
