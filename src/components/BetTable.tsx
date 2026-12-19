@@ -12,6 +12,7 @@ import { footballDayUrl, nbaSlateUrl, whiteboardDayUrl } from '@/lib/dayLinks';
 import { DayNoteChip } from './DayNote';
 import { duplicateForm } from '@/lib/form';
 import { isEstimated } from '@/lib/voidLegs';
+import { GoalBars, RungBar } from './LadderBars';
 import { formatMoney, formatOdds, MONEY_SYMBOL, oddsFromText, ownProfit, parseNumber, profitMoney, winReturn, type MoneyScope } from '@/lib/money';
 import { MONEY_TEXT, MONEY_TITLE } from './moneyStyle';
 import { betResultLabel, cashoutLabel, cashoutLine, readCashout, type CashoutMode } from '@/lib/cashout';
@@ -1128,6 +1129,7 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
               books.length > 0 && { text: books.join(', '), node: books.join(', ') },
             ]}
           />
+          {ladder && <GoalBars chain={bets} />}
           {/* BT-35: the rung strip wraps, never cut */}
           {ladder && (
             <div className="text-[12px] leading-5 text-indigo-200 [overflow-wrap:anywhere]" data-testid="ladder-strip">
@@ -1653,6 +1655,7 @@ function BetRow({ b, day, open, toggle, selected, multi, desc, select, settle, s
               resultLinePart(betResultLine(b)),
             ]}
           </SubLine>
+          {link?.ladder && <RungBar bet={b} />}
           {losses.length > 0 && <LossLine entries={losses} />}
           {annotating === key && <Annotator kind="bet" bet={b} group={split?.group ?? [b]} onClose={() => annotate(null)} />}
         </td>

@@ -1,0 +1,59 @@
+// How far a ladder is, as bars: each rung by its legs, and the whole ladder toward its goal (only when it has one).
+
+import { knownLegResults } from './actuals';
+import { profitMoney } from './money';
+import { chainSummary, ladderProgress, ridesOn } from './rollover';
+import type { Bet, Money, Result } from './types';
+
+export type LegMark = 'won' | 'lost' | 'void' | 'open';
+
+const markOf = (r: Result): LegMark => (r === 'pending' ? 'open' : r === 'void' ? 'void' : r === 'lost' || r === 'half-lost' ? 'lost' : 'won');
+
+/** A rung's legs in order, and how many are settled. A combination entered without legs, or one cashed out, is one piece. */
+export function rungBar(b: Bet): { marks: LegMark[]; done: number } {
+  const marks = b.type === 'combination' && b.legs.length && b.result !== 'cash-out' ? knownLegResults(b).map(markOf) : [markOf(b.result)];
+  return { marks, done: marks.filter((m) => m !== 'open').length };
+}
+
+export interface GoalBar {
+  kind: 'rungs' | 'amount';
+  value: number;
+  goal: number;
+  /** Parts of the goal, 0 to 1: what is secured, and up to where the rung being played takes it if it wins. */
+  done: number;
+  next: number;
+  /** Whole percent of `done`, rounded down: 100 only once it is there. */
+  percent: number;
+  /** The money `goal` is in. */
+  money: Money;
+  state: 'playing' | 'reached' | 'lost' | 'ended';
+}
+
+/** One bar per goal set, rungs first; none without a goal. A lost ladder shows how far it had come. */
+export function goalBars(chain: Bet[]): GoalBar[] {
+  const s = chainSummary(chain);
+  const p = ladderProgress(chain);
+  const last = s.bets.at(-1)!;
+  const pending = s.bets.find((b) => b.result === 'pending');
+  const lost = s.outcome === 'lost' ? s.bets.find((b) => b.result === 'lost') : undefined;
+  const playing = s.outcome === 'pending' || s.outcome === 'open';
+  const money = profitMoney(last.money);
+  const bar = (kind: GoalBar['kind'], value: number, after: number, goal: number): GoalBar => {
+    const part = (n: number) => Math.max(0, Math.min(1, n / goal));
+    const done = part(value);
+    return { kind, value, goal, done, next: Math.max(done, part(after)), percent: Math.floor(done * 100 + 1e-9), money, state: lost ? 'lost' : value >= goal ? 'reached' : playing ? 'playing' : 'ended' };
+  };
+  // a goal amount is money won: a bonus stake still riding is not
+  const won = (x: { amount: number; money: Money }) => (x.money === 'bonus' ? 0 : x.amount);
+  const secured = won(lost ? { amount: lost.stake, money: lost.money } : p);
+  return [
+    ...(p.goal.goalRungs != null ? [bar('rungs', p.climbed, p.climbed + (pending ? 1 : 0), p.goal.goalRungs)] : []),
+    ...(p.goal.goalAmount != null ? [bar('amount', secured, pending ? won(ridesOn(pending)) : secured, p.goal.goalAmount)] : []),
+  ];
+}
+
+/** "2 of 5 rungs · 40%", "R$ 400,00 of R$ 1.600,00 · 25%", with what became of it. */
+export function goalBarText(b: GoalBar, money: (n: number, m: Money) => string): string {
+  const of = b.kind === 'rungs' ? `${b.value} of ${b.goal} rungs` : `${money(b.value, b.money)} of ${money(b.goal, b.money)}`;
+  return `${b.state === 'lost' ? 'lost at ' : b.state === 'ended' ? 'ended at ' : ''}${of} · ${b.percent}%${b.state === 'reached' ? ' ✓' : ''}`;
+}

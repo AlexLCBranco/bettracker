@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-19
+- Progress bars on ladders (v0.184.0)
+  Each rung has a bar with one piece per leg that colours as it settles, and a ladder with a goal has a bar for the whole climb (rungs, money or both), its pale part showing where the rung being played takes it.
 - A void leg comes off a combination or ladder rung (v0.183.0)
   Mark a leg V and the odds drop to what the other legs make, marked "estimated" (type the book's price over it if it differs); once the others win, the bet settles as won by itself, and if every leg voids it is void.
 - No brainer goes on each leg of a combination or ladder (v0.182.0)
