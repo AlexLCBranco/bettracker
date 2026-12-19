@@ -43,12 +43,15 @@ export const ladderLegCount = (chain: Bet[]) => chain.reduce((n, b) => n + Math.
 /** The price of everything together: each bet's own odds (the book's price of a combination kept), at 2 decimals. */
 export const joinedOdds = (bets: Pick<Bet, 'odds'>[]) => round2(bets.reduce((p, b) => p * b.odds, 1));
 
+/** The full odds of bets put together when one has a void leg (src/lib/voidLegs.ts); else null. */
+const joinedFull = (bets: (Pick<Bet, 'odds'> & Partial<Pick<Bet, 'fullOdds'>>)[]) => (bets.some((b) => b.fullOdds != null) ? joinedOdds(bets.map((b) => ({ odds: b.fullOdds ?? b.odds }))) : null);
+
 const textOf = (b: Bet) => b.betText || betLabel(b);
 /** The rung being played: where a new leg goes; null when the ladder waits for its next rung or is over. */
 export const playingRung = (chain: Bet[]): Bet | null => (isLadder(chain) && chainSummary(chain).outcome === 'pending' ? (chainSummary(chain).bets.findLast((b) => b.result === 'pending') ?? null) : null);
 
 /** The rung with one more leg: the odds multiply, the stake stays. */
-export function withLeg(rung: Bet, leg: { selection: string; odds: number; sport?: string; game?: string; noBrainer?: boolean }): Pick<BetInput, 'type' | 'legs' | 'noBrainer' | 'odds' | 'betText' | 'part' | 'timeLeft' | 'overtime'> {
+export function withLeg(rung: Bet, leg: { selection: string; odds: number; sport?: string; game?: string; noBrainer?: boolean }): Pick<BetInput, 'type' | 'legs' | 'noBrainer' | 'odds' | 'fullOdds' | 'betText' | 'part' | 'timeLeft' | 'overtime'> {
   const selection = leg.selection.trim();
   const legs: LegInput[] = [...asLegs(rung), { sport: leg.sport ?? '', game: leg.game ?? '', market: '', selection, odds: leg.odds, result: 'pending', actual: '', part: 'full', timeLeft: '', ...nbMark(leg.noBrainer) }];
   return {
@@ -56,6 +59,7 @@ export function withLeg(rung: Bet, leg: { selection: string; odds: number; sport
     legs,
     noBrainer: everyLeg(legs),
     odds: joinedOdds([rung, leg]),
+    fullOdds: joinedFull([rung, leg]),
     betText: [textOf(rung), selection].filter(Boolean).join(' + '),
     part: 'full',
     timeLeft: '',
@@ -133,6 +137,7 @@ export function joinPlan(rows: BetRow[], keep = false): JoinPlan {
     type: alone ? alone.type : legs.length > 1 ? 'combination' : 'solo',
     legs,
     odds,
+    fullOdds: joinedFull(all),
     ...(rung ? {} : { stake }),
     result: won ? 'won' : 'pending',
     cashout: null,

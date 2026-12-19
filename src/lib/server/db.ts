@@ -61,6 +61,7 @@ const SCHEMA = [
     label TEXT NOT NULL DEFAULT '',
     label_link TEXT NOT NULL DEFAULT '',
     label_why TEXT NOT NULL DEFAULT '',
+    full_odds REAL,
     bank_on_win INTEGER NOT NULL DEFAULT 0,
     tv_game INTEGER NOT NULL DEFAULT 0,
     special TEXT,
@@ -295,6 +296,8 @@ export async function migrate(c: Client): Promise<void> {
   if (!cols.has('label_why')) await addColumn(c, "ALTER TABLE bets ADD COLUMN label_why TEXT NOT NULL DEFAULT ''");
   // BT-136: what a bet was made from, as JSON (NULL = nothing, as every bet from before)
   if (!cols.has('source')) await addColumn(c, 'ALTER TABLE bets ADD COLUMN source TEXT');
+  // the odds a bet with a void leg was placed at (NULL = not kept, as every bet from before)
+  if (!cols.has('full_odds')) await addColumn(c, 'ALTER TABLE bets ADD COLUMN full_odds REAL');
   const legCols = new Set((await c.execute('PRAGMA table_info(legs)')).rows.map((r) => String(r.name)));
   if (!legCols.has('actual')) await addColumn(c, "ALTER TABLE legs ADD COLUMN actual TEXT NOT NULL DEFAULT ''");
   if (!legCols.has('part')) await addColumn(c, "ALTER TABLE legs ADD COLUMN part TEXT NOT NULL DEFAULT 'full'");
@@ -462,6 +465,7 @@ function rowToBet(r: Row, legs: Leg[]): Bet {
     createdAt: s(r.created_at),
     updatedAt: s(r.updated_at),
     ...(source ? { source } : {}),
+    ...(r.full_odds == null ? {} : { fullOdds: Number(r.full_odds) }),
   });
 }
 
@@ -625,9 +629,9 @@ function writeStatements(bet: Bet): InStatement[] {
   return [
     {
       sql: `INSERT OR REPLACE INTO bets (id, book, placed_date, game_date, type, situation, stake, odds, result, cashout,
-            pre_analysis, live_analysis, post_analysis, bet_text, dutch_id, money, label, rollover_id, banked, ladder, would_have, unit_size, no_brainer, created_at, updated_at, label_link, bank_on_win, part, time_left, overtime, label_why, tv_game, special, source) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+            pre_analysis, live_analysis, post_analysis, bet_text, dutch_id, money, label, rollover_id, banked, ladder, would_have, unit_size, no_brainer, created_at, updated_at, label_link, bank_on_win, part, time_left, overtime, label_why, tv_game, special, source, full_odds) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       args: [bet.id, bet.book, bet.placedDate, bet.gameDate, bet.type, bet.situation, bet.stake, bet.odds, bet.result, bet.cashout,
-        bet.preAnalysis, bet.liveAnalysis ?? '', bet.postAnalysis, bet.betText, bet.dutchId, bet.money, bet.label, bet.rolloverId, bet.banked ? 1 : 0, bet.ladder ? JSON.stringify(bet.ladder) : null, bet.wouldHave ?? null, bet.unitSize ?? null, bet.noBrainer ? 1 : 0, bet.createdAt, bet.updatedAt, bet.labelLink ?? '', bet.bankOnWin ? 1 : 0, readPart(bet.part), bet.timeLeft ?? '', bet.overtime ?? null, bet.labelWhy ?? '', bet.tvGame ? 1 : 0, specialJSON(bet.special), sourceJSON(bet.source)],
+        bet.preAnalysis, bet.liveAnalysis ?? '', bet.postAnalysis, bet.betText, bet.dutchId, bet.money, bet.label, bet.rolloverId, bet.banked ? 1 : 0, bet.ladder ? JSON.stringify(bet.ladder) : null, bet.wouldHave ?? null, bet.unitSize ?? null, bet.noBrainer ? 1 : 0, bet.createdAt, bet.updatedAt, bet.labelLink ?? '', bet.bankOnWin ? 1 : 0, readPart(bet.part), bet.timeLeft ?? '', bet.overtime ?? null, bet.labelWhy ?? '', bet.tvGame ? 1 : 0, specialJSON(bet.special), sourceJSON(bet.source), bet.fullOdds ?? null],
     },
     { sql: 'DELETE FROM legs WHERE bet_id = ?', args: [bet.id] },
     ...bet.legs.map((l, i) => ({
@@ -657,7 +661,7 @@ export async function createBets(inputs: BetInput[]): Promise<Bet[]> {
 
 const COLUMNS = {
   book: 'book', placedDate: 'placed_date', gameDate: 'game_date', type: 'type', situation: 'situation', stake: 'stake',
-  odds: 'odds', result: 'result', cashout: 'cashout', preAnalysis: 'pre_analysis', liveAnalysis: 'live_analysis', postAnalysis: 'post_analysis', betText: 'bet_text', dutchId: 'dutch_id', money: 'money', label: 'label', rolloverId: 'rollover_id', banked: 'banked', ladder: 'ladder', wouldHave: 'would_have', unitSize: 'unit_size', noBrainer: 'no_brainer', labelLink: 'label_link', bankOnWin: 'bank_on_win', part: 'part', timeLeft: 'time_left', overtime: 'overtime', labelWhy: 'label_why', tvGame: 'tv_game', special: 'special', source: 'source',
+  odds: 'odds', result: 'result', cashout: 'cashout', preAnalysis: 'pre_analysis', liveAnalysis: 'live_analysis', postAnalysis: 'post_analysis', betText: 'bet_text', dutchId: 'dutch_id', money: 'money', label: 'label', rolloverId: 'rollover_id', banked: 'banked', ladder: 'ladder', wouldHave: 'would_have', unitSize: 'unit_size', noBrainer: 'no_brainer', labelLink: 'label_link', bankOnWin: 'bank_on_win', part: 'part', timeLeft: 'time_left', overtime: 'overtime', labelWhy: 'label_why', tvGame: 'tv_game', special: 'special', source: 'source', fullOdds: 'full_odds',
 } as const satisfies Partial<Record<keyof Bet, string>>;
 
 const sameLegs = (a: BetInput['legs'], b: Leg[]) =>
@@ -673,8 +677,8 @@ export async function updateBet(existing: Bet, input: BetInput): Promise<Bet> {
   const args: (string | number | null)[] = [];
   for (const [key, col] of Object.entries(COLUMNS) as [keyof typeof COLUMNS, string][]) {
     // BT-35: the ladder is an object, stored as JSON; BT-120: so is the special list
-    const a = key === 'ladder' ? (input.ladder ? JSON.stringify(input.ladder) : null) : key === 'special' ? specialJSON(input.special) : key === 'source' ? sourceJSON(input.source) : key === 'tvGame' ? !!input.tvGame : input[key];
-    const b = key === 'ladder' ? (existing.ladder ? JSON.stringify(existing.ladder) : null) : key === 'special' ? specialJSON(existing.special) : key === 'source' ? sourceJSON(existing.source) : key === 'tvGame' ? !!existing.tvGame : existing[key];
+    const a = key === 'ladder' ? (input.ladder ? JSON.stringify(input.ladder) : null) : key === 'special' ? specialJSON(input.special) : key === 'source' ? sourceJSON(input.source) : key === 'fullOdds' ? (input.fullOdds ?? null) : key === 'tvGame' ? !!input.tvGame : input[key];
+    const b = key === 'ladder' ? (existing.ladder ? JSON.stringify(existing.ladder) : null) : key === 'special' ? specialJSON(existing.special) : key === 'source' ? sourceJSON(existing.source) : key === 'fullOdds' ? (existing.fullOdds ?? null) : key === 'tvGame' ? !!existing.tvGame : existing[key];
     if (a !== b) {
       sets.push(`${col} = ?`);
       args.push(typeof a === 'boolean' ? (a ? 1 : 0) : (a as string | number | null));

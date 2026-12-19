@@ -9,6 +9,7 @@ import { NO_UNITS, readStake, type UnitSizes } from './units';
 import { cutPartEnding, readPart, type GamePart } from './part';
 import { everyLeg, nbMark, settleMarks } from './noBrainer';
 import { legMark, type OvertimeMark } from './overtime';
+import { editedFullOdds } from './voidLegs';
 
 export interface LegForm {
   sport: string;
@@ -75,13 +76,14 @@ export const emptyLeg = (sport = ''): LegForm => ({ sport, game: '', market: '',
 
 /**
  * A combination's total odds estimated from its legs: every leg's odds multiplied, to 2 decimals like a book shows.
- * Null unless there are 2+ legs and every one has odds that read. The form prefills the total with it, marked
+ * A void leg is out of it, unless all are (src/lib/voidLegs.ts). Null unless there are 2+ legs and every one has odds that read. The form prefills the total with it, marked
  * "estimated", until the user types the book's real price over it (the price the bet is saved with).
  */
-export function legsOdds(legs: Pick<LegForm, 'odds'>[]): number | null {
+export function legsOdds(legs: (Pick<LegForm, 'odds'> & Partial<Pick<LegForm, 'result'>>)[]): number | null {
   if (legs.length < 2) return null;
+  const live = legs.filter((l) => l.result !== 'void');
   let p = 1;
-  for (const l of legs) {
+  for (const l of live.length ? live : legs) {
     const o = l.odds.trim() ? oddsFromText(l.odds) : null;
     if (o == null) return null;
     p *= o;
@@ -93,7 +95,7 @@ export function legsOdds(legs: Pick<LegForm, 'odds'>[]): number | null {
  * Whether a total odds value overrides the legs: the book's price, typed while every leg has odds and differing from
  * their product. A total typed before the legs are complete (e.g. the first leg's odds) is not one: it follows the legs.
  */
-export function overridesLegs(odds: string, legs: Pick<LegForm, 'odds'>[]): boolean {
+export function overridesLegs(odds: string, legs: Parameters<typeof legsOdds>[0]): boolean {
   const est = legsOdds(legs);
   const o = odds.trim() ? oddsFromText(odds) : null;
   return est != null && o != null && o !== est;
@@ -189,6 +191,8 @@ export function formFromBet(b: Bet): BetForm {
 export function duplicateForm(b: Bet, today = todayISO()): BetForm {
   return {
     ...formFromBet(b),
+    // every leg is in again
+    odds: formatOdds(b.fullOdds ?? b.odds),
     result: 'pending',
     cashout: '',
     placedDate: formatDate(today),
@@ -310,6 +314,7 @@ export function editPatch(editing: Bet, value: BetInput, sizes: UnitSizes = NO_U
     banked: editing.banked,
     ladder: editing.ladder,
     wouldHave: editing.wouldHave,
+    fullOdds: editedFullOdds(editing, value.odds, value.legs),
     // BT-86: the form has no link field: the label's link stays while there is a label
     labelLink: value.label.trim() ? (editing.labelLink ?? '') : '',
     // BT-101: the Edit bet form has the tick too (pending bets); without it the bet keeps its own

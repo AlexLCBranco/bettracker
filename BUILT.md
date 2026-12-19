@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-19
+- A void leg comes off a combination or ladder rung (v0.183.0)
+  Mark a leg V and the odds drop to what the other legs make, marked "estimated" (type the book's price over it if it differs); once the others win, the bet settles as won by itself, and if every leg voids it is void.
 - No brainer goes on each leg of a combination or ladder (v0.182.0)
   Point at a leg and press NB; the bet or rung shows it only when every leg has it, and a ladder only when every rung does. New bets no longer start with the tests' "E2E Book".
 - A ladder made from logged bets copies their picks, on a stake of its own (v0.181.0)

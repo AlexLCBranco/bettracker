@@ -7,6 +7,7 @@ import { groupRows, isLeg, sharedLegNames } from './dutch';
 import type { Bet, Leg, Result, WouldHave } from './types';
 import { nbMark } from './noBrainer';
 import { legMark } from './overtime';
+import { isVoid, voidPricing } from './voidLegs';
 
 export type QueueItem =
   | { kind: 'bet'; key: string; bet: Bet }
@@ -78,7 +79,24 @@ export interface SettleChange {
   legs?: Omit<Leg, 'id'>[];
   /** BT-37: in an undo entry, the would-have a cash-out had (a new result clears it; the undo puts it back). */
   wouldHave?: WouldHave | null;
+  /** The total odds, when a void leg changes them (src/lib/voidLegs.ts; in an undo entry, what they were). */
+  odds?: number;
+  fullOdds?: number | null;
 }
+
+/** What a settle change saves. */
+export const settlePatch = ({ id: _id, ...c }: SettleChange): Omit<SettleChange, 'id'> => (void _id, c);
+
+/** The bet as the change leaves it. */
+export const applyChange = (b: Bet, c: SettleChange): Bet => ({ ...b, ...settlePatch(c), legs: c.legs ? c.legs.map((l, i) => ({ ...l, id: b.legs[i]?.id ?? String(i) })) : b.legs });
+
+/** Each change with the odds its void legs leave. */
+const priced = (bets: Bet[], changes: SettleChange[]): SettleChange[] =>
+  changes.map((c) => {
+    const b = c.legs && bets.find((x) => x.id === c.id);
+    return b ? { ...c, ...voidPricing(b, c.legs!) } : c;
+  });
+const pricesOf = (b: Bet, c: SettleChange | undefined) => (c && (c.odds !== undefined || c.fullOdds !== undefined) ? { odds: b.odds, fullOdds: b.fullOdds ?? null } : {});
 
 // keeps every field of a leg but its id (BT-94's part / time left, BT-104's overtime mark): a settle changes results only
 const plainLegs = (b: Bet): Omit<Leg, 'id'>[] =>
@@ -111,11 +129,12 @@ function fillLegs(bets: Bet[], changes: SettleChange[]): SettleChange[] {
     const c = changes.find((x) => x.id === b.id);
     return c ? { ...b, result: c.result, legs: c.legs ? c.legs.map((l, i) => ({ ...l, id: b.legs[i]?.id ?? String(i) })) : b.legs } : b;
   });
-  return changes.map((c) => {
+  const filled = changes.map((c) => {
     const b = after.find((x) => x.id === c.id);
     const legs = b && withKnownLegs(b, after);
     return legs ? { ...c, legs } : c;
   });
+  return priced(bets, filled);
 }
 
 /** The cursor stays on the same position, which now shows the next item (the settled one leaves the queue). */
@@ -129,12 +148,14 @@ function step(queue: QueueItem[], state: SettleState, settled: Bet[], changes: S
         ...state.undo,
         {
           before: settled.map((b): SettleChange => {
-            const touched = changes.find((c) => c.id === b.id)?.legs;
+            const change = changes.find((c) => c.id === b.id);
+            const touched = change?.legs;
             return {
               id: b.id,
               result: b.result,
               cashout: b.cashout,
               ...(touched ? { legs: plainLegs(b) } : {}),
+              ...pricesOf(b, change),
             };
           }),
           index: state.cursor,
@@ -156,7 +177,7 @@ export function settleAt(queue: QueueItem[], state: SettleState, result: Result,
 /**
  * Settles the dutch under the cursor: `winners` are the indexes (0-based) of the pending bets that won (a single
  * number for one), which become won and the other pending bets lost; 'none' = all lost; 'void' = all void. A
- * combination that won gets every leg marked won; lost or void leaves its legs as they are. Bets already settled stay
+ * combination that won gets every leg marked won (a void one stays void); lost or void leaves its legs as they are. Bets already settled stay
  * as they are.
  */
 export function settleDutchAt(queue: QueueItem[], state: SettleState, winners: number | number[] | 'none' | 'void'): SettleStep | null {
@@ -171,7 +192,7 @@ export function settleDutchAt(queue: QueueItem[], state: SettleState, winners: n
       id: b.id,
       result: 'won',
       cashout: null,
-      ...(b.type === 'combination' && b.legs.length ? { legs: legsAs(b, () => 'won') } : {}),
+      ...(b.type === 'combination' && b.legs.length ? { legs: legsForResult(b, 'won') } : {}),
     };
   });
   return step(queue, state, item.pending, fillLegs(item.bets, changes));
@@ -245,19 +266,22 @@ export function settleDutchRow(dutchId: string, bets: Bet[], action: DutchRowAct
 }
 
 // ---- BT-28: leg results and bet results always agree ----
-// Leg → up: a lost leg loses its bet; every leg won wins it; a void leg leaves it to the owner. A shared leg of a dutch
+// Leg → up: a lost leg loses its bet; every leg won wins it; a void leg leaves it to the others, at the odds they make. A shared leg of a dutch
 // (same game + selection on other splits) gets the same result on every split. Bet → down: won → its legs won;
 // set back to pending → its legs pending; lost with no losing leg known → its pending legs read "?" (display only).
 
-/** A bet's result as its legs say it; only pending / won / lost bets follow their legs (cash-outs, halves, void stay). */
-function resultFromLegs(b: Bet, legs: Pick<Leg, 'result'>[], editedWas: Result | null): Result {
+/** A bet's result as its legs say it; only pending / won / lost bets follow their legs (cash-outs, halves stay; void too, unless every leg was). */
+function resultFromLegs(b: Bet, legs: Pick<Leg, 'result' | 'odds'>[], editedWas: Result | null): Result {
+  if (b.result === 'void' && b.type === 'combination' && b.legs.length && b.legs.every(isVoid)) return resultFromLegs({ ...b, result: 'pending' }, legs, editedWas);
   if (b.result !== 'pending' && b.result !== 'won' && b.result !== 'lost') return b.result;
   if (b.type === 'solo') {
     const r = legs[0]?.result;
     return r === 'won' || r === 'lost' ? r : r === 'pending' && editedWas && editedWas === b.result ? 'pending' : b.result;
   }
   if (legs.some((l) => isLost(l.result))) return 'lost';
-  if (legs.length && legs.every((l) => l.result === 'won')) return 'won';
+  if (legs.length && legs.every(isVoid)) return 'void';
+  // a void leg whose price is not known: what the bet pays is for the owner to say
+  if (legs.length && legs.every((l) => l.result === 'won' || isVoid(l))) return b.result === 'won' || voidPricing(b, legs) ? 'won' : 'pending';
   // the change took away what had settled it: the leg that lost, or one of the legs that won
   if (b.result === 'won') return 'pending';
   if (b.result === 'lost' && editedWas && isLost(editedWas)) return 'pending';
@@ -276,7 +300,7 @@ export function legsForResult(b: Bet, result: Result): Omit<Leg, 'id'>[] | undef
 export function beforeOf(bets: Bet[], changes: SettleChange[]): SettleChange[] {
   return changes.flatMap((c) => {
     const b = bets.find((x) => x.id === c.id);
-    return b ? [{ id: b.id, result: b.result, cashout: b.cashout, ...(c.legs ? { legs: plainLegs(b) } : {}), ...(b.wouldHave ? { wouldHave: b.wouldHave } : {}) }] : [];
+    return b ? [{ id: b.id, result: b.result, cashout: b.cashout, ...(c.legs ? { legs: plainLegs(b) } : {}), ...(b.wouldHave ? { wouldHave: b.wouldHave } : {}), ...pricesOf(b, c) }] : [];
   });
 }
 
@@ -286,7 +310,7 @@ const sameLegResults = (b: Bet, legs: Omit<Leg, 'id'>[] | undefined) => !legs ||
 const real = (bets: Bet[], changes: SettleChange[]) =>
   changes.filter((c) => {
     const b = bets.find((x) => x.id === c.id);
-    return !b || b.result !== c.result || b.cashout !== c.cashout || !sameLegResults(b, c.legs);
+    return !b || b.result !== c.result || b.cashout !== c.cashout || (c.odds !== undefined && c.odds !== b.odds) || !sameLegResults(b, c.legs);
   });
 
 /**
@@ -297,7 +321,7 @@ export function betResultChanges(group: Bet[], b: Bet, result: Result, cashout: 
   if (result === 'cash-out' && (cashout == null || !(cashout >= 0))) return [];
   const legs = legsForResult(b, result);
   const change: SettleChange = { id: b.id, result, cashout: result === 'cash-out' ? cashout : null, ...(legs ? { legs } : {}) };
-  const filled = result === 'pending' ? [change] : fillLegs(group.some((x) => x.id === b.id) ? group : [...group, b], [change]);
+  const filled = result === 'pending' ? priced([b], [change]) : fillLegs(group.some((x) => x.id === b.id) ? group : [...group, b], [change]);
   return real(group.concat(b), filled);
 }
 
@@ -318,8 +342,7 @@ export function legResultChanges(group: Bet[], betId: string, index: number, res
     const was = b.legs[hits[0]!]!.result;
     const legs = legsAs(b, (l) => (hits.some((i) => b.legs[i] === l) ? result : l.result));
     const next = resultFromLegs(b, legs, was);
-    const downLegs = next !== b.result && next === 'won' ? legsForResult(b, 'won') : undefined;
-    changes.push({ id: b.id, result: next, cashout: next === b.result ? b.cashout : null, legs: downLegs ?? legs });
+    changes.push({ id: b.id, result: next, cashout: next === b.result ? b.cashout : null, legs });
   }
   return real(group, fillLegs(group, changes));
 }

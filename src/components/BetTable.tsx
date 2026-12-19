@@ -11,6 +11,7 @@ import { WhatIfPanel, type WhatIfControl } from './WhatIf';
 import { footballDayUrl, nbaSlateUrl, whiteboardDayUrl } from '@/lib/dayLinks';
 import { DayNoteChip } from './DayNote';
 import { duplicateForm } from '@/lib/form';
+import { isEstimated } from '@/lib/voidLegs';
 import { formatMoney, formatOdds, MONEY_SYMBOL, oddsFromText, ownProfit, parseNumber, profitMoney, winReturn, type MoneyScope } from '@/lib/money';
 import { MONEY_TEXT, MONEY_TITLE } from './moneyStyle';
 import { betResultLabel, cashoutLabel, cashoutLine, readCashout, type CashoutMode } from '@/lib/cashout';
@@ -1656,7 +1657,7 @@ function BetRow({ b, day, open, toggle, selected, multi, desc, select, settle, s
           {annotating === key && <Annotator kind="bet" bet={b} group={split?.group ?? [b]} onClose={() => annotate(null)} />}
         </td>
         <Cell kind="number" testId="stake" value={String(b.stake)} display={b.money === 'hypothetical' && b.unitSize ? <UnitsAndMoney units={b.stake / b.unitSize} money={b.stake} type={b.money} /> : inUnits ? inUnits(b.stake) : formatMoney(b.stake, b.money)} extraClass={MONEY_TEXT[b.money] || undefined} title={[b.money !== 'real' ? MONEY_TITLE[b.money] : '', returns].filter(Boolean).join(' · ') || undefined} label="Stake" onSave={(v) => save(stakeFromCell(v, b))} right />
-        <Cell kind="odds" testId="odds" value={formatOdds(b.odds)} label="Odds" onSave={(v) => save({ odds: oddsFromText(v) ?? b.odds })} right />
+        <Cell kind="odds" testId="odds" value={formatOdds(b.odds)} {...(isEstimated(b) ? { display: <EstimatedOdds bet={b} />, title: `Estimated: ${formatOdds(b.fullOdds!, 2)} with the void leg taken off. Double click to type what the book pays` } : {})} label="Odds" onSave={(v) => save({ odds: oddsFromText(v) ?? b.odds })} right />
         <td className={NUM} data-testid="profit" data-col="profit">
           <ProfitText value={ownProfit(b)} pending={pending} money={profitMoney(b.money)} unitSize={b.unitSize} />
           <SwingLine bets={[b]} />
@@ -1981,6 +1982,18 @@ function IconButton({ label, onClick, children }: { label: string; onClick(): vo
     <button className="rounded px-1.5 py-0.5 text-xs text-zinc-400 hover:bg-zinc-800 hover:text-white" title={label} aria-label={label} onClick={onClick}>
       {children}
     </button>
+  );
+}
+
+/** A void leg's price was taken off the total by the app: the book's own can be typed over it. */
+function EstimatedOdds({ bet }: { bet: Bet }) {
+  return (
+    <>
+      {formatOdds(bet.odds)}
+      <span className="block text-[10px] font-normal leading-3 text-amber-300" data-testid="odds-estimated">
+        estimated
+      </span>
+    </>
   );
 }
 

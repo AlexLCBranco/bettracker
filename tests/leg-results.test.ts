@@ -38,10 +38,10 @@ describe('leg → bet (rule 2)', () => {
     expect(legResultChanges([b2], b2.id, 2, 'won')[0]).toMatchObject({ result: 'won' });
   });
 
-  it('a void leg leaves the bet as it is', () => {
+  it('a void leg leaves the bet to the others: won when they all won', () => {
     const b = combo(['won', 'pending']);
     const [c] = legResultChanges([b], b.id, 1, 'void');
-    expect(c!.result).toBe('pending');
+    expect(c!.result).toBe('won');
     expect(c!.legs!.map((l) => l.result)).toEqual(['won', 'void']);
   });
 

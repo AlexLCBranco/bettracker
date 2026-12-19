@@ -28,7 +28,7 @@ import type { Slot } from '@/lib/descriptions';
 import { SAVED_NOTICE_MS, savedText } from '@/lib/cards';
 import type { BetSource } from '@/lib/betSource';
 import { betChanges, legFromBet, legsTouched, undoChanges } from '@/lib/ppBets';
-import type { SettleChange } from '@/lib/settle';
+import { applyChange, settlePatch, type SettleChange } from '@/lib/settle';
 import { dutchLadders as laddersOfDutches, withLadderWins } from '@/lib/ladderMoney';
 import { betWins, dutchWins, ppWins, readyWins, type ReadyWin } from '@/lib/ladderReady';
 import { waitingSeeds, type LadderSeed } from '@/lib/ladderSeed';
@@ -858,14 +858,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const leg = all.find((b) => b.id === r.batch)?.legs.find((l) => l.id === r.leg);
         if (!leg) continue;
         for (const c of betChanges(now, r.batch, leg).changes)
-          now = now.map((b) => (b.id === c.id ? { ...b, result: c.result, cashout: c.cashout, legs: c.legs ? c.legs.map((l, i) => ({ ...l, id: b.legs[i]?.id ?? String(i) })) : b.legs } : b));
+          now = now.map((b) => (b.id === c.id ? applyChange(b, c) : b));
       }
       const changed = now.filter((b, i) => b !== before[i]);
       if (!changed.length) return;
       const apply = (cs: SettleChange[]) => {
-        for (const c of cs) void update(c.id, { result: c.result, cashout: c.cashout, ...(c.legs ? { legs: c.legs } : {}), ...(c.wouldHave !== undefined ? { wouldHave: c.wouldHave } : {}) }).catch(() => undefined);
+        for (const c of cs) void update(c.id, settlePatch(c)).catch(() => undefined);
       };
-      const changes = changed.map((b): SettleChange => ({ id: b.id, result: b.result, cashout: b.cashout, ...(b.type === 'combination' ? { legs: b.legs } : {}) }));
+      const changes = changed.map((b): SettleChange => ({ id: b.id, result: b.result, cashout: b.cashout, ...(b.type === 'combination' ? { legs: b.legs, odds: b.odds, fullOdds: b.fullOdds ?? null } : {}) }));
       const back = undoChanges(before, changes);
       apply(changes);
       const label = changed.length === 1 ? `Also marked on your bet: ${describe(changed[0]!)}` : `Also marked on your ${changed.length} bets`;

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { betLabel } from '@/lib/dutch';
-import { beforeOf, betResultChanges, legResultChanges, SETTLE_KEYS, settleDutchRow, type DutchRowAction, type SettleChange, type SettleStep } from '@/lib/settle';
+import { beforeOf, betResultChanges, legResultChanges, SETTLE_KEYS, settleDutchRow, settlePatch, type DutchRowAction, type SettleChange, type SettleStep } from '@/lib/settle';
 import { RESULT_LABEL, type Bet, type Result, type WouldHave } from '@/lib/types';
 import { nextWouldHave } from '@/lib/woulda';
 import { useApp } from './AppProvider';
@@ -69,7 +69,7 @@ export function useSettle({ settled, restored }: { settled(key: string): void; r
   }, [undoShown, lastUndo]);
 
   const apply = (changes: SettleChange[]) => {
-    for (const c of changes) void update(c.id, { result: c.result, cashout: c.cashout, ...(c.legs ? { legs: c.legs } : {}), ...(c.wouldHave !== undefined ? { wouldHave: c.wouldHave } : {}) }).catch(() => undefined);
+    for (const c of changes) void update(c.id, settlePatch(c)).catch(() => undefined);
   };
   const push = (step: SettleStep, key: string, label: string) => {
     apply(step.changes);
@@ -98,8 +98,12 @@ export function useSettle({ settled, restored }: { settled(key: string): void; r
     settleLeg(group, b, index, r) {
       const changes = legResultChanges(group, b.id, index, r);
       const leg = b.legs[index];
+      // every leg is in, but a void one has no price to take off: what it pays is his to say
+      const own = changes.find((c) => c.id === b.id);
+      const unpriced = b.type === 'combination' && own?.result === 'pending' && !!own.legs?.every((l) => l.result === 'won' || l.result === 'void');
       const moved = changes.filter((c) => c.id !== b.id || c.result !== b.result).length;
       if (changes.length) pushChanges(group, changes, `bet:${b.id}`, `Leg ${RESULT_LABEL[r]}: ${leg?.selection || 'leg'}${moved > 1 ? ` · ${changes.length} bets` : ''}`);
+      if (unpriced) notify('The void leg has no odds to take off: type what the bet pays now in its odds, then press W', 'error');
     },
     settleDutch(dutchId, bets, action) {
       const step = settleDutchRow(dutchId, bets, action);

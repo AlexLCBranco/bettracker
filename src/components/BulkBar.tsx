@@ -11,7 +11,7 @@ import { formatMoney, formatOdds, profitMoney } from '@/lib/money';
 import { readStake } from '@/lib/units';
 import { parseDateInput } from '@/lib/dates';
 import { rowBets, type BetRow } from '@/lib/dutch';
-import { betResultChanges } from '@/lib/settle';
+import { betResultChanges, settlePatch } from '@/lib/settle';
 import { bulkSettleable, selectionTotals } from '@/lib/selection';
 import { RESULT_LABEL, type Bet, type BetInput, type Result } from '@/lib/types';
 
@@ -69,7 +69,7 @@ export function BulkBar({ rows, rollover, clear, fmt }: { rows: BetRow[]; rollov
     await run(`${RESULT_LABEL[r]}: ${ok.length} ${ok.length === 1 ? 'bet' : 'bets'}${skip}`, () =>
       Promise.all(
         ok.flatMap((b) =>
-          betResultChanges([b], b, r).map((c) => update(c.id, { result: c.result, cashout: c.cashout, ...(c.legs ? { legs: c.legs } : {}) }, {}).catch(() => undefined)),
+          betResultChanges([b], b, r).map((c) => update(c.id, settlePatch(c), {}).catch(() => undefined)),
         ),
       ),
     );

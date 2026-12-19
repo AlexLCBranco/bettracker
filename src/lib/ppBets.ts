@@ -8,7 +8,7 @@ import { legsOdds, type BetForm } from './form';
 import { formatOdds } from './money';
 import { normalize } from './normalize';
 import { withVoidParts, type PPBatch, type PPLeg, type PPLegResult } from './pp';
-import { beforeOf, betResultChanges, legResultChanges, type SettleChange } from './settle';
+import { applyChange, beforeOf, betResultChanges, legResultChanges, type SettleChange } from './settle';
 import type { Bet, Leg, Result } from './types';
 
 /** What can be ticked: a leg, or one part of a combo. A whole combo is every part that still counts. */
@@ -219,7 +219,7 @@ export function betChanges(bets: Bet[], batchId: string, leg: PPLeg): { bets: Be
   const apply = (cs: SettleChange[]) => {
     for (const c of cs) {
       changes.set(c.id, { ...changes.get(c.id), ...c });
-      now = now.map((b) => (b.id === c.id ? { ...b, result: c.result, cashout: c.cashout, legs: c.legs ? c.legs.map((l, i) => ({ ...l, id: b.legs[i]?.id ?? String(i) })) : b.legs } : b));
+      now = now.map((b) => (b.id === c.id ? applyChange(b, c) : b));
     }
   };
   for (const bet of bets) {

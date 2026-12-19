@@ -123,6 +123,7 @@ export function validateBet(raw: unknown): Validated {
   const tidy = tidyBet({ betText: gp.text, legs: marks.legs });
   // BT-136: left out when there is none, so a patch that does not name it never clears it
   const source = readSource(r.source);
+  const fullOdds = type === 'combination' && legs.some((l) => l.result === 'void') ? num(r.fullOdds) : null;
   return {
     ok: true,
     value: {
@@ -167,6 +168,7 @@ export function validateBet(raw: unknown): Validated {
       // BT-116: a dutch split keeps the dutch's tick (the dutch is judged as a whole when it settles)
       bankOnWin: (r.bankOnWin === true || r.bankOnWin === 1) && (autoBankable({ odds, money, ladder, dutchId }) || dutchSplitBankable({ money, ladder, dutchId })),
       ...(source ? { source } : {}),
+      ...(fullOdds != null && fullOdds > 1 ? { fullOdds } : {}),
     },
   };
 }

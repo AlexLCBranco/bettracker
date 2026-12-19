@@ -54,6 +54,8 @@ export interface Bet {
   stake: number;
   /** Total decimal odds, entered by the user (never computed from legs; the Betting Tool only prefills an editable estimate). */
   odds: number;
+  /** With a void leg: the total it was placed at, all legs in (`odds` has the void ones taken off, src/lib/voidLegs.ts); missing / null = none void. */
+  fullOdds?: number | null;
   result: Result;
   /** Amount returned by a cash-out; null unless result is cash-out. */
   cashout: number | null;

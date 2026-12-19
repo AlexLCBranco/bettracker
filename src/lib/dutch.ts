@@ -301,7 +301,7 @@ const distinct = (xs: string[]) => xs.map((x) => x.trim()).filter((x, i, a) => x
 
 /** Duplicate a dutch: the same selections, odds, stakes, books, games and markets, dated today, to log as a new dutch. */
 export function duplicateDutchDraft(bets: Bet[], today = todayISO()): DutchDraft {
-  return { ...draftOf(bets), placedDate: formatDate(today), gameDate: formatDate(today) };
+  return { ...draftOf(bets, true), placedDate: formatDate(today), gameDate: formatDate(today) };
 }
 
 /** Edit a logged dutch (BT-12): its draft as saved (dates included), each row tied to its bet. */
@@ -315,7 +315,8 @@ export function editDutchDraft(bets: Bet[]): DutchDraft {
   };
 }
 
-function draftOf(bets: Bet[]): Omit<DutchDraft, 'placedDate' | 'gameDate'> {
+/** `full`: at the odds it was placed at, a void leg's price back in. */
+function draftOf(bets: Bet[], full = false): Omit<DutchDraft, 'placedDate' | 'gameDate'> {
   const sharedNames = sharedLegNames(bets);
   const isShared = (sel: string) => sharedNames.some((n) => isLeg(sel, n));
   const pick = (l: Leg): DraftLeg => ({ selection: l.selection, odds: l.odds, game: l.game, market: l.market });
@@ -323,7 +324,7 @@ function draftOf(bets: Bet[]): Omit<DutchDraft, 'placedDate' | 'gameDate'> {
   return {
     rows: bets.map((b) => ({
       selection: betLabel(b),
-      odds: b.odds,
+      odds: full ? (b.fullOdds ?? b.odds) : b.odds,
       stake: b.stake,
       book: b.book,
       legs: b.legs.length ? b.legs.filter((l) => !isShared(l.selection)).map(pick) : [{ selection: betLabel(b), odds: b.odds }],
@@ -497,7 +498,7 @@ export function planDutchEdit(d: DutchDraft, original: Bet[], lastBook: string, 
     const { unitSize: _drop, ...rest } = input;
     void _drop;
     const unit = old.money === input.money ? {} : { unitSize: sizes[input.money] };
-    plan.updates.push({ id: old.id, patch: { ...rest, ...unit, result: old.result, cashout: old.cashout, preAnalysis: old.preAnalysis, liveAnalysis: old.liveAnalysis, postAnalysis: old.postAnalysis, label: old.label, labelLink: old.labelLink ?? '', labelWhy: old.labelWhy ?? '', overtime: old.overtime ?? null, legs } });
+    plan.updates.push({ id: old.id, patch: { ...rest, ...unit, result: old.result, cashout: old.cashout, preAnalysis: old.preAnalysis, liveAnalysis: old.liveAnalysis, postAnalysis: old.postAnalysis, label: old.label, labelLink: old.labelLink ?? '', labelWhy: old.labelWhy ?? '', overtime: old.overtime ?? null, fullOdds: old.fullOdds ?? null, legs } });
   }
   const kept = new Set(d.rows.map((r) => r.betId).filter(Boolean));
   plan.deletes = original.filter((b) => !kept.has(b.id)).map((b) => b.id);
