@@ -46,7 +46,9 @@ import { DUTCH_LEVEL_LABEL, dutchLevel } from '@/lib/dutchLevel';
 import { normalize } from '@/lib/autocomplete';
 import { Annotator, LabelChip, LossLine } from './Annotator';
 import { BankOnWinMark } from './BankOnWin';
-import { bankAgainNeeds, chainLegs, chainPending, chainSummary, chainTotalOdds, chainWouldPay, firstFactor, goalText, isLadder, ladderOf, ladderProgress, ladderStrip, needsText, tierOf, type ChainOutcome } from '@/lib/rollover';
+import { ladderLegCount, playingRung } from '@/lib/ladderLegs';
+import { AddLeg } from './AddLeg';
+import { bankAgainNeeds, canBeRungOne, chainLegs, chainPending, chainSummary, chainTotalOdds, chainWouldPay, firstFactor, goalText, isLadder, ladderOf, ladderProgress, ladderStrip, needsText, tierOf, type ChainOutcome } from '@/lib/rollover';
 import type { Rollover } from './useRollover';
 import { CopyCardsButton } from './CardsCopy';
 import { partTag, type GamePart } from '@/lib/part';
@@ -1028,6 +1030,8 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
   // BT-35: a ladder: rungs, no odds target, no Shot / Mini / Semi / Pepsi chip
   const ladder = isLadder(bets);
   const progress = ladder ? ladderProgress(bets) : null;
+  // a ladder still playing takes more legs: same stake, the odds multiply
+  const rung = ladder ? playingRung(bets) : null;
   const strip = ladder ? ladderStrip(bets, formatMoney) : '';
   // BT-137: the PP its first stake came from
   const origin = ladder ? ladderOrigin(bets, batches) : null;
@@ -1054,6 +1058,11 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
             {ladder ? (
               <>
                 <span data-testid="type">Ladder ×{bets.length}</span>
+                {ladderLegCount(bets) > bets.length && (
+                  <span className="whitespace-nowrap text-xs font-normal text-zinc-400" data-testid="ladder-legs">
+                    {ladderLegCount(bets)} legs
+                  </span>
+                )}
                 <span className={`whitespace-nowrap rounded px-1 text-[10px] font-bold uppercase leading-4 tracking-wide ${progress!.reached ? 'bg-emerald-500/15 text-emerald-300' : 'bg-indigo-500/15 text-indigo-200'}`} data-testid="ladder-goal" title={progress!.reached ? 'Goal reached' : 'Ladder progress'}>
                   {goalText(progress!, formatMoney)}
                   {progress!.reached && ' ✓'}
@@ -1191,6 +1200,7 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
               {{ dutch: 'from a double dutch deleted since', pp: 'from a PP deleted since', win: 'from a rollover or dutch deleted since', bet: 'from a plain bet' }[ladderFromKind(bets)]}
             </div>
           )}
+          {rung && rollover.legFor === rolloverId && <AddLeg key={rung.id} rung={rung} onAdd={(leg) => rollover.putLeg(bets, leg)} onClose={rollover.closeLeg} />}
           {goalOpen && ladder && (
             <GoalEditor
               goal={ladderOf(bets)}
@@ -1227,6 +1237,20 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
         </td>
         <td className={ACTIONS}>
           <span className="inline-flex items-center gap-0.5">
+            {rung && (
+              <button
+                className="whitespace-nowrap rounded px-1.5 py-0.5 text-xs font-semibold text-indigo-200 hover:bg-indigo-600/30"
+                title="Add a leg to the rung being played: same stake, the odds multiply (A)"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  select(key);
+                  rollover.addLeg(bets);
+                }}
+                data-testid="ladder-add-leg"
+              >
+                + Leg
+              </button>
+            )}
             {isOpen && ladder && (
               <>
                 <button
@@ -1463,7 +1487,8 @@ function BetRow({ b, day, open, toggle, selected, multi, desc, select, settle, s
   const saveLeg = (i: number, patch: Partial<Leg>) => save({ legs: b.legs.map((l, j) => (j === i ? { ...l, ...patch } : l)) });
 
   const nested = !!split;
-  const expanded = open.has(b.id);
+  // the rung being played shows its legs, each settled on its own (the chevron hides them)
+  const expanded = open.has(b.id) !== (!!link?.ladder && b.type === 'combination' && b.result === 'pending');
   const solo = b.type === 'solo';
   const combo = b.type === 'combination';
   const tone = betTone(b);
@@ -1722,10 +1747,10 @@ function BetRow({ b, day, open, toggle, selected, multi, desc, select, settle, s
                     label="More actions"
                     items={[
                       ...(bankable ? [{ label: 'Bank for rollover', icon: '⤴', onClick: () => rollover.bank(b) }] : []),
-                      ...(startable ? [{ label: 'Start ladder', icon: '⇈', onClick: () => rollover.startLadder(b) }] : []),
                       ...(b.rolloverId && !nested ? [{ label: `Remove from ${link?.ladder ? 'ladder' : 'rollover'}`, icon: '⤓', onClick: () => rollover.detach(b) }] : []),
                       ...(ppBatch ? [{ label: 'Open the PP batch', icon: '↗', onClick: openBatch }] : []),
                       { label: 'Duplicate', icon: '⧉', onClick: () => openNew(duplicateForm(b)) },
+                      ...(!nested && !link && canBeRungOne(b) ? [{ label: 'Start ladder', icon: '⇈', onClick: () => rollover.startLadder(b) }] : []),
                       {
                         label: 'Delete',
                         icon: '🗑',

@@ -646,7 +646,7 @@ function Bets() {
         )}
       </section>
       {marquee && <div aria-hidden className="pointer-events-none fixed z-40 rounded-sm border border-sky-400/70 bg-sky-400/10" style={marquee} data-testid="marquee" />}
-      {multiActive && <BulkBar rows={multiRows} clear={() => setMulti(new Set())} fmt={(n, signed) => formatMoney(n, scope, signed)} />}
+      {multiActive && <BulkBar rows={multiRows} rollover={rollover} clear={() => setMulti(new Set())} fmt={(n, signed) => formatMoney(n, scope, signed)} />}
       {multiActive && <div aria-hidden className="h-16" />}
     </div>
   );

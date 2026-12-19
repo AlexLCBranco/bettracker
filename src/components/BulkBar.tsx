@@ -4,6 +4,10 @@ import { useState, type ReactNode } from 'react';
 import { useApp } from './AppProvider';
 import { Autocomplete } from './Autocomplete';
 import { useCopyCards } from './CardsCopy';
+import type { Rollover } from './useRollover';
+import { joinPlan } from '@/lib/ladderLegs';
+import { formatMoney, formatOdds, profitMoney } from '@/lib/money';
+import { readStake } from '@/lib/units';
 import { parseDateInput } from '@/lib/dates';
 import { rowBets, type BetRow } from '@/lib/dutch';
 import { betResultChanges } from '@/lib/settle';
@@ -17,9 +21,9 @@ const SKIP_NOTE = 'dutches, combinations with leg results, rollovers and ladders
  * pending ones would pay (following the Real / Hypothetical / Both switch like the stats strip), and the bulk actions.
  * Every action is ONE undo step (Ctrl+Z, or Undo in the note shown after it).
  */
-export function BulkBar({ rows, clear, fmt }: { rows: BetRow[]; clear(): void; fmt(n: number, signed?: boolean): string }) {
-  const { update, remove, undoGroup, notify, suggestFor } = useApp();
-  const [mode, setMode] = useState<null | 'label' | 'date' | 'book'>(null);
+export function BulkBar({ rows, rollover, clear, fmt }: { rows: BetRow[]; rollover: Rollover; clear(): void; fmt(n: number, signed?: boolean): string }) {
+  const { update, remove, undoGroup, notify, suggestFor, units } = useApp();
+  const [mode, setMode] = useState<null | 'label' | 'date' | 'book' | 'ladder'>(null);
   const [text, setText] = useState('');
   const [note, setNote] = useState('');
   const t = selectionTotals(rows);
@@ -27,6 +31,17 @@ export function BulkBar({ rows, clear, fmt }: { rows: BetRow[]; clear(): void; f
   const settleable = bulkSettleable(rows);
   // BT-75: only the selected rows, as a picture of cards
   const cards = useCopyCards();
+
+  // the ticked bets as one ladder, or as legs of the ladder ticked with them
+  const plan = mode === 'ladder' ? joinPlan(rows) : null;
+  const typedStake = plan?.ok && plan.stakeFree ? readStake(text, plan.money, units.unitSizes) : null;
+  const ladderStake = plan?.ok ? (plan.stakeFree ? (typedStake?.ok && typedStake.amount > 0 && typedStake.money === plan.money ? typedStake.amount : null) : plan.stake) : null;
+  const openLadder = () => {
+    const p = joinPlan(rows);
+    if (!p.ok) return notify(p.error, 'error');
+    setText(String(p.stake));
+    setMode('ladder');
+  };
 
   const run = async (label: string, fn: () => Promise<unknown>) => {
     await undoGroup(label, undefined, fn);
@@ -58,6 +73,12 @@ export function BulkBar({ rows, clear, fmt }: { rows: BetRow[]; clear(): void; f
 
   const apply = async () => {
     const v = text.trim();
+    if (mode === 'ladder') {
+      if (!plan?.ok) return notify(plan?.error ?? 'Pick the bets again', 'error');
+      if (ladderStake == null) return notify('Type the ladder’s stake', 'error');
+      clear();
+      return rollover.join(plan, ladderStake);
+    }
     if (mode === 'label') await patchAll(v ? `Label "${v}" on ${bets.length} bets` : `Label cleared on ${bets.length} bets`, (b) => (b.label === v ? null : { label: v }));
     if (mode === 'book') {
       if (!v) return notify('Type a book', 'error');
@@ -117,7 +138,26 @@ export function BulkBar({ rows, clear, fmt }: { rows: BetRow[]; clear(): void; f
             setMode(null);
           }}
         >
-          {mode === 'book' ? (
+          {mode === 'ladder' ? (
+            <span className="flex items-center gap-1.5 text-zinc-300" data-testid="bulk-ladder">
+              {!plan?.ok ? (
+                <span className="text-amber-300">{plan?.error}</span>
+              ) : (
+                <>
+                  {plan.stakeFree && (
+                    <>
+                      One stake on all:
+                      <input autoFocus className="field w-24 py-0.5 text-xs" inputMode="decimal" value={text} onChange={(e) => setText(e.target.value)} onFocus={(e) => e.target.select()} aria-label="Ladder stake" />
+                    </>
+                  )}
+                  <span title="They become one bet: one miss ends it. Ctrl+Z makes them separate bets again.">
+                    {plan.legs} legs @ <b>{formatOdds(plan.odds, 2)}</b>
+                    {ladderStake != null && <> · {formatMoney(ladderStake, plan.money)} pays {formatMoney(Math.round(ladderStake * (plan.odds - (plan.money === 'bonus' ? 1 : 0)) * 100) / 100, profitMoney(plan.money))}</>}
+                  </span>
+                </>
+              )}
+            </span>
+          ) : mode === 'book' ? (
             <Autocomplete autoFocus className="field w-40 py-0.5 text-xs" value={text} onChange={setText} getSuggestions={(q) => suggestFor('book', q)} aria-label="Bulk book" />
           ) : (
             <input
@@ -130,7 +170,7 @@ export function BulkBar({ rows, clear, fmt }: { rows: BetRow[]; clear(): void; f
             />
           )}
           <button type="submit" className="whitespace-nowrap rounded px-1.5 py-0.5 font-semibold text-sky-200 hover:bg-sky-700/40">
-            Apply
+            {mode === 'ladder' ? (plan?.ok && plan.kind !== 'start' ? 'Add to ladder' : 'Start ladder') : 'Apply'}
           </button>
           <Btn onClick={() => setMode(null)}>Cancel</Btn>
         </form>
@@ -146,6 +186,9 @@ export function BulkBar({ rows, clear, fmt }: { rows: BetRow[]; clear(): void; f
             Void
           </Btn>
           <span className="h-4 border-l border-zinc-700" aria-hidden />
+          <Btn onClick={openLadder} cls="text-indigo-200 hover:bg-indigo-600/30" title="Put the ticked bets together as one ladder, or on the ladder ticked with them: one stake, the odds multiply">
+            Ladder…
+          </Btn>
           <Btn onClick={() => setMode('label')}>Label…</Btn>
           <Btn onClick={() => setMode('date')}>Game date…</Btn>
           <Btn onClick={() => setMode('book')}>Book…</Btn>

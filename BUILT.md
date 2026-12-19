@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-19
+- Ladders work like a parlay you keep adding legs to (v0.179.0)
+  Tick bets you logged and press "Ladder…" to make them one ladder: one stake, the odds multiply, each leg settles on its own and one miss ends it; "+ Leg" on a ladder still playing, or ticking a new bet with it, adds more.
 - New ladder: start one from any win or any amount, in R$, B$ or H$, with its first bet now or later (v0.178.0)
   The Ladders page has a "New ladder" button: pick a win (double dutch, PP, single, combination, cash-out in profit, won rollover, dutch) or type an amount; without a bet it waits there for one, and a ladder the money filter hides says so, with a "Show it" button.
 - Fix: a ladder that starts on bonus money carries on with the winnings only, as real money (v0.177.2)

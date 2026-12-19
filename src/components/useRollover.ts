@@ -2,11 +2,13 @@
 
 // BT-29: bank a won bet, add the next bet to an open shot, close it. Each is one step of the page's undo (Z).
 // BT-35: ladders: start one from a won bet, add the next rung, take the money, set the goal.
+import { useState } from 'react';
 import { betLabel } from '@/lib/dutch';
+import { playingRung, withLeg, type JoinPlan } from '@/lib/ladderLegs';
 import { formatMoney, formatOdds } from '@/lib/money';
 import { ladderSource } from '@/lib/ladderStart';
-import { canBank, payoutOf, canStartLadder, chainLegs, chainOrder, chainSummary, detachPlan, isLadder, ladderOf, newRolloverId, ridesOn } from '@/lib/rollover';
-import type { Bet, Ladder } from '@/lib/types';
+import { canBank, canBeRungOne, payoutOf, canStartLadder, chainLegs, chainOrder, chainSummary, detachPlan, isLadder, ladderOf, newRolloverId, ridesOn } from '@/lib/rollover';
+import type { Bet, BetInput, Ladder } from '@/lib/types';
 import { useApp } from './AppProvider';
 import type { Settler } from './useSettle';
 
@@ -15,11 +17,18 @@ export interface Rollover {
   chainOf(b: Bet): Bet[];
   canBank(b: Bet): boolean;
   bank(b: Bet): void;
-  /** Adds the next bet of an open shot, or the next rung of an open ladder; `odds` prefills its odds (BT-49). */
+  /** Adds the next bet of an open shot, or the next rung of an open ladder; `odds` prefills its odds (BT-49). A ladder still playing opens its "add a leg" box. */
   addLeg(chain: Bet[], odds?: number): void;
   close(chain: Bet[]): void;
   canStartLadder(b: Bet): boolean;
-  /** Makes a won bet rung 1 of a ladder; `next`: and opens the form for rung 2. */
+  /** The ladder whose "add a leg" box is open, and closing it. */
+  legFor: string | null;
+  closeLeg(): void;
+  /** One more leg on the rung being played: same stake, the odds multiply. */
+  putLeg(chain: Bet[], leg: { selection: string; odds: number; sport?: string }): void;
+  /** Puts logged bets together as a ladder, or on one (src/lib/ladderLegs.ts); one undo step. `stake`: a new ladder's. */
+  join(plan: Extract<JoinPlan, { ok: true }>, stake?: number): Promise<void>;
+  /** Makes a won (or pending) bet rung 1 of a ladder; `next`: and opens the form for rung 2. */
   startLadder(b: Bet, goal?: Pick<Ladder, 'goalRungs' | 'goalAmount'>, next?: boolean): void;
   /** Closes an open ladder as won at the amount banked. */
   take(chain: Bet[]): void;
@@ -29,7 +38,8 @@ export interface Rollover {
 }
 
 export function useRollover(settle: Settler): Rollover {
-  const { bets, update, remove, openNew, notify, units } = useApp();
+  const { bets, create, update, remove, openNew, notify, undoGroup, units } = useApp();
+  const [legFor, setLegFor] = useState<string | null>(null);
   const save = (id: string, patch: Partial<Bet>) => void update(id, patch).catch(() => undefined);
   const chainOf = (b: Bet) => (b.rolloverId ? bets.filter((x) => x.rolloverId === b.rolloverId) : [b]);
   const self: Rollover = {
@@ -45,6 +55,7 @@ export function useRollover(settle: Settler): Rollover {
     addLeg(chain, odds) {
       const s = chainSummary(chain, bets);
       const ladder = isLadder(chain);
+      if (playingRung(chain)) return setLegFor(chain[0]!.rolloverId);
       if (s.outcome !== 'open') return notify(ladder ? 'The next rung comes once this one has won' : 'Add a leg to an open shot: bank a won bet first', 'error');
       const first = s.bets[0]!;
       const id = first.rolloverId!;
@@ -79,14 +90,46 @@ export function useRollover(settle: Settler): Rollover {
       );
     },
     canStartLadder,
+    legFor,
+    closeLeg: () => setLegFor(null),
+    putLeg(chain, leg) {
+      const rung = playingRung(chain);
+      if (!rung) return notify('That ladder has no rung being played', 'error');
+      const patch = withLeg(rung, leg);
+      void update(rung.id, patch, { label: `Leg added: ${leg.selection} @ ${formatOdds(leg.odds, 2)}`, key: `rollover:${rung.rolloverId}` }).catch(() => undefined);
+      notify(`Leg added: ${leg.selection} · now @ ${formatOdds(patch.odds, 2)}`);
+    },
+    async join(plan, stake = plan.stake) {
+      const id = plan.chain?.[0]!.rolloverId ?? newRolloverId();
+      const key = `rollover:${id}`;
+      const n = plan.gone.length;
+      const label = plan.kind === 'start' ? `Ladder started: ${plan.legs} legs @ ${formatOdds(plan.odds, 2)}` : plan.kind === 'rung' ? `${n} ${n === 1 ? 'bet' : 'bets'} added to the ladder: now @ ${formatOdds(plan.odds, 2)}` : `Rung added: ${formatMoney(plan.stake, plan.money)} @ ${formatOdds(plan.odds, 2)}`;
+      await undoGroup(label, key, async () => {
+        try {
+          if (plan.into) await update(plan.into.id, { ...plan.patch, ...(plan.kind === 'start' ? { stake, rolloverId: id } : {}) }, {});
+          else {
+            const { id: _i, createdAt: _c, updatedAt: _u, pictures: _p, ...bet } = plan.gone[0]!;
+            void [_i, _c, _u, _p];
+            await create({ ...bet, ...plan.patch, rolloverId: id, banked: false, wouldHave: null, source: ladderSource(plan.chain!) } as BetInput, {});
+          }
+        } catch (e) {
+          // nothing was put together: the bets stay
+          return notify((e as Error).message, 'error');
+        }
+        // all at once: the table redraws when its first row goes, which would lose a leg being typed
+        await Promise.all(plan.gone.map((b) => remove(b.id, {})));
+        notify(label);
+      });
+    },
     startLadder(b, goal = { goalRungs: null, goalAmount: null }, next = false) {
-      if (!canStartLadder(b)) return notify('A ladder starts from a bet won or cashed out in profit (not in a dutch or a rollover)', 'error');
+      if (!canBeRungOne(b)) return notify('A ladder starts from a bet pending, won or cashed out in profit (not in a dutch or a rollover)', 'error');
+      const pending = b.result === 'pending';
       const id = newRolloverId();
       const ladder = { ...goal, taken: false };
       const rides = ridesOn(b);
-      save(b.id, { rolloverId: id, ladder });
-      settle.record(`rollover:${id}`, `Ladder started: ${formatMoney(rides.amount, rides.money)} rides on the next rung`, () => save(b.id, { rolloverId: null, ladder: null }));
-      if (next) self.addLeg([{ ...b, rolloverId: id, ladder }]);
+      save(b.id, { rolloverId: id, ladder, ...(b.bankOnWin ? { bankOnWin: false } : {}) });
+      settle.record(`rollover:${id}`, pending ? `Ladder started: ${formatMoney(b.stake, b.money)} on rung 1` : `Ladder started: ${formatMoney(rides.amount, rides.money)} rides on the next rung`, () => save(b.id, { rolloverId: null, ladder: null, ...(b.bankOnWin ? { bankOnWin: true } : {}) }));
+      if (next && !pending) self.addLeg([{ ...b, rolloverId: id, ladder }]);
     },
     take(chain) {
       const s = chainSummary(chain);

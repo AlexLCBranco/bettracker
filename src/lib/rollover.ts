@@ -400,6 +400,9 @@ export const ladderOf = (bets: Bet[]): Ladder => {
 /** A won bet, or one cashed out in profit (not in a dutch or a chain), can become rung 1 of a new ladder. */
 export const canStartLadder = (b: Bet) => bankableResult(b) && !b.dutchId && !b.rolloverId;
 
+/** The same, or a bet still pending: it is rung 1, being played. */
+export const canBeRungOne = (b: Bet) => canStartLadder(b) || (b.result === 'pending' && !b.dutchId && !b.rolloverId);
+
 export interface LadderProgress {
   /** The rung being played (pending), the next one to place (open), or the last one (closed). */
   rung: number;

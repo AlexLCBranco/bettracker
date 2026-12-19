@@ -1,6 +1,7 @@
 // BT-59: the keys that work on the selected row, from the same conditions the Bets page's key handler uses
 // (src/app/(app)/page.tsx), so the shortcuts are not hidden behind "?".
 
+import { playingRung } from './ladderLegs';
 import { canBank, chainSummary, isLadder } from './rollover';
 import type { Bet } from './types';
 
@@ -34,6 +35,8 @@ export function keyHints(selected: string | null, all: Bet[]): KeyHint[][] {
     const s = chainSummary(chain);
     if (s.outcome === 'open') {
       groups.push([h('A', 'add leg'), ...(isLadder(chain) ? [] : [h('I', 'what if')]), h('B', 'close')]);
+    } else if (playingRung(chain)) {
+      groups.push([h('A', 'add leg')]);
     } else {
       const last = s.bets.at(-1);
       if (last && canBank(last, chain)) groups.push([h('B', 'bank again')]);
