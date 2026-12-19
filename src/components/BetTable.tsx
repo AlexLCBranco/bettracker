@@ -1019,7 +1019,7 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
   // BT-35: a ladder: rungs, no odds target, no Shot / Mini / Semi / Pepsi chip
   const ladder = isLadder(bets);
   const progress = ladder ? ladderProgress(bets) : null;
-  const strip = ladder ? ladderStrip(bets, (n) => formatMoney(n, money)) : '';
+  const strip = ladder ? ladderStrip(bets, formatMoney) : '';
   // BT-137: the PP its first stake came from
   const origin = ladder ? ladderOrigin(bets, batches) : null;
   // BT-138: or the dutch
@@ -1045,7 +1045,7 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
               <>
                 <span data-testid="type">Ladder ×{bets.length}</span>
                 <span className={`whitespace-nowrap rounded px-1 text-[10px] font-bold uppercase leading-4 tracking-wide ${progress!.reached ? 'bg-emerald-500/15 text-emerald-300' : 'bg-indigo-500/15 text-indigo-200'}`} data-testid="ladder-goal" title={progress!.reached ? 'Goal reached' : 'Ladder progress'}>
-                  {goalText(progress!, (n) => formatMoney(n, money))}
+                  {goalText(progress!, formatMoney)}
                   {progress!.reached && ' ✓'}
                 </span>
               </>
@@ -1115,7 +1115,7 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
           {/* BT-139: on the Ladders page: what rides now, or what it came to */}
           {ladderLog && progress && (
             <div className="text-[12px] leading-5 text-zinc-300 [overflow-wrap:anywhere]" data-testid="ladder-line">
-              {ladderLine(s, progress, (n) => formatMoney(n, money))}
+              {ladderLine(s, progress, formatMoney)}
             </div>
           )}
           {origin && (
@@ -1162,7 +1162,7 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
           {goalOpen && ladder && (
             <GoalEditor
               goal={ladderOf(bets)}
-              money={money}
+              money={profitMoney(money)}
               onSave={(g) => {
                 rollover.setGoal(bets, g);
                 setGoalOpen(false);
@@ -1175,7 +1175,7 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
         <td className={NUM} data-testid="rollover-stake" data-col="stake" title="The first bet's stake: the rolled stakes are the same money">
           <span className={MONEY_TEXT[money] || 'text-zinc-200'}>{us && money === 'hypothetical' ? <UnitsAndMoney units={us.stake} money={s.stake} type={money} /> : us ? formatUnits(us.stake) : formatMoney(s.stake, money)}</span>
         </td>
-        <td className={`${NUM} text-zinc-200`} data-testid="rollover-odds" data-col="odds" title={[s.baseStake !== s.stake ? `The bets' odds multiplied, the dutch split counted on the whole dutch's stake (${formatMoney(s.baseStake, money)})` : "The bets' odds multiplied (a dutch leg at its combined odds, a void counts 1.00)", s.outcome === 'lost' && `would have paid ${formatMoney(chainWouldPay(raw, allBets), money)}`].filter(Boolean).join(' · ')}>
+        <td className={`${NUM} text-zinc-200`} data-testid="rollover-odds" data-col="odds" title={[s.baseStake !== s.stake ? `The bets' odds multiplied, the dutch split counted on the whole dutch's stake (${formatMoney(s.baseStake, money)})` : "The bets' odds multiplied (a dutch leg at its combined odds, a void counts 1.00)", s.outcome === 'lost' && `would have paid ${formatMoney(chainWouldPay(raw, allBets), profitMoney(money))}`].filter(Boolean).join(' · ')}>
           {/* BT-118: what it was going for, whatever the result */}
           {formatOdds(chainTotalOdds(raw, allBets), 2)}
         </td>
@@ -1218,7 +1218,7 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
                   }}
                   data-testid="take"
                 >
-                  Take {formatMoney(s.banked, money)}
+                  Take {formatMoney(s.banked, s.bankedMoney)}
                 </button>
               </>
             )}

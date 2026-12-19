@@ -7,7 +7,7 @@ import { moneyGroups } from './headline';
 import type { MoneyScope } from './money';
 import { chainPending, chainsOf, chainSummary, isLadder, ladderReport, type ChainSummary, type LadderProgress, type LadderReport } from './rollover';
 import { byMoney } from './scope';
-import type { Bet } from './types';
+import type { Bet, Money } from './types';
 
 /** Where a ladder came from. It stays what it was when the dutch or the PP is deleted since. */
 export type LadderFromKind = 'dutch' | 'pp' | 'bet';
@@ -50,10 +50,10 @@ export function ladderItems(bets: Bet[], scope: MoneyScope = 'both'): LadderItem
 export const isPlaying = (x: LadderItem) => chainPending(x.summary.outcome);
 
 /** What a ladder's row says on the Ladders page: what rides now, or what it came to. */
-export function ladderLine(s: ChainSummary, p: LadderProgress, money: (n: number) => string): string {
-  if (s.outcome === 'pending') return `${money(p.amount)} rides on rung ${p.rung}`;
-  if (s.outcome === 'open') return `${money(p.amount)} won, waiting for rung ${p.rung}`;
-  return `${p.climbed} ${p.climbed === 1 ? 'rung' : 'rungs'} climbed · ${money(s.stake)} in, ${money(p.amount)} out`;
+export function ladderLine(s: ChainSummary, p: LadderProgress, money: (n: number, m: Money) => string): string {
+  if (s.outcome === 'pending') return `${money(p.amount, p.money)} rides on rung ${p.rung}`;
+  if (s.outcome === 'open') return `${money(p.amount, p.money)} won, waiting for rung ${p.rung}`;
+  return `${p.climbed} ${p.climbed === 1 ? 'rung' : 'rungs'} climbed · ${money(s.stake, s.bets[0]!.money)} in, ${money(p.amount, p.money)} out`;
 }
 
 export interface LadderTally {

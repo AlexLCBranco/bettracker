@@ -1,7 +1,7 @@
 // BT-36: the ladder simulator. Plan a ladder rung by rung: start stake, odds per rung (one for all, any rung typed
 // over), what the money becomes, the total odds, and the chance of getting there if every bet is fair at its odds.
 
-import { chainOrder } from './rollover';
+import { chainOrder, ridesOn } from './rollover';
 import type { Bet, Result } from './types';
 
 export interface SimPlan {
@@ -171,7 +171,7 @@ export function planFromLadder(chain: Bet[], current: SimPlan): SimPlan {
     notes: Object.fromEntries(bets.map((b, i) => [i + 1, b.betText])),
     target: goal?.goalAmount ?? current.target,
     money: first.money === 'hypothetical' ? 'hypothetical' : 'real',
-    locked: bets.map((b, i) => ({ rung: i + 1, odds: b.result === 'cash-out' && b.cashout != null && b.stake > 0 ? b.cashout / b.stake : b.odds, result: b.result })),
+    locked: bets.map((b, i) => ({ rung: i + 1, odds: b.stake > 0 && (b.money === 'bonus' || (b.result === 'cash-out' && b.cashout != null)) ? ridesOn(b).amount / b.stake : b.odds, result: b.result })),
     fromLadder: first.rolloverId,
   };
 }

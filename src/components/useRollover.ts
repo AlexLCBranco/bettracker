@@ -52,7 +52,8 @@ export function useRollover(settle: Settler): Rollover {
         {
           rolloverId: id,
           stake: s.banked,
-          money: first.money,
+          // a won bonus rung pays its winnings as real money
+          money: s.bankedMoney,
           ladder: ladder ? { ...ladderOf(chain), taken: false } : undefined,
           source: ladderSource(chain),
           shot: ladder ? undefined : { odds: s.odds, banked: s.banked, stake: s.stake, unitSize: first.unitSize ?? units.unitSizes[first.money] },
@@ -89,7 +90,7 @@ export function useRollover(settle: Settler): Rollover {
       const last = s.bets.at(-1)!;
       const before = last.ladder;
       save(last.id, { ladder: { ...ladderOf(chain), taken: true } });
-      settle.record(`rollover:${last.rolloverId}`, `Taken: ${formatMoney(s.banked, last.money)}`, () => save(last.id, { ladder: before }));
+      settle.record(`rollover:${last.rolloverId}`, `Taken: ${formatMoney(s.banked, s.bankedMoney)}`, () => save(last.id, { ladder: before }));
     },
     detach(b) {
       const chain = chainOf(b);

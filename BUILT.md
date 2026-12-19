@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-19
+- Fix: a ladder that starts on bonus money carries on with the winnings only, as real money (v0.177.2)
+  A won B$ 100,00 at 2.00 now puts R$ 100,00 on the next rung, not B$ 200,00, and what the ladder made, the record and the bankroll count it that way; one that loses costs no real money.
 - Fix: the stake starts at 1u even when the bet form opens before the page has loaded, and Ctrl+Z works while a delete is still saving (v0.177.1)
   Ctrl+Z pressed while a ladder, or any change to several bets, is still being saved now undoes that whole change as soon as it is saved; before, it found nothing or undid the change before it.
 - BT-139 — Ladders tab: the ladder log, with the sim beside it (v0.177.0)

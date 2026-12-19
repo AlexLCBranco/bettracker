@@ -212,7 +212,7 @@ export function rowCard(r: BetRow, o: CardOptions = {}): BetCard {
     game: gameOf(s.bets, o.names),
     // BT-118: the legs' odds multiplied, whatever the result (never the 0.00 a dead dutch leg returned)
     odds: formatOdds(chainTotalOdds(r.bets, o.all ?? r.bets), 2),
-    ...(s.outcome === 'lost' ? { oddsTitle: `would have paid ${formatMoney(chainWouldPay(r.bets, o.all ?? r.bets), s.bets[0]!.money)}` } : {}),
+    ...(s.outcome === 'lost' ? { oddsTitle: `would have paid ${formatMoney(chainWouldPay(r.bets, o.all ?? r.bets), profitMoney(s.bets[0]!.money))}` } : {}),
     // the only money put in: the first bet's stake
     stake: stakeText([s.bets[0]!], units),
     money: s.bets[0]!.money,

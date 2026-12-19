@@ -41,7 +41,7 @@ export function ridingAmount(bets: Bet[]): number {
   for (const chain of chainsOf(bets).values()) {
     const s = chainSummary(chain, bets);
     if (s.outcome === 'pending') total += chain.filter((b) => b.result === 'pending').reduce((t, b) => t + realStake(b), 0);
-    else if (s.outcome === 'open') total += realStake({ ...s.bets[0]!, stake: s.banked });
+    else if (s.outcome === 'open') total += realStake({ money: s.bankedMoney, stake: s.banked });
   }
   return round2(total);
 }

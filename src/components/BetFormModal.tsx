@@ -365,7 +365,7 @@ function FormBody() {
                 <span className="text-xs text-zinc-500">goal (optional):</span>
                 <input className="field w-20 py-0.5 text-xs" inputMode="numeric" placeholder="rungs" value={goalRungs} onChange={(e) => setGoalRungs(e.target.value)} aria-label="Goal rungs" />
                 <span className="text-xs text-zinc-500">or</span>
-                <input className="field w-28 py-0.5 text-xs" inputMode="decimal" placeholder={`${MONEY_SYMBOL[f.money]} amount`} value={goalAmount} onChange={(e) => setGoalAmount(e.target.value)} aria-label="Goal amount" />
+                <input className="field w-28 py-0.5 text-xs" inputMode="decimal" placeholder={`${MONEY_SYMBOL[profitMoney(f.money)]} amount`} value={goalAmount} onChange={(e) => setGoalAmount(e.target.value)} aria-label="Goal amount" />
               </>
             )}
           </div>
@@ -406,7 +406,7 @@ function FormBody() {
         <div className="grid grid-cols-2 gap-3 md:grid-cols-6">
           <L label="Money">
             {moneyLocked ? (
-              <span className={`field ${MONEY_TEXT[f.money]}`} title="A rollover keeps the money of its first bet" data-testid="money-locked">
+              <span className={`field ${MONEY_TEXT[f.money]}`} title="Set by the rollover or ladder it is in" data-testid="money-locked">
                 {MONEY_OPTION_LABEL[f.money]}
               </span>
             ) : (
