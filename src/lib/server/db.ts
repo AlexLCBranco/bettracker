@@ -21,6 +21,7 @@ import { readPart } from '../part';
 import { isOvertimeMark, legMark } from '../overtime';
 import { readSpecial, specialJSON } from '../occasion';
 import { readSource, sourceJSON } from '../betSource';
+import { pastWins } from '../ladderReady';
 import { countPictures, readDataUrl, type Picture, type PictureCounts, type PictureInput } from '../pictures';
 import type { Slot } from '../descriptions';
 
@@ -214,6 +215,11 @@ const SCHEMA = [
     created_at TEXT NOT NULL
   )`,
   'CREATE INDEX IF NOT EXISTS pictures_bet ON pictures (bet_id)',
+  // BT-138: the "Ladder ready" wins dismissed (src/lib/ladderReady.ts, winKey)
+  `CREATE TABLE IF NOT EXISTS ladder_dismissed (
+    win TEXT PRIMARY KEY,
+    at TEXT NOT NULL
+  )`,
 ];
 
 export async function db(): Promise<Client> {
@@ -320,6 +326,51 @@ export async function migrate(c: Client): Promise<void> {
     'write',
   );
   await repairLegsOnce(c);
+  await dismissPastWinsOnce(c);
+}
+
+const READY_SINCE = 'bt138-ready-since';
+
+/**
+ * BT-138: the wins already there when this version first opens the database give no reminder (only the button). Done
+ * here, once, by the running app and not by a date in the code: right however long after the commit it is deployed.
+ * Nothing about a bet or a PP is written.
+ */
+async function dismissPastWinsOnce(c: Client): Promise<void> {
+  const done = await c.execute({ sql: 'SELECT 1 FROM meta WHERE key = ?', args: [READY_SINCE] });
+  if (done.rows.length) return;
+  const at = new Date().toISOString();
+  const wins = pastWins(await readBets(c), await readBatches(c));
+  await c.batch([...wins.map((w) => dismissWrite(w, at)), { sql: 'INSERT OR IGNORE INTO meta (key, value) VALUES (?, ?)', args: [READY_SINCE, at] }], 'write');
+}
+
+const dismissWrite = (win: string, at: string): InStatement => ({ sql: 'INSERT OR IGNORE INTO ladder_dismissed (win, at) VALUES (?, ?)', args: [win, at] });
+
+/** BT-138: the "Ladder ready" wins dismissed, by key. */
+export async function listLadderDismissed(): Promise<string[]> {
+  return (await (await db()).execute('SELECT win FROM ladder_dismissed ORDER BY win')).rows.map((r) => s(r.win));
+}
+
+export async function setLadderDismissed(win: string, dismissed: boolean): Promise<void> {
+  await (await db()).execute(dismissed ? dismissWrite(win, new Date().toISOString()) : { sql: 'DELETE FROM ladder_dismissed WHERE win = ?', args: [win] });
+}
+
+/**
+ * Import, run BEFORE the file's bets and batches are added: the dismissals of the wins that come with it, never of one
+ * whose dutch or batch is here already (that one keeps its own state). `wins` null: a file from before BT-138, so every
+ * win in it is an old one.
+ */
+export async function importLadderDismissed(wins: string[] | null, file: { bets: Bet[]; batches: PPBatch[] }): Promise<number> {
+  const c = await db();
+  const [d, b] = await c.batch(['SELECT DISTINCT dutch_id AS id FROM bets WHERE dutch_id IS NOT NULL', 'SELECT id FROM pp_batches'], 'read');
+  const here = { dutch: new Set(d!.rows.map((r) => s(r.id))), pp: new Set(b!.rows.map((r) => s(r.id))) };
+  const fresh = (wins ?? pastWins(file.bets, file.batches)).filter((w) => {
+    const [kind, id] = w.split(':') as ['dutch' | 'pp', string];
+    return !here[kind].has(id);
+  });
+  const at = new Date().toISOString();
+  if (fresh.length) await c.batch(fresh.map((w) => dismissWrite(w, at)), 'write');
+  return fresh.length;
 }
 
 /** BT-28 rule 5: settled combinations logged before BT-28 get the leg results their bet implies, once. */
@@ -449,8 +500,16 @@ export async function readDay(date: string): Promise<{ bets: Bet[]; dutchNotes: 
   const groups = (key: 'dutch_id' | 'rollover_id') => [...new Set(rows.map((r) => s(r[key])).filter(Boolean))];
   let dutches = groups('dutch_id');
   let chains = groups('rollover_id');
+  // BT-138: a dutch and the ladder its extra win started are read together, whichever is on the day: the money is shared
+  const links = (await c.execute(`SELECT DISTINCT rollover_id, source FROM bets WHERE rollover_id IS NOT NULL AND source LIKE '%"dutch-win"%'`)).rows.flatMap((r) => {
+    const from = readSource(r.source);
+    return from?.kind === 'dutch-win' ? [{ dutch: from.dutch, chain: s(r.rollover_id) }] : [];
+  });
   for (let known = 0; dutches.length + chains.length > known; ) {
     known = dutches.length + chains.length;
+    const linked = links.filter((l) => dutches.includes(l.dutch) || chains.includes(l.chain));
+    dutches = [...new Set([...dutches, ...linked.map((l) => l.dutch)])];
+    chains = [...new Set([...chains, ...linked.map((l) => l.chain)])];
     const where = [onDay, dutches.length && `dutch_id IN (${marks(dutches.length)})`, chains.length && `rollover_id IN (${marks(chains.length)})`].filter(Boolean).join(' OR ');
     rows = (await c.execute({ sql: `SELECT * FROM bets WHERE ${where} ORDER BY ${BET_ORDER}`, args: [date, date, ...dutches, ...chains] })).rows;
     dutches = groups('dutch_id');

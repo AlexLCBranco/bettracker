@@ -9,7 +9,7 @@
 import { normalize } from './autocomplete';
 import type { EntryInput } from './bankroll';
 import { isValidISODate } from './dates';
-import { formatMoney } from './money';
+import { formatMoney, ownStake } from './money';
 import { BET_TYPES, MONEY, type Bet, type BetType, type Money } from './types';
 
 export const TARGET_KINDS = ['stake', 'bets'] as const;
@@ -94,7 +94,7 @@ export function validateMission(raw: unknown): ValidatedMission {
   };
 }
 
-type MatchBet = Pick<Bet, 'id' | 'money' | 'book' | 'placedDate' | 'result' | 'odds' | 'type' | 'stake' | 'legs'>;
+type MatchBet = Pick<Bet, 'id' | 'money' | 'book' | 'placedDate' | 'result' | 'odds' | 'type' | 'stake' | 'legs' | 'fromWin'>;
 type Rule = Pick<Mission, 'book' | 'startDate' | 'endDate' | 'sport' | 'minOdds' | 'betType'>;
 
 /** The rule alone (no hand changes): does this bet count toward the mission? */
@@ -143,7 +143,8 @@ export interface MissionProgress<B = MatchBet> {
 
 export function missionProgress<B extends MatchBet>(m: Mission, bets: B[], today: string): MissionProgress<B> {
   const mine = missionBets(m, bets);
-  const value = m.targetKind === 'stake' ? round2(mine.reduce((s, b) => s + b.stake, 0)) : mine.length;
+  // BT-138: a dutch's win put on a ladder is not staked a second time
+  const value = m.targetKind === 'stake' ? round2(mine.reduce((s, b) => s + ownStake(b), 0)) : mine.length;
   const met = value >= m.target;
   const state: MissionState = m.claimEntryId ? 'claimed' : met ? 'done' : today > m.endDate ? 'expired' : 'active';
   return {

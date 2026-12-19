@@ -2,7 +2,7 @@
 // (bets, pending, wins, losses, win rate) treat a whole dutch as ONE bet.
 
 import { formatDate, parseDateInput, todayISO } from './dates';
-import { profit } from './money';
+import { ownProfit, profit } from './money';
 import { chainAsBet, chainPending, chainsOf, chainSummary } from './rollover';
 import type { Bet, BetInput, Leg, Money, Result, Situation } from './types';
 import { NO_UNITS, type UnitSizes } from './units';
@@ -104,10 +104,13 @@ export const rowBets = (r: BetRow): Bet[] => (r.kind === 'bet' ? [r.bet] : r.bet
 
 export type GroupOutcome = 'pending' | 'won' | 'lost' | 'even';
 
-/** A dutch (or any set of bets counted as one): pending while any is pending; else by net profit's sign. */
+/**
+ * A dutch (or any set of bets counted as one): pending while any is pending; else by net profit's sign. By what its bets
+ * made: a double win stays a win when its extra goes to a ladder (BT-138), whatever that leaves.
+ */
 export function groupOutcome(bets: Bet[]): GroupOutcome {
   if (bets.some((b) => b.result === 'pending')) return 'pending';
-  const net = bets.reduce((s, b) => s + profit(b), 0);
+  const net = bets.reduce((s, b) => s + ownProfit(b), 0);
   const cents = Math.round(net * 100);
   return cents > 0 ? 'won' : cents < 0 ? 'lost' : 'even';
 }

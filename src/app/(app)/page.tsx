@@ -11,7 +11,9 @@ import { Autocomplete } from '@/components/Autocomplete';
 import { BetTable } from '@/components/BetTable';
 import { DateField } from '@/components/BetFormModal';
 import { DataTransfer } from '@/components/DataTransfer';
+import { LadderReady } from '@/components/LadderReady';
 import { RestoreRescale } from '@/components/RestoreRescale';
+import { SELECT_ROW } from '@/components/useOpenLadder';
 import { useMoneyScope, useUnitsView } from '@/components/Money';
 import { isTyping, isUndoKey } from '@/components/Shell';
 import { useSettle } from '@/components/useSettle';
@@ -189,6 +191,24 @@ function Bets() {
     setSeenSel(selParam);
     if (selParam) setPicked(selParam);
   }
+  // BT-138: "View ladder" and "from <dutch>" inside the log: selects the row again even when the address is the same, and
+  // drops the filters typed here when they hide it (the address's own tab and groups go with the address)
+  useEffect(() => {
+    const onSelect = (e: Event) => {
+      const key = (e as CustomEvent<string>).detail;
+      const d = tabDays(filterBets(scoped, { ...f, money: '', from: custom ? range.from : '', to: custom ? range.to : '' }), 'all', today);
+      if (!rowKeys(gameFilter ? daysWithGame(d, gameFilter.key) : d).includes(key)) {
+        setF(NO_FILTERS);
+        setFromText('');
+        setToText('');
+        setGameFilter(null);
+      }
+      setPicked(key);
+      requestAnimationFrame(() => document.querySelector(`[data-key="${key}"]`)?.scrollIntoView({ block: 'nearest' }));
+    };
+    window.addEventListener(SELECT_ROW, onSelect);
+    return () => window.removeEventListener(SELECT_ROW, onSelect);
+  }, [scoped, f, custom, range, gameFilter, today]);
   const byId = useMemo(() => new Map(shown.map((b) => [b.id, b])), [shown]);
   const valid = (k: string | null) => !!k && (keys.includes(k) || (k.startsWith('bet:') && byId.has(k.slice(4))));
   const selected = valid(picked) ? picked : tab === 'open' && days[0]?.section === 'ready' ? (keys[0] ?? null) : null;
@@ -449,6 +469,7 @@ function Bets() {
     <div className="space-y-3">
       <h1 className="sr-only">Bets</h1>
       <RestoreRescale />
+      <LadderReady />
       <Headline groups={head} betCount={headCount} totalCount={totalCount} toSettle={counts.settle} openSettle={() => setTab('open')} unitsView={unitsView} other={{ picked: f.other, pick: (k) => set('other', f.other === k ? '' : k) }} period={<PeriodSwitch value={custom ? 'custom' : period} onChange={pickPeriod} />} swing={swingOn ? <SwingContext.Provider value><SwingTotal bets={headBets} testId="period-swing" /></SwingContext.Provider> : undefined} />
 
       {/* BT-57: Search stays visible; the other filters open from one button, and each one in use is a chip */}

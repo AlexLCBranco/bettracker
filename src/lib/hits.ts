@@ -3,7 +3,7 @@
 
 import { normalize } from './autocomplete';
 import { betLabel, groupRows, sharedLegNames } from './dutch';
-import { profit } from './money';
+import { ownProfit } from './money';
 import type { Bet, Result } from './types';
 
 export type SplitMark = 'hit' | 'miss' | 'void' | 'pending';
@@ -24,7 +24,7 @@ export function splitMark(b: Bet): SplitMark {
     case 'void':
       return 'void';
     case 'cash-out': {
-      const p = Math.round(profit(b) * 100);
+      const p = Math.round(ownProfit(b) * 100);
       return p > 0 ? 'hit' : p < 0 ? 'miss' : 'void';
     }
   }

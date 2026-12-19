@@ -74,13 +74,13 @@ export const previewText = (units: number, amount: number, money: Money, fmt: (n
  * money functions (profit, summarize, breakdown) give units. Null when any bet has no unit size or the bets mix money
  * types (units of different types are never added together): the caller then shows money.
  */
-export function asUnitBets<T extends Pick<Bet, 'stake' | 'cashout' | 'unitSize' | 'money'>>(bets: T[]): T[] | null {
+export function asUnitBets<T extends Pick<Bet, 'stake' | 'cashout' | 'unitSize' | 'money' | 'toLadder' | 'fromWin'>>(bets: T[]): T[] | null {
   if (!bets.length) return null;
   const money = bets[0]!.money;
   const out: T[] = [];
   for (const b of bets) {
     if (!b.unitSize || b.money !== money) return null;
-    out.push({ ...b, stake: b.stake / b.unitSize, cashout: b.cashout == null ? null : b.cashout / b.unitSize });
+    out.push({ ...b, stake: b.stake / b.unitSize, cashout: b.cashout == null ? null : b.cashout / b.unitSize, ...(b.toLadder ? { toLadder: { ...b.toLadder, amount: b.toLadder.amount / b.unitSize } } : {}), ...(b.fromWin ? { fromWin: b.fromWin / b.unitSize } : {}) });
   }
   return out;
 }

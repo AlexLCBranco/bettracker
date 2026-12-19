@@ -4,13 +4,15 @@
 // "Ladder" mark once there is one.
 
 import { useApp } from '@/components/AppProvider';
+import { useStartLadder } from '@/components/LadderReady';
 import { useOpenLadder } from '@/components/useOpenLadder';
 import { formatMoney, profitMoney } from '@/lib/money';
 import { ladderFromPP } from '@/lib/ladderStart';
 import type { PPBatch, TicketView } from '@/lib/pp';
 
 export function LadderButton({ batch, view, ladderId }: { batch: PPBatch; view: TicketView; ladderId?: string }) {
-  const { openNew, units } = useApp();
+  const { units } = useApp();
+  const start = useStartLadder();
   const openLadder = useOpenLadder();
   const pp = `PP ${view.ticket.number}`;
   if (ladderId)
@@ -34,7 +36,7 @@ export function LadderButton({ batch, view, ladderId }: { batch: PPBatch; view: 
       aria-label={`Start ladder from ${pp}`}
       onClick={() => {
         const from = ladderFromPP(view, batch, units.unitSizes.hypothetical);
-        if (from) openNew(from.prefill, undefined, { goalRungs: null, goalAmount: null }, { source: from.source });
+        if (from) start(from);
       }}
       data-testid="pp-start-ladder"
     >

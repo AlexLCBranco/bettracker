@@ -29,6 +29,8 @@ import { SAVED_NOTICE_MS, savedText } from '@/lib/cards';
 import type { BetSource } from '@/lib/betSource';
 import { betChanges, legFromBet, legsTouched, undoChanges } from '@/lib/ppBets';
 import type { SettleChange } from '@/lib/settle';
+import { dutchLadders as laddersOfDutches, withLadderWins } from '@/lib/ladderMoney';
+import { dutchWins, ppWins, readyWins, type ReadyWin } from '@/lib/ladderReady';
 
 /** How a write goes into the undo history: false keeps it out (a step recorded elsewhere covers it). */
 export type UndoAs = false | { label?: string; key?: string };
@@ -195,6 +197,14 @@ interface AppCtx {
   /** BT-133: the lowest bet of each book he set one for (`lowestAt`: 0.50 for any other). */
   lowestBets: LowestBets;
   setLowestBet(book: string, amount: number): Promise<void>;
+  /** BT-138: the wins a ladder can start from, by key (`winKey`), and the ones to remind of, newest first. */
+  ladderWins: Map<string, ReadyWin>;
+  readyLadders: ReadyWin[];
+  /** Dutch id -> the ladder started from it. */
+  dutchLadders: Map<string, string>;
+  /** The reminders dismissed (for the export). Dismissing goes into the undo history. */
+  ladderDismissed: string[];
+  setLadderDismissed(win: Pick<ReadyWin, 'key' | 'name'>, dismissed: boolean): void;
   /**
    * Creates (no id) or replaces a whole batch; shown at once, put back if the server refuses. `strict` (BT-130): shown only
    * once saved, refused when the batch changed somewhere else meanwhile (this page then loads the new one), and the
@@ -280,6 +290,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setBatches(bs);
   }, []);
   const [lowestBets, setLowestBets] = useState<LowestBets>({});
+  const [ladderDismissed, setDismissed] = useState<string[]>([]);
   const [missions, setMissions] = useState<Mission[]>([]);
   const [units, setUnits] = useState<UnitSettings>({ unitSizes: NO_UNITS, offered: [] });
   const [gameLinks, setGameLinks] = useState<GameLink[]>([]);
@@ -309,7 +320,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // 2026-11-28: hypothetical bets show their money at today's 1u (display only; `bets` above stays as stored)
   const hypoUnit = units.unitSizes.hypothetical;
   const hypoUnitRef = useRef(hypoUnit);
-  const shown = useMemo(() => bets.map((b) => atCurrentUnit(b, hypoUnit)), [bets, hypoUnit]);
+  // BT-138: and a dutch's extra win put on a ladder is marked on both, here, from every bet: no page works it out again
+  const shown = useMemo(() => withLadderWins(bets.map((b) => atCurrentUnit(b, hypoUnit))), [bets, hypoUnit]);
   const names = useMemo(() => betNames(bets), [bets]);
   const namesRef = useRef(names);
   const [updates] = useState(latestGate);
@@ -324,9 +336,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [writes] = useState(refreshGate);
   useEffect(() => {
     // the quick-add box works before the bets have loaded: a bet saved meanwhile must not be wiped out by the first load
-    loadWhenQuiet(writes, () => Promise.all([api<Bet[]>('/api/bets'), api<MoneyEntry[]>('/api/money'), api<PPBatch[]>('/api/pp'), api<UnitSettings & { lowestBets: LowestBets }>('/api/units'), api<GameLink[]>('/api/game-links'), api<LabelTones>('/api/label-tones'), api<DutchNote[]>('/api/dutch-notes'), api<Mission[]>('/api/missions'), api<DayNote[]>('/api/day-notes')]))
-      .then(([b, e, p, { lowestBets: lows, ...u }, g, t, dn, ms, days]) => {
+    loadWhenQuiet(writes, () => Promise.all([api<Bet[]>('/api/bets'), api<MoneyEntry[]>('/api/money'), api<PPBatch[]>('/api/pp'), api<UnitSettings & { lowestBets: LowestBets; ladderDismissed: string[] }>('/api/units'), api<GameLink[]>('/api/game-links'), api<LabelTones>('/api/label-tones'), api<DutchNote[]>('/api/dutch-notes'), api<Mission[]>('/api/missions'), api<DayNote[]>('/api/day-notes')]))
+      .then(([b, e, p, { lowestBets: lows, ladderDismissed: gone, ...u }, g, t, dn, ms, days]) => {
         setLowestBets(lows);
+        setDismissed(gone);
         setMissions(ms);
         dayNotesRef.current = toDayNotes(days);
         setDayNotes(dayNotesRef.current);
@@ -409,7 +422,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setMissions(await api<Mission[]>('/api/missions'));
     dayNotesRef.current = toDayNotes(await api<DayNote[]>('/api/day-notes'));
     setDayNotes(dayNotesRef.current);
-    setLowestBets(await api<LowestBets>('/api/lowest-bets'));
+    const u = await api<{ lowestBets: LowestBets; ladderDismissed: string[] }>('/api/units');
+    setLowestBets(u.lowestBets);
+    setDismissed(u.ladderDismissed);
     return r;
   }, [write, loadBatches]);
 
@@ -631,6 +646,28 @@ export function AppProvider({ children }: { children: ReactNode }) {
       };
     },
     [notify, write],
+  );
+  // BT-138
+  const ladderWins = useMemo(() => new Map([...dutchWins(shown, dutchNotes, names), ...ppWins(batches, hypoUnit)].map((w) => [w.key, w])), [shown, dutchNotes, names, batches, hypoUnit]);
+  const readyLadders = useMemo(() => readyWins([...ladderWins.values()], shown, ladderDismissed), [ladderWins, shown, ladderDismissed]);
+  const dutchLadders = useMemo(() => laddersOfDutches(shown), [shown]);
+  const setLadderDismissed = useCallback(
+    (win: Pick<ReadyWin, 'key' | 'name'>, dismissed: boolean) => {
+      const put = async (on: boolean) => {
+        const show = (v: boolean) => setDismissed((ks) => [...ks.filter((k) => k !== win.key), ...(v ? [win.key] : [])]);
+        show(on);
+        try {
+          await write('/api/ladder-ready', { method: 'PUT', body: JSON.stringify({ key: win.key, dismissed: on }) });
+        } catch (e) {
+          show(!on);
+          notify((e as Error).message, 'error');
+        }
+      };
+      history.record({ label: `Dismissed: ladder from ${win.name}`, revert: () => put(!dismissed) });
+      void put(dismissed);
+      notify('Dismissed. "Start ladder" stays where the win is.');
+    },
+    [write, notify, history],
   );
   const today = todayISO();
   // BT-30: placed PP tickets are money too
@@ -1109,6 +1146,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setLabelTone,
     lowestBets,
     setLowestBet,
+    ladderWins,
+    readyLadders,
+    dutchLadders,
+    ladderDismissed,
+    setLadderDismissed,
     applyUnits,
     restoreRescale,
     bets: shown,

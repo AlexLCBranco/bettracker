@@ -1,12 +1,17 @@
-// BT-137: a ladder started from a win. The bet form is filled with what the win paid; every rung of the ladder keeps
+// BT-137, BT-138: a ladder started from a win. The bet form is filled with what the win paid; every rung of the ladder keeps
 // where it came from (`Bet.source`, src/lib/betSource.ts), so the link holds whichever rung is edited or deleted. The PP
-// and its batch are never written, and no total changes: the ladder is a ladder like any other.
+// and its batch, or the dutch, are never written. A PP's win changes no total: the ladder is a ladder like any other. A
+// dutch's is money its bets made already, so it is moved from the dutch to the ladder (src/lib/ladderMoney.ts).
 
-import type { BetSource, PPWinSource } from './betSource';
+import { isWinSource, type BetSource, type PPWinSource, type WinSource } from './betSource';
+import { dutchName } from './dutchName';
+import type { DutchNotes } from './dutchNotes';
 import type { BetForm } from './form';
+import { dutchExtra, dutchLadders, dutchWin } from './ladderMoney';
 import { formatMoney, MONEY_SYMBOL, profitMoney } from './money';
 import { ticketView, type PPBatch, type TicketResult, type TicketView } from './pp';
 import { chainOrder, chainPending, chainSummary } from './rollover';
+import type { NameCasing } from './tidy';
 import type { Bet, Money } from './types';
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -14,7 +19,7 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 /** A ladder about to start from a win: the form's prefill and the link its rungs will keep. */
 export interface LadderFrom {
   prefill: Pick<BetForm, 'stake' | 'money' | 'book'>;
-  source: PPWinSource;
+  source: WinSource;
 }
 
 /** What a PP's win paid, and can be put on a ladder; null when it is not won, or not placed (the bankroll leaves it out). */
@@ -34,9 +39,15 @@ export function ladderFromPP(v: TicketView, batch: Pick<PPBatch, 'id' | 'book' |
   };
 }
 
+/** BT-138: the bet form for a ladder from a double dutch win: only the extra side rides. Null when the dutch has none to start. */
+export function ladderFromDutch(dutch: Bet[]): LadderFrom | null {
+  const win = dutchWin(dutch);
+  return win && { prefill: { stake: String(win.amount), money: win.money, book: win.book }, source: { kind: 'dutch-win', dutch: dutch[0]!.dutchId! } };
+}
+
 /** The win a ladder came from, read from any of its rungs; null for any other chain. */
-export function ladderSource(chain: Pick<Bet, 'source' | 'ladder'>[]): PPWinSource | null {
-  for (const b of chain) if (b.ladder && b.source?.kind === 'pp-win') return b.source;
+export function ladderSource(chain: Pick<Bet, 'source' | 'ladder'>[]): WinSource | null {
+  for (const b of chain) if (b.ladder && isWinSource(b.source)) return b.source;
   return null;
 }
 
@@ -45,7 +56,7 @@ export function laddersFrom(bets: Bet[], batchId: string): Map<string, string> {
   const m = new Map<string, string>();
   for (const b of chainOrder(bets)) {
     const s = b.rolloverId ? ladderSource([b]) : null;
-    if (s?.batch === batchId && !m.has(s.ticket)) m.set(s.ticket, b.rolloverId!);
+    if (s?.kind === 'pp-win' && s.batch === batchId && !m.has(s.ticket)) m.set(s.ticket, b.rolloverId!);
   }
   return m;
 }
@@ -76,7 +87,7 @@ export interface LadderOrigin {
 
 /** Where a ladder came from, as its row shows it; null for a ladder that came from nothing (or from a PP deleted since). */
 export function ladderOrigin(chain: Bet[], batches: PPBatch[]): LadderOrigin | null {
-  const source = ladderSource(chain);
+  const source = ladderSource(chain) as PPWinSource | null;
   const pp = ppOf(source, batches);
   if (!pp) return null;
   const { batch, view, name } = pp;
@@ -90,11 +101,56 @@ export function ladderOrigin(chain: Bet[], batches: PPBatch[]): LadderOrigin | n
   return { batch, name, warning, total: counts && !chainPending(s.outcome) ? round2(view.profit * scale + s.profit) : null, counts, money };
 }
 
-/** What the form says about the first stake against what the win paid; `own`: it has his own money in it. */
-export function stakeNote(stake: number | null, money: Money, paid: number, paidIn: Money): { text: string; own: boolean } | null {
+export interface DutchOrigin {
+  dutch: string;
+  /** The dutch's name (BT-84). */
+  name: string;
+  /** The extra win is gone (a split's result changed): the ladder's stake counts as his own money again. */
+  warning: string | null;
+}
+
+/** BT-138: the dutch a ladder came from, as its row shows it; null when it came from none (or from one deleted since). */
+export function dutchOrigin(chain: Bet[], bets: Bet[], notes: DutchNotes, names?: NameCasing): DutchOrigin | null {
+  const source = ladderSource(chain);
+  const dutch = source?.kind === 'dutch-win' ? chainOrder(bets.filter((b) => b.dutchId === source.dutch)) : [];
+  if (!dutch.length) return null;
+  const warning = dutch.some((b) => b.result === 'pending') ? 'that dutch is back to pending' : !dutchExtra(dutch) ? 'that dutch has no second win any more' : null;
+  return { dutch: dutch[0]!.dutchId!, name: dutchName(notes[dutch[0]!.dutchId!], dutch, names), warning };
+}
+
+export interface WinInfo {
+  /** "PP 7, Batch 18/12", or the dutch's name. */
+  name: string;
+  what: 'PP' | 'dutch';
+  /** What can ride. */
+  paid: number;
+  money: Money;
+  /** A dutch: what it keeps as its normal win. */
+  kept?: number;
+  /** The ladder already started from it. */
+  ladder?: string;
+}
+
+/** What the bet form says of the win a ladder starts from; null when it is gone. */
+export function winInfo(source: BetSource | null | undefined, o: { bets: Bet[]; batches: PPBatch[]; notes: DutchNotes; names?: NameCasing }): WinInfo | null {
+  if (source?.kind === 'dutch-win') {
+    const dutch = chainOrder(o.bets.filter((b) => b.dutchId === source.dutch));
+    const win = dutchExtra(dutch);
+    return win && { name: dutchName(o.notes[source.dutch], dutch, o.names), what: 'dutch', paid: win.amount, money: win.money, kept: win.kept, ladder: dutchLadders(o.bets).get(source.dutch) };
+  }
+  const pp = ppOf(source, o.batches);
+  return pp && { name: pp.name, what: 'PP', paid: pp.view.potential, money: profitMoney(pp.batch.money), ladder: laddersFrom(o.bets, pp.batch.id).get(pp.view.ticket.id) };
+}
+
+/**
+ * What the form says about the first stake against what the win paid; `own`: it has his own money in it. `dutchKeeps`:
+ * the win is a dutch's, and this is its normal win, kept whatever rides.
+ */
+export function stakeNote(stake: number | null, money: Money, paid: number, paidIn: Money, dutchKeeps?: number): { text: string; own: boolean } | null {
   if (!stake || stake <= 0) return null;
   if (money !== paidIn) return { text: `The win paid in ${MONEY_SYMBOL[paidIn]}: a ladder in ${MONEY_SYMBOL[money]} is not that money.`, own: true };
   const extra = round2(stake - paid);
   if (extra > 0) return { text: `More than it paid: ${formatMoney(extra, money)} of this stake is your own money.`, own: true };
+  if (dutchKeeps != null) return { text: `${formatMoney(stake, money)} rides, ${formatMoney(round2(dutchKeeps - extra), money)} kept from the dutch.`, own: false };
   return { text: extra < 0 ? `${formatMoney(stake, money)} rides, ${formatMoney(-extra, money)} kept.` : 'All of it rides.', own: false };
 }

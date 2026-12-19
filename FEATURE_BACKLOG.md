@@ -18,43 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-138 — Ladder from a double dutch win, and a "Ladder ready" reminder
-
-**In short:** When both sides of a dutch win, or a PP wins, the Bets page says a ladder is ready until you start it or dismiss it, and the dutch gets its own "Start ladder" button.
-
-Owner, 2026-12-18: "my current system i gotta trigger a ladder thing which is either a double dutch win that happened once but i forgot or a pp win". A double dutch win is "both sides of one dutch" winning. Build after BT-137 (the PP's button, the link and the second figure are made there and reused here).
-
-**Today:** "Start ladder" is only on a won bet outside any dutch or rollover, so neither of his two triggers offers it, and nothing reminds him.
-
-**What triggers it**
-- **Double dutch win:** a settled dutch with two or more of its splits won. One split winning is the normal case and triggers nothing; half wins, voids and cash-outs do not count as won. Nothing while a split is pending.
-- **PP win:** a won PP ticked as placed, as in BT-137.
-- A dutch already inside a rollover or ladder, or with a split banked for one, does not trigger.
-
-**Start ladder on the dutch**
-- On the dutch's row, and in its ⋯ menu. It works as BT-137's button: the bet form opens with Ladder ticked and stake, book and money type filled in, all editable, nothing saved until Save.
-- **Only the extra side rides.** Owner, 2026-12-18: "one side goes for the actual win for the dutch and the other one is a plus so it starts a ladder thats the whole point". One winning split is the dutch's normal win and is kept; the other one's whole payout is the first stake.
-- When the two pay different amounts, the bigger one rides and the smaller is kept. Three or more winners: the smallest is kept and the others ride together.
-- Book and money type come from the split that rides (a bonus split rides its winnings, as real money). Several riding at different books: the book is left empty for him to choose; of different money types: only the real money rides.
-- The form says it plainly: "150,00 rides, 150,00 kept from the dutch".
-
-**How it is shown and counted once the ladder starts**
-- Owner's example, 2026-12-18: "i bet 100 on a 1,5 dutch [...] 2 wins means total 300 which means 150 goes to the dutch so it counts as a 1,5 and the other 150 goes to ladder and that is displayed on the dutch bet like second split win went to ladder and view ladder".
-- **The dutch's row** reads as its normal win: 100 at 1.50, paid 150, +50 (not +200), with a line "Second split's win went to a ladder: 150,00 · View ladder", which opens the ladder. The split itself still shows as won, marked "→ ladder".
-- **The ladder's row** says "from <dutch name>", which opens the dutch. Its 150 is the dutch's extra win, not new money, so its profit is whatever it ends up paying: lost = 0, taken at 600 = +600. No second "From the dutch" figure is needed.
-- **Totals never count the 150 twice or lose it.** Dutch plus ladder always equals what the bets really made: +50 and 0 = +50 if it loses, +50 and +600 = +650 if taken at 600. While the ladder is open, the totals show the dutch's +50 and the 150 as riding. Same in Bets, Analytics and missions; the 150 is not added to "wagered". The dutch stays one win; a ladder that loses the extra counts as a ladder loss, like any lost ladder, though its money reads 0 (owner, 2026-12-18: "it should count as a ladder loss"); one that is taken is a win. The bankroll is unchanged: it already follows the real money.
-- Putting in less than the extra: the part not laddered goes back to the dutch's profit. More than it: the part above is his own money, a normal stake that can be lost.
-- Until a ladder is started, or if it is deleted or the win dismissed, the dutch shows its full +200.
-- This changes the "money figures stay bet by bet" rule for dutches in CLAUDE.md: update that line when it ships.
-
-**The reminder**
-- A line at the top of the Bets page: "Ladder ready: R$ 1.000,00 from PP 7, Batch 18/12 · Start ladder · Dismiss". One line per win, newest first.
-- It stays across reloads and devices until the ladder is started or it is dismissed. Dismissing can be undone, and leaves the button on the PP or the dutch.
-- A result changed so that the win is gone removes the line; deleting the ladder it started brings the line back.
-- Wins settled before this ships give no reminder, only the button, so the page does not open full of old ones. Hypothetical wins do remind, marked as such.
-
-**Tests:** unit: what triggers (two of two, two of three, one only, a half win, a void, a cash-out, one pending, a dutch in a rollover) and the stake: equal payouts, different ones (the bigger rides), three winners, two books, a bonus split; the owner's example with the ladder open, lost and taken at 600; less and more than the extra; dutch plus ladder always equals the bets' real profit, in every total; the lost ladder counts as one loss at 0 money, the dutch as one win. Database: a dismissal survives a reload, export and import. e2e: win both sides of a dutch, the line shows, start the ladder from it, the line goes, the dutch reads +50 with "View ladder", which opens it, and the ladder links back; lose the ladder and the totals read +50; a dutch with one winner shows nothing; dismiss a PP's line, reload, it stays away and the PP's button is still there; undo brings it back.
-
 ### BT-139 — Ladders tab: the ladder log, with the sim beside it
 
 **In short:** The "Ladder sim" page becomes "Ladders": your ladders, open and finished, with their own record, and the simulator as its second tab.

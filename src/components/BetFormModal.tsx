@@ -33,7 +33,8 @@ import { OVERTIME_HINT } from '@/lib/overtime';
 import { footballBet, specialChoices } from '@/lib/occasion';
 import { nationalTv } from '@/lib/boxScore';
 import { OccasionTicks, SpecialList } from './Occasion';
-import { laddersFrom, ppOf, stakeNote } from '@/lib/ladderStart';
+import { stakeNote, winInfo } from '@/lib/ladderStart';
+import { isWinSource } from '@/lib/betSource';
 import { legsText, openBetsFrom, settleSource, sharesGame } from '@/lib/ppBets';
 import { betLabel } from '@/lib/dutch';
 
@@ -45,7 +46,7 @@ export function BetFormModal() {
 }
 
 function FormBody() {
-  const { form: req, bets, batches, defaults, presets, suggestFor, create, update, closeForm, notify, notifySaved, units, labelTones, setLabelTone, pictures, loadPictures, addPictures, removePicture, nba } = useApp();
+  const { form: req, bets, batches, defaults, presets, suggestFor, create, update, closeForm, notify, notifySaved, units, labelTones, setLabelTone, pictures, loadPictures, addPictures, removePicture, nba, dutchNotes, names } = useApp();
   // the label's tone, once picked here (null: the label's own)
   const [tonePick, setTonePick] = useState<LabelTone | null>(null);
   // BT-110: picking the coaching label puts the cursor in its why box
@@ -128,6 +129,9 @@ function FormBody() {
   };
   const setLeg = (i: number, patch: Partial<LegForm>) => setLegs((legs) => legs.map((l, j) => (j === i ? { ...l, ...patch } : l)));
 
+  // BT-137, BT-138: the win this ladder starts from: its first stake is read against what that paid
+  const win = from ? winInfo(from.source, { bets, batches, notes: dutchNotes, names }) : null;
+
   const save = async (another: boolean) => {
     if (saving) return;
     // BT-136: the text filled in from the legs follows them (one taken off, another line) until it is typed over
@@ -137,15 +141,15 @@ function FormBody() {
       setError(v.error);
       return;
     }
-    if (from?.source.kind === 'pp-win' && ladderOn && laddersFrom(bets, from.source.batch).has(from.source.ticket)) {
-      setError('This PP already has a ladder');
+    if (ladderOn && win?.ladder) {
+      setError(`This ${win.what} already has a ladder`);
       return;
     }
     setSaving(true);
     setError('');
     // BT-137: a win's link is the ladder's: unticked, this is a plain bet
     const source = !from ? null : from.source.kind === 'pp-legs' ? settleSource(from.source, v.value.legs) : ladderOn ? from.source : null;
-    const fromWin = from?.source.kind === 'pp-win';
+    const fromWin = isWinSource(from?.source);
     const made = source ? { source } : {};
     try {
       // the form has no dutch, rollover or ladder field: the edited bet keeps them (editPatch)
@@ -222,10 +226,7 @@ function FormBody() {
   const formLegs = f.type === 'solo' ? [{ game: f.game, selection: f.selection }] : f.legs;
   const legsFrom = from?.source.kind === 'pp-legs' ? from.source : null;
   const already = legsFrom ? openBetsFrom(bets, legsFrom, formLegs) : [];
-  // BT-137: a ladder's first stake against what the win paid
-  const win = from ? ppOf(from.source, batches) : null;
-  const winIn = win && profitMoney(win.batch.money);
-  const winNote = win && stakeNote(stake, typed?.ok ? typed.money : f.money, win.view.potential, winIn!);
+  const winNote = win && stakeNote(stake, typed?.ok ? typed.money : f.money, win.paid, win.money, win.kept);
   const guessed = !!legsFrom && f.type === 'combination' && legsEstimate != null && !oddsOverride && sharesGame(formLegs.map((l) => l.game));
   const lastSport = f.type === 'solo' ? f.sport : (f.legs.at(-1)?.sport ?? defaults.sport);
 
@@ -250,8 +251,8 @@ function FormBody() {
         {win && (
           <div className="space-y-1 rounded-md border border-indigo-500/40 bg-indigo-500/10 px-3 py-2 text-sm text-indigo-200" data-testid="from-win">
             <p>
-              From {win.name}: it paid <b className={MONEY_TEXT[winIn!] || 'text-white'}>{formatMoney(win.view.potential, winIn!)}</b>.{' '}
-              {!ladderOn ? <span className="text-amber-300">⚠ Not a ladder any more: saved as a plain bet, with no link to the PP.</span> : winNote && !winNote.own && <span data-testid="win-stake">{winNote.text}</span>}
+              From {win.name}: {win.what === 'dutch' ? 'its extra win' : 'it'} paid <b className={MONEY_TEXT[win.money] || 'text-white'}>{formatMoney(win.paid, win.money)}</b>.{' '}
+              {!ladderOn ? <span className="text-amber-300">⚠ Not a ladder any more: saved as a plain bet, with no link to the {win.what}.</span> : winNote && !winNote.own && <span data-testid="win-stake">{winNote.text}</span>}
             </p>
             {ladderOn && winNote?.own && (
               <p className="text-amber-300" data-testid="win-stake">

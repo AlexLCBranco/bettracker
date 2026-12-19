@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { importBatches, importBets, importDayNotes, importDutchNotes, importEntries, importLowestBets, importMissions } from '@/lib/server/db';
+import { importBatches, importBets, importDayNotes, importDutchNotes, importEntries, importLadderDismissed, importLowestBets, importMissions } from '@/lib/server/db';
 import { parseImport } from '@/lib/transfer';
 
 export const dynamic = 'force-dynamic';
@@ -8,6 +8,8 @@ export const dynamic = 'force-dynamic';
 export async function POST(request: Request) {
   const parsed = parseImport(await request.json().catch(() => null));
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
+  // BT-138: first, while what is here already can still be told from what the file brings
+  const ladderDismissed = await importLadderDismissed(parsed.ladderDismissed, { bets: parsed.bets.map((b) => ({ ...b.input, id: b.id, createdAt: b.createdAt, updatedAt: b.updatedAt, legs: [] })), batches: parsed.batches });
   const bets = await importBets(parsed.bets);
   // BT-33: the bankroll's entries come along (added the same way: only ids not already here)
   const entries = await importEntries(parsed.entries);
@@ -21,5 +23,5 @@ export async function POST(request: Request) {
   const dayNotes = await importDayNotes(parsed.dayNotes);
   // BT-133: and the books' lowest bets
   const lowestBets = await importLowestBets(parsed.lowestBets);
-  return NextResponse.json({ ...bets, entries, batches, dutchNotes, missions, dayNotes, lowestBets });
+  return NextResponse.json({ ...bets, entries, batches, dutchNotes, missions, dayNotes, lowestBets, ladderDismissed });
 }

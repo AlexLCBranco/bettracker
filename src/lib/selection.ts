@@ -3,7 +3,7 @@
 // selected as a whole, never half of one.
 
 import { rowBets, rowKey, type BetRow } from './dutch';
-import { profit, winReturn } from './money';
+import { ownStake, profit, winReturn } from './money';
 import type { Bet } from './types';
 
 /** The row a table line belongs to: a dutch split's or a chain bet's line selects its whole group. */
@@ -57,7 +57,7 @@ export function selectionTotals(rows: BetRow[]): SelectionTotals {
   const pending = bets.filter((b) => b.result === 'pending');
   return {
     rows: rows.length,
-    stake: r2(bets.reduce((s, b) => s + b.stake, 0)),
+    stake: r2(bets.reduce((s, b) => s + ownStake(b), 0)),
     settledProfit: r2(settled.reduce((s, b) => s + profit(b), 0)),
     settled: settled.length,
     pendingPays: r2(pending.reduce((s, b) => s + winReturn(b), 0)),

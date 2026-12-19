@@ -1,5 +1,5 @@
 import { countBets, type OtherCounts } from './dutch';
-import { bonusSpentOf, profit, realStake } from './money';
+import { bonusSpentOf, ownProfit, profit, realStake } from './money';
 import { chainSummary, chainsOf, collapseRollovers } from './rollover';
 import type { Bet } from './types';
 
@@ -66,7 +66,8 @@ export function summarize(bets: Bet[]): Summary {
     netProfit += profit(b);
     if (b.money === 'bonus') {
       bonusSpent += bonusSpentOf(b);
-      bonusWon += profit(b);
+      // what the bonus made, wherever it went since (BT-138), as the Bankroll page says
+      bonusWon += ownProfit(b);
     }
   }
   const { count, pending: pendingCount, wins, losses, other } = countBets(bets);

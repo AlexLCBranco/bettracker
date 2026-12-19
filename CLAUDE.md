@@ -65,6 +65,11 @@ the whole website, but a redesign wider than a backlog item asks for is talked t
 - A ladder from a won PP (BT-137, `src/lib/ladderStart.ts`): `source` of kind `pp-win` on EVERY rung (a new rung copies it, one taken out of the
   ladder loses it), so read it from the chain with `ladderSource`, never from the first rung only. It only links: no total, count or bankroll
   figure reads it, and "From the PP" (`ladderOrigin`) is shown only while the PP is won and placed. `useOpenLadder` is the one way to open a ladder.
+- A ladder from a double dutch win (BT-138): THE money rule is `src/lib/ladderMoney.ts`. `withLadderWins` marks every bet once, from ALL the bets (AppProvider, `dayCards`):
+  `toLadder` on the splits that ride, `fromWin` on the ladder's first rung; never saved, stripped with `unmarked`. Totals read `profit` and
+  `ownStake`; a bet's own line, win or loss, the CSV and the bankroll read `ownProfit` and the real stake. Dutch + ladder is always what the bets made.
+  The wins to remind of are `readyLadders` (`src/lib/ladderReady.ts`, shown by `src/components/LadderReady.tsx`), worked out each time; only
+  dismissals are saved (table `ladder_dismissed`, sent with `/api/units`). Wins older than BT-138 were dismissed once, when it first opened the database.
 - Missions (BT-76, `src/lib/missions.ts`, page `/missions`, table `missions`): a bet counts by itself when it is real
   money at the mission's book, placed from the start to the end date, not void, and meets the conditions set; bets put
   on or taken off by hand always win over the rule. A claim inserts the reward into the bankroll once
@@ -84,7 +89,8 @@ the whole website, but a redesign wider than a backlog item asks for is talked t
 - Profit per result: `src/lib/money.ts`. Win rate = won / (won + lost). ROI = net profit / settled stake.
 - A dutch (bets sharing a `dutchId`, `src/lib/dutch.ts`) counts as ONE bet in bet count, pending count, wins, losses
   and win rate: a win when its net profit is above 0, a loss below 0, neither at exactly 0, pending while any of its
-  bets is pending. Money figures (net profit, ROI, wagered, pending amount) stay bet by bet.
+  bets is pending. Money figures (net profit, ROI, wagered, pending amount) stay bet by bet, with one exception: what a double win
+  put on a ladder is the ladder's, not the dutch's (BT-138, next line).
   No settled bets → "-", never NaN.
 - No paid services. Quick-add parsing is rule-based (no AI).
 

@@ -39,9 +39,27 @@ export function bonusProfitOf(stake: number, odds: number, result: Result, casho
   }
 }
 
-/** A bet's profit in real (or hypothetical) money; a bonus bet's is real money (bonusProfitOf). */
-export const profit = (b: Pick<Bet, 'stake' | 'odds' | 'result' | 'cashout'> & { money?: Money }) =>
-  b.money === 'bonus' ? bonusProfitOf(b.stake, b.odds, b.result, b.cashout) : profitOf(b.stake, b.odds, b.result, b.cashout);
+type ProfitBet = Pick<Bet, 'stake' | 'odds' | 'result' | 'cashout'> & { money?: Money };
+
+/**
+ * What a bet made by itself, in real (or hypothetical) money; a bonus bet's is real money (bonusProfitOf). For the bet's
+ * own line, what it returned, and whether it won. Totals use `profit`.
+ */
+export const ownProfit = (b: ProfitBet) => (b.money === 'bonus' ? bonusProfitOf(b.stake, b.odds, b.result, b.cashout) : profitOf(b.stake, b.odds, b.result, b.cashout));
+
+/**
+ * A bet's profit as every total counts it. BT-138: a dutch's extra win that went to a ladder is off the dutch
+ * (`toLadder`) and is the ladder's once that rung is settled (`fromWin`), so the two always add up to what the bets
+ * made (src/lib/ladderMoney.ts).
+ */
+export const profit = (b: ProfitBet & Pick<Bet, 'toLadder' | 'fromWin'>) => {
+  const own = ownProfit(b);
+  if (!b.toLadder && !b.fromWin) return own;
+  return round2(own - (b.toLadder?.amount ?? 0) + (b.result === 'pending' ? 0 : (b.fromWin ?? 0)));
+};
+
+/** BT-138: a bet's stake without what came from a dutch's extra win: that was won, never put in again. */
+export const ownStake = (b: Pick<Bet, 'stake' | 'fromWin'>) => b.stake - (b.fromWin ?? 0);
 
 /** BT-33: the bonus a settled bonus bet used up: its stake, less what went back to the bonus (void: all, half results: half). */
 export function bonusSpentOf(b: Pick<Bet, 'stake' | 'result'>): number {

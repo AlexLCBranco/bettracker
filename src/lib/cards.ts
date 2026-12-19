@@ -5,7 +5,7 @@ import { betLabel, dutchSummary, type BetRow, type GroupOutcome } from './dutch'
 import { dutchLabel, rolloverLabel, type DutchNotes } from './dutchNotes';
 import { dutchName, dutchTag, dutchType, rolloverName } from './dutchName';
 import { betResultLabel, cashoutPercent, formatPct } from './cashout';
-import { formatMoney, formatOdds, profit, profitMoney, winReturn } from './money';
+import { formatMoney, formatOdds, ownProfit, profitMoney, winReturn } from './money';
 import { chainLegs, chainPending, chainSummary, chainTotalOdds, chainWouldPay, isLadder, type ChainOutcome } from './rollover';
 import { legGames } from './table';
 import { tidyText, type NameCasing } from './tidy';
@@ -119,7 +119,7 @@ function amountText(n: number, b: Pick<Bet, 'unitSize' | 'money'>, unitsView: bo
 export function cardCashout(b: Bet, unitsView = false): CardCashout | null {
   if (b.result !== 'cash-out') return null;
   const amount = b.cashout ?? 0;
-  const net = profit(b);
+  const net = ownProfit(b);
   const ofStake = b.stake > 0 ? `${formatPct((amount / b.stake) * 100)} of the stake` : '';
   const full = cashoutPercent(amount, b.stake, b.odds);
   const title = [ofStake, full == null ? '' : `${formatPct(full)} of full payout`].filter(Boolean).join(' · ');

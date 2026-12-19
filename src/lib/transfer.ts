@@ -1,10 +1,12 @@
 // Export (JSON with everything, CSV of bets) and the checks an import file must pass. Shared by browser and server.
-import { profit } from './money';
+import { ownProfit } from './money';
+import { unmarked } from './ladderMoney';
 import type { Bet, BetInput, Leg } from './types';
 import { validateBet } from './validate';
 import { validateEntry, type MoneyEntry } from './bankroll';
 import { validateBatch, type PPBatch } from './pp';
 import { readLowestBets, type LowestBets } from './ppSize';
+import { readWinKeys } from './ladderReady';
 import { readDutchNote, type DutchNote } from './dutchNotes';
 import { validateMission, type Mission } from './missions';
 import { readDayNote, type DayNote } from './dayNotes';
@@ -34,16 +36,18 @@ export interface ExportFile {
   pictures?: Picture[];
   /** BT-133: the lowest bet of each book he set one for (files from before BT-133 have none). */
   lowestBets?: LowestBets;
+  /** BT-138: the "Ladder ready" wins dismissed (files from before BT-138 have none: every win in them is an old one). */
+  ladderDismissed?: string[];
 }
 
-export function buildExport(bets: Bet[], appVersion: string, exportedAt = new Date().toISOString(), moneyEntries: MoneyEntry[] = [], ppBatches: PPBatch[] = [], dutchNotes: DutchNote[] = [], missions: Mission[] = [], dayNotes: DayNote[] = [], pictures: Picture[] = [], lowestBets: LowestBets = {}): ExportFile {
+export function buildExport(bets: Bet[], appVersion: string, exportedAt = new Date().toISOString(), moneyEntries: MoneyEntry[] = [], ppBatches: PPBatch[] = [], dutchNotes: DutchNote[] = [], missions: Mission[] = [], dayNotes: DayNote[] = [], pictures: Picture[] = [], lowestBets: LowestBets = {}, ladderDismissed?: string[]): ExportFile {
   // BT-111: a bet's picture counts are read from its pictures, never imported
-  const plain = bets.map((b) => {
+  const plain = unmarked(bets).map((b) => {
     const { pictures, ...rest } = b;
     void pictures;
     return rest;
   });
-  return { format: EXPORT_FORMAT, formatVersion: EXPORT_FORMAT_VERSION, appVersion, exportedAt, bets: plain, moneyEntries, ppBatches, dutchNotes, missions, dayNotes, pictures, lowestBets };
+  return { format: EXPORT_FORMAT, formatVersion: EXPORT_FORMAT_VERSION, appVersion, exportedAt, bets: plain, moneyEntries, ppBatches, dutchNotes, missions, dayNotes, pictures, lowestBets, ...(ladderDismissed ? { ladderDismissed } : {}) };
 }
 
 /** A bet ready to insert as it was exported: same ids and timestamps. */
@@ -55,7 +59,7 @@ export interface ImportBet {
   legIds: (string | null)[];
 }
 
-export type ParsedImport = { ok: true; bets: ImportBet[]; entries: MoneyEntry[]; batches: PPBatch[]; dutchNotes: DutchNote[]; missions: Mission[]; dayNotes: DayNote[]; pictures: Picture[]; lowestBets: LowestBets } | { ok: false; error: string };
+export type ParsedImport = { ok: true; bets: ImportBet[]; entries: MoneyEntry[]; batches: PPBatch[]; dutchNotes: DutchNote[]; missions: Mission[]; dayNotes: DayNote[]; pictures: Picture[]; lowestBets: LowestBets; ladderDismissed: string[] | null } | { ok: false; error: string };
 
 const ID = /^[A-Za-z0-9_-]{1,100}$/;
 const isTimestamp = (v: unknown): v is string => typeof v === 'string' && !Number.isNaN(Date.parse(v));
@@ -64,7 +68,7 @@ const isTimestamp = (v: unknown): v is string => typeof v === 'string' && !Numbe
 export function parseImport(raw: unknown, now = new Date().toISOString()): ParsedImport {
   if (!raw || typeof raw !== 'object' || (raw as { format?: unknown }).format !== EXPORT_FORMAT)
     return { ok: false, error: 'This is not a BetTracker export file' };
-  const file = raw as { formatVersion?: unknown; bets?: unknown; moneyEntries?: unknown; ppBatches?: unknown; dutchNotes?: unknown; missions?: unknown; dayNotes?: unknown; pictures?: unknown; lowestBets?: unknown };
+  const file = raw as { formatVersion?: unknown; bets?: unknown; moneyEntries?: unknown; ppBatches?: unknown; dutchNotes?: unknown; missions?: unknown; dayNotes?: unknown; pictures?: unknown; lowestBets?: unknown; ladderDismissed?: unknown };
   if (typeof file.formatVersion !== 'number' || file.formatVersion > EXPORT_FORMAT_VERSION)
     return { ok: false, error: 'This export comes from a newer BetTracker version' };
   if (!Array.isArray(file.bets)) return { ok: false, error: 'The file has no bets list' };
@@ -142,7 +146,7 @@ export function parseImport(raw: unknown, now = new Date().toISOString()): Parse
     if (pictures.some((x) => x.id === id)) return { ok: false, error: `Picture ${i + 1}: the id ${id} appears twice` };
     pictures.push({ ...v.value, id, createdAt: v.value.createdAt ?? now, position: v.value.position ?? 0 });
   }
-  return { ok: true, bets: out, entries, batches, dutchNotes, missions, dayNotes, pictures, lowestBets: readLowestBets(file.lowestBets) };
+  return { ok: true, bets: out, entries, batches, dutchNotes, missions, dayNotes, pictures, lowestBets: readLowestBets(file.lowestBets), ladderDismissed: Array.isArray(file.ladderDismissed) ? readWinKeys(file.ladderDismissed) : null };
 }
 
 const CSV_COLUMNS = [
@@ -163,7 +167,7 @@ export function toCSV(bets: Bet[]): string {
     [
       b.placedDate, b.gameDate, b.book, b.type, b.situation,
       joinLegs(b.legs, 'sport'), joinLegs(b.legs, 'game'), joinLegs(b.legs, 'market'), joinLegs(b.legs, 'selection'), b.betText,
-      b.stake, b.odds, b.result, b.cashout, b.result === 'pending' ? null : profit(b), b.legs.length, b.preAnalysis, b.liveAnalysis, b.postAnalysis, b.id, b.dutchId, b.money, b.label, joinLegs(b.legs, 'actual'), b.rolloverId, b.banked ? 1 : 0, b.ladder ? JSON.stringify(b.ladder) : null, b.wouldHave, b.unitSize, b.noBrainer ? 1 : 0, b.labelLink ?? '', b.part ?? 'full', b.timeLeft ?? '', overtimeOf(b) ?? '', b.labelWhy ?? '', b.tvGame ? 1 : 0, (b.special ?? []).join(' | '),
+      b.stake, b.odds, b.result, b.cashout, b.result === 'pending' ? null : ownProfit(b), b.legs.length, b.preAnalysis, b.liveAnalysis, b.postAnalysis, b.id, b.dutchId, b.money, b.label, joinLegs(b.legs, 'actual'), b.rolloverId, b.banked ? 1 : 0, b.ladder ? JSON.stringify(b.ladder) : null, b.wouldHave, b.unitSize, b.noBrainer ? 1 : 0, b.labelLink ?? '', b.part ?? 'full', b.timeLeft ?? '', overtimeOf(b) ?? '', b.labelWhy ?? '', b.tvGame ? 1 : 0, (b.special ?? []).join(' | '),
     ].map(cell).join(','),
   );
   return '﻿' + [CSV_COLUMNS.join(','), ...rows].join('\r\n') + '\r\n';

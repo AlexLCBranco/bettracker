@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-19
+- BT-138 — Ladder from a double dutch win, and a "Ladder ready" reminder (v0.176.0)
+  When both sides of a dutch win, or a PP wins, a line on the Bets page offers to start a ladder until you start or dismiss it, and a dutch's extra win counts in its ladder instead of in the dutch.
 - BT-137 — PP: start a ladder from a won PP (v0.175.0)
   "Start ladder" on a won, placed PP opens the bet form with Ladder ticked and what it paid as the stake; the PP then shows a "Ladder" mark that opens it, and the ladder's row links back and adds "From the PP": what both made counting from the PP's own stake.
 - BT-136 — PP: log a batch's legs as a real bet (v0.174.0)

@@ -107,6 +107,13 @@ export interface Bet {
   overtime?: OvertimeMark | null;
   /** BT-136: what in the app the bet was made from (a PP batch's legs; BT-137: a ladder's rungs, the win it started from); missing / null = nothing. */
   source?: BetSource | null;
+  /**
+   * BT-138: worked out from all the bets, never saved (src/lib/ladderMoney.ts). `toLadder`: on a won dutch split, how much
+   * of its payout went to a ladder; `fromWin`: on that ladder's first rung, how much of its stake came from there.
+   * `profit` counts them, so the money is in one place only. Missing = none.
+   */
+  toLadder?: { amount: number; ladder: string };
+  fromWin?: number;
   /** BT-111: how many pictures each description slot holds (read from the database, never written with the bet); missing = none. */
   pictures?: PictureCounts;
   /** ISO timestamps, used for "most recent" ordering. */
@@ -125,7 +132,7 @@ export interface Ladder {
 }
 
 /** What a client sends to create a bet. */
-export type BetInput = Omit<Bet, 'id' | 'createdAt' | 'updatedAt' | 'legs' | 'pictures'> & { legs: Omit<Leg, 'id'>[] };
+export type BetInput = Omit<Bet, 'id' | 'createdAt' | 'updatedAt' | 'legs' | 'pictures' | 'toLadder' | 'fromWin'> & { legs: Omit<Leg, 'id'>[] };
 
 export const RESULT_LABEL: Record<Result, string> = {
   pending: 'Pending',

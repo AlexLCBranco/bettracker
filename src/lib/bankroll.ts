@@ -13,6 +13,7 @@ import { normalize } from './autocomplete';
 import { isValidISODate } from './dates';
 import { bonusSpentOf, profit } from './money';
 import { collapseRollovers } from './rollover';
+import { unmarked } from './ladderMoney';
 import { MONEY, type Bet, type Money } from './types';
 
 export const DIRECTIONS = ['in', 'out'] as const;
@@ -150,10 +151,10 @@ export function conversion(bets: MoneyBet[]): Conversion {
 
 /**
  * The whole bankroll on `today`. `bets` are all bets (rollovers are collapsed here); `extra` adds other money items
- * (PP tickets).
+ * (PP tickets). It follows the real money: a dutch's win put on a ladder (BT-138) is paid in, then staked.
  */
 export function bankroll(entries: MoneyEntry[], bets: Bet[], today: string, extra: MoneyBet[] = []): Bankroll {
-  const items: MoneyBet[] = [...collapseRollovers(bets), ...extra];
+  const items: MoneyBet[] = [...collapseRollovers(unmarked(bets)), ...extra];
   // the pools: one per type + book that has an entry
   const pools = new Map<string, { money: Money; book: string; entries: MoneyEntry[] }>();
   for (const e of [...entries].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.createdAt < b.createdAt ? -1 : 1))) {

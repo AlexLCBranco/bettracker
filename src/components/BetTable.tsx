@@ -11,7 +11,7 @@ import { WhatIfPanel, type WhatIfControl } from './WhatIf';
 import { footballDayUrl, nbaSlateUrl, whiteboardDayUrl } from '@/lib/dayLinks';
 import { DayNoteChip } from './DayNote';
 import { duplicateForm } from '@/lib/form';
-import { formatMoney, formatOdds, MONEY_SYMBOL, oddsFromText, parseNumber, profit, profitMoney, winReturn, type MoneyScope } from '@/lib/money';
+import { formatMoney, formatOdds, MONEY_SYMBOL, oddsFromText, ownProfit, parseNumber, profitMoney, winReturn, type MoneyScope } from '@/lib/money';
 import { MONEY_TEXT, MONEY_TITLE } from './moneyStyle';
 import { betResultLabel, cashoutLabel, cashoutLine, readCashout, type CashoutMode } from '@/lib/cashout';
 import { useCashoutMode } from './useCashoutMode';
@@ -54,7 +54,11 @@ import { PartTag } from './PartChips';
 import { SwingLine, SwingTotal } from './Swing';
 import { rambleBetUrl, rambleGameUrl } from '@/lib/ramble';
 import { ppLegsOf } from '@/lib/ppBets';
-import { ladderOrigin } from '@/lib/ladderStart';
+import { dutchOrigin, ladderOrigin } from '@/lib/ladderStart';
+import { movedText } from '@/lib/ladderMoney';
+import { winKey } from '@/lib/ladderReady';
+import { useStartLadder } from './LadderReady';
+import { useOpenLadder, useOpenRow } from './useOpenLadder';
 import { dutchQueue, sharedLegOf } from '@/lib/settle';
 import { OvertimeChip } from './OvertimeChip';
 
@@ -729,7 +733,13 @@ function RolloverNotesRow({ rolloverId, bets, control }: { rolloverId: string; b
 }
 
 function DutchGroup({ bets, dutchId, day, open, toggle, selected, multi, desc, select, settle, annotating, annotate, rollover }: { bets: Bet[]; dutchId: string } & RowProps) {
-  const { removeDutch, openDutch, names: nameCasing, gameLinks, dutchNotes, nba, saveDutchNote } = useApp();
+  const { removeDutch, openDutch, names: nameCasing, gameLinks, dutchNotes, nba, saveDutchNote, ladderWins, dutchLadders } = useApp();
+  // BT-138: the ladder its extra win started, or the win to start one with
+  const ladderId = dutchLadders.get(dutchId);
+  const win = ladderId ? undefined : ladderWins.get(winKey({ kind: 'dutch-win', dutch: dutchId }));
+  const moved = ladderId ? movedText(bets) : null;
+  const startLadder = useStartLadder();
+  const openLadder = useOpenLadder();
   const s = dutchSummary(bets);
   // BT-38: the units view, when every split has a unit size
   const [unitsView] = useUnitsView();
@@ -840,6 +850,28 @@ function DutchGroup({ bets, dutchId, day, open, toggle, selected, multi, desc, s
               resultLinePart(dutchResultLine(bets)),
             ]}
           />
+          {ladderId && (
+            <div className="text-[12px] leading-5 text-zinc-400 [overflow-wrap:anywhere]" data-testid="dutch-ladder">
+              {moved ? (
+                <>
+                  {moved.text}: <span className={MONEY_TEXT[moved.money] || 'text-zinc-200'}>{formatMoney(moved.amount, moved.money)}</span>
+                </>
+              ) : (
+                'Its extra win started a ladder'
+              )}
+              {' · '}
+              <button
+                type="button"
+                className="text-indigo-200 hover:underline"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  openLadder(ladderId);
+                }}
+              >
+                View ladder
+              </button>
+            </div>
+          )}
           {annotating === key && <Annotator kind="dutch" dutchId={dutchId} bets={bets} onClose={() => annotate(null)} />}
         </td>
         <td className={NUM} data-testid="dutch-stake" data-col="stake">
@@ -867,6 +899,19 @@ function DutchGroup({ bets, dutchId, day, open, toggle, selected, multi, desc, s
               <DutchSettleButtons dutchId={dutchId} bets={bets} onSettle={(a) => settle.settleDutch(dutchId, bets, a)} />
             )}
             <span className={HOVER_ONLY} data-testid="row-actions">
+              {win && (
+                <button
+                  className="whitespace-nowrap rounded px-1.5 py-0.5 text-xs font-semibold text-indigo-200 hover:bg-indigo-600/30"
+                  title={`Start a ladder with the dutch's extra win, ${formatMoney(win.amount, win.from.prefill.money)}: opens the bet form filled in`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    startLadder(win.from);
+                  }}
+                  data-testid="dutch-start-ladder"
+                >
+                  Start ladder
+                </button>
+              )}
               {/* a pending dutch shows its settle buttons: its no brainer toggle is in the ⋯ menu (and X) */}
               {!pending.length && <NoBrainerButton bets={bets} />}
               {/* BT-73: the label button is always there, pending or settled */}
@@ -882,6 +927,8 @@ function DutchGroup({ bets, dutchId, day, open, toggle, selected, multi, desc, s
                 label="More dutch actions"
                 items={[
                   ...(crowded ? [{ label: 'Edit dutch', icon: '✎', onClick: editHere }] : []),
+                  ...(win ? [{ label: 'Start ladder', icon: '⇈', onClick: () => startLadder(win.from) }] : []),
+                  ...(ladderId ? [{ label: 'View ladder', icon: '⇈', onClick: () => openLadder(ladderId) }] : []),
                   { label: 'Duplicate dutch', icon: '⧉', onClick: () => openDutch(duplicateDutchDraft(bets)) },
                   {
                     label: 'Delete dutch',
@@ -972,6 +1019,9 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
   const strip = ladder ? ladderStrip(bets, (n) => formatMoney(n, money)) : '';
   // BT-137: the PP its first stake came from
   const origin = ladder ? ladderOrigin(bets, batches) : null;
+  // BT-138: or the dutch
+  const dutchFrom = ladder ? dutchOrigin(bets, allBets, dutchNotes, nameCasing) : null;
+  const openRow = useOpenRow();
   const [goalOpen, setGoalOpen] = useState(false);
   const router = useRouter();
   // the rollover's own label and notes (each bet under it keeps its own)
@@ -1068,6 +1118,28 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
               {origin.warning && (
                 <span className="text-amber-300" title="What the PP and the ladder made together is hidden until that PP is won again" data-testid="ladder-warning">
                   {' · '}⚠ {origin.warning}
+                </span>
+              )}
+            </div>
+          )}
+          {dutchFrom && (
+            <div className="text-[12px] leading-5 text-zinc-400 [overflow-wrap:anywhere]" data-testid="ladder-origin">
+              from{' '}
+              <button
+                type="button"
+                className="text-left text-indigo-200 hover:underline"
+                title="Show the dutch"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  openRow(`dutch:${dutchFrom.dutch}`, allBets.filter((b) => b.dutchId === dutchFrom.dutch));
+                }}
+                data-testid="ladder-from"
+              >
+                {dutchFrom.name}
+              </button>
+              {dutchFrom.warning && (
+                <span className="text-amber-300" title="Until that dutch has two wins again, this ladder's first stake counts as your own money" data-testid="ladder-warning">
+                  {' · '}⚠ {dutchFrom.warning}
                 </span>
               )}
             </div>
@@ -1310,7 +1382,8 @@ function BetRow({ b, day, open, toggle, selected, multi, desc, select, settle, s
   const { update, remove, openEdit, openNew, names, bets: allBets, gameLinks, units, nba, batches } = useApp();
   const router = useRouter();
   // BT-136: the PP batch it was logged from, while that has the leg still
-  const ppBatch = b.source?.kind === 'pp-legs' ? batches.find((x) => x.id === b.source!.batch && ppLegsOf(b, x).length > 0) : undefined;
+  const logged = b.source?.kind === 'pp-legs' ? b.source : null;
+  const ppBatch = logged ? batches.find((x) => x.id === logged.batch && ppLegsOf(b, x).length > 0) : undefined;
   const openBatch = () => ppBatch && router.push(`/pp/${ppBatch.id}`);
   // BT-38: amounts in units when the view is on and the bet has a unit size
   const [unitsView] = useUnitsView();
@@ -1447,6 +1520,11 @@ function BetRow({ b, day, open, toggle, selected, multi, desc, select, settle, s
               {/* BT-52: a dutch split or a chain's bet has its own notes, opened by hand (the switch opens its row's) */}
               <DescriptionMark rowKey={key} bets={[b]} control={desc} byHand={nested || !!link} />
               <WouldaChip bet={b} fmt={inUnits} />
+              {b.toLadder && (
+                <span className="ml-1.5 whitespace-nowrap rounded bg-indigo-500/15 px-1 align-[1px] text-[10px] font-bold leading-4 text-indigo-200" title={`${formatMoney(b.toLadder.amount, profitMoney(b.money))} of what this split paid went to a ladder: it counts there, not in the dutch`} data-testid="to-ladder">
+                  → ladder
+                </span>
+              )}
               {(link || b.banked) && !b.ladder && <TierChip odds={b.dutchId && (!link || link.index === 0) ? firstFactor(b, allBets) : b.odds} banked={b.banked && (link ? link.index === link.chain.length - 1 : rollover.chainOf(b).length === 1)} />}
             </div>
           </div>
@@ -1490,7 +1568,7 @@ function BetRow({ b, day, open, toggle, selected, multi, desc, select, settle, s
         <Cell kind="number" testId="stake" value={String(b.stake)} display={b.money === 'hypothetical' && b.unitSize ? <UnitsAndMoney units={b.stake / b.unitSize} money={b.stake} type={b.money} /> : inUnits ? inUnits(b.stake) : formatMoney(b.stake, b.money)} extraClass={MONEY_TEXT[b.money] || undefined} title={[b.money !== 'real' ? MONEY_TITLE[b.money] : '', returns].filter(Boolean).join(' · ') || undefined} label="Stake" onSave={(v) => save(stakeFromCell(v, b))} right />
         <Cell kind="odds" testId="odds" value={formatOdds(b.odds)} label="Odds" onSave={(v) => save({ odds: oddsFromText(v) ?? b.odds })} right />
         <td className={NUM} data-testid="profit" data-col="profit">
-          <ProfitText value={profit(b)} pending={pending} money={profitMoney(b.money)} unitSize={b.unitSize} />
+          <ProfitText value={ownProfit(b)} pending={pending} money={profitMoney(b.money)} unitSize={b.unitSize} />
           <SwingLine bets={[b]} />
         </td>
         <td className={CELL} data-col="result">

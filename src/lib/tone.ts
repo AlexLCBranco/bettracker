@@ -3,7 +3,7 @@
 // colour (BT-23).
 
 import type { GroupOutcome } from './dutch';
-import { profit } from './money';
+import { ownProfit } from './money';
 import type { Bet, Result } from './types';
 
 export type Tone = 'win' | 'loss' | 'partial' | 'neutral' | 'pending';
@@ -11,7 +11,7 @@ export type Tone = 'win' | 'loss' | 'partial' | 'neutral' | 'pending';
 /** A bet's tone; a cash-out by the sign of its profit. */
 export function betTone(b: Pick<Bet, 'result' | 'stake' | 'odds' | 'cashout'>): Tone {
   if (b.result === 'cash-out') {
-    const p = Math.round(profit(b) * 100);
+    const p = Math.round(ownProfit(b) * 100);
     return p > 0 ? 'win' : p < 0 ? 'loss' : 'neutral';
   }
   return resultTone(b.result);

@@ -33,7 +33,17 @@ export interface PPWinSource {
   unit?: number;
 }
 
-export type BetSource = PPLegsSource | PPWinSource;
+/** BT-138: a ladder started with what a dutch won on top of its normal win; every rung carries it (src/lib/ladderMoney.ts). */
+export interface DutchWinSource {
+  kind: 'dutch-win';
+  dutch: string;
+}
+
+/** The wins a ladder can start from. */
+export type WinSource = PPWinSource | DutchWinSource;
+export const isWinSource = (s: BetSource | null | undefined): s is WinSource => s?.kind === 'pp-win' || s?.kind === 'dutch-win';
+
+export type BetSource = PPLegsSource | WinSource;
 
 const ID = /^[A-Za-z0-9_-]{1,100}$/;
 const isId = (v: unknown): v is string => typeof v === 'string' && ID.test(v);
@@ -56,6 +66,7 @@ export function readSource(raw: unknown): BetSource | null {
     const unit = typeof r.unit === 'number' && Number.isFinite(r.unit) && r.unit > 0 ? r.unit : null;
     return { kind: 'pp-win', batch: r.batch, ticket: r.ticket, ...(unit ? { unit } : {}) };
   }
+  if (r.kind === 'dutch-win') return isId(r.dutch) ? { kind: 'dutch-win', dutch: r.dutch } : null;
   if (r.kind !== 'pp-legs' || !isId(r.batch) || !place(r.count) || !Array.isArray(r.refs)) return null;
   const refs: PPLegRef[] = [];
   for (const x of r.refs.slice(0, 200) as (Record<string, unknown> | null)[]) {

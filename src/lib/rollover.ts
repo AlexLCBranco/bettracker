@@ -3,7 +3,8 @@
 // (like a dutch) and one money item: wagered = the first stake (the rolled stakes are the same money), net profit =
 // final payout − first stake. It is open while its last bet is banked, and an open shot counts as pending.
 
-import { profit } from './money';
+import { ownProfit } from './money';
+import { isWinSource } from './betSource';
 import type { Bet, Ladder } from './types';
 
 /** The odds every shot aims at. */
@@ -41,7 +42,7 @@ export function neededOdds(shotOdds: number, target = SHOT_TARGET): number | nul
 }
 
 /** What a settled bet paid back in total (stake + profit); a pending one: what it pays if it wins. */
-const returned = (b: Bet) => (b.result === 'pending' ? b.stake * b.odds : b.stake + profit(b));
+const returned = (b: Bet) => (b.result === 'pending' ? b.stake * b.odds : b.stake + ownProfit(b));
 
 /** What a bet multiplies a chain by: its odds, void 1, a cash-out or half result what it really returned per unit staked. */
 function factor(b: Bet): number {
@@ -160,8 +161,13 @@ export interface ChainSummary {
    */
   odds: number;
   outcome: ChainOutcome;
-  /** Net profit once closed (final payout − first stake, or −first stake when a bet lost); 0 while pending or open. */
+  /**
+   * Net profit once closed (final payout − first stake, or −first stake when a bet lost); 0 while pending or open. The
+   * part of the first stake that was `given` is not money put in: a ladder all on a dutch's extra win loses 0.
+   */
   profit: number;
+  /** BT-138: how much of the first stake came from a dutch's extra win (src/lib/ladderMoney.ts); 0 for any other chain. */
+  given: number;
   /** Open: the payout banked so far (what the next bet's stake must be). */
   banked: number;
   /** Open: the odds the next bet needs to reach the target; null when it is already there. */
@@ -182,12 +188,14 @@ export function chainSummary(raw: Bet[], all: Bet[] = raw): ChainSummary {
   // what it returned as the next stake
   if (isLadder(bets)) {
     const odds = bets.reduce((p, b, i) => p * f(b, i), 1);
-    const base = { stake, baseStake, odds, profit: 0, banked: 0, needs: null, bets };
-    if (bets.some((b) => b.result === 'lost')) return { ...base, outcome: 'lost', profit: round2(-stake) };
+    const given = first.fromWin ?? 0;
+    const base = { stake, baseStake, odds, profit: 0, given, banked: 0, needs: null, bets };
+    // it lost, even when only the dutch's extra was on it and its money reads 0
+    if (bets.some((b) => b.result === 'lost')) return { ...base, outcome: 'lost', profit: round2(given - stake) };
     if (bets.some((b) => b.result === 'pending')) return { ...base, outcome: 'pending' };
     const amount = round2(returned(last));
     if (!bets.some((b) => b.ladder?.taken)) return { ...base, outcome: 'open', banked: amount };
-    const net = round2(amount - stake);
+    const net = round2(amount - stake + given);
     const c = Math.round(net * 100);
     return { ...base, outcome: c > 0 ? 'won' : c < 0 ? 'lost' : 'even', profit: net };
   }
@@ -197,7 +205,7 @@ export function chainSummary(raw: Bet[], all: Bet[] = raw): ChainSummary {
   const upto = legs.findIndex((l) => l.length === 1 && l[0]!.result === 'cash-out' && !l[0]!.banked);
   const counted = upto >= 0 ? legs.slice(0, upto + 1) : legs;
   const odds = counted.reduce((p, l, i) => p * (i === 0 && l.length === 1 ? firstFactor(l[0]!, all) : legFactor(l)), 1);
-  const base = { stake, baseStake, odds, profit: 0, banked: 0, needs: null as number | null, bets };
+  const base = { stake, baseStake, odds, profit: 0, given: 0, banked: 0, needs: null as number | null, bets };
   if (legs.some(legLost)) return { ...base, outcome: 'lost', profit: round2(-stake) };
   if (bets.some((b) => b.result === 'pending')) return { ...base, outcome: 'pending' };
   const end = counted.at(-1)!;
@@ -268,15 +276,21 @@ export function collapseRollovers(bets: Bet[]): Bet[] {
  */
 export function chainAsBet(raw: Bet[], all: Bet[] = raw): Bet {
   const s = chainSummary(raw, all);
-  if (raw.length === 1 && !chainPending(s.outcome)) return { ...raw[0]!, banked: false };
+  if (raw.length === 1 && !chainPending(s.outcome) && !s.given) return { ...raw[0]!, banked: false };
   const first = s.bets[0]!;
   const last = s.bets.at(-1)!;
   const shown = { ...first, id: `rollover:${first.rolloverId}`, odds: s.odds, legs: s.bets.flatMap((b) => b.legs), placedDate: last.placedDate, gameDate: last.gameDate, banked: false, cashout: null };
+  if (s.given) {
+    // BT-138: only his own part of the first stake was put in; the rest came from a dutch's extra win
+    delete shown.fromWin;
+    shown.stake = s.stake - s.given;
+    if (s.bets.some((b) => b.ladder?.taken)) shown.ladder = { ...first.ladder!, taken: true };
+  }
   if (chainPending(s.outcome)) return { ...shown, result: 'pending' };
   if (s.outcome === 'lost' && chainLegs(s.bets).some(legLost)) return { ...shown, result: 'lost' };
   // won at exactly its odds: a plain win; anything else (void, cash-out, half results inside) as the amount returned
-  const payout = round2(s.stake + s.profit);
-  if (s.outcome === 'won' && s.baseStake === s.stake && round2(s.stake * s.odds) === payout) return { ...shown, result: 'won' };
+  const payout = round2(s.stake + s.profit - s.given);
+  if (s.outcome === 'won' && !s.given && s.baseStake === s.stake && round2(s.stake * s.odds) === payout) return { ...shown, result: 'won' };
   return { ...shown, result: 'cash-out', cashout: payout };
 }
 
@@ -306,7 +320,8 @@ export function canBank(b: Bet, chain: Bet[] = []): boolean {
   // BT-35: a ladder's rungs are never banked (a won rung rides on by itself)
   // a won dutch split starts a shot with its payout; the dutch and its shot are then one bet (see countBets)
   // BT-54: a split of a dutch leg banks the whole dutch: what it returned rolls on, whichever split won
-  if (b.banked || b.money === 'bonus' || b.ladder) return false;
+  // BT-138: nor does a split whose win is on a ladder already
+  if (b.banked || b.money === 'bonus' || b.ladder || b.toLadder) return false;
   if (!b.rolloverId) return bankableResult(b);
   const legs = chainLegs(chain);
   const lastLeg = legs.at(-1);
@@ -369,7 +384,7 @@ export function ladderProgress(raw: Bet[]): LadderProgress {
   const climbed = s.bets.filter((b) => b.result !== 'pending' && b.result !== 'lost').length;
   const rung = s.outcome === 'open' ? s.bets.length + 1 : s.bets.length;
   // what is secured so far: the stake riding on the pending rung, the payout banked, or the final payout
-  const amount = s.outcome === 'lost' ? 0 : pending ? round2(pending.stake) : s.outcome === 'open' ? s.banked : round2(s.stake + s.profit);
+  const amount = s.outcome === 'lost' ? 0 : pending ? round2(pending.stake) : s.outcome === 'open' ? s.banked : round2(s.stake + s.profit - s.given);
   const reached = (goal.goalRungs != null && climbed >= goal.goalRungs) || (goal.goalAmount != null && amount >= goal.goalAmount);
   return { rung, climbed, amount, goal, reached };
 }
@@ -434,11 +449,11 @@ export function ladderReport(bets: Bet[]): LadderReport {
 
 /**
  * Taking a bet out of its ladder or rollover (added there by mistake): the bet stays, as a plain bet with its own stake,
- * odds, money and result; the chain closes up behind it. The win a ladder started from (BT-137) stays the ladder's. A ladder's "taken" mark moves to the rung now last.
+ * odds, money and result; the chain closes up behind it. The win a ladder started from (BT-137, BT-138) stays the ladder's. A ladder's "taken" mark moves to the rung now last.
  */
 export function detachPlan(chain: Bet[], b: Bet): { id: string; patch: Partial<Bet> }[] {
   if (!b.rolloverId) return [];
-  const out: { id: string; patch: Partial<Bet> }[] = [{ id: b.id, patch: { rolloverId: null, banked: false, ladder: null, ...(b.source?.kind === 'pp-win' ? { source: null } : {}) } }];
+  const out: { id: string; patch: Partial<Bet> }[] = [{ id: b.id, patch: { rolloverId: null, banked: false, ladder: null, ...(isWinSource(b.source) ? { source: null } : {}) } }];
   const rest = chainOrder(chain.filter((x) => x.id !== b.id && x.rolloverId === b.rolloverId));
   const last = rest.at(-1);
   if (b.ladder?.taken && last && !rest.some((x) => x.ladder?.taken)) out.push({ id: last.id, patch: { ladder: { ...(last.ladder ?? ladderOf(chain)), taken: true } } });
