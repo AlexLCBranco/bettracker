@@ -4,7 +4,7 @@ import { getLowestBets, saveLowestBet } from '@/lib/server/db';
 
 export const dynamic = 'force-dynamic';
 
-/** BT-133: the lowest bet of each book he set one for: { "<book key>": 1 }. Any other book: 0.50. */
+/** BT-133: the lowest bet of each book he set one for: { "<book key>": 1 }. Any other book: 0.50. A page load reads them with /api/units; this is for after an import or a failed save. */
 export async function GET() {
   return NextResponse.json(await getLowestBets(), { headers: { 'Cache-Control': 'no-store' } });
 }

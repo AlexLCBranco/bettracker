@@ -1,13 +1,17 @@
 import { NextResponse } from 'next/server';
-import { getUnitSettings, saveUnitSettings } from '@/lib/server/db';
+import { getLowestBets, getUnitSettings, saveUnitSettings } from '@/lib/server/db';
 import { MONEY, type Money } from '@/lib/types';
 import { readUnitSizes } from '@/lib/units';
 
 export const dynamic = 'force-dynamic';
 
-/** BT-38: the unit size per money type, and which types were already offered "apply to older bets". */
+/**
+ * BT-38: the unit size per money type, and which types were already offered "apply to older bets". With them the books'
+ * lowest bets (BT-133): every page load asks for this one anyway, so they cost no request of their own.
+ */
 export async function GET() {
-  return NextResponse.json(await getUnitSettings(), { headers: { 'Cache-Control': 'no-store' } });
+  const [units, lowestBets] = await Promise.all([getUnitSettings(), getLowestBets()]);
+  return NextResponse.json({ ...units, lowestBets }, { headers: { 'Cache-Control': 'no-store' } });
 }
 
 export async function PUT(request: Request) {
