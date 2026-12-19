@@ -10,8 +10,14 @@ import { Autocomplete } from './Autocomplete';
 import { OddsInput } from './OddsInput';
 import type { Rollover } from './useRollover';
 
-/** The picks planned next on a ladder still going: added, changed, placed when he is ready, or taken off. */
-export function LadderPlan({ chain, open, rollover, onGoal }: { chain: Bet[]; open: boolean; rollover: Rollover; onGoal: (() => void) | null }) {
+const PLACE = {
+  playing: { label: 'Place as leg', title: 'Place it on the ladder now, next to the legs still playing' },
+  open: { label: 'Place as next rung', title: 'Place it as the next rung, with the whole payout' },
+  over: { label: 'Start new ladder', title: 'Start a new ladder with this pick; the rest of the plan goes with it' },
+};
+
+/** The picks planned next on a ladder: added, changed, placed when he is ready, or taken off. Once it is over, any of them starts a new one. */
+export function LadderPlan({ chain, state, rollover, onGoal }: { chain: Bet[]; state: keyof typeof PLACE; rollover: Rollover; onGoal: (() => void) | null }) {
   const { bets } = useApp();
   // the pick being typed: 'new', or the id of the one being changed
   const [typing, setTyping] = useState<string | null>(null);
@@ -22,6 +28,7 @@ export function LadderPlan({ chain, open, rollover, onGoal }: { chain: Bet[]; op
   const link = 'rounded border border-dashed border-zinc-700 px-1.5 text-[11px] leading-5 text-zinc-300 hover:border-zinc-500 hover:text-white';
   return (
     <div className="mt-1 space-y-1 text-xs" data-testid="ladder-plan" onClick={(e) => e.stopPropagation()}>
+      {state === 'over' && <div className="text-zinc-400">This ladder is over. Start a new one with what was planned:</div>}
       {picks.map((p) =>
         typing === p.id ? (
           <PlanForm
@@ -46,8 +53,8 @@ export function LadderPlan({ chain, open, rollover, onGoal }: { chain: Bet[]; op
               </span>
             )}
             <span className="ml-auto flex gap-1">
-              <button type="button" className="rounded px-1.5 font-semibold text-indigo-200 hover:bg-indigo-600/30" title={open ? 'Place it as the next rung, with the whole payout' : 'Place it on the ladder now, next to the legs still playing'} onClick={() => rollover.placePlanned(chain, p)}>
-                {open ? 'Place as next rung' : 'Place as leg'}
+              <button type="button" className="rounded px-1.5 font-semibold text-indigo-200 hover:bg-indigo-600/30" title={PLACE[state].title} onClick={() => (state === 'over' ? rollover.startFromPlan(chain, p) : rollover.placePlanned(chain, p))}>
+                {PLACE[state].label}
               </button>
               <button type="button" className="rounded px-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-white" title="Take it off the plan" aria-label={`Remove planned ${p.selection}`} onClick={() => rollover.setPlanned(chain, picks.filter((x) => x.id !== p.id), `Not planned any more: ${p.selection}`)}>
                 ✕
@@ -61,7 +68,7 @@ export function LadderPlan({ chain, open, rollover, onGoal }: { chain: Bet[]; op
           With the planned: {formatOdds(outlook.odds, 2)}, pays {formatMoney(outlook.amount, outlook.money)} if it all wins
         </div>
       )}
-      {typing === 'new' ? (
+      {state === 'over' ? null : typing === 'new' ? (
         <PlanForm onSave={put} onClose={() => setTyping(null)} stay />
       ) : (
         <div className="flex gap-1.5">

@@ -13,6 +13,7 @@ import { soloSettle } from '@/lib/actuals';
 import { BET_TYPES, RESULT_LABEL, RESULTS, SITUATIONS, type Bet } from '@/lib/types';
 import { clashText, teamClashes } from '@/lib/clash';
 import { quickAddLegs } from '@/lib/quickadd';
+import { withPlanned } from '@/lib/ladderPlan';
 import { newRolloverId } from '@/lib/rollover';
 import { nbMark, settleMarks } from '@/lib/noBrainer';
 import { pictureUrl, useApp } from './AppProvider';
@@ -51,7 +52,7 @@ export function BetFormModal() {
 const markedForm = (f: BetForm): BetForm => ({ ...f, ...settleMarks(f.type, f.noBrainer, f.legs) });
 
 function FormBody() {
-  const { form: req, bets, batches, defaults, presets, suggestFor, create, update, closeForm, notify, notifySaved, units, labelTones, setLabelTone, pictures, loadPictures, addPictures, removePicture, nba, dutchNotes, names } = useApp();
+  const { form: req, bets, batches, defaults, presets, suggestFor, create, update, closeForm, undoGroup, notify, notifySaved, units, labelTones, setLabelTone, pictures, loadPictures, addPictures, removePicture, nba, dutchNotes, names } = useApp();
   // the label's tone, once picked here (null: the label's own)
   const [tonePick, setTonePick] = useState<LabelTone | null>(null);
   // BT-110: picking the coaching label puts the cursor in its why box
@@ -84,6 +85,8 @@ function FormBody() {
   const [ladderOn, setLadderOn] = useState(!!ladderStart);
   // a ladder that waited for this bet keeps its id; the next bet added starts one of its own
   const [startId, setStartId] = useState(ladderStart?.id);
+  // the same for the picks planned for it
+  const [handed, setHanded] = useState(ladderStart?.planned ? ladderStart : undefined);
   const hiddenLadder = useHiddenLadder();
   const [goalAmount, setGoalAmount] = useState(ladderStart?.goalAmount != null ? String(ladderStart.goalAmount) : '');
   // BT-87: "Bank it if it wins" (a new bet under shot odds only); BT-101: on Edit bet too, from the bet's own
@@ -182,7 +185,16 @@ function FormBody() {
       else if (ladderOn) {
         const ga = goalAmount.trim() ? parseNumber(goalAmount) : null;
         if (goalAmount.trim() && !(ga != null && ga > 0)) throw new Error('The ladder goal must be an amount above 0');
-        saved = await create({ ...v.value, ...made, rolloverId: startId ?? newRolloverId(), banked: false, ladder: { goalRungs: ga == null ? (ladderStart?.goalRungs ?? null) : null, goalAmount: ga, taken: false } });
+        const id = startId ?? newRolloverId();
+        const start = () => create({ ...v.value, ...made, rolloverId: id, banked: false, ladder: withPlanned({ goalRungs: ga == null ? (ladderStart?.goalRungs ?? null) : null, goalAmount: ga, taken: false }, handed?.planned ?? []) });
+        saved = handed
+          ? await undoGroup('New ladder started with the planned picks', `rollover:${id}`, async () => {
+              const bet = await start();
+              await handed.onStarted?.();
+              return bet;
+            })
+          : await start();
+        setHanded(undefined);
       } else saved = await create({ ...v.value, ...made, bankOnWin: bankOn && autoBankable(v.value) });
       if (ladderOn) setStartId(undefined);
       from?.onSaved?.(saved);
@@ -369,6 +381,11 @@ function FormBody() {
             </label>
             {ladderOn && (
               <>
+                {!!handed?.planned?.length && (
+                  <span className="text-xs text-indigo-200" data-testid="handed-plan">
+                    planned next: {handed.planned.map((p) => p.selection).join(', ')}
+                  </span>
+                )}
                 <span className="text-xs text-zinc-500">goal (optional):</span>
                 <input className="field w-28 py-0.5 text-xs" inputMode="decimal" placeholder={`${MONEY_SYMBOL[profitMoney(f.money)]} amount`} value={goalAmount} onChange={(e) => setGoalAmount(e.target.value)} aria-label="Goal amount" />
               </>

@@ -1217,7 +1217,7 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
             </div>
           )}
           {rung && rollover.legFor === rolloverId && <AddLeg key={`${rung.id}:${rollover.legPick?.id ?? ''}`} rung={rung} pick={rollover.legPick} onAdd={(leg) => rollover.putLeg(bets, leg)} onClose={rollover.closeLeg} />}
-          {ladder && chainPending(s.outcome) && <LadderPlan chain={bets} open={isOpen} rollover={rollover} onGoal={goalOpen || hasGoal ? null : () => setGoalOpen(true)} />}
+          {ladder && (chainPending(s.outcome) || !!progress?.goal.planned) && <LadderPlan chain={bets} state={isOpen ? 'open' : chainPending(s.outcome) ? 'playing' : 'over'} rollover={rollover} onGoal={goalOpen || hasGoal ? null : () => setGoalOpen(true)} />}
           {goalOpen && ladder && (
             <GoalEditor
               goal={ladderOf(bets)}

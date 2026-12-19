@@ -35,6 +35,8 @@ export interface Rollover {
   setPlanned(chain: Bet[], planned: PlannedPick[], label: string): void;
   /** A planned pick goes on the ladder, its odds still his to confirm: a leg of the rung being played, else the next rung. */
   placePlanned(chain: Bet[], pick: PlannedPick): void;
+  /** A ladder that is over: a planned pick is the first bet of a new one (same start, money and goal, his to change), and the rest of the plan goes with it. */
+  startFromPlan(chain: Bet[], pick: PlannedPick): void;
   /** Puts logged bets, or a copy of their picks, together as a ladder or on one (src/lib/ladderLegs.ts); one undo step. `stake`: a new ladder's. */
   join(plan: Extract<JoinPlan, { ok: true }>, stake?: number, goal?: Pick<Ladder, 'goalRungs' | 'goalAmount'>): Promise<void>;
   /** Makes a won (or pending) bet rung 1 of a ladder; `next`: and opens the form for rung 2. */
@@ -45,6 +47,9 @@ export interface Rollover {
   /** Takes a bet out of its ladder or rollover: it stays, as a plain bet. */
   detach(b: Bet): void;
 }
+
+/** A planned pick in the bet form. */
+const pickForm = (p: PlannedPick) => ({ type: 'solo' as const, selection: p.selection, betText: p.selection, ...(p.odds != null ? { odds: formatOdds(p.odds) } : {}), ...(p.date ? { gameDate: formatDate(p.date) } : {}) });
 
 export function useRollover(settle: Settler): Rollover {
   const { bets, create, update, remove, openNew, notify, undoGroup, units } = useApp();
@@ -74,7 +79,7 @@ export function useRollover(settle: Settler): Rollover {
       const first = s.bets[0]!;
       const id = first.rolloverId!;
       const rest = plannedOf(chain).filter((p) => p.id !== pick?.id);
-      const planned = pick ? { type: 'solo' as const, selection: pick.selection, betText: pick.selection, ...(pick.odds != null ? { odds: formatOdds(pick.odds) } : {}), ...(pick.date ? { gameDate: formatDate(pick.date) } : {}) } : {};
+      const planned = pick ? pickForm(pick) : {};
       openNew(
         { book: s.bets.at(-1)!.book, ...planned, ...(odds != null ? { odds: String(odds) } : {}) },
         {
@@ -115,6 +120,18 @@ export function useRollover(settle: Settler): Rollover {
     legFor,
     legPick,
     closeLeg: () => setLegFor(null),
+    startFromPlan(chain, pick) {
+      const first = chainOrder(chain)[0]!;
+      const held = chain.filter((b) => b.ladder);
+      const { goalRungs, goalAmount } = ladderOf(chain);
+      openNew({ ...pickForm(pick), stake: String(first.stake), money: first.money, book: first.book }, undefined, {
+        goalRungs,
+        goalAmount,
+        // `planned` empty still hands over: the pick itself leaves the old ladder
+        planned: plannedOf(chain).filter((p) => p.id !== pick.id),
+        onStarted: () => Promise.all(held.map((b) => update(b.id, { ladder: withPlanned(b.ladder!, []) }, {}).catch(() => undefined))),
+      });
+    },
     setPlanned(chain, planned, label) {
       const held = chain.filter((b) => b.ladder);
       for (const b of held) save(b.id, { ladder: withPlanned(b.ladder!, planned) });

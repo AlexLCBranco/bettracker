@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-19
+- A ladder that is over can start a new one with its planned picks (v0.186.0)
+  "Start new ladder" on any planned pick opens it as the first bet, with the old ladder's starting stake and goal filled in, and the rest of the plan moves to the new ladder.
 - Planned picks on a ladder, and its goal set or changed right on the row (v0.185.0)
   "+ Plan next" parks a pick with its game day and rough odds, counting for nothing until you place it as a leg or the next rung; "+ Goal", or a click on the rung chip, sets, changes or removes the goal (an amount only, no longer a number of rungs), and "+ Leg" takes a game day too.
 - Progress bars on ladders (v0.184.0)

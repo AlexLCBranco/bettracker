@@ -9,7 +9,7 @@ import type { BetForm } from '@/lib/form';
 import { latestGate } from '@/lib/latest';
 import { loadWhenQuiet, REFRESH_MIN_MS, refreshGate } from '@/lib/refresh';
 import { tidyBet, type NameCasing } from '@/lib/tidy';
-import type { Bet, BetInput, Ladder, Money } from '@/lib/types';
+import type { Bet, BetInput, Ladder, Money, PlannedPick } from '@/lib/types';
 import { bankroll as computeBankroll, type Bankroll, type EntryInput, type MoneyEntry } from '@/lib/bankroll';
 import { todayISO } from '@/lib/dates';
 import { withTone, type LabelTone, type LabelTones } from '@/lib/labelTone';
@@ -66,7 +66,14 @@ export interface RolloverAdd {
 }
 
 /** BT-36: a new bet that starts a ladder (from the Ladder sim), with its goal. `id`: the ladder's, when it was waiting for this bet. */
-export type LadderStart = { goalRungs: number | null; goalAmount: number | null; id?: string };
+export type LadderStart = {
+  goalRungs: number | null;
+  goalAmount: number | null;
+  id?: string;
+  /** Picks planned for it, and what saving its first bet also does (one undo step with it): they come from a ladder that is over. */
+  planned?: PlannedPick[];
+  onStarted?(): Promise<unknown>;
+};
 
 /** BT-136: what a new bet is made from (BT-137: with the Ladder tick, the win a ladder starts from): the bet keeps `source`; `onSaved` runs once it is saved. */
 export interface BetFrom {
