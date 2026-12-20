@@ -8,7 +8,8 @@ import { BulkBar } from '@/components/BulkBar';
 import { useMarquee } from '@/components/useMarquee';
 import { rangeKeys, selectedRows, toggleKey, topKey } from '@/lib/selection';
 import { Autocomplete } from '@/components/Autocomplete';
-import { BetTable } from '@/components/BetTable';
+import { BetTable, COLS } from '@/components/BetTable';
+import { usePlannedRows } from '@/components/PlannedBets';
 import { DateField } from '@/components/BetFormModal';
 import { DataTransfer } from '@/components/DataTransfer';
 import { LadderReady } from '@/components/LadderReady';
@@ -300,6 +301,9 @@ function Bets() {
     document.addEventListener('mousedown', away);
     return () => document.removeEventListener('mousedown', away);
   }, [multi.size]);
+
+  // BT-142: the planned bets, over the bets on Open and Today; the search finds them too
+  const plannedRows = usePlannedRows(tab === 'open' || tab === 'today', f.text, COLS);
 
   const [help, setHelp] = useState(false);
   // BT-59: the selected row's keys; a click presses the key, through the same handler as the keyboard
@@ -632,6 +636,7 @@ function Bets() {
             desc={desc}
             whatIf={whatIf}
             games={games}
+            top={plannedRows}
             days={days}
             weekly={tab === 'all' || tab === 'settled'}
             selected={selected}

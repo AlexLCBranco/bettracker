@@ -2,7 +2,7 @@ import 'server-only';
 import { createClient, type Client, type InStatement, type Row } from '@libsql/client';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { MONEY, type Bet, type BetInput, type Leg, type Money } from '../types';
+import { MONEY, type Bet, type BetInput, type Leg, type Money, type PlannedBet } from '../types';
 import { readUnitSizes, type UnitSettings } from '../units';
 import type { RestoreItem } from '../repairRescale';
 import { readLabelTones, type LabelTones } from '../labelTone';
@@ -25,6 +25,7 @@ import { readSpecial, specialJSON } from '../occasion';
 import { readSource, sourceJSON } from '../betSource';
 import { pastWins } from '../ladderReady';
 import { readSeed, type LadderSeed } from '../ladderSeed';
+import { readPlannedBet } from '../plannedBets';
 import { countPictures, readDataUrl, type Picture, type PictureCounts, type PictureInput } from '../pictures';
 import type { Slot } from '../descriptions';
 
@@ -230,6 +231,11 @@ const SCHEMA = [
     id TEXT PRIMARY KEY,
     data TEXT NOT NULL
   )`,
+  // BT-142: the planned bets (src/lib/plannedBets.ts), each as JSON
+  `CREATE TABLE IF NOT EXISTS planned_bets (
+    id TEXT PRIMARY KEY,
+    data TEXT NOT NULL
+  )`,
 ];
 
 export async function db(): Promise<Client> {
@@ -385,6 +391,30 @@ export async function saveLadderSeed(seed: LadderSeed): Promise<void> {
 
 export async function deleteLadderSeed(id: string): Promise<void> {
   await (await db()).execute({ sql: 'DELETE FROM ladder_seeds WHERE id = ?', args: [id] });
+}
+
+/** BT-142: the planned bets. */
+export async function listPlannedBets(): Promise<PlannedBet[]> {
+  return (await (await db()).execute('SELECT data FROM planned_bets ORDER BY id')).rows.flatMap((r) => {
+    try {
+      return readPlannedBet(JSON.parse(s(r.data))) ?? [];
+    } catch {
+      return [];
+    }
+  });
+}
+
+export async function savePlannedBet(p: PlannedBet): Promise<void> {
+  await (await db()).execute({ sql: 'INSERT INTO planned_bets (id, data) VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET data = excluded.data', args: [p.id, JSON.stringify(p)] });
+}
+
+export async function deletePlannedBet(id: string): Promise<void> {
+  await (await db()).execute({ sql: 'DELETE FROM planned_bets WHERE id = ?', args: [id] });
+}
+
+/** Import: only the ones not here yet. */
+export async function importPlannedBets(all: PlannedBet[]): Promise<void> {
+  if (all.length) await (await db()).batch(all.map((x) => ({ sql: 'INSERT OR IGNORE INTO planned_bets (id, data) VALUES (?, ?)', args: [x.id, JSON.stringify(x)] })), 'write');
 }
 
 /** Import: only the ones not here yet. */

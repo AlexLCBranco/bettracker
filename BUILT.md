@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-20
+- BT-142 — Planned bets on the Bets page (v0.189.0)
+  "+ Plan a bet" next to "Full form" writes down a pick with no odds needed; it waits as a dashed row at the top of Open and Today, counts for nothing, and "Place" opens the bet window filled in and takes it off the plan once you save.
 - BT-141 — "Place all" on a ladder's planned picks (v0.188.0)
   With two or more picks planned, one button puts them all on the same rung: at once as legs while the rung plays, or as one combination in the bet window for the next rung or a new ladder; a pick with no odds yet stays planned, and the notice says so.
 

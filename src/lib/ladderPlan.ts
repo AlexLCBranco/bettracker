@@ -25,9 +25,11 @@ export function withPlanned(l: Ladder, planned: PlannedPick[]): Ladder {
   return planned.length ? { ...rest, planned } : rest;
 }
 
-/** A ladder's planned picks by game day, those without one last. */
-export const plannedOf = (chain: Bet[]): PlannedPick[] =>
-  [...(ladderOf(chain).planned ?? [])].sort((a, b) => (a.date === b.date ? 0 : !a.date ? 1 : !b.date ? -1 : a.date < b.date ? -1 : 1));
+/** Planned picks by game day, those without one last. */
+export const byGameDay = <T extends PlannedPick>(picks: T[]): T[] => [...picks].sort((a, b) => (a.date === b.date ? 0 : !a.date ? 1 : !b.date ? -1 : a.date < b.date ? -1 : 1));
+
+/** A ladder's planned picks by game day. */
+export const plannedOf = (chain: Bet[]): PlannedPick[] => byGameDay(ladderOf(chain).planned ?? []);
 
 /** BT-141: the picks "Place all" places, and the ones it leaves planned: a leg needs its odds. */
 export function splitPlan(picks: PlannedPick[]): { ready: PlannedPick[]; waiting: PlannedPick[] } {

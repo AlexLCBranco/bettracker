@@ -18,19 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-142 — Planned bets on the Bets page
-**In short:** A bet he means to make can be written down before the book opens its odds, and placed later with one click.
-**Batch:** A
-Owner, 2026-12-20: "planned bets also for the normal bets section cause sometimes odds dont open for whatever reason". Same idea as the ladder's planned picks, for ordinary bets.
-- Adding: a "+ Plan a bet" button next to the new-bet button on the Bets page. Small form like the ladder's `PlanForm`: the pick (with the same autocomplete), odds (optional), game day (optional, today by default). Enter saves and empties the form for the next one, Esc closes.
-- Showing: planned bets sit at the top of the Open and Today tabs as dashed rows with a "PLANNED" tag (same look as the ladder's planned picks), the pick, "@ odds" or "no odds yet", and the day; the day turns amber once it has passed. They keep the table's alignment (owner's standing rule).
-- "Place": opens the normal new-bet window filled in with the pick, odds and day; saving the bet removes the planned one in the same undo step. Closing the window without saving keeps it planned.
-- Click the pick to change it; ✕ takes it off (one undo step).
-- A planned bet counts NOWHERE: not in bet counts, pending, bankroll, Analytics, cards, the betkit, the ramble feed or the CSV, until it is placed.
-- Storage: its own table (like `ladder_seeds`), never a row in the bets table.
-- Not in this item (ask the owner if wanted): planned dutches, planned rollovers, planning from the quick-add line.
-- Tests: unit for the list logic; e2e: plan a bet with no odds, it shows on Open and Today and no total changes; Place it, type odds, save: the bet exists and the planned row is gone; undo brings the planned row back.
-
 ### BT-143 — Banked list: hovering an item shows the bets inside it
 **In short:** Hovering a banked amount shows which bets made it, instead of only "Open it on the Bets page".
 **Batch:** B

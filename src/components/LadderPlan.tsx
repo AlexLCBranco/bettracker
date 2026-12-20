@@ -23,7 +23,6 @@ export function LadderPlan({ chain, state, rollover, onGoal }: { chain: Bet[]; s
   const [typing, setTyping] = useState<string | null>(null);
   const picks = plannedOf(chain);
   const outlook = planOutlook(chain, bets);
-  const today = todayISO();
   const put = (p: PlannedPick) => rollover.setPlanned(chain, picks.some((x) => x.id === p.id) ? picks.map((x) => (x.id === p.id ? p : x)) : [...picks, p], picks.some((x) => x.id === p.id) ? `Planned pick changed: ${p.selection}` : `Planned: ${p.selection}`);
   const link = 'rounded border border-dashed border-zinc-700 px-1.5 text-[11px] leading-5 text-zinc-300 hover:border-zinc-500 hover:text-white';
   return (
@@ -46,12 +45,8 @@ export function LadderPlan({ chain, state, rollover, onGoal }: { chain: Bet[]; s
             <button type="button" className="min-w-0 text-left text-zinc-200 [overflow-wrap:anywhere] hover:underline" title="Change it" onClick={() => setTyping(p.id)}>
               {p.selection}
             </button>
-            <span className="tabular-nums text-zinc-400">{p.odds == null ? 'no odds yet' : `@ ${formatOdds(p.odds, 2)}`}</span>
-            {p.date && (
-              <span className={p.date < today ? 'text-amber-300' : 'text-zinc-400'} title={p.date < today ? 'Its game day has passed' : undefined}>
-                {p.date === today ? 'today' : formatDayMonth(p.date)}
-              </span>
-            )}
+            <span className="tabular-nums text-zinc-400">{plannedOdds(p)}</span>
+            <PlannedDay date={p.date} />
             <span className="ml-auto flex gap-1">
               <button type="button" className="rounded px-1.5 font-semibold text-indigo-200 hover:bg-indigo-600/30" title={PLACE[state].title} onClick={() => (state === 'over' ? rollover.startFromPlan(chain, [p]) : rollover.placePlanned(chain, p))}>
                 {PLACE[state].label}
@@ -95,12 +90,25 @@ export function LadderPlan({ chain, state, rollover, onGoal }: { chain: Bet[]; s
   );
 }
 
-/** `stay`: it empties for the next pick after each one; Esc closes it. */
-function PlanForm({ pick, onSave, onClose, stay = false }: { pick?: PlannedPick; onSave(p: PlannedPick): void; onClose(): void; stay?: boolean }) {
+export const plannedOdds = (p: PlannedPick) => (p.odds == null ? 'no odds yet' : `@ ${formatOdds(p.odds, 2)}`);
+
+/** A planned pick's game day, amber once it has passed. */
+export function PlannedDay({ date }: { date: string }) {
+  const today = todayISO();
+  if (!date) return null;
+  return (
+    <span className={date < today ? 'text-amber-300' : 'text-zinc-400'} title={date < today ? 'Its game day has passed' : undefined} data-testid="planned-day">
+      {date === today ? 'today' : formatDayMonth(date)}
+    </span>
+  );
+}
+
+/** `stay`: it empties for the next pick after each one; Esc closes it. `startDay`: a new pick's game day, dd/mm/yyyy. */
+export function PlanForm({ pick, onSave, onClose, stay = false, startDay = '' }: { pick?: PlannedPick; onSave(p: PlannedPick): void; onClose(): void; stay?: boolean; startDay?: string }) {
   const { suggestFor } = useApp();
   const [text, setText] = useState(pick?.selection ?? '');
   const [price, setPrice] = useState(pick?.odds == null ? '' : formatOdds(pick.odds));
-  const [day, setDay] = useState(pick?.date ? formatDate(pick.date) : '');
+  const [day, setDay] = useState(pick ? (pick.date ? formatDate(pick.date) : '') : startDay);
   const box = useRef<HTMLFormElement>(null);
   const odds = price.trim() ? oddsFromText(price) : null;
   const date = day.trim() ? parseDateInput(day) : '';
@@ -123,7 +131,7 @@ function PlanForm({ pick, onSave, onClose, stay = false }: { pick?: PlannedPick;
         if (!stay) return;
         setText('');
         setPrice('');
-        setDay('');
+        setDay(startDay);
         box.current?.querySelector('input')?.focus();
       }}
     >

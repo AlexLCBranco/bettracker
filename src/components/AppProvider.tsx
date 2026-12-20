@@ -9,7 +9,7 @@ import type { BetForm } from '@/lib/form';
 import { latestGate } from '@/lib/latest';
 import { loadWhenQuiet, REFRESH_MIN_MS, refreshGate } from '@/lib/refresh';
 import { tidyBet, type NameCasing } from '@/lib/tidy';
-import type { Bet, BetInput, Ladder, Money, PlannedPick } from '@/lib/types';
+import type { Bet, BetInput, Ladder, Money, PlannedBet, PlannedPick } from '@/lib/types';
 import { bankroll as computeBankroll, type Bankroll, type EntryInput, type MoneyEntry } from '@/lib/bankroll';
 import { todayISO } from '@/lib/dates';
 import { withTone, type LabelTone, type LabelTones } from '@/lib/labelTone';
@@ -94,7 +94,7 @@ export interface PPOffer {
   at: number;
 }
 
-export type FormRequest = { mode: 'new'; prefill?: Partial<BetForm>; rollover?: RolloverAdd; ladder?: LadderStart; from?: BetFrom; key: number } | { mode: 'edit'; bet: Bet; key: number };
+export type FormRequest = { mode: 'new'; prefill?: Partial<BetForm>; rollover?: RolloverAdd; ladder?: LadderStart; from?: BetFrom; planned?: PlannedBet; key: number } | { mode: 'edit'; bet: Bet; key: number };
 
 interface AppCtx {
   bets: Bet[];
@@ -147,7 +147,8 @@ interface AppCtx {
   defaults: ReturnType<typeof lastUsed>;
   presets: number[];
   form: FormRequest | null;
-  openNew(prefill?: Partial<BetForm>, rollover?: RolloverAdd, ladder?: LadderStart, from?: BetFrom): void;
+  openNew(prefill?: Partial<BetForm>, rollover?: RolloverAdd, ladder?: LadderStart, from?: BetFrom, planned?: PlannedBet): void;
+  /** (`planned`, BT-142: the planned bet being placed: saving the bet takes it off the plan, in one undo step.) */
   openEdit(bet: Bet): void;
   closeForm(): void;
   /** `undoable`: the toast offers Undo (when there is something to undo). */
@@ -225,6 +226,12 @@ interface AppCtx {
   waitingLadders: LadderSeed[];
   saveLadderSeed(seed: LadderSeed): void;
   removeLadderSeed(seed: LadderSeed): void;
+  /** BT-142: the planned bets, and their form on the Bets page. Each change is one undo step; `was`: the one being changed. */
+  plannedBets: PlannedBet[];
+  savePlannedBet(p: PlannedBet, was?: PlannedBet): void;
+  removePlannedBet(p: PlannedBet): void;
+  planOpen: boolean;
+  setPlanOpen(open: boolean): void;
   /**
    * Creates (no id) or replaces a whole batch; shown at once, put back if the server refuses. `strict` (BT-130): shown only
    * once saved, refused when the batch changed somewhere else meanwhile (this page then loads the new one), and the
@@ -312,6 +319,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [lowestBets, setLowestBets] = useState<LowestBets>({});
   const [ladderDismissed, setDismissed] = useState<string[]>([]);
   const [ladderSeeds, setSeeds] = useState<LadderSeed[]>([]);
+  const [plannedBets, setPlannedBets] = useState<PlannedBet[]>([]);
+  const [planOpen, setPlanOpen] = useState(false);
   const [missions, setMissions] = useState<Mission[]>([]);
   const [units, setUnits] = useState<UnitSettings>({ unitSizes: NO_UNITS, offered: [] });
   const [gameLinks, setGameLinks] = useState<GameLink[]>([]);
@@ -357,11 +366,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [writes] = useState(refreshGate);
   useEffect(() => {
     // the quick-add box works before the bets have loaded: a bet saved meanwhile must not be wiped out by the first load
-    loadWhenQuiet(writes, () => Promise.all([api<Bet[]>('/api/bets'), api<MoneyEntry[]>('/api/money'), api<PPBatch[]>('/api/pp'), api<UnitSettings & { lowestBets: LowestBets; ladderDismissed: string[]; ladderSeeds: LadderSeed[] }>('/api/units'), api<GameLink[]>('/api/game-links'), api<LabelTones>('/api/label-tones'), api<DutchNote[]>('/api/dutch-notes'), api<Mission[]>('/api/missions'), api<DayNote[]>('/api/day-notes')]))
-      .then(([b, e, p, { lowestBets: lows, ladderDismissed: gone, ladderSeeds: seeds, ...u }, g, t, dn, ms, days]) => {
+    loadWhenQuiet(writes, () => Promise.all([api<Bet[]>('/api/bets'), api<MoneyEntry[]>('/api/money'), api<PPBatch[]>('/api/pp'), api<UnitSettings & { lowestBets: LowestBets; ladderDismissed: string[]; ladderSeeds: LadderSeed[]; plannedBets: PlannedBet[] }>('/api/units'), api<GameLink[]>('/api/game-links'), api<LabelTones>('/api/label-tones'), api<DutchNote[]>('/api/dutch-notes'), api<Mission[]>('/api/missions'), api<DayNote[]>('/api/day-notes')]))
+      .then(([b, e, p, { lowestBets: lows, ladderDismissed: gone, ladderSeeds: seeds, plannedBets: plan, ...u }, g, t, dn, ms, days]) => {
         setLowestBets(lows);
         setDismissed(gone);
         setSeeds(seeds);
+        setPlannedBets(plan);
         setMissions(ms);
         dayNotesRef.current = toDayNotes(days);
         setDayNotes(dayNotesRef.current);
@@ -444,10 +454,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setMissions(await api<Mission[]>('/api/missions'));
     dayNotesRef.current = toDayNotes(await api<DayNote[]>('/api/day-notes'));
     setDayNotes(dayNotesRef.current);
-    const u = await api<{ lowestBets: LowestBets; ladderDismissed: string[]; ladderSeeds: LadderSeed[] }>('/api/units');
+    const u = await api<{ lowestBets: LowestBets; ladderDismissed: string[]; ladderSeeds: LadderSeed[]; plannedBets: PlannedBet[] }>('/api/units');
     setLowestBets(u.lowestBets);
     setDismissed(u.ladderDismissed);
     setSeeds(u.ladderSeeds);
+    setPlannedBets(u.plannedBets);
     return r;
   }, [write, loadBatches]);
 
@@ -707,6 +718,38 @@ export function AppProvider({ children }: { children: ReactNode }) {
       notify('Ladder removed.');
     },
     [history, putSeed, notify],
+  );
+  // BT-142: `now` in place of `was` (undefined: not there); put back if the server refuses
+  const putPlanned = useCallback(
+    async (id: string, now: PlannedBet | undefined, was: PlannedBet | undefined) => {
+      const show = (p: PlannedBet | undefined) => setPlannedBets((all) => [...all.filter((x) => x.id !== id), ...(p ? [p] : [])]);
+      show(now);
+      try {
+        await write('/api/planned-bets', { method: now ? 'PUT' : 'DELETE', body: JSON.stringify(now ?? { id }) });
+      } catch (e) {
+        show(was);
+        notify((e as Error).message, 'error');
+      }
+    },
+    [write, notify],
+  );
+  const savePlannedBet = useCallback(
+    (p: PlannedBet, was?: PlannedBet) => {
+      const label = `${was ? 'Planned bet changed' : 'Planned'}: ${p.selection}`;
+      history.record({ label, revert: () => putPlanned(p.id, was, p) });
+      void putPlanned(p.id, p, was);
+      notify(was ? label : `${label}. It waits on the Open and Today tabs.`);
+    },
+    [history, putPlanned, notify],
+  );
+  const removePlannedBet = useCallback(
+    (p: PlannedBet) => {
+      const label = `Not planned any more: ${p.selection}`;
+      history.record({ label, revert: () => putPlanned(p.id, p, undefined) });
+      void putPlanned(p.id, undefined, p);
+      notify(label);
+    },
+    [history, putPlanned, notify],
   );
   const dutchLadders = useMemo(() => laddersOfDutches(shown), [shown]);
   const setLadderDismissed = useCallback(
@@ -1214,6 +1257,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     waitingLadders,
     saveLadderSeed,
     removeLadderSeed,
+    plannedBets,
+    savePlannedBet,
+    removePlannedBet,
+    planOpen,
+    setPlanOpen,
     applyUnits,
     restoreRescale,
     bets: shown,
@@ -1240,7 +1288,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     defaults,
     presets,
     form,
-    openNew: (prefill, rollover, ladder, from) => setForm({ mode: 'new', prefill, rollover, ladder, from, key: ++formKey.current }),
+    openNew: (prefill, rollover, ladder, from, planned) => setForm({ mode: 'new', prefill, rollover, ladder, from, planned, key: ++formKey.current }),
     openEdit: (bet) => setForm({ mode: 'edit', bet, key: ++formKey.current }),
     closeForm: () => setForm(null),
     toast,

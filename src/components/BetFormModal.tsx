@@ -52,7 +52,7 @@ export function BetFormModal() {
 const markedForm = (f: BetForm): BetForm => ({ ...f, ...settleMarks(f.type, f.noBrainer, f.legs) });
 
 function FormBody() {
-  const { form: req, bets, batches, defaults, presets, suggestFor, create, update, closeForm, undoGroup, notify, notifySaved, units, labelTones, setLabelTone, pictures, loadPictures, addPictures, removePicture, nba, dutchNotes, names } = useApp();
+  const { form: req, bets, batches, defaults, presets, suggestFor, create, update, closeForm, undoGroup, notify, notifySaved, units, labelTones, setLabelTone, pictures, loadPictures, addPictures, removePicture, nba, dutchNotes, names, removePlannedBet } = useApp();
   // the label's tone, once picked here (null: the label's own)
   const [tonePick, setTonePick] = useState<LabelTone | null>(null);
   // BT-110: picking the coaching label puts the cursor in its why box
@@ -95,6 +95,8 @@ function FormBody() {
   const [tvTouched, setTvTouched] = useState(!!editing || !!(req?.mode === 'new' && req.prefill?.tvGame));
   // BT-136: what the bet is made from (legs of a PP batch); "Save and add another" starts a bet from nothing
   const [from, setFrom] = useState(req?.mode === 'new' ? req.from : undefined);
+  // BT-142: the planned bet being placed: the first bet saved takes it off the plan
+  const [planned, setPlanned] = useState(req?.mode === 'new' ? req.planned : undefined);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   // BT-111: pictures pasted or dropped into the notes, saved with the bet; saved ones removed here, taken away on Save
@@ -172,6 +174,14 @@ function FormBody() {
     const source = !from ? null : from.source.kind === 'pp-legs' ? settleSource(from.source, v.value.legs) : ladderOn ? from.source : null;
     const fromWin = isWinSource(from?.source);
     const made = source ? { source } : {};
+    const placing = (fn: () => Promise<Bet>) =>
+      !planned
+        ? fn()
+        : undoGroup(`Placed: ${planned.selection}`, undefined, async () => {
+            const bet = await fn();
+            removePlannedBet(planned);
+            return bet;
+          });
     try {
       // the form has no dutch, rollover or ladder field: the edited bet keeps them (editPatch)
       let saved: Bet;
@@ -193,9 +203,10 @@ function FormBody() {
               await handed.onStarted?.();
               return bet;
             })
-          : await start();
+          : await placing(start);
         setHanded(undefined);
-      } else saved = await create({ ...v.value, ...made, bankOnWin: bankOn && autoBankable(v.value) });
+      } else saved = await placing(() => create({ ...v.value, ...made, bankOnWin: bankOn && autoBankable(v.value) }));
+      setPlanned(undefined);
       if (ladderOn) setStartId(undefined);
       from?.onSaved?.(saved);
       setFrom(undefined);

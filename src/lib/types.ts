@@ -137,6 +137,11 @@ export interface Ladder {
   planned?: PlannedPick[];
 }
 
+/** BT-142: a bet he means to make, written down before it is placed (src/lib/plannedBets.ts). */
+export interface PlannedBet extends PlannedPick {
+  createdAt: string;
+}
+
 export interface PlannedPick {
   id: string;
   selection: string;

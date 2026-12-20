@@ -80,6 +80,7 @@ async function fill() {
   // BT-138: a "Ladder ready" line dismissed
   await db.setLadderDismissed('dutch:dutch-1', true);
   await db.saveLadderSeed({ id: 'ro-wait', amount: 150, money: 'real', book: '', source: null, goalRungs: null, goalAmount: null, createdAt: '2026-12-19T10:00:00.000Z' });
+  await db.savePlannedBet({ id: 'plan', selection: 'Lakers ML', odds: null, date: '2026-12-21', createdAt: '2026-12-20T10:00:00.000Z' });
   // BT-111: a picture in a description (a blob: it travels as { $blob })
   const first = (await db.listBets())[0]!;
   await db.addPicture({ betId: first.id, slot: 'pre', data: 'data:image/webp;base64,UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==', width: 1, height: 1 });
@@ -91,7 +92,7 @@ describe('backup and restore', () => {
     const src = open('source.db');
     const first = formatBackup(await takeBackup(src));
     const names = parseBackup(first).tables.map((t) => t.name);
-    expect(names).toEqual(expect.arrayContaining(['bets', 'legs', 'meta', 'money_entries', 'pp_batches', 'pp_legs', 'pp_tickets', 'game_links', 'dutch_notes', 'missions', 'day_notes', 'pictures', 'ladder_dismissed', 'ladder_seeds']));
+    expect(names).toEqual(expect.arrayContaining(['bets', 'legs', 'meta', 'money_entries', 'pp_batches', 'pp_legs', 'pp_tickets', 'game_links', 'dutch_notes', 'missions', 'day_notes', 'pictures', 'ladder_dismissed', 'ladder_seeds', 'planned_bets']));
     for (const t of parseBackup(first).tables.filter((x) => x.name !== 'meta')) expect(t.rows.length, t.name).toBeGreaterThan(0);
 
     // an unchanged database gives an identical file (stable row order), and taking it changed nothing

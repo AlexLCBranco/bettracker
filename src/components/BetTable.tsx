@@ -121,7 +121,7 @@ const ROW = 'group scroll-mt-28 border-b border-zinc-900 hover:bg-zinc-900/50 da
 const GROUP_HEAD = 'bg-zinc-900/60 border-t border-t-zinc-700';
 /** The last row of a group closes it. */
 const GROUP_END = 'border-b-zinc-700';
-const COLS = 7;
+export const COLS = 7;
 /** The muted second line of the Bet cell: one line, cut with "…" (full text on hover). */
 const SUB = 'text-[11px] leading-5 text-zinc-500';
 /** Bet text: bold, wraps instead of being cut (BT-26). */
@@ -383,6 +383,8 @@ interface TableProps {
   weekly?: boolean;
   /** BT-139: the table is on the Ladders page: a ladder's row says what rides or what it came to, and has "Show in Bets". */
   ladderLog?: boolean;
+  /** BT-142: rows above every bet (the planned bets), in the same columns. */
+  top?: ReactNode;
 }
 
 export interface GamesControl {
@@ -397,7 +399,7 @@ export interface GamesControl {
  * two lines: the bet text (wraps, never cut) and a muted line with game, sport, market, book and tags. A dutch is a
  * summary row with one such block per split under it. A click selects a row (keyboard settling), a double click edits.
  */
-export function BetTable({ days, selected, select, settle, annotating, annotate, rollover, multi = NO_KEYS, desc = NO_DESC, whatIf = NO_WHATIF, games = NO_GAMES, empty = 'No bets yet. Type one in the quick-add line above.', weekly = false, ladderLog }: TableProps) {
+export function BetTable({ days, selected, select, settle, annotating, annotate, rollover, multi = NO_KEYS, desc = NO_DESC, whatIf = NO_WHATIF, games = NO_GAMES, empty = 'No bets yet. Type one in the quick-add line above.', weekly = false, ladderLog, top }: TableProps) {
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [unitsView] = useUnitsView();
   const { names, gameLinks } = useApp();
@@ -409,7 +411,7 @@ export function BetTable({ days, selected, select, settle, annotating, annotate,
       return n;
     });
 
-  if (!days.length) return <p className="py-10 text-center text-sm text-zinc-500">{empty}</p>;
+  if (!days.length && !top) return <p className="py-10 text-center text-sm text-zinc-500">{empty}</p>;
   const th = 'sticky top-14 z-[2] bg-zinc-950 px-2 py-2 text-[11px] font-medium text-zinc-500 shadow-[inset_0_-1px_0_rgb(39_39_42)]';
   const row = { open, toggle, selected, multi, desc, whatIf, select, settle, annotating, annotate, rollover, ladderLog };
   const weeks = weekly ? weekTotals(days) : null;
@@ -444,6 +446,14 @@ export function BetTable({ days, selected, select, settle, annotating, annotate,
           </tr>
         </thead>
         <tbody>
+          {top}
+          {!days.length && (
+            <tr>
+              <td colSpan={COLS} className="py-10 text-center text-sm text-zinc-500">
+                {empty}
+              </td>
+            </tr>
+          )}
           {days.map((d, di) => (
             <Fragment key={`${d.date}-${rowKey(d.rows[0]!)}`}>
               {/* BT-95: the Open tab's "Ready to settle" and "Later" lines, each over the first day of its group */}

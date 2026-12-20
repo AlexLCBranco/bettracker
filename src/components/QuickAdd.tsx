@@ -1,5 +1,6 @@
 'use client';
 
+import { usePathname } from 'next/navigation';
 import { useMemo, useRef, useState } from 'react';
 import { normalize } from '@/lib/autocomplete';
 import { emptyLeg, formToBet, newForm } from '@/lib/form';
@@ -18,7 +19,8 @@ import { Autocomplete } from './Autocomplete';
 
 /** One line, e.g. "150 @2.10 lakers ml" + Enter: saved as pending with the last-used defaults. */
 export function QuickAdd() {
-  const { bets, suggestFor, defaults, create, openNew, notify, notifySaved, undo, units } = useApp();
+  const { bets, suggestFor, defaults, create, openNew, notify, notifySaved, undo, units, setPlanOpen } = useApp();
+  const path = usePathname();
   const hiddenLadder = useHiddenLadder();
   const [line, setLine] = useState('');
   const [busy, setBusy] = useState(false);
@@ -170,6 +172,12 @@ export function QuickAdd() {
         <button type="button" className="btn" onClick={() => openNew()} title="Full form (N)">
           Full form
         </button>
+        {/* BT-142 */}
+        {path === '/' && (
+          <button type="button" className="btn whitespace-nowrap" onClick={() => setPlanOpen(true)} title="Write down a bet you mean to make: it counts for nothing until you place it">
+            + Plan a bet
+          </button>
+        )}
       </div>
       {special && <SpecialList special={special} choices={specialChoices(footballBet([defaults.sport]), bets, special)} onChange={setSpecial} />}
     </form>
