@@ -752,7 +752,7 @@ function RolloverNotesRow({ rolloverId, bets, control }: { rolloverId: string; b
 }
 
 function DutchGroup({ bets, dutchId, day, open, toggle, selected, multi, desc, select, settle, annotating, annotate, rollover }: { bets: Bet[]; dutchId: string } & RowProps) {
-  const { removeDutch, openDutch, names: nameCasing, gameLinks, dutchNotes, nba, saveDutchNote, ladderWins, dutchLadders, startedLadders } = useApp();
+  const { removeDutch, openDutch, ungroupDutch, names: nameCasing, gameLinks, dutchNotes, nba, saveDutchNote, ladderWins, dutchLadders, startedLadders } = useApp();
   // BT-138: the ladder its extra win started, or the win to start one with
   const extraLadder = dutchLadders.get(dutchId);
   const oneWin = winKey({ kind: 'bet-win', of: 'dutch', id: dutchId });
@@ -952,6 +952,7 @@ function DutchGroup({ bets, dutchId, day, open, toggle, selected, multi, desc, s
                   ...(win ? [{ label: 'Start ladder', icon: '⇈', onClick: () => startLadder(win.from) }] : []),
                   ...(ladderId ? [{ label: 'View ladder', icon: '⇈', onClick: () => openLadder(ladderId) }] : []),
                   { label: 'Duplicate dutch', icon: '⧉', onClick: () => openDutch(duplicateDutchDraft(bets)) },
+                  { label: 'Ungroup dutch', icon: '⤫', onClick: () => void ungroupDutch(bets) },
                   {
                     label: 'Delete dutch',
                     icon: '🗑',

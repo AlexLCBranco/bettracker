@@ -6,6 +6,7 @@ import { Autocomplete } from './Autocomplete';
 import { useCopyCards } from './CardsCopy';
 import type { Rollover } from './useRollover';
 import { joinPlan } from '@/lib/ladderLegs';
+import { dutchJoinPlan } from '@/lib/dutchJoin';
 import { markBet } from '@/lib/noBrainer';
 import { formatMoney, formatOdds, profitMoney } from '@/lib/money';
 import { readStake } from '@/lib/units';
@@ -95,6 +96,17 @@ export function BulkBar({ rows, rollover, clear, fmt }: { rows: BetRow[]; rollov
     }
     setMode(null);
     setText('');
+  };
+
+  // a dutch made on the fly: the ticked bets (logged one by one) become one dutch, or join the dutch ticked with them
+  const makeDutch = async () => {
+    const p = dutchJoinPlan(rows);
+    if (!p.ok) return notify(p.error, 'error');
+    const id = p.dutchId ?? crypto.randomUUID();
+    clear();
+    await run(p.dutchId ? `Added ${p.join.length} ${p.join.length === 1 ? 'bet' : 'bets'} to the dutch` : `Made a dutch of ${p.size} bets`, () =>
+      Promise.all(p.join.map((b) => update(b.id, { dutchId: id }, {}).catch(() => undefined))),
+    );
   };
 
   const del = async () => {
@@ -196,6 +208,9 @@ export function BulkBar({ rows, rollover, clear, fmt }: { rows: BetRow[]; rollov
           <span className="h-4 border-l border-zinc-700" aria-hidden />
           <Btn onClick={openLadder} cls="text-indigo-200 hover:bg-indigo-600/30" title="Make a ladder of the ticked bets' picks, or add them to the ladder ticked with them: one stake, the odds multiply">
             Ladder…
+          </Btn>
+          <Btn onClick={() => void makeDutch()} cls="text-cyan-200 hover:bg-cyan-600/30" title="Join the ticked bets into one dutch (or add them to the dutch ticked with them): stakes, odds and results stay; it counts as one bet. Ctrl+Z undoes it.">
+            Make dutch
           </Btn>
           <Btn onClick={() => setMode('label')}>Label…</Btn>
           <Btn onClick={() => setMode('date')}>Game date…</Btn>

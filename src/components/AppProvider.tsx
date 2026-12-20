@@ -108,6 +108,8 @@ interface AppCtx {
   createMany(inputs: BetInput[], undo?: UndoAs): Promise<Bet[]>;
   /** Deletes every bet of a dutch. */
   removeDutch(dutchId: string, undo?: UndoAs): Promise<void>;
+  /** Takes a dutch apart: its bets stay as they are, each one on its own again (one undo step). */
+  ungroupDutch(bets: Bet[]): Promise<void>;
   /** The "log as bets" form for a dutch (from the Betting Tool, or Duplicate on a dutch). */
   /** `edit`: editing a logged dutch (BT-12), its id and bets as they were when the form opened. */
   dutchForm: { draft: DutchDraft; key: number; onSaved?: (bets: Bet[]) => void; edit?: { dutchId: string; bets: Bet[] } } | null;
@@ -649,6 +651,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return step;
   }, [history, notify]);
   const undoGroup = useCallback(<T,>(label: string, key: string | undefined, fn: () => Promise<T>) => history.group(label, key, fn), [history]);
+  const ungroupDutch = useCallback(
+    async (bets: Bet[]) => {
+      const label = `Ungrouped a dutch (${bets.length} bets)`;
+      await history.group(label, undefined, () => Promise.all(bets.map((b) => update(b.id, { dutchId: null }, {}).catch(() => undefined))));
+      notify(label);
+    },
+    [history, update, notify],
+  );
   const recordUndo = useCallback((step: UndoStep) => history.record(step), [history]);
 
   const byNewest = (a: MoneyEntry, b: MoneyEntry) => (a.date !== b.date ? (a.date < b.date ? 1 : -1) : a.createdAt < b.createdAt ? 1 : -1);
@@ -1271,6 +1281,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     create,
     createMany,
     removeDutch,
+    ungroupDutch,
     dutchForm,
     openDutch: (draft, onSaved, edit) => setDutchForm({ draft, onSaved, edit, key: ++formKey.current }),
     closeDutch: () => setDutchForm(null),

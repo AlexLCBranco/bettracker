@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-20
+- Make dutch: bets logged one by one join into a dutch afterwards (v0.191.0)
+  Tick two or more bets (or a dutch and more bets) and click "Make dutch" in the bar: stakes, odds and results stay, it counts as one bet; "Ungroup dutch" in a dutch's ⋯ menu takes it apart again.
 - BT-143 — Banked list: hovering an item shows the bets inside it (v0.190.0)
   Each bet or ladder rung gets a line with its pick or legs (a dutch: its name and the split that won), odds, stake and what it paid, day and label; a click still opens it on the Bets page.
 - BT-142 — Planned bets on the Bets page (v0.189.0)
