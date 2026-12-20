@@ -3,13 +3,14 @@
 // BT-29: bank a won bet, add the next bet to an open shot, close it. Each is one step of the page's undo (Z).
 // BT-35: ladders: start one from a won bet, add the next rung, take the money, set the goal.
 import { useState } from 'react';
-import { formatDate, todayISO } from '@/lib/dates';
+import { todayISO } from '@/lib/dates';
 import { betLabel } from '@/lib/dutch';
-import { playingRung, withLeg, type JoinPlan } from '@/lib/ladderLegs';
+import { asLegs, playingRung, withLeg, withNewLegs, type JoinPlan } from '@/lib/ladderLegs';
 import { formatMoney, formatOdds } from '@/lib/money';
 import { ladderSource } from '@/lib/ladderStart';
 import { canBank, canBeRungOne, payoutOf, canStartLadder, chainLegs, chainOrder, chainSummary, detachPlan, isLadder, ladderOf, newRolloverId, ridesOn } from '@/lib/rollover';
-import { plannedOf, withPlanned } from '@/lib/ladderPlan';
+import { pickForm } from '@/lib/planForm';
+import { placedText, plannedOf, splitPlan, withPlanned } from '@/lib/ladderPlan';
 import type { Bet, BetInput, Ladder, PlannedPick } from '@/lib/types';
 import { useApp } from './AppProvider';
 import { useHiddenLadder } from './useOpenLadder';
@@ -21,7 +22,7 @@ export interface Rollover {
   canBank(b: Bet): boolean;
   bank(b: Bet): void;
   /** Adds the next bet of an open shot, or the next rung of an open ladder; `odds` prefills its odds (BT-49). A ladder still playing opens its "add a leg" box. */
-  addLeg(chain: Bet[], odds?: number, pick?: PlannedPick): void;
+  addLeg(chain: Bet[], odds?: number, picks?: PlannedPick[]): void;
   close(chain: Bet[]): void;
   canStartLadder(b: Bet): boolean;
   /** The ladder whose "add a leg" box is open, and closing it. */
@@ -36,7 +37,9 @@ export interface Rollover {
   /** A planned pick goes on the ladder, its odds still his to confirm: a leg of the rung being played, else the next rung. */
   placePlanned(chain: Bet[], pick: PlannedPick): void;
   /** A ladder that is over: a planned pick is the first bet of a new one (same start, money and goal, his to change), and the rest of the plan goes with it. */
-  startFromPlan(chain: Bet[], pick: PlannedPick): void;
+  startFromPlan(chain: Bet[], picks: PlannedPick[]): void;
+  /** BT-141: every planned pick with odds goes on the same rung: legs of the one being played (at once), else the bet form for the next rung or for a new ladder. */
+  placeAll(chain: Bet[]): void;
   /** Puts logged bets, or a copy of their picks, together as a ladder or on one (src/lib/ladderLegs.ts); one undo step. `stake`: a new ladder's. */
   join(plan: Extract<JoinPlan, { ok: true }>, stake?: number, goal?: Pick<Ladder, 'goalRungs' | 'goalAmount'>): Promise<void>;
   /** Makes a won (or pending) bet rung 1 of a ladder; `next`: and opens the form for rung 2. */
@@ -48,11 +51,8 @@ export interface Rollover {
   detach(b: Bet): void;
 }
 
-/** A planned pick in the bet form. */
-const pickForm = (p: PlannedPick) => ({ type: 'solo' as const, selection: p.selection, betText: p.selection, ...(p.odds != null ? { odds: formatOdds(p.odds) } : {}), ...(p.date ? { gameDate: formatDate(p.date) } : {}) });
-
 export function useRollover(settle: Settler): Rollover {
-  const { bets, create, update, remove, openNew, notify, undoGroup, units } = useApp();
+  const { bets, create, update, remove, openNew, notify, undoGroup, units, defaults } = useApp();
   const hidden = useHiddenLadder();
   const [legFor, setLegFor] = useState<string | null>(null);
   const [legPick, setLegPick] = useState<PlannedPick | null>(null);
@@ -68,18 +68,18 @@ export function useRollover(settle: Settler): Rollover {
       save(b.id, { rolloverId: id, banked: true });
       settle.record(`rollover:${id}`, `Banked for rollover: ${formatMoney(payoutOf(b), b.money)}`, () => save(b.id, before));
     },
-    addLeg(chain, odds, pick) {
+    addLeg(chain, odds, picks = []) {
       const s = chainSummary(chain, bets);
       const ladder = isLadder(chain);
       if (playingRung(chain)) {
-        setLegPick(pick ?? null);
+        setLegPick(picks[0] ?? null);
         return setLegFor(chain[0]!.rolloverId);
       }
       if (s.outcome !== 'open') return notify(ladder ? 'The next rung comes once this one has won' : 'Add a leg to an open shot: bank a won bet first', 'error');
       const first = s.bets[0]!;
       const id = first.rolloverId!;
-      const rest = plannedOf(chain).filter((p) => p.id !== pick?.id);
-      const planned = pick ? pickForm(pick) : {};
+      const rest = plannedOf(chain).filter((p) => !picks.some((x) => x.id === p.id));
+      const planned = picks.length ? pickForm(picks, defaults.sport) : {};
       openNew(
         { book: s.bets.at(-1)!.book, ...planned, ...(odds != null ? { odds: String(odds) } : {}) },
         {
@@ -91,12 +91,13 @@ export function useRollover(settle: Settler): Rollover {
           source: ladderSource(chain),
           shot: ladder ? undefined : { odds: s.odds, banked: s.banked, stake: s.stake, unitSize: first.unitSize ?? units.unitSizes[first.money] },
           onSaved: (bet) => {
-            const held = pick ? chain.filter((b) => b.ladder) : [];
+            const held = picks.length ? chain.filter((b) => b.ladder) : [];
             for (const b of held) save(b.id, { ladder: withPlanned(b.ladder!, rest) });
             settle.record(`rollover:${id}`, `${ladder ? 'Rung' : 'Leg'} added: ${formatMoney(bet.stake, bet.money)} @ ${formatOdds(bet.odds)} ${bet.betText || betLabel(bet)}`, () => {
               void remove(bet.id, false);
               for (const b of held) save(b.id, { ladder: b.ladder });
             });
+            if (picks.length > 1) notify(placedText(picks.length, rest));
           },
         },
       );
@@ -120,15 +121,16 @@ export function useRollover(settle: Settler): Rollover {
     legFor,
     legPick,
     closeLeg: () => setLegFor(null),
-    startFromPlan(chain, pick) {
+    startFromPlan(chain, picks) {
       const first = chainOrder(chain)[0]!;
       const held = chain.filter((b) => b.ladder);
       const { goalRungs, goalAmount } = ladderOf(chain);
-      openNew({ ...pickForm(pick), stake: String(first.stake), money: first.money, book: first.book }, undefined, {
+      openNew({ ...pickForm(picks, defaults.sport), stake: String(first.stake), money: first.money, book: first.book }, undefined, {
         goalRungs,
         goalAmount,
-        // `planned` empty still hands over: the pick itself leaves the old ladder
-        planned: plannedOf(chain).filter((p) => p.id !== pick.id),
+        // `planned` empty still hands over: the picks themselves leave the old ladder
+        planned: plannedOf(chain).filter((p) => !picks.some((x) => x.id === p.id)),
+        note: picks.length > 1 ? placedText(picks.length, plannedOf(chain).filter((p) => !picks.some((x) => x.id === p.id))) : undefined,
         onStarted: () => Promise.all(held.map((b) => update(b.id, { ladder: withPlanned(b.ladder!, []) }, {}).catch(() => undefined))),
       });
     },
@@ -138,7 +140,25 @@ export function useRollover(settle: Settler): Rollover {
       settle.record(`rollover:${chain[0]!.rolloverId}`, label, () => held.forEach((b) => save(b.id, { ladder: b.ladder })));
     },
     placePlanned(chain, pick) {
-      self.addLeg(chain, undefined, pick);
+      self.addLeg(chain, undefined, [pick]);
+    },
+    placeAll(chain) {
+      const { ready, waiting } = splitPlan(plannedOf(chain));
+      if (!ready.length) return notify('Nothing placed: no planned pick has odds yet', 'error');
+      const outcome = chainSummary(chain, bets).outcome;
+      const rung = playingRung(chain);
+      if (!rung) return outcome === 'open' ? self.addLeg(chain, undefined, ready) : self.startFromPlan(chain, ready);
+      const sport = asLegs(rung).at(-1)!.sport;
+      const patch = withNewLegs(rung, ready.map((p) => ({ selection: p.selection, odds: p.odds!, sport, date: p.date })));
+      void undoGroup(`Planned picks placed: ${ready.map((p) => p.selection).join(', ')}`, `rollover:${rung.rolloverId}`, async () => {
+        await Promise.all(chain.filter((b) => b.ladder).map((b) => update(b.id, { ...(b.id === rung.id ? patch : {}), ladder: withPlanned(b.ladder!, waiting) }, {}).catch(() => undefined)));
+      });
+      // the box was asking for the odds of one of them
+      if (legPick) {
+        setLegPick(null);
+        setLegFor(null);
+      }
+      notify(placedText(ready.length, waiting));
     },
     putLeg(chain, leg) {
       const rung = playingRung(chain);

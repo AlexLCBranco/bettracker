@@ -50,22 +50,36 @@ const textOf = (b: Bet) => b.betText || betLabel(b);
 /** The rung being played: where a new leg goes; null when the ladder waits for its next rung or is over. */
 export const playingRung = (chain: Bet[]): Bet | null => (isLadder(chain) && chainSummary(chain).outcome === 'pending' ? (chainSummary(chain).bets.findLast((b) => b.result === 'pending') ?? null) : null);
 
+export interface NewLeg {
+  selection: string;
+  odds: number;
+  sport?: string;
+  game?: string;
+  noBrainer?: boolean;
+  date?: string;
+}
+
 /** The rung with one more leg: the odds multiply, the stake stays. */
-export function withLeg(rung: Bet, leg: { selection: string; odds: number; sport?: string; game?: string; noBrainer?: boolean; date?: string }): Pick<BetInput, 'type' | 'legs' | 'noBrainer' | 'odds' | 'fullOdds' | 'betText' | 'part' | 'timeLeft' | 'overtime' | 'gameDate'> {
-  const selection = leg.selection.trim();
-  const legs: LegInput[] = [...asLegs(rung), { sport: leg.sport ?? '', game: leg.game ?? '', market: '', selection, odds: leg.odds, result: 'pending', actual: '', part: 'full', timeLeft: '', ...nbMark(leg.noBrainer) }];
+export const withLeg = (rung: Bet, leg: NewLeg) => withNewLegs(rung, [leg]);
+
+/** The rung with these legs on it too (BT-141: a whole plan at once). */
+export function withNewLegs(rung: Bet, added: NewLeg[]): Pick<BetInput, 'type' | 'legs' | 'noBrainer' | 'odds' | 'fullOdds' | 'betText' | 'part' | 'timeLeft' | 'overtime' | 'gameDate'> {
+  const legs: LegInput[] = [
+    ...asLegs(rung),
+    ...added.map((leg): LegInput => ({ sport: leg.sport ?? '', game: leg.game ?? '', market: '', selection: leg.selection.trim(), odds: leg.odds, result: 'pending', actual: '', part: 'full', timeLeft: '', ...nbMark(leg.noBrainer) })),
+  ];
   return {
     type: 'combination',
     legs,
     noBrainer: everyLeg(legs),
-    odds: joinedOdds([rung, leg]),
-    fullOdds: joinedFull([rung, leg]),
-    betText: [textOf(rung), selection].filter(Boolean).join(' + '),
+    odds: joinedOdds([rung, ...added]),
+    fullOdds: joinedFull([rung, ...added]),
+    betText: [textOf(rung), ...added.map((l) => l.selection.trim())].filter(Boolean).join(' + '),
     part: 'full',
     timeLeft: '',
     overtime: null,
     // the rung is over when its last game is
-    gameDate: leg.date && leg.date > rung.gameDate ? leg.date : rung.gameDate,
+    gameDate: [rung.gameDate, ...added.map((l) => l.date ?? '')].sort().at(-1)!,
   };
 }
 

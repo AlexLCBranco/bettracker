@@ -18,17 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-141 — "Place all" on a ladder's planned picks
-**In short:** A ladder with two or more planned picks gets one button that puts all of them on the same rung in one click.
-**Batch:** A
-Owner, 2026-12-20 (screenshot: a ladder on rung 1 with "Pacers ML" and "Rockets ML" planned): "THERE SHOULD BE A BUTTON TO ADD ALL PLANNED BETS INTO THE SAME RUNG".
-- Where: `src/components/LadderPlan.tsx`, on the "With the planned: …" line (right side), shown only with 2 or more planned picks.
-- Label by the ladder's state, same words as the single buttons: rung still playing: "Place all as legs" (all become legs of the rung being played); rung won, next one not placed: "Place all as next rung" (ONE rung, an ordinary combination with every pick as a leg, the whole payout on it); ladder over: "Start new ladder with all" (all of them are the first rung of the new ladder; nothing is left on the old plan).
-- It does for every pick exactly what the single button does (`placePlanned` / `startFromPlan`, `src/lib/ladderPlan.ts`), and it is ONE undo step that brings the whole plan back.
-- A planned pick with "no odds yet": do whatever the single button does with it today; if the single button refuses or asks for odds, "Place all" places the others and leaves that one planned, and says so in the notice ("Placed 2. Still planned: X, no odds yet").
-- The ladder rule stays: one stake, every leg multiplies the odds (CLAUDE.md, "A ladder is a parlay built over time").
-- Tests: unit for the three states and the no-odds case; e2e: plan two picks, Place all, both are legs of the same rung, the plan is empty, one undo restores both.
-
 ### BT-142 — Planned bets on the Bets page
 **In short:** A bet he means to make can be written down before the book opens its odds, and placed later with one click.
 **Batch:** A

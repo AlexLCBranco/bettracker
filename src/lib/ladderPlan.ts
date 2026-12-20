@@ -29,6 +29,14 @@ export function withPlanned(l: Ladder, planned: PlannedPick[]): Ladder {
 export const plannedOf = (chain: Bet[]): PlannedPick[] =>
   [...(ladderOf(chain).planned ?? [])].sort((a, b) => (a.date === b.date ? 0 : !a.date ? 1 : !b.date ? -1 : a.date < b.date ? -1 : 1));
 
+/** BT-141: the picks "Place all" places, and the ones it leaves planned: a leg needs its odds. */
+export function splitPlan(picks: PlannedPick[]): { ready: PlannedPick[]; waiting: PlannedPick[] } {
+  return { ready: picks.filter((p) => p.odds != null), waiting: picks.filter((p) => p.odds == null) };
+}
+
+/** What "Place all" did: "Placed 2. Still planned: X, no odds yet". */
+export const placedText = (placed: number, waiting: PlannedPick[]) => `Placed ${placed}.${waiting.length ? ` Still planned: ${waiting.map((p) => p.selection).join(' and ')}, no odds yet` : ''}`;
+
 /** What the ladder comes to if everything on it and every planned pick wins; null unless they all have odds. */
 export function planOutlook(chain: Bet[], all: Bet[] = chain): { odds: number; amount: number; money: Money } | null {
   const picks = plannedOf(chain);

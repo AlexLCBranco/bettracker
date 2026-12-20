@@ -204,7 +204,7 @@ function FormBody() {
       setTonePick(null);
       if (editing) notify('Bet updated');
       // BT-123: a new bet's notice offers "Copy card"
-      else if (!rollover && !hiddenLadder(saved)) notifySaved([saved]);
+      else if (!rollover && !hiddenLadder(saved)) notifySaved([saved], handed?.note);
       if (another && !editing && !rollover) {
         setF(nextForm(f, units.unitSizes));
         setOddsOverride(false);

@@ -1,8 +1,9 @@
 // Planned picks of a ladder: kept with it, counted nowhere, read back clean.
 import { describe, expect, it } from 'vitest';
 import { goalBars } from '@/lib/ladderBars';
-import { withLeg } from '@/lib/ladderLegs';
-import { MAX_PLANNED, plannedOf, planOutlook, readPlanned, withPlanned } from '@/lib/ladderPlan';
+import { withLeg, withNewLegs } from '@/lib/ladderLegs';
+import { MAX_PLANNED, placedText, plannedOf, planOutlook, readPlanned, splitPlan, withPlanned } from '@/lib/ladderPlan';
+import { pickForm } from '@/lib/planForm';
 import { chainSummary, ladderProgress } from '@/lib/rollover';
 import { validateBet } from '@/lib/validate';
 import type { Bet, Ladder, PlannedPick } from '@/lib/types';
@@ -53,5 +54,35 @@ describe('planned picks', () => {
     expect(withLeg(rung, { selection: 'Pacers ML', odds: 1.82, date: '2026-12-20' })).toMatchObject({ gameDate: '2026-12-20', odds: 3.64 });
     expect(withLeg(rung, { selection: 'x', odds: 2, date: '2026-12-18' }).gameDate).toBe('2026-12-19');
     expect(withLeg(rung, { selection: 'x', odds: 2 }).gameDate).toBe('2026-12-19');
+  });
+});
+
+describe('place all (BT-141)', () => {
+  const plan = [pick('a', 1.5, '2026-12-22'), pick('later', null), pick('b', 1.3333, '2026-12-21')];
+
+  it('a pick with no odds yet stays planned, and the notice says so', () => {
+    const { ready, waiting } = splitPlan(plan);
+    expect([ready.map((p) => p.id), waiting.map((p) => p.id)]).toEqual([['a', 'b'], ['later']]);
+    expect(placedText(2, waiting)).toBe('Placed 2. Still planned: later, no odds yet');
+    expect(placedText(2, [pick('x', null), pick('y', null)])).toBe('Placed 2. Still planned: x and y, no odds yet');
+    expect(placedText(3, [])).toBe('Placed 3.');
+  });
+
+  it('rung playing: all are legs of it, one stake, priced as the outlook says', () => {
+    const picks = [pick('a', 1.333, '2026-12-22'), pick('b', 1.333), pick('c', 1.333)];
+    const c = chain(picks, { gameDate: '2026-12-19', odds: 1.333 });
+    const patch = withNewLegs(c[0]!, picks.map((p) => ({ selection: p.selection, odds: p.odds!, date: p.date })));
+    expect(patch).toMatchObject({ type: 'combination', odds: 3.16, gameDate: '2026-12-22' });
+    expect(patch.legs.map((l) => l.selection).slice(1)).toEqual(['a', 'b', 'c']);
+    expect(patch.odds).toBeCloseTo(planOutlook(c)!.odds, 2);
+    expect(patch).not.toHaveProperty('stake');
+  });
+
+  it('next rung or new ladder: one combination in the form, on its last game day; one pick alone is a solo', () => {
+    const form = pickForm(splitPlan(plan).ready, 'NBA');
+    expect(form).toMatchObject({ type: 'combination', odds: '2', gameDate: '22/12/2026' });
+    expect(form.legs!.map((l) => [l.sport, l.selection, l.odds])).toEqual([['NBA', 'a', '1.50'], ['NBA', 'b', '1.3333']]);
+    expect(pickForm([pick('a', 1.5)])).toEqual({ type: 'solo', selection: 'a', betText: 'a', odds: '1.50' });
+    expect(pickForm([pick('a', null)])).toEqual({ type: 'solo', selection: 'a', betText: 'a' });
   });
 });

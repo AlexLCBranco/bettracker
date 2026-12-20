@@ -73,6 +73,8 @@ export type LadderStart = {
   /** Picks planned for it, and what saving its first bet also does (one undo step with it): they come from a ladder that is over. */
   planned?: PlannedPick[];
   onStarted?(): Promise<unknown>;
+  /** Said after "Bet saved." */
+  note?: string;
 };
 
 /** BT-136: what a new bet is made from (BT-137: with the Ladder tick, the win a ladder starts from): the bet keeps `source`; `onSaved` runs once it is saved. */

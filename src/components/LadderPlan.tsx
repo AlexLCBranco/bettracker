@@ -11,9 +11,9 @@ import { OddsInput } from './OddsInput';
 import type { Rollover } from './useRollover';
 
 const PLACE = {
-  playing: { label: 'Place as leg', title: 'Place it on the ladder now, next to the legs still playing' },
-  open: { label: 'Place as next rung', title: 'Place it as the next rung, with the whole payout' },
-  over: { label: 'Start new ladder', title: 'Start a new ladder with this pick; the rest of the plan goes with it' },
+  playing: { label: 'Place as leg', title: 'Place it on the ladder now, next to the legs still playing', all: 'Place all as legs', allTitle: 'Place every planned pick on the ladder now, next to the legs still playing' },
+  open: { label: 'Place as next rung', title: 'Place it as the next rung, with the whole payout', all: 'Place all as next rung', allTitle: 'Place every planned pick together as the next rung, with the whole payout' },
+  over: { label: 'Start new ladder', title: 'Start a new ladder with this pick; the rest of the plan goes with it', all: 'Start new ladder with all', allTitle: 'Start a new ladder with every planned pick on its first rung' },
 };
 
 /** The picks planned next on a ladder: added, changed, placed when he is ready, or taken off. Once it is over, any of them starts a new one. */
@@ -53,7 +53,7 @@ export function LadderPlan({ chain, state, rollover, onGoal }: { chain: Bet[]; s
               </span>
             )}
             <span className="ml-auto flex gap-1">
-              <button type="button" className="rounded px-1.5 font-semibold text-indigo-200 hover:bg-indigo-600/30" title={PLACE[state].title} onClick={() => (state === 'over' ? rollover.startFromPlan(chain, p) : rollover.placePlanned(chain, p))}>
+              <button type="button" className="rounded px-1.5 font-semibold text-indigo-200 hover:bg-indigo-600/30" title={PLACE[state].title} onClick={() => (state === 'over' ? rollover.startFromPlan(chain, [p]) : rollover.placePlanned(chain, p))}>
                 {PLACE[state].label}
               </button>
               <button type="button" className="rounded px-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-white" title="Take it off the plan" aria-label={`Remove planned ${p.selection}`} onClick={() => rollover.setPlanned(chain, picks.filter((x) => x.id !== p.id), `Not planned any more: ${p.selection}`)}>
@@ -63,9 +63,18 @@ export function LadderPlan({ chain, state, rollover, onGoal }: { chain: Bet[]; s
           </div>
         ),
       )}
-      {outlook && (
-        <div className="text-zinc-400" data-testid="plan-outlook">
-          With the planned: {formatOdds(outlook.odds, 2)}, pays {formatMoney(outlook.amount, outlook.money)} if it all wins
+      {(outlook || picks.length > 1) && (
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pr-2">
+          {outlook && (
+            <span className="text-zinc-400" data-testid="plan-outlook">
+              With the planned: {formatOdds(outlook.odds, 2)}, pays {formatMoney(outlook.amount, outlook.money)} if it all wins
+            </span>
+          )}
+          {picks.length > 1 && (
+            <button type="button" className="ml-auto rounded border border-indigo-500/50 px-1.5 font-semibold leading-5 text-indigo-200 hover:bg-indigo-600/30" title={PLACE[state].allTitle} onClick={() => rollover.placeAll(chain)} data-testid="place-all">
+              {PLACE[state].all}
+            </button>
+          )}
         </div>
       )}
       {state === 'over' ? null : typing === 'new' ? (

@@ -2,6 +2,10 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
+## 2026-12-20
+- BT-141 — "Place all" on a ladder's planned picks (v0.188.0)
+  With two or more picks planned, one button puts them all on the same rung: at once as legs while the rung plays, or as one combination in the bet window for the next rung or a new ladder; a pick with no odds yet stays planned, and the notice says so.
+
 ## 2026-12-19
 - BT-140 — Analytics: "Part of game" is split by sport (v0.187.0)
   Each sport has its own block with its parts and a total line, and a click on a row opens its bets for that sport and part; with one sport only, the table is as before.
