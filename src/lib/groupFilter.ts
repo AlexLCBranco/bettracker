@@ -124,8 +124,19 @@ export function matchGroup(bets: Bet[], g: GroupFilter, notes: DutchNotes = {}):
   return { bets: bets.filter((b) => ids.has(b.id) || (!!b.rolloverId && chains.has(b.rolloverId))), label };
 }
 
-/** Every group filter applied in turn, each group's dutches whole (as Bets filters keep them). */
+/**
+ * Every group filter applied in turn, each group's dutches whole (as Bets filters keep them). BT-140: a sport and a
+ * part together are one Analytics row, so the same bet has to match both: a dutch with a football split on the full
+ * game and a tennis one on the 2H is not a football 2H.
+ */
 export function applyGroups(bets: Bet[], groups: GroupFilter[], notes: DutchNotes = {}): Bet[] {
+  const sport = groups.find((g) => g.kind === 'sport');
+  const part = groups.find((g) => g.kind === 'part');
+  if (sport && part) {
+    const onPart = new Set(matchGroup(bets, part, notes).bets.map((b) => b.id));
+    const both = matchGroup(bets, sport, notes).bets.filter((b) => onPart.has(b.id));
+    return applyGroups(withWholeGroups(bets, both), groups.filter((g) => g !== sport && g !== part), notes);
+  }
   return groups.reduce((acc, g) => withWholeGroups(acc, matchGroup(acc, g, notes).bets), bets);
 }
 

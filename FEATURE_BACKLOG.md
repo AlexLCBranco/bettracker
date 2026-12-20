@@ -18,14 +18,4 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-140 — Analytics: "Part of game" is split by sport
-**In short:** The "Part of game" table on Analytics shows one block per sport, so NBA halves and quarters are never added together with another sport's halves.
-**Batch:** A
-Owner, 2026-12-19: "the part of the game section of analytics should be split by sport". Today `groupOf` (src/lib/analytics.ts, case 'part') puts every bet with the same part in one row, whatever its sport: a football 2H and an NBA 2H are one line.
-- With the "Part of game" breakdown chosen, the rows are grouped under one sub-heading per sport (the sport as `legValue(b, 'sport')` gives it, "Mixed" and "Not set" included), most bets first. Each sport's block has its own rows in the PARTS order, only the parts that sport has bets in, and a total line for the sport. One sport only in the period: no sub-heading, the table as today.
-- Columns, alignment, the bars and the click through to the Bets page (BT-66) stay; a row's click also filters by its sport. The bars are scaled over the whole table, not per block.
-- "Fix old bets" under the table is unchanged.
-- Not in this item: the other breakdowns. The owner asked Claude chat for a list of the ones with the same problem and picks from it.
-**Tests:** unit: two sports with a 2H bet each give two blocks with their own totals and the totals add up to the unsplit numbers; one sport gives no sub-heading; Mixed and Not set get their own blocks. e2e: the sub-headings show and a row opens Bets filtered by part and sport.
-
 ## Held (needs the owner's "go"; never built from "build the backlog")

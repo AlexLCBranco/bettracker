@@ -256,6 +256,28 @@ export function breakdown(bets: Bet[], d: Dimension, notes: DutchNotes = {}): Ro
   return rows.sort((x, y) => last(x) - last(y) || y.bets - x.bets || x.label.localeCompare(y.label));
 }
 
+/** BT-140: one sport of the "Part of game" breakdown: its parts in chip order, and the sport as a whole. */
+export interface SportBlock {
+  /** The sport's own row of the Sport breakdown ("Mixed" and "Not set" included). */
+  total: Row;
+  rows: Row[];
+}
+
+/**
+ * BT-140: "Part of game" split by sport, so an NBA 2H is never added to a football 2H. Most bets first. The total is
+ * counted from the bets, not from its rows: a dutch with splits on two parts is in both rows and once in the total.
+ */
+export function partBySport(bets: Bet[]): SportBlock[] {
+  const collapsed = collapseRollovers(bets);
+  return breakdown(bets, 'sport').map((total) => ({
+    total,
+    rows: breakdown(
+      collapsed.filter((b) => legValue(b, 'sport').key === total.key),
+      'part',
+    ),
+  }));
+}
+
 /**
  * BT-66: the grouping function a breakdown uses, for the Bets page to select exactly a row's bets (one function for
  * both pages). The function takes collapsed bets (see collapseRollovers); `bets` are the raw bets, for dutch and

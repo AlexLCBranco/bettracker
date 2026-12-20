@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-19
+- BT-140 — Analytics: "Part of game" is split by sport (v0.187.0)
+  Each sport has its own block with its parts and a total line, and a click on a row opens its bets for that sport and part; with one sport only, the table is as before.
 - A ladder that is over can start a new one with its planned picks (v0.186.0)
   "Start new ladder" on any planned pick opens it as the first bet, with the old ladder's starting stake and goal filled in, and the rest of the plan moves to the new ladder.
 - Planned picks on a ladder, and its goal set or changed right on the row (v0.185.0)

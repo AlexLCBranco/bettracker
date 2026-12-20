@@ -7,7 +7,7 @@ import { ProfitText } from '@/components/BetTable';
 import { FixOldBets } from '@/components/FixOldBets';
 import { LineHits } from '@/components/LineHits';
 import { overtimeSummary } from '@/lib/overtimeSummary';
-import { breakdown, vsNeeds, comboReport, DIMENSION_LABEL, DIMENSIONS, isSmallSample, SMALL_SAMPLE, sortRows, type Dimension, type Row, type SortKey } from '@/lib/analytics';
+import { breakdown, vsNeeds, comboReport, DIMENSION_LABEL, DIMENSIONS, isSmallSample, partBySport, SMALL_SAMPLE, sortRows, type Dimension, type Row, type SortKey } from '@/lib/analytics';
 import { formatDate } from '@/lib/dates';
 import { dutchHitReport } from '@/lib/hits';
 import { dutchStats, dutchTypeRows, onlyDutchType, type TypeRow } from '@/lib/dutchStats';
@@ -103,7 +103,10 @@ function Analytics() {
   const rows = useMemo(() => breakdown(bets, dim, dutchNotes), [bets, dim, dutchNotes]);
   // missing ROI / win rate ("-") always last; BT-61: Shot's sub-rows stay under it
   const sorted = useMemo(() => sortRows(rows, sort), [rows, sort]);
-  const maxAbsProfit = Math.max(...rows.filter((r) => !r.parent).map((r) => Math.abs(r.profit)), 0);
+  // BT-140: Part of game has one block per sport (with one sport only, the plain table); the bars share one scale
+  const blocks = useMemo(() => (dim === 'part' ? partBySport(bets) : []), [bets, dim]);
+  const split = blocks.length > 1;
+  const maxAbsProfit = Math.max(...(split ? blocks.flatMap((b) => b.rows) : rows.filter((r) => !r.parent)).map((r) => Math.abs(r.profit)), 0);
   const combos = useMemo(() => comboReport(bets), [bets]);
   const typed = useMemo(() => onlyDutchType(bets, dutchKind, dutchNotes), [bets, dutchKind, dutchNotes]);
   const hits = useMemo(() => dutchHitReport(typed), [typed]);
@@ -226,11 +229,31 @@ function Analytics() {
                       <th className="w-[22%] py-2 pl-3 font-medium" aria-hidden />
                     </tr>
                   </thead>
-                  <tbody>
-                    {sorted.map((r) => (
-                      <BreakdownRow key={r.key} r={r} maxAbsProfit={maxAbsProfit} scope={scope} fmt={fmt} units={!!unitBets} open={() => router.push(groupHref([{ kind: dim, key: r.key }]))} />
-                    ))}
-                  </tbody>
+                  {split ? (
+                    blocks.map(({ total, rows: parts }) => {
+                      const sport: GroupFilter = { kind: 'sport', key: total.key };
+                      const same = { maxAbsProfit, scope, fmt, units: !!unitBets };
+                      return (
+                        <tbody key={total.key} data-testid="sport-block">
+                          <tr>
+                            <th scope="rowgroup" colSpan={COLUMNS.length + 2} className="pb-1 pt-5 text-left text-sm font-semibold text-white" data-testid="sport-heading">
+                              {total.label}
+                            </th>
+                          </tr>
+                          {sortRows(parts, sort).map((r) => (
+                            <BreakdownRow key={r.key} r={r} {...same} name={`${total.label} ${r.label}`} open={() => router.push(groupHref([sport, { kind: 'part', key: r.key }]))} />
+                          ))}
+                          <BreakdownRow r={{ ...total, label: 'Total' }} {...same} name={`${total.label} total`} total open={() => router.push(groupHref([sport]))} />
+                        </tbody>
+                      );
+                    })
+                  ) : (
+                    <tbody>
+                      {sorted.map((r) => (
+                        <BreakdownRow key={r.key} r={r} maxAbsProfit={maxAbsProfit} scope={scope} fmt={fmt} units={!!unitBets} open={() => router.push(groupHref([{ kind: dim, key: r.key }]))} />
+                      ))}
+                    </tbody>
+                  )}
                 </table>
               </div>
             )}
@@ -486,24 +509,26 @@ function SmallMark() {
   );
 }
 
-function BreakdownRow({ r, maxAbsProfit, scope, fmt, units, open, extra }: { r: Row; maxAbsProfit: number; scope: MoneyScope; fmt(n: number): string; units: boolean; open?(): void; extra?: ReactNode }) {
+/** `name`: what the row is called to a screen reader when its label alone is not enough. `total`: a block's total line (no bar: the bars compare its rows). */
+function BreakdownRow({ r, maxAbsProfit, scope, fmt, units, open, extra, name = r.label, total }: { r: Row; maxAbsProfit: number; scope: MoneyScope; fmt(n: number): string; units: boolean; open?(): void; extra?: ReactNode; name?: string; total?: boolean }) {
   const width = maxAbsProfit > 0 ? (Math.abs(r.profit) / maxAbsProfit) * 100 : 0;
   // BT-65: a small sample keeps its numbers but loses its colours, and says so on hover and by the count
   const small = isSmallSample(r);
   const vs = vsNeeds(r);
   return (
     <tr
-      className={`border-b border-zinc-900 ${small ? 'opacity-60' : ''} ${open ? 'cursor-pointer hover:bg-zinc-900' : ''}`}
+      className={`border-b ${total ? 'border-zinc-800 font-semibold' : 'border-zinc-900'} ${small ? 'opacity-60' : ''} ${open ? 'cursor-pointer hover:bg-zinc-900' : ''}`}
       // BT-66: a click opens the Bets page filtered to this row's bets (the label is also a button, for the keyboard)
       onClick={open}
       data-testid="analytics-row"
       data-sub={r.parent ? 'true' : undefined}
       data-small={small ? 'true' : undefined}
+      data-total={total ? 'true' : undefined}
       title={small ? SMALL_TITLE : open ? 'Show these bets' : undefined}
     >
       <td className={`py-2 pr-3 ${r.parent ? 'pl-6 text-zinc-400' : 'text-zinc-100'}`}>
         {open ? (
-          <button className="text-left hover:underline" onClick={(e) => (e.stopPropagation(), open())} aria-label={`Show the bets: ${r.label}`} data-testid="row-open">
+          <button className="text-left hover:underline" onClick={(e) => (e.stopPropagation(), open())} aria-label={`Show the bets: ${name}`} data-testid="row-open">
             {r.parent ? `↳ ${r.label}` : r.label}
           </button>
         ) : r.parent ? (
@@ -532,9 +557,11 @@ function BreakdownRow({ r, maxAbsProfit, scope, fmt, units, open, extra }: { r: 
       </td>
       {extra}
       <td className="py-2 pl-3" aria-hidden>
-        <div className="h-2 w-full rounded-full bg-zinc-900">
-          <div className={`h-2 rounded-full ${small ? 'bg-zinc-600' : r.profit >= 0 ? 'bg-emerald-500/70' : 'bg-red-500/70'}`} style={{ width: `${width}%` }} />
-        </div>
+        {!total && (
+          <div className="h-2 w-full rounded-full bg-zinc-900">
+            <div className={`h-2 rounded-full ${small ? 'bg-zinc-600' : r.profit >= 0 ? 'bg-emerald-500/70' : 'bg-red-500/70'}`} style={{ width: `${width}%` }} />
+          </div>
+        )}
       </td>
     </tr>
   );
