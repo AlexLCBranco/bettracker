@@ -9,6 +9,7 @@ import { formatDayMonth } from '@/lib/dates';
 import { formatMoney, formatOdds } from '@/lib/money';
 import { bankedItems, bankedTotals, needsText, tierOf, type BankedItem } from '@/lib/rollover';
 import { useApp } from './AppProvider';
+import { BankedCard } from './BankedCard';
 import { MONEY_TEXT } from './moneyStyle';
 import { WhatIfPanel } from './WhatIf';
 
@@ -27,6 +28,8 @@ export function BankedBar() {
   const { bets, loaded, units } = useApp();
   // BT-49: the shot whose "what if" box is open in the list
   const [whatIf, setWhatIf] = useState<string | null>(null);
+  // BT-143: the item pointed at (or focused), whose bets the card shows
+  const [card, setCard] = useState<{ id: string; at: HTMLElement; list: HTMLElement } | null>(null);
   const router = useRouter();
   const items = useMemo(() => bankedItems(bets), [bets]);
   const totals = useMemo(() => bankedTotals(items), [items]);
@@ -45,6 +48,10 @@ export function BankedBar() {
   }, [open]);
   if (!loaded || !items.length) return null;
   const shown = items.slice(0, 8);
+  const point = (id: string) => (e: { currentTarget: HTMLElement }) => {
+    const list = e.currentTarget.closest<HTMLElement>('[role=dialog]');
+    if (list) setCard({ id, at: e.currentTarget, list });
+  };
   const go = (id: string) => {
     setOpen(false);
     router.push(`/?tab=banked&sel=${encodeURIComponent(`rollover:${id}`)}`);
@@ -56,7 +63,10 @@ export function BankedBar() {
         aria-label={`Banked: ${items.length}`}
         aria-expanded={open}
         title="Banked: won money waiting for its next bet (click for the list)"
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => {
+          setCard(null);
+          setOpen((o) => !o);
+        }}
         data-testid="banked"
       >
         <span className="text-[10px] text-sky-300">
@@ -98,7 +108,16 @@ export function BankedBar() {
                       what if
                     </button>
                   )}
-                  <button className="w-full rounded px-1.5 py-1 text-left hover:bg-zinc-800" onClick={() => go(it.rolloverId)} data-testid="banked-item" title="Open it on the Bets page">
+                  <button
+                    className="w-full rounded px-1.5 py-1 text-left hover:bg-zinc-800"
+                    onClick={() => go(it.rolloverId)}
+                    onMouseEnter={point(it.rolloverId)}
+                    onMouseLeave={() => setCard(null)}
+                    onFocus={point(it.rolloverId)}
+                    onBlur={() => setCard(null)}
+                    aria-describedby={card?.id === it.rolloverId && whatIf !== it.rolloverId ? 'banked-card' : undefined}
+                    data-testid="banked-item"
+                  >
                     <span className="flex items-baseline gap-2">
                       <span className={`font-semibold tabular-nums ${MONEY_TEXT[it.money] || 'text-zinc-100'}`}>{formatMoney(it.amount, it.money)}</span>
                       <span className="text-zinc-400">
@@ -111,6 +130,7 @@ export function BankedBar() {
                       {!it.ladder && <span className="shrink-0 text-[10px] text-zinc-500">{needsText(it)}</span>}
                     </span>
                   </button>
+                  {card?.id === it.rolloverId && whatIf !== it.rolloverId && <BankedCard id="banked-card" rolloverId={it.rolloverId} item={card.at} list={card.list} />}
                   {whatIf === it.rolloverId && (
                     <div className="mx-1.5 mb-1 rounded border border-sky-900/60 bg-zinc-950/60 p-1.5">
                       <WhatIfPanel

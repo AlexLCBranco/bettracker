@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-20
+- BT-143 — Banked list: hovering an item shows the bets inside it (v0.190.0)
+  Each bet or ladder rung gets a line with its pick or legs (a dutch: its name and the split that won), odds, stake and what it paid, day and label; a click still opens it on the Bets page.
 - BT-142 — Planned bets on the Bets page (v0.189.0)
   "+ Plan a bet" next to "Full form" writes down a pick with no odds needed; it waits as a dashed row at the top of Open and Today, counts for nothing, and "Place" opens the bet window filled in and takes it off the plan once you save.
 - BT-141 — "Place all" on a ladder's planned picks (v0.188.0)
