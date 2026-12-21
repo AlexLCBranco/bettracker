@@ -9,11 +9,28 @@ import { cardColumns, CARD_GAP, CARD_WIDTH } from '@/lib/cardLayout';
 import type { BetCard, CardCashout, CardLine, CardPill } from '@/lib/cards';
 import { toneOf, TONE_CHIP, type LabelTones } from '@/lib/labelTone';
 
-const Pill = ({ pill, small }: { pill: CardPill; small?: boolean }) => (
+export const Pill = ({ pill, small }: { pill: CardPill; small?: boolean }) => (
   <span className={`shrink-0 whitespace-nowrap rounded-full font-medium ${small ? 'px-1.5 text-[10px] leading-4' : 'px-2 py-0.5 text-xs'} ${TONE_BADGE[pill.tone]}`}>{pill.label}</span>
 );
 
-const signTone = (n: number) => (n > 0 ? 'text-emerald-400' : n < 0 ? 'text-red-400' : 'text-zinc-400');
+export const signTone = (n: number) => (n > 0 ? 'text-emerald-400' : n < 0 ? 'text-red-400' : 'text-zinc-400');
+
+/** The mark on one line of a card (or one piece's row). */
+export const NoBrainer = () => <span className="ml-1 whitespace-nowrap rounded bg-yellow-400/25 px-1 text-[10px] font-bold uppercase leading-4 tracking-wide text-yellow-200">No brainer</span>;
+
+/** BT-88: "Rollover", "Dutch · Single player". */
+export const CardTag = ({ text, className = '' }: { text: string; className?: string }) => (
+  <span className={`${className} inline-block whitespace-nowrap rounded border border-sky-400/40 bg-sky-400/10 px-1 align-[1px] text-[10px] font-bold uppercase leading-4 tracking-wide text-sky-300`} data-testid="card-tag">{text}</span>
+);
+
+/** The bet's marks: no brainer, TV and special games (BT-120), its label. */
+export const Marks = ({ card, tones }: { card: BetCard; tones: LabelTones }) => (
+  <>
+    {card.noBrainer && <span className="whitespace-nowrap rounded bg-yellow-400/25 px-1 text-[10px] font-bold uppercase leading-4 tracking-wide text-yellow-200">No brainer</span>}
+    {card.tags?.map((t) => <span key={t} className="whitespace-nowrap rounded bg-sky-400/20 px-1 text-[10px] font-bold uppercase leading-4 tracking-wide text-sky-200" data-testid="card-occasion">{t}</span>)}
+    {card.label && <span className={`rounded px-1 text-[10px] font-bold uppercase leading-4 tracking-wide ${TONE_CHIP[toneOf(tones, card.label)]}`}>{card.label}</span>}
+  </>
+);
 
 /** BT-117: "Cashed out H$ 850,00 · -H$ 150,00 · woulda lost", wrapping rather than cut. */
 function CashoutLine({ c, small }: { c: CardCashout; small?: boolean }) {
@@ -39,7 +56,7 @@ function Line({ line }: { line: CardLine }) {
       <div className="flex items-start justify-between gap-2">
         <span className="text-xs font-medium text-zinc-200 [overflow-wrap:anywhere]">
           {line.text}
-          {line.noBrainer && <span className="ml-1 whitespace-nowrap rounded bg-yellow-400/25 px-1 text-[10px] font-bold uppercase leading-4 tracking-wide text-yellow-200">No brainer</span>}
+          {line.noBrainer && <NoBrainer />}
         </span>
         <span className="flex shrink-0 items-center gap-1">
           {line.overtime && <OvertimeChip mark={line.overtime} />}
@@ -63,7 +80,7 @@ export function Card({ card, tones, net, banked }: { card: BetCard; tones: Label
     <div className={`rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2.5 font-sans text-zinc-100 ${TONE_EDGE[card.pill.tone]}`} style={{ width: CARD_WIDTH }} data-testid="bet-card" data-kind={card.kind}>
       <div className="flex items-start justify-between gap-2">
         <span className="text-sm font-semibold leading-5 [overflow-wrap:anywhere]">
-          {card.tag && <span className="mr-1.5 inline-block whitespace-nowrap rounded border border-sky-400/40 bg-sky-400/10 px-1 align-[1px] text-[10px] font-bold uppercase leading-4 tracking-wide text-sky-300" data-testid="card-tag">{card.tag}</span>}
+          {card.tag && <CardTag text={card.tag} className="mr-1.5" />}
           {card.title}
           {card.count && <span className="ml-1 whitespace-nowrap text-[11px] font-normal text-zinc-500">{card.count}</span>}
         </span>
@@ -88,10 +105,7 @@ export function Card({ card, tones, net, banked }: { card: BetCard; tones: Label
       {card.cashout && <CashoutLine c={card.cashout} />}
       {(card.noBrainer || card.label || card.tags?.length) && (
         <div className="mt-1.5 flex flex-wrap gap-1">
-          {card.noBrainer && <span className="whitespace-nowrap rounded bg-yellow-400/25 px-1 text-[10px] font-bold uppercase leading-4 tracking-wide text-yellow-200">No brainer</span>}
-          {/* BT-120 */}
-          {card.tags?.map((t) => <span key={t} className="whitespace-nowrap rounded bg-sky-400/20 px-1 text-[10px] font-bold uppercase leading-4 tracking-wide text-sky-200" data-testid="card-occasion">{t}</span>)}
-          {card.label && <span className={`rounded px-1 text-[10px] font-bold uppercase leading-4 tracking-wide ${TONE_CHIP[toneOf(tones, card.label)]}`}>{card.label}</span>}
+          <Marks card={card} tones={tones} />
         </div>
       )}
       {card.actual && <div className="mt-1.5 text-xs text-zinc-300 [overflow-wrap:anywhere]">→ {card.actual}</div>}

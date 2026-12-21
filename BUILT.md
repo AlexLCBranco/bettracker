@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-21
+- BT-144 — Whiteboard bets as rows, with LIVE and PRE (v0.202.0)
+  The whiteboard's Bets widget shows a day as one list of even rows, each saying LIVE or PRE, with the game, odds, stake and result in line; a dutch's, rollover's or combination's pieces are indented under it, each with its own game and result.
 - The Banked list fits the screen: one line per shot, and it scrolls (v0.201.0)
   Each shot is one line, about half as tall; pointing at it shows "what if" and "split" in place of its date, and a list longer than the screen scrolls with the "Banked tab" link always in view.
 - Split a banked shot in half (v0.200.0)

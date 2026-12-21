@@ -55,7 +55,7 @@ const HOSTILE = `
 `;
 
 /** A page that is not bettracker, with its own React, loading the kit as gauntlet does its kits. */
-async function hostPage(page: Page) {
+async function hostPage(page: Page, look?: 'cards') {
   const script = `
     import * as react from 'react';
     import * as reactDom from 'react-dom';
@@ -72,7 +72,7 @@ async function hostPage(page: Page) {
       document.head.prepend(link);
     });
     const day = await (await fetch(kit.dayCardsUrl(new URLSearchParams(location.search).get('date'), false, 'both'))).json();
-    reactDom.flushSync(() => createRoot(document.getElementById('root')).render(jsxRuntime.jsx(kit.BetCards, { day })));
+    reactDom.flushSync(() => createRoot(document.getElementById('root')).render(jsxRuntime.jsx(kit.BetCards, { day${look ? `, look: '${look}'` : ''} })));
     window.__betkit = { api: kit.BETKIT_API, version: manifest.version, cards: day.cards.length, stamp: day.stamp };
   `;
   const out = await build({ stdin: { contents: script, resolveDir: process.cwd(), loader: 'js' }, bundle: true, format: 'esm', target: 'es2022', write: false, minify: true, define: { 'process.env.NODE_ENV': '"production"' }, logLevel: 'silent' });
@@ -157,7 +157,7 @@ test('BT-82: the kit, on a page that is not bettracker, draws the day exactly as
 
   // the kit, on a page with its own React and its own (hostile) styles
   const other = await context.newPage();
-  await hostPage(other);
+  await hostPage(other, 'cards');
   const errors: string[] = [];
   other.on('pageerror', (e) => errors.push(e.message));
   await other.goto(`${HOST}?date=${DAY}`);
@@ -188,4 +188,51 @@ test('BT-82: the kit, on a page that is not bettracker, draws the day exactly as
   });
   expect(mine).toEqual(['22px', 'italic', 'rgb(255, 0, 0)', 'uppercase', '3px', 'content-box', '21px']);
   await other.close();
+});
+
+test('BT-144: the whiteboard gets the day as rows of one height, their columns in line, each saying LIVE or PRE', async ({ page, request, tag }) => {
+  const day = { placedDate: DAY, gameDate: DAY };
+  const legs = (game: string, selection: string) => [{ sport: 'Basketball', game, selection }];
+  const long = `${tag} ${'a long pick that keeps going '.repeat(9)}end`;
+  await createBet(request, { ...day, betText: `${tag} solo`, situation: 'live', result: 'won', label: `${tag} read`, noBrainer: true, legs: legs('Nuggets vs Lakers', `${tag} solo`) });
+  await createBet(request, { ...day, betText: `${tag} cashed`, result: 'cash-out', cashout: 850, stake: 1000, wouldHave: 'lost', legs: legs('Suns vs Grizzlies', `${tag} cashed`) });
+  await createBet(request, { ...day, betText: long, legs: legs('Heat vs Magic', long) });
+  await createBet(request, { ...day, dutchId: `${tag}-d`, betText: `${tag} split one`, odds: 3, stake: 40, result: 'won', legs: legs('Celtics vs Knicks', `${tag} split one`) });
+  await createBet(request, { ...day, dutchId: `${tag}-d`, betText: `${tag} split two`, odds: 4, stake: 30, result: 'lost', legs: legs('Celtics vs Knicks', `${tag} split two`) });
+  await createBet(request, { ...day, rolloverId: `${tag}-r`, betText: `${tag} first`, odds: 1.5, stake: 50, result: 'won', banked: true, legs: legs('Blazers vs Kings', `${tag} first`) });
+  await createBet(request, { ...day, rolloverId: `${tag}-r`, betText: `${tag} second`, odds: 1.4, stake: 75, situation: 'live', legs: legs('Suns vs Grizzlies', `${tag} second`) });
+
+  await hostPage(page);
+  await page.goto(`${HOST}?date=${DAY}`);
+  await expect(page.getByTestId('bet-rows')).toBeVisible();
+  await expect(page.getByTestId('bet-card')).toHaveCount(0);
+  const rows = await page.getByTestId('bet-row').evaluateAll((els) =>
+    els.map((el) => {
+      const cells = [...el.querySelectorAll<HTMLElement>('[data-col]')];
+      return {
+        kind: el.getAttribute('data-kind'),
+        text: el.textContent!,
+        height: Math.round(el.getBoundingClientRect().height * 100) / 100,
+        tags: [...el.querySelectorAll('[data-testid="live-tag"], [data-testid="pre-tag"]')].map((t) => t.textContent),
+        // the bet's own cell is indented on a piece: its column starts where the row's others say
+        cols: cells.filter((c) => c.dataset.col !== 'bet').map((c) => [c.dataset.col, Math.round(c.getBoundingClientRect().left), Math.round(c.getBoundingClientRect().right)].join(' ')),
+        cut: [el, ...el.querySelectorAll('*')].some((e) => getComputedStyle(e).textOverflow !== 'clip' || (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline')),
+        spills: cells.some((c) => [...c.querySelectorAll('*')].some((e) => e.getBoundingClientRect().right > c.getBoundingClientRect().right + 0.5)),
+      };
+    }),
+  );
+  expect(rows.map((r) => r.kind).sort()).toEqual(['bet', 'bet', 'bet', 'dutch', 'piece', 'piece', 'piece', 'piece', 'rollover']);
+  // only the long bet's row is taller
+  expect(rows.filter((r) => r.height !== 44).map((r) => r.text.includes('keeps going'))).toEqual([true]);
+  expect(rows.find((r) => r.text.includes('keeps going'))!.height).toBeGreaterThan(44);
+  expect(new Set(rows.map((r) => String(r.cols))).size).toBe(1);
+  expect(rows.filter((r) => r.cut || r.spills).map((r) => r.text)).toEqual([]);
+  // LIVE or PRE on every row; a rollover with both has both
+  expect(rows.map((r) => r.tags.join('+')).sort()).toEqual(['LIVE', 'LIVE', 'PRE', 'PRE', 'PRE', 'PRE', 'PRE', 'PRE', 'PRE+LIVE'].sort());
+  const row = (text: string) => page.getByTestId('bet-row').filter({ hasText: text });
+  await expect(row(`${tag} cashed`).locator('[data-col="result"]')).toHaveText('Cashed out R$ 850,00-R$ 150,00 · woulda lost');
+  await expect(page.locator('[data-testid="bet-row"][data-kind="piece"]').filter({ hasText: `${tag} second` }).locator('[data-col="game"]')).toHaveText('Suns @ Grizzlies');
+  await expect(page.locator('[data-testid="bet-row"][data-kind="rollover"]').getByTestId('card-tag')).toHaveText('Rollover');
+  const live = await page.getByTestId('live-tag').first().evaluate((e) => getComputedStyle(e).width);
+  expect(live).toBe('32px');
 });

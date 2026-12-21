@@ -18,18 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-144 — Whiteboard bets as rows, with LIVE and PRE
-**In short:** On the whiteboard a day's bets are even rows in one list, each saying LIVE or PRE, instead of cards of different sizes.
-**Batch:** A
-**Why (owner, 2026-12-21, with a picture of the Bets widget):** "bets widget on the whiteboard sucks maybe instead of cards just use actual consistent in size lines and like rows and add live and pregame labels here very important".
-**What:** the betkit (`BetCards`, what gauntlet's Bets widget draws) gets a second look, "Rows", and it becomes the one the whiteboard shows. Claude chat's proposal, the owner has not seen it drawn: show him the result.
-- One bet is one row. Every row has the same height and the same columns, lined up down the whole list: LIVE or PRE, the bet, the game, odds, stake, result (Pending / Won / Lost / cash-out text). No text is cut with "…": a long bet wraps inside its row's column and only that row grows.
-- LIVE and PRE are the Bets table's own tags (`situation`, the red LIVE and the PRE of BetTable.tsx), same colours. Every row has one.
-- A rollover or a dutch is one row for the whole, then one indented row per piece under it, same row height, with the piece's own result. The ROLLOVER / DUTCH tag and the labels (NO BRAINER, AGAINST HIS OLD TEAM) stay on the row, small, after the bet's text.
-- The cards look stays in the kit (the "Copy cards" button and the calendar's day cards keep it).
-- If this changes what the kit gives out, raise the kit's API number as BT-82 says, so an old whiteboard keeps drawing.
-**Tests:** unit: a day with a single bet, a rollover and a dutch gives rows of one height with the columns at the same x; every row has LIVE or PRE; no ellipsis. e2e on the kit page: the same.
-
 ### BT-145 — A day's cards say which piece is on which game, and which wins are banked
 **In short:** Nothing changes in bettracker: the whiteboard's "Your bets" list gets what it needs to say "Banked win" and to start a rollover's line with the right bet.
 **Batch:** A

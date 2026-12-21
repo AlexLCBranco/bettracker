@@ -9,6 +9,7 @@
 // Its stylesheet only reaches what is inside an element with the class "betkit" (BetCards and BetCard put it on).
 
 import { Card, CardSheet } from './Cards';
+import { BetRows } from './Rows';
 import { BASE_PATH } from '@/lib/base';
 import type { BetCard as CardData } from '@/lib/cards';
 import type { DayCards } from '@/lib/dayCards';
@@ -25,11 +26,15 @@ export const BETKIT_ROOT = 'betkit';
 export const dayCardsUrl = (date: string, unitsView = false, money: 'real' | 'bonus' | 'hypothetical' | 'both' = 'real') =>
   `${BASE_PATH}/api/cards?date=${encodeURIComponent(date)}${unitsView ? '&units=1' : ''}${money === 'real' ? '' : `&money=${money}`}`;
 
-/** A day's cards side by side, as "Copy cards" draws them. */
-export function BetCards({ day }: { day: Pick<DayCards, 'cards' | 'labelTones'> }) {
+/**
+ * A day's bets: as rows in one list (BT-144, what the whiteboard shows), or, with look "cards", as cards side by side,
+ * the way "Copy cards" draws them. The whiteboard passes the day only, so it needs no change (BETKIT_API stays).
+ */
+export function BetCards({ day, look = 'rows' }: { day: Pick<DayCards, 'cards' | 'labelTones'>; look?: 'rows' | 'cards' }) {
+  const Look = look === 'cards' ? CardSheet : BetRows;
   return (
     <div className={BETKIT_ROOT} data-betkit="">
-      <CardSheet cards={day.cards} tones={day.labelTones} />
+      <Look cards={day.cards} tones={day.labelTones} />
     </div>
   );
 }

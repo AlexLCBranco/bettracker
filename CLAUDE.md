@@ -99,7 +99,8 @@ the whole website, but a redesign wider than a backlog item asks for is talked t
   on or taken off by hand always win over the rule. A claim inserts the reward into the bankroll once
   (`claimMission` in `src/lib/server/db.ts`); missions never change the Bets or Analytics totals.
 - Bet cards for the gauntlet whiteboard (BT-81, BT-82). What a card says: `betCards` in `src/lib/cards.ts`, the one
-  place. How it looks: `src/betkit/Cards.tsx`, the one drawing, used by "Copy cards" and by the betkit. One day's cards:
+  place. How it looks: `src/betkit/Cards.tsx`, used by "Copy cards" and the calendar's day cards; `src/betkit/Rows.tsx` (BT-144), the rows the
+  whiteboard shows: the kit's `BetCards` draws rows unless given `look="cards"`. One day's cards:
   `GET /api/cards?date=YYYY-MM-DD` (`src/lib/dayCards.ts`; behind the password; `readDay` asks the database for that
   day and its groups only, never every bet; nothing in bettracker calls it). The betkit (`src/betkit/kit.tsx`, built by
   `scripts/build-betkit.ts` into `public/betkit/`, not in git, served at `/bets/betkit/` without the password) keeps

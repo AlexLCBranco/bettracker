@@ -58,8 +58,8 @@ describe('rows to cards', () => {
     expect(card.game).toBe('Lakers @ Celtics · Celtics @ Knicks');
     expect(card.actual).toBe('');
     expect(card.lines).toEqual([
-      { text: 'Jokic 12+ ass', odds: '1.80', stake: '', pill: { label: 'Lost', tone: 'loss' }, actual: '11' },
-      { text: 'Celtics ML', odds: '', stake: '', pill: { label: 'Won', tone: 'win' }, actual: '' },
+      { text: 'Jokic 12+ ass', game: 'Lakers @ Celtics', situation: 'pregame', odds: '1.80', stake: '', pill: { label: 'Lost', tone: 'loss' }, actual: '11' },
+      { text: 'Celtics ML', game: 'Celtics @ Knicks', situation: 'pregame', odds: '', stake: '', pill: { label: 'Won', tone: 'win' }, actual: '' },
     ]);
     // inside a dutch, a combination split's actuals are one line
     const d = rowCard({ kind: 'dutch', dutchId: 'd', bets: [{ ...c, dutchId: 'd' }, bet({ dutchId: 'd' })] });

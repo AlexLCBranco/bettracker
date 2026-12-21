@@ -18,6 +18,7 @@ import { LadderAfter } from './LadderAfter';
 import { LadderPlan } from './LadderPlan';
 import { formatMoney, formatOdds, MONEY_SYMBOL, oddsFromText, ownProfit, parseNumber, profitMoney, winReturn, type MoneyScope } from '@/lib/money';
 import { MONEY_TEXT, MONEY_TITLE } from './moneyStyle';
+import { SITUATION_TAG, SITUATION_TEXT, SITUATION_TONE } from './situationStyle';
 import { betResultLabel, cashoutLabel, cashoutLine, readCashout, type CashoutMode } from '@/lib/cashout';
 import { useCashoutMode } from './useCashoutMode';
 import { RESULT_LABEL, RESULTS, SITUATIONS, type Bet, type BetInput, type Leg, type Result, type Situation, type WouldHave } from '@/lib/types';
@@ -148,7 +149,7 @@ function SituationTag({ bets, situation }: { bets: Bet[]; situation: Situation }
   return (
     <button
       type="button"
-      className={`inline-block w-8 rounded border px-0 py-px text-center text-[10px] font-bold tracking-wide ${live ? 'border-transparent bg-red-500/15 text-red-400 hover:bg-red-500/30 hover:text-red-200' : 'border-zinc-600 text-zinc-400 hover:border-zinc-400 hover:text-zinc-200'}`}
+      className={`${SITUATION_TAG} py-px ${SITUATION_TONE[situation]} ${live ? 'hover:bg-red-500/30 hover:text-red-200' : 'hover:border-zinc-400 hover:text-zinc-200'}`}
       title={live ? 'Live bet: click to switch to pregame' : 'Pregame bet: click to switch to live'}
       aria-label={`Switch to ${to}`}
       data-testid={live ? 'live-tag' : 'pre-tag'}
@@ -157,7 +158,7 @@ function SituationTag({ bets, situation }: { bets: Bet[]; situation: Situation }
         void undoGroup(live ? 'Switched to pregame' : 'Switched to live', undefined, () => Promise.all(bets.map((b) => update(b.id, { situation: to }, {}).catch(() => undefined))));
       }}
     >
-      {live ? 'LIVE' : 'PRE'}
+      {SITUATION_TEXT[situation]}
     </button>
   );
 }

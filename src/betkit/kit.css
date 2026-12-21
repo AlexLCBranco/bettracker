@@ -6,6 +6,9 @@
   --font-sans: var(--font-geist-sans);
 }
 @source "./Cards.tsx";
+@source "./Rows.tsx";
+@source "../components/OvertimeChip.tsx";
+@source "../components/situationStyle.ts";
 @source "../components/tone.ts";
 @source "../components/moneyStyle.ts";
 @source "../lib/labelTone.ts";

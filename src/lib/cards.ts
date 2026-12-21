@@ -10,7 +10,7 @@ import { chainLegs, chainPending, chainSummary, chainTotalOdds, chainWouldPay, i
 import { legGames } from './table';
 import { tidyText, type NameCasing } from './tidy';
 import { betTone, groupTone, resultTone, type Tone } from './tone';
-import { RESULT_LABEL, type Bet, type Leg, type Money } from './types';
+import { RESULT_LABEL, type Bet, type Leg, type Money, type Situation } from './types';
 import { formatUnits } from './units';
 import { groupNoBrainer, nbMark } from './noBrainer';
 import { overtimeOf, type OvertimeMark } from './overtime';
@@ -43,6 +43,9 @@ export interface CardPill {
 /** One line inside a card: a dutch's split, a shot's or a ladder's bet, a combination's leg. */
 export interface CardLine {
   text: string;
+  /** Its own game(s), "A @ B"; '' when none was entered. */
+  game: string;
+  situation: Situation;
   /** '' when the leg has no odds of its own. */
   odds: string;
   /** '' on a combination's legs (the stake is the bet's). */
@@ -70,6 +73,8 @@ export interface BetCard {
   count?: string;
   /** The game(s), "A @ B"; '' when none was entered. */
   game: string;
+  /** BT-144: placed live or pregame; "mixed" on a dutch, rollover or ladder with both (each line has its own). */
+  situation: Situation | 'mixed';
   odds: string;
   /** BT-118: on hover of a lost rollover's or ladder's odds: "would have paid R$ ..."; absent otherwise. */
   oddsTitle?: string;
@@ -139,7 +144,8 @@ const co = (b: Bet, unitsView: boolean) => {
 const betPill = (b: Bet): CardPill => ({ label: betResultLabel(b), tone: betTone(b) });
 const nameOf = (b: Bet, names?: NameCasing) => tidyText(b.betText || betLabel(b), names);
 const legName = (l: Leg, i: number, names?: NameCasing) => tidyText(l.selection.trim() || l.game.trim() || `Leg ${i + 1}`, names);
-const gameOf = (bets: Bet[], names?: NameCasing) => legGames(bets.flatMap((b) => b.legs), names).join(' · ');
+const gameOf = (bets: Pick<Bet, 'legs'>[], names?: NameCasing) => legGames(bets.flatMap((b) => b.legs), names).join(' · ');
+const situationOf = (bets: Bet[]): BetCard['situation'] => (bets.every((b) => b.situation === bets[0]!.situation) ? bets[0]!.situation : 'mixed');
 
 /** What happened on a bet: a solo's actual; a combination's legs that have one, "Jokic 12+ ass 11 · Celtics ML 111-112". */
 function actualOf(b: Bet, names?: NameCasing): string {
@@ -148,12 +154,12 @@ function actualOf(b: Bet, names?: NameCasing): string {
 }
 
 /** A whole bet as a line (a dutch's split, a shot's bet). */
-const betLine = (b: Bet, o: CardOptions): CardLine => ({ text: nameOf(b, o.names), odds: formatOdds(b.odds), stake: stakeText([b], !!o.unitsView), pill: betPill(b), actual: actualOf(b, o.names), ...ot(overtimeOf(b)), ...co(b, !!o.unitsView) });
+const betLine = (b: Bet, o: CardOptions): CardLine => ({ text: nameOf(b, o.names), game: gameOf([b], o.names), situation: b.situation, odds: formatOdds(b.odds), stake: stakeText([b], !!o.unitsView), pill: betPill(b), actual: actualOf(b, o.names), ...ot(overtimeOf(b)), ...co(b, !!o.unitsView) });
 const ot = (m: OvertimeMark | null | undefined) => (m ? { overtime: m } : {});
 
 /** A combination's legs as lines; none for a solo or a combination entered without legs. */
 const legLines = (b: Bet, names?: NameCasing): CardLine[] =>
-  b.type === 'combination' ? b.legs.map((l, i) => ({ text: legName(l, i, names), odds: formatOdds(l.odds), stake: '', pill: { label: RESULT_LABEL[l.result], tone: resultTone(l.result) }, actual: l.actual.trim(), ...ot(l.overtime), ...(b.noBrainer ? {} : nbMark(l.noBrainer)) })) : [];
+  b.type === 'combination' ? b.legs.map((l, i) => ({ text: legName(l, i, names), game: gameOf([{ legs: [l] }], names), situation: b.situation, odds: formatOdds(l.odds), stake: '', pill: { label: RESULT_LABEL[l.result], tone: resultTone(l.result) }, actual: l.actual.trim(), ...ot(l.overtime), ...(b.noBrainer ? {} : nbMark(l.noBrainer)) })) : [];
 
 const tagsOf = (bets: Bet[]) => {
   const tags = groupTags(bets);
@@ -170,6 +176,7 @@ export function rowCard(r: BetRow, o: CardOptions = {}): BetCard {
       kind: 'bet',
       title: nameOf(b, o.names),
       game: gameOf([b], o.names),
+      situation: b.situation,
       odds: formatOdds(b.odds),
       stake: stakeText([b], units),
       money: b.money,
@@ -193,6 +200,7 @@ export function rowCard(r: BetRow, o: CardOptions = {}): BetCard {
       title: dutchName(o.dutchNotes?.[r.dutchId], r.bets, o.names),
       count: `×${r.bets.length}`,
       game: gameOf(r.bets, o.names),
+      situation: situationOf(r.bets),
       odds: formatOdds(s.combinedOdds, 2),
       stake: stakeText(r.bets, units),
       money: r.bets[0]!.money,
@@ -213,6 +221,7 @@ export function rowCard(r: BetRow, o: CardOptions = {}): BetCard {
     // BT-89: a rollover is tagged "Rollover" and named by its bets; a ladder keeps "Ladder ×n"
     ...(ladder ? { title: `Ladder ×${s.bets.length}` } : { tag: 'Rollover', title: rolloverName(o.dutchNotes?.[r.rolloverId], r.bets, o.dutchNotes, o.names), count: `×${chainLegs(r.bets).length}` }),
     game: gameOf(s.bets, o.names),
+    situation: situationOf(s.bets),
     // BT-118: the legs' odds multiplied, whatever the result (never the 0.00 a dead dutch leg returned)
     odds: formatOdds(chainTotalOdds(r.bets, o.all ?? r.bets), 2),
     ...(s.outcome === 'lost' ? { oddsTitle: `would have paid ${formatMoney(chainWouldPay(r.bets, o.all ?? r.bets), profitMoney(s.bets[0]!.money))}` } : {}),
