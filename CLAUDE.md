@@ -73,6 +73,7 @@ the whole website, but a redesign wider than a backlog item asks for is talked t
 - The Ladders page (BT-139, `/ladders`: Log, and the sim at `?tab=sim`) stores only the ladders waiting for a first bet: the rest is the Bets log's ladders. Lists and record are `src/lib/ladderLog.ts`; its rows are
   `BetTable` with `ladderLog`, never a second ladder row, and a new settle key goes in `useSettle.ts` (`settleBetKey`, `settleChainKey`), used by both pages. All time, no period. The ladder
   figures live only here (Analytics keeps the Ladder row of its Type breakdown). `/ladder-sim` and `/analytics?tab=ladders` go there in the browser.
+- "In ladders" beside Net on the Bets page is `inLadders` (`src/lib/ladderLog.ts`): what is in ladders now, no period and no filter, one amount per money type, never added to Net.
 - A ladder on bonus money: what a rung puts on the next one, and in which money, is `ridesOn` (`src/lib/rollover.ts`): a won bonus rung rides its winnings only, as REAL money
   (`bankedMoney` on the chain, never the first bet's `money`); lost, it costs no real money. The Bonus filter keeps such a ladder whole (`byMoney`).
 - Starting a ladder ("New ladder", `src/components/NewLadder.tsx`): a won or cashed-out-in-profit bet becomes rung 1 (`canStartLadder`); a won rollover or one-sided dutch (`src/lib/ladderWins.ts`,

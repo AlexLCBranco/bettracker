@@ -7,7 +7,8 @@ import { moneyGroups } from './headline';
 import type { MoneyScope } from './money';
 import { chainPending, chainsOf, chainSummary, isLadder, ladderReport, type ChainSummary, type LadderProgress, type LadderReport } from './rollover';
 import { byMoney } from './scope';
-import type { Bet, Money } from './types';
+import type { LadderSeed } from './ladderSeed';
+import { MONEY, type Bet, type Money } from './types';
 
 /** Where a ladder came from. It stays what it was when the dutch or the PP is deleted since. */
 export type LadderFromKind = 'dutch' | 'pp' | 'win' | 'bet';
@@ -48,6 +49,24 @@ export function ladderItems(bets: Bet[], scope: MoneyScope = 'both'): LadderItem
 }
 
 export const isPlaying = (x: LadderItem) => chainPending(x.summary.outcome);
+
+/**
+ * The money in ladders now, beside the Bets page's Net (which leaves it out until a ladder is over): what rides on each
+ * rung being played, what a won rung holds for the next one, and what a ladder with no bet yet was started with. One
+ * amount per money: a bonus ladder's is B$ until a rung wins. No period and no filter: it is what is in them now.
+ */
+export function inLadders(bets: Bet[], seeds: LadderSeed[], scope: Exclude<MoneyScope, 'both'>): { ladders: number; amounts: { money: Money; amount: number }[] } {
+  const playing = ladderItems(bets, scope).filter(isPlaying);
+  const waiting = seeds.filter((s) => s.money === scope || (scope === 'real' && s.money === 'bonus'));
+  const sum = new Map<Money, number>();
+  const add = (m: Money, n: number) => sum.set(m, round2((sum.get(m) ?? 0) + n));
+  for (const s of waiting) add(s.money, s.amount);
+  for (const { summary: s } of playing) {
+    if (s.outcome === 'open') add(s.bankedMoney, s.banked);
+    else for (const b of s.bets) if (b.result === 'pending') add(b.money, b.stake);
+  }
+  return { ladders: playing.length + waiting.length, amounts: MONEY.flatMap((money) => (sum.get(money) ? [{ money, amount: sum.get(money)! }] : [])) };
+}
 
 /** What a ladder's row says on the Ladders page: what rides now, or what it came to. */
 export function ladderLine(s: ChainSummary, p: LadderProgress, money: (n: number, m: Money) => string): string {

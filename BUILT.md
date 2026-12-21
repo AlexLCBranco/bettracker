@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-20
+- The money in ladders is shown beside Net on the Bets page (v0.195.0)
+  "In ladders" adds up what rides on the rungs being played, what a won rung holds for the next one, and ladders waiting for their first bet; the period and filters do not change it, and a click opens the Ladders page.
 - Start ladder just starts it: the money goes in, the first bet comes when you want (v0.194.0)
   No bet form any more: the amount leaves the double dutch's win and the bankroll at once, the ladder waits on the Ladders page for "Add first bet", and "Remove", "Delete ladder" or undo puts the money back.
 - Dutch-ish: a dutch whose splits do not pay the same says so in its tag (v0.193.0)

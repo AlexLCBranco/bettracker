@@ -2,13 +2,17 @@
 
 // BT-55: the Bets page's headline tiles: Net (with a sparkline and the small figures under it), Bankroll, Open.
 
-import { useState, type ReactNode } from 'react';
+import Link from 'next/link';
+import { useMemo, useState, type ReactNode } from 'react';
+import { inLadders } from '@/lib/ladderLog';
 import { otherParts, sparkPath, type HeadlineGroup } from '@/lib/headline';
 import type { CountedKind } from '@/lib/dutch';
 import { formatMoney } from '@/lib/money';
 import { formatPercent } from '@/lib/stats';
 import { formatUnits } from '@/lib/units';
+import { useApp } from './AppProvider';
 import { BankrollBar, HeadlineUnitSize } from './Bankroll';
+import { MONEY_TEXT } from './moneyStyle';
 import { segmentText, type Segment } from '@/lib/bestWorst';
 
 const tone = (n: number) => (n > 0 ? 'text-emerald-400' : n < 0 ? 'text-red-400' : 'text-zinc-100');
@@ -94,13 +98,39 @@ function WinLoss({ s, testId, other }: { s: HeadlineGroup['summary']; testId?: s
   );
 }
 
+/** Beside Net: the money in ladders now, whatever the period or the filters; nothing with none. */
+function InLadders({ g }: { g: HeadlineGroup }) {
+  const { bets, waitingLadders, units } = useApp();
+  const { ladders, amounts } = useMemo(() => inLadders(bets, waitingLadders, g.money), [bets, waitingLadders, g.money]);
+  if (!amounts.length) return null;
+  return (
+    <Link
+      href="/ladders"
+      className="group border-l border-zinc-800 pl-3 leading-none"
+      title={`In ${ladders} ${ladders === 1 ? 'ladder' : 'ladders'} now, whatever the period: it is not in Net until a ladder is over. Click to open them.`}
+      data-testid="in-ladders"
+    >
+      <span className="block text-[10px] font-medium uppercase tracking-wide text-zinc-500 group-hover:text-zinc-300">In ladders</span>
+      {amounts.map(({ money, amount }) => {
+        const unit = g.units ? units.unitSizes[money] : null;
+        return (
+          <span key={money} className={`mt-1 block whitespace-nowrap text-sm font-semibold tabular-nums leading-none ${MONEY_TEXT[money] || 'text-zinc-100'}`}>
+            {unit ? `${formatUnits(amount / unit)} · ` : ''}
+            {formatMoney(amount, money)}
+          </span>
+        );
+      })}
+    </Link>
+  );
+}
+
 /** One money group's Net: the big figure, the sparkline, then ROI, win rate, wagered and bonus as small text. */
 function NetGroup({ g, many, other }: { g: HeadlineGroup; many: boolean; other?: OtherPick }) {
   const s = g.summary;
   const fmt = fmtOf(g);
   return (
     <div className="min-w-0" data-testid={`stat-net-${g.money}`}>
-      <div className="flex items-end gap-3">
+      <div className="flex flex-wrap items-end gap-x-3 gap-y-1.5">
         <span className={`text-3xl font-bold tabular-nums leading-none ${tone(s.netProfit)}`} data-testid={many ? `stat-net-${g.money}-value` : 'stat-net-value'}>
           {fmt(s.netProfit, true)}
         </span>
@@ -110,6 +140,7 @@ function NetGroup({ g, many, other }: { g: HeadlineGroup; many: boolean; other?:
           </span>
         )}
         <Spark values={g.curve} />
+        <InLadders g={g} />
       </div>
       <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-zinc-400">
         <span data-testid={many ? undefined : 'stat-roi'}>

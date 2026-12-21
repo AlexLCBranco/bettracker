@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { breakdown } from '@/lib/analytics';
 import { countBets } from '@/lib/dutch';
-import { isPlaying, ladderGroups, ladderItems, ladderLine, ladderRecord } from '@/lib/ladderLog';
+import { inLadders, isPlaying, ladderGroups, ladderItems, ladderLine, ladderRecord } from '@/lib/ladderLog';
 import { withLadderWins } from '@/lib/ladderMoney';
 import { chainSummary, ladderProgress, ladderReport } from '@/lib/rollover';
 import { byMoney } from '@/lib/scope';
@@ -84,5 +84,28 @@ describe('the record', () => {
       ['hypothetical', 1, 70],
     ]);
     expect(ladderGroups(ladderItems(all, 'hypothetical'), 'hypothetical').map((g) => g.money)).toEqual(['hypothetical']);
+  });
+});
+
+describe('the money in ladders now', () => {
+  const g = { goalRungs: null, goalAmount: null, taken: false };
+  const r = (id: string, over: Partial<Bet>) => bet({ rolloverId: id, ladder: g, stake: 100, odds: 2, ...over });
+  const seed = (id: string, money: Bet['money'], amount: number) => ({ id, money, amount, book: '', source: null, goalRungs: null, goalAmount: null, createdAt: '2026-12-20T12:00:00.000Z' });
+  it('what rides, what a won rung holds and what waits for a first bet; not a lost or taken ladder, nor a plain bet or rollover', () => {
+    const bets = [
+      r('won', { result: 'won' }),
+      r('two', { result: 'won', createdAt: '2026-12-01T10:00:00Z' }), r('two', { stake: 200, createdAt: '2026-12-02T10:00:00Z' }),
+      r('lost', { result: 'lost' }),
+      r('taken', { result: 'won', ladder: { ...g, taken: true } }),
+      bet({ stake: 7 }), bet({ stake: 9, rolloverId: 'shot' }),
+    ];
+    expect(inLadders(bets, [seed('s', 'real', 50)], 'real')).toEqual({ ladders: 3, amounts: [{ money: 'real', amount: 450 }] });
+    expect(inLadders(bets.slice(3), [], 'real')).toEqual({ ladders: 0, amounts: [] });
+  });
+  it('money types are never added together; a bonus rung won holds its winnings as real money', () => {
+    const bets = [r('b', { money: 'bonus' }), r('bw', { money: 'bonus', odds: 3, result: 'won' }), r('h', { money: 'hypothetical' })];
+    const seeds = [seed('s', 'hypothetical', 3500), seed('sb', 'bonus', 10)];
+    expect(inLadders(bets, seeds, 'real').amounts).toEqual([{ money: 'real', amount: 200 }, { money: 'bonus', amount: 110 }]);
+    expect(inLadders(bets, seeds, 'hypothetical')).toEqual({ ladders: 2, amounts: [{ money: 'hypothetical', amount: 3600 }] });
   });
 });
