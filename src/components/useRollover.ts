@@ -10,7 +10,7 @@ import { formatMoney, formatOdds } from '@/lib/money';
 import { ladderSource } from '@/lib/ladderStart';
 import { canBank, canBeRungOne, payoutOf, canStartLadder, chainLegs, chainOrder, chainSummary, detachPlan, isLadder, ladderOf, newRolloverId, ridesOn } from '@/lib/rollover';
 import { pickForm } from '@/lib/planForm';
-import { placedText, plannedOf, splitPlan, withPlanned } from '@/lib/ladderPlan';
+import { placedText, plannedOf, splitPlan, toPlay, withPlanned } from '@/lib/ladderPlan';
 import type { Bet, BetInput, Ladder, PlannedPick } from '@/lib/types';
 import { useApp } from './AppProvider';
 import { useHiddenLadder } from './useOpenLadder';
@@ -125,13 +125,15 @@ export function useRollover(settle: Settler): Rollover {
       const first = chainOrder(chain)[0]!;
       const held = chain.filter((b) => b.ladder);
       const { goalRungs, goalAmount } = ladderOf(chain);
+      const settled = plannedOf(chain).filter((p) => p.result);
+      const rest = toPlay(plannedOf(chain)).filter((p) => !picks.some((x) => x.id === p.id));
       openNew({ ...pickForm(picks, defaults.sport), stake: String(first.stake), money: first.money, book: first.book }, undefined, {
         goalRungs,
         goalAmount,
         // `planned` empty still hands over: the picks themselves leave the old ladder
-        planned: plannedOf(chain).filter((p) => !picks.some((x) => x.id === p.id)),
-        note: picks.length > 1 ? placedText(picks.length, plannedOf(chain).filter((p) => !picks.some((x) => x.id === p.id))) : undefined,
-        onStarted: () => Promise.all(held.map((b) => update(b.id, { ladder: withPlanned(b.ladder!, []) }, {}).catch(() => undefined))),
+        planned: rest,
+        note: picks.length > 1 ? placedText(picks.length, rest) : undefined,
+        onStarted: () => Promise.all(held.map((b) => update(b.id, { ladder: withPlanned(b.ladder!, settled) }, {}).catch(() => undefined))),
       });
     },
     setPlanned(chain, planned, label) {
@@ -143,9 +145,10 @@ export function useRollover(settle: Settler): Rollover {
       self.addLeg(chain, undefined, [pick]);
     },
     placeAll(chain) {
-      const { ready, waiting } = splitPlan(plannedOf(chain));
-      if (!ready.length) return notify('Nothing placed: no planned pick has odds yet', 'error');
       const outcome = chainSummary(chain, bets).outcome;
+      const picks = plannedOf(chain);
+      const { ready, waiting } = splitPlan(outcome === 'pending' || outcome === 'open' ? picks : toPlay(picks));
+      if (!ready.length) return notify('Nothing placed: no planned pick has odds yet', 'error');
       const rung = playingRung(chain);
       if (!rung) return outcome === 'open' ? self.addLeg(chain, undefined, ready) : self.startFromPlan(chain, ready);
       const sport = asLegs(rung).at(-1)!.sport;

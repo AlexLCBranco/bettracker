@@ -14,6 +14,7 @@ import { DayNoteChip } from './DayNote';
 import { duplicateForm } from '@/lib/form';
 import { isEstimated } from '@/lib/voidLegs';
 import { GoalBars, RungBar } from './LadderBars';
+import { LadderAfter } from './LadderAfter';
 import { LadderPlan } from './LadderPlan';
 import { formatMoney, formatOdds, MONEY_SYMBOL, oddsFromText, ownProfit, parseNumber, profitMoney, winReturn, type MoneyScope } from '@/lib/money';
 import { MONEY_TEXT, MONEY_TITLE } from './moneyStyle';
@@ -1254,7 +1255,8 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
             </div>
           )}
           {rung && rollover.legFor === rolloverId && <AddLeg key={`${rung.id}:${rollover.legPick?.id ?? ''}`} rung={rung} pick={rollover.legPick} onAdd={(leg) => rollover.putLeg(bets, leg)} onClose={rollover.closeLeg} />}
-          {ladder && (chainPending(s.outcome) || !!progress?.goal.planned) && <LadderPlan chain={bets} state={isOpen ? 'open' : chainPending(s.outcome) ? 'playing' : 'over'} rollover={rollover} onGoal={goalOpen || hasGoal ? null : () => setGoalOpen(true)} />}
+          {ladder && chainPending(s.outcome) && <LadderPlan chain={bets} state={isOpen ? 'open' : 'playing'} rollover={rollover} onGoal={goalOpen || hasGoal ? null : () => setGoalOpen(true)} />}
+          {ladder && !chainPending(s.outcome) && <LadderAfter chain={bets} rollover={rollover} />}
           {goalOpen && ladder && (
             <GoalEditor
               goal={ladderOf(bets)}

@@ -13,10 +13,9 @@ import type { Rollover } from './useRollover';
 const PLACE = {
   playing: { label: 'Place as leg', title: 'Place it on the ladder now, next to the legs still playing', all: 'Place all as legs', allTitle: 'Place every planned pick on the ladder now, next to the legs still playing' },
   open: { label: 'Place as next rung', title: 'Place it as the next rung, with the whole payout', all: 'Place all as next rung', allTitle: 'Place every planned pick together as the next rung, with the whole payout' },
-  over: { label: 'Start new ladder', title: 'Start a new ladder with this pick; the rest of the plan goes with it', all: 'Start new ladder with all', allTitle: 'Start a new ladder with every planned pick on its first rung' },
 };
 
-/** The picks planned next on a ladder: added, changed, placed when he is ready, or taken off. Once it is over, any of them starts a new one. */
+/** The picks planned next on a ladder: added, changed, placed when he is ready, or taken off. Once it is over: LadderAfter. */
 export function LadderPlan({ chain, state, rollover, onGoal }: { chain: Bet[]; state: keyof typeof PLACE; rollover: Rollover; onGoal: (() => void) | null }) {
   const { bets } = useApp();
   // the pick being typed: 'new', or the id of the one being changed
@@ -27,7 +26,6 @@ export function LadderPlan({ chain, state, rollover, onGoal }: { chain: Bet[]; s
   const link = 'rounded border border-dashed border-zinc-700 px-1.5 text-[11px] leading-5 text-zinc-300 hover:border-zinc-500 hover:text-white';
   return (
     <div className="mt-1 space-y-1 text-xs" data-testid="ladder-plan" onClick={(e) => e.stopPropagation()}>
-      {state === 'over' && <div className="text-zinc-400">This ladder is over. Start a new one with what was planned:</div>}
       {picks.map((p) =>
         typing === p.id ? (
           <PlanForm
@@ -48,7 +46,7 @@ export function LadderPlan({ chain, state, rollover, onGoal }: { chain: Bet[]; s
             <span className="tabular-nums text-zinc-400">{plannedOdds(p)}</span>
             <PlannedDay date={p.date} />
             <span className="ml-auto flex gap-1">
-              <button type="button" className="rounded px-1.5 font-semibold text-indigo-200 hover:bg-indigo-600/30" title={PLACE[state].title} onClick={() => (state === 'over' ? rollover.startFromPlan(chain, [p]) : rollover.placePlanned(chain, p))}>
+              <button type="button" className="rounded px-1.5 font-semibold text-indigo-200 hover:bg-indigo-600/30" title={PLACE[state].title} onClick={() => rollover.placePlanned(chain, p)}>
                 {PLACE[state].label}
               </button>
               <button type="button" className="rounded px-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-white" title="Take it off the plan" aria-label={`Remove planned ${p.selection}`} onClick={() => rollover.setPlanned(chain, picks.filter((x) => x.id !== p.id), `Not planned any more: ${p.selection}`)}>
@@ -72,7 +70,7 @@ export function LadderPlan({ chain, state, rollover, onGoal }: { chain: Bet[]; s
           )}
         </div>
       )}
-      {state === 'over' ? null : typing === 'new' ? (
+      {typing === 'new' ? (
         <PlanForm onSave={put} onClose={() => setTyping(null)} stay />
       ) : (
         <div className="flex gap-1.5">
@@ -92,19 +90,20 @@ export function LadderPlan({ chain, state, rollover, onGoal }: { chain: Bet[]; s
 
 export const plannedOdds = (p: PlannedPick) => (p.odds == null ? 'no odds yet' : `@ ${formatOdds(p.odds, 2)}`);
 
-/** A planned pick's game day, amber once it has passed. */
-export function PlannedDay({ date }: { date: string }) {
+/** A planned pick's game day, amber once it has passed (not when its result is in). */
+export function PlannedDay({ date, settled = false }: { date: string; settled?: boolean }) {
   const today = todayISO();
   if (!date) return null;
+  const late = date < today && !settled;
   return (
-    <span className={date < today ? 'text-amber-300' : 'text-zinc-400'} title={date < today ? 'Its game day has passed' : undefined} data-testid="planned-day">
+    <span className={late ? 'text-amber-300' : 'text-zinc-400'} title={late ? 'Its game day has passed' : undefined} data-testid="planned-day">
       {date === today ? 'today' : formatDayMonth(date)}
     </span>
   );
 }
 
-/** `stay`: it empties for the next pick after each one; Esc closes it. `startDay`: a new pick's game day, dd/mm/yyyy. */
-export function PlanForm({ pick, onSave, onClose, stay = false, startDay = '' }: { pick?: PlannedPick; onSave(p: PlannedPick): void; onClose(): void; stay?: boolean; startDay?: string }) {
+/** `stay`: it empties for the next pick after each one; Esc closes it. `startDay`: a new pick's game day, dd/mm/yyyy. `add`: the button's words for a new pick. */
+export function PlanForm({ pick, onSave, onClose, stay = false, startDay = '', add = 'Plan it' }: { pick?: PlannedPick; onSave(p: PlannedPick): void; onClose(): void; stay?: boolean; startDay?: string; add?: string }) {
   const { suggestFor } = useApp();
   const [text, setText] = useState(pick?.selection ?? '');
   const [price, setPrice] = useState(pick?.odds == null ? '' : formatOdds(pick.odds));
@@ -127,7 +126,7 @@ export function PlanForm({ pick, onSave, onClose, stay = false, startDay = '' }:
       onSubmit={(e) => {
         e.preventDefault();
         if (!ready) return;
-        onSave({ id: pick?.id ?? crypto.randomUUID(), selection: text.trim(), odds, date: date ?? '' });
+        onSave({ id: pick?.id ?? crypto.randomUUID(), selection: text.trim(), odds, date: date ?? '', ...(pick?.result ? { result: pick.result } : {}) });
         if (!stay) return;
         setText('');
         setPrice('');
@@ -141,7 +140,7 @@ export function PlanForm({ pick, onSave, onClose, stay = false, startDay = '' }:
       </span>
       <DayInput value={day} onChange={setDay} label="Planned game day" />
       <button type="submit" className="btn py-0.5 text-xs" disabled={!ready}>
-        {pick ? 'Save' : 'Plan it'}
+        {pick ? 'Save' : add}
       </button>
       <button type="button" className="py-0.5 text-zinc-400 hover:text-white" onClick={onClose}>
         Close

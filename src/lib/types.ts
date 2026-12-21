@@ -149,7 +149,12 @@ export interface PlannedPick {
   odds: number | null;
   /** Its game day, "YYYY-MM-DD"; empty = not given. */
   date: string;
+  /** On a ladder that is over: how the pick did, never placed (src/lib/ladderAfter.ts); missing = not known yet. */
+  result?: PickResult;
 }
+
+export const PICK_RESULTS = ['won', 'lost', 'void'] as const;
+export type PickResult = (typeof PICK_RESULTS)[number];
 
 /** What a client sends to create a bet. */
 export type BetInput = Omit<Bet, 'id' | 'createdAt' | 'updatedAt' | 'legs' | 'pictures' | 'toLadder' | 'fromWin'> & { legs: Omit<Leg, 'id'>[] };

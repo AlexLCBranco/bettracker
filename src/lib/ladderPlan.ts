@@ -3,7 +3,7 @@
 
 import { isValidISODate } from './dates';
 import { chainSummary, chainTotalOdds, isLadder, ladderOf, ridesOn } from './rollover';
-import type { Bet, Ladder, Money, PlannedPick } from './types';
+import { PICK_RESULTS, type Bet, type Ladder, type Money, type PickResult, type PlannedPick } from './types';
 
 export const MAX_PLANNED = 30;
 
@@ -14,7 +14,7 @@ export function readPlanned(raw: unknown): PlannedPick[] {
     const r = (x ?? {}) as Record<string, unknown>;
     const selection = typeof r.selection === 'string' ? r.selection.trim().slice(0, 200) : '';
     if (!selection || typeof r.id !== 'string' || !r.id) return [];
-    return [{ id: r.id, selection, odds: typeof r.odds === 'number' && Number.isFinite(r.odds) && r.odds > 1 ? r.odds : null, date: typeof r.date === 'string' && isValidISODate(r.date) ? r.date : '' }];
+    return [{ id: r.id, selection, odds: typeof r.odds === 'number' && Number.isFinite(r.odds) && r.odds > 1 ? r.odds : null, date: typeof r.date === 'string' && isValidISODate(r.date) ? r.date : '', ...(PICK_RESULTS.includes(r.result as PickResult) ? { result: r.result as PickResult } : {}) }];
   });
 }
 
@@ -35,6 +35,9 @@ export const plannedOf = (chain: Bet[]): PlannedPick[] => byGameDay(ladderOf(cha
 export function splitPlan(picks: PlannedPick[]): { ready: PlannedPick[]; waiting: PlannedPick[] } {
   return { ready: picks.filter((p) => p.odds != null), waiting: picks.filter((p) => p.odds == null) };
 }
+
+/** The picks still to play, which can start a new ladder; one with a result stays with the ladder it is about. */
+export const toPlay = (picks: PlannedPick[]): PlannedPick[] => picks.filter((p) => !p.result);
 
 /** What "Place all" did: "Placed 2. Still planned: X, no odds yet". */
 export const placedText = (placed: number, waiting: PlannedPick[]) => `Placed ${placed}.${waiting.length ? ` Still planned: ${waiting.map((p) => p.selection).join(' and ')}, no odds yet` : ''}`;

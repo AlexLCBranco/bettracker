@@ -12,10 +12,15 @@ const MAX_PIECES = 20;
 /** A rung's legs: one piece each, coloured as it settles. */
 export function RungBar({ bet }: { bet: Bet }) {
   const { marks, done } = rungBar(bet);
-  const text = `${done} of ${marks.length} ${marks.length === 1 ? 'leg' : 'legs'} done`;
+  return <MarkBar marks={marks} label="Rung progress" text={`${done} of ${marks.length} ${marks.length === 1 ? 'leg' : 'legs'} done`} testId="rung-bar" />;
+}
+
+/** One piece per mark, with the words next to it. */
+export function MarkBar({ marks, label, text, testId }: { marks: LegMark[]; label: string; text: string; testId: string }) {
+  const done = marks.filter((m) => m !== 'open').length;
   return (
-    <div className="mt-1 flex max-w-xs items-center gap-2" data-testid="rung-bar">
-      <div className="flex h-1.5 flex-1 gap-0.5" role="progressbar" aria-label="Rung progress" aria-valuemin={0} aria-valuemax={marks.length} aria-valuenow={done} aria-valuetext={text}>
+    <div className="mt-1 flex max-w-xs items-center gap-2" data-testid={testId}>
+      <div className="flex h-1.5 flex-1 gap-0.5" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={marks.length} aria-valuenow={done} aria-valuetext={text}>
         {marks.map((m, i) => (
           <span key={i} className={`flex-1 rounded-full ${MARK[m]}`} data-mark={m} />
         ))}
