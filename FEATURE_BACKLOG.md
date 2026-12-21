@@ -18,18 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-149 — The two halves of a split shot as one row while they are the same
-**In short:** A shot split in half shows as one row marked "2 halves" until the halves differ.
-**Batch:** D
-**Why (owner, 2026-12-21):** same talk as BT-148. Live, "Trae Young 1 more ass" 1/2 and 2/2 are two full blocks with the same name, stake, odds and bet; a split dutch shows as two identical three-row blocks. The owner agreed to the merge and to showing each half's numbers with "×2".
-**What:**
-- While both halves of a split (`splitShot`, the "1/2" and "2/2" pair) have the same bets, the same results and no leg added to either, draw them as ONE block with a "2 halves" chip in place of "1/2" and "2/2".
-- Numbers are each half's, with a multiplier, never summed by this item: stake "0,5u ×2", +/- "+1,2u ×2". Odds as the bet row shows them today. The "Split shot: H$ 2.000,00 @ 1.70 → H$ 3.400,00" caption goes into the blue line of the row: "Split shot H$ 2.000,00 @ 1.70 → H$ 3.400,00 · each half banked H$ 1.700,00, needs 1.06+".
-- With BT-148 a merged pair of one-bet halves is a single row. A split dutch merges the same way: one block, not two.
-- The moment the halves differ (a leg added to one, one closed, one settled differently, joined back) they are two blocks again, as today. "+ Leg" on the merged row asks nothing new: it adds to the first half and the row splits.
-- Day totals, counts ("11 bets"), Analytics and the whiteboard cards do not change: this is drawing only.
-**Tests:** unit: two equal halves give one merged model with ×2 texts; any difference gives two. e2e: split a banked shot, see one "2 halves" row; add a leg, see two blocks; the day's bet count is the same before and after the split is drawn merged.
-
 ### BT-150 — Bets table: numbers nearer the names, a narrower actions column, the no-brainer colour across the row
 **In short:** On a wide screen the stake and odds sit close to the bet's name, the empty space on the right shrinks, and a no-brainer row is yellow all the way across.
 **Batch:** D

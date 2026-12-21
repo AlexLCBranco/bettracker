@@ -4,7 +4,8 @@
 import { countBets, groupRows, rowBets, type BetRow } from './dutch';
 import { comboHits, dutchHits } from './hits';
 import { profit, profitMoney } from './money';
-import { togetherParts } from './splitShot';
+import type { DutchNotes } from './dutchNotes';
+import { sameHalves, togetherParts } from './splitShot';
 import { collapseRollovers } from './rollover';
 import { showGame, tidyGame, tidyNames, type NameCasing } from './tidy';
 import type { Bet, Leg, Money } from './types';
@@ -105,6 +106,34 @@ export function blockAt(rows: BetRow[], i: number): { lead: DutchRow; shots: Sho
     shots.push(r);
   }
   return i <= j + shots.length ? { lead, shots, last: i === j + shots.length } : null;
+}
+
+/** A row as drawn; `twin`: the same row of the other half of a split shot, drawn in this one. */
+export interface DrawnRow {
+  row: BetRow;
+  twin?: BetRow;
+}
+
+/**
+ * BT-149: a day's rows as drawn: the two halves of a split shot are one block while they are the same (every row of
+ * one half beside its own in the other). Drawing only: counts and totals read the rows themselves.
+ */
+export function mergeHalves(rows: BetRow[], all: Bet[], notes: DutchNotes = {}): DrawnRow[] {
+  const from = (r: BetRow) => rowBets(r).find((b) => b.splitFrom)?.splitFrom;
+  const what = (r: BetRow) => `${r.kind}:${rowBets(r).map((b) => b.splitFrom?.bet).sort().join()}`;
+  const twins = new Map<BetRow, BetRow>();
+  for (const id of new Set(rows.flatMap((r) => from(r)?.id ?? []))) {
+    if (!sameHalves(id, all, notes)) continue;
+    const mine = rows.filter((r) => from(r)?.id === id);
+    const n = Math.min(...mine.map((r) => from(r)!.n));
+    const one = mine.filter((r) => from(r)!.n === n);
+    const two = mine.filter((r) => from(r)!.n !== n);
+    const pairs = one.map((r) => [r, two.find((x) => what(x) === what(r))] as const);
+    // a half that is not all on this day is drawn on its own
+    if (one.length === two.length && pairs.every(([, t]) => t)) for (const [r, t] of pairs) twins.set(r, t!);
+  }
+  const gone = new Set(twins.values());
+  return rows.filter((r) => !gone.has(r)).map((row) => ({ row, ...(twins.has(row) ? { twin: twins.get(row)! } : {}) }));
 }
 
 /** Rows cut into runs of one day, in the order given (a new header whenever the date changes); by bet date unless told. */

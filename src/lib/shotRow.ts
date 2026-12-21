@@ -20,6 +20,14 @@ export function onlyBet(chain: Bet[]): Bet | null {
   return legs.length === 1 && legs[0]!.length === 1 ? legs[0]![0]! : null;
 }
 
+/** BT-149: two halves of a split shot drawn as one: what the shot was, and what each half has banked. `was`: "H$ 2.000,00 @ 1.70 → H$ 3.400,00". */
+export function halvesLine(was: string, one: Bet[], two: Bet[], all: Bet[]): string {
+  const [a, b] = [chainSummary(one, all), chainSummary(two, all)];
+  const [x, y] = [a, b].map((s) => formatMoney(s.banked, s.bankedMoney));
+  const now = a.outcome === 'open' ? `${x === y ? `each half banked ${x}` : `the halves banked ${x} and ${y}`}, ${needsText(a)}` : shotLine(one, all).text;
+  return [`Split shot ${was}`, now].filter(Boolean).join(' · ');
+}
+
 export type ShotRows = { rows: 1; bet: Bet; line: string } | { rows: 2; legs: Bet[][] };
 
 /** One row, or a header over the legs. */

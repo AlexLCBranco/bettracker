@@ -78,6 +78,8 @@ the whole website, but a redesign wider than a backlog item asks for is talked t
   rollover's header goes in `menu` of `RolloverGroup`, which both use. Two legs or more, a dutch as its one leg, or a ladder: header plus legs.
 - Splitting a banked shot (`src/lib/splitShot.ts`, `/api/bets/split`): the bets themselves are halved, with the WHOLE dutch it came from (lost split too), so each half is an ordinary shot at the same odds and counts as its own bet (owner, 2026-12-21). `splitFrom` on each bet
   only says they were one (the 1/2 marks, "Join back", one bet for a mission, a dutch ladder's money taken from every part): no total reads it. Offered from 2u started on; refused if any total would move by a cent.
+- Two halves drawn as one (BT-149): `mergeHalves` (`src/lib/table.ts`) gives a day's rows as drawn, `twin` being the other half's own row, while `sameHalves` holds. Drawing only: counts, totals, cards and `days` keep both rows, amounts are never
+  added up (`halfTexts`), and an action on the row goes on the first half. The Bets page skips the undrawn half's key for the arrows and picks both for a selection.
 - A ladder on bonus money: what a rung puts on the next one, and in which money, is `ridesOn` (`src/lib/rollover.ts`): a won bonus rung rides its winnings only, as REAL money
   (`bankedMoney` on the chain, never the first bet's `money`); lost, it costs no real money. The Bonus filter keeps such a ladder whole (`byMoney`).
 - Starting a ladder ("New ladder", `src/components/NewLadder.tsx`): a won or cashed-out-in-profit bet becomes rung 1 (`canStartLadder`); a won rollover or one-sided dutch (`src/lib/ladderWins.ts`,

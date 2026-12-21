@@ -37,18 +37,18 @@ test('split a banked shot in the list, undo it, then join it back from its row',
   await panel.screenshot({ path: test.info().outputPath('after.png') });
   await page.keyboard.press('Escape');
 
-  // the log: what it was, once, over its two halves
-  await expect(rows).toHaveCount(3);
-  await expect(page.getByTestId('split-line')).toHaveCount(1);
-  await expect(page.getByTestId('split-line')).toContainText(/2\.000,00 @ 1\.70 → R\$\s3\.400,00/);
-  await expect(rows.getByTestId('part-chip')).toHaveText(['1/2', '2/2']);
+  // the log: one row for the two halves (BT-149), with what the shot was
+  await expect(rows).toHaveCount(2);
+  await expect(page.getByTestId('halves-chip')).toHaveText('2 halves');
+  await expect(rows.getByTestId('part-chip')).toHaveCount(0);
+  await expect(page.getByTestId('split-line')).toHaveCount(0);
   expect(await page.getByTestId('bet-table-scroll').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   await page.screenshot({ path: test.info().outputPath('log.png') });
 
   await saved(page);
   await page.keyboard.press('Control+z');
   await expect(rows).toHaveCount(2);
-  await expect(page.getByTestId('split-line')).toHaveCount(0);
+  await expect(page.getByTestId('halves-chip')).toHaveCount(0);
 
   const row = page.locator(`[data-key="rollover:${r}"]`);
   const menu = async (name: string) => {
@@ -57,12 +57,13 @@ test('split a banked shot in the list, undo it, then join it back from its row',
     await page.getByRole('menuitem', { name }).click();
   };
   await menu('Split in half');
-  await expect(rows).toHaveCount(3);
+  await expect(page.getByTestId('halves-chip')).toHaveCount(1);
   await page.reload();
   await page.getByLabel('Search bets').fill(tag);
   await page.getByLabel('Search bets').blur();
-  await expect(rows.getByTestId('part-chip')).toHaveText(['1/2', '2/2']);
+  await expect(page.getByTestId('halves-chip')).toHaveCount(1);
   await menu('Join back');
+  await expect(page.getByTestId('halves-chip')).toHaveCount(0);
   await expect(rows).toHaveCount(2);
   await saved(page);
   expect((await betsTagged(request, tag)).map((b) => b.stake).sort()).toEqual([1000, 2000]);

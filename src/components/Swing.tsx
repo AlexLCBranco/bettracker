@@ -15,9 +15,18 @@ const tone = (n: number) => (n > 0 ? 'text-emerald-400/80' : n < 0 ? 'text-red-4
 const TITLE = 'Swing: the full distance between winning and losing (profit if it wins + stake if it loses)';
 
 /** Under a row's +/-: the swing of its bets (a dutch or rollover: summed), "–" void, "?" a cash-out not marked. */
-export function SwingLine({ bets }: { bets: Bet[] }) {
+/** `twin`: the other half of a split shot, drawn in the same row (BT-149). */
+export function SwingLine({ bets, twin }: { bets: Bet[]; twin?: Bet[] }) {
   const on = useSwing();
   if (!on) return null;
+  const same = !!twin && JSON.stringify(swingTotals(twin)) === JSON.stringify(swingTotals(bets));
+  if (twin && !same)
+    return (
+      <>
+        <SwingLine bets={bets} />
+        <SwingLine bets={twin} />
+      </>
+    );
   const each = bets.map(swingOf);
   if (each.some((s) => s === null)) return null;
   const { totals, unmarked } = swingTotals(bets);
@@ -38,6 +47,7 @@ export function SwingLine({ bets }: { bets: Bet[] }) {
     <div className="text-[11px] font-normal" data-testid="swing">
       <span className="text-zinc-500">swing </span>
       {text}
+      {same && ' ×2'}
     </div>
   );
 }

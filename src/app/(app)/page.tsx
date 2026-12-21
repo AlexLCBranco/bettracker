@@ -8,6 +8,7 @@ import { BulkBar } from '@/components/BulkBar';
 import { useMarquee } from '@/components/useMarquee';
 import { rangeKeys, selectedRows, toggleKey, topKey } from '@/lib/selection';
 import { onlyBet } from '@/lib/shotRow';
+import { mergeHalves } from '@/lib/table';
 import { Autocomplete } from '@/components/Autocomplete';
 import { BetTable, COLS } from '@/components/BetTable';
 import { usePlannedRows } from '@/components/PlannedBets';
@@ -175,7 +176,11 @@ function Bets() {
     return gameFilter ? daysWithGame(d, gameFilter.key) : d;
   }, [filtered, tab, today, gameFilter, startOf]);
   const shown = useMemo(() => tabBets(days), [days]);
-  const keys = useMemo(() => rowKeys(days), [days]);
+  const allKeys = useMemo(() => rowKeys(days), [days]);
+  // BT-149: the half of a split shot drawn in the other half's row: the arrows skip it, and picking that row picks both
+  const hidden = useMemo(() => new Map(days.flatMap((d) => mergeHalves(d.rows, all, dutchNotes)).flatMap((x) => (x.twin ? [[rowKey(x.twin), rowKey(x.row)] as const] : []))), [days, all, dutchNotes]);
+  const keys = useMemo(() => allKeys.filter((k) => !hidden.has(k)), [allKeys, hidden]);
+  const withHalves = (ks: string[]) => ks.flatMap((k) => [k, ...[...hidden].flatMap(([half, row]) => (row === k ? [half] : []))]);
   const counts = useMemo(() => ({ today: rowKeys(tabDays(filtered, 'today', today)).length, banked: rowKeys(tabDays(filtered, 'banked', today)).length, settle: settleCount(filtered, today) }), [filtered, today]);
   // BT-55: the headline tiles count the period and the filters (the game filter too), never the tab
   const [unitsView] = useUnitsView();
@@ -213,13 +218,15 @@ function Bets() {
   }, [scoped, f, custom, range, gameFilter, today]);
   const byId = useMemo(() => new Map(shown.map((b) => [b.id, b])), [shown]);
   const valid = (k: string | null) => !!k && (keys.includes(k) || (k.startsWith('bet:') && byId.has(k.slice(4))));
-  const selected = valid(picked) ? picked : tab === 'open' && days[0]?.section === 'ready' ? (keys[0] ?? null) : null;
-  // ↑ ↓ from a split move from its dutch
-  const navKey = (k: string | null) => {
+  // one of a hidden half's is its row
+  const rowOf = (k: string | null) => {
     const b = k?.startsWith('bet:') ? byId.get(k.slice(4)) : undefined;
-    if (!b || keys.includes(k!)) return k;
-    return b.dutchId || b.rolloverId ? rowKeyOf(b, chainDutchIds(shown)) : k;
+    return !b || allKeys.includes(k!) ? k : b.dutchId || b.rolloverId ? rowKeyOf(b, chainDutchIds(shown)) : k;
   };
+  const target = hidden.get(rowOf(picked) ?? '') ?? picked;
+  const selected = valid(target) ? target : tab === 'open' && days[0]?.section === 'ready' ? (keys[0] ?? null) : null;
+  // ↑ ↓ from a split move from its dutch
+  const navKey = rowOf;
   const keysRef = useRef(keys);
   const selRef = useRef(selected);
   useEffect(() => {
@@ -255,7 +262,7 @@ function Bets() {
 
   // BT-45: several rows selected at once (drag, Ctrl / Shift+click, Ctrl+A); the single keyboard row stays as it was
   const [multiRaw, setMulti] = useState<ReadonlySet<string>>(new Set());
-  const multi = useMemo(() => new Set([...multiRaw].filter((k) => keys.includes(k))), [multiRaw, keys]);
+  const multi = useMemo(() => new Set([...multiRaw].filter((k) => allKeys.includes(k))), [multiRaw, allKeys]);
   const multiActive = multi.size >= 2;
   const allRows = useMemo(() => days.flatMap((d) => d.rows), [days]);
   const multiRows = useMemo(() => selectedRows(allRows, multi), [allRows, multi]);
@@ -266,7 +273,7 @@ function Bets() {
   const marquee = useMarquee(tableBox, (lines, additive, first) => {
     if (first) dragBase.current = additive ? multi : new Set();
     const picked = lines.map(lineToRow).filter((k): k is string => !!k);
-    setMulti(new Set([...dragBase.current, ...picked]));
+    setMulti(new Set([...dragBase.current, ...withHalves(picked)]));
   });
   const onTableClick = (e: React.MouseEvent) => {
     const t = e.target as HTMLElement;
@@ -278,8 +285,8 @@ function Bets() {
     if ((add || e.shiftKey) && !t.closest('input, textarea, select, button, a, [role=button]')) {
       e.preventDefault();
       e.stopPropagation();
-      if (e.shiftKey) setMulti(new Set([...(add ? multi : []), ...rangeKeys(keys, anchor.current ?? navKey(selected), k)]));
-      else setMulti(toggleKey(multi.size ? multi : new Set(selected ? [navKey(selected)!] : []), k));
+      if (e.shiftKey) setMulti(new Set([...(add ? multi : []), ...withHalves(rangeKeys(keys, anchor.current ?? navKey(selected), k))]));
+      else setMulti(withHalves([k]).reduce<ReadonlySet<string>>(toggleKey, multi.size ? multi : new Set(selected ? withHalves([navKey(selected)!]) : [])));
       anchor.current = k;
       return;
     }
@@ -331,7 +338,7 @@ function Bets() {
       // BT-45: Ctrl+A selects every row in the current tab and filters
       if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'a') {
         e.preventDefault();
-        return setMulti(new Set(keys));
+        return setMulti(new Set(allKeys));
       }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;

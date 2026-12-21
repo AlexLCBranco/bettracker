@@ -44,7 +44,7 @@ import { gameMarks, markGameKey, pasted, type GameMark } from '@/lib/boxScore';
 import { betTone, groupTone, resultTone, type Tone } from '@/lib/tone';
 import { TONE_BADGE, TONE_EDGE, TONE_INNER, TONE_RAIL, TONE_TEXT } from './tone';
 import { dayGames, type DayGame } from '@/lib/gamesInvolved';
-import { betResultLine, betsText, blockAt, displayGame, dutchResultLine, legGames, legMarkets, recordText, weekTotals, type DayNet } from '@/lib/table';
+import { betResultLine, betsText, blockAt, displayGame, dutchResultLine, legGames, legMarkets, mergeHalves, recordText, weekTotals, type DayNet } from '@/lib/table';
 import { SECTION_LABEL } from '@/lib/view';
 import type { Settler } from './useSettle';
 import { losingLegs } from '@/lib/actuals';
@@ -56,10 +56,10 @@ import { Annotator, LabelChip, LossLine } from './Annotator';
 import { BankOnWinMark } from './BankOnWin';
 import { ladderLegCount, playingRung } from '@/lib/ladderLegs';
 import { groupNoBrainer } from '@/lib/noBrainer';
-import { partOf as splitPart, splitOffered } from '@/lib/splitShot';
+import { halfTexts, inHalf, partOf as splitPart, splitOffered } from '@/lib/splitShot';
 import { AddLeg } from './AddLeg';
-import { PartChip, SplitLine } from './SplitShot';
-import { shotLine, shotRows } from '@/lib/shotRow';
+import { HalvesChip, PartChip, SplitLine, useSplitWas } from './SplitShot';
+import { halvesLine, shotLine, shotRows } from '@/lib/shotRow';
 import { canBeRungOne, chainLegs, chainPending, chainSummary, chainTotalOdds, chainWouldPay, firstFactor, goalText, isLadder, ladderOf, ladderProgress, ladderStrip, tierOf, type ChainOutcome } from '@/lib/rollover';
 import type { Rollover } from './useRollover';
 import { CopyCardsButton } from './CardsCopy';
@@ -87,7 +87,7 @@ const QUICK_RESULTS: { r: Result; key: string; cls: string }[] = [
  * BT-18: one size and weight on every row (bet, combination, dutch). BT-38: in the units view, `units` (or the value
  * over `unitSize`) shows as "+0,45u"; without either it stays money.
  */
-export function ProfitText({ value, pending, money = 'real', unitSize, units, muted }: { value: number; pending?: boolean; money?: MoneyScope; unitSize?: number | null; units?: number | null; muted?: boolean }) {
+export function ProfitText({ value, pending, money = 'real', unitSize, units, muted, twin }: { value: number; pending?: boolean; money?: MoneyScope; unitSize?: number | null; units?: number | null; muted?: boolean; twin?: Half }) {
   const [view] = useUnitsView();
   if (pending) return <span className="text-zinc-500">-</span>;
   // 2026-11-28: hypothetical money always shows its units, with the money beside them
@@ -95,7 +95,29 @@ export function ProfitText({ value, pending, money = 'real', unitSize, units, mu
   const u = view || both ? (units !== undefined ? units : toUnits(value, unitSize)) : null;
   return (
     <span className={`font-semibold ${muted ? 'text-zinc-400' : value > 0 ? 'text-emerald-400' : value < 0 ? 'text-red-400' : 'text-zinc-400'}`}>
-      {u != null && both ? <UnitsAndMoney units={u} money={value} type="hypothetical" signed /> : u != null ? formatUnits(u, true) : formatMoney(value, money, true)}
+      {twin ? <Halves one={{ value, units: u }} two={twin} money={money} signed /> : u != null && both ? <UnitsAndMoney units={u} money={value} type="hypothetical" signed /> : u != null ? formatUnits(u, true) : formatMoney(value, money, true)}
+    </span>
+  );
+}
+
+type Half = { value: number; units: number | null };
+
+/** BT-149: the same amount of a split shot's two halves: "0,5u ×2", with the money under it where a row shows both. */
+function Halves({ one, two, money, signed }: { one: Half; two: Half; money: MoneyScope; signed?: boolean }) {
+  const inUnits = one.units != null && two.units != null;
+  const lines = halfTexts(...([one, two].map((h) => (inUnits ? formatUnits(h.units!, signed) : formatMoney(h.value, money, signed))) as [string, string]));
+  const under = inUnits && money === 'hypothetical' ? halfTexts(formatMoney(one.value, money, signed), formatMoney(two.value, money, signed)) : [];
+  // an amount never breaks; its "×2" goes under it when the column has no room for both
+  const line = (t: string, cls: string) => (
+    <span key={t} className={`block whitespace-normal ${cls}`}>
+      <span className="whitespace-nowrap">{t.replace(/ ×2$/, '')}</span>
+      {t.endsWith(' ×2') && ' ×2'}
+    </span>
+  );
+  return (
+    <span title="Each of the 2 halves" data-testid="halves">
+      {lines.map((t) => line(t, ''))}
+      {under.map((t) => line(t, 'text-[11px] font-normal leading-4 text-zinc-500'))}
     </span>
   );
 }
@@ -411,7 +433,8 @@ export interface GamesControl {
 export function BetTable({ days, selected, select, settle, annotating, annotate, rollover, multi = NO_KEYS, desc = NO_DESC, whatIf = NO_WHATIF, games = NO_GAMES, empty = 'No bets yet. Type one in the quick-add line above.', weekly = false, ladderLog, top }: TableProps) {
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [unitsView] = useUnitsView();
-  const { names, gameLinks } = useApp();
+  const { names, gameLinks, bets: allBets, dutchNotes } = useApp();
+  const splitWas = useSplitWas();
   const toggle = (id: string) =>
     setOpen((s) => {
       const n = new Set(s);
@@ -434,9 +457,9 @@ export function BetTable({ days, selected, select, settle, annotating, annotate,
         <colgroup>
           <col className="w-8" />
           <col />
-          <col className="w-[108px]" />
+          <col className="w-[124px]" />
           <col className="w-[68px]" />
-          <col className="w-[108px]" />
+          <col className="w-[124px]" />
           <col className="w-[92px]" />
           {/* BT-73: wide enough for a pending combination dutch: its settle buttons and "+ label" */}
           <col className="w-[320px]" />
@@ -521,22 +544,28 @@ export function BetTable({ days, selected, select, settle, annotating, annotate,
               )}
               {games.days.has(d.date) ? (
                 <DayGameRows date={d.date} games={dayGames(d.rows, names, gameLinks)} onPick={games.pick} />
-              ) : d.rows.map((r, i) => (
+              ) : mergeHalves(d.rows, allBets, dutchNotes).map(({ row: r, twin }, i, drawn) => {
+                const rows = drawn.map((x) => x.row);
+                const block = blockAt(rows, i);
+                const other = twin && rowBets(twin);
+                // what the split shot was goes on its rollover's row, else (closed since) on the first row of the half
+                const was = twin && (r.kind === 'rollover' || !drawn.some((x) => x.twin && x.row.kind === 'rollover' && splitOf(x.row) === splitOf(r))) ? splitWas(splitOf(r)!) : '';
+                return (
                 <Fragment key={rowKey(r)}>
                   {/* a gap between top-level bets (a solo, a dutch, a rollover), never inside a group */}
-                  {i > 0 && !blockAt(d.rows, i) && !(splitOf(r) && splitOf(r) === splitOf(d.rows[i - 1]!)) && (
+                  {i > 0 && !block && !(splitOf(r) && splitOf(r) === splitOf(rows[i - 1]!)) && (
                     <tr aria-hidden className="border-b border-zinc-900" data-testid="row-gap">
                       <td colSpan={COLS} className="h-2.5 p-0" />
                     </tr>
                   )}
                   {/* a banked shot split in parts: what it was, once, over the parts that are on this day */}
-                  {splitOf(r) && !(i > 0 && splitOf(r) === splitOf(d.rows[i - 1]!)) && <SplitLine group={splitOf(r)!} cols={COLS} />}
+                  {splitOf(r) && !twin && !(i > 0 && splitOf(r) === splitOf(rows[i - 1]!)) && <SplitLine group={splitOf(r)!} cols={COLS} />}
                   {r.kind === 'bet' ? (
-                    <BetRow b={r.bet} day={d.date} {...row} />
+                    <BetRow b={r.bet} twin={other?.[0]} was={was} day={d.date} {...row} />
                   ) : r.kind === 'dutch' ? (
-                    <DutchGroup dutchId={r.dutchId} bets={r.bets} day={d.date} {...row} />
+                    <DutchGroup dutchId={r.dutchId} bets={r.bets} twin={other} was={was} day={d.date} {...row} />
                   ) : (
-                    <RolloverGroup rolloverId={r.rolloverId} bets={r.bets} day={d.date} {...row} />
+                    <RolloverGroup rolloverId={r.rolloverId} bets={r.bets} twin={other} was={was} day={d.date} {...row} />
                   )}
                   {/* BT-47: the description, opened under its row (under a dutch's or chain's last line) */}
                   {r.kind === 'dutch' ? (
@@ -547,9 +576,10 @@ export function BetTable({ days, selected, select, settle, annotating, annotate,
                     desc.isOpen(rowKey(r), rowBets(r)) && <DescriptionRow rowKey={rowKey(r)} bets={rowBets(r)} cols={COLS} control={desc} />
                   )}
                   {/* a dutch and the shots its splits started are one bet: what they made together, under the block */}
-                  {blockAt(d.rows, i)?.last && <BlockTotal dutch={blockAt(d.rows, i)!.lead.bets} shots={blockAt(d.rows, i)!.shots.map((s) => s.bets)} />}
+                  {block?.last && <BlockTotal dutch={block.lead.bets} shots={block.shots.map((s) => s.bets)} twin={other && [...rowBets(drawn.find((x) => x.row === block.lead)!.twin!), ...other]} />}
                 </Fragment>
-              ))}
+                );
+              })}
               {d.skipped?.map((s) => <SkippedRow key={s.id} s={s} day={d.date} />)}
               {!!weeks?.get(di)?.count && (() => {
                 const w = weeks.get(di)!;
@@ -694,6 +724,20 @@ function shared(bets: Bet[], pick: (b: Bet) => string) {
   return vals.length === 1 ? vals[0]! : vals.length > 1 ? 'Mixed' : '';
 }
 
+/** BT-149: the row's own in the other half of a split shot, drawn here too, and what the shot was (on one row of the block). */
+type HalfProps = { twin?: Bet[]; was?: string };
+
+/** The blue line of two halves drawn as one. */
+function SplitWas({ text }: { text: string }) {
+  return (
+    <div className="text-[12px] leading-5 text-sky-300 [overflow-wrap:anywhere]" title="The bet as it was placed, before its banked amount was split" data-testid="halves-line">
+      {text}
+    </div>
+  );
+}
+
+const halfGoes = (twin: unknown) => (twin ? ' Only the first of its 2 halves goes.' : '');
+
 /** `day`: the date of the day header the row is under (a game date): a bet shows its game date only when it is another day. */
 type RowProps = { day?: string; open: Set<string>; toggle(id: string): void; selected: string | null; multi: ReadonlySet<string>; desc: DescriptionControl; whatIf?: WhatIfControl; select(key: string): void; settle: Settler; annotating: string | null; annotate(key: string | null): void; rollover: Rollover; ladderLog?: boolean };
 
@@ -722,7 +766,7 @@ function AnnotateButton({ onClick, short }: { onClick(): void; short?: boolean }
  * Under a dutch and the rollover shots its splits started: what the block made as the ONE bet it counts as. The
  * dutch's own row says what the dutch did (a win that was then rolled on still reads "Won" there).
  */
-function BlockTotal({ dutch, shots }: { dutch: Bet[]; shots: Bet[][] }) {
+function BlockTotal({ dutch, shots, twin }: { dutch: Bet[]; shots: Bet[][]; twin?: Bet[] }) {
   const s = dutchWithShots(dutch, shots);
   const money = dutch[0]!.money;
   const [unitsView] = useUnitsView();
@@ -730,6 +774,12 @@ function BlockTotal({ dutch, shots }: { dutch: Bet[]; shots: Bet[][] }) {
   const ud = wantUnits ? asUnitBets(dutch) : null;
   const ush = wantUnits ? shots.map((x) => asUnitBets(x)) : [];
   const us = ud && ush.every((x): x is Bet[] => !!x) ? dutchWithShots(ud, ush) : null;
+  // BT-149: the other half's, made of its own bets
+  const theirs = (bets: Bet[]) => {
+    const mine = (own: Bet[]) => own.flatMap((b) => inHalf(b, bets) ?? []);
+    return dutchWithShots(mine(dutch), shots.map(mine)).profit;
+  };
+  const twinUnits = twin && us ? asUnitBets(twin) : null;
   const tone = groupTone(s.outcome);
   return (
     <tr className={`border-b ${GROUP_END} bg-zinc-900/60`} data-testid="block-total" data-outcome={s.outcome} data-tone={tone}>
@@ -738,7 +788,7 @@ function BlockTotal({ dutch, shots }: { dutch: Bet[]; shots: Bet[][] }) {
         Dutch + rollover: one bet
       </td>
       <td className={NUM} data-testid="profit" data-col="profit">
-        <ProfitText value={s.profit} pending={s.outcome === 'pending'} money={profitMoney(money)} units={us ? us.profit : null} />
+        <ProfitText value={s.profit} pending={s.outcome === 'pending'} money={profitMoney(money)} units={us ? us.profit : null} twin={twin && { value: theirs(twin), units: twinUnits && theirs(twinUnits) }} />
       </td>
       <td className={CELL} data-col="result">
         <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${TONE_BADGE[tone]}`} data-testid="result">
@@ -791,7 +841,7 @@ function DutchIfs({ bets, unitBets, money }: { bets: Bet[]; unitBets: Bet[] | nu
   );
 }
 
-function DutchGroup({ bets, dutchId, day, open, toggle, selected, multi, desc, select, settle, annotating, annotate, rollover }: { bets: Bet[]; dutchId: string } & RowProps) {
+function DutchGroup({ bets, dutchId, twin, was, day, open, toggle, selected, multi, desc, select, settle, annotating, annotate, rollover }: { bets: Bet[]; dutchId: string } & HalfProps & RowProps) {
   const { removeDutch, openDutch, ungroupDutch, names: nameCasing, gameLinks, dutchNotes, nba, saveDutchNote, ladderWins, dutchLadders, startedLadders } = useApp();
   // BT-138: the ladder its extra win started, or the win to start one with
   const extraLadder = dutchLadders.get(dutchId);
@@ -799,6 +849,7 @@ function DutchGroup({ bets, dutchId, day, open, toggle, selected, multi, desc, s
   const ladderId = extraLadder ?? startedLadders.get(oneWin);
   const win = ladderId ? undefined : (ladderWins.get(winKey({ kind: 'dutch-win', dutch: dutchId })) ?? ladderWins.get(oneWin));
   const moved = extraLadder ? movedText(bets) : null;
+  const twinMoved = extraLadder && twin ? movedText(twin) : null;
   const startLadder = useStartLadder();
   const openLadder = useOpenLadder();
   const s = dutchSummary(bets);
@@ -806,6 +857,10 @@ function DutchGroup({ bets, dutchId, day, open, toggle, selected, multi, desc, s
   const [unitsView] = useUnitsView();
   const ub = unitsView || bets[0]!.money === 'hypothetical' ? asUnitBets(bets) : null;
   const us = ub ? dutchSummary(ub) : null;
+  // BT-149
+  const ts = twin && dutchSummary(twin);
+  const twinUnits = twin && us ? asUnitBets(twin) : null;
+  const tus = twinUnits && dutchSummary(twinUnits);
   const tone = groupTone(s.outcome);
   const money = bets[0]!.money;
   const names = bets.map((b) => tidyText(betLabel(b), nameCasing)).join(' / ');
@@ -899,7 +954,7 @@ function DutchGroup({ bets, dutchId, day, open, toggle, selected, multi, desc, s
             {pending.length > 0 && bets.some((b) => b.bankOnWin) && !bets.some((b) => b.rolloverId) && <BankOnWinMark bets={bets} />}
             <MissionMark bets={bets} />
             {label && <LabelChip label={label} bets={bets} link={groupLink(dutchNotes[dutchId])} />}
-            <PartChip bets={bets} />
+            {twin ? <HalvesChip /> : <PartChip bets={bets} />}
             <DescriptionMark rowKey={key} bets={bets} control={desc} own={dutchTexts(dutchNotes[dutchId])} />
             {isSituation(situation) && <SituationTag bets={bets} situation={situation} />}
           </div>
@@ -913,12 +968,13 @@ function DutchGroup({ bets, dutchId, day, open, toggle, selected, multi, desc, s
               resultLinePart(dutchResultLine(bets)),
             ]}
           />
+          {was && <SplitWas text={`Split shot ${was}`} />}
           <DutchIfs bets={bets} unitBets={ub} money={money} />
           {ladderId && (
             <div className="text-[12px] leading-5 text-zinc-400 [overflow-wrap:anywhere]" data-testid="dutch-ladder">
               {moved ? (
                 <>
-                  {moved.text}: <span className={MONEY_TEXT[moved.money] || 'text-zinc-200'}>{formatMoney(moved.amount, moved.money)}</span>
+                  {moved.text}: <span className={MONEY_TEXT[moved.money] || 'text-zinc-200'}>{(twinMoved ? halfTexts(formatMoney(moved.amount, moved.money), formatMoney(twinMoved.amount, twinMoved.money)) : [formatMoney(moved.amount, moved.money)]).join(' ')}</span>
                 </>
               ) : (
                 `Its ${extraLadder ? 'extra win' : 'win'} started a ladder`
@@ -939,14 +995,14 @@ function DutchGroup({ bets, dutchId, day, open, toggle, selected, multi, desc, s
           {annotating === key && <Annotator kind="dutch" dutchId={dutchId} bets={bets} onClose={() => annotate(null)} />}
         </td>
         <td className={NUM} data-testid="dutch-stake" data-col="stake">
-          <span className={MONEY_TEXT[money] || 'text-zinc-200'}>{us && money === 'hypothetical' ? <UnitsAndMoney units={us.stake} money={s.stake} type={money} /> : us ? formatUnits(us.stake) : formatMoney(s.stake, money)}</span>
+          <span className={MONEY_TEXT[money] || 'text-zinc-200'}>{ts ? <Halves one={{ value: s.stake, units: us && us.stake }} two={{ value: ts.stake, units: tus && tus.stake }} money={money} /> : us && money === 'hypothetical' ? <UnitsAndMoney units={us.stake} money={s.stake} type={money} /> : us ? formatUnits(us.stake) : formatMoney(s.stake, money)}</span>
         </td>
         <td className={`${NUM} text-zinc-200`} data-testid="dutch-odds" data-col="odds" title="Combined odds: 1 / Σ(1/odds)">
           {formatOdds(s.combinedOdds, 2)}
         </td>
         <td className={NUM} data-testid="profit" data-col="profit">
-          <ProfitText value={s.profit} pending={s.outcome === 'pending'} money={profitMoney(money)} units={us ? us.profit : null} />
-          <SwingLine bets={bets} />
+          <ProfitText value={s.profit} pending={s.outcome === 'pending'} money={profitMoney(money)} units={us ? us.profit : null} twin={ts && { value: ts.profit, units: tus && tus.profit }} />
+          <SwingLine bets={bets} twin={twin} />
         </td>
         <td className={CELL} data-col="result">
           <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${TONE_BADGE[tone]}`} title={missesTitle(dutchHits(bets))} data-testid="result">
@@ -1001,7 +1057,7 @@ function DutchGroup({ bets, dutchId, day, open, toggle, selected, multi, desc, s
                     icon: '🗑',
                     danger: true,
                     onClick: () => {
-                      if (window.confirm(`Delete this dutch and its ${bets.length} bets (${formatMoney(s.stake, money)} in all: ${names})? Ctrl+Z undoes it.`)) void removeDutch(dutchId);
+                      if (window.confirm(`Delete this dutch and its ${bets.length} bets (${formatMoney(s.stake, money)} in all: ${names})?${halfGoes(twin)} Ctrl+Z undoes it.`)) void removeDutch(dutchId);
                     },
                   },
                   { label: 'Label / result', icon: '#', onClick: annotateHere },
@@ -1017,6 +1073,7 @@ function DutchGroup({ bets, dutchId, day, open, toggle, selected, multi, desc, s
         <BetRow
           key={b.id}
           b={b}
+          twin={inHalf(b, twin)}
           day={day}
           open={open}
           toggle={toggle}
@@ -1052,7 +1109,7 @@ const CHAIN_LABEL: Record<ChainOutcome, string> = { pending: 'Pending', open: 'O
  * first stake) with its bets under it, like a dutch's splits. An open shot shows what is banked and the odds the next
  * bet needs, with Add leg and Close.
  */
-function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, multi, desc, whatIf = NO_WHATIF, select, settle, annotating, annotate, rollover, ladderLog }: { bets: Bet[]; rolloverId: string } & RowProps) {
+function RolloverGroup({ bets: raw, rolloverId, twin, was, day, open, toggle, selected, multi, desc, whatIf = NO_WHATIF, select, settle, annotating, annotate, rollover, ladderLog }: { bets: Bet[]; rolloverId: string } & HalfProps & RowProps) {
   const { names: nameCasing, remove, undoGroup, bets: allBets, units, dutchNotes, batches, ladderWins, startedLadders, dropLadderSeed, splitShot, joinShot, skippedBets } = useApp();
   // a finished rollover that won can start a ladder with what it paid
   const winOf = winKey({ kind: 'bet-win', of: 'rollover', id: rolloverId });
@@ -1067,6 +1124,10 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
   const [unitsView] = useUnitsView();
   const ub = unitsView || raw[0]!.money === 'hypothetical' ? asUnitBets(raw) : null;
   const us = ub ? chainSummary(ub) : null;
+  // BT-149
+  const ts = twin && chainSummary(twin, allBets);
+  const twinUnits = twin && us ? asUnitBets(twin) : null;
+  const tus = twinUnits && chainSummary(twinUnits);
   const tone = groupTone(chainPending(s.outcome) ? 'pending' : (s.outcome as GroupOutcome));
   const money = bets[0]!.money;
   const key = `rollover:${rolloverId}`;
@@ -1082,6 +1143,7 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
   const books = [...new Set(bets.map((b) => b.book).filter(Boolean))];
   const situation = shared(bets, (b) => b.situation);
   const line = shotLine(raw, allBets);
+  const both = twin && was ? halvesLine(was, raw, twin, allBets) : '';
   // BT-148: one bet is one row
   const one = shotRows(raw, allBets);
   const bankable = rollover.canBank(last);
@@ -1175,7 +1237,7 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
       icon: '🗑',
       danger: true,
       onClick: () => {
-        if (window.confirm(`Delete this ${ladder ? 'ladder' : 'rollover'} and its ${bets.length} bets (${names})? Ctrl+Z undoes it.`))
+        if (window.confirm(`Delete this ${ladder ? 'ladder' : 'rollover'} and its ${bets.length} ${bets.length === 1 ? 'bet' : 'bets'} (${names})?${halfGoes(twin)} Ctrl+Z undoes it.`))
           void undoGroup(`Deleted a ${ladder ? 'ladder' : 'rollover'} (${bets.length} bets)`, undefined, async () => {
             dropLadderSeed(rolloverId);
             for (const b of bets) await remove(b.id);
@@ -1189,6 +1251,7 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
       <>
         <BetRow
           b={one.bet}
+          twin={inHalf(one.bet, twin)}
           day={day}
           open={open}
           toggle={toggle}
@@ -1204,7 +1267,7 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
             key,
             rolloverId,
             outcome: s.outcome,
-            line: one.line,
+            line: both || one.line,
             lineId: `${line.kind || 'rollover'}-line`,
             marks: (
               <>
@@ -1262,7 +1325,7 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
                   </span>
                 </span>
                 <TierChip odds={s.odds} banked={isOpen} />
-                <PartChip bets={raw} />
+                {twin ? <HalvesChip /> : <PartChip bets={raw} />}
                 {whatIfButton}
               </>
             )}
@@ -1273,7 +1336,7 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
           </div>
           <SubLine
             parts={[
-              !!line.text && {
+              !!line.text && !both && {
                 text: line.text,
                 node: (
                   <span className="text-sky-300" data-testid={`${line.kind}-line`}>
@@ -1285,6 +1348,7 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
               books.length > 0 && { text: books.join(', '), node: books.join(', ') },
             ]}
           />
+          {both && <SplitWas text={both} />}
           {ladder && <GoalBars chain={bets} />}
           {/* BT-35: the rung strip wraps, never cut */}
           {ladder && (
@@ -1378,20 +1442,20 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
           {editor}
         </td>
         <td className={NUM} data-testid="rollover-stake" data-col="stake" title="The first bet's stake: the rolled stakes are the same money">
-          <span className={MONEY_TEXT[money] || 'text-zinc-200'}>{us && money === 'hypothetical' ? <UnitsAndMoney units={us.stake} money={s.stake} type={money} /> : us ? formatUnits(us.stake) : formatMoney(s.stake, money)}</span>
+          <span className={MONEY_TEXT[money] || 'text-zinc-200'}>{ts ? <Halves one={{ value: s.stake, units: us && us.stake }} two={{ value: ts.stake, units: tus && tus.stake }} money={money} /> : us && money === 'hypothetical' ? <UnitsAndMoney units={us.stake} money={s.stake} type={money} /> : us ? formatUnits(us.stake) : formatMoney(s.stake, money)}</span>
         </td>
         <td className={`${NUM} text-zinc-200`} data-testid="rollover-odds" data-col="odds" title={[s.baseStake !== s.stake ? `The bets' odds multiplied, the dutch split counted on the whole dutch's stake (${formatMoney(s.baseStake, money)})` : "The bets' odds multiplied (a dutch leg at its combined odds, a void counts 1.00)", s.outcome === 'lost' && `would have paid ${formatMoney(chainWouldPay(raw, allBets), profitMoney(money))}`].filter(Boolean).join(' · ')}>
           {/* BT-118: what it was going for, whatever the result */}
           {formatOdds(chainTotalOdds(raw, allBets), 2)}
         </td>
         <td className={NUM} data-testid="profit" data-col="profit">
-          <ProfitText value={s.profit} pending={chainPending(s.outcome)} money={profitMoney(money)} units={us ? us.profit : null} />
+          <ProfitText value={s.profit} pending={chainPending(s.outcome)} money={profitMoney(money)} units={us ? us.profit : null} twin={ts && { value: ts.profit, units: tus && tus.profit }} />
           {origin?.counts && (
             <div className="whitespace-normal text-[11px] leading-4 text-zinc-500" title="The PP's own profit plus this ladder's: what both made, counted from the PP's stake" data-testid="from-the-pp">
               From the PP: {origin.total == null ? '-' : <span className={`whitespace-nowrap ${origin.total > 0 ? 'text-emerald-400' : origin.total < 0 ? 'text-red-400' : ''}`}>{formatMoney(origin.total, origin.money, true)}</span>}
             </div>
           )}
-          <SwingLine bets={bets} />
+          <SwingLine bets={bets} twin={twin} />
         </td>
         <td className={CELL} data-col="result">
           <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${isOpen ? 'bg-sky-500/15 text-sky-300' : TONE_BADGE[tone]}`} data-testid="result">
@@ -1526,6 +1590,7 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
         <Fragment key={b.id}>
         <BetRow
           b={b}
+          twin={inHalf(b, twin)}
           day={day}
           open={open}
           toggle={toggle}
@@ -1600,7 +1665,7 @@ interface Split {
   pick: { n: number; on: boolean; toggle(): void } | null;
 }
 
-function BetRow({ b, day, open, toggle, selected, multi, desc, select, settle, split, link, shot, annotating, annotate, rollover }: { b: Bet; split?: Split; link?: ChainLink; shot?: OnlyBet } & RowProps) {
+function BetRow({ b, twin, was, day, open, toggle, selected, multi, desc, select, settle, split, link, shot, annotating, annotate, rollover }: { b: Bet; twin?: Bet; was?: string; split?: Split; link?: ChainLink; shot?: OnlyBet } & RowProps) {
   const { update, remove, openEdit, openNew, names, bets: allBets, gameLinks, units, nba, batches } = useApp();
   const router = useRouter();
   // BT-136: the PP batch it was logged from, while that has the leg still
@@ -1610,6 +1675,7 @@ function BetRow({ b, day, open, toggle, selected, multi, desc, select, settle, s
   // BT-38: amounts in units when the view is on and the bet has a unit size
   const [unitsView] = useUnitsView();
   const inUnits = unitsView && b.unitSize ? (n: number, signed = false) => formatUnits(n / b.unitSize!, signed) : undefined;
+  const unitsOf = (x: Bet, n: number) => ((unitsView || x.money === 'hypothetical') && x.unitSize ? n / x.unitSize : null);
   // an edit in a cell is one undo step (Ctrl+Z)
   const save = (patch: Partial<BetInput>) => update(b.id, patch, {}).catch(() => undefined);
   // 2026-11-28: the Stake cell takes units too ("1u", "0,5u"), at the bet's own unit size (else the current one)
@@ -1737,7 +1803,7 @@ function BetRow({ b, day, open, toggle, selected, multi, desc, select, settle, s
                   {soloActual}
                 </span>
               )}
-              {!indent && b.splitFrom && <PartChip bets={[b]} />}
+              {!indent && b.splitFrom && (twin ? <HalvesChip /> : <PartChip bets={[b]} />)}
               {b.noBrainer && !nested && <NoBrainerChip />}
               {!nested && <OccasionChips tags={occasionTags(b)} />}
               <MissionMark bets={[b]} />
@@ -1788,6 +1854,7 @@ function BetRow({ b, day, open, toggle, selected, multi, desc, select, settle, s
               resultLinePart(betResultLine(b)),
             ]}
           </SubLine>
+          {!shot && was && <SplitWas text={`Split shot ${was}`} />}
           {shot && (
             <div className="text-[12px] leading-5 text-sky-300 [overflow-wrap:anywhere]" data-testid={shot.lineId}>
               {shot.line}
@@ -1798,11 +1865,11 @@ function BetRow({ b, day, open, toggle, selected, multi, desc, select, settle, s
           {annotating === key && <Annotator kind="bet" bet={b} group={split?.group ?? [b]} onClose={() => annotate(null)} />}
           {shot?.editor}
         </td>
-        <Cell kind="number" testId="stake" value={String(b.stake)} display={b.money === 'hypothetical' && b.unitSize ? <UnitsAndMoney units={b.stake / b.unitSize} money={b.stake} type={b.money} /> : inUnits ? inUnits(b.stake) : formatMoney(b.stake, b.money)} extraClass={MONEY_TEXT[b.money] || undefined} title={[b.money !== 'real' ? MONEY_TITLE[b.money] : '', returns].filter(Boolean).join(' · ') || undefined} label="Stake" onSave={(v) => save(stakeFromCell(v, b))} right />
+        <Cell kind="number" testId="stake" value={String(b.stake)} display={twin ? <Halves one={{ value: b.stake, units: unitsOf(b, b.stake) }} two={{ value: twin.stake, units: unitsOf(twin, twin.stake) }} money={b.money} /> : b.money === 'hypothetical' && b.unitSize ? <UnitsAndMoney units={b.stake / b.unitSize} money={b.stake} type={b.money} /> : inUnits ? inUnits(b.stake) : formatMoney(b.stake, b.money)} extraClass={MONEY_TEXT[b.money] || undefined} title={[b.money !== 'real' ? MONEY_TITLE[b.money] : '', returns].filter(Boolean).join(' · ') || undefined} label="Stake" onSave={(v) => save(stakeFromCell(v, b))} right />
         <Cell kind="odds" testId="odds" value={formatOdds(b.odds)} {...(isEstimated(b) ? { display: <EstimatedOdds bet={b} />, title: `Estimated: ${formatOdds(b.fullOdds!, 2)} with the void leg taken off. Double click to type what the book pays` } : {})} label="Odds" onSave={(v) => save({ odds: oddsFromText(v) ?? b.odds })} right />
         <td className={NUM} data-testid="profit" data-col="profit">
-          <ProfitText value={ownProfit(b)} pending={pending} money={profitMoney(b.money)} unitSize={b.unitSize} />
-          <SwingLine bets={[b]} />
+          <ProfitText value={ownProfit(b)} pending={pending} money={profitMoney(b.money)} unitSize={b.unitSize} twin={twin && { value: ownProfit(twin), units: unitsOf(twin, ownProfit(twin)) }} />
+          <SwingLine bets={[b]} twin={twin && [twin]} />
         </td>
         <td className={CELL} data-col="result">
           <ResultCell bet={b} fmt={inUnits} title={hits ? missesTitle(hits) : undefined} onPick={(r) => settle.settleBet(b, r, null, group)} onWouldHave={(w) => {
@@ -1917,7 +1984,7 @@ function BetRow({ b, day, open, toggle, selected, multi, desc, select, settle, s
                         icon: '🗑',
                         danger: true,
                         onClick: () => {
-                          if (window.confirm(`Delete this bet (${formatMoney(b.stake, b.money)} @${formatOdds(b.odds)} ${text})? Ctrl+Z undoes it.`)) void remove(b.id);
+                          if (window.confirm(`Delete this bet (${formatMoney(b.stake, b.money)} @${formatOdds(b.odds)} ${text})?${halfGoes(twin)} Ctrl+Z undoes it.`)) void remove(b.id);
                         },
                       },
                       ...(shot?.menu.filter((m) => m.danger) ?? []),

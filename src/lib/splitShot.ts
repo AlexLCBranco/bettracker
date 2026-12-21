@@ -167,20 +167,44 @@ const noteText = (n: DutchNote | undefined) => {
   return JSON.stringify(Object.entries(rest).sort(([a], [z]) => a.localeCompare(z)));
 };
 
+/** Why the parts of a split are not the same bets any more; null while they are (their amounts can be a cent apart). */
+function partsDiffer(parts: { bets: Bet[] }[], notes: DutchNotes): string | null {
+  const [first, ...others] = parts;
+  if (!first || !others.length) return 'There is nothing to join back';
+  const shape = (bets: Bet[]) => (bets.some((b) => !b.splitFrom) ? null : bets.map(alike).sort().join());
+  const is = shape(first.bets);
+  if (is == null || others.some((p) => shape(p.bets) !== is)) return 'The parts are no longer the same: one has a new leg, was closed or was edited';
+  if (others.some((p) => p.bets.some((b) => b.pictures && Object.values(b.pictures).some((n) => n > 0)))) return 'A part has pictures of its own';
+  if (groupPairs(parts).some(([a, z]) => noteText(notes[a]) !== noteText(notes[z]))) return 'The parts have different labels or notes';
+  return null;
+}
+
+/** The first part's dutches and rollover, each beside the other parts'. */
+const groupPairs = ([first, ...others]: { bets: Bet[] }[]) =>
+  first!.bets
+    .flatMap((b) => others.flatMap((p) => p.bets.filter((x) => x.splitFrom?.bet === b.splitFrom?.bet)).flatMap((t) => [[b.dutchId, t.dutchId], [b.rolloverId, t.rolloverId]]))
+    .filter((p): p is [string, string] => !!p[0] && !!p[1]);
+
+/** BT-149: a split in exactly two halves that are still the same bets with the same results. */
+export function sameHalves(group: string, all: Bet[], notes: DutchNotes = {}): boolean {
+  const parts = partsOf(group, all);
+  return parts.length === 2 && !partsDiffer(parts, notes);
+}
+
+/** The same bet in the other half. */
+export const inHalf = (b: Bet, half: Bet[] | undefined) => half?.find((x) => x.splitFrom?.bet === b.splitFrom?.bet);
+
+/** BT-149: an amount of two halves, never added up: "0,5u ×2"; both of them when an odd cent leaves them apart. */
+export const halfTexts = (a: string, b: string): string[] => (a === b ? [`${a} ×2`] : [a, `+ ${b}`]);
+
 /** Every part of the split back into the one shot it was; only while no part has moved on. */
 export function planJoin(group: string, all: Bet[], notes: DutchNotes = {}, seeds: LadderSeed[] = []): SwapPlan {
   const parts = partsOf(group, all);
-  const [first, ...others] = parts;
-  if (!first || !others.length) return no('There is nothing to join back');
-  const shape = (bets: Bet[]) => (bets.some((b) => !b.splitFrom) ? null : bets.map(alike).sort().join());
-  const is = shape(first.bets);
-  if (is == null || others.some((p) => shape(p.bets) !== is)) return no('The parts are no longer the same: one has a new leg, was closed or was edited');
-  if (others.some((p) => p.bets.some((b) => b.pictures && Object.values(b.pictures).some((n) => n > 0)))) return no('A part has pictures of its own');
-  const twinsOf = (b: Bet) => others.map((p) => p.bets.find((x) => x.splitFrom!.bet === b.splitFrom!.bet)!);
-  // each part's dutches and rollover, beside the first part's
-  const pairs = first.bets.flatMap((b) => twinsOf(b).flatMap((t) => [[b.dutchId, t.dutchId], [b.rolloverId, t.rolloverId]])).filter((p): p is [string, string] => !!p[0] && !!p[1]);
-  if (pairs.some(([a, z]) => noteText(notes[a]) !== noteText(notes[z]))) return no('The parts have different labels or notes');
-  const notesGone = [...new Set(pairs.map(([, z]) => z))].filter((id) => notes[id]);
+  const why = partsDiffer(parts, notes);
+  if (why) return no(why);
+  const [first, ...others] = parts as [(typeof parts)[number], ...typeof parts];
+  const twinsOf = (b: Bet) => others.map((p) => inHalf(b, p.bets)!);
+  const notesGone = [...new Set(groupPairs(parts).map(([, z]) => z))].filter((id) => notes[id]);
   const put = first.bets.map((b) => {
     const { splitFrom: _s, ...rest } = b;
     void _s;

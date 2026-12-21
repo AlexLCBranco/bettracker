@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-21
+- BT-149 — The two halves of a split shot are one row while they are the same (v0.207.0)
+  A shot split in half is one row marked "2 halves", each amount being one half's ("0,5u ×2"), with what the shot was in the blue line; a split dutch is one block the same way, and the first change to either half makes them two again.
 - BT-148 — A rollover with one bet is one row (v0.206.0)
   A rollover that has only one bet is that bet's row, with "Banked … · needs …" in blue under it and "+ Leg" in sight; "Dutch leg", "Close shot" and the rest are in its ⋯ menu, and the header row comes back with the second leg.
 - BT-147 — A ladder the whiteboard can draw (v0.205.0)
