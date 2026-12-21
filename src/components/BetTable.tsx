@@ -8,6 +8,7 @@ import { formatDate, formatDayHeader, formatDayMonth, parseDateInput } from '@/l
 import { betLabel, duplicateDutchDraft, dutchSummary, dutchWithShots, editDutchDraft, rowBets, rowKey, type GroupOutcome } from '@/lib/dutch';
 import { DescriptionMark, DescriptionRow, type DescriptionControl } from './Description';
 import { WhatIfPanel, type WhatIfControl } from './WhatIf';
+import { dutchIfs } from '@/lib/dutchIfs';
 import { footballDayUrl, nbaSlateUrl, whiteboardDayUrl } from '@/lib/dayLinks';
 import { DayNoteChip } from './DayNote';
 import { duplicateForm } from '@/lib/form';
@@ -751,6 +752,29 @@ function RolloverNotesRow({ rolloverId, bets, control }: { rolloverId: string; b
   return <DescriptionRow rowKey={key} bets={bets} cols={COLS} control={control} dutch={{ id: rolloverId, kind: 'rollover', name }} />;
 }
 
+/** A dutch still playing: what it makes if each pending split wins alone, and if they all win (src/lib/dutchIfs.ts). */
+function DutchIfs({ bets, unitBets, money }: { bets: Bet[]; unitBets: Bet[] | null; money: Bet['money'] }) {
+  const { names } = useApp();
+  const ifs = dutchIfs(bets);
+  if (!ifs.length) return null;
+  const units = unitBets ? dutchIfs(unitBets) : null;
+  const name = (id: string) => {
+    const b = bets.find((x) => x.id === id);
+    return b ? tidyText(betLabel(b), names) : '';
+  };
+  return (
+    <div className="text-[12px] leading-5 text-zinc-400 [overflow-wrap:anywhere]" data-testid="dutch-ifs">
+      {ifs.map((x, i) => (
+        <span key={x.all ? 'all' : x.wins[0]} className="whitespace-nowrap" data-testid="dutch-if" data-all={x.all || undefined}>
+          {i > 0 && <span className="text-zinc-600"> · </span>}
+          {x.all ? (x.wins.length === 2 ? 'Both win' : `All ${x.wins.length} win`) : <>If <span className="text-zinc-300">{name(x.wins[0]!)}</span> wins</>}{' '}
+          <ProfitText value={x.profit} money={profitMoney(money)} units={units ? (units[i]?.profit ?? null) : null} />
+        </span>
+      ))}
+    </div>
+  );
+}
+
 function DutchGroup({ bets, dutchId, day, open, toggle, selected, multi, desc, select, settle, annotating, annotate, rollover }: { bets: Bet[]; dutchId: string } & RowProps) {
   const { removeDutch, openDutch, ungroupDutch, names: nameCasing, gameLinks, dutchNotes, nba, saveDutchNote, ladderWins, dutchLadders, startedLadders } = useApp();
   // BT-138: the ladder its extra win started, or the win to start one with
@@ -871,6 +895,7 @@ function DutchGroup({ bets, dutchId, day, open, toggle, selected, multi, desc, s
               resultLinePart(dutchResultLine(bets)),
             ]}
           />
+          <DutchIfs bets={bets} unitBets={ub} money={money} />
           {ladderId && (
             <div className="text-[12px] leading-5 text-zinc-400 [overflow-wrap:anywhere]" data-testid="dutch-ladder">
               {moved ? (
