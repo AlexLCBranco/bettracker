@@ -94,8 +94,24 @@ export function dutchTypes(bets: Bet[], notes: DutchNotes = {}): Map<string, Dut
   return new Map([...groups].map(([id, g]) => [id, dutchType(notes[id], g)]));
 }
 
-/** BT-88: the tag at the start of a dutch's row and card: "Dutch · Single player", "Dutch · Multi player", or "Dutch" with no type. */
-export const dutchTag = (type: DutchType | null | undefined): string => (type ? `Dutch · ${DUTCH_TYPE_LABEL[type]}` : 'Dutch');
+/**
+ * Dutch-ish: its splits do not pay the same (stake × odds). An exact dutch's returns differ only by rounding: at most
+ * one money unit of stake at the highest odds, or 1% of the smallest return, whichever is more. Trae 1000 @ 3.40 and
+ * Davis 1000 @ 3.50 pay 3400 and 3500: dutch-ish.
+ */
+export function isDutchIsh(bets: Pick<Bet, 'stake' | 'odds'>[]): boolean {
+  if (bets.length < 2) return false;
+  const pays = bets.map((b) => b.stake * b.odds);
+  const lo = Math.min(...pays);
+  const room = Math.max(Math.max(...bets.map((b) => b.odds)), lo * 0.01);
+  return Math.max(...pays) - lo > room + 1e-9;
+}
+
+/** The word a dutch's tag starts with: "Dutch", or "Dutch-ish" when its splits do not pay the same. */
+export const dutchWord = (ish: boolean) => (ish ? 'Dutch-ish' : 'Dutch');
+
+/** BT-88: the tag at the start of a dutch's row and card: "Dutch · Single player", "Dutch · Multi player", or "Dutch" with no type ("Dutch-ish" when `ish`). */
+export const dutchTag = (type: DutchType | null | undefined, ish = false): string => (type ? `${dutchWord(ish)} · ${DUTCH_TYPE_LABEL[type]}` : dutchWord(ish));
 
 /**
  * BT-89: a rollover's name: its bets in order joined by " + " ("Celtics W + Jokic 10 ast"), a dutch placed as a leg

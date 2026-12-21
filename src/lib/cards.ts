@@ -3,7 +3,7 @@
 
 import { betLabel, dutchSummary, type BetRow, type GroupOutcome } from './dutch';
 import { dutchLabel, rolloverLabel, type DutchNotes } from './dutchNotes';
-import { dutchName, dutchTag, dutchType, rolloverName } from './dutchName';
+import { dutchName, dutchTag, dutchType, isDutchIsh, rolloverName } from './dutchName';
 import { betResultLabel, cashoutPercent, formatPct } from './cashout';
 import { formatMoney, formatOdds, ownProfit, profitMoney, winReturn } from './money';
 import { chainLegs, chainPending, chainSummary, chainTotalOdds, chainWouldPay, isLadder, type ChainOutcome } from './rollover';
@@ -189,7 +189,7 @@ export function rowCard(r: BetRow, o: CardOptions = {}): BetCard {
     return {
       key: `dutch:${r.dutchId}`,
       kind: 'dutch',
-      tag: dutchTag(dutchType(o.dutchNotes?.[r.dutchId], r.bets)),
+      tag: dutchTag(dutchType(o.dutchNotes?.[r.dutchId], r.bets), isDutchIsh(r.bets)),
       title: dutchName(o.dutchNotes?.[r.dutchId], r.bets, o.names),
       count: `×${r.bets.length}`,
       game: gameOf(r.bets, o.names),

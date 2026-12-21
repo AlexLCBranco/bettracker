@@ -16,7 +16,7 @@ test('BT-88: the Dutch tag with its type, then the name, and the columns stay pu
 
   const row = (id: string) => page.locator(`[data-dutch-id="${id}"]`);
   for (const [id, text, name] of [
-    [single, 'Dutch · Single player · Semi level', 'Franz 30 pts or 10 ast'],
+    [single, 'Dutch-ish · Single player · Semi level', 'Franz 30 pts or 10 ast'],
     [multi, 'Dutch · Multi player · Semi level', 'Franz 30 pts / Mobley 12 reb'],
   ] as const) {
     const tagEl = row(id).getByTestId('dutch-tag');

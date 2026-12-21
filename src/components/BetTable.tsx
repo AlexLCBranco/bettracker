@@ -45,7 +45,7 @@ import { SECTION_LABEL } from '@/lib/view';
 import type { Settler } from './useSettle';
 import { losingLegs } from '@/lib/actuals';
 import { DUTCH_TYPE_LABEL, dutchLabel, dutchTexts, groupLink, rolloverLabel } from '@/lib/dutchNotes';
-import { dutchName, dutchTag, dutchType, rolloverName, typedDutchName } from '@/lib/dutchName';
+import { dutchName, dutchTag, dutchType, dutchWord, isDutchIsh, rolloverName, typedDutchName } from '@/lib/dutchName';
 import { DUTCH_LEVEL_LABEL, dutchLevel } from '@/lib/dutchLevel';
 import { normalize } from '@/lib/autocomplete';
 import { Annotator, LabelChip, LossLine } from './Annotator';
@@ -817,6 +817,7 @@ function DutchGroup({ bets, dutchId, day, open, toggle, selected, multi, desc, s
   };
   // BT-85: Single player / Multi player, from its splits until changed by hand (a click turns it to the other)
   const kind = dutchType(dutchNotes[dutchId], bets);
+  const ish = isDutchIsh(bets);
   const flipKind = () => void saveDutchNote(dutchId, { type: kind === 'single' ? 'multi' : 'single' });
   // BT-73: the dutch's own label (a dutch labelled before it: the one every split shares)
   const label = dutchLabel(dutchNotes[dutchId], bets);
@@ -838,8 +839,8 @@ function DutchGroup({ bets, dutchId, day, open, toggle, selected, multi, desc, s
           <div className={`${TEXT} flex flex-wrap items-center gap-x-1.5`} data-testid="bet-text" title={names}>
             <span className="min-w-0">
               {/* BT-88: "Dutch · Single player" first (a click on the type turns it to the other), then the name, in one flow so a long name wraps after the tag */}
-              <span className="mr-1.5 inline-block whitespace-nowrap rounded border border-sky-400/40 bg-sky-400/10 px-1 align-[1px] text-[10px] font-bold uppercase leading-4 tracking-wide text-sky-300" data-testid="dutch-tag" title={`${dutchTag(kind)} · ${DUTCH_LEVEL_LABEL[level]}`}>
-                Dutch ·{' '}
+              <span className="mr-1.5 inline-block whitespace-nowrap rounded border border-sky-400/40 bg-sky-400/10 px-1 align-[1px] text-[10px] font-bold uppercase leading-4 tracking-wide text-sky-300" data-testid="dutch-tag" data-ish={ish || undefined} title={`${dutchTag(kind, ish)} · ${DUTCH_LEVEL_LABEL[level]}${ish ? ' · its splits do not pay the same' : ''}`}>
+                {dutchWord(ish)} ·{' '}
                 <button
                   type="button"
                   className="rounded uppercase hover:bg-sky-400/25 hover:text-sky-100"

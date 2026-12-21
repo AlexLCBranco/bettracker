@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-20
+- Dutch-ish: a dutch whose splits do not pay the same says so in its tag (v0.193.0)
+  "Dutch-ish · Multi player · Pepsi level" on the row and the copied card when the returns differ by more than rounding (one unit of stake at the top odds, or 1%).
 - A dutch still playing says what each pick winning makes, and all of them winning (v0.192.0)
   Under a pending dutch: "If Trae … wins +R$ 1.400 · If Davis … wins +R$ 1.500 · Both win +R$ 4.900", net of the whole dutch's stake; picks already settled count at their result.
 - Make dutch: bets logged one by one join into a dutch afterwards (v0.191.0)

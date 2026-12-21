@@ -3,8 +3,8 @@
 import { betsTagged, createBet, expect, saved, test } from './helpers';
 
 test('Make dutch joins logged bets; Ungroup takes them apart; each is one undo step', async ({ page, request, tag }) => {
-  const a = await createBet(request, { stake: 10, odds: 3.4, result: 'won', situation: 'live', betText: `${tag} Trae 1 more ass`, legs: [{ selection: `${tag} Trae 1 more ass`, odds: 3.4, result: 'won' }] });
-  const b = await createBet(request, { stake: 10, odds: 3.5, result: 'won', situation: 'live', betText: `${tag} Davis 1 4q ass`, legs: [{ selection: `${tag} Davis 1 4q ass`, odds: 3.5, result: 'won' }] });
+  const a = await createBet(request, { stake: 1000, odds: 3.4, result: 'won', situation: 'live', betText: `${tag} Trae 1 more ass`, legs: [{ selection: `${tag} Trae 1 more ass`, odds: 3.4, result: 'won' }] });
+  const b = await createBet(request, { stake: 1000, odds: 3.5, result: 'won', situation: 'live', betText: `${tag} Davis 1 4q ass`, legs: [{ selection: `${tag} Davis 1 4q ass`, odds: 3.5, result: 'won' }] });
   await page.goto('/');
   await page.getByLabel('Search bets').fill(tag);
   await page.getByLabel('Search bets').blur();
@@ -21,9 +21,11 @@ test('Make dutch joins logged bets; Ungroup takes them apart; each is one undo s
   const ids = (await betsTagged(request, tag)).map((x) => x.dutchId);
   expect(ids[0]).toBeTruthy();
   // nothing else changed
-  for (const x of await betsTagged(request, tag)) expect(x).toMatchObject({ result: 'won', stake: 10 });
+  for (const x of await betsTagged(request, tag)) expect(x).toMatchObject({ result: 'won', stake: 1000 });
   const dutch = page.locator(`[data-dutch-id="${ids[0]}"]`);
   await expect(dutch).toBeVisible();
+  // 3400 and 3500: the splits do not pay the same
+  await expect(dutch.getByTestId('dutch-tag')).toHaveText(/^Dutch-ish · /);
 
   // undo: both are on their own again
   await page.keyboard.press('Control+z');
