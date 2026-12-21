@@ -4,7 +4,7 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { balanceOf, bookConversion, MONEY_LABEL, type BookBalance, type EntryInput, type TypeBalance } from '@/lib/bankroll';
+import { balanceOf, bookConversion, heldFor, MONEY_LABEL, type BookBalance, type EntryInput, type TypeBalance } from '@/lib/bankroll';
 import { formatDate, formatDayMonth, parseDateInput, todayISO } from '@/lib/dates';
 import { formatMoney, parseNumber } from '@/lib/money';
 import { formatPercent } from '@/lib/stats';
@@ -84,7 +84,7 @@ function Figure({ t, big = false }: { t: TypeBalance; big?: boolean }) {
         {t.total == null ? '-' : formatMoney(t.total, t.money)}
       </span>
       {t.pending > 0 && (
-        <span className="whitespace-nowrap text-[10px] tabular-nums text-zinc-500" data-testid={`bankroll-${t.money}-pending`} title="In pending bets">
+        <span className="whitespace-nowrap text-[10px] tabular-nums text-zinc-500" data-testid={`bankroll-${t.money}-pending`} title="In pending bets, and in ladders waiting for their first bet">
           {formatMoney(t.pending, t.money)} pending
         </span>
       )}
@@ -114,6 +114,12 @@ function Breakdown() {
               {t.books.map((b) => (
                 <BookLine key={b.book} b={b} conv={m === 'bonus' ? bookConversion(bets, b.book).rate : null} />
               ))}
+              {t.loose > 0 && (
+                <li className="flex items-baseline justify-between gap-2 text-zinc-500" data-testid="bankroll-loose">
+                  <span>In ladders with no book yet</span>
+                  <span className="tabular-nums">{formatMoney(-t.loose, m)}</span>
+                </li>
+              )}
               {t.missing.map((book) => (
                 <li key={book} className="flex items-center justify-between gap-2 text-zinc-500" data-testid="missing-start">
                   <span>{book || 'no book'}: -</span>
@@ -159,11 +165,12 @@ function BookLine({ b, conv }: { b: BookBalance; conv: number | null }) {
   );
 }
 
-/** Under the stake: "Balance Bet365 R$ 500,00 · left after this bet R$ 450,00", a warning when the stake is more. */
-export function BalanceHint({ money, book, stake }: { money: Money; book: string; stake: number }) {
-  const { bankroll } = useApp();
-  const bal = balanceOf(bankroll, money, book);
-  if (bal == null) return null;
+/** Under the stake: "Balance Bet365 R$ 500,00 · left after this bet R$ 450,00", a warning when the stake is more. `ladder`: its first bet, paid with the money already in it. */
+export function BalanceHint({ money, book, stake, ladder }: { money: Money; book: string; stake: number; ladder?: string }) {
+  const { bankroll, waitingLadders } = useApp();
+  const free = balanceOf(bankroll, money, book);
+  if (free == null) return null;
+  const bal = Math.round((free + heldFor(bankroll, ladder ? waitingLadders.find((s) => s.id === ladder) : undefined, money, book)) * 100) / 100;
   const left = Math.round((bal - stake) * 100) / 100;
   const over = stake > 0 && stake > bal;
   return (

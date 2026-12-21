@@ -562,7 +562,7 @@ const marks = (n: number) => Array.from({ length: n }, () => '?').join(',');
  * dutch split, a dutch placed as a shot's leg), in listBets' order; those groups' labels; the label tones; and the
  * proper spellings ("McCain") known anywhere, which only the texts holding one are read for.
  */
-export async function readDay(date: string): Promise<{ bets: Bet[]; dutchNotes: DutchNotes; names: NameCasing; labelTones: LabelTones }> {
+export async function readDay(date: string): Promise<{ bets: Bet[]; ladderSeeds: LadderSeed[]; dutchNotes: DutchNotes; names: NameCasing; labelTones: LabelTones }> {
   const c = await db();
   const onDay = "(game_date = ? OR (game_date = '' AND placed_date = ?))";
   let rows = (await c.execute({ sql: `SELECT * FROM bets WHERE ${onDay} ORDER BY ${BET_ORDER}`, args: [date, date] })).rows;
@@ -622,6 +622,7 @@ export async function readDay(date: string): Promise<{ bets: Bet[]; dutchNotes: 
     // unreadable: no tones
   }
   return {
+    ladderSeeds: dutches.length ? await listLadderSeeds() : [],
     bets: rows.map((r) => rowToBet(r, byBet.get(s(r.id)) ?? [])),
     dutchNotes: toDutchNotes(notes!.rows.map(toDutchNote)),
     names: nameCasing(texts),

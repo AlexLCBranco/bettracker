@@ -8,6 +8,7 @@ import { chainDutchIds, dutchWithShots, type BetRow } from './dutch';
 import type { DutchNotes } from './dutchNotes';
 import { labelKey, type LabelTones } from './labelTone';
 import { withLadderWins } from './ladderMoney';
+import type { LadderSeed } from './ladderSeed';
 import { profit, type MoneyScope } from './money';
 import { chainPending, chainsOf, chainSummary } from './rollover';
 import { byMoney } from './scope';
@@ -48,6 +49,8 @@ export interface DayCards {
 export interface DayCardsInput {
   /** The day's bets and every bet of their dutches, rollovers and ladders (every bet works too). */
   bets: Bet[];
+  /** The ladders with no bet yet: one from a double dutch has its win's money already. */
+  ladderSeeds?: LadderSeed[];
   dutchNotes?: DutchNotes;
   names?: NameCasing;
   labelTones?: LabelTones;
@@ -89,7 +92,7 @@ function hash(text: string): string {
 
 export function dayCards(date: string, input: DayCardsInput): DayCards {
   // BT-138: a dutch's win that went to a ladder is the ladder's, as on the Bets page
-  const o = { ...input, bets: withLadderWins(input.bets) };
+  const o = { ...input, bets: withLadderWins(input.bets, input.ladderSeeds) };
   const unitsView = !!o.unitsView;
   const money = o.money ?? 'real';
   // as the Bets page: the rows are those of the money shown, a shot's dutch is looked up among every bet

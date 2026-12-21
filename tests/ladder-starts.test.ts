@@ -1,6 +1,8 @@
 // Every way a ladder starts: any win, or any amount, in any money; with its first bet now or later.
 import { describe, expect, it } from 'vitest';
+import { bankroll, heldFor, type MoneyEntry } from '@/lib/bankroll';
 import { readSource, winKey } from '@/lib/betSource';
+import { dayCards } from '@/lib/dayCards';
 import { ladderItems, ladderRecord } from '@/lib/ladderLog';
 import { withLadderWins } from '@/lib/ladderMoney';
 import { betWins, pickWins, readyWins } from '@/lib/ladderReady';
@@ -83,5 +85,50 @@ describe('a ladder waiting for its first bet', () => {
     const file = (seeds: LadderSeed[]) => JSON.parse(JSON.stringify(buildExport([], 'x', undefined, [], [], [], [], [], [], {}, [], seeds)));
     expect(parseImport(file([seed()]))).toMatchObject({ ok: true, ladderSeeds: [seed()] });
     expect(parseImport(file([]))).toMatchObject({ ok: true, ladderSeeds: [] });
+  });
+});
+
+describe('a ladder with no bet yet has its money already', () => {
+  const D = { kind: 'dutch-win', dutch: 'D' } as const;
+  const seed = (over: Partial<LadderSeed> = {}): LadderSeed => ({ id: 'lad', amount: 150, money: 'real', book: 'Bet365', source: D, goalRungs: null, goalAmount: null, createdAt: '2026-12-19T15:00:00.000Z', ...over });
+  const two = () => dutchBets('D', [0, 1].map(() => ({ stake: 50, odds: 3, result: 'won' as const })));
+  const first = bet({ rolloverId: 'lad', ladder: L, stake: 150, odds: 2, source: D });
+  const entry = (over: Partial<MoneyEntry> = {}): MoneyEntry => ({ id: 'e', money: 'real', direction: 'in', amount: 1000, book: 'Bet365', date: '2026-12-01', note: '', expiry: null, createdAt: 'x', updatedAt: 'x', ...over });
+  const roll = (seeds: LadderSeed[], entries = [entry()], bets: Bet[] = []) => bankroll(entries, bets, '2026-12-20', [], seeds);
+
+  it("is off the dutch's win at once, as when its first bet is pending", () => {
+    const waiting = withLadderWins(two(), [seed()]);
+    expect(summarize(waiting).netProfit).toBe(50);
+    expect(waiting.map((b) => b.toLadder)).toEqual([undefined, { amount: 150, ladder: 'lad' }]);
+    expect(summarize(withLadderWins([...two(), first], [seed()])).netProfit).toBe(50);
+    expect(summarize(withLadderWins(waiting, [])).netProfit).toBe(200);
+  });
+  it('a part of the win takes that part; other money, or a win that is gone, takes nothing', () => {
+    expect(summarize(withLadderWins(two(), [seed({ amount: 60 })])).netProfit).toBe(140);
+    expect(summarize(withLadderWins(two(), [seed({ money: 'hypothetical' })])).netProfit).toBe(200);
+    const [a, b] = two();
+    expect(summarize(withLadderWins([a!, { ...b!, result: 'lost' }], [seed()])).netProfit).toBe(50);
+  });
+  it("the day's cards say the same", () => {
+    const bets = two();
+    expect(dayCards(bets[0]!.gameDate, { bets, ladderSeeds: [seed()] }).cards.map((c) => c.net)).toEqual([50]);
+  });
+  it('is out of the bankroll of its book, in any money', () => {
+    expect(roll([seed({ source: null })]).real).toMatchObject({ total: 850, pending: 150, loose: 0, books: [{ balance: 850, pending: 150 }] });
+    expect(roll([seed({ source: null, money: 'bonus' })], [entry({ money: 'bonus' })]).bonus).toMatchObject({ total: 850, pending: 150 });
+    expect(roll([seed({ source: null, money: 'hypothetical', book: '' })], [entry({ money: 'hypothetical', book: '' })]).hypothetical).toMatchObject({ total: 850, loose: 0 });
+  });
+  it('with no book it is off the total only; a book with no entry, or a start after it, changes nothing', () => {
+    expect(roll([seed({ book: '' })]).real).toMatchObject({ total: 850, pending: 150, loose: 150, missing: [], books: [{ balance: 1000, pending: 0 }] });
+    expect(roll([seed({ book: 'Other' })]).real).toMatchObject({ total: 1000, pending: 0, missing: [] });
+    expect(roll([seed({ book: '' })], [entry({ date: '2026-12-20' })]).real).toMatchObject({ total: 1000, loose: 0 });
+    expect(roll([seed({ book: '' })], []).real).toMatchObject({ total: null, pending: 0 });
+  });
+  it('its first bet is paid with the money in it, not taken twice', () => {
+    const b = roll([seed()]);
+    expect(heldFor(b, seed(), 'real', 'bet365')).toBe(150);
+    expect(heldFor(b, seed(), 'real', 'Other')).toBe(0);
+    expect(heldFor(b, seed(), 'bonus', 'Bet365')).toBe(0);
+    expect(heldFor(b, undefined, 'real', 'Bet365')).toBe(0);
   });
 });

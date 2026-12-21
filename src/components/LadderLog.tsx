@@ -110,7 +110,7 @@ export function LadderLog({ openSim }: { openSim(): void }) {
       </div>
       {adding && <NewLadder rollover={rollover} onClose={() => setAdding(false)} />}
       <LadderReady />
-      <WaitingLadders />
+      <WaitingLadders sel={sel} />
       {!items.length ? (
         <section className="card flex flex-col items-center gap-3 p-8 text-center text-sm text-zinc-400" data-testid="ladders-empty">
           <p>{anywhere ? `No ladders in ${MONEY_SCOPE_LABEL[scope]}: the money filter at the top hides the others.` : 'No ladders yet. Press New ladder: start from a win or from any amount.'}</p>

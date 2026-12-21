@@ -5,8 +5,10 @@ import { patchRequest } from './base';
 import { existsSync, readFileSync } from 'node:fs';
 import { deleteBatchIds, deleteEntryIds, deleteIds, deleteMissionIds, e2eLeftovers, isE2eBatch, isE2eEntry, isE2eMission, listBatches, listBets, listEntries, listMissions } from './cleanup';
 
-export const RUN_START_FILE = 'e2e/.auth/run-start.txt';
-const STATE = 'e2e/.auth/state.json';
+/** Playwright's E2E_PORT: a part of the suite run beside another has its own files. */
+export const OWN = process.env.E2E_PORT && process.env.E2E_PORT !== '3100' ? `-${process.env.E2E_PORT}` : '';
+export const RUN_START_FILE = `e2e/.auth/run-start${OWN}.txt`;
+export const STATE = `e2e/.auth/state${OWN}.json`;
 
 export default async function globalTeardown(config: FullConfig) {
   const baseURL = config.projects[0]?.use.baseURL;

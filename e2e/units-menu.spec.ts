@@ -1,6 +1,7 @@
 // Units (2026-11-28): the "1u =" box in the top bar menu, and changing a unit size never rewrites a bet (a bulk
 // "Rescale bets" did, cutting every hypothetical stake to a third, and was removed). Local only: these change the unit
 // settings and older hypothetical bets.
+import { OWN } from './global-teardown';
 import { betsTagged, createBet, expect, test, viewMenu } from './helpers';
 import type { APIRequestContext } from '@playwright/test';
 import type { UnitSettings } from '../src/lib/units';
@@ -37,7 +38,7 @@ test('changing the H$ unit size from 100 to 50 leaves every bet as it was, with 
 test('the restore box shows old → new and puts the bets back (damage faked in the local test database)', async ({ page, request, tag }) => {
   const a = await createBet(request, { stake: 33.34, odds: 1.9, result: 'won', money: 'hypothetical', betText: `${tag} single` });
   const b = await createBet(request, { stake: 33.34, odds: 1.62, result: 'cash-out', cashout: 43.34, money: 'hypothetical', betText: `${tag} cashed` });
-  const raw = createClient({ url: 'file:data/e2e.db' });
+  const raw = createClient({ url: `file:data/e2e${OWN}.db` });
   await raw.execute({ sql: 'UPDATE bets SET updated_at = ? WHERE id IN (?, ?)', args: [RESCALE_WRITE_AT, a.id, b.id] });
   raw.close();
   await page.goto('/');

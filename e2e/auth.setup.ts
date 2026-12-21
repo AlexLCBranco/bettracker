@@ -1,5 +1,6 @@
 import { expect, test as setup } from '@playwright/test';
 import { under } from './base';
+import { STATE } from './global-teardown';
 
 setup('log in', async ({ page }) => {
   const password = process.env.E2E_PASSWORD;
@@ -13,5 +14,5 @@ setup('log in', async ({ page }) => {
   await page.getByRole('button', { name: 'Log in' }).click();
   // 15 s, not the default 5: right after a deploy the live site's first login wakes the server and the database
   await expect(page.getByRole('link', { name: 'Bets', exact: true })).toBeVisible({ timeout: 15_000 });
-  await page.context().storageState({ path: 'e2e/.auth/state.json' });
+  await page.context().storageState({ path: STATE });
 });

@@ -24,7 +24,7 @@ const SKIP_NOTE = 'dutches, combinations with leg results, rollovers and ladders
  * Every action is ONE undo step (Ctrl+Z, or Undo in the note shown after it).
  */
 export function BulkBar({ rows, rollover, clear, fmt }: { rows: BetRow[]; rollover: Rollover; clear(): void; fmt(n: number, signed?: boolean): string }) {
-  const { update, remove, undoGroup, notify, suggestFor, units } = useApp();
+  const { update, remove, dropLadderSeed, undoGroup, notify, suggestFor, units } = useApp();
   const [mode, setMode] = useState<null | 'label' | 'date' | 'book' | 'ladder'>(null);
   const [text, setText] = useState('');
   const [note, setNote] = useState('');
@@ -112,7 +112,11 @@ export function BulkBar({ rows, rollover, clear, fmt }: { rows: BetRow[]; rollov
   const del = async () => {
     if (!window.confirm(`Delete ${t.rows} selected ${t.rows === 1 ? 'row' : 'rows'} (${bets.length} ${bets.length === 1 ? 'bet' : 'bets'})? Ctrl+Z undoes it.`)) return;
     clear();
-    await run(`Deleted ${t.rows} rows (${bets.length} bets)`, () => Promise.all(bets.map((b) => remove(b.id, {}))));
+    await run(`Deleted ${t.rows} rows (${bets.length} bets)`, () => {
+      // a whole ladder goes with the money it was started with
+      for (const r of rows) if (r.kind === 'rollover') dropLadderSeed(r.rolloverId);
+      return Promise.all(bets.map((b) => remove(b.id, {})));
+    });
   };
 
   const tone = (n: number) => (n > 0 ? 'text-emerald-400' : n < 0 ? 'text-red-400' : 'text-zinc-300');

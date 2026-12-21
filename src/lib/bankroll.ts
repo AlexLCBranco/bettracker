@@ -10,10 +10,11 @@
 // counting the day after it expires: what was not spent by then is listed as "expired unused".
 
 import { normalize } from './autocomplete';
-import { isValidISODate } from './dates';
+import { isValidISODate, todayISO } from './dates';
 import { bonusSpentOf, profit } from './money';
 import { collapseRollovers } from './rollover';
 import { unmarked } from './ladderMoney';
+import type { LadderSeed } from './ladderSeed';
 import { MONEY, type Bet, type Money } from './types';
 
 export const DIRECTIONS = ['in', 'out'] as const;
@@ -99,6 +100,8 @@ export interface TypeBalance {
   total: number | null;
   pending: number;
   books: BookBalance[];
+  /** On ladders with no bet yet and no book: out of the total and in `pending`, but off no book's balance. */
+  loose: number;
   /** Books with bets of this type but no entry: they need a starting balance. */
   missing: string[];
   /** Bonus only: real money won from bonus / bonus spent, overall and per book. */
@@ -115,6 +118,9 @@ export interface Conversion {
 export type Bankroll = Record<Money, TypeBalance>;
 
 const key = (m: Money, book: string) => `${m}\u0000${normalize(book)}`;
+
+/** The app's day a ladder with no bet yet was started. */
+const seedDay = (s: LadderSeed) => todayISO(new Date(s.createdAt));
 
 interface Lot {
   id: string;
@@ -151,10 +157,11 @@ export function conversion(bets: MoneyBet[]): Conversion {
 
 /**
  * The whole bankroll on `today`. `bets` are all bets (rollovers are collapsed here); `extra` adds other money items
- * (PP tickets). It follows the real money: a dutch's win put on a ladder (BT-138) is paid in, then staked.
+ * (PP tickets); `waiting`: the ladders with no bet yet, whose money is out like a pending bet's. It follows the real money: a dutch's win put on a ladder (BT-138) is paid in, then staked.
  */
-export function bankroll(entries: MoneyEntry[], bets: Bet[], today: string, extra: MoneyBet[] = []): Bankroll {
+export function bankroll(entries: MoneyEntry[], bets: Bet[], today: string, extra: MoneyBet[] = [], waiting: LadderSeed[] = []): Bankroll {
   const items: MoneyBet[] = [...collapseRollovers(unmarked(bets)), ...extra];
+  const held = waiting.map((s): MoneyBet => ({ money: s.money, book: s.book, placedDate: seedDay(s), stake: s.amount, odds: 1, result: 'pending', cashout: null }));
   // the pools: one per type + book that has an entry
   const pools = new Map<string, { money: Money; book: string; entries: MoneyEntry[] }>();
   for (const e of [...entries].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.createdAt < b.createdAt ? -1 : 1))) {
@@ -172,7 +179,7 @@ export function bankroll(entries: MoneyEntry[], bets: Bet[], today: string, extr
       if (p.money !== money) continue;
       const start = p.entries[0]!.date;
       // the bets of money `m` that land in this pool (a bonus bet's winnings land in its book's real pool)
-      const mine = (m: Money) => items.filter((b) => b.money === m && poolOf(money, b.book) === p && b.placedDate >= start);
+      const mine = (m: Money) => [...items, ...held].filter((b) => b.money === m && poolOf(money, b.book) === p && b.placedDate >= start);
       let inserted = 0;
       let takenOut = 0;
       for (const e of p.entries) {
@@ -215,10 +222,14 @@ export function bankroll(entries: MoneyEntry[], bets: Bet[], today: string, extr
     books.sort((a, b) => a.book.localeCompare(b.book));
     const seen = new Map<string, string>();
     for (const b of items) if (b.money === money && !poolOf(money, b.book) && !seen.has(normalize(b.book))) seen.set(normalize(b.book), b.book);
+    // no book to take it from: off the total only, by the same start rule
+    const first = books.map((b) => b.start).sort()[0];
+    const loose = first == null ? 0 : round2(held.filter((h) => h.money === money && !normalize(h.book) && !poolOf(money, h.book) && h.placedDate >= first).reduce((s, h) => s + h.stake, 0));
     out[money] = {
       money,
-      total: books.length ? round2(books.reduce((s, b) => s + b.balance, 0)) : null,
-      pending: round2(books.reduce((s, b) => s + b.pending, 0)),
+      total: books.length ? round2(books.reduce((s, b) => s + b.balance, 0) - loose) : null,
+      pending: round2(books.reduce((s, b) => s + b.pending, 0) + loose),
+      loose,
       books,
       missing: [...seen.values()].sort(),
       converted: money === 'bonus' ? conversion(items) : null,
@@ -235,6 +246,12 @@ export function bookBalance(b: Bankroll, money: Money, book: string): BookBalanc
 
 /** The balance of one type + book for the bet form ("what will be left"); null when it has no entry yet. */
 export const balanceOf = (b: Bankroll, money: Money, book: string): number | null => bookBalance(b, money, book)?.balance ?? null;
+
+/** What a ladder with no bet yet already took out of the balance its first bet would be paid from. */
+export function heldFor(b: Bankroll, seed: LadderSeed | undefined, money: Money, book: string): number {
+  const pool = seed && bookBalance(b, money, book);
+  return pool && seed.money === money && bookBalance(b, seed.money, seed.book) === pool && seedDay(seed) >= pool.start ? seed.amount : 0;
+}
 
 /** Bonus converted for the bets of one book. */
 export const bookConversion = (bets: MoneyBet[], book: string) => conversion(bets.filter((b) => normalize(b.book) === normalize(book)));

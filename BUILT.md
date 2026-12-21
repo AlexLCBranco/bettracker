@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-20
+- Start ladder just starts it: the money goes in, the first bet comes when you want (v0.194.0)
+  No bet form any more: the amount leaves the double dutch's win and the bankroll at once, the ladder waits on the Ladders page for "Add first bet", and "Remove", "Delete ladder" or undo puts the money back.
 - Dutch-ish: a dutch whose splits do not pay the same says so in its tag (v0.193.0)
   "Dutch-ish · Multi player · Pepsi level" on the row and the copied card when the returns differ by more than rounding (one unit of stake at the top odds, or 1%).
 - A dutch still playing says what each pick winning makes, and all of them winning (v0.192.0)
@@ -17,6 +19,7 @@ Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never 
   With two or more picks planned, one button puts them all on the same rung: at once as legs while the rung plays, or as one combination in the bet window for the next rung or a new ladder; a pick with no odds yet stays planned, and the notice says so.
 
 ### Internal
+- The browser tests can run in parts side by side, each with its own port and database (v0.194.0).
 - Security updates of two packages the code checker uses, cross-spawn and minimatch (v0.190.1).
 
 ## 2026-12-19

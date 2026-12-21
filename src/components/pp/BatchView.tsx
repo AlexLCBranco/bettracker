@@ -901,8 +901,11 @@ function TicketsView({ batch, editing, save, legFilter, setLegFilter }: { batch:
   const key = useMemo(() => tierKey(batch), [batch]);
   const tierName = new Map(batch.tiers.map((t) => [t.id, t.name]));
   const repeatOn = (n: number) => repeats.filter((x) => x.numbers.includes(n));
-  const { notify, bets } = useApp();
-  const ladders = useMemo(() => laddersFrom(bets, batch.id), [bets, batch.id]);
+  const { notify, bets, waitingLadders } = useApp();
+  const ladders = useMemo(
+    () => new Map([...waitingLadders.flatMap((s) => (s.source?.kind === 'pp-win' && s.source.batch === batch.id ? [[s.source.ticket, s.id] as const] : [])), ...laddersFrom(bets, batch.id)]),
+    [bets, batch.id, waitingLadders],
+  );
   // every PP of the batch (not only the filtered ones): HTML for apps that paste tables, plain text for the rest
   const copyTable = async () => {
     const text = batchTableText(batch);

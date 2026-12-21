@@ -1,7 +1,7 @@
 // BT-137: a ladder started from a won PP: the button, the filled form, the links both ways, the ladder's second figure,
 // and totals and bankroll that count nothing twice.
 import type { APIRequestContext, Page } from '@playwright/test';
-import { betsTagged, expect, saved, test } from './helpers';
+import { betsTagged, expect, saved, test, waitingLadder } from './helpers';
 
 type Saved = { id: string; name: string; tickets: { id: string; number: number; placed: boolean }[]; legs: { id: string; result: string }[] };
 const form = (page: Page) => page.getByRole('dialog', { name: 'New bet' });
@@ -47,8 +47,24 @@ test('BT-137: win a PP, start its ladder, lose it: both figures, the same totals
   await expect(page.locator('[data-testid="ticket-card"][data-number="7"]').getByTestId('pp-start-ladder')).toBeVisible();
   await page.getByRole('button', { name: 'Rows' }).click();
 
-  // the form comes filled in; cancelled, nothing is logged
+  // started: no bet, the money is out of the bankroll (100 in, 0.50 + 0.50 staked, 1,000 won and put on the ladder)
   await start(page, 7).click();
+  await expect(form(page)).toHaveCount(0);
+  await expect(start(page, 7)).toHaveCount(0);
+  await saved(page);
+  await page.goto('/');
+  await page.getByTestId('bankroll').click();
+  const inBook = page.getByTestId('bankroll-books-real').getByTestId('bankroll-book').filter({ hasText: tag });
+  await expect(inBook).toContainText(/99,00.*1\.000,00 pending/);
+  await page.keyboard.press('Escape');
+  await page.goto(`/pp/${b.id}?tab=tickets`);
+  await pp(page, 7).getByTestId('pp-ladder').click();
+  const waiting = waitingLadder(page, `PP 7, ${tag} batch`);
+  await expect(waiting).toHaveAttribute('data-selected', 'true');
+
+  // its first bet: the form comes filled in; cancelled, nothing is logged
+  await waiting.getByRole('button', { name: 'Add first bet' }).click();
+  await expect(form(page).getByTestId('balance-hint')).toContainText(/1\.099,00.*left after this bet: R\$\s99,00/);
   await expect(form(page).getByLabel('Stake')).toHaveValue('1000');
   await expect(form(page).getByLabel('Ladder')).toBeChecked();
   await expect(form(page).getByLabel('Money')).toHaveValue('real');
@@ -64,7 +80,7 @@ test('BT-137: win a PP, start its ladder, lose it: both figures, the same totals
   await expect(form(page)).toHaveCount(0);
   expect(await betsTagged(request, tag)).toHaveLength(0);
 
-  await start(page, 7).click();
+  await waiting.getByRole('button', { name: 'Add first bet' }).click();
   await form(page).getByLabel('Odds', { exact: true }).fill('2');
   await form(page).getByLabel('Placed date').fill('02/01/2000');
   await form(page).getByLabel('Game date').fill('02/01/2000');
@@ -72,8 +88,10 @@ test('BT-137: win a PP, start its ladder, lose it: both figures, the same totals
   await form(page).getByLabel('Bet text').fill(`${tag} rung`);
   await form(page).getByRole('button', { name: 'Save', exact: true }).click();
   await expect(form(page)).toHaveCount(0);
-  await expect(start(page, 7)).toHaveCount(0);
   await saved(page);
+  await page.goto(`/pp/${b.id}?tab=tickets`);
+  await expect(pp(page, 7).getByTestId('pp-ladder')).toBeVisible();
+  await expect(start(page, 7)).toHaveCount(0);
   const [one] = await betsTagged(request, tag);
   expect(one).toMatchObject({ stake: 1000, money: 'real', book: tag, source: { kind: 'pp-win', batch: b.id, ticket: 't7' }, ladder: { taken: false } });
 
@@ -135,11 +153,15 @@ test('BT-137: rungs carry the link; the win taken back warns; deleting the ladde
   await page.evaluate(() => localStorage.setItem('bettracker:money-scope', 'real'));
   await page.goto(`/pp/${b.id}?tab=tickets`);
   await start(page, 7).click();
+  await pp(page, 7).getByTestId('pp-ladder').click();
+  await waitingLadder(page, `PP 7, ${tag} batch`).getByRole('button', { name: 'Add first bet' }).click();
   await expect(form(page).getByLabel('Money')).toHaveValue('hypothetical');
   await form(page).getByLabel('Odds', { exact: true }).fill('2');
   await form(page).getByLabel('Bet text').fill(`${tag} first`);
   await form(page).getByRole('button', { name: 'Save', exact: true }).click();
   await expect(form(page)).toHaveCount(0);
+  await saved(page);
+  await page.goto(`/pp/${b.id}?tab=tickets`);
   await pp(page, 7).getByTestId('pp-ladder').click();
   const row = page.getByTestId('rollover-row').filter({ hasText: tag });
   await row.getByRole('button', { name: 'Mark Won' }).click();

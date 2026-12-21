@@ -109,6 +109,8 @@ test('BT-139: a ready win is the same line on both pages; "View ladder" opens th
   await createBet(request, { betText: `${tag} other`, stake: 5, rolloverId: `ro-${tag}-other`, ladder: goal });
   await page.goto('/ladders');
   await line.getByRole('button', { name: /Start ladder/ }).click();
+  await expect(line).toHaveCount(0);
+  await page.getByTestId('ladder-waiting').filter({ hasText: new RegExp(tag, 'i') }).getByRole('button', { name: 'Add first bet' }).click();
   const form = page.getByRole('dialog', { name: 'New bet' });
   await expect(form.getByLabel('Stake')).toHaveValue('150');
   await form.getByLabel('Odds', { exact: true }).fill('2');

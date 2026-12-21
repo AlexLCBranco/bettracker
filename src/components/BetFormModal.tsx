@@ -372,7 +372,7 @@ function FormBody() {
         </div>
 
         {/* BT-33: the balance of this money + book, and what the stake leaves (a warning, never a block) */}
-        {!editing && <BalanceHint money={f.money} book={f.book} stake={rollover ? 0 : (stake ?? 0)} />}
+        {!editing && <BalanceHint money={f.money} book={f.book} stake={rollover ? 0 : (stake ?? 0)} ladder={ladderOn ? startId : undefined} />}
 
         {rollover && (
           <p className="rounded-md border border-sky-500/40 bg-sky-500/10 px-3 py-2 text-sm text-sky-200" data-testid="rollover-note">

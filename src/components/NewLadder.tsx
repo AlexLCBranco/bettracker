@@ -1,7 +1,7 @@
 'use client';
 
-// "New ladder" on the Ladders page: pick a win, pick pending bets (their picks are copied as its legs, or the bets themselves become it), or type any amount in R$, B$ or H$; then its first bet now, or later (the
-// ladder waits on the page, src/lib/ladderSeed.ts). And the lines of the ladders waiting.
+// "New ladder" on the Ladders page: pick a win, pick pending bets (their picks are copied as its legs, or the bets themselves become it), or type any amount in R$, B$ or H$; "Start ladder" puts the money in it and
+// its first bet comes later (src/lib/ladderSeed.ts), or now with "Add first bet". And the lines of the ladders waiting.
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { formatDate } from '@/lib/dates';
@@ -122,12 +122,12 @@ export function NewLadder({ rollover, onClose }: { rollover: Rollover; onClose()
         }}
         onSubmit={(e) => {
           e.preventDefault();
-          go(true);
+          go(false);
         }}
       >
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-semibold">New ladder</h2>
-          <span className="text-xs text-zinc-500">{how === 'pending' ? 'Enter starts it' : 'Enter adds the first bet'} · Esc closes</span>
+          <span className="text-xs text-zinc-500">Enter starts it · Esc closes</span>
         </div>
         <div role="radiogroup" aria-label="Starts from" className="inline-flex rounded-md border border-zinc-700 p-0.5 text-sm">
           {(['win', 'pending', 'amount'] as const).map((h) => (
@@ -245,12 +245,12 @@ export function NewLadder({ rollover, onClose }: { rollover: Rollover; onClose()
             Cancel
           </button>
           {how !== 'pending' && (
-            <button type="button" className="btn" onClick={() => go(false)} title="The ladder waits on this page until you add its bet">
-              Start, bet later
+            <button type="button" className="btn" onClick={() => go(true)} title={bet ? 'Start it and open the form for rung 2' : 'Open the form for its first bet: the ladder starts when you save it'}>
+              {bet ? 'Add rung 2' : 'Add first bet'}
             </button>
           )}
-          <button type="submit" className="btn btn-primary">
-            {how === 'pending' ? 'Start ladder' : bet ? 'Add rung 2' : 'Add first bet'}
+          <button type="submit" className="btn btn-primary" title={how === 'pending' || bet ? undefined : 'The money goes into the ladder now; its first bet comes when you want'}>
+            Start ladder
           </button>
         </div>
       </form>
@@ -265,10 +265,14 @@ const Label = ({ text, children }: { text: string; children: ReactNode }) => (
   </label>
 );
 
-/** The ladders waiting for their first bet, in any money: the money filter never hides them. */
-export function WaitingLadders() {
+/** The ladders waiting for their first bet, in any money: the money filter never hides them. `sel`: the row "View ladder" asked for. */
+export function WaitingLadders({ sel }: { sel: string | null }) {
   const { waitingLadders: seeds, removeLadderSeed, loaded, bets, batches, dutchNotes, names } = useApp();
   const firstBet = useFirstBet();
+  const picked = loaded && seeds.some((s) => `rollover:${s.id}` === sel) ? sel : null;
+  useEffect(() => {
+    if (picked) document.querySelector(`[data-key="${picked}"]`)?.scrollIntoView({ block: 'nearest' });
+  }, [picked]);
   if (!loaded || !seeds.length) return null;
   const from = (s: LadderSeed) => {
     if (!s.source) return 'a typed amount';
@@ -279,7 +283,7 @@ export function WaitingLadders() {
   return (
     <section aria-label="Ladders waiting for their first bet" className="card divide-y divide-zinc-800 border-indigo-500/40" data-testid="ladders-waiting">
       {seeds.map((s) => (
-        <div key={s.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1.5 text-sm text-zinc-200" data-testid="ladder-waiting" data-seed={s.id}>
+        <div key={s.id} className={`flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1.5 text-sm text-zinc-200 ${picked === `rollover:${s.id}` ? 'bg-indigo-500/20' : ''}`} data-testid="ladder-waiting" data-seed={s.id} data-key={`rollover:${s.id}`} data-selected={picked === `rollover:${s.id}` || undefined}>
           <span className="min-w-0 [overflow-wrap:anywhere]">
             <span className="font-semibold text-indigo-200">Waiting for its first bet:</span> <b className={MONEY_TEXT[s.money] || 'text-white'}>{formatMoney(s.amount, s.money)}</b> from {from(s)}
             {s.goalRungs != null && <span className="text-zinc-400"> · goal {s.goalRungs} rungs</span>}
@@ -289,7 +293,7 @@ export function WaitingLadders() {
             <button type="button" className="rounded border border-indigo-700 px-2 py-0.5 text-xs font-semibold text-indigo-200 hover:bg-indigo-600/30" onClick={() => firstBet(s)}>
               Add first bet
             </button>
-            <button type="button" className="rounded px-1.5 py-0.5 text-xs text-zinc-400 hover:bg-zinc-800 hover:text-white" onClick={() => removeLadderSeed(s)}>
+            <button type="button" className="rounded px-1.5 py-0.5 text-xs text-zinc-400 hover:bg-zinc-800 hover:text-white" title="The money goes back where it came from" onClick={() => removeLadderSeed(s)}>
               Remove
             </button>
           </span>

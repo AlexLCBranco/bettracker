@@ -8,9 +8,11 @@
 // payout rides, `fromWin` on the ladder's first rung. `profit` (money.ts) and a chain's totals (rollover.ts) read those
 // marks, so every total follows, also when a filter shows only one of the two. The marks are never saved: they are
 // worked out again from the bets as they are, so a win that is gone, or a ladder that is deleted, moves nothing.
+// A ladder started with no bet in it yet (`LadderSeed`) has its money already: it is off the dutch from that moment.
 // The bankroll follows the real money and reads the bets without them (`unmarked`).
 
 import { profitMoney, winReturn } from './money';
+import type { LadderSeed } from './ladderSeed';
 import { chainOrder } from './rollover';
 import type { Bet, Money } from './types';
 
@@ -91,22 +93,28 @@ export function unmarked<T extends Pick<Bet, 'toLadder' | 'fromWin'>>(bets: T[])
 
 /**
  * Every bet, with the money a dutch's extra win put on a ladder marked on both sides. Needs all the bets (a ladder
- * without its dutch moves nothing). With no such ladder it is the list it was given.
+ * without its dutch moves nothing). With no such ladder it is the list it was given. `seeds`: the ladders with no bet yet
+ * (one whose ladder, or another from its win, has a bet is left out here).
  */
-export function withLadderWins(raw: Bet[]): Bet[] {
+export function withLadderWins(raw: Bet[], seeds: LadderSeed[] = []): Bet[] {
   const bets = unmarked(raw);
   const chains = dutchLadderChains(bets);
-  if (!chains.length) return bets;
-  const wanted = new Set(chains.map((c) => c.dutch));
+  const played = new Set(chains.map((c) => c.dutch));
+  const ids = new Set(seeds.length ? bets.flatMap((b) => (b.rolloverId ? [b.rolloverId] : [])) : []);
+  const waiting = seeds.flatMap((s) => (s.source?.kind === 'dutch-win' && !played.has(s.source.dutch) && !ids.has(s.id) ? [{ dutch: s.source.dutch, ladder: s.id, rungs: [], seed: s }] : []));
+  if (!chains.length && !waiting.length) return bets;
+  const all: { dutch: string; ladder: string; rungs: Bet[]; seed?: LadderSeed }[] = [...chains, ...waiting];
+  const wanted = new Set(all.map((c) => c.dutch));
   const dutches = new Map<string, Bet[]>();
   for (const b of bets) if (b.dutchId && wanted.has(b.dutchId)) dutches.set(b.dutchId, [...(dutches.get(b.dutchId) ?? []), b]);
   const out = new Map<string, { amount: number; ladder: string }>();
   const into = new Map<string, number>();
-  for (const { dutch, ladder, rungs } of chains) {
+  for (const { dutch, ladder, rungs, seed } of all) {
     const extra = dutchExtra(dutches.get(dutch) ?? []);
-    const first = rungs[0]!;
-    if (!extra || first.money !== extra.money) continue;
-    let left = first.stake;
+    const first = rungs[0];
+    const start = first ? { amount: first.stake, money: first.money } : seed!;
+    if (!extra || start.money !== extra.money) continue;
+    let left = start.amount;
     let moved = 0;
     for (const { bet, amount } of extra.riding) {
       const free = round2(amount - (out.get(bet.id)?.amount ?? 0));
@@ -116,9 +124,9 @@ export function withLadderWins(raw: Bet[]): Bet[] {
       left = round2(left - take);
       moved = round2(moved + take);
     }
-    if (moved > 0) into.set(first.id, moved);
+    if (first && moved > 0) into.set(first.id, moved);
   }
-  if (!into.size) return bets;
+  if (!out.size) return bets;
   return bets.map((b) => {
     const t = out.get(b.id);
     const f = into.get(b.id);

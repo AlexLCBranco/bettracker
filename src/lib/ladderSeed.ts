@@ -1,4 +1,5 @@
-// A ladder waiting for its first bet: an amount put aside for one, from a win or typed. It is no bet and counts nowhere.
+// A ladder started with no bet in it yet: its money, from a win or typed. It is no bet and no count or record reads it, but
+// the money is in it: off a double dutch's win (src/lib/ladderMoney.ts) and out of the bankroll (src/lib/bankroll.ts).
 // Its id becomes the ladder's when the first bet is saved, so nothing has to be cleaned up then: it stops waiting while
 // that ladder exists, and waits again if the ladder is deleted.
 

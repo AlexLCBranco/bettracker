@@ -6,12 +6,14 @@
 import { MONEY_TEXT } from './moneyStyle';
 import { formatMoney } from '@/lib/money';
 import type { LadderFrom } from '@/lib/ladderStart';
+import { newRolloverId } from '@/lib/rollover';
 import { useApp } from './AppProvider';
 
-/** Opens the bet form for a ladder from a win: Ladder ticked, stake, book and money filled in, nothing saved. */
+/** Starts a ladder with what a win paid: the money is in it at once, its first bet comes whenever he adds it (Ladders page). */
 export function useStartLadder() {
-  const { openNew } = useApp();
-  return (from: LadderFrom) => openNew(from.prefill, undefined, { goalRungs: null, goalAmount: null }, { source: from.source });
+  const { saveLadderSeed } = useApp();
+  return ({ prefill, source }: LadderFrom) =>
+    saveLadderSeed({ id: newRolloverId(), amount: Number(prefill.stake), money: prefill.money!, book: prefill.book ?? '', source, goalRungs: null, goalAmount: null, createdAt: new Date().toISOString() });
 }
 
 export function LadderReady() {

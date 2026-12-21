@@ -1,6 +1,6 @@
 // BT-138: a ladder from a double dutch win, its money in the totals, the links both ways, and the "Ladder ready" lines.
 import type { APIRequestContext, Page } from '@playwright/test';
-import { betsTagged, createBet, expect, saved, test } from './helpers';
+import { betsTagged, createBet, expect, saved, test, waitingLadder } from './helpers';
 
 const form = (page: Page) => page.getByRole('dialog', { name: 'New bet' });
 const line = (page: Page, tag: string) => page.getByTestId('ladder-ready').filter({ hasText: tag });
@@ -26,12 +26,17 @@ test('BT-138: both sides win: the line, the ladder from it, +50 with "View ladde
   await expect(line(page, tag)).toContainText(/Ladder ready: R\$\s150,00 from /);
   await expect(line(page, tag).getByTestId('ladder-ready-hypo')).toHaveCount(0);
 
-  // the dutch's own button opens the same form; nothing is saved until Save
+  // the dutch's own button starts it: no form, the money is off the dutch and in the ladder at once; undo gives it back
   await row.hover();
   await row.getByTestId('dutch-start-ladder').click();
-  await expect(form(page).getByLabel('Stake')).toHaveValue('150');
-  await page.keyboard.press('Escape');
   await expect(form(page)).toHaveCount(0);
+  await expect(row.getByTestId('profit')).toContainText(/\+R\$\s50,00/);
+  await expect(row.getByTestId('dutch-ladder')).toHaveText(/split's win went to a ladder: R\$\s150,00 · View ladder$/);
+  await expect(row.getByTestId('dutch-start-ladder')).toHaveCount(0);
+  await expect(line(page, tag)).toHaveCount(0);
+  await page.keyboard.press('Control+z');
+  await expect(row.getByTestId('profit')).toContainText(/\+R\$\s200,00/);
+  await expect(line(page, tag)).toHaveCount(1);
   await row.hover();
   await row.getByRole('button', { name: 'More dutch actions' }).click();
   await expect(page.getByRole('menuitem', { name: 'Start ladder' })).toBeVisible();
@@ -39,6 +44,15 @@ test('BT-138: both sides win: the line, the ladder from it, +50 with "View ladde
   expect(await betsTagged(request, tag)).toHaveLength(2);
 
   await line(page, tag).getByRole('button', { name: /Start ladder/ }).click();
+  await expect(line(page, tag)).toHaveCount(0);
+  await saved(page);
+  expect(await betsTagged(request, tag)).toHaveLength(2);
+  await row.getByRole('button', { name: 'View ladder' }).click();
+  const waiting = waitingLadder(page, new RegExp(`${tag} one`, 'i'));
+  await expect(waiting).toHaveAttribute('data-selected', 'true');
+  await expect(waiting).toContainText(/R\$\s150,00/);
+  await waiting.getByRole('button', { name: 'Add first bet' }).click();
+  await expect(form(page).getByLabel('Stake')).toHaveValue('150');
   await expect(form(page).getByLabel('Ladder')).toBeChecked();
   await expect(form(page).getByLabel('Book')).toHaveValue(tag);
   await expect(form(page).getByLabel('Money')).toHaveValue('real');
@@ -51,6 +65,9 @@ test('BT-138: both sides win: the line, the ladder from it, +50 with "View ladde
   await expect(form(page)).toHaveCount(0);
   await saved(page);
   await expect(line(page, tag)).toHaveCount(0);
+  await expect(waiting).toHaveCount(0);
+  await page.goto('/');
+  await page.getByLabel('Search bets').fill(tag);
   const rung = (await betsTagged(request, tag)).find((b) => b.rolloverId)!;
   expect(rung).toMatchObject({ stake: 150, source: { kind: 'dutch-win', dutch: `${tag}-d` } });
 

@@ -8,7 +8,9 @@ import { defineConfig, devices } from '@playwright/test';
 // BT-80: the app lives under /bets. baseURL stays the bare origin (E2E_BASE_URL with or without the path) and the
 // fixtures in e2e/helpers.ts put the prefix on every app path a test asks for (e2e/base.ts).
 const LIVE = !!process.env.E2E_BASE_URL;
-const PORT = 3100;
+/** Set E2E_PORT to run parts of the suite side by side (`--shard`): each port has its own database, login state and output. */
+const PORT = Number(process.env.E2E_PORT ?? 3100);
+const OWN = PORT === 3100 ? '' : `-${PORT}`;
 export const TEST_PASSWORD = 'e2e-local-password';
 /** BT-105: the local server's ramble key (SelfChat's way in); a live run has none to know. */
 export const TEST_RAMBLE_KEY = 'e2e-local-ramble-key-0123456789';
@@ -17,6 +19,7 @@ if (!LIVE) process.env.E2E_PASSWORD ??= TEST_PASSWORD;
 
 export default defineConfig({
   testDir: 'e2e',
+  outputDir: `test-results${OWN && `/${PORT}`}`,
   // BT-11: notes the run start, then sweeps every e2e bet left at the end and fails if this run leaked one
   globalSetup: './e2e/global-setup.ts',
   globalTeardown: './e2e/global-teardown.ts',
@@ -34,7 +37,7 @@ export default defineConfig({
   },
   projects: [
     { name: 'setup', testMatch: /auth\.setup\.ts/ },
-    { name: 'app', dependencies: ['setup'], use: { storageState: 'e2e/.auth/state.json' } },
+    { name: 'app', dependencies: ['setup'], use: { storageState: `e2e/.auth/state${OWN}.json` } },
   ],
   webServer: LIVE
     ? undefined
@@ -43,6 +46,6 @@ export default defineConfig({
         port: PORT,
         timeout: 240_000,
         reuseExistingServer: false,
-        env: { APP_PASSWORD: TEST_PASSWORD, TURSO_DATABASE_URL: 'file:data/e2e.db', E2E_INSECURE_COOKIE: '1', RAMBLE_KEY: TEST_RAMBLE_KEY, NBA_SCHEDULE_FILE: 'tests/fixtures/nba-schedule.json' },
+        env: { APP_PASSWORD: TEST_PASSWORD, TURSO_DATABASE_URL: `file:data/e2e${OWN}.db`, E2E_INSECURE_COOKIE: '1', RAMBLE_KEY: TEST_RAMBLE_KEY, NBA_SCHEDULE_FILE: 'tests/fixtures/nba-schedule.json' },
       },
 });

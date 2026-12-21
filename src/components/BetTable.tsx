@@ -950,7 +950,7 @@ function DutchGroup({ bets, dutchId, day, open, toggle, selected, multi, desc, s
               {win?.from.source.kind === 'dutch-win' && (
                 <button
                   className="whitespace-nowrap rounded px-1.5 py-0.5 text-xs font-semibold text-indigo-200 hover:bg-indigo-600/30"
-                  title={`Start a ladder with the dutch's extra win, ${formatMoney(win.amount, win.from.prefill.money)}: opens the bet form filled in`}
+                  title={`Start a ladder with the dutch's extra win: ${formatMoney(win.amount, win.from.prefill.money)} goes into it, its first bet comes later`}
                   onClick={(e) => {
                     e.stopPropagation();
                     startLadder(win.from);
@@ -1036,7 +1036,7 @@ const CHAIN_LABEL: Record<ChainOutcome, string> = { pending: 'Pending', open: 'O
  * bet needs, with Add leg and Close.
  */
 function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, multi, desc, whatIf = NO_WHATIF, select, settle, annotating, annotate, rollover, ladderLog }: { bets: Bet[]; rolloverId: string } & RowProps) {
-  const { names: nameCasing, remove, undoGroup, bets: allBets, units, dutchNotes, batches, ladderWins, startedLadders } = useApp();
+  const { names: nameCasing, remove, undoGroup, bets: allBets, units, dutchNotes, batches, ladderWins, startedLadders, dropLadderSeed } = useApp();
   // a finished rollover that won can start a ladder with what it paid
   const winOf = winKey({ kind: 'bet-win', of: 'rollover', id: rolloverId });
   const startedId = startedLadders.get(winOf);
@@ -1405,7 +1405,7 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
               {win && (
                 <button
                   className="whitespace-nowrap rounded px-1.5 py-0.5 text-xs font-semibold text-indigo-200 hover:bg-indigo-600/30"
-                  title={`Start a ladder with the ${formatMoney(win.amount, win.from.prefill.money)} this rollover paid: opens the bet form filled in`}
+                  title={`Start a ladder with the ${formatMoney(win.amount, win.from.prefill.money)} this rollover paid; its first bet comes later`}
                   onClick={(e) => {
                     e.stopPropagation();
                     startLadder(win.from);
@@ -1436,6 +1436,7 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
                     onClick: () => {
                       if (window.confirm(`Delete this ${ladder ? 'ladder' : 'rollover'} and its ${bets.length} bets (${names})? Ctrl+Z undoes it.`))
                         void undoGroup(`Deleted a ${ladder ? 'ladder' : 'rollover'} (${bets.length} bets)`, undefined, async () => {
+                          dropLadderSeed(rolloverId);
                           for (const b of bets) await remove(b.id);
                         });
                     },

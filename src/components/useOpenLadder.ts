@@ -33,12 +33,12 @@ export function useOpenRow() {
 
 /** Opens a ladder on the Ladders page, selected. */
 export function useOpenLadder() {
-  const { bets } = useApp();
+  const { bets, waitingLadders } = useApp();
   const router = useRouter();
   const [scope, setScope] = useMoneyScope();
   return (rolloverId: string) => {
-    // the remembered money switch may leave it out: it widens, only then
-    if (!ladderItems(bets, scope).some((x) => x.id === rolloverId)) setScope('both');
+    // the remembered money switch may leave it out: it widens, only then (one with no bet yet is always shown)
+    if (!waitingLadders.some((s) => s.id === rolloverId) && !ladderItems(bets, scope).some((x) => x.id === rolloverId)) setScope('both');
     router.push(`/ladders?sel=${encodeURIComponent(`rollover:${rolloverId}`)}`);
   };
 }
@@ -46,12 +46,12 @@ export function useOpenLadder() {
 /** After a bet is saved: when it started a ladder the money filter hides, says so with a button that shows it (true: said). */
 export function useHiddenLadder() {
   const { notifyAction } = useApp();
-  const [scope] = useMoneyScope();
+  const [scope, setScope] = useMoneyScope();
   const open = useOpenLadder();
   return (b: Bet): boolean => {
     if (!b.ladder || !b.rolloverId || byMoney([b], scope).length) return false;
     const id = b.rolloverId;
-    notifyAction(`Ladder started in ${MONEY_SYMBOL[b.money]}. The money filter (${MONEY_SCOPE_LABEL[scope]}) hides it.`, { label: 'Show it', run: () => open(id) });
+    notifyAction(`Ladder started in ${MONEY_SYMBOL[b.money]}. The money filter (${MONEY_SCOPE_LABEL[scope]}) hides it.`, { label: 'Show it', run: () => (setScope('both'), open(id)) });
     return true;
   };
 }

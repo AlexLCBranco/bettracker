@@ -19,6 +19,9 @@ export async function createBet(request: APIRequestContext, over: Record<string,
   return bet;
 }
 
+/** The ladders with no bet yet, on the Ladders page. */
+export const waitingLadder = (page: Page, text: string | RegExp) => page.getByTestId('ladder-waiting').filter({ hasText: text });
+
 export async function betsTagged(request: APIRequestContext, tag: string): Promise<Bet[]> {
   const res = await request.get('/api/bets');
   expect(res.ok()).toBe(true);
@@ -66,7 +69,10 @@ export const test = base.extend<{ tag: string }>({
     const ids = new Set<string>();
     created = ids;
     const reading: Promise<void>[] = [];
+    const seeds = new Set<string>();
     const onResponse = (res: Response) => {
+      // a ladder with no bet yet holds money: left behind, it would stay out of the bankroll
+      if (res.request().method() === 'PUT' && new URL(res.url()).pathname === '/bets/api/ladder-seeds') seeds.add((res.request().postDataJSON() as { id: string }).id);
       if (res.request().method() !== 'POST' || new URL(res.url()).pathname !== '/bets/api/bets' || res.status() !== 201) return;
       reading.push(
         res
@@ -89,6 +95,7 @@ export const test = base.extend<{ tag: string }>({
       // BT-73: the label / notes of the dutches it made
       for (const d of new Set(tagged.flatMap((b) => [b.dutchId, b.rolloverId]).filter(Boolean))) await request.delete('/api/dutch-notes', { data: { dutchId: d } });
       await deleteIds(request, ids);
+      for (const id of seeds) await request.delete('/api/ladder-seeds', { data: { id } });
       // BT-76: its missions (tag in the book or task), before the entries: a claim's reward carries the tag in its book
       await deleteMissionIds(request, (await listMissions(request)).filter((m) => m.book.includes(tag) || m.task.includes(tag)).map((m) => m.id));
       // BT-33: the money entries it made (tag in the book or note)

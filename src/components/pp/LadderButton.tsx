@@ -1,6 +1,6 @@
 'use client';
 
-// BT-137: "Start ladder" on a won PP (the app's bet form, with the Ladder tick and what the PP paid), replaced by the
+// BT-137: "Start ladder" on a won PP (what the PP paid goes into it, its first bet comes later), replaced by the
 // "Ladder" mark once there is one.
 
 import { useApp } from '@/components/AppProvider';
@@ -32,7 +32,7 @@ export function LadderButton({ batch, view, ladderId }: { batch: PPBatch; view: 
     <button
       type="button"
       className="whitespace-nowrap rounded border border-indigo-700 px-1.5 py-0.5 text-[11px] font-semibold text-indigo-200 hover:bg-indigo-600/30"
-      title={`Start a ladder with the ${formatMoney(view.potential, profitMoney(batch.money))} ${pp} paid: opens the bet form filled in`}
+      title={`Start a ladder with the ${formatMoney(view.potential, profitMoney(batch.money))} ${pp} paid; its first bet comes later`}
       aria-label={`Start ladder from ${pp}`}
       onClick={() => {
         const from = ladderFromPP(view, batch, units.unitSizes.hypothetical);

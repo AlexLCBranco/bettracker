@@ -228,6 +228,8 @@ interface AppCtx {
   waitingLadders: LadderSeed[];
   saveLadderSeed(seed: LadderSeed): void;
   removeLadderSeed(seed: LadderSeed): void;
+  /** With a whole ladder deleted: the money it was started with goes back too, instead of waiting for a new first bet. */
+  dropLadderSeed(ladderId: string): void;
   /** BT-142: the planned bets, and their form on the Bets page. Each change is one undo step; `was`: the one being changed. */
   plannedBets: PlannedBet[];
   savePlannedBet(p: PlannedBet, was?: PlannedBet): void;
@@ -353,7 +355,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const hypoUnit = units.unitSizes.hypothetical;
   const hypoUnitRef = useRef(hypoUnit);
   // BT-138: and a dutch's extra win put on a ladder is marked on both, here, from every bet: no page works it out again
-  const shown = useMemo(() => withLadderWins(bets.map((b) => atCurrentUnit(b, hypoUnit))), [bets, hypoUnit]);
+  // (a ladder with no bet yet has its money too)
+  const waitingLadders = useMemo(() => waitingSeeds(ladderSeeds, bets, laddersByWin(bets)), [ladderSeeds, bets]);
+  const shown = useMemo(() => withLadderWins(bets.map((b) => atCurrentUnit(b, hypoUnit)), waitingLadders), [bets, hypoUnit, waitingLadders]);
   const names = useMemo(() => betNames(bets), [bets]);
   const namesRef = useRef(names);
   const [updates] = useState(latestGate);
@@ -693,8 +697,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
   // BT-138
   const ladderWins = useMemo(() => new Map([...dutchWins(shown, dutchNotes, names), ...ppWins(batches, hypoUnit), ...betWins(shown, dutchNotes, names)].map((w) => [w.key, w])), [shown, dutchNotes, names, batches, hypoUnit]);
-  const startedLadders = useMemo(() => laddersByWin(shown), [shown]);
-  const waitingLadders = useMemo(() => waitingSeeds(ladderSeeds, shown, startedLadders), [ladderSeeds, shown, startedLadders]);
+  const startedLadders = useMemo(() => new Map([...waitingLadders.flatMap((s) => (s.source ? [[winKey(s.source), s.id] as const] : [])), ...laddersByWin(shown)]), [shown, waitingLadders]);
   // reminded of: double dutch wins and PPs (other wins start one from their row), not put aside for a ladder already
   const readyLadders = useMemo(
     () => readyWins([...ladderWins.values()].filter((w) => w.from.source.kind !== 'bet-win'), shown, [...ladderDismissed, ...waitingLadders.flatMap((s) => (s.source ? [winKey(s.source)] : []))]),
@@ -717,7 +720,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     (seed: LadderSeed) => {
       history.record({ label: `Ladder started: ${formatMoney(seed.amount, seed.money)}`, revert: () => putSeed(seed, false) });
       void putSeed(seed, true);
-      notify('Ladder started. It waits here for its first bet.');
+      notify(`Ladder started: ${formatMoney(seed.amount, seed.money)} is in it. Add its first bet on the Ladders page when you want.`);
     },
     [history, putSeed, notify],
   );
@@ -725,9 +728,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
     (seed: LadderSeed) => {
       history.record({ label: `Removed a ladder of ${formatMoney(seed.amount, seed.money)}`, revert: () => putSeed(seed, true) });
       void putSeed(seed, false);
-      notify('Ladder removed.');
+      notify(`Ladder removed: ${formatMoney(seed.amount, seed.money)} is back.`);
     },
     [history, putSeed, notify],
+  );
+  const dropLadderSeed = useCallback(
+    (ladderId: string) => {
+      const seed = ladderSeeds.find((s) => s.id === ladderId);
+      if (!seed) return;
+      history.record({ label: `Removed a ladder of ${formatMoney(seed.amount, seed.money)}`, revert: () => putSeed(seed, true) });
+      void putSeed(seed, false);
+    },
+    [history, ladderSeeds, putSeed],
   );
   // BT-142: `now` in place of `was` (undefined: not there); put back if the server refuses
   const putPlanned = useCallback(
@@ -761,7 +773,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     },
     [history, putPlanned, notify],
   );
-  const dutchLadders = useMemo(() => laddersOfDutches(shown), [shown]);
+  const dutchLadders = useMemo(() => new Map([...waitingLadders.flatMap((s) => (s.source?.kind === 'dutch-win' ? [[s.source.dutch, s.id] as const] : [])), ...laddersOfDutches(shown)]), [shown, waitingLadders]);
   const setLadderDismissed = useCallback(
     (win: Pick<ReadyWin, 'key' | 'name'>, dismissed: boolean) => {
       const put = async (on: boolean) => {
@@ -782,7 +794,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
   const today = todayISO();
   // BT-30: placed PP tickets are money too
-  const bankroll = useMemo(() => computeBankroll(entries, shown, today, ticketMoney(batches)), [entries, shown, today, batches]);
+  const bankroll = useMemo(() => computeBankroll(entries, shown, today, ticketMoney(batches), waitingLadders), [entries, shown, today, batches, waitingLadders]);
 
   // BT-76: missions
   const byEnd = (a: Mission, b: Mission) => (a.endDate !== b.endDate ? (a.endDate < b.endDate ? 1 : -1) : a.createdAt < b.createdAt ? 1 : -1);
@@ -1267,6 +1279,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     waitingLadders,
     saveLadderSeed,
     removeLadderSeed,
+    dropLadderSeed,
     plannedBets,
     savePlannedBet,
     removePlannedBet,

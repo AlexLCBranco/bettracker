@@ -19,12 +19,12 @@ test('any amount, bet later, in H$: it waits whatever the filter, then its first
     await page.getByRole('button', { name: 'New ladder' }).click();
     const w = window_(page);
     await w.getByRole('radio', { name: 'Any amount' }).click();
-    await w.getByRole('button', { name: 'Start, bet later' }).click();
+    await w.getByRole('button', { name: 'Start ladder' }).click();
     await expect(w.getByRole('alert')).toHaveText('Type the amount it starts with');
     await w.getByLabel('Starts with').fill(String(amount));
     await w.getByLabel('Money', { exact: true }).selectOption('hypothetical');
     await w.getByLabel('Goal amount').fill('9000');
-    await w.getByRole('button', { name: 'Start, bet later' }).click();
+    await w.getByRole('button', { name: 'Start ladder' }).click();
     await expect(w).toBeHidden();
     const line = waiting(page, shown(amount));
     await expect(line).toContainText('H$');
@@ -115,7 +115,7 @@ test('from wins: a cash-out becomes rung 1 and opens rung 2; a won rollover star
   await w.getByLabel('Search your wins').fill(tag);
   await w.getByRole('option').filter({ hasText: 'Rollover' }).click();
   await expect(w.getByLabel('Starts with')).toHaveValue('180');
-  await w.getByRole('button', { name: 'Start, bet later' }).click();
+  await w.getByRole('button', { name: 'Start ladder' }).click();
   const line = page.getByTestId('ladder-waiting').filter({ hasText: tag });
   await expect(line).toContainText(/R\$\s180,00/);
   await page.getByRole('button', { name: 'New ladder' }).click();
@@ -133,6 +133,9 @@ test('from wins: a cash-out becomes rung 1 and opens rung 2; a won rollover star
   const shot = page.locator(`[data-rollover-id="ro-${tag}"]`);
   await shot.hover();
   await shot.getByTestId('rollover-start-ladder').click();
+  await saved(page);
+  await page.goto('/ladders');
+  await line.getByRole('button', { name: 'Add first bet' }).click();
   const form = page.getByRole('dialog', { name: 'New bet' });
   await expect(form.getByTestId('from-win')).toContainText('All of it rides.');
   await form.getByLabel('Odds').fill('2');

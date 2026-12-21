@@ -76,8 +76,9 @@ the whole website, but a redesign wider than a backlog item asks for is talked t
 - A ladder on bonus money: what a rung puts on the next one, and in which money, is `ridesOn` (`src/lib/rollover.ts`): a won bonus rung rides its winnings only, as REAL money
   (`bankedMoney` on the chain, never the first bet's `money`); lost, it costs no real money. The Bonus filter keeps such a ladder whole (`byMoney`).
 - Starting a ladder ("New ladder", `src/components/NewLadder.tsx`): a won or cashed-out-in-profit bet becomes rung 1 (`canStartLadder`); a won rollover or one-sided dutch (`src/lib/ladderWins.ts`,
-  source `bet-win`) only links, like a PP: no money is moved. A ladder waiting for its first bet is a `LadderSeed` (`src/lib/ladderSeed.ts`, table `ladder_seeds`, sent with `/api/units`): no bet, counts nowhere;
-  its id becomes the ladder's, so it stops waiting by itself and waits again if the ladder is deleted. Only double dutches and PPs get a "Ladder ready" line.
+  source `bet-win`) only links, like a PP: no money is moved. A ladder waiting for its first bet is a `LadderSeed` (`src/lib/ladderSeed.ts`, table `ladder_seeds`, sent with `/api/units`): no bet, in no count or record, but "Start ladder" puts
+  the money in it at once (owner, 2026-12-20): off a double dutch's win (`withLadderWins(bets, seeds)`) and out of the bankroll like a pending stake (no book: off the total only, `loose`). "Start ladder" never asks for a bet.
+  Its id becomes the ladder's, so it stops waiting by itself, waits again if its only bet is deleted, and goes with "Delete ladder" (`dropLadderSeed`). Only double dutches and PPs get a "Ladder ready" line.
 - A ladder is a parlay built over time (owner, 2026-12-19): ONE stake, every leg multiplies the odds, one miss ends it; never several stakes pooled on a rung. Legs whose games run
   together share a rung, an ordinary combination bet, each leg settled on its own. `src/lib/ladderLegs.ts`: `joinPlan` (a ladder from ticked bets, or more legs for the ladder ticked with them; by
   default only the picks are copied, the bets stay and the ladder has its own stake; `keep` off: the bets become the ladder; one undo step; the New ladder window does the same from `pendingStarts`) and `withLeg` ("+ Leg" on the rung being played). Once a rung is won, the next leg is the next rung.
@@ -133,7 +134,8 @@ projects, and going over pauses them all; a full live run costs roughly 10–20k
 ## Commands
 
 - `npm test` — unit + db integration tests (vitest; date tests run in 3 time zones)
-- `npm run e2e` — Playwright against a local production build on a fresh `data/e2e.db`
+- `npm run e2e` — Playwright against a local production build on a fresh `data/e2e.db`. In parts side by side, after one `npm run build`:
+  `E2E_SKIP_BUILD=1 E2E_PORT=3101 npm run e2e -- --shard=1/3`, 3102 with 2/3, … (each port has its own database, login and output)
 - `E2E_BASE_URL=https://gauntlet-home.vercel.app E2E_PASSWORD=… npm run e2e:smoke` (never the old address: its pages
   send the browser away, BT-83) — the live smoke check (`e2e/smoke.spec.ts`): the site
   loads, the version matches, one tagged bet is added and deleted
