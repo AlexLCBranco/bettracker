@@ -18,17 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-152 — NBA rows: a Hoop Rotations button for the game
-**In short:** Next to Box, HJ and Cal an NBA bet gets "HR", which opens that game in Hoop Rotations.
-**Batch:** E
-**Why (owner, 2026-12-21):** "put the hoop rotations link to that specific game". He first said to swap it for the box score, then: "that box score has value for bets that are still happening it saves me a few clicks keep it".
-**What:**
-- `src/lib/boxScore.ts`: a fourth mark for an NBA game, `HR`, to `https://rotationkit.vercel.app/?game=<gameId>` (Hoop Rotations' link to one game), title "Open <game> in Hoop Rotations".
-- Order on the row: Box, HJ, HR, Cal. Box stays.
-- Before wiring it: open one real finished game both ways and confirm the id bettracker holds (`NbaGame.id`, the NBA's gameId) is the id Hoop Rotations expects. If it is not, do not ship a wrong link: leave HR out and say so in the report.
-- Wherever the marks are drawn (rows, legs, the "more games" pop-up, the day's game rows) HR appears with them.
-**Tests:** unit: an NBA game gives the four marks in that order with the right HR address; a football game gives no HR.
-
 ### BT-153 — Football rows: Sofascore and FotMob buttons
 **In short:** A football bet gets "SS" and "FM" buttons that jump to the match on Sofascore and FotMob.
 **Batch:** E

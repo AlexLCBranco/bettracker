@@ -1,6 +1,6 @@
 // BT-74: box score links worked out for a game, with nothing pasted. NBA: the game is found in the NBA's schedule
 // feed (scheduleLeagueV2.json, read on the server once a day from calendarkit's daily snapshot of it:
-// src/lib/server/nbaSchedule.ts) from the row's two teams and its game date, and gets a "BOX" mark (NBA.com's box score), a Hoops Junkie mark and (BT-126) a "CAL" mark (calendarkit's matchup page). Football:
+// src/lib/server/nbaSchedule.ts) from the row's two teams and its game date, and gets a "BOX" mark (NBA.com's box score), a Hoops Junkie mark, (BT-152) an "HR" mark (the game in Hoop Rotations) and (BT-126) a "CAL" mark (calendarkit's matchup page). Football:
 // a Google search for the match and its date (as footykit FK-91 builds it). A link pasted by hand (BT-42) stays first.
 
 import { normalize } from './autocomplete';
@@ -31,7 +31,7 @@ export const NO_SCHEDULE: NbaSchedule = { teams: [], games: [] };
 export interface GameMark {
   site: string;
   url: string;
-  /** What the mark says ("BOX", "HJ", "CAL", "GAME"). */
+  /** What the mark says ("BOX", "HJ", "HR", "CAL", "GAME"). */
   mark: string;
   title: string;
   /** The one game it was worked out for (`markGameKey`); a pasted link has none: it belongs to the whole game text. */
@@ -159,6 +159,9 @@ export const calendarkitMatchupUrl = (g: Pick<NbaGame, 'id'>) => `${CALENDARKIT_
 /** The game's Hoops Junkie page, by calendarkit's rule (src/slate/links.ts): /games/<NBA date>/<away>-vs-<home>. */
 export const hoopsJunkieUrl = (g: NbaGame) => `https://hoopsjunkie.io/games/${g.date}/${g.away.toLowerCase()}-vs-${g.home.toLowerCase()}`;
 
+/** BT-152: the game in Hoop Rotations (rotationkit's link to one game): who was on the court, and when. */
+export const hoopRotationsUrl = (g: Pick<NbaGame, 'id'>) => `https://rotationkit.vercel.app/?game=${encodeURIComponent(g.id)}`;
+
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** A Google search for a match, as footykit builds it (FK-91): "Home vs Away Mon D YYYY -ai". */
@@ -193,6 +196,7 @@ export function gameMarks(links: GameLink[], bets: Pick<Bet, 'legs' | 'gameDate'
         const what = `${nba.away} @ ${nba.home}`;
         add({ site: 'nba', url: nbaBoxScoreUrl(nba), mark: 'BOX', title: `Box score on NBA.com: ${what}` }, nba.id, l.game);
         add({ site: 'hoopsjunkie', url: hoopsJunkieUrl(nba), mark: 'HJ', title: `Open ${what} on Hoops Junkie` }, nba.id, l.game);
+        add({ site: 'rotationkit', url: hoopRotationsUrl(nba), mark: 'HR', title: `Open ${what} in Hoop Rotations` }, nba.id, l.game);
         add({ site: 'calendarkit', url: calendarkitMatchupUrl(nba), mark: 'CAL', title: "Open both teams' schedules in calendarkit" }, nba.id, l.game);
         continue;
       }

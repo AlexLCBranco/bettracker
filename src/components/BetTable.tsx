@@ -352,7 +352,7 @@ function MoreGames({ games }: { games: { game: string; links: GameMark[] }[] }) 
 
 /**
  * BT-42 / BT-74: one small mark per game page link, opening it in a new tab: the pasted ones, then the ones worked
- * out (BOX, HJ, CAL, G). Nothing at all when there is none. Same line box as the text: no row gets taller.
+ * out (BOX, HJ, HR, CAL, GAME). Nothing at all when there is none. Same line box as the text: no row gets taller.
  */
 function GameLinkMarks({ links }: { links: GameMark[] }) {
   return (

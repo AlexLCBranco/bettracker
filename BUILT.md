@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-21
+- BT-152 — NBA rows: a Hoop Rotations button for the game (v0.210.0)
+  An NBA bet's game has "HR" between HJ and CAL: it opens that game in Hoop Rotations.
 - BT-151 — A day's heading that can be seen (v0.209.0)
   Each day in the Bets table starts with a clear band after a gap, the date and the day's result in large type with the record small under it, and the band stays in sight while that day's rows scroll.
 - BT-150 — Bets table: numbers nearer the names, a narrower actions column, the no-brainer colour across the row (v0.208.0)
