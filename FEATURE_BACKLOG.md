@@ -129,4 +129,41 @@ Words the owner uses (keep them in the UI):
 - Other pages' own keys are not part of this item.
 **Tests:** e2e: with a pending row selected, pressing w, l, v, c, h, j, t, d, x changes nothing; the hints bar is not in the page; every one of those nine actions is done once with the mouse.
 
+### BT-157 — Confidence, 1 to 5, on a bet
+**In short:** A bet can carry how sure you were, from 1 to 5, set when you place it and shown as "3/5".
+**Batch:** G
+**Why (owner, 2026-12-21, in Claude chat, planning the gauntlet's game boards and asking how people who decide for a living plan):** asked whether a confidence number belongs on his bets or unit size already says it: "confidence number would work yeah im only simulating the shots system cause its simpler but confidence level helps yeah". It is for looking back: was the reasoning right, not only did the bet win.
+**What:**
+- One more thing on a bet: confidence, 1 to 5, or none. Five small buttons "1 2 3 4 5" where the no-brainer mark is set (the bet form and the bet's edit); a click on the lit one clears it. One plain line of help: "How sure are you? 1 = a guess, 5 = as sure as you get."
+- Shown on the bet's row as a small grey "3/5" when it has one; nothing when it has none.
+- It is its own mark. It changes no stake, unit, shot, rollover, PP tier or no-brainer rule, and no total.
+- Remember when it was last set (a time kept with it), so a board can later tell a confidence set before the game from one changed after.
+- Each bet of a dutch or rollover can have its own. Old bets have none.
+- No Analytics view in this item.
+**Tests:** unit: a bet with and without confidence saves and reads back, the time is kept, old bets read as none. e2e with a throwaway bet: set 3, see "3/5", change to 5, clear; totals and units unchanged.
+
+### BT-158 — A day's cards carry each bet's Pre and Post notes and its confidence
+**In short:** Nothing changes in bettracker: the cards the whiteboard reads now also bring what you wrote before and after each bet, and its confidence.
+**Batch:** G
+**Why (owner, 2026-12-21):** on the gauntlet's game board he wants "bets i have for this game" with their reasoning in view: "i think the bets widget and the relevant lines being with a fixed decsription here would help me go on tangents and research more stuff". gauntlet GT-89 shows them and waits for this.
+**What:** after BT-157.
+- The day's cards (`/api/cards`, BT-81, and the betkit's types, BT-82) give, for each card, its Pre note and its Post note as plain text, its confidence and when that was set, and what is needed to save a note back (BT-159): which bet, or which dutch, the note belongs to, and a stamp of the note as it is now.
+- A single bet's card: the bet's own `preAnalysis` and `postAnalysis`. A dutch's card: the dutch's notes (the ones `/api/dutch-notes` saves). A rollover's or ladder's card: each bet's own notes, on its own line of the card. The Live note is not sent.
+- Pictures in a note (BT-111) are not sent; only the text.
+- The answer's stamp (its ETag) changes when a note or a confidence changes, so the whiteboard sees it.
+- The betkit's own drawing of cards and rows does not change.
+**Tests:** unit: cards of a saved day with a single bet, a dutch and a rollover carry the right notes, confidence and save-back ids; the stamp changes when a note changes and not otherwise; Live is never in the answer.
+
+### BT-159 — The whiteboard can save a bet's Pre and Post notes
+**In short:** Nothing changes in bettracker's pages: a note written on the gauntlet's game board is saved on the bet here.
+**Batch:** G
+**Why (owner, 2026-12-21):** "im assuming that this will be the main place for notes pregame/postgame and ill ramble on selfchat mid game" (the gauntlet's game board). So the board's text and bettracker's Pre and Post notes must be one text, never two copies. gauntlet GT-90 writes them and waits for this.
+**What:** after BT-158.
+- One small save the whiteboard can call for the two notes only: "set the Pre note (or the Post note) of this bet, or of this dutch, to this text". It uses the same save the app itself uses for those notes (a bet's edit; `/api/dutch-notes` for a dutch): no second way of writing a note.
+- It is behind the same password as every other change in bettracker (`src/proxy.ts`): no new key, nothing weaker.
+- It takes the stamp BT-158 gave for that note. If the note has changed here since, nothing is saved and the answer says so with the note as it is now, so the board can show it and never overwrite it blindly.
+- Only Pre and Post. The Live note, the bet's money, odds, result and every other field cannot be changed through it.
+- The notes show in bettracker exactly as if typed here.
+**Tests:** unit: saves Pre and Post for a bet and for a dutch; a stale stamp saves nothing and returns the current note; any other field in the request is refused; without the password it is refused. e2e with a throwaway bet: save through it, open the bet in bettracker, the note is there.
+
 ## Held (needs the owner's "go"; never built from "build the backlog")
