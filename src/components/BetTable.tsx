@@ -53,7 +53,9 @@ import { Annotator, LabelChip, LossLine } from './Annotator';
 import { BankOnWinMark } from './BankOnWin';
 import { ladderLegCount, playingRung } from '@/lib/ladderLegs';
 import { groupNoBrainer } from '@/lib/noBrainer';
+import { partOf as splitPart, splitOffered } from '@/lib/splitShot';
 import { AddLeg } from './AddLeg';
+import { PartChip, SplitLine } from './SplitShot';
 import { bankAgainNeeds, canBeRungOne, chainLegs, chainPending, chainSummary, chainTotalOdds, chainWouldPay, firstFactor, goalText, isLadder, ladderOf, ladderProgress, ladderStrip, needsText, tierOf, type ChainOutcome } from '@/lib/rollover';
 import type { Rollover } from './useRollover';
 import { CopyCardsButton } from './CardsCopy';
@@ -513,11 +515,13 @@ export function BetTable({ days, selected, select, settle, annotating, annotate,
               ) : d.rows.map((r, i) => (
                 <Fragment key={rowKey(r)}>
                   {/* a gap between top-level bets (a solo, a dutch, a rollover), never inside a group */}
-                  {i > 0 && !blockAt(d.rows, i) && (
+                  {i > 0 && !blockAt(d.rows, i) && !(splitOf(r) && splitOf(r) === splitOf(d.rows[i - 1]!)) && (
                     <tr aria-hidden className="border-b border-zinc-900" data-testid="row-gap">
                       <td colSpan={COLS} className="h-2.5 p-0" />
                     </tr>
                   )}
+                  {/* a banked shot split in parts: what it was, once, over the parts that are on this day */}
+                  {splitOf(r) && !(i > 0 && splitOf(r) === splitOf(d.rows[i - 1]!)) && <SplitLine group={splitOf(r)!} cols={COLS} />}
                   {r.kind === 'bet' ? (
                     <BetRow b={r.bet} day={d.date} {...row} />
                   ) : r.kind === 'dutch' ? (
@@ -664,6 +668,7 @@ function DayGameRows({ date, games, onPick }: { date: string; games: DayGame[]; 
   );
 }
 
+const splitOf = (r: Parameters<typeof rowBets>[0]) => rowBets(r).find((b) => b.splitFrom)?.splitFrom?.id;
 const NO_GAMES: GamesControl = { days: new Set(), toggle: () => {}, pick: () => {} };
 const NO_KEYS: ReadonlySet<string> = new Set();
 const NO_DESC: DescriptionControl = { isOpen: () => false, toggle: () => {}, close: () => {}, switchOn: false };
@@ -884,6 +889,7 @@ function DutchGroup({ bets, dutchId, day, open, toggle, selected, multi, desc, s
             {pending.length > 0 && bets.some((b) => b.bankOnWin) && !bets.some((b) => b.rolloverId) && <BankOnWinMark bets={bets} />}
             <MissionMark bets={bets} />
             {label && <LabelChip label={label} bets={bets} link={groupLink(dutchNotes[dutchId])} />}
+            <PartChip bets={bets} />
             <DescriptionMark rowKey={key} bets={bets} control={desc} own={dutchTexts(dutchNotes[dutchId])} />
             {isSituation(situation) && <SituationTag bets={bets} situation={situation} />}
           </div>
@@ -1037,7 +1043,7 @@ const CHAIN_LABEL: Record<ChainOutcome, string> = { pending: 'Pending', open: 'O
  * bet needs, with Add leg and Close.
  */
 function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, multi, desc, whatIf = NO_WHATIF, select, settle, annotating, annotate, rollover, ladderLog }: { bets: Bet[]; rolloverId: string } & RowProps) {
-  const { names: nameCasing, remove, undoGroup, bets: allBets, units, dutchNotes, batches, ladderWins, startedLadders, dropLadderSeed } = useApp();
+  const { names: nameCasing, remove, undoGroup, bets: allBets, units, dutchNotes, batches, ladderWins, startedLadders, dropLadderSeed, splitShot, joinShot } = useApp();
   // a finished rollover that won can start a ladder with what it paid
   const winOf = winKey({ kind: 'bet-win', of: 'rollover', id: rolloverId });
   const startedId = startedLadders.get(winOf);
@@ -1056,6 +1062,7 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
   const key = `rollover:${rolloverId}`;
   const isSel = selected === key;
   const isOpen = s.outcome === 'open';
+  const part = splitPart(raw, allBets);
   const last = bets.at(-1)!;
   // BT-54: a dutch placed as a leg is one leg; its splits are settled on their own rows
   const legs = chainLegs(bets);
@@ -1132,6 +1139,7 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
                   </span>
                 </span>
                 <TierChip odds={s.odds} banked={isOpen} />
+                <PartChip bets={raw} />
                 {isOpen && (
                   <button
                     type="button"
@@ -1426,6 +1434,8 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
                   ...(bankable ? [{ label: 'Bank for rollover', icon: '⤴', onClick: () => rollover.bank(last) }] : []),
                   ...(win ? [{ label: 'Start ladder', icon: '⇈', onClick: () => startLadder(win.from) }] : []),
                   ...(startedId ? [{ label: 'View ladder', icon: '⇈', onClick: () => openLadder(startedId) }] : []),
+                  ...(isOpen && !ladder && splitOffered(rolloverId, allBets, units.unitSizes[money]) ? [{ label: 'Split in half', icon: '½', onClick: () => void splitShot(rolloverId) }] : []),
+                  ...(isOpen && part ? [{ label: 'Join back', icon: '∪', onClick: () => void joinShot(part.group) }] : []),
                   ...(isOpen && !ladder ? [{ label: 'Close shot', icon: '■', onClick: () => rollover.close(bets) }] : []),
                   ...(ladder ? [{ label: hasGoal ? 'Change goal' : 'Set goal', icon: '◎', onClick: () => setGoalOpen(true) }] : []),
                   ...(ladderLog ? [{ label: 'Show in Bets', icon: '↗', onClick: () => openRow(key, raw) }] : []),
@@ -1657,6 +1667,7 @@ function BetRow({ b, day, open, toggle, selected, multi, desc, select, settle, s
                   {soloActual}
                 </span>
               )}
+              {!indent && b.splitFrom && <PartChip bets={[b]} />}
               {b.noBrainer && !nested && <NoBrainerChip />}
               {!nested && <OccasionChips tags={occasionTags(b)} />}
               <MissionMark bets={[b]} />

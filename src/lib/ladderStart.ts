@@ -42,7 +42,8 @@ export function ladderFromPP(v: TicketView, batch: Pick<PPBatch, 'id' | 'book' |
 
 /** BT-138: the bet form for a ladder from a double dutch win: only the extra side rides. Null when the dutch has none to start. */
 export function ladderFromDutch(dutch: Bet[]): LadderFrom | null {
-  const win = dutchWin(dutch);
+  // a part of a split dutch whose extra is on the ladder the whole dutch started: nothing left to start one with
+  const win = dutch.some((b) => b.splitFrom && b.toLadder) ? null : dutchWin(dutch);
   return win && { prefill: { stake: String(win.amount), money: win.money, book: win.book }, source: { kind: 'dutch-win', dutch: dutch[0]!.dutchId! } };
 }
 

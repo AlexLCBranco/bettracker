@@ -20,6 +20,8 @@ export async function POST(request: Request) {
   for (const [i, b] of raw.entries()) {
     const v = validateBet(b);
     if (!v.ok) return NextResponse.json({ error: many ? `Bet ${i + 1}: ${v.error}` : v.error }, { status: 400 });
+    // a new bet is never part of a split shot, whatever it was copied from
+    delete v.value.splitFrom;
     // BT-87: a bet logged already won, with the tick, is banked at once
     inputs.push({ ...v.value, ...autoBankPatch(null, v.value) });
   }

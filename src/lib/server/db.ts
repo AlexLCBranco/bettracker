@@ -23,6 +23,7 @@ import { isOvertimeMark, legMark } from '../overtime';
 import { readPlanned, withPlanned } from '../ladderPlan';
 import { readSpecial, specialJSON } from '../occasion';
 import { readSource, sourceJSON } from '../betSource';
+import { readSplitFrom, splitFromJSON, type Swap, type SwapPlan } from '../splitShot';
 import { pastWins } from '../ladderReady';
 import { readSeed, type LadderSeed } from '../ladderSeed';
 import { readPlannedBet } from '../plannedBets';
@@ -305,6 +306,8 @@ export async function migrate(c: Client): Promise<void> {
   if (!cols.has('source')) await addColumn(c, 'ALTER TABLE bets ADD COLUMN source TEXT');
   // the odds a bet with a void leg was placed at (NULL = not kept, as every bet from before)
   if (!cols.has('full_odds')) await addColumn(c, 'ALTER TABLE bets ADD COLUMN full_odds REAL');
+  // the banked shot a bet was split from, as JSON (NULL = never split)
+  if (!cols.has('split_from')) await addColumn(c, 'ALTER TABLE bets ADD COLUMN split_from TEXT');
   const legCols = new Set((await c.execute('PRAGMA table_info(legs)')).rows.map((r) => String(r.name)));
   if (!legCols.has('actual')) await addColumn(c, "ALTER TABLE legs ADD COLUMN actual TEXT NOT NULL DEFAULT ''");
   if (!legCols.has('part')) await addColumn(c, "ALTER TABLE legs ADD COLUMN part TEXT NOT NULL DEFAULT 'full'");
@@ -460,6 +463,7 @@ const n = (v: unknown) => (v == null ? null : Number(v));
 /** BT-25: a legless "combination" saved before it was detected reads as the solo it is (asSolo). */
 function rowToBet(r: Row, legs: Leg[]): Bet {
   const source = r.source == null ? null : readSource(r.source);
+  const splitFrom = r.split_from == null ? null : readSplitFrom(r.split_from);
   return asSolo({
     id: s(r.id),
     book: s(r.book),
@@ -497,6 +501,7 @@ function rowToBet(r: Row, legs: Leg[]): Bet {
     updatedAt: s(r.updated_at),
     ...(source ? { source } : {}),
     ...(r.full_odds == null ? {} : { fullOdds: Number(r.full_odds) }),
+    ...(splitFrom ? { splitFrom } : {}),
   });
 }
 
@@ -574,6 +579,11 @@ export async function readDay(date: string): Promise<{ bets: Bet[]; ladderSeeds:
     const from = readSource(r.source);
     return from?.kind === 'dutch-win' ? [{ dutch: from.dutch, chain: s(r.rollover_id) }] : [];
   });
+  // the parts of a split dutch too: a ladder its extra win started took from each
+  for (const r of (await c.execute("SELECT DISTINCT dutch_id, split_from FROM bets WHERE dutch_id IS NOT NULL AND split_from LIKE '%\"dutch\"%'")).rows) {
+    const whole = readSplitFrom(r.split_from)?.dutch;
+    if (whole) links.push(...links.filter((l) => l.dutch === whole && s(r.dutch_id) !== whole).map((l) => ({ dutch: s(r.dutch_id), chain: l.chain })));
+  }
   for (let known = 0; dutches.length + chains.length > known; ) {
     known = dutches.length + chains.length;
     const linked = links.filter((l) => dutches.includes(l.dutch) || chains.includes(l.chain));
@@ -661,9 +671,9 @@ function writeStatements(bet: Bet): InStatement[] {
   return [
     {
       sql: `INSERT OR REPLACE INTO bets (id, book, placed_date, game_date, type, situation, stake, odds, result, cashout,
-            pre_analysis, live_analysis, post_analysis, bet_text, dutch_id, money, label, rollover_id, banked, ladder, would_have, unit_size, no_brainer, created_at, updated_at, label_link, bank_on_win, part, time_left, overtime, label_why, tv_game, special, source, full_odds) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+            pre_analysis, live_analysis, post_analysis, bet_text, dutch_id, money, label, rollover_id, banked, ladder, would_have, unit_size, no_brainer, created_at, updated_at, label_link, bank_on_win, part, time_left, overtime, label_why, tv_game, special, source, full_odds, split_from) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       args: [bet.id, bet.book, bet.placedDate, bet.gameDate, bet.type, bet.situation, bet.stake, bet.odds, bet.result, bet.cashout,
-        bet.preAnalysis, bet.liveAnalysis ?? '', bet.postAnalysis, bet.betText, bet.dutchId, bet.money, bet.label, bet.rolloverId, bet.banked ? 1 : 0, bet.ladder ? JSON.stringify(bet.ladder) : null, bet.wouldHave ?? null, bet.unitSize ?? null, bet.noBrainer ? 1 : 0, bet.createdAt, bet.updatedAt, bet.labelLink ?? '', bet.bankOnWin ? 1 : 0, readPart(bet.part), bet.timeLeft ?? '', bet.overtime ?? null, bet.labelWhy ?? '', bet.tvGame ? 1 : 0, specialJSON(bet.special), sourceJSON(bet.source), bet.fullOdds ?? null],
+        bet.preAnalysis, bet.liveAnalysis ?? '', bet.postAnalysis, bet.betText, bet.dutchId, bet.money, bet.label, bet.rolloverId, bet.banked ? 1 : 0, bet.ladder ? JSON.stringify(bet.ladder) : null, bet.wouldHave ?? null, bet.unitSize ?? null, bet.noBrainer ? 1 : 0, bet.createdAt, bet.updatedAt, bet.labelLink ?? '', bet.bankOnWin ? 1 : 0, readPart(bet.part), bet.timeLeft ?? '', bet.overtime ?? null, bet.labelWhy ?? '', bet.tvGame ? 1 : 0, specialJSON(bet.special), sourceJSON(bet.source), bet.fullOdds ?? null, splitFromJSON(bet.splitFrom)],
     },
     { sql: 'DELETE FROM legs WHERE bet_id = ?', args: [bet.id] },
     ...bet.legs.map((l, i) => ({
@@ -771,6 +781,27 @@ export async function deleteDutch(dutchId: string): Promise<number> {
     'write',
   );
   return r?.rowsAffected ?? 0;
+}
+
+/** Splits a banked shot or joins its parts back (src/lib/splitShot.ts), from the bets as stored; all in one batch. */
+export async function swapShot(plan: (bets: Bet[], notes: DutchNotes, seeds: LadderSeed[]) => SwapPlan): Promise<SwapPlan> {
+  const [bets, notes, seeds] = await Promise.all([listBets(), listDutchNotes(), listLadderSeeds()]);
+  const p = plan(bets, toDutchNotes(notes), seeds);
+  if (p.ok) await applySwap(p);
+  return p;
+}
+
+export async function applySwap(w: Swap): Promise<void> {
+  const at = new Date().toISOString();
+  await (await db()).batch(
+    [
+      ...w.put.flatMap((b) => writeStatements({ ...b, updatedAt: at })),
+      ...w.gone.flatMap((id) => [{ sql: 'DELETE FROM bets WHERE id = ?', args: [id] }, { sql: 'DELETE FROM legs WHERE bet_id = ?', args: [id] }]),
+      ...w.notes.map((n) => ({ sql: DUTCH_NOTE_UPSERT, args: dutchNoteArgs(n, at) })),
+      ...w.notesGone.map((id) => ({ sql: 'DELETE FROM dutch_notes WHERE dutch_id = ?', args: [id] })),
+    ],
+    'write',
+  );
 }
 
 export async function deleteBet(id: string): Promise<boolean> {

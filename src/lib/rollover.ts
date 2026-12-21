@@ -522,6 +522,8 @@ export interface BankedItem {
   legs: number;
   /** The date of its last bet (game date, else bet date): banked since. */
   since: string;
+  /** One part of a split shot (src/lib/splitShot.ts): the split and the part's number. */
+  split?: { id: string; n: number };
 }
 
 /** Every open shot, oldest first (the money banked longest comes first). Never a ladder: its money is "In ladders". */
@@ -532,6 +534,7 @@ export function bankedItems(bets: Bet[]): BankedItem[] {
     const s = chainSummary(chain, bets);
     if (s.outcome !== 'open') continue;
     const last = s.bets.at(-1)!;
+    const from = s.bets.find((b) => b.splitFrom)?.splitFrom;
     out.push({
       rolloverId: id,
       amount: s.banked,
@@ -544,9 +547,12 @@ export function bankedItems(bets: Bet[]): BankedItem[] {
       progress: s.needs == null ? 1 : Math.min(1, Math.log(Math.max(1, s.odds)) / Math.log(SHOT_TARGET)),
       legs: chainLegs(s.bets).length,
       since: last.gameDate || last.placedDate,
+      ...(from ? { split: { id: from.id, n: from.n } } : {}),
     });
   }
-  return out.sort((a, b) => (a.since < b.since ? -1 : a.since > b.since ? 1 : a.rolloverId < b.rolloverId ? -1 : 1));
+  // the parts of a split shot one after the other
+  const id = (it: BankedItem) => it.split?.id ?? it.rolloverId;
+  return out.sort((a, b) => (a.since < b.since ? -1 : a.since > b.since ? 1 : id(a) !== id(b) ? (id(a) < id(b) ? -1 : 1) : (a.split?.n ?? 0) - (b.split?.n ?? 0)));
 }
 
 /** The banked amounts added up per money type, only the types that have any. */

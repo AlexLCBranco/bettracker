@@ -9,7 +9,9 @@ import { formatDayMonth } from '@/lib/dates';
 import { formatMoney, formatOdds } from '@/lib/money';
 import { bankedItems, bankedTotals, needsText, tierOf, type BankedItem } from '@/lib/rollover';
 import { useApp } from './AppProvider';
+import { splitOffered } from '@/lib/splitShot';
 import { BankedCard } from './BankedCard';
+import { PartChip } from './SplitShot';
 import { MONEY_TEXT } from './moneyStyle';
 import { WhatIfPanel } from './WhatIf';
 
@@ -25,7 +27,7 @@ function Gauge({ it, wide = false }: { it: BankedItem; wide?: boolean }) {
 }
 
 export function BankedBar() {
-  const { bets, loaded, units } = useApp();
+  const { bets, loaded, units, splitShot } = useApp();
   // BT-49: the shot whose "what if" box is open in the list
   const [whatIf, setWhatIf] = useState<string | null>(null);
   // BT-143: the item pointed at (or focused), whose bets the card shows
@@ -48,6 +50,7 @@ export function BankedBar() {
   }, [open]);
   if (!loaded || !items.length) return null;
   const shown = items.slice(0, 8);
+  const canSplit = new Set(open ? items.filter((it) => splitOffered(it.rolloverId, bets, units.unitSizes[it.money])).map((it) => it.rolloverId) : []);
   const point = (id: string) => (e: { currentTarget: HTMLElement }) => {
     const list = e.currentTarget.closest<HTMLElement>('[role=dialog]');
     if (list) setCard({ id, at: e.currentTarget, list });
@@ -106,6 +109,20 @@ export function BankedBar() {
                   >
                     what if
                   </button>
+                  {canSplit.has(it.rolloverId) && (
+                    <button
+                      className="absolute right-[52px] top-1 z-[1] rounded px-1 text-[10px] font-bold leading-4 text-sky-400 hover:bg-sky-500/20 hover:text-sky-100"
+                      title="Split in half: two banked shots, each with its own next bet"
+                      onClick={() => {
+                        setCard(null);
+                        setWhatIf(null);
+                        void splitShot(it.rolloverId);
+                      }}
+                      data-testid="banked-split"
+                    >
+                      split
+                    </button>
+                  )}
                   <button
                     className="w-full rounded px-1.5 py-1 text-left hover:bg-zinc-800"
                     onClick={() => go(it.rolloverId)}
@@ -121,7 +138,8 @@ export function BankedBar() {
                       <span className="text-zinc-400">
                         {`@ ${formatOdds(it.odds, 2)}${tier ? ` ${tier}` : ''} · ${it.legs} bet${it.legs === 1 ? '' : 's'}`}
                       </span>
-                      <span className="ml-auto mr-12 text-zinc-500">since {formatDayMonth(it.since)}</span>
+                      <PartChip bets={bets.filter((b) => b.rolloverId === it.rolloverId)} />
+                      <span className={`ml-auto whitespace-nowrap text-zinc-500 ${canSplit.has(it.rolloverId) ? 'mr-[76px]' : 'mr-12'}`}>since {formatDayMonth(it.since)}</span>
                     </span>
                     <span className="mt-1 flex items-center gap-2">
                       <Gauge it={it} wide />

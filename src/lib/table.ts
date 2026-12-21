@@ -1,9 +1,10 @@
 // BT-23: what the bet table shows, as plain data (tested without a browser): rows grouped by day with a total per
 // day, the Result column's one sub-line, and games written "Away @ Home".
 
-import { countBets, groupRows, type BetRow } from './dutch';
+import { countBets, groupRows, rowBets, type BetRow } from './dutch';
 import { comboHits, dutchHits } from './hits';
 import { profit, profitMoney } from './money';
+import { togetherParts } from './splitShot';
 import { collapseRollovers } from './rollover';
 import { showGame, tidyGame, tidyNames, type NameCasing } from './tidy';
 import type { Bet, Leg, Money } from './types';
@@ -116,6 +117,7 @@ export function dayGroups(rows: BetRow[], dateOf: (r: BetRow) => string = rowDat
     g.rows.push(r);
   }
   for (const g of out) {
+    g.rows = togetherParts(g.rows, rowBets);
     // a shot under its dutch is the same bet as the dutch
     g.count = g.rows.filter((_, i) => !blockAt(g.rows, i)).length;
     const bets = g.rows.flatMap((r) => (r.kind === 'bet' ? [r.bet] : r.bets));

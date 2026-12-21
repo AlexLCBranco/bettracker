@@ -111,6 +111,8 @@ export interface Bet {
   overtime?: OvertimeMark | null;
   /** BT-136: what in the app the bet was made from (a PP batch's legs; BT-137: a ladder's rungs, the win it started from); missing / null = nothing. */
   source?: BetSource | null;
+  /** One part of a banked shot that was split (src/lib/splitShot.ts); missing / null = never split. */
+  splitFrom?: SplitFrom | null;
   /**
    * BT-138: worked out from all the bets, never saved (src/lib/ladderMoney.ts). `toLadder`: on a won dutch split, how much
    * of its payout went to a ladder; `fromWin`: on that ladder's first rung, how much of its stake came from there.
@@ -123,6 +125,19 @@ export interface Bet {
   /** ISO timestamps, used for "most recent" ordering. */
   createdAt: string;
   updatedAt: string;
+}
+
+/** What a bet of a split shot was part of. The first part keeps its ids; every mark names the originals. */
+export interface SplitFrom {
+  /** The split: the shot's rollover id before it. */
+  id: string;
+  /** The part it is in, 1 up; a part split again gives the next number. */
+  n: number;
+  /** The bet it was, and the dutch that was in. */
+  bet: string;
+  dutch?: string;
+  /** The shot's odds when it was split. */
+  odds: number;
 }
 
 export const WOULD_HAVE = ['won', 'lost'] as const;

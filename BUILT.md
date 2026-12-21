@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-21
+- Split a banked shot in half (v0.200.0)
+  A banked shot that started from 2u or more has "split" in the Banked list and "Split in half" in its ⋯ menu: two shots at the same odds, marked 1/2 and 2/2, each a bet of its own; "Join back" or undo puts them together again.
 - The Calendar's day cards say what is banked too (v0.199.0)
   An open rollover shows its banked amount in blue; a dutch with a split banked shows what its other splits made and what is banked; a closed rollover that came from a dutch says "in its dutch" instead of 0.
 - Banked shots show on the Calendar (v0.198.0)

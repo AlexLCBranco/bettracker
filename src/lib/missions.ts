@@ -94,7 +94,7 @@ export function validateMission(raw: unknown): ValidatedMission {
   };
 }
 
-type MatchBet = Pick<Bet, 'id' | 'money' | 'book' | 'placedDate' | 'result' | 'odds' | 'type' | 'stake' | 'legs' | 'fromWin'>;
+type MatchBet = Pick<Bet, 'id' | 'money' | 'book' | 'placedDate' | 'result' | 'odds' | 'type' | 'stake' | 'legs' | 'fromWin' | 'splitFrom'>;
 type Rule = Pick<Mission, 'book' | 'startDate' | 'endDate' | 'sport' | 'minOdds' | 'betType'>;
 
 /** The rule alone (no hand changes): does this bet count toward the mission? */
@@ -113,7 +113,8 @@ export function missionBets<B extends MatchBet>(m: Mission, bets: B[]): B[] {
   const added = new Set(m.added);
   const removed = new Set(m.removed);
   return bets
-    .filter((b) => !removed.has(b.id) && (added.has(b.id) || matchesMission(m, b)))
+    // a part of a split shot follows what was done by hand with the bet it was
+    .filter((b) => !removed.has(b.id) && (added.has(b.id) || (!removed.has(b.splitFrom?.bet ?? '') && (added.has(b.splitFrom?.bet ?? '') || matchesMission(m, b)))))
     .sort((a, b) => (a.placedDate < b.placedDate ? -1 : a.placedDate > b.placedDate ? 1 : 0));
 }
 
@@ -144,7 +145,7 @@ export interface MissionProgress<B = MatchBet> {
 export function missionProgress<B extends MatchBet>(m: Mission, bets: B[], today: string): MissionProgress<B> {
   const mine = missionBets(m, bets);
   // BT-138: a dutch's win put on a ladder is not staked a second time
-  const value = m.targetKind === 'stake' ? round2(mine.reduce((s, b) => s + ownStake(b), 0)) : mine.length;
+  const value = m.targetKind === 'stake' ? round2(mine.reduce((s, b) => s + ownStake(b), 0)) : new Set(mine.map((b) => b.splitFrom?.bet ?? b.id)).size;
   const met = value >= m.target;
   const state: MissionState = m.claimEntryId ? 'claimed' : met ? 'done' : today > m.endDate ? 'expired' : 'active';
   return {

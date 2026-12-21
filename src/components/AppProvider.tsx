@@ -27,6 +27,7 @@ import { bumpCount, pictureCount, shrinkPicture, type Picture, type PictureInput
 import type { Slot } from '@/lib/descriptions';
 import { SAVED_NOTICE_MS, savedText } from '@/lib/cards';
 import type { BetSource } from '@/lib/betSource';
+import type { Swap } from '@/lib/splitShot';
 import { betChanges, legFromBet, legsTouched, undoChanges } from '@/lib/ppBets';
 import { applyChange, settlePatch, type SettleChange } from '@/lib/settle';
 import { dutchLadders as laddersOfDutches, withLadderWins } from '@/lib/ladderMoney';
@@ -108,6 +109,9 @@ interface AppCtx {
   createMany(inputs: BetInput[], undo?: UndoAs): Promise<Bet[]>;
   /** Deletes every bet of a dutch. */
   removeDutch(dutchId: string, undo?: UndoAs): Promise<void>;
+  /** Splits a banked shot in two halves, or joins every part of a split back (src/lib/splitShot.ts); one undo step each. */
+  splitShot(rolloverId: string): Promise<void>;
+  joinShot(group: string): Promise<void>;
   /** Takes a dutch apart: its bets stay as they are, each one on its own again (one undo step). */
   ungroupDutch(bets: Bet[]): Promise<void>;
   /** The "log as bets" form for a dutch (from the Betting Tool, or Duplicate on a dutch). */
@@ -663,6 +667,42 @@ export function AppProvider({ children }: { children: ReactNode }) {
     },
     [history, update, notify],
   );
+  // the server halves the bets as they are stored, so nothing is shown until it answers
+  const showSwap = useCallback((w: Swap) => {
+    const out = new Set([...w.put.map((b) => b.id), ...w.gone]);
+    setBets((bs) => [...w.put, ...bs.filter((b) => !out.has(b.id))].sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0)));
+    const notes = { ...dutchNotesRef.current };
+    for (const id of w.notesGone) delete notes[id];
+    for (const n of w.notes) notes[n.dutchId] = n;
+    dutchNotesRef.current = notes;
+    setDutchNotes(notes);
+  }, []);
+  const swapShot = useCallback(
+    async (body: { split: string } | { join: string }, label: string) => {
+      try {
+        const { back, ...done } = await write<Swap & { back: Swap }>('/api/bets/split', { method: 'POST', body: JSON.stringify(body) });
+        showSwap(done);
+        history.record({
+          label,
+          key: `rollover:${'split' in body ? body.split : body.join}`,
+          revert: async () => {
+            try {
+              await write('/api/bets/split', { method: 'PUT', body: JSON.stringify(back) });
+              showSwap(back);
+            } catch (e) {
+              notify((e as Error).message, 'error');
+            }
+          },
+        });
+        notify(label);
+      } catch (e) {
+        notify((e as Error).message, 'error');
+      }
+    },
+    [write, history, notify, showSwap],
+  );
+  const splitShot = useCallback((id: string) => swapShot({ split: id }, 'Split in half: two banked shots'), [swapShot]);
+  const joinShot = useCallback((id: string) => swapShot({ join: id }, 'Joined back: one banked shot'), [swapShot]);
   const recordUndo = useCallback((step: UndoStep) => history.record(step), [history]);
 
   const byNewest = (a: MoneyEntry, b: MoneyEntry) => (a.date !== b.date ? (a.date < b.date ? 1 : -1) : a.createdAt < b.createdAt ? 1 : -1);
@@ -1295,6 +1335,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     createMany,
     removeDutch,
     ungroupDutch,
+    splitShot,
+    joinShot,
     dutchForm,
     openDutch: (draft, onSaved, edit) => setDutchForm({ draft, onSaved, edit, key: ++formKey.current }),
     closeDutch: () => setDutchForm(null),

@@ -105,12 +105,19 @@ export function withLadderWins(raw: Bet[], seeds: LadderSeed[] = []): Bet[] {
   if (!chains.length && !waiting.length) return bets;
   const all: { dutch: string; ladder: string; rungs: Bet[]; seed?: LadderSeed }[] = [...chains, ...waiting];
   const wanted = new Set(all.map((c) => c.dutch));
-  const dutches = new Map<string, Bet[]>();
-  for (const b of bets) if (b.dutchId && wanted.has(b.dutchId)) dutches.set(b.dutchId, [...(dutches.get(b.dutchId) ?? []), b]);
+  // a dutch whose shot was split since (src/lib/splitShot.ts) is several: the ladder's money came from every part
+  const dutches = new Map<string, Map<string, Bet[]>>();
+  for (const b of bets) {
+    const of = b.dutchId && (wanted.has(b.dutchId) ? b.dutchId : b.splitFrom?.dutch);
+    if (!of || !wanted.has(of)) continue;
+    const parts = dutches.get(of) ?? new Map<string, Bet[]>();
+    dutches.set(of, parts.set(b.dutchId!, [...(parts.get(b.dutchId!) ?? []), b]));
+  }
   const out = new Map<string, { amount: number; ladder: string }>();
   const into = new Map<string, number>();
   for (const { dutch, ladder, rungs, seed } of all) {
-    const extra = dutchExtra(dutches.get(dutch) ?? []);
+    const extras = [...(dutches.get(dutch)?.values() ?? [])].flatMap((d) => dutchExtra(d) ?? []);
+    const extra = extras[0] && { money: extras[0].money, riding: extras.flatMap((e) => e.riding) };
     const first = rungs[0];
     const start = first ? { amount: first.stake, money: first.money } : seed!;
     if (!extra || start.money !== extra.money) continue;
