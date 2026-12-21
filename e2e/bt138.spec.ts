@@ -55,6 +55,13 @@ test('BT-138: both sides win: the line, the ladder from it, +50 with "View ladde
   await page.goto('/');
   const inLadders = page.getByTestId('in-ladders').filter({ hasText: 'R$' });
   await expect(inLadders).toContainText(/In ladders/);
+  const said = await inLadders.textContent();
+  // Analytics says the same, also for a period with nothing in it
+  await page.goto('/analytics');
+  await expect(inLadders).toHaveText(said!);
+  await page.getByRole('button', { name: 'Today', exact: true }).or(page.getByRole('radio', { name: 'Today', exact: true })).first().click();
+  await expect(inLadders).toHaveText(said!);
+  await page.getByRole('button', { name: 'All', exact: true }).or(page.getByRole('radio', { name: 'All', exact: true })).first().click();
   await inLadders.click();
   await expect(page).toHaveURL(/\/ladders$/);
   await waiting.getByRole('button', { name: 'Add first bet' }).click();

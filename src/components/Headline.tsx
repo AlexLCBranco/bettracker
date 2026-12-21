@@ -98,15 +98,15 @@ function WinLoss({ s, testId, other }: { s: HeadlineGroup['summary']; testId?: s
   );
 }
 
-/** Beside Net: the money in ladders now, whatever the period or the filters; nothing with none. */
-function InLadders({ g }: { g: HeadlineGroup }) {
+/** Beside Net: the money in ladders now, whatever the period or the filters; nothing with none. `under`: below it instead (Analytics' narrow tile). */
+function InLadders({ g, under = false }: { g: Pick<HeadlineGroup, 'money' | 'units'>; under?: boolean }) {
   const { bets, waitingLadders, units } = useApp();
   const { ladders, amounts } = useMemo(() => inLadders(bets, waitingLadders, g.money), [bets, waitingLadders, g.money]);
   if (!amounts.length) return null;
   return (
     <Link
       href="/ladders"
-      className="group border-l border-zinc-800 pl-3 leading-none"
+      className={`group leading-none ${under ? 'mt-2 block w-fit' : 'border-l border-zinc-800 pl-3'}`}
       title={`In ${ladders} ${ladders === 1 ? 'ladder' : 'ladders'} now, whatever the period: it is not in Net until a ladder is over. Click to open them.`}
       data-testid="in-ladders"
     >
@@ -277,6 +277,7 @@ export function AnalyticsHeadline({ groups, vs }: { groups: AnalyticsGroup[]; vs
               {fmt(g.summary.netProfit, true)}
             </span>
             {vs?.(g, 'net')}
+            <InLadders g={g} under />
           </>
         ))}
       </Tile>

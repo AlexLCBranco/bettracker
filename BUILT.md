@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-20
+- The money in ladders is shown on Analytics too, under Net (v0.196.0)
+  The same "In ladders" figure as on the Bets page: what is in ladders now, whatever the period or filters.
 - The money in ladders is shown beside Net on the Bets page (v0.195.0)
   "In ladders" adds up what rides on the rungs being played, what a won rung holds for the next one, and ladders waiting for their first bet; the period and filters do not change it, and a click opens the Ladders page.
 - Start ladder just starts it: the money goes in, the first bet comes when you want (v0.194.0)
