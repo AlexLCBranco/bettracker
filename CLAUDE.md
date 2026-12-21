@@ -102,7 +102,7 @@ the whole website, but a redesign wider than a backlog item asks for is talked t
   place. How it looks: `src/betkit/Cards.tsx`, used by "Copy cards" and the calendar's day cards; `src/betkit/Rows.tsx` (BT-144), the rows the
   whiteboard shows: the kit's `BetCards` draws rows unless given `look="cards"`. One day's cards:
   `GET /api/cards?date=YYYY-MM-DD` (`src/lib/dayCards.ts`; behind the password; `readDay` asks the database for that
-  day and its groups only, never every bet; nothing in bettracker calls it). The betkit (`src/betkit/kit.tsx`, built by
+  day and its groups only, never every bet; nothing in bettracker calls it); its cards' `lines` are the pieces (text, game, result) and `banked` is the Banked tab's rule (BT-145). The betkit (`src/betkit/kit.tsx`, built by
   `scripts/build-betkit.ts` into `public/betkit/`, not in git, served at `/bets/betkit/` without the password) keeps
   calendarkit's slatekit contract: `manifest.json` = `{ api, version, js, css }`, React from the host page
   (`globalThis.__betkitHost`), every style rule under `.betkit`. Removing or changing a kit name needs `BETKIT_API`

@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-21
+- BT-145 — A day's cards say which piece is on which game, and which wins are banked (v0.203.0)
+  Nothing changes on screen: the day's answer for the whiteboard now gives each piece of a dutch, rollover, ladder or combination its own game and result, and says when a won bet is banked.
 - BT-144 — Whiteboard bets as rows, with LIVE and PRE (v0.202.0)
   The whiteboard's Bets widget shows a day as one list of even rows, each saying LIVE or PRE, with the game, odds, stake and result in line; a dutch's, rollover's or combination's pieces are indented under it, each with its own game and result.
 - The Banked list fits the screen: one line per shot, and it scrolls (v0.201.0)

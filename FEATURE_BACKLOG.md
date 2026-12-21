@@ -18,13 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-145 — A day's cards say which piece is on which game, and which wins are banked
-**In short:** Nothing changes in bettracker: the whiteboard's "Your bets" list gets what it needs to say "Banked win" and to start a rollover's line with the right bet.
-**Batch:** A
-**Why:** gauntlet GT-78 (owner, 2026-12-21). Today the day's answer (`/bets/api/cards`) gives a rollover as one title ("Blazers ML + Coward 4 4q pts") and one game text, so the whiteboard cannot tell which piece is on which game, or that a win is banked.
-**What:** in the day's answer each card also says: its kind (bet / dutch / rollover / ladder rung), for each piece its text, its game and its result, and for a won bet whether it is banked (the Banked tab's own rule, `bankedCard.ts`). Only added fields: an old gauntlet keeps working.
-**Tests:** unit: a rollover of two pieces on two games gives both pieces with their games; a banked win says so, a plain win does not.
-
 ### BT-146 — Skipped bets, with the reason
 **In short:** You can write down a bet you did not place and why, on a ladder or on the Bets page, and later mark whether it would have won.
 **Batch:** B

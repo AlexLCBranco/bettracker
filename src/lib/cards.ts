@@ -6,11 +6,11 @@ import { dutchLabel, rolloverLabel, type DutchNotes } from './dutchNotes';
 import { dutchName, dutchTag, dutchType, isDutchIsh, rolloverName } from './dutchName';
 import { betResultLabel, cashoutPercent, formatPct } from './cashout';
 import { formatMoney, formatOdds, ownProfit, profitMoney, winReturn } from './money';
-import { chainLegs, chainPending, chainSummary, chainTotalOdds, chainWouldPay, isLadder, type ChainOutcome } from './rollover';
+import { bankableResult, chainLegs, chainPending, chainSummary, chainTotalOdds, chainWouldPay, isLadder, type ChainOutcome } from './rollover';
 import { legGames } from './table';
 import { tidyText, type NameCasing } from './tidy';
 import { betTone, groupTone, resultTone, type Tone } from './tone';
-import { RESULT_LABEL, type Bet, type Leg, type Money, type Situation } from './types';
+import { RESULT_LABEL, type Bet, type Leg, type Money, type Result, type Situation } from './types';
 import { formatUnits } from './units';
 import { groupNoBrainer, nbMark } from './noBrainer';
 import { overtimeOf, type OvertimeMark } from './overtime';
@@ -46,6 +46,10 @@ export interface CardLine {
   /** Its own game(s), "A @ B"; '' when none was entered. */
   game: string;
   situation: Situation;
+  /** BT-145: this piece's own result (the pill is how it is written). */
+  result: Result;
+  /** BT-145: a whole bet's line in the day's answer: won, and its money is banked (`bankedChains`); absent elsewhere. */
+  banked?: boolean;
   /** '' when the leg has no odds of its own. */
   odds: string;
   /** '' on a combination's legs (the stake is the bet's). */
@@ -102,6 +106,8 @@ export interface CardOptions {
   dutchNotes?: DutchNotes;
   /** Every bet, to find a shot's dutch (BT-39); defaults to the card's own bets. */
   all?: Bet[];
+  /** BT-145: the shots on the Banked tab (`bankedItems`); given, each bet's line says whether it is banked. */
+  bankedChains?: ReadonlySet<string>;
 }
 
 const OUTCOME_LABEL: Record<GroupOutcome, string> = { pending: 'Pending', won: 'Won', lost: 'Lost', even: 'Even' };
@@ -153,13 +159,16 @@ function actualOf(b: Bet, names?: NameCasing): string {
   return b.legs.flatMap((l, i) => (l.actual.trim() ? [`${legName(l, i, names)} ${l.actual.trim()}`] : [])).join(' · ');
 }
 
+/** BT-145: a bet that won and whose money waits in one of these banked shots (what bankedCard.ts lists as won). */
+export const isBankedWin = (b: Bet, banked: ReadonlySet<string>) => !!b.rolloverId && banked.has(b.rolloverId) && (bankableResult(b) || b.result === 'half-won');
+
 /** A whole bet as a line (a dutch's split, a shot's bet). */
-const betLine = (b: Bet, o: CardOptions): CardLine => ({ text: nameOf(b, o.names), game: gameOf([b], o.names), situation: b.situation, odds: formatOdds(b.odds), stake: stakeText([b], !!o.unitsView), pill: betPill(b), actual: actualOf(b, o.names), ...ot(overtimeOf(b)), ...co(b, !!o.unitsView) });
+const betLine = (b: Bet, o: CardOptions): CardLine => ({ text: nameOf(b, o.names), game: gameOf([b], o.names), situation: b.situation, result: b.result, ...(o.bankedChains ? { banked: isBankedWin(b, o.bankedChains) } : {}), odds: formatOdds(b.odds), stake: stakeText([b], !!o.unitsView), pill: betPill(b), actual: actualOf(b, o.names), ...ot(overtimeOf(b)), ...co(b, !!o.unitsView) });
 const ot = (m: OvertimeMark | null | undefined) => (m ? { overtime: m } : {});
 
 /** A combination's legs as lines; none for a solo or a combination entered without legs. */
 const legLines = (b: Bet, names?: NameCasing): CardLine[] =>
-  b.type === 'combination' ? b.legs.map((l, i) => ({ text: legName(l, i, names), game: gameOf([{ legs: [l] }], names), situation: b.situation, odds: formatOdds(l.odds), stake: '', pill: { label: RESULT_LABEL[l.result], tone: resultTone(l.result) }, actual: l.actual.trim(), ...ot(l.overtime), ...(b.noBrainer ? {} : nbMark(l.noBrainer)) })) : [];
+  b.type === 'combination' ? b.legs.map((l, i) => ({ text: legName(l, i, names), game: gameOf([{ legs: [l] }], names), situation: b.situation, result: l.result, odds: formatOdds(l.odds), stake: '', pill: { label: RESULT_LABEL[l.result], tone: resultTone(l.result) }, actual: l.actual.trim(), ...ot(l.overtime), ...(b.noBrainer ? {} : nbMark(l.noBrainer)) })) : [];
 
 const tagsOf = (bets: Bet[]) => {
   const tags = groupTags(bets);

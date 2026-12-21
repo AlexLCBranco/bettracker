@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { betNames } from '@/lib/autocomplete';
 import { betCards } from '@/lib/cards';
-import { dayCards, dayRows, DAY_CARDS_API } from '@/lib/dayCards';
+import { dayCards, dayRows, DAY_CARDS_API, type DayCard } from '@/lib/dayCards';
 import { toDutchNotes } from '@/lib/dutchNotes';
 import type { MoneyScope } from '@/lib/money';
 import { byMoney } from '@/lib/scope';
@@ -45,12 +45,11 @@ async function fromEveryBet(date: string, unitsView: boolean, money: MoneyScope 
   return betCards(dayRows(byMoney(all, money), date), { unitsView, names: betNames(all), dutchNotes: toDutchNotes(await db.listDutchNotes()), all });
 }
 const answer = async (date: string, unitsView = false, money?: MoneyScope) => dayCards(date, { ...(await db.readDay(date)), unitsView, money });
-/** The cards as "Copy cards" draws them: without BT-99's settled / net. */
+/** The cards as "Copy cards" draws them: without BT-99's settled / net and BT-145's banked. */
 const drawn = async (date: string, unitsView = false, money?: MoneyScope) => (await answer(date, unitsView, money)).cards.map((c) => {
-    const { settled, net, ...drawn } = c;
-    void settled;
-    void net;
-    return drawn;
+    const { settled, net, banked, ...drawn } = c;
+    void [settled, net, banked];
+    return { ...drawn, lines: drawn.lines.map(({ banked: b, ...l }) => (void b, l)) };
   });
 
 let plain: Bet;
@@ -99,6 +98,12 @@ describe('one day read from the database', () => {
     }
     // the money shown follows the app's switch: Real unless asked otherwise
     for (const money of ['bonus', 'hypothetical', 'both'] as const) expect(await drawn(date, false, money)).toEqual(await fromEveryBet(date, false, money));
+  });
+
+  it('BT-145: what is banked is the same read from the day alone as from every bet', async () => {
+    const bets = await db.listBets();
+    const banked = (cards: DayCard[]) => cards.map((c) => [c.key, c.banked, c.lines.map((l) => l.banked)]);
+    for (const date of [D0, D1, D2]) expect(banked((await answer(date)).cards)).toEqual(banked(dayCards(date, { bets }).cards));
   });
 
   it('the day holds every kind of card, with the name casing known from another day', async () => {

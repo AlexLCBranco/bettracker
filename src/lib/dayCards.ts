@@ -3,14 +3,14 @@
 // server reads only what this needs (readDay in server/db.ts) and the route answers it.
 
 import { DAY_CARDS_API } from '../betkit/api';
-import { betCards, type BetCard } from './cards';
-import { chainDutchIds, dutchWithShots, type BetRow } from './dutch';
+import { betCards, isBankedWin, type BetCard } from './cards';
+import { chainDutchIds, dutchSummary, dutchWithShots, type BetRow } from './dutch';
 import type { DutchNotes } from './dutchNotes';
 import { labelKey, type LabelTones } from './labelTone';
 import { withLadderWins } from './ladderMoney';
 import type { LadderSeed } from './ladderSeed';
 import { profit, type MoneyScope } from './money';
-import { chainPending, chainsOf, chainSummary } from './rollover';
+import { bankedItems, chainPending, chainsOf, chainSummary } from './rollover';
 import { byMoney } from './scope';
 import type { NameCasing } from './tidy';
 import type { Bet } from './types';
@@ -19,7 +19,11 @@ import { tabDays } from './view';
 /** Changes when the answer's shape changes in a way an older reader cannot draw (kept with the betkit's own version). */
 export { DAY_CARDS_API };
 
-/** BT-99: a card of the day's answer: what "Copy cards" draws, plus how it came out (gauntlet's daily plus / minus). */
+/**
+ * BT-99: a card of the day's answer: what "Copy cards" draws, plus how it came out (gauntlet's daily plus / minus).
+ * BT-145: its `kind` says what it is (a ladder's rungs are the lines of a "ladder" card), and each of its `lines` is a
+ * piece with its own `text`, `game` and `result`; a single bet has no lines (the card's own title and game).
+ */
 export interface DayCard extends BetCard {
   /** False while the card is pending: a bet still to settle, a rollover or ladder still open. */
   settled: boolean;
@@ -29,6 +33,11 @@ export interface DayCard extends BetCard {
    * the whole block (dutch + shots, the table's "one bet" row); those shots' own cards carry 0, so the day adds up once.
    */
   net: number;
+  /**
+   * BT-145: won, and the money is banked, waiting for its next bet: an open shot, as on the Banked tab (never a ladder),
+   * or a won dutch with a split in one. A shot whose next bet is being played is not banked any more.
+   */
+  banked: boolean;
 }
 
 export interface DayCards {
@@ -76,6 +85,12 @@ export function rowResult(r: BetRow, all: Bet[]): { settled: boolean; net: numbe
   return { settled, net: settled && !fromDutch ? s.profit : 0 };
 }
 
+/** BT-145: whether a row is a banked win (`DayCard.banked`); `banked`: the shots on the Banked tab. */
+function rowBanked(r: BetRow, banked: ReadonlySet<string>): boolean {
+  if (r.kind === 'rollover') return banked.has(r.rolloverId);
+  return r.kind === 'dutch' && dutchSummary(r.bets).outcome === 'won' && r.bets.some((b) => isBankedWin(b, banked));
+}
+
 /** 53-bit string hash (cyrb53), as hex: enough to tell two answers apart. */
 function hash(text: string): string {
   let a = 0xdeadbeef;
@@ -97,7 +112,8 @@ export function dayCards(date: string, input: DayCardsInput): DayCards {
   const money = o.money ?? 'real';
   // as the Bets page: the rows are those of the money shown, a shot's dutch is looked up among every bet
   const rows = dayRows(byMoney(o.bets, money), date);
-  const cards: DayCard[] = betCards(rows, { unitsView, names: o.names, dutchNotes: o.dutchNotes, all: o.bets }).map((c, i) => ({ ...c, ...rowResult(rows[i]!, o.bets) }));
+  const bankedChains = new Set(bankedItems(o.bets).map((it) => it.rolloverId));
+  const cards: DayCard[] = betCards(rows, { unitsView, names: o.names, dutchNotes: o.dutchNotes, all: o.bets, bankedChains }).map((c, i) => ({ ...c, ...rowResult(rows[i]!, o.bets), banked: rowBanked(rows[i]!, bankedChains) }));
   const labelTones: LabelTones = {};
   for (const key of cards.flatMap((c) => (c.label ? [labelKey(c.label)] : [])).sort()) {
     const tone = o.labelTones?.[key];
