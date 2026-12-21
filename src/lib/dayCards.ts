@@ -6,12 +6,13 @@ import { DAY_CARDS_API } from '../betkit/api';
 import { betCards, isBankedWin, type BetCard } from './cards';
 import { chainDutchIds, dutchSummary, dutchWithShots, type BetRow } from './dutch';
 import type { DutchNotes } from './dutchNotes';
-import { labelKey, type LabelTones } from './labelTone';
+import { tonesFor, type LabelTones } from './labelTone';
 import { withLadderWins } from './ladderMoney';
 import type { LadderSeed } from './ladderSeed';
 import { profit, type MoneyScope } from './money';
 import { bankedItems, chainPending, chainsOf, chainSummary } from './rollover';
 import { byMoney } from './scope';
+import { stampOf } from './stamp';
 import type { NameCasing } from './tidy';
 import type { Bet } from './types';
 import { tabDays } from './view';
@@ -91,20 +92,6 @@ function rowBanked(r: BetRow, banked: ReadonlySet<string>): boolean {
   return r.kind === 'dutch' && dutchSummary(r.bets).outcome === 'won' && r.bets.some((b) => isBankedWin(b, banked));
 }
 
-/** 53-bit string hash (cyrb53), as hex: enough to tell two answers apart. */
-function hash(text: string): string {
-  let a = 0xdeadbeef;
-  let b = 0x41c6ce57;
-  for (let i = 0; i < text.length; i++) {
-    const c = text.charCodeAt(i);
-    a = Math.imul(a ^ c, 2654435761);
-    b = Math.imul(b ^ c, 1597334677);
-  }
-  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
-  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
-  return (4294967296 * (2097151 & b) + (a >>> 0)).toString(16).padStart(14, '0');
-}
-
 export function dayCards(date: string, input: DayCardsInput): DayCards {
   // BT-138: a dutch's win that went to a ladder is the ladder's, as on the Bets page
   const o = { ...input, bets: withLadderWins(input.bets, input.ladderSeeds) };
@@ -114,11 +101,7 @@ export function dayCards(date: string, input: DayCardsInput): DayCards {
   const rows = dayRows(byMoney(o.bets, money), date);
   const bankedChains = new Set(bankedItems(o.bets).map((it) => it.rolloverId));
   const cards: DayCard[] = betCards(rows, { unitsView, names: o.names, dutchNotes: o.dutchNotes, all: o.bets, bankedChains }).map((c, i) => ({ ...c, ...rowResult(rows[i]!, o.bets), banked: rowBanked(rows[i]!, bankedChains) }));
-  const labelTones: LabelTones = {};
-  for (const key of cards.flatMap((c) => (c.label ? [labelKey(c.label)] : [])).sort()) {
-    const tone = o.labelTones?.[key];
-    if (tone) labelTones[key] = tone;
-  }
+  const labelTones = tonesFor(cards.map((c) => c.label), o.labelTones);
   const body = { api: DAY_CARDS_API, date, unitsView, money, cards, labelTones };
-  return { ...body, stamp: hash(JSON.stringify(body)) };
+  return { ...body, stamp: stampOf(JSON.stringify(body)) };
 }

@@ -31,6 +31,13 @@ export function withTone(tones: LabelTones, label: string, tone: LabelTone): Lab
   return next;
 }
 
+/** The tones of these labels only, in a fixed order (an answer's stamp reads it): the ones that are not their default. */
+export function tonesFor(labels: string[], tones: LabelTones = {}): LabelTones {
+  const out: LabelTones = {};
+  for (const key of labels.filter(Boolean).map(labelKey).sort()) if (tones[key]) out[key] = tones[key];
+  return out;
+}
+
 /** A stored or sent map, cleaned: only non-empty keys with a tone that is not their default. */
 export function readLabelTones(raw: unknown): LabelTones {
   const out: LabelTones = {};

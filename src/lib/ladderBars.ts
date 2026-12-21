@@ -1,6 +1,7 @@
 // How far a ladder is, as bars: each rung by its legs, and the whole ladder toward its goal (only when it has one).
 
 import { knownLegResults } from './actuals';
+import type { LadderSeed } from './ladderSeed';
 import { profitMoney } from './money';
 import { chainSummary, ladderProgress, ridesOn } from './rollover';
 import type { Bet, Money, Result } from './types';
@@ -29,6 +30,21 @@ export interface GoalBar {
   state: 'playing' | 'reached' | 'lost' | 'ended';
 }
 
+function makeBar(kind: GoalBar['kind'], value: number, after: number, goal: number, money: Money, state: 'playing' | 'lost' | 'ended'): GoalBar {
+  const part = (n: number) => Math.max(0, Math.min(1, n / goal));
+  const done = part(value);
+  return { kind, value, goal, done, next: Math.max(done, part(after)), percent: Math.floor(done * 100 + 1e-9), money, state: state === 'lost' ? 'lost' : value >= goal ? 'reached' : state };
+}
+
+/** The same for a ladder still waiting for its first bet: its money is in it, no rung is climbed. */
+export function seedBars(s: LadderSeed): GoalBar[] {
+  const has = s.money === 'bonus' ? 0 : s.amount;
+  return [
+    ...(s.goalRungs != null ? [makeBar('rungs', 0, 0, s.goalRungs, profitMoney(s.money), 'playing')] : []),
+    ...(s.goalAmount != null ? [makeBar('amount', has, has, s.goalAmount, profitMoney(s.money), 'playing')] : []),
+  ];
+}
+
 /** One bar per goal set, rungs first; none without a goal. A lost ladder shows how far it had come. */
 export function goalBars(chain: Bet[]): GoalBar[] {
   const s = chainSummary(chain);
@@ -38,11 +54,7 @@ export function goalBars(chain: Bet[]): GoalBar[] {
   const lost = s.outcome === 'lost' ? s.bets.find((b) => b.result === 'lost') : undefined;
   const playing = s.outcome === 'pending' || s.outcome === 'open';
   const money = profitMoney(last.money);
-  const bar = (kind: GoalBar['kind'], value: number, after: number, goal: number): GoalBar => {
-    const part = (n: number) => Math.max(0, Math.min(1, n / goal));
-    const done = part(value);
-    return { kind, value, goal, done, next: Math.max(done, part(after)), percent: Math.floor(done * 100 + 1e-9), money, state: lost ? 'lost' : value >= goal ? 'reached' : playing ? 'playing' : 'ended' };
-  };
+  const bar = (kind: GoalBar['kind'], value: number, after: number, goal: number) => makeBar(kind, value, after, goal, money, lost ? 'lost' : playing ? 'playing' : 'ended');
   // a goal amount is money won: a bonus stake still riding is not
   const won = (x: { amount: number; money: Money }) => (x.money === 'bonus' ? 0 : x.amount);
   const secured = won(lost ? { amount: lost.stake, money: lost.money } : p);

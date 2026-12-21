@@ -18,13 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-147 — A ladder the whiteboard can draw
-**In short:** Nothing changes in bettracker: the whiteboard gets what it needs to show a ladder as a widget.
-**Batch:** C
-**Why:** gauntlet GT-79 (owner, 2026-12-21: "ladders should get their own widget inside the gauntlet").
-**What:** the betkit gives out a `LadderCard` and where to read it (the open ladders' list, and one ladder by its id), the way it gives `BetCards` and `dayCardsUrl` (BT-82). Drawn compact, in rows of one height like BT-144: the ladder's name and labels; the bar with "H$ 5.320,00 of H$ 20.000,00 · 26%"; one row per rung (number, bet, LIVE or PRE, odds, stake, result), a combo rung's legs indented under it; the line "next: H$ 10.799,60 @ 2.03"; planned picks and skipped bets (BT-146, when built) as greyed rows. Read only: no W / L / V buttons in the kit. Raise the kit's API number as BT-82 says.
-**Tests:** unit: an open ladder with a won rung and a pending combo rung draws those rows and the right amounts; a ladder with no rungs draws its empty state.
-
 ### BT-148 — A rollover with one bet is one row
 **In short:** A rollover that has only one bet is drawn as that bet's row with the banked line under it, not as a header row plus the same bet again.
 **Batch:** D

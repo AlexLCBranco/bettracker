@@ -14,10 +14,10 @@ import { CardTag, Marks, NoBrainer, Pill, signTone } from './Cards';
 
 /** The columns' widths and a row's least height (two lines of text), in CSS px. */
 const COLUMNS = '36px 330px 200px 60px 108px 164px';
-const ROW_HEIGHT = 44;
+export const ROW_HEIGHT = 44;
 
 /** LIVE or PRE; a group with both kinds has both, one over the other. (An answer kept from before BT-144 has none.) */
-function When({ situation }: { situation?: Situation | 'mixed' }) {
+export function When({ situation }: { situation?: Situation | 'mixed' }) {
   const list: Situation[] = situation === 'mixed' ? ['pregame', 'live'] : situation ? [situation] : [];
   return list.map((s) => (
     <span key={s} className={`${SITUATION_TAG} leading-[14px] ${SITUATION_TONE[s]}`} data-testid={s === 'live' ? 'live-tag' : 'pre-tag'}>

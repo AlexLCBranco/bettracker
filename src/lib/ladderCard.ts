@@ -1,0 +1,211 @@
+// BT-147: a ladder as the gauntlet whiteboard shows it, and the list of open ones to pick from. Every row and text is
+// decided here (pure), from the same rules as the Ladders page; the betkit (src/betkit/Ladder.tsx) only draws them.
+// Read only: planned picks and skipped bets are greyed rows, in no amount.
+
+import { LADDER_API } from '../betkit/api';
+import { BASE_PATH } from './base';
+import { betLine, legLines, nameOf, rowCard, type CardCashout, type CardLine, type CardPill } from './cards';
+import { formatDate } from './dates';
+import type { DutchNotes } from './dutchNotes';
+import { goalBars, goalBarText, seedBars, type GoalBar } from './ladderBars';
+import { isPlaying, ladderItems, ladderLine } from './ladderLog';
+import { plannedOf } from './ladderPlan';
+import { waitingSeeds, type LadderSeed } from './ladderSeed';
+import { laddersByWin } from './ladderStart';
+import { tonesFor, type LabelTones } from './labelTone';
+import { formatMoney, formatOdds } from './money';
+import type { OvertimeMark } from './overtime';
+import { chainsOf, chainSummary, isLadder, ladderNext, ladderProgress, type ChainOutcome } from './rollover';
+import { asBet, SKIP_RESULT_LABEL, skipsByRung, type SkippedBet } from './skippedBets';
+import { stampOf } from './stamp';
+import { tidyText, type NameCasing } from './tidy';
+import { resultTone } from './tone';
+import type { Bet, Money, Situation } from './types';
+
+/** `waiting`: started, with no bet in it yet; `open`: a rung has won and the next is not placed. */
+export type LadderState = 'waiting' | ChainOutcome;
+
+export interface LadderRow {
+  /** A rung, a leg of the combination rung above it, a bet skipped after the rung above, or a pick only planned. */
+  kind: 'rung' | 'leg' | 'skipped' | 'planned';
+  /** The rung's number; '' on every other row. */
+  number: string;
+  text: string;
+  /** Absent on a planned pick. */
+  situation?: Situation;
+  odds: string;
+  stake: string;
+  /** A rung's own money: a ladder started on bonus money goes on as real money. */
+  money?: Money;
+  pill: CardPill;
+  /** Why it was skipped, or a planned pick's day; '' = nothing to say. */
+  note: string;
+  actual: string;
+  overtime?: OvertimeMark;
+  cashout?: CardCashout;
+  noBrainer?: boolean;
+}
+
+/** An open ladder in the list to pick from. */
+export interface LadderItemCard {
+  id: string;
+  /** The name typed for it, else "Ladder ×2". */
+  title: string;
+  /** Its bets, in order: "Jokic 10+ ast → Celtics ML"; '' with none yet. */
+  picks: string;
+  state: LadderState;
+  /** The money of its first stake. */
+  money: Money;
+  /** "next: H$ 10.799,60 @ 2.03"; a ladder that is over: what it came to. */
+  line: string;
+  /** It in bettracker (a path on this site). */
+  url: string;
+}
+
+export interface LadderCardData extends LadderItemCard {
+  pill: CardPill;
+  label: string;
+  tags?: string[];
+  noBrainer: boolean;
+  /** Every leg's odds multiplied; '' with no bet yet. */
+  odds: string;
+  /** The first stake, the only money put in. */
+  stake: string;
+  /** One per goal set, with its words; none without a goal. */
+  bars: { bar: GoalBar; text: string }[];
+  /** None while it waits for its first bet. */
+  rows: LadderRow[];
+}
+
+export interface LaddersAnswer {
+  api: number;
+  ladders: LadderItemCard[];
+  /** Changes only when something above changed. */
+  stamp: string;
+}
+export interface LadderAnswer {
+  api: number;
+  ladder: LadderCardData;
+  /** The green / grey labels among this ladder's; every other label is red (labelTone.ts). */
+  labelTones: LabelTones;
+  stamp: string;
+}
+
+export interface LaddersInput {
+  /** Every ladder's bets (every bet works too). */
+  bets: Bet[];
+  ladderSeeds?: LadderSeed[];
+  skippedBets?: SkippedBet[];
+  dutchNotes?: DutchNotes;
+  names?: NameCasing;
+  labelTones?: LabelTones;
+}
+
+const urlOf = (id: string) => `${BASE_PATH}/ladders?sel=${encodeURIComponent(`rollover:${id}`)}`;
+const typedName = (id: string, o: LaddersInput) => o.dutchNotes?.[id]?.name?.trim() ?? '';
+
+const lineRow = (kind: 'rung' | 'leg', number: string, l: CardLine, money?: Money): LadderRow => ({
+  kind,
+  number,
+  text: l.text,
+  situation: l.situation,
+  odds: l.odds,
+  stake: l.stake,
+  ...(money ? { money } : {}),
+  pill: l.pill,
+  note: '',
+  actual: l.actual,
+  ...(l.overtime ? { overtime: l.overtime } : {}),
+  ...(l.cashout ? { cashout: l.cashout } : {}),
+  ...(l.noBrainer ? { noBrainer: true } : {}),
+});
+
+const skipRow = (s: SkippedBet, names?: NameCasing): LadderRow => ({
+  kind: 'skipped',
+  number: '',
+  text: nameOf(asBet(s), names),
+  situation: s.bet.situation,
+  odds: formatOdds(s.bet.odds),
+  stake: s.bet.stake == null ? '' : formatMoney(s.bet.stake, s.bet.money),
+  pill: { label: SKIP_RESULT_LABEL[s.result], tone: 'neutral' },
+  note: `Skipped: ${s.why}`,
+  actual: '',
+});
+
+function rowsOf(id: string, bets: Bet[], o: LaddersInput): LadderRow[] {
+  const skips = skipsByRung(o.skippedBets ?? [], id, bets);
+  return [
+    ...bets.flatMap((b, i): LadderRow[] => {
+      const legs = legLines(b, o.names);
+      const line = betLine(b, { names: o.names });
+      return [
+        // a combination's legs say what happened on their own rows
+        lineRow('rung', String(i + 1), { ...line, ...(legs.length ? { actual: '' } : {}), ...(b.noBrainer ? { noBrainer: true } : {}) }, b.money),
+        ...legs.map((l) => lineRow('leg', '', l)),
+        ...(skips.get(i) ?? []).map((s) => skipRow(s, o.names)),
+      ];
+    }),
+    ...plannedOf(bets).map(
+      (p): LadderRow => ({ kind: 'planned', number: '', text: tidyText(p.selection, o.names), odds: formatOdds(p.odds), stake: '', pill: p.result ? { label: SKIP_RESULT_LABEL[p.result], tone: resultTone(p.result) } : { label: 'Planned', tone: 'neutral' }, note: p.date ? formatDate(p.date) : '', actual: '' }),
+    ),
+  ];
+}
+
+function chainCard(id: string, chain: Bet[], o: LaddersInput): LadderCardData {
+  const s = chainSummary(chain, o.bets);
+  const card = rowCard({ kind: 'rollover', rolloverId: id, bets: chain }, { names: o.names, dutchNotes: o.dutchNotes, all: o.bets });
+  return {
+    id,
+    title: typedName(id, o) || card.title,
+    picks: s.bets.map((b) => nameOf(b, o.names)).join(' → '),
+    state: s.outcome,
+    money: card.money,
+    line: ladderNext(chain, formatMoney) || ladderLine(s, ladderProgress(chain), formatMoney),
+    url: urlOf(id),
+    pill: card.pill,
+    label: card.label,
+    ...(card.tags ? { tags: card.tags } : {}),
+    noBrainer: card.noBrainer,
+    odds: card.odds,
+    stake: card.stake,
+    bars: goalBars(chain).map((bar) => ({ bar, text: goalBarText(bar, formatMoney) })),
+    rows: rowsOf(id, s.bets, o),
+  };
+}
+
+const seedCard = (s: LadderSeed, o: LaddersInput): LadderCardData => ({
+  id: s.id,
+  title: typedName(s.id, o) || 'Ladder',
+  picks: '',
+  state: 'waiting',
+  money: s.money,
+  line: `${formatMoney(s.amount, s.money)} waiting for the first bet`,
+  url: urlOf(s.id),
+  pill: { label: 'Waiting', tone: 'pending' },
+  label: '',
+  noBrainer: false,
+  odds: '',
+  stake: formatMoney(s.amount, s.money),
+  bars: seedBars(s).map((bar) => ({ bar, text: goalBarText(bar, formatMoney) })),
+  rows: [],
+});
+
+const waitingOf = (o: LaddersInput) => waitingSeeds(o.ladderSeeds ?? [], o.bets, laddersByWin(o.bets));
+
+/** The ladders still going, of every money: the ones playing, newest first, then the ones with no bet yet. */
+export function openLadders(o: LaddersInput): LaddersAnswer {
+  const cards = [...ladderItems(o.bets).filter(isPlaying).map((x) => chainCard(x.id, x.bets, o)), ...waitingOf(o).map((s) => seedCard(s, o))];
+  const ladders = cards.map(({ id, title, picks, state, money, line, url }): LadderItemCard => ({ id, title, picks, state, money, line, url }));
+  const body = { api: LADDER_API, ladders };
+  return { ...body, stamp: stampOf(JSON.stringify(body)) };
+}
+
+/** One ladder, playing or over; null when there is none by this id (deleted, or never a ladder). */
+export function oneLadder(id: string, o: LaddersInput): LadderAnswer | null {
+  const chain = chainsOf(o.bets).get(id);
+  const seed = chain ? undefined : waitingOf(o).find((s) => s.id === id);
+  const ladder = chain && isLadder(chain) ? chainCard(id, chain, o) : seed ? seedCard(seed, o) : null;
+  if (!ladder) return null;
+  const body = { api: LADDER_API, ladder, labelTones: tonesFor([ladder.label], o.labelTones) };
+  return { ...body, stamp: stampOf(JSON.stringify(body)) };
+}

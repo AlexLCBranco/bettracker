@@ -5,19 +5,22 @@
 // (globalThis.__betkitHost = { react, reactDom, jsxRuntime, api }, set before the import), so the cards are part of
 // the page's own React tree.
 //
-// The kit draws from the answer of GET /bets/api/cards?date=YYYY-MM-DD (BT-81, src/lib/dayCards.ts) and nothing else.
+// The kit draws from the answers of GET /bets/api/cards?date=YYYY-MM-DD (BT-81, src/lib/dayCards.ts) and, for a ladder,
+// GET /bets/api/ladders?id=<id> (BT-147, src/lib/ladderCard.ts), and nothing else.
 // Its stylesheet only reaches what is inside an element with the class "betkit" (BetCards and BetCard put it on).
 
 import { Card, CardSheet } from './Cards';
+import { Ladder } from './Ladder';
 import { BetRows } from './Rows';
 import { BASE_PATH } from '@/lib/base';
 import type { BetCard as CardData } from '@/lib/cards';
 import type { DayCards } from '@/lib/dayCards';
+import type { LadderAnswer, LadderItemCard, LaddersAnswer } from '@/lib/ladderCard';
 import type { LabelTones } from '@/lib/labelTone';
 
-export { BETKIT_API, DAY_CARDS_API } from './api';
+export { BETKIT_API, DAY_CARDS_API, LADDER_API } from './api';
 export { cardColumns, sheetWidth, CARD_GAP, CARD_WIDTH, MAX_COLUMNS } from '@/lib/cardLayout';
-export type { DayCards, CardData, LabelTones };
+export type { DayCards, CardData, LabelTones, LadderAnswer, LadderItemCard, LaddersAnswer };
 
 /** The class the stylesheet is kept under. */
 export const BETKIT_ROOT = 'betkit';
@@ -44,6 +47,20 @@ export function BetCard({ card, tones = {} }: { card: CardData; tones?: LabelTon
   return (
     <div className={BETKIT_ROOT} data-betkit="">
       <Card card={card} tones={tones} />
+    </div>
+  );
+}
+
+/** BT-147: where the open ladders are listed (a LaddersAnswer), the ones waiting for a first bet too. */
+export const laddersUrl = () => `${BASE_PATH}/api/ladders`;
+/** BT-147: where one ladder is read by its id (a LadderAnswer), playing or over; 404 once it is deleted. */
+export const ladderUrl = (id: string) => `${laddersUrl()}?id=${encodeURIComponent(id)}`;
+
+/** BT-147: one ladder: its name and labels, its goal bar, its rungs with what is skipped and planned, and what is next. Read only. */
+export function LadderCard({ ladder }: { ladder: LadderAnswer }) {
+  return (
+    <div className={BETKIT_ROOT} data-betkit="">
+      <Ladder ladder={ladder.ladder} tones={ladder.labelTones} />
     </div>
   );
 }

@@ -24,7 +24,7 @@ export const CardTag = ({ text, className = '' }: { text: string; className?: st
 );
 
 /** The bet's marks: no brainer, TV and special games (BT-120), its label. */
-export const Marks = ({ card, tones }: { card: BetCard; tones: LabelTones }) => (
+export const Marks = ({ card, tones }: { card: Pick<BetCard, 'noBrainer' | 'tags' | 'label'>; tones: LabelTones }) => (
   <>
     {card.noBrainer && <span className="whitespace-nowrap rounded bg-yellow-400/25 px-1 text-[10px] font-bold uppercase leading-4 tracking-wide text-yellow-200">No brainer</span>}
     {card.tags?.map((t) => <span key={t} className="whitespace-nowrap rounded bg-sky-400/20 px-1 text-[10px] font-bold uppercase leading-4 tracking-wide text-sky-200" data-testid="card-occasion">{t}</span>)}

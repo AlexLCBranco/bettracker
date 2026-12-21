@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-21
+- BT-147 — A ladder the whiteboard can draw (v0.205.0)
+  Nothing changes on screen: the whiteboard can now list the open ladders and draw one as a small card with its goal bar, its rungs and their legs, skipped and planned picks in grey, and what is next.
 - BT-146 — Skipped bets, with the reason (v0.204.0)
   Tick "Skipped" on a new bet or quick add, press "+ Skipped" on a ladder, or "Skip" on a planned pick, and say why: the bet stays as a greyed row with the why in sight, can be marked "Would have won" or "Would have lost", and counts in no total; Analytics has a small box of them by reason.
 - BT-145 — A day's cards say which piece is on which game, and which wins are banked (v0.203.0)

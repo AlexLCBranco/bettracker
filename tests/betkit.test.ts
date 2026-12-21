@@ -7,11 +7,11 @@ import * as kit from '../src/betkit/kit';
 import { DAY_CARDS_API } from '../src/lib/dayCards';
 
 /** The names a whiteboard uses: removing or changing one needs BETKIT_API bumped. */
-const NAMES = ['BETKIT_API', 'BETKIT_ROOT', 'BetCard', 'BetCards', 'CARD_GAP', 'CARD_WIDTH', 'DAY_CARDS_API', 'MAX_COLUMNS', 'cardColumns', 'dayCardsUrl', 'sheetWidth'];
+const NAMES = ['BETKIT_API', 'BETKIT_ROOT', 'BetCard', 'BetCards', 'CARD_GAP', 'CARD_WIDTH', 'DAY_CARDS_API', 'LADDER_API', 'LadderCard', 'MAX_COLUMNS', 'cardColumns', 'dayCardsUrl', 'ladderUrl', 'laddersUrl', 'sheetWidth'];
 
-/** The bundle's budget, in bytes: about 9.7 kB of module (BT-144 added the rows) and 13 kB of styles. Raise it only on purpose. */
-const MAX_JS = 10_500;
-const MAX_CSS = 14_000;
+/** The bundle's budget, in bytes: about 13.8 kB of module (BT-147 added the ladder: 4 kB) and 15.3 kB of styles. Raise it only on purpose. */
+const MAX_JS = 14_500;
+const MAX_CSS = 16_000;
 
 let manifest: Awaited<ReturnType<typeof buildBetkit>>;
 const file = (url: string) => `${OUT}/${url.split('/').at(-1)}`;
@@ -25,6 +25,10 @@ describe('the betkit', () => {
     expect(Object.keys(kit).sort()).toEqual(NAMES);
     expect(kit.BETKIT_API).toBe(1);
     expect(kit.DAY_CARDS_API).toBe(DAY_CARDS_API);
+    // BT-147: names were added, none changed: the whiteboard takes API 1 only, another number would switch its Bets widget off
+    expect(kit.LADDER_API).toBe(1);
+    expect(kit.laddersUrl()).toBe('/bets/api/ladders');
+    expect(kit.ladderUrl('ro-1&2')).toBe('/bets/api/ladders?id=ro-1%262');
     expect(kit.dayCardsUrl('2026-12-07')).toBe('/bets/api/cards?date=2026-12-07');
     expect(kit.dayCardsUrl('2026-12-07', true)).toBe('/bets/api/cards?date=2026-12-07&units=1');
     expect(kit.dayCardsUrl('2026-12-07', false, 'both')).toBe('/bets/api/cards?date=2026-12-07&money=both');

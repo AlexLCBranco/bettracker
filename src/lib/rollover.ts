@@ -438,19 +438,27 @@ export function goalText(p: LadderProgress, money: (n: number, m: Money) => stri
   return `rung ${p.rung}`;
 }
 
+/** What comes next on a ladder: "next: 800 @ 2.00" on the rung being played, "next rung: 400" once it has won; '' when it is over. */
+export function ladderNext(raw: Bet[], money: (n: number, m: Money) => string): string {
+  const s = chainSummary(raw);
+  if (s.outcome === 'open') return `next rung: ${money(s.banked, s.bankedMoney)}`;
+  const b = s.outcome === 'pending' ? s.bets.find((x) => x.result === 'pending')! : null;
+  if (!b) return '';
+  const { amount, money: m } = ridesOn(b);
+  return `next: ${money(amount, m)} @ ${b.odds.toFixed(2)}`;
+}
+
 /** The rung strip: "100 → 200 → 400 → next: 800 @ 2.00" (amounts as `money` writes them). */
 export function ladderStrip(raw: Bet[], money: (n: number, m: Money) => string): string {
   const s = chainSummary(raw);
   const parts = [money(s.stake, s.bets[0]!.money)];
   for (const b of s.bets) {
+    if (b.result === 'pending') break;
     const { amount, money: m } = ridesOn(b);
-    if (b.result === 'pending') {
-      parts.push(`next: ${money(amount, m)} @ ${b.odds.toFixed(2)}`);
-      break;
-    }
     parts.push(b.result === 'lost' ? '✕' : money(amount, m));
   }
-  if (s.outcome === 'open') parts.push(`next rung: ${money(s.banked, s.bankedMoney)}`);
+  const next = ladderNext(raw, money);
+  if (next) parts.push(next);
   return parts.join(' → ');
 }
 

@@ -1,12 +1,11 @@
 // BT-82: the betkit (/bets/betkit/): the bet cards' drawing, published for the gauntlet whiteboard. A page that is not
 // bettracker loads it the way the whiteboard does (manifest, its own React handed over, the day's answer from BT-81)
 // and what it draws is compared, element by element, with what "Copy cards" draws for the same day.
-import { build } from 'esbuild';
 import type { Page } from '@playwright/test';
 import { createBet, expect, test } from './helpers';
+import { HOST, hostPage, ONE_FONT } from './kitHost';
 
 const DAY = '2000-01-05';
-const HOST = '/bets/betkit-host-test';
 
 /** A sheet of cards as plain data: every element's text, place and look. Runs in the page. */
 function snapshot(sheet: Element) {
@@ -40,47 +39,14 @@ function snapshot(sheet: Element) {
   });
 }
 
-/** One font on both pages (bettracker has Geist, another page may not), so every box can be compared to the pixel. */
-const ONE_FONT = '* { font-family: Arial, sans-serif !important; }';
-
-/** The page's own styles: everything a whiteboard could throw at the cards. */
-const HOSTILE = `
-  html { font-size: 21px; }
-  body { margin: 40px; font: italic 700 22px/2.4 Georgia, serif; color: rgb(255, 0, 0); background: #fff; letter-spacing: 3px; word-spacing: 9px; text-transform: uppercase; text-align: right; text-indent: 30px; white-space: nowrap; }
-  * { box-sizing: content-box; }
-  div { margin: 7px; padding: 5px; }
-  span { color: rgb(0, 0, 255); font-size: 30px; text-decoration: underline; background: rgb(0, 255, 0); }
-  ul { padding-left: 40px; margin: 16px 0; list-style: square; border: 4px dashed rgb(0, 0, 255); }
-  li { font-weight: 900; margin: 9px; }
-`;
-
-/** A page that is not bettracker, with its own React, loading the kit as gauntlet does its kits. */
-async function hostPage(page: Page, look?: 'cards') {
-  const script = `
-    import * as react from 'react';
-    import * as reactDom from 'react-dom';
-    import * as jsxRuntime from 'react/jsx-runtime';
-    import { createRoot } from 'react-dom/client';
-    const manifest = await (await fetch('/bets/betkit/manifest.json', { cache: 'no-cache' })).json();
-    globalThis.__betkitHost = { react, reactDom, jsxRuntime, api: manifest.api };
-    const kit = await import(manifest.js);
-    await new Promise((done) => {
-      const link = document.createElement('link');
-      link.rel = 'stylesheet';
-      link.href = manifest.css;
-      link.onload = link.onerror = done;
-      document.head.prepend(link);
-    });
-    const day = await (await fetch(kit.dayCardsUrl(new URLSearchParams(location.search).get('date'), false, 'both'))).json();
-    reactDom.flushSync(() => createRoot(document.getElementById('root')).render(jsxRuntime.jsx(kit.BetCards, { day${look ? `, look: '${look}'` : ''} })));
-    window.__betkit = { api: kit.BETKIT_API, version: manifest.version, cards: day.cards.length, stamp: day.stamp };
-  `;
-  const out = await build({ stdin: { contents: script, resolveDir: process.cwd(), loader: 'js' }, bundle: true, format: 'esm', target: 'es2022', write: false, minify: true, define: { 'process.env.NODE_ENV': '"production"' }, logLevel: 'silent' });
-  await page.route(`**${HOST}.js`, (r) => r.fulfill({ contentType: 'text/javascript', body: out.outputFiles[0]!.text }));
-  await page.route(`**${HOST}?*`, (r) =>
-    r.fulfill({ contentType: 'text/html', body: `<!doctype html><html><head><style>${HOSTILE}</style><style>${ONE_FONT}</style></head><body><p id="mine">the page's own text</p><div id="root"></div><script type="module" src="${HOST}.js"></script></body></html>` }),
+/** The day's bets on that page, as the kit draws them. */
+const dayPage = (page: Page, look?: 'cards') =>
+  hostPage(
+    page,
+    `const day = await (await fetch(kit.dayCardsUrl(new URLSearchParams(location.search).get('date'), false, 'both'))).json();
+    show(jsxRuntime.jsx(kit.BetCards, { day${look ? `, look: '${look}'` : ''} }));
+    window.__betkit = { api: kit.BETKIT_API, version: manifest.version, cards: day.cards.length, stamp: day.stamp };`,
   );
-}
 
 test('BT-82: the manifest and the kit files answer without the cookie; the bets do not', async ({ browser, baseURL }) => {
   const ctx = await browser.newContext({ storageState: { cookies: [], origins: [] } });
@@ -157,7 +123,7 @@ test('BT-82: the kit, on a page that is not bettracker, draws the day exactly as
 
   // the kit, on a page with its own React and its own (hostile) styles
   const other = await context.newPage();
-  await hostPage(other, 'cards');
+  await dayPage(other, 'cards');
   const errors: string[] = [];
   other.on('pageerror', (e) => errors.push(e.message));
   await other.goto(`${HOST}?date=${DAY}`);
@@ -202,7 +168,7 @@ test('BT-144: the whiteboard gets the day as rows of one height, their columns i
   await createBet(request, { ...day, rolloverId: `${tag}-r`, betText: `${tag} first`, odds: 1.5, stake: 50, result: 'won', banked: true, legs: legs('Blazers vs Kings', `${tag} first`) });
   await createBet(request, { ...day, rolloverId: `${tag}-r`, betText: `${tag} second`, odds: 1.4, stake: 75, situation: 'live', legs: legs('Suns vs Grizzlies', `${tag} second`) });
 
-  await hostPage(page);
+  await dayPage(page);
   await page.goto(`${HOST}?date=${DAY}`);
   await expect(page.getByTestId('bet-rows')).toBeVisible();
   await expect(page.getByTestId('bet-card')).toHaveCount(0);

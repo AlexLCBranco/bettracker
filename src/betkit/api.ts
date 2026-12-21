@@ -6,5 +6,8 @@ export const BETKIT_API = 1;
 /** The page that loads the kit sets this first: the kit draws with the page's React, it brings none. */
 export const BETKIT_HOST = '__betkitHost';
 
+/** BT-147: the `api` of the ladders' answers (src/lib/ladderCard.ts) the kit draws. */
+export const LADDER_API = 1;
+
 /** The `api` of a day's answer (BT-81, src/lib/dayCards.ts) the kit draws. */
 export const DAY_CARDS_API = 1;

@@ -624,8 +624,24 @@ export async function readDay(date: string): Promise<{ bets: Bet[]; ladderSeeds:
     dutches = groups('dutch_id');
     chains = groups('rollover_id');
   }
+  return { ladderSeeds: dutches.length ? await listLadderSeeds() : [], ...(await withTexts(c, rows, [...dutches, ...chains])) };
+}
+
+/**
+ * BT-147: what the ladders' answers need: every ladder's rungs (a rung is never in a dutch), the ladders waiting for a
+ * first bet and the bets skipped, with the same texts as a day.
+ */
+export async function readLadders(): Promise<{ bets: Bet[]; ladderSeeds: LadderSeed[]; skippedBets: SkippedBet[]; dutchNotes: DutchNotes; names: NameCasing; labelTones: LabelTones }> {
+  const c = await db();
+  const { rows } = await c.execute(`SELECT * FROM bets WHERE rollover_id IN (SELECT rollover_id FROM bets WHERE ladder IS NOT NULL AND rollover_id IS NOT NULL) ORDER BY ${BET_ORDER}`);
+  const groups = [...new Set(rows.map((r) => s(r.rollover_id)))];
+  const [texts, ladderSeeds, skippedBets] = await Promise.all([withTexts(c, rows, groups), listLadderSeeds(), listSkippedBets()]);
+  return { ...texts, ladderSeeds, skippedBets };
+}
+
+/** These bets with their legs, the labels of their groups (`noteIds`), the label tones and the proper spellings known anywhere. */
+async function withTexts(c: Client, rows: Row[], noteIds: string[]): Promise<{ bets: Bet[]; dutchNotes: DutchNotes; names: NameCasing; labelTones: LabelTones }> {
   const ids = rows.map((r) => s(r.id));
-  const noteIds = [...dutches, ...chains];
   // a text holds a proper spelling only where a small letter is followed by a capital
   const proper = '*[a-z][A-Z]*';
   const [legs, notes, spelled, tones] = await c.batch(
@@ -662,7 +678,6 @@ export async function readDay(date: string): Promise<{ bets: Bet[]; ladderSeeds:
     // unreadable: no tones
   }
   return {
-    ladderSeeds: dutches.length ? await listLadderSeeds() : [],
     bets: rows.map((r) => rowToBet(r, byBet.get(s(r.id)) ?? [])),
     dutchNotes: toDutchNotes(notes!.rows.map(toDutchNote)),
     names: nameCasing(texts),

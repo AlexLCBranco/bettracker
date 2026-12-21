@@ -148,7 +148,7 @@ const co = (b: Bet, unitsView: boolean) => {
 };
 
 const betPill = (b: Bet): CardPill => ({ label: betResultLabel(b), tone: betTone(b) });
-const nameOf = (b: Bet, names?: NameCasing) => tidyText(b.betText || betLabel(b), names);
+export const nameOf = (b: Bet, names?: NameCasing) => tidyText(b.betText || betLabel(b), names);
 const legName = (l: Leg, i: number, names?: NameCasing) => tidyText(l.selection.trim() || l.game.trim() || `Leg ${i + 1}`, names);
 const gameOf = (bets: Pick<Bet, 'legs'>[], names?: NameCasing) => legGames(bets.flatMap((b) => b.legs), names).join(' · ');
 const situationOf = (bets: Bet[]): BetCard['situation'] => (bets.every((b) => b.situation === bets[0]!.situation) ? bets[0]!.situation : 'mixed');
@@ -163,11 +163,11 @@ function actualOf(b: Bet, names?: NameCasing): string {
 export const isBankedWin = (b: Bet, banked: ReadonlySet<string>) => !!b.rolloverId && banked.has(b.rolloverId) && (bankableResult(b) || b.result === 'half-won');
 
 /** A whole bet as a line (a dutch's split, a shot's bet). */
-const betLine = (b: Bet, o: CardOptions): CardLine => ({ text: nameOf(b, o.names), game: gameOf([b], o.names), situation: b.situation, result: b.result, ...(o.bankedChains ? { banked: isBankedWin(b, o.bankedChains) } : {}), odds: formatOdds(b.odds), stake: stakeText([b], !!o.unitsView), pill: betPill(b), actual: actualOf(b, o.names), ...ot(overtimeOf(b)), ...co(b, !!o.unitsView) });
+export const betLine = (b: Bet, o: CardOptions): CardLine => ({ text: nameOf(b, o.names), game: gameOf([b], o.names), situation: b.situation, result: b.result, ...(o.bankedChains ? { banked: isBankedWin(b, o.bankedChains) } : {}), odds: formatOdds(b.odds), stake: stakeText([b], !!o.unitsView), pill: betPill(b), actual: actualOf(b, o.names), ...ot(overtimeOf(b)), ...co(b, !!o.unitsView) });
 const ot = (m: OvertimeMark | null | undefined) => (m ? { overtime: m } : {});
 
 /** A combination's legs as lines; none for a solo or a combination entered without legs. */
-const legLines = (b: Bet, names?: NameCasing): CardLine[] =>
+export const legLines = (b: Bet, names?: NameCasing): CardLine[] =>
   b.type === 'combination' ? b.legs.map((l, i) => ({ text: legName(l, i, names), game: gameOf([{ legs: [l] }], names), situation: b.situation, result: l.result, odds: formatOdds(l.odds), stake: '', pill: { label: RESULT_LABEL[l.result], tone: resultTone(l.result) }, actual: l.actual.trim(), ...ot(l.overtime), ...(b.noBrainer ? {} : nbMark(l.noBrainer)) })) : [];
 
 const tagsOf = (bets: Bet[]) => {
