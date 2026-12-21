@@ -96,7 +96,7 @@ function Analytics() {
   const setMonth = (m: string | null) => router.replace(m ? `/analytics?tab=calendar&month=${m}` : '/analytics?tab=calendar', { scroll: false });
   const calBets = useMemo(() => (unitsView ? asUnitBets(scoped) : null) ?? scoped, [unitsView, scoped]);
   const calUnits = unitsView && calBets !== scoped;
-  const calFmt = (n: number, signed = false) => (calUnits ? formatUnits(n, signed) : formatMoney(n, scope, signed));
+  const calFmt = (n: number, signed = false, m: MoneyScope = scope) => (calUnits ? formatUnits(n, signed) : formatMoney(n, m, signed));
   const [dim, setDim] = useState<Dimension>('sport');
   const [sort, setSort] = useState<SortKey>('natural');
 

@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-21
+- Banked shots show on the Calendar (v0.198.0)
+  The day of a shot's latest bet says how much is banked in blue under its record, with the amount and number of shots in the hover tip; a banked shot no longer counts as pending there.
 - Ladders no longer count as banked shots (v0.197.1)
   The top bar's Banked count, total and list, and the Banked tab, hold rollover shots only; a ladder between two rungs is on All, on the Ladders page and in "In ladders".
 

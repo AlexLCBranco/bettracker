@@ -100,6 +100,47 @@ describe('month helpers', () => {
   });
 });
 
+describe('banked shots on the calendar', () => {
+  const shot = (id: string, rows: Partial<Parameters<typeof bet>[0]>[]) => rows.map((r, i) => bet({ rolloverId: id, result: 'won', banked: true, createdAt: `2026-12-01T10:0${i}:00Z`, ...r }));
+  const at = (bets: ReturnType<typeof bet>[], date: string) => day(calendarMonth(bets, '2026-12', '2026-12-06'), date);
+
+  it('says what is banked on the day of the latest bet, apart from the net and the pending bets', () => {
+    const bets = [
+      ...shot('s1', [{ stake: 100, odds: 1.2, gameDate: '2026-12-02' }, { stake: 120, odds: 1.25, gameDate: '2026-12-03' }]),
+      ...shot('s2', [{ stake: 10, odds: 1.5, gameDate: '2026-12-03' }]),
+      bet({ gameDate: '2026-12-03', result: 'lost', stake: 30 }),
+      bet({ gameDate: '2026-12-03', result: 'pending', stake: 5 }),
+    ];
+    expect(at(bets, '2026-12-03')).toMatchObject({ net: -30, bets: 4, pending: 1, banked: { count: 2, totals: [{ money: 'real', amount: 165 }] } });
+    expect(at(bets, '2026-12-02').banked).toEqual({ count: 0, totals: [] });
+  });
+
+  it('is gone once the next bet is placed, which is pending again', () => {
+    const bets = shot('s1', [{ stake: 100, odds: 1.2, gameDate: '2026-12-02' }, { stake: 120, odds: 1.6, gameDate: '2026-12-03', result: 'pending', banked: false }]);
+    expect(at(bets, '2026-12-03')).toMatchObject({ pending: 1, banked: { count: 0 } });
+    expect(at(bets, '2026-12-02').banked.count).toBe(0);
+  });
+
+  it('a ladder between two rungs is not banked, and each money keeps its own total', () => {
+    const ladder = { goalRungs: null, goalAmount: null, taken: false };
+    const l = shot('l1', [{ stake: 100, odds: 2, gameDate: '2026-12-02', banked: false, ladder }]);
+    expect(at(l, '2026-12-02')).toMatchObject({ pending: 1, banked: { count: 0 } });
+    const two = [...shot('a', [{ stake: 10, odds: 1.5, gameDate: '2026-12-02' }]), ...shot('h', [{ stake: 10, odds: 1.4, gameDate: '2026-12-02', money: 'hypothetical' }])];
+    expect(at(two, '2026-12-02').banked.totals).toEqual([{ money: 'real', amount: 15 }, { money: 'hypothetical', amount: 14 }]);
+  });
+
+  it('a shot banked from a dutch split is on its own day only, and leaves its dutch not pending', () => {
+    const d = dutchBets('dx', [
+      { gameDate: '2026-12-02', result: 'won', stake: 50, odds: 2.4, rolloverId: 'sx', banked: true },
+      { gameDate: '2026-12-02', result: 'lost', stake: 50 },
+    ]);
+    expect(at(d, '2026-12-02')).toMatchObject({ bets: 1, pending: 0, banked: { count: 1, totals: [{ money: 'real', amount: 120 }] } });
+    const next = bet({ rolloverId: 'sx', gameDate: '2026-12-04', result: 'won', banked: true, stake: 120, odds: 1.2, createdAt: '2026-12-09T10:00:00Z' });
+    expect(at([...d, next], '2026-12-02').banked.count).toBe(0);
+    expect(at([...d, next], '2026-12-04').banked).toEqual({ count: 1, totals: [{ money: 'real', amount: 144 }] });
+  });
+});
+
 describe('Day / Week filters (Bets page)', () => {
   const bets = [bet({ id: 'a', gameDate: '2026-12-02' }), bet({ id: 'b', gameDate: '2026-12-06' }), bet({ id: 'c', gameDate: '2026-12-07' })];
 

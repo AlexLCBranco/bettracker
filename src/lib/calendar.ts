@@ -1,11 +1,11 @@
 // BT-69: the Analytics Calendar tab. One month as a grid of Monday-to-Sunday weeks (the Bets table's weeks, BT-58),
 // each day with its net. A day holds the bets the Bets table puts under it (`rowDate`: game day, a dutch on its
 // earliest day, a rollover on its newest), and its figures come from `summarize`, so they cannot drift from the
-// table's day headers. Months and days are local "YYYY-MM-DD" strings, never Date maths in UTC.
+// table's day headers. A banked shot sits on the day of its newest bet, beside the net and never in it. Months and days are local "YYYY-MM-DD" strings, never Date maths in UTC.
 
 import { addDays } from './dates';
-import { groupRows, rowBets } from './dutch';
-import { collapseRollovers } from './rollover';
+import { countBets, groupRows, rowBets } from './dutch';
+import { bankedItems, bankedTotals, collapseRollovers } from './rollover';
 import { summarize } from './stats';
 import { rowDate, weekStart } from './table';
 import type { Bet } from './types';
@@ -23,7 +23,10 @@ export interface CalendarDay {
   net: number | null;
   wins: number;
   losses: number;
+  /** Still to settle: a banked shot is not one of them (`banked`). */
   pending: number;
+  /** The shots banked that day, waiting for their next bet: how many, and the money waiting (stake included, so never in the net). */
+  banked: { count: number; totals: ReturnType<typeof bankedTotals> };
   wagered: number;
   /** Net / settled stake; null with no settled stake. */
   roi: number | null;
@@ -84,19 +87,36 @@ export function calendarMonth(bets: Bet[], month: string, today: string): Calend
   const end = addDays(weekStart(last), 6);
 
   // each table row on its day, whole (a dutch is never split across days)
+  const items = new Map(bankedItems(bets).map((it) => [it.rolloverId, it]));
+  const bankedOn = new Map<string, ReturnType<typeof bankedItems>>();
   const byDay = new Map<string, Bet[]>();
   for (const r of groupRows(bets)) {
     const d = rowDate(r);
     if (d < start || d > end) continue;
     byDay.set(d, [...(byDay.get(d) ?? []), ...rowBets(r)]);
+    const it = r.kind === 'rollover' && items.get(r.rolloverId);
+    if (it) bankedOn.set(d, [...(bankedOn.get(d) ?? []), it]);
   }
+  // every bet of a banked shot is settled: taken out of its shot, none is pending (nor is the dutch it came from)
+  const pendingOf = (day: Bet[]) => countBets(day.map((b) => (b.rolloverId && items.has(b.rolloverId) ? { ...b, rolloverId: null } : b))).pending;
 
   const weeks: CalendarWeek[] = [];
   for (let mon = start; mon <= end; mon = addDays(mon, 7)) {
     const days: CalendarDay[] = [];
     for (let i = 0; i < 7; i++) {
       const date = addDays(mon, i);
-      days.push({ date, day: Number(date.slice(8)), inMonth: date.slice(0, 7) === month, isToday: date === today, ...figures(byDay.get(date) ?? []), strength: 0 });
+      const its = bankedOn.get(date) ?? [];
+      const own = byDay.get(date) ?? [];
+      days.push({
+        date,
+        day: Number(date.slice(8)),
+        inMonth: date.slice(0, 7) === month,
+        isToday: date === today,
+        ...figures(own),
+        pending: pendingOf(own),
+        banked: { count: its.length, totals: bankedTotals(its) },
+        strength: 0,
+      });
     }
     const w = figures(days.flatMap((d) => byDay.get(d.date) ?? []));
     weeks.push({ from: mon, to: addDays(mon, 6), days, net: w.net, wins: w.wins, losses: w.losses, bets: w.bets });

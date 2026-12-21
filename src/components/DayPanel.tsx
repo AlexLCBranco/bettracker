@@ -92,6 +92,7 @@ export function DayPanel({ date, day, bets, fmt, close, step, canStep, open }: P
             <span data-testid="panel-count">
               {day.bets} {day.bets === 1 ? 'bet' : 'bets'}
               {day.pending ? ` · ${day.pending} pending` : ''}
+              {day.banked.count ? ` · ${day.banked.count} banked` : ''}
             </span>
           </div>
         )}

@@ -15,7 +15,7 @@ import { addMonths, calendarMonth, monthTitle, type CalendarDay } from '@/lib/ca
 import { formatDayHeader } from '@/lib/dates';
 import { firstLine } from '@/lib/dayNotes';
 import { formatPercent } from '@/lib/stats';
-import type { Bet } from '@/lib/types';
+import type { Bet, Money } from '@/lib/types';
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 // the fill by strength 1-4 (whole class names, so Tailwind sees them)
@@ -32,7 +32,8 @@ interface Props {
   month: string;
   today: string;
   setMonth(month: string | null): void;
-  fmt(n: number, signed?: boolean): string;
+  /** `money`: the money the amount is in, when it is not the page's own. */
+  fmt(n: number, signed?: boolean, money?: Money): string;
   /** BT-91: a card click: the Bets page address to open. */
   openHref(href: string): void;
   openWeek(monday: string): void;
@@ -201,7 +202,7 @@ const ICON: Record<Exclude<DayButton, 'bets'>, ReactNode> = {
 
 interface CellProps {
   d: CalendarDay;
-  fmt(n: number, signed?: boolean): string;
+  fmt(n: number, signed?: boolean, money?: Money): string;
   open(): void;
   /** BT-93: opens the panel (never closes it). */
   show(): void;
@@ -215,6 +216,8 @@ interface CellProps {
 function DayCell({ d, fmt, open, show, note, isOpen, tipUp }: CellProps) {
   const fill = d.net == null || d.net === 0 ? '' : (d.net > 0 ? GREEN : RED)[d.strength];
   const settled = d.net != null;
+  const banked = d.banked.totals.map((t) => fmt(t.amount, false, t.money)).join(' + ');
+  const waiting = [d.pending && `${d.pending} pending`, d.banked.count && `${d.banked.count} banked`].filter(Boolean).join(', ');
   const label = formatDayHeader(d.date);
   const dm = label.replace(/^\w+, /, '');
   const buttons = dayButtons(d.bets, !!note);
@@ -252,6 +255,12 @@ function DayCell({ d, fmt, open, show, note, isOpen, tipUp }: CellProps) {
             </span>
           </>
         )}
+        {/* money won and banked, waiting for its next bet: no sign, it is not profit */}
+        {banked && (
+          <span className="max-w-full truncate text-xs tabular-nums text-sky-300" data-testid="cal-banked">
+            {banked} banked
+          </span>
+        )}
       </button>
       {buttons.length > 0 && (
         <div className="pointer-events-none absolute inset-x-1 bottom-1 flex items-center gap-0.5 overflow-hidden" data-testid="cal-buttons">
@@ -274,15 +283,16 @@ function DayCell({ d, fmt, open, show, note, isOpen, tipUp }: CellProps) {
       )}
       {d.bets > 0 && (
         <div
-          className={`pointer-events-none absolute left-1/2 z-20 hidden w-44 -translate-x-1/2 rounded-md border border-zinc-700 bg-zinc-900 p-2 text-xs shadow-lg peer-hover:block ${tipUp ? 'bottom-full mb-1' : 'top-full mt-1'}`}
+          className={`pointer-events-none absolute left-1/2 z-20 hidden w-52 -translate-x-1/2 rounded-md border border-zinc-700 bg-zinc-900 p-2 text-xs shadow-lg peer-hover:block ${tipUp ? 'bottom-full mb-1' : 'top-full mt-1'}`}
           role="tooltip"
           data-testid="cal-tip"
         >
           <div className="mb-1 font-medium text-zinc-200">{label}</div>
           <Line k="Wagered" v={fmt(d.wagered)} />
           <Line k="Net" v={settled ? fmt(d.net!, true) : '-'} />
+          {banked && <Line k="Banked" v={`${banked} (${d.banked.count} shot${d.banked.count === 1 ? '' : 's'})`} />}
           <Line k="ROI" v={formatPercent(d.roi, true)} />
-          <Line k="Bets" v={`${d.bets}${d.pending ? ` (${d.pending} pending)` : ''}`} />
+          <Line k="Bets" v={`${d.bets}${waiting && ` (${waiting})`}`} />
         </div>
       )}
     </div>
