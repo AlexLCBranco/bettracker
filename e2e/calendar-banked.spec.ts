@@ -52,7 +52,8 @@ test('each card of the day panel says what it made, lost or has banked', async (
   await expect(dutch.getByTestId('card-net')).toHaveText(/^\+R\$\s250,00$/);
   await expect(dutch.getByTestId('card-banked')).toHaveText(/^R\$\s340,00 banked$/);
   await expect(page.locator('[data-testid=panel-card][data-key^="bet:"]').getByTestId('card-net')).toHaveText(/^-R\$\s100,00$/);
-  // nothing runs out of the card
+  // the odds stay on one line (24px), and nothing runs out of the card
+  for (const o of await page.getByTestId('card-odds').all()) expect((await o.boundingBox())!.height).toBeLessThan(30);
   for (const c of await page.getByTestId('bet-card').all()) expect(await c.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
   await page.screenshot({ path: test.info().outputPath('cards.png') });
 });

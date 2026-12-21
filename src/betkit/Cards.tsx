@@ -73,11 +73,11 @@ export function Card({ card, tones, net, banked }: { card: BetCard; tones: Label
         </span>
       </div>
       {card.game && <div className="mt-0.5 text-[11px] leading-4 text-zinc-400 [overflow-wrap:anywhere]">{card.game}</div>}
-      <div className="mt-1.5 flex items-baseline gap-3 tabular-nums">
-        <span className="text-base font-bold" title={card.oddsTitle} data-testid="card-odds">
+      <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 tabular-nums">
+        <span className="whitespace-nowrap text-base font-bold" title={card.oddsTitle} data-testid="card-odds">
           @ {card.odds}
         </span>
-        <span className={`text-sm font-semibold ${MONEY_TEXT[card.money] || 'text-zinc-300'}`}>{card.stake}</span>
+        <span className={`whitespace-nowrap text-sm font-semibold ${MONEY_TEXT[card.money] || 'text-zinc-300'}`}>{card.stake}</span>
         {(net || banked) && (
           <span className="ml-auto flex flex-col items-end whitespace-nowrap text-sm font-semibold">
             {net && <span className={signTone(net.value)} data-testid="card-net">{net.text}</span>}
