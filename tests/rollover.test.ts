@@ -289,7 +289,7 @@ describe('several banked bets at once', () => {
   it('lists every open shot, oldest first, with its amount, odds, needs and gauge', () => {
     const items = bankedItems(all);
     expect(items.map((i) => i.rolloverId)).toEqual(['s2', 's1', 'h1']);
-    expect(items[0]).toMatchObject({ amount: 90, needs: null, progress: 1, legs: 2, ladder: false, since: '2026-11-19' });
+    expect(items[0]).toMatchObject({ amount: 90, needs: null, progress: 1, legs: 2, since: '2026-11-19' });
     expect(items[0]!.odds).toBeCloseTo(1.8, 10);
     expect(items[1]).toMatchObject({ amount: 160, needs: 1.13, legs: 1 });
     expect(items[1]!.progress).toBeCloseTo(Math.log(1.6) / Math.log(1.8), 10);
@@ -307,6 +307,17 @@ describe('several banked bets at once', () => {
     const rows = tabDays(all, 'banked', '2026-11-23').flatMap((d) => d.rows);
     expect(rows.map((r) => r.kind === 'rollover' && r.rolloverId).sort()).toEqual(['h1', 's1', 's2']);
     expect(countBets(all).pending).toBe(3);
+  });
+
+  it('a ladder is not a banked shot: not in the list, its total or the Banked tab, and not settled either', () => {
+    const ladder = { goalRungs: null, goalAmount: null, taken: false };
+    const l = chain('l1', [{ odds: 2, gameDate: '2026-11-20', ladder }]);
+    expect(chainSummary(l).outcome).toBe('open');
+    expect(bankedItems([...all, ...l])).toEqual(bankedItems(all));
+    expect(bankedItems(l)).toEqual([]);
+    expect(tabDays(l, 'banked', '2026-11-23')).toEqual([]);
+    expect(tabDays(l, 'settled', '2026-11-23')).toEqual([]);
+    expect(tabDays(l, 'all', '2026-11-23').flatMap((d) => d.rows)).toHaveLength(1);
   });
 });
 

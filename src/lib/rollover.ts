@@ -514,25 +514,24 @@ export interface BankedItem {
   /** BT-49: the first bet's stake (profit is counted against it) and unit size. */
   stake: number;
   unitSize: number | null;
-  /** Shot: the odds the next bet needs to reach the target (null when there); ladder: null. */
+  /** The odds the next bet needs to reach the target (null when there). */
   needs: number | null;
-  /** Shot: how far its odds are toward the target, 0–1 (1 once there); ladder: null. */
-  progress: number | null;
-  ladder: boolean;
+  /** How far its odds are toward the target, 0–1 (1 once there). */
+  progress: number;
   /** Its bets so far. */
   legs: number;
   /** The date of its last bet (game date, else bet date): banked since. */
   since: string;
 }
 
-/** Every open shot and ladder, oldest first (the money banked longest comes first). */
+/** Every open shot, oldest first (the money banked longest comes first). Never a ladder: its money is "In ladders". */
 export function bankedItems(bets: Bet[]): BankedItem[] {
   const out: BankedItem[] = [];
   for (const [id, chain] of chainsOf(bets)) {
+    if (isLadder(chain)) continue;
     const s = chainSummary(chain, bets);
     if (s.outcome !== 'open') continue;
     const last = s.bets.at(-1)!;
-    const ladder = isLadder(s.bets);
     out.push({
       rolloverId: id,
       amount: s.banked,
@@ -540,10 +539,9 @@ export function bankedItems(bets: Bet[]): BankedItem[] {
       odds: s.odds,
       stake: s.stake,
       unitSize: s.bankedMoney === s.bets[0]!.money ? (s.bets[0]!.unitSize ?? null) : null,
-      needs: ladder ? null : s.needs,
+      needs: s.needs,
       // on a log scale (odds multiply), judged at 2 decimals like neededOdds
-      progress: ladder ? null : s.needs == null ? 1 : Math.min(1, Math.log(Math.max(1, s.odds)) / Math.log(SHOT_TARGET)),
-      ladder,
+      progress: s.needs == null ? 1 : Math.min(1, Math.log(Math.max(1, s.odds)) / Math.log(SHOT_TARGET)),
       legs: chainLegs(s.bets).length,
       since: last.gameDate || last.placedDate,
     });

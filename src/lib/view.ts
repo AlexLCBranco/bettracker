@@ -1,7 +1,7 @@
 // BT-26: the Bets page's tabs (BT-95: All / Open / Settled / Banked; BT-108: Today first), the order its rows are in, and where the selection goes.
 
 import { groupRows, rowBets, rowKey, type BetRow } from './dutch';
-import { chainSummary } from './rollover';
+import { chainSummary, isLadder } from './rollover';
 import { settleQueue } from './settle';
 import { dayGroups, newestFirst, type DayGroup } from './table';
 import type { Bet } from './types';
@@ -33,16 +33,19 @@ export { rowKey };
  */
 const isPendingRow = (r: BetRow) => (r.kind === 'rollover' ? chainSummary(r.bets).outcome === 'pending' : (r.kind === 'bet' ? [r.bet] : r.bets).some((b) => b.result === 'pending'));
 
-/** Shown on the Banked tab: an open shot or ladder (money won and banked, waiting for its next bet). */
-export const isBankedRow = (r: BetRow) => r.kind === 'rollover' && chainSummary(r.bets).outcome === 'open';
+/** Money won and waiting for its next bet: an open shot, or a ladder between two rungs. */
+const isWaitingRow = (r: BetRow) => r.kind === 'rollover' && chainSummary(r.bets).outcome === 'open';
+
+/** Shown on the Banked tab: an open shot. A ladder is not a banked shot: between two rungs it is on All and the Ladders page. */
+export const isBankedRow = (r: BetRow) => isWaitingRow(r) && !isLadder(rowBets(r));
 
 const due = (b: Bet) => b.gameDate || b.placedDate;
 
 /** A row's game date: its earliest pending bet's (the latest bet's once none is pending). */
 const dateOf = (r: BetRow) => (r.kind === 'bet' ? due(r.bet) : (r.bets.filter((b) => b.result === 'pending').map(due).sort()[0] ?? r.bets.map(due).sort().at(-1)!));
 
-/** BT-95: a settled row: nothing in it pending, and not an open shot (that is Banked). */
-const isSettledRow = (r: BetRow) => !isPendingRow(r) && !isBankedRow(r);
+/** BT-95: a settled row: nothing in it pending, and not an open shot (that is Banked) or a ladder still going. */
+const isSettledRow = (r: BetRow) => !isPendingRow(r) && !isWaitingRow(r);
 
 /**
  * The table's days for a tab. All: every bet, latest game first, under its game date. Open (BT-95): first the Settle

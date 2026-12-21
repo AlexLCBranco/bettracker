@@ -2,6 +2,10 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
+## 2026-12-21
+- Ladders no longer count as banked shots (v0.197.1)
+  The top bar's Banked count, total and list, and the Banked tab, hold rollover shots only; a ladder between two rungs is on All, on the Ladders page and in "In ladders".
+
 ## 2026-12-20
 - A ladder that died can keep going on paper: "If it had kept going" (v0.197.0)
   Add the picks that would have come next on a lost ladder, mark each one won, lost or void, and see what it would be at, where it would have died anyway and whether it would have reached its goal; it counts in no total, and the picks still to play can start a new ladder.

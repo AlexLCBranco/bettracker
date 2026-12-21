@@ -1,6 +1,6 @@
 'use client';
 
-// Money won and banked (open rollover shots and ladders), waiting for its next bet: a top-bar figure with one small
+// Money won and banked (open rollover shots, never ladders), waiting for its next bet: a top-bar figure with one small
 // gauge per shot (how far its odds are toward the 1.80 target), and a list that opens each one on the Bets page.
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -13,10 +13,10 @@ import { BankedCard } from './BankedCard';
 import { MONEY_TEXT } from './moneyStyle';
 import { WhatIfPanel } from './WhatIf';
 
-/** A shot's gauge: filled toward the target (sky), full and brighter once there; a ladder: indigo. */
+/** A shot's gauge: filled toward the target (sky), full and brighter once there. */
 function Gauge({ it, wide = false }: { it: BankedItem; wide?: boolean }) {
-  const p = it.progress ?? 1;
-  const color = it.ladder ? 'bg-indigo-400' : p >= 1 ? 'bg-emerald-400' : 'bg-sky-400';
+  const p = it.progress;
+  const color = p >= 1 ? 'bg-emerald-400' : 'bg-sky-400';
   return (
     <span className={`relative inline-block overflow-hidden rounded-sm bg-zinc-700 ${wide ? 'h-1.5 w-full' : 'h-1 w-3'}`} data-testid="banked-gauge">
       <span className={`absolute inset-y-0 left-0 ${color}`} style={{ width: `${Math.round(p * 100)}%` }} />
@@ -96,18 +96,16 @@ export function BankedBar() {
               const tier = tierOf(it.odds);
               return (
                 <li key={it.rolloverId} className="relative">
-                  {!it.ladder && (
-                    <button
-                      className={`absolute right-1.5 top-1 z-[1] rounded px-1 text-[10px] font-bold leading-4 ${whatIf === it.rolloverId ? 'bg-sky-500/30 text-sky-100' : 'text-sky-400 hover:bg-sky-500/20 hover:text-sky-100'}`}
-                      title="What if: try a next-leg odd and see the final shot"
-                      aria-label="What if"
-                      aria-expanded={whatIf === it.rolloverId}
-                      onClick={() => setWhatIf((x) => (x === it.rolloverId ? null : it.rolloverId))}
-                      data-testid="banked-whatif-toggle"
-                    >
-                      what if
-                    </button>
-                  )}
+                  <button
+                    className={`absolute right-1.5 top-1 z-[1] rounded px-1 text-[10px] font-bold leading-4 ${whatIf === it.rolloverId ? 'bg-sky-500/30 text-sky-100' : 'text-sky-400 hover:bg-sky-500/20 hover:text-sky-100'}`}
+                    title="What if: try a next-leg odd and see the final shot"
+                    aria-label="What if"
+                    aria-expanded={whatIf === it.rolloverId}
+                    onClick={() => setWhatIf((x) => (x === it.rolloverId ? null : it.rolloverId))}
+                    data-testid="banked-whatif-toggle"
+                  >
+                    what if
+                  </button>
                   <button
                     className="w-full rounded px-1.5 py-1 text-left hover:bg-zinc-800"
                     onClick={() => go(it.rolloverId)}
@@ -121,13 +119,13 @@ export function BankedBar() {
                     <span className="flex items-baseline gap-2">
                       <span className={`font-semibold tabular-nums ${MONEY_TEXT[it.money] || 'text-zinc-100'}`}>{formatMoney(it.amount, it.money)}</span>
                       <span className="text-zinc-400">
-                        {it.ladder ? `Ladder · rung ${it.legs + 1} next` : `@ ${formatOdds(it.odds, 2)}${tier ? ` ${tier}` : ''} · ${it.legs} bet${it.legs === 1 ? '' : 's'}`}
+                        {`@ ${formatOdds(it.odds, 2)}${tier ? ` ${tier}` : ''} · ${it.legs} bet${it.legs === 1 ? '' : 's'}`}
                       </span>
-                      <span className={`ml-auto text-zinc-500 ${it.ladder ? '' : 'mr-12'}`}>since {formatDayMonth(it.since)}</span>
+                      <span className="ml-auto mr-12 text-zinc-500">since {formatDayMonth(it.since)}</span>
                     </span>
                     <span className="mt-1 flex items-center gap-2">
                       <Gauge it={it} wide />
-                      {!it.ladder && <span className="shrink-0 text-[10px] text-zinc-500">{needsText(it)}</span>}
+                      <span className="shrink-0 text-[10px] text-zinc-500">{needsText(it)}</span>
                     </span>
                   </button>
                   {card?.id === it.rolloverId && whatIf !== it.rolloverId && <BankedCard id="banked-card" rolloverId={it.rolloverId} item={card.at} list={card.list} />}

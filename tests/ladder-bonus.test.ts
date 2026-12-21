@@ -5,7 +5,7 @@ import { rowCard } from '@/lib/cards';
 import { ladderItems, ladderLine, ladderRecord } from '@/lib/ladderLog';
 import { planFromLadder, DEFAULT_PLAN } from '@/lib/ladderSim';
 import { formatMoney } from '@/lib/money';
-import { bankedItems, chainAsBet, chainSummary, chainTotalOdds, chainWouldPay, goalText, ladderProgress, ladderStrip } from '@/lib/rollover';
+import { chainAsBet, chainSummary, chainTotalOdds, chainWouldPay, goalText, ladderProgress, ladderStrip } from '@/lib/rollover';
 import { byMoney } from '@/lib/scope';
 import { ridingAmount, summarize } from '@/lib/stats';
 import type { Bet, Ladder } from '@/lib/types';
@@ -20,7 +20,6 @@ describe('a ladder started on bonus money', () => {
     const c = chain(first);
     expect(chainSummary(c)).toMatchObject({ outcome: 'open', banked: 200, bankedMoney: 'real', odds: 3 });
     expect(ladderStrip(c, formatMoney)).toBe('B$ 100,00 → R$ 200,00 → next rung: R$ 200,00');
-    expect(bankedItems(c)[0]).toMatchObject({ amount: 200, money: 'real' });
     expect(ridingAmount(c)).toBe(200);
   });
   it('taken after a real rung: the profit is all of what was taken', () => {

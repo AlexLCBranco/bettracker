@@ -16,7 +16,7 @@ async function wellPlaced(page: Page, card: Locator, item: Locator) {
   expect(c.x + c.width <= i.x || c.x >= i.x + i.width || c.y + c.height <= i.y || c.y >= i.y + i.height).toBe(true);
 }
 
-test('BT-143: a banked bet, a rollover of two, a dutch split and a ladder each show their bets; the click still opens it', async ({ page, request, tag }) => {
+test('BT-143: a banked bet, a rollover of two and a dutch split each show their bets; a ladder is not in the list; the click still opens it', async ({ page, request, tag }) => {
   const long = `${tag} single ${'a very long pick that has to wrap '.repeat(4)}end`;
   const single = await createBet(request, { betText: long, stake: 1001, odds: 1.5, result: 'won', rolloverId: rid(tag, 's'), banked: true, label: `${tag} tag` });
   const two = rid(tag, 'two');
@@ -58,8 +58,8 @@ test('BT-143: a banked bet, a rollover of two, a dutch split and a ladder each s
   await expect(lines).toContainText(`won: ${tag} home`);
   await expect(lines).toContainText(/R\$\s1\.000,00 → R\$\s1\.398,60/);
 
-  await item(/R\$\s2\.008,00/).hover();
-  await expect(lines).toContainText(`${tag} rung one`);
+  // a ladder's won rung is not a banked shot: not in the list nor on the Banked tab
+  await expect(item(/R\$\s2\.008,00/)).toHaveCount(0);
 
   // off the list: gone; on focus: back
   await page.mouse.move(5, 800);
@@ -91,4 +91,5 @@ test('BT-143: a banked bet, a rollover of two, a dutch split and a ladder each s
   await expect(page).toHaveURL(/tab=banked/);
   await expect(card).toHaveCount(0);
   await expect(page.locator(`[data-key="rollover:${single.rolloverId}"]`)).toHaveAttribute('data-selected', 'true');
+  await expect(page.locator(`[data-key="rollover:${rid(tag, 'l')}"]`)).toHaveCount(0);
 });
