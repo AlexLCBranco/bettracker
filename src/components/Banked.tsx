@@ -4,7 +4,7 @@
 // gauge per shot (how far its odds are toward the 1.80 target), and a list that opens each one on the Bets page.
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { formatDayMonth } from '@/lib/dates';
 import { formatMoney, formatOdds } from '@/lib/money';
 import { bankedItems, bankedTotals, needsText, tierOf, type BankedItem } from '@/lib/rollover';
@@ -20,7 +20,7 @@ function Gauge({ it, wide = false }: { it: BankedItem; wide?: boolean }) {
   const p = it.progress;
   const color = p >= 1 ? 'bg-emerald-400' : 'bg-sky-400';
   return (
-    <span className={`relative inline-block overflow-hidden rounded-sm bg-zinc-700 ${wide ? 'h-1.5 w-full' : 'h-1 w-3'}`} data-testid="banked-gauge">
+    <span className={`relative inline-block overflow-hidden rounded-sm bg-zinc-700 ${wide ? 'h-1.5 w-full self-center' : 'h-1 w-3'}`} data-testid="banked-gauge">
       <span className={`absolute inset-y-0 left-0 ${color}`} style={{ width: `${Math.round(p * 100)}%` }} />
     </span>
   );
@@ -48,6 +48,27 @@ export function BankedBar() {
       document.removeEventListener('keydown', esc);
     };
   }, [open]);
+  // the list ends at the window's bottom edge and scrolls inside, its first and last lines always in view
+  const panel = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!open) return;
+    const fit = () => {
+      const el = panel.current;
+      if (el) el.style.maxHeight = `${Math.max(160, window.innerHeight - el.getBoundingClientRect().top - 8)}px`;
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  }, [open]);
+  // a "what if" box opened (or grown by its results) low in the list scrolls into view
+  const tryBox = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = tryBox.current;
+    if (!whatIf || !el) return;
+    const watch = new ResizeObserver(() => el.scrollIntoView({ block: 'nearest' }));
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [whatIf]);
   if (!loaded || !items.length) return null;
   const shown = items.slice(0, 8);
   const canSplit = new Set(open ? items.filter((it) => splitOffered(it.rolloverId, bets, units.unitSizes[it.money])).map((it) => it.rolloverId) : []);
@@ -90,65 +111,74 @@ export function BankedBar() {
         </span>
       </button>
       {open && (
-        <div role="dialog" aria-label="Banked shots" className="absolute right-0 top-full z-40 mt-1 w-[400px] rounded-md border border-zinc-700 bg-zinc-900 p-2 text-xs shadow-xl" data-testid="banked-panel">
+        <div ref={panel} role="dialog" aria-label="Banked shots" className="absolute right-0 top-full z-40 mt-1 flex w-[500px] flex-col rounded-md border border-zinc-700 bg-zinc-900 p-2 text-xs shadow-xl" data-testid="banked-panel">
           <p className="px-1 pb-2 text-zinc-400">
-            {items.length} banked, oldest first · the next bet&apos;s stake is the whole amount
+            {items.length} banked since the date shown, oldest first · the next bet&apos;s stake is the whole amount
           </p>
-          <ul className="space-y-1">
+          <ul className="grid min-h-0 grid-cols-[auto_1fr_64px_auto_auto] gap-x-2 overflow-y-auto overscroll-contain" data-testid="banked-list">
             {items.map((it) => {
               const tier = tierOf(it.odds);
               return (
-                <li key={it.rolloverId} className="relative">
-                  <button
-                    className={`absolute right-1.5 top-1 z-[1] rounded px-1 text-[10px] font-bold leading-4 ${whatIf === it.rolloverId ? 'bg-sky-500/30 text-sky-100' : 'text-sky-400 hover:bg-sky-500/20 hover:text-sky-100'}`}
-                    title="What if: try a next-leg odd and see the final shot"
-                    aria-label="What if"
-                    aria-expanded={whatIf === it.rolloverId}
-                    onClick={() => setWhatIf((x) => (x === it.rolloverId ? null : it.rolloverId))}
-                    data-testid="banked-whatif-toggle"
-                  >
-                    what if
-                  </button>
-                  {canSplit.has(it.rolloverId) && (
+                <li key={it.rolloverId} className="col-span-full grid grid-cols-subgrid">
+                  {/* one line per shot; pointing at it swaps the date for its buttons */}
+                  <div className="group relative col-span-full grid grid-cols-subgrid">
                     <button
-                      className="absolute right-[52px] top-1 z-[1] rounded px-1 text-[10px] font-bold leading-4 text-sky-400 hover:bg-sky-500/20 hover:text-sky-100"
-                      title="Split in half: two banked shots, each with its own next bet"
-                      onClick={() => {
-                        setCard(null);
-                        setWhatIf(null);
-                        void splitShot(it.rolloverId);
-                      }}
-                      data-testid="banked-split"
+                      className="col-span-full grid grid-cols-subgrid items-baseline whitespace-nowrap rounded px-1.5 py-1 text-left group-hover:bg-zinc-800"
+                      onClick={() => go(it.rolloverId)}
+                      onMouseEnter={point(it.rolloverId)}
+                      onMouseLeave={() => setCard(null)}
+                      onFocus={point(it.rolloverId)}
+                      onBlur={() => setCard(null)}
+                      aria-describedby={card?.id === it.rolloverId && whatIf !== it.rolloverId ? 'banked-card' : undefined}
+                      data-testid="banked-item"
                     >
-                      split
-                    </button>
-                  )}
-                  <button
-                    className="w-full rounded px-1.5 py-1 text-left hover:bg-zinc-800"
-                    onClick={() => go(it.rolloverId)}
-                    onMouseEnter={point(it.rolloverId)}
-                    onMouseLeave={() => setCard(null)}
-                    onFocus={point(it.rolloverId)}
-                    onBlur={() => setCard(null)}
-                    aria-describedby={card?.id === it.rolloverId && whatIf !== it.rolloverId ? 'banked-card' : undefined}
-                    data-testid="banked-item"
-                  >
-                    <span className="flex items-baseline gap-2">
                       <span className={`font-semibold tabular-nums ${MONEY_TEXT[it.money] || 'text-zinc-100'}`}>{formatMoney(it.amount, it.money)}</span>
                       <span className="text-zinc-400">
-                        {`@ ${formatOdds(it.odds, 2)}${tier ? ` ${tier}` : ''} · ${it.legs} bet${it.legs === 1 ? '' : 's'}`}
+                        {`@ ${formatOdds(it.odds, 2)}${tier ? ` ${tier}` : ''}${it.legs > 1 ? ` · ${it.legs} bets` : ''}`}
+                        <PartChip bets={bets.filter((b) => b.rolloverId === it.rolloverId)} />
                       </span>
-                      <PartChip bets={bets.filter((b) => b.rolloverId === it.rolloverId)} />
-                      <span className={`ml-auto whitespace-nowrap text-zinc-500 ${canSplit.has(it.rolloverId) ? 'mr-[76px]' : 'mr-12'}`}>since {formatDayMonth(it.since)}</span>
-                    </span>
-                    <span className="mt-1 flex items-center gap-2">
                       <Gauge it={it} wide />
-                      <span className="shrink-0 text-[10px] text-zinc-500">{needsText(it)}</span>
+                      <span className="text-[10px] text-zinc-500">{needsText(it)}</span>
+                      <span
+                        className={`min-w-[72px] text-right text-zinc-500 group-focus-within:invisible group-hover:invisible [@media(hover:none)]:invisible ${whatIf === it.rolloverId ? 'invisible' : ''}`}
+                        data-testid="banked-since"
+                      >
+                        {formatDayMonth(it.since)}
+                      </span>
+                    </button>
+                    <span
+                      className={`absolute inset-y-0 right-1.5 flex items-center gap-1 group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100 ${whatIf === it.rolloverId ? '' : 'opacity-0'}`}
+                      data-testid="banked-actions"
+                    >
+                      {canSplit.has(it.rolloverId) && (
+                        <button
+                          className="rounded px-1 text-[10px] font-bold leading-4 text-sky-400 hover:bg-sky-500/20 hover:text-sky-100"
+                          title="Split in half: two banked shots, each with its own next bet"
+                          onClick={() => {
+                            setCard(null);
+                            setWhatIf(null);
+                            void splitShot(it.rolloverId);
+                          }}
+                          data-testid="banked-split"
+                        >
+                          split
+                        </button>
+                      )}
+                      <button
+                        className={`rounded px-1 text-[10px] font-bold leading-4 ${whatIf === it.rolloverId ? 'bg-sky-500/30 text-sky-100' : 'text-sky-400 hover:bg-sky-500/20 hover:text-sky-100'}`}
+                        title="What if: try a next-leg odd and see the final shot"
+                        aria-label="What if"
+                        aria-expanded={whatIf === it.rolloverId}
+                        onClick={() => setWhatIf((x) => (x === it.rolloverId ? null : it.rolloverId))}
+                        data-testid="banked-whatif-toggle"
+                      >
+                        what if
+                      </button>
                     </span>
-                  </button>
+                  </div>
                   {card?.id === it.rolloverId && whatIf !== it.rolloverId && <BankedCard id="banked-card" rolloverId={it.rolloverId} item={card.at} list={card.list} />}
                   {whatIf === it.rolloverId && (
-                    <div className="mx-1.5 mb-1 rounded border border-sky-900/60 bg-zinc-950/60 p-1.5">
+                    <div ref={tryBox} className="col-span-full mx-1.5 mb-1 rounded border border-sky-900/60 bg-zinc-950/60 p-1.5">
                       <WhatIfPanel
                         shot={{ odds: it.odds, banked: it.amount, stake: it.stake }}
                         needs={it.needs}

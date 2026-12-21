@@ -19,10 +19,13 @@ test('split a banked shot in the list, undo it, then join it back from its row',
   // its buttons and texts never sit on each other
   const box = async (l: ReturnType<typeof panel.getByTestId>) => (await l.boundingBox())!;
   const big = panel.locator('li').filter({ hasText: '3.400,00' });
-  const since = await box(big.getByText(/^since/));
+  await big.getByTestId('banked-item').hover();
+  await expect(big.getByTestId('banked-actions')).toHaveCSS('opacity', '1');
+  await expect(big.getByTestId('banked-since')).toBeHidden();
+  const needs = await box(big.getByText(/^needs/));
   const split = await box(big.getByTestId('banked-split'));
   const whatIf = await box(big.getByTestId('banked-whatif-toggle'));
-  expect(since.x + since.width).toBeLessThanOrEqual(split.x);
+  expect(needs.x + needs.width).toBeLessThanOrEqual(split.x);
   expect(split.x + split.width).toBeLessThanOrEqual(whatIf.x + 1);
   await panel.screenshot({ path: test.info().outputPath('before.png') });
 
