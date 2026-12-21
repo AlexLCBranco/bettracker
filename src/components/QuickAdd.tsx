@@ -16,10 +16,12 @@ import { isUndoKey } from '@/lib/undo';
 import { useApp } from './AppProvider';
 import { useHiddenLadder } from './useOpenLadder';
 import { Autocomplete } from './Autocomplete';
+import { SkipWhy } from './Skipped';
+import { formToSkip } from '@/lib/skipForm';
 
 /** One line, e.g. "150 @2.10 lakers ml" + Enter: saved as pending with the last-used defaults. */
 export function QuickAdd() {
-  const { bets, suggestFor, defaults, create, openNew, notify, notifySaved, undo, units, setPlanOpen } = useApp();
+  const { bets, suggestFor, defaults, create, openNew, notify, notifySaved, undo, units, setPlanOpen, saveSkippedBet } = useApp();
   const path = usePathname();
   const hiddenLadder = useHiddenLadder();
   const [line, setLine] = useState('');
@@ -29,6 +31,9 @@ export function QuickAdd() {
   // BT-120: "TV game" and "Special game" for the next bet added here ("#tv" / "#special" on the line do the same)
   const [tvOn, setTvOn] = useState(false);
   const [special, setSpecial] = useState<string[] | null>(null);
+  // BT-146: the next line is a bet he skipped, and why
+  const [skipOn, setSkipOn] = useState(false);
+  const [why, setWhy] = useState('');
   const typedOdds = parseQuickAdd(line).odds;
   const bankAllowed = typedOdds == null || typedOdds < SHOT_TARGET;
   const ref = useRef<HTMLInputElement>(null);
@@ -92,6 +97,18 @@ export function QuickAdd() {
       type: legs ? ('combination' as const) : ('solo' as const),
       legs: legs ? legs.map((selection) => ({ ...emptyLeg(defaults.sport), selection })) : [],
     };
+    if (skipOn) {
+      if (p.ladder) return notify('A skipped bet starts no ladder: take "ladder" off the line', 'error');
+      const v = formToSkip({ ...base, stake: p.stake != null ? String(p.stake) : '', odds: p.odds != null ? String(p.odds) : '', betText: p.betText }, why, units.unitSizes);
+      if (!v.ok) return notify(v.error, 'error');
+      saveSkippedBet(v.value);
+      setLine('');
+      setWhy('');
+      setSkipOn(false);
+      setBankOn(false);
+      clearMarks();
+      return ref.current?.focus();
+    }
     if (!p.ok) {
       openNew({ type: base.type, legs: base.legs, stake: p.stake != null ? String(p.stake) : '', odds: p.odds != null ? String(p.odds) : '', betText: p.betText, noBrainer: base.noBrainer, tvGame, special: specialSet, part: base.part, timeLeft: base.timeLeft, bankOnWin, ...(p.money ? { money: p.money } : {}) });
       setBankOn(false);
@@ -164,6 +181,10 @@ export function QuickAdd() {
             </span>
           )}
         </div>
+        <label className="flex w-fit items-center gap-1.5 whitespace-nowrap text-xs text-zinc-400" title="A bet you did not place: it is kept with the reason and counts in no total">
+          <input type="checkbox" checked={skipOn} onChange={(e) => setSkipOn(e.target.checked)} />
+          Skipped
+        </label>
         <BankOnWinTick compact on={bankOn} allowed={bankAllowed} onChange={setBankOn} />
         <OccasionTicks compact tv={tvOn} onTv={setTvOn} special={special} onSpecial={setSpecial} />
         <button type="submit" className="btn btn-primary" disabled={busy}>
@@ -179,6 +200,14 @@ export function QuickAdd() {
           </button>
         )}
       </div>
+      {skipOn && (
+        <div className="flex items-center gap-2 text-xs text-zinc-400" data-testid="quick-skip">
+          Why
+          <span className="w-96">
+            <SkipWhy className="field py-1 text-xs" value={why} onChange={setWhy} />
+          </span>
+        </div>
+      )}
       {special && <SpecialList special={special} choices={specialChoices(footballBet([defaults.sport]), bets, special)} onChange={setSpecial} />}
     </form>
   );

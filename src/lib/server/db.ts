@@ -27,6 +27,7 @@ import { readSplitFrom, splitFromJSON, type Swap, type SwapPlan } from '../split
 import { pastWins } from '../ladderReady';
 import { readSeed, type LadderSeed } from '../ladderSeed';
 import { readPlannedBet } from '../plannedBets';
+import { readSkipped, type SkippedBet } from '../skippedBets';
 import { countPictures, readDataUrl, type Picture, type PictureCounts, type PictureInput } from '../pictures';
 import type { Slot } from '../descriptions';
 
@@ -237,6 +238,11 @@ const SCHEMA = [
     id TEXT PRIMARY KEY,
     data TEXT NOT NULL
   )`,
+  // BT-146: the skipped bets (src/lib/skippedBets.ts), each as JSON
+  `CREATE TABLE IF NOT EXISTS skipped_bets (
+    id TEXT PRIMARY KEY,
+    data TEXT NOT NULL
+  )`,
 ];
 
 export async function db(): Promise<Client> {
@@ -418,6 +424,30 @@ export async function deletePlannedBet(id: string): Promise<void> {
 /** Import: only the ones not here yet. */
 export async function importPlannedBets(all: PlannedBet[]): Promise<void> {
   if (all.length) await (await db()).batch(all.map((x) => ({ sql: 'INSERT OR IGNORE INTO planned_bets (id, data) VALUES (?, ?)', args: [x.id, JSON.stringify(x)] })), 'write');
+}
+
+/** BT-146: the skipped bets. */
+export async function listSkippedBets(): Promise<SkippedBet[]> {
+  return (await (await db()).execute('SELECT data FROM skipped_bets ORDER BY id')).rows.flatMap((r) => {
+    try {
+      return readSkipped(JSON.parse(s(r.data))) ?? [];
+    } catch {
+      return [];
+    }
+  });
+}
+
+export async function saveSkippedBet(x: SkippedBet): Promise<void> {
+  await (await db()).execute({ sql: 'INSERT INTO skipped_bets (id, data) VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET data = excluded.data', args: [x.id, JSON.stringify(x)] });
+}
+
+export async function deleteSkippedBet(id: string): Promise<void> {
+  await (await db()).execute({ sql: 'DELETE FROM skipped_bets WHERE id = ?', args: [id] });
+}
+
+/** Import: only the ones not here yet. */
+export async function importSkippedBets(all: SkippedBet[]): Promise<void> {
+  if (all.length) await (await db()).batch(all.map((x) => ({ sql: 'INSERT OR IGNORE INTO skipped_bets (id, data) VALUES (?, ?)', args: [x.id, JSON.stringify(x)] })), 'write');
 }
 
 /** Import: only the ones not here yet. */

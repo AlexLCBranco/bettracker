@@ -6,6 +6,8 @@ import { useApp } from '@/components/AppProvider';
 import { ProfitText } from '@/components/BetTable';
 import { FixOldBets } from '@/components/FixOldBets';
 import { LineHits } from '@/components/LineHits';
+import { SkippedBox } from '@/components/Skipped';
+import { skipsShown } from '@/lib/skippedBets';
 import { overtimeSummary } from '@/lib/overtimeSummary';
 import { breakdown, vsNeeds, comboReport, DIMENSION_LABEL, DIMENSIONS, isSmallSample, partBySport, SMALL_SAMPLE, sortRows, type Dimension, type Row, type SortKey } from '@/lib/analytics';
 import { formatDate } from '@/lib/dates';
@@ -62,7 +64,7 @@ export default function AnalyticsPage() {
 }
 
 function Analytics() {
-  const { bets: all, loaded, dutchNotes } = useApp();
+  const { bets: all, loaded, dutchNotes, skippedBets } = useApp();
   const params = useSearchParams();
   const router = useRouter();
   const tab = parseTab(params.get('tab'));
@@ -82,6 +84,8 @@ function Analytics() {
   const [dutchKind, setDutchKind] = useState<DutchType | null>(null);
   const today = todayISO();
   const money = useMemo(() => filterBets(scoped, { ...NO_FILTERS, ...periodRange(period, today) }), [scoped, period, today]);
+  // BT-146
+  const skips = useMemo(() => skipsShown(skippedBets, scope, { ...NO_FILTERS, ...periodRange(period, today) }), [skippedBets, scope, period, today]);
   const prevRange = previousRange(period, today);
   const previous = useMemo(() => (prevRange ? filterBets(scoped, { ...NO_FILTERS, ...prevRange }) : null), [scoped, prevRange?.from, prevRange?.to]); // eslint-disable-line react-hooks/exhaustive-deps
   // BT-38: the units view counts every amount in units (ROI and win rate do not change), when all bets have a unit size
@@ -188,6 +192,8 @@ function Analytics() {
               <span>no bet marked as going to overtime yet (the OT button in a row&apos;s T editor or the bet form)</span>
             )}
           </p>
+
+          <SkippedBox skips={skips} />
 
           <section className="card p-5">
             <div role="tablist" aria-label="Break down by" className="mb-4 flex flex-wrap gap-2">

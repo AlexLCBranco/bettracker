@@ -18,19 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-146 — Skipped bets, with the reason
-**In short:** You can write down a bet you did not place and why, on a ladder or on the Bets page, and later mark whether it would have won.
-**Batch:** B
-**Why (owner, 2026-12-21, with a picture of an open ladder):** "I wanna be able to insert skipped bets with a description of why stuff like that cause some no brainers or whatever system im doing maybe melt before i have the chance of putting them inside the ladder or maybe the ladder is way too big for a certain kind of bet and i skip it among other things".
-**What:** Claude chat's proposal for the details; the owner asked for the feature itself.
-- New bet window and quick-add: a "Skipped" box. Ticked, a "Why" line appears and must be filled. It offers the reasons he typed before plus two starters, "Odds melted" and "Ladder too big for this bet"; anything can be typed.
-- On a ladder: "+ Skipped" next to "+ Plan next". The skipped bet shows as a row of the ladder at the place it would have been a rung, greyed, with a SKIPPED tag and the why in plain sight (not only on hover). It never changes the ladder's money, rungs count or progress. A planned pick (BT-141/BT-142) gets a "Skip" button that turns it into a skipped bet and asks why.
-- On the Bets page: the same greyed row with SKIPPED and the why, in the day it belongs to. Labels (NO BRAINER etc.), game, odds and the stake he would have used all work as on a real bet.
-- Settling: W / L / V mark what would have happened: the row then says "Would have won" or "Would have lost" (BT-37's words).
-- Money: a skipped bet is never in the bankroll, the day's +/-, Analytics totals or the whiteboard's day total. Analytics gets one small box: skipped bets, how many would have won, by reason.
-- Not the same as IDEAS I-5 (a folder of made-up bets): I-5 stays an idea.
-**Tests:** unit: a skipped bet changes no total and no ladder amount; settling it gives would-have-won/lost. e2e: add one on a ladder with a reason, see the row and the why; turn a planned pick into a skipped one.
-
 ### BT-147 — A ladder the whiteboard can draw
 **In short:** Nothing changes in bettracker: the whiteboard gets what it needs to show a ladder as a widget.
 **Batch:** C

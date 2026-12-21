@@ -9,6 +9,8 @@ import type { BetForm } from '@/lib/form';
 import { latestGate } from '@/lib/latest';
 import { loadWhenQuiet, REFRESH_MIN_MS, refreshGate } from '@/lib/refresh';
 import { tidyBet, type NameCasing } from '@/lib/tidy';
+import { asBet, SKIP_RESULT_LABEL, type SkippedBet } from '@/lib/skippedBets';
+import { formFromSkip } from '@/lib/skipForm';
 import type { Bet, BetInput, Ladder, Money, PlannedBet, PlannedPick } from '@/lib/types';
 import { bankroll as computeBankroll, type Bankroll, type EntryInput, type MoneyEntry } from '@/lib/bankroll';
 import { todayISO } from '@/lib/dates';
@@ -95,7 +97,10 @@ export interface PPOffer {
   at: number;
 }
 
-export type FormRequest = { mode: 'new'; prefill?: Partial<BetForm>; rollover?: RolloverAdd; ladder?: LadderStart; from?: BetFrom; planned?: PlannedBet; key: number } | { mode: 'edit'; bet: Bet; key: number };
+/** BT-146: the form for a skipped bet: `was`, the one being changed. */
+export type SkipRequest = { was: SkippedBet };
+
+export type FormRequest = { mode: 'new'; prefill?: Partial<BetForm>; rollover?: RolloverAdd; ladder?: LadderStart; from?: BetFrom; planned?: PlannedBet; skip?: SkipRequest; key: number } | { mode: 'edit'; bet: Bet; key: number };
 
 interface AppCtx {
   bets: Bet[];
@@ -154,6 +159,8 @@ interface AppCtx {
   presets: number[];
   form: FormRequest | null;
   openNew(prefill?: Partial<BetForm>, rollover?: RolloverAdd, ladder?: LadderStart, from?: BetFrom, planned?: PlannedBet): void;
+  /** BT-146: opens the form on a skipped bet. */
+  openSkipped(was: SkippedBet): void;
   /** (`planned`, BT-142: the planned bet being placed: saving the bet takes it off the plan, in one undo step.) */
   openEdit(bet: Bet): void;
   closeForm(): void;
@@ -238,6 +245,10 @@ interface AppCtx {
   plannedBets: PlannedBet[];
   savePlannedBet(p: PlannedBet, was?: PlannedBet): void;
   removePlannedBet(p: PlannedBet): void;
+  /** BT-146: the skipped bets, H$ ones at today's 1u like the bets. Each change is one undo step; `was`: the one being changed. */
+  skippedBets: SkippedBet[];
+  saveSkippedBet(x: SkippedBet, was?: SkippedBet): void;
+  removeSkippedBet(x: SkippedBet): void;
   planOpen: boolean;
   setPlanOpen(open: boolean): void;
   /**
@@ -328,6 +339,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [ladderDismissed, setDismissed] = useState<string[]>([]);
   const [ladderSeeds, setSeeds] = useState<LadderSeed[]>([]);
   const [plannedBets, setPlannedBets] = useState<PlannedBet[]>([]);
+  const [skipped, setSkipped] = useState<SkippedBet[]>([]);
   const [planOpen, setPlanOpen] = useState(false);
   const [missions, setMissions] = useState<Mission[]>([]);
   const [units, setUnits] = useState<UnitSettings>({ unitSizes: NO_UNITS, offered: [] });
@@ -376,12 +388,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [writes] = useState(refreshGate);
   useEffect(() => {
     // the quick-add box works before the bets have loaded: a bet saved meanwhile must not be wiped out by the first load
-    loadWhenQuiet(writes, () => Promise.all([api<Bet[]>('/api/bets'), api<MoneyEntry[]>('/api/money'), api<PPBatch[]>('/api/pp'), api<UnitSettings & { lowestBets: LowestBets; ladderDismissed: string[]; ladderSeeds: LadderSeed[]; plannedBets: PlannedBet[] }>('/api/units'), api<GameLink[]>('/api/game-links'), api<LabelTones>('/api/label-tones'), api<DutchNote[]>('/api/dutch-notes'), api<Mission[]>('/api/missions'), api<DayNote[]>('/api/day-notes')]))
-      .then(([b, e, p, { lowestBets: lows, ladderDismissed: gone, ladderSeeds: seeds, plannedBets: plan, ...u }, g, t, dn, ms, days]) => {
+    loadWhenQuiet(writes, () => Promise.all([api<Bet[]>('/api/bets'), api<MoneyEntry[]>('/api/money'), api<PPBatch[]>('/api/pp'), api<UnitSettings & { lowestBets: LowestBets; ladderDismissed: string[]; ladderSeeds: LadderSeed[]; plannedBets: PlannedBet[]; skippedBets: SkippedBet[] }>('/api/units'), api<GameLink[]>('/api/game-links'), api<LabelTones>('/api/label-tones'), api<DutchNote[]>('/api/dutch-notes'), api<Mission[]>('/api/missions'), api<DayNote[]>('/api/day-notes')]))
+      .then(([b, e, p, { lowestBets: lows, ladderDismissed: gone, ladderSeeds: seeds, plannedBets: plan, skippedBets: skips, ...u }, g, t, dn, ms, days]) => {
         setLowestBets(lows);
         setDismissed(gone);
         setSeeds(seeds);
         setPlannedBets(plan);
+        setSkipped(skips);
         setMissions(ms);
         dayNotesRef.current = toDayNotes(days);
         setDayNotes(dayNotesRef.current);
@@ -464,11 +477,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setMissions(await api<Mission[]>('/api/missions'));
     dayNotesRef.current = toDayNotes(await api<DayNote[]>('/api/day-notes'));
     setDayNotes(dayNotesRef.current);
-    const u = await api<{ lowestBets: LowestBets; ladderDismissed: string[]; ladderSeeds: LadderSeed[]; plannedBets: PlannedBet[] }>('/api/units');
+    const u = await api<{ lowestBets: LowestBets; ladderDismissed: string[]; ladderSeeds: LadderSeed[]; plannedBets: PlannedBet[]; skippedBets: SkippedBet[] }>('/api/units');
     setLowestBets(u.lowestBets);
     setDismissed(u.ladderDismissed);
     setSeeds(u.ladderSeeds);
     setPlannedBets(u.plannedBets);
+    setSkipped(u.skippedBets);
     return r;
   }, [write, loadBatches]);
 
@@ -812,6 +826,41 @@ export function AppProvider({ children }: { children: ReactNode }) {
       notify(label);
     },
     [history, putPlanned, notify],
+  );
+  // BT-146: the same for the skipped bets
+  const skippedBets = useMemo(() => skipped.map((x) => ({ ...x, bet: { ...x.bet, ...(x.bet.stake == null ? {} : atCurrentUnit({ ...x.bet, stake: x.bet.stake }, hypoUnit)) } })), [skipped, hypoUnit]);
+  const putSkipped = useCallback(
+    async (id: string, now: SkippedBet | undefined, was: SkippedBet | undefined) => {
+      const show = (x: SkippedBet | undefined) => setSkipped((all) => [...all.filter((y) => y.id !== id), ...(x ? [x] : [])]);
+      show(now);
+      try {
+        await write('/api/skipped-bets', { method: now ? 'PUT' : 'DELETE', body: JSON.stringify(now ?? { id }) });
+      } catch (e) {
+        show(was);
+        notify((e as Error).message, 'error');
+      }
+    },
+    [write, notify],
+  );
+  const saveSkippedBet = useCallback(
+    (raw: SkippedBet, was?: SkippedBet) => {
+      const x = { ...raw, bet: tidyPatch(raw.bet as BetInput, namesRef.current) as SkippedBet['bet'] };
+      const name = describe(asBet(x));
+      const label = !was ? `Skipped: ${name} (${x.why})` : was.result !== x.result ? (x.result === 'pending' ? `Result cleared: ${name}` : `${SKIP_RESULT_LABEL[x.result]}: ${name}`) : `Skipped bet changed: ${name}`;
+      history.record({ label, revert: () => putSkipped(x.id, was, x) });
+      void putSkipped(x.id, x, was);
+      notify(label);
+    },
+    [history, putSkipped, notify],
+  );
+  const removeSkippedBet = useCallback(
+    (x: SkippedBet) => {
+      const label = `Skipped bet removed: ${describe(asBet(x))}`;
+      history.record({ label, revert: () => putSkipped(x.id, x, undefined) });
+      void putSkipped(x.id, undefined, x);
+      notify(label);
+    },
+    [history, putSkipped, notify],
   );
   const dutchLadders = useMemo(() => new Map([...waitingLadders.flatMap((s) => (s.source?.kind === 'dutch-win' ? [[s.source.dutch, s.id] as const] : [])), ...laddersOfDutches(shown)]), [shown, waitingLadders]);
   const setLadderDismissed = useCallback(
@@ -1323,6 +1372,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     plannedBets,
     savePlannedBet,
     removePlannedBet,
+    skippedBets,
+    saveSkippedBet,
+    removeSkippedBet,
     planOpen,
     setPlanOpen,
     applyUnits,
@@ -1355,6 +1407,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     presets,
     form,
     openNew: (prefill, rollover, ladder, from, planned) => setForm({ mode: 'new', prefill, rollover, ladder, from, planned, key: ++formKey.current }),
+    openSkipped: (was) => setForm({ mode: 'new', prefill: formFromSkip(was), skip: { was }, key: ++formKey.current }),
     openEdit: (bet) => setForm({ mode: 'edit', bet, key: ++formKey.current }),
     closeForm: () => setForm(null),
     toast,

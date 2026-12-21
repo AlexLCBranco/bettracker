@@ -21,6 +21,9 @@ import { PictureStrip, pictureInput, type Thumb } from './Pictures';
 import { picturesIn, shrinkPicture, type Shrunk } from '@/lib/pictures';
 import { SLOT_LABEL, type Slot } from '@/lib/descriptions';
 import { Autocomplete } from './Autocomplete';
+import { SkipWhy } from './Skipped';
+import { formToSkip, newSkip } from '@/lib/skipForm';
+import { SKIP_RESULTS, type SkipResult } from '@/lib/skippedBets';
 import { ToneToggle, WhyBox } from './Annotator';
 import { COACHING_LABEL } from '@/lib/labelStarters';
 import { normalize } from '@/lib/normalize';
@@ -52,7 +55,7 @@ export function BetFormModal() {
 const markedForm = (f: BetForm): BetForm => ({ ...f, ...settleMarks(f.type, f.noBrainer, f.legs) });
 
 function FormBody() {
-  const { form: req, bets, batches, defaults, presets, suggestFor, create, update, closeForm, undoGroup, notify, notifySaved, units, labelTones, setLabelTone, pictures, loadPictures, addPictures, removePicture, nba, dutchNotes, names, removePlannedBet } = useApp();
+  const { form: req, bets, batches, defaults, presets, suggestFor, create, update, closeForm, undoGroup, notify, notifySaved, units, labelTones, setLabelTone, pictures, loadPictures, addPictures, removePicture, nba, dutchNotes, names, removePlannedBet, saveSkippedBet } = useApp();
   // the label's tone, once picked here (null: the label's own)
   const [tonePick, setTonePick] = useState<LabelTone | null>(null);
   // BT-110: picking the coaching label puts the cursor in its why box
@@ -62,6 +65,10 @@ function FormBody() {
   const editing: Bet | null = req?.mode === 'edit' ? req.bet : null;
   // BT-29: adding the next bet of a rollover shot: stake and money are fixed (a different stake is not a rollover)
   const rollover = req?.mode === 'new' ? req.rollover : undefined;
+  // BT-146: a bet he did not place, and why; `skipWas`: the one being changed (it stays a skipped bet)
+  const skipWas = req?.mode === 'new' ? req.skip?.was : undefined;
+  const [skipTick, setSkipOn] = useState(!!skipWas);
+  const [skipWhy, setSkipWhy] = useState(skipWas?.why ?? '');
   // 2026-12-05: a new bet starts at 1u when its money type has a unit size
   // (a prefill that brings its own stake keeps it)
   const newFormWithStake = (prefill: Partial<BetForm> = {}) => {
@@ -69,13 +76,13 @@ function FormBody() {
     return prefill.stake ? n : { ...n, stake: defaultStake(n.money, units.unitSizes) };
   };
   const [f, setF] = useState<BetForm>(() =>
-    editing ? formFromBet(editing) : markedForm({ ...newFormWithStake(req?.mode === 'new' ? req.prefill : {}), ...(rollover ? { stake: String(rollover.stake), money: rollover.money } : {}) }),
+    editing ? formFromBet(editing) : skipWas ? { ...newForm(defaults), ...(req?.mode === 'new' ? req.prefill : {}) } : markedForm({ ...newFormWithStake(req?.mode === 'new' ? req.prefill : {}), ...(rollover ? { stake: String(rollover.stake), money: rollover.money } : {}) }),
   );
   // opened before the app had loaded: the unit sizes come later, and a stake nobody typed starts at 1u then
   const [sizes, setSizes] = useState(units.unitSizes);
   if (sizes !== units.unitSizes) {
     setSizes(units.unitSizes);
-    if (!editing && !rollover) setF((x) => withSizes(x, sizes, units.unitSizes));
+    if (!editing && !rollover && !skipWas) setF((x) => withSizes(x, sizes, units.unitSizes));
   }
   // a bet in a rollover keeps the shot's money
   const moneyLocked = !!rollover || !!editing?.rolloverId;
@@ -92,7 +99,7 @@ function FormBody() {
   // BT-87: "Bank it if it wins" (a new bet under shot odds only); BT-101: on Edit bet too, from the bet's own
   const [bankOn, setBankOn] = useState(!!(req?.mode === 'new' ? req.prefill?.bankOnWin : editing?.bankOnWin));
   // BT-120: the TV box follows the schedule's national TV until it is ticked or unticked by hand
-  const [tvTouched, setTvTouched] = useState(!!editing || !!(req?.mode === 'new' && req.prefill?.tvGame));
+  const [tvTouched, setTvTouched] = useState(!!editing || !!skipWas || !!(req?.mode === 'new' && req.prefill?.tvGame));
   // BT-136: what the bet is made from (legs of a PP batch); "Save and add another" starts a bet from nothing
   const [from, setFrom] = useState(req?.mode === 'new' ? req.from : undefined);
   // BT-142: the planned bet being placed: the first bet saved takes it off the plan
@@ -155,8 +162,35 @@ function FormBody() {
   // BT-137, BT-138: the win this ladder starts from: its first stake is read against what that paid
   const win = from ? winInfo(from.source, { bets, batches, notes: dutchNotes, names }) : null;
 
+  const canSkip = !editing && !rollover && !ladderStart && !win;
+  const skipOn = canSkip && skipTick;
+  const saveSkip = async (another: boolean) => {
+    const v = formToSkip({ ...f, tvGame: tvShown }, skipWhy, units.unitSizes, skipWas ?? newSkip());
+    if (!v.ok) return setError(v.error);
+    if (pending.length) return setError('A skipped bet keeps no pictures: take them off first');
+    if (planned)
+      await undoGroup(`Skipped: ${planned.selection}`, undefined, async () => {
+        removePlannedBet(planned);
+        saveSkippedBet(v.value);
+      });
+    else saveSkippedBet(v.value, skipWas);
+    if (tonePick && f.label.trim() && tonePick !== toneOf(labelTones, f.label)) void setLabelTone(f.label, tonePick);
+    if (!another || skipWas) return closeForm();
+    setPlanned(undefined);
+    setFrom(undefined);
+    setTonePick(null);
+    setSkipOn(false);
+    setSkipWhy('');
+    setError('');
+    setF(nextForm(f, units.unitSizes));
+    setOddsOverride(false);
+    setTvTouched(false);
+    stakeRef.current?.focus();
+  };
+
   const save = async (another: boolean) => {
     if (saving) return;
+    if (skipOn) return saveSkip(another);
     // BT-136: the text filled in from the legs follows them (one taken off, another line) until it is typed over
     const filledText = from && f.betText && req?.mode === 'new' && f.betText === req.prefill?.betText;
     const v = formToBet({ ...f, ...(filledText ? { betText: legsText(formLegs) } : {}), tvGame: tvShown }, undefined, units.unitSizes);
@@ -276,7 +310,7 @@ function FormBody() {
       <form
         role="dialog"
         aria-modal="true"
-        aria-label={editing ? 'Edit bet' : rollover ? (rollover.ladder ? 'Add ladder rung' : 'Add rollover leg') : 'New bet'}
+        aria-label={editing ? 'Edit bet' : skipWas ? 'Edit skipped bet' : rollover ? (rollover.ladder ? 'Add ladder rung' : 'Add rollover leg') : 'New bet'}
         className="card w-full max-w-3xl space-y-4 p-5"
         onKeyDown={onKeyDown}
         onSubmit={(e) => {
@@ -285,9 +319,34 @@ function FormBody() {
         }}
       >
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold">{editing ? 'Edit bet' : rollover ? (rollover.ladder ? 'Add ladder rung' : 'Add rollover leg') : 'New bet'}</h2>
+          <h2 className="text-lg font-semibold">{editing ? 'Edit bet' : skipWas ? 'Edit skipped bet' : rollover ? (rollover.ladder ? 'Add ladder rung' : 'Add rollover leg') : 'New bet'}</h2>
           <span className="text-xs text-zinc-500">Enter saves · Ctrl+Shift+Enter saves and adds another · Esc closes</span>
         </div>
+
+        {canSkip && (
+          <div className="flex flex-wrap items-center gap-3 text-sm" data-testid="skip-option">
+            <label className="flex items-center gap-1.5 text-zinc-300" title="A bet you did not place: it is kept with the reason and counts in no total">
+              <input
+                type="checkbox"
+                checked={skipOn}
+                disabled={!!skipWas}
+                onChange={(e) => {
+                  setSkipOn(e.target.checked);
+                  if (e.target.checked && !SKIP_RESULTS.includes(f.result as SkipResult)) set('result', 'pending');
+                }}
+              />
+              Skipped
+            </label>
+            {skipOn && (
+              <label className="flex min-w-80 flex-1 items-center gap-2">
+                <span className="text-xs text-zinc-400">Why *</span>
+                <span className="flex-1">
+                  <SkipWhy value={skipWhy} onChange={setSkipWhy} />
+                </span>
+              </label>
+            )}
+          </div>
+        )}
 
         {win && (
           <div className="space-y-1 rounded-md border border-indigo-500/40 bg-indigo-500/10 px-3 py-2 text-sm text-indigo-200" data-testid="from-win">
@@ -322,7 +381,7 @@ function FormBody() {
         )}
 
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <L label={`Stake (${MONEY_SYMBOL[f.money]}) *`}>
+          <L label={`Stake (${MONEY_SYMBOL[f.money]})${skipOn ? '' : ' *'}`}>
             <span className="relative flex flex-col">
               <input ref={stakeRef} className="field" inputMode="decimal" value={f.stake} readOnly={!!rollover} title={rollover ? 'The banked payout: the whole of it rolls on' : 'An amount, or units: "1u", "0,5u"'} onChange={(e) => set('stake', e.target.value)} aria-label="Stake" />
               {unitHint && (
@@ -332,7 +391,7 @@ function FormBody() {
               )}
             </span>
           </L>
-          <L label="Total odds *">
+          <L label={skipOn ? 'Total odds' : 'Total odds *'}>
             <span className="relative flex flex-col">
               <OddsInput value={f.odds} onChange={setTotalOdds} placeholder="2.10, -114, 5/2" aria-label="Odds" />
               {legsEstimate != null &&
@@ -348,9 +407,9 @@ function FormBody() {
             </span>
             {rollover?.shot && <WhatIfPreview shot={rollover.shot} odds={f.odds} money={rollover.money} unitSize={rollover.shot.unitSize} />}
           </L>
-          <L label="Result *">
+          <L label={skipOn ? 'Would have' : 'Result *'}>
             <select className="field" value={f.result} onChange={(e) => set('result', e.target.value as BetForm['result'])} aria-label="Result">
-              {RESULTS.map((r) => (
+              {(skipOn ? SKIP_RESULTS : RESULTS).map((r) => (
                 <option key={r} value={r}>
                   {RESULT_LABEL[r]}
                 </option>
@@ -372,7 +431,7 @@ function FormBody() {
         </div>
 
         {/* BT-33: the balance of this money + book, and what the stake leaves (a warning, never a block) */}
-        {!editing && <BalanceHint money={f.money} book={f.book} stake={rollover ? 0 : (stake ?? 0)} ladder={ladderOn ? startId : undefined} />}
+        {!editing && !skipOn && <BalanceHint money={f.money} book={f.book} stake={rollover ? 0 : (stake ?? 0)} ladder={ladderOn ? startId : undefined} />}
 
         {rollover && (
           <p className="rounded-md border border-sky-500/40 bg-sky-500/10 px-3 py-2 text-sm text-sky-200" data-testid="rollover-note">
@@ -384,7 +443,7 @@ function FormBody() {
           </p>
         )}
 
-        {!editing && !rollover && (
+        {!editing && !rollover && !skipOn && (
           <div className="flex flex-wrap items-center gap-3 text-sm" data-testid="ladder-option">
             <label className="flex items-center gap-1.5 text-zinc-300" title="Rung 1 of a new ladder: each win puts the whole payout on the next rung, until a rung loses or you take the money">
               <input type="checkbox" checked={ladderOn} onChange={(e) => setLadderOn(e.target.checked)} aria-label="Ladder" />
@@ -423,7 +482,7 @@ function FormBody() {
         </div>
         {f.special && <SpecialList special={f.special} choices={specialChoices(football, bets, f.special)} onChange={(s) => set('special', s)} />}
 
-        {bankTick && <BankOnWinTick on={bankOn} allowed={!ladderOn && odds != null && autoBankable({ odds, money: f.money, ladder: editing?.ladder ?? null, dutchId: editing?.dutchId ?? null })} onChange={setBankOn} />}
+        {bankTick && !skipOn && <BankOnWinTick on={bankOn} allowed={!ladderOn && odds != null && autoBankable({ odds, money: f.money, ladder: editing?.ladder ?? null, dutchId: editing?.dutchId ?? null })} onChange={setBankOn} />}
 
         {presets.length > 0 && !rollover && (
           <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -646,7 +705,7 @@ function FormBody() {
           <button type="button" className="btn" onClick={closeForm}>
             Cancel
           </button>
-          {!editing && !rollover && (
+          {!editing && !rollover && !skipWas && (
             <button type="button" className="btn" disabled={saving} onClick={() => void save(true)}>
               Save and add another
             </button>

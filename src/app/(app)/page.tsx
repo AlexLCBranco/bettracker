@@ -10,6 +10,7 @@ import { rangeKeys, selectedRows, toggleKey, topKey } from '@/lib/selection';
 import { Autocomplete } from '@/components/Autocomplete';
 import { BetTable, COLS } from '@/components/BetTable';
 import { usePlannedRows } from '@/components/PlannedBets';
+import { looseSkips, skipsShown, withSkips } from '@/lib/skippedBets';
 import { DateField } from '@/components/BetFormModal';
 import { DataTransfer } from '@/components/DataTransfer';
 import { LadderReady } from '@/components/LadderReady';
@@ -87,7 +88,7 @@ const DUTCH_KEYS_HELP = 'A dutch settles with 1-9 to toggle the splits that won,
  * is selected.
  */
 function Bets() {
-  const { bets: all, loaded, suggestFor, form, dutchForm, moneyForm, notify, lastUndo, dutchNotes, nba } = useApp();
+  const { bets: all, loaded, suggestFor, form, dutchForm, moneyForm, notify, lastUndo, dutchNotes, nba, skippedBets } = useApp();
   // BT-114: a bet's NBA tip-off, to order the Today tab's "Finishing today" rows
   const startOf = useCallback((b: Bet) => betStart(b, nba.schedule, nba.teams), [nba]);
   const [scope] = useMoneyScope();
@@ -304,6 +305,12 @@ function Bets() {
 
   // BT-142: the planned bets, over the bets on Open and Today; the search finds them too
   const plannedRows = usePlannedRows(tab === 'open' || tab === 'today', f.text, COLS);
+
+  // BT-146: the skipped bets, each on its day in the table only: no tile, count or key reads them
+  const tableDays = useMemo(
+    () => (gameFilter || groups.length ? days : withSkips(days, skipsShown(looseSkips(skippedBets, all), scope, { ...f, money: '', ...range }), tab, today)),
+    [days, gameFilter, groups, skippedBets, all, scope, f, range, tab, today],
+  );
 
   const [help, setHelp] = useState(false);
   // BT-59: the selected row's keys; a click presses the key, through the same handler as the keyboard
@@ -637,7 +644,7 @@ function Bets() {
             whatIf={whatIf}
             games={games}
             top={plannedRows}
-            days={days}
+            days={tableDays}
             weekly={tab === 'all' || tab === 'settled'}
             selected={selected}
             select={setPicked}

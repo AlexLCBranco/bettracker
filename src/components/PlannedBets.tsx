@@ -7,11 +7,25 @@ import { pickForm } from '@/lib/planForm';
 import { plannedShown } from '@/lib/plannedBets';
 import { useApp } from './AppProvider';
 import { PlanForm, PlannedDay, plannedOdds } from './LadderPlan';
+import { SkipAsk } from './Skipped';
+import { skipPick } from '@/lib/skipForm';
+import type { PlannedBet } from '@/lib/types';
 
 /** Table rows; null when there is nothing to show. `list`: the tab lists them (the form opens on every tab). */
 export function usePlannedRows(list: boolean, text: string, cols: number) {
-  const { plannedBets, savePlannedBet, removePlannedBet, planOpen, setPlanOpen, openNew } = useApp();
+  const { plannedBets, savePlannedBet, removePlannedBet, planOpen, setPlanOpen, openNew, saveSkippedBet, undoGroup, notify, defaults, units } = useApp();
   const [editing, setEditing] = useState<string | null>(null);
+  // BT-146: the one being skipped, waiting for its why
+  const [skipping, setSkipping] = useState<string | null>(null);
+  const skip = (p: PlannedBet, why: string) => {
+    const v = skipPick(p, why, { book: defaults.book, sport: defaults.sport, money: defaults.money ?? 'real' }, units.unitSizes);
+    if (!v.ok) return notify(v.error, 'error');
+    setSkipping(null);
+    void undoGroup(`Skipped: ${p.selection}`, undefined, async () => {
+      removePlannedBet(p);
+      saveSkippedBet(v.value);
+    });
+  };
   const shown = list ? plannedShown(plannedBets, text) : [];
   if (!planOpen && !shown.length) return null;
   const cell = 'border-y border-dashed border-zinc-700 px-2 py-1.5';
@@ -53,6 +67,7 @@ export function usePlannedRows(list: boolean, text: string, cols: number) {
                   <PlannedDay date={p.date} />
                 </span>
               </span>
+              {skipping === p.id && <SkipAsk onSkip={(why) => skip(p, why)} onClose={() => setSkipping(null)} />}
             </td>
             <td className={cell} />
             <td className={`${cell} text-right tabular-nums text-zinc-400`}>
@@ -64,6 +79,9 @@ export function usePlannedRows(list: boolean, text: string, cols: number) {
             <td className={`${cell} border-r text-right text-xs`}>
               <button type="button" className="rounded px-1.5 font-semibold text-indigo-200 hover:bg-indigo-600/30" title="Open the bet form with it; saving the bet takes it off the plan" onClick={() => openNew(pickForm([p]), undefined, undefined, undefined, p)}>
                 Place
+              </button>
+              <button type="button" className="ml-1 rounded px-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-white" title="You are not placing it: write down why" aria-label={`Skip ${p.selection}`} onClick={() => setSkipping(p.id)}>
+                Skip
               </button>
               <button type="button" className="ml-1 rounded px-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-white" title="Take it off the plan" aria-label={`Remove planned ${p.selection}`} onClick={() => removePlannedBet(p)}>
                 ✕

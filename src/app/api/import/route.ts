@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { importBatches, importBets, importDayNotes, importDutchNotes, importEntries, importLadderDismissed, importLadderSeeds, importLowestBets, importMissions, importPlannedBets } from '@/lib/server/db';
+import { importBatches, importBets, importDayNotes, importDutchNotes, importEntries, importLadderDismissed, importLadderSeeds, importLowestBets, importMissions, importPlannedBets, importSkippedBets } from '@/lib/server/db';
 import { parseImport } from '@/lib/transfer';
 
 export const dynamic = 'force-dynamic';
@@ -27,5 +27,7 @@ export async function POST(request: Request) {
   await importLadderSeeds(parsed.ladderSeeds);
   // BT-142: and the planned bets
   await importPlannedBets(parsed.plannedBets);
+  // BT-146: and the skipped bets
+  await importSkippedBets(parsed.skippedBets);
   return NextResponse.json({ ...bets, entries, batches, dutchNotes, missions, dayNotes, lowestBets, ladderDismissed });
 }

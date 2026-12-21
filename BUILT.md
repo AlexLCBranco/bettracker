@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-21
+- BT-146 — Skipped bets, with the reason (v0.204.0)
+  Tick "Skipped" on a new bet or quick add, press "+ Skipped" on a ladder, or "Skip" on a planned pick, and say why: the bet stays as a greyed row with the why in sight, can be marked "Would have won" or "Would have lost", and counts in no total; Analytics has a small box of them by reason.
 - BT-145 — A day's cards say which piece is on which game, and which wins are banked (v0.203.0)
   Nothing changes on screen: the day's answer for the whiteboard now gives each piece of a dutch, rollover, ladder or combination its own game and result, and says when a won bet is banked.
 - BT-144 — Whiteboard bets as rows, with LIVE and PRE (v0.202.0)

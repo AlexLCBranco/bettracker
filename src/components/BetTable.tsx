@@ -16,6 +16,8 @@ import { isEstimated } from '@/lib/voidLegs';
 import { GoalBars, RungBar } from './LadderBars';
 import { LadderAfter } from './LadderAfter';
 import { LadderPlan } from './LadderPlan';
+import { SkippedRow } from './Skipped';
+import { skipsByRung, type SkipDay } from '@/lib/skippedBets';
 import { formatMoney, formatOdds, MONEY_SYMBOL, oddsFromText, ownProfit, parseNumber, profitMoney, winReturn, type MoneyScope } from '@/lib/money';
 import { MONEY_TEXT, MONEY_TITLE } from './moneyStyle';
 import { SITUATION_TAG, SITUATION_TEXT, SITUATION_TONE } from './situationStyle';
@@ -42,7 +44,7 @@ import { gameMarks, markGameKey, pasted, type GameMark } from '@/lib/boxScore';
 import { betTone, groupTone, resultTone, type Tone } from '@/lib/tone';
 import { TONE_BADGE, TONE_EDGE, TONE_INNER, TONE_RAIL, TONE_TEXT } from './tone';
 import { dayGames, type DayGame } from '@/lib/gamesInvolved';
-import { betResultLine, betsText, blockAt, displayGame, dutchResultLine, legGames, legMarkets, recordText, weekTotals, type DayGroup, type DayNet } from '@/lib/table';
+import { betResultLine, betsText, blockAt, displayGame, dutchResultLine, legGames, legMarkets, recordText, weekTotals, type DayNet } from '@/lib/table';
 import { SECTION_LABEL } from '@/lib/view';
 import type { Settler } from './useSettle';
 import { losingLegs } from '@/lib/actuals';
@@ -365,7 +367,8 @@ function marketsPart(markets: string[]): Part {
 const resultLinePart = (text: string | null): Part => (text ? { text, node: <span className="text-zinc-400" data-testid="result-sub">{text}</span> } : null);
 
 interface TableProps {
-  days: DayGroup[];
+  /** BT-146: with the skipped bets of each day; a day can have only those. */
+  days: SkipDay[];
   /** The selected row's key ("bet:<id>", "dutch:<id>"). */
   selected: string | null;
   select(key: string): void;
@@ -460,7 +463,7 @@ export function BetTable({ days, selected, select, settle, annotating, annotate,
             </tr>
           )}
           {days.map((d, di) => (
-            <Fragment key={`${d.date}-${rowKey(d.rows[0]!)}`}>
+            <Fragment key={`${d.date}-${d.rows[0] ? rowKey(d.rows[0]) : `skipped-${d.section ?? ''}`}`}>
               {/* BT-95: the Open tab's "Ready to settle" and "Later" lines, each over the first day of its group */}
               {d.section && d.section !== days[di - 1]?.section && (
                 <tr data-testid="open-section" data-section={d.section}>
@@ -479,9 +482,13 @@ export function BetTable({ days, selected, select, settle, annotating, annotate,
                         {formatDayHeader(d.date)}
                       </span>
                       <DayLinks date={d.date} />
-                      <GamesToggle on={games.days.has(d.date)} date={d.date} onClick={() => games.toggle(d.date)} />
-                      {/* BT-75: the day as a picture of cards */}
-                      <CopyCardsButton rows={d.rows} date={formatDate(d.date).slice(0, 5)} />
+                      {d.rows.length > 0 && (
+                        <>
+                          <GamesToggle on={games.days.has(d.date)} date={d.date} onClick={() => games.toggle(d.date)} />
+                          {/* BT-75: the day as a picture of cards */}
+                          <CopyCardsButton rows={d.rows} date={formatDate(d.date).slice(0, 5)} />
+                        </>
+                      )}
                       {/* BT-93: the day's note, the same one the Calendar shows */}
                       <DayNoteChip date={d.date} />
                     </span>
@@ -542,7 +549,8 @@ export function BetTable({ days, selected, select, settle, annotating, annotate,
                   {blockAt(d.rows, i)?.last && <BlockTotal dutch={blockAt(d.rows, i)!.lead.bets} shots={blockAt(d.rows, i)!.shots.map((s) => s.bets)} />}
                 </Fragment>
               ))}
-              {weeks?.has(di) && (() => {
+              {d.skipped?.map((s) => <SkippedRow key={s.id} s={s} day={d.date} />)}
+              {!!weeks?.get(di)?.count && (() => {
                 const w = weeks.get(di)!;
                 return (
                   <tr className="border-b border-zinc-800 bg-zinc-950" data-testid="week-subtotal" data-week={w.from}>
@@ -1044,7 +1052,7 @@ const CHAIN_LABEL: Record<ChainOutcome, string> = { pending: 'Pending', open: 'O
  * bet needs, with Add leg and Close.
  */
 function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, multi, desc, whatIf = NO_WHATIF, select, settle, annotating, annotate, rollover, ladderLog }: { bets: Bet[]; rolloverId: string } & RowProps) {
-  const { names: nameCasing, remove, undoGroup, bets: allBets, units, dutchNotes, batches, ladderWins, startedLadders, dropLadderSeed, splitShot, joinShot } = useApp();
+  const { names: nameCasing, remove, undoGroup, bets: allBets, units, dutchNotes, batches, ladderWins, startedLadders, dropLadderSeed, splitShot, joinShot, skippedBets } = useApp();
   // a finished rollover that won can start a ladder with what it paid
   const winOf = winKey({ kind: 'bet-win', of: 'rollover', id: rolloverId });
   const startedId = startedLadders.get(winOf);
@@ -1079,6 +1087,8 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
   const bankable = rollover.canBank(last);
   // BT-35: a ladder: rungs, no odds target, no Shot / Mini / Semi / Pepsi chip
   const ladder = isLadder(bets);
+  // BT-146: the bets skipped on it, each after the rung it would have followed
+  const skips = ladder ? skipsByRung(skippedBets, rolloverId, bets) : null;
   const progress = ladder ? ladderProgress(bets) : null;
   // a ladder still playing takes more legs: same stake, the odds multiply
   const rung = ladder ? playingRung(bets) : null;
@@ -1461,8 +1471,8 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
         </td>
       </tr>
       {bets.map((b, i) => (
+        <Fragment key={b.id}>
         <BetRow
-          key={b.id}
           b={b}
           day={day}
           open={open}
@@ -1475,8 +1485,13 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
           multi={multi}
           desc={desc}
           rollover={rollover}
-          link={{ groupTone: tone, index: i, leg: legOf.get(b.id)!, last: i === bets.length - 1 && !open.has(b.id), chainKey: key, chain: bets, ladder, current: ladder && (b.result === 'pending' || (isOpen && i === bets.length - 1)) }}
+          link={{ groupTone: tone, index: i, leg: legOf.get(b.id)!, last: i === bets.length - 1 && !open.has(b.id) && !skips?.has(i), chainKey: key, chain: bets, ladder, current: ladder && (b.result === 'pending' || (isOpen && i === bets.length - 1)) }}
         />
+        {skips?.get(i)?.map((x, j, l) => {
+          const end = i === bets.length - 1 && j === l.length - 1;
+          return <SkippedRow key={x.id} s={x} day={day} rail={{ node: <Connector last={end} />, cls: TONE_RAIL[tone], end: end ? GROUP_END : '' }} />;
+        })}
+        </Fragment>
       ))}
       {/* BT-49: the "what if" box opens under the shot, never widening a column */}
       {isOpen && !ladder && whatIf.openId === rolloverId && (

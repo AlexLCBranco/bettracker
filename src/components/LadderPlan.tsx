@@ -8,6 +8,10 @@ import type { Bet, PlannedPick } from '@/lib/types';
 import { useApp } from './AppProvider';
 import { Autocomplete } from './Autocomplete';
 import { OddsInput } from './OddsInput';
+import { SkipAsk, SkipWhy } from './Skipped';
+import { skipPick } from '@/lib/skipForm';
+import { chainOrder, ridesOn } from '@/lib/rollover';
+import { asLegs } from '@/lib/ladderLegs';
 import type { Rollover } from './useRollover';
 
 const PLACE = {
@@ -17,9 +21,27 @@ const PLACE = {
 
 /** The picks planned next on a ladder: added, changed, placed when he is ready, or taken off. Once it is over: LadderAfter. */
 export function LadderPlan({ chain, state, rollover, onGoal }: { chain: Bet[]; state: keyof typeof PLACE; rollover: Rollover; onGoal: (() => void) | null }) {
-  const { bets } = useApp();
-  // the pick being typed: 'new', or the id of the one being changed
+  const { bets, units, saveSkippedBet, undoGroup, notify } = useApp();
+  // the pick being typed: 'new', 'skip' (BT-146), or the id of the one being changed
   const [typing, setTyping] = useState<string | null>(null);
+  // BT-146: the planned pick being skipped, waiting for its why
+  const [skipping, setSkipping] = useState<string | null>(null);
+  // it goes where it would have been a rung: after the ladder's last one now
+  const skipped = (p: PlannedPick, why: string, noBrainer = false) => {
+    const last = chainOrder(chain).at(-1)!;
+    const v = skipPick(p, why, { ladder: { id: last.rolloverId!, after: last.id }, book: last.book, sport: asLegs(last).at(-1)?.sport ?? '', money: ridesOn(last).money, noBrainer }, units.unitSizes);
+    if (!v.ok) notify(v.error, 'error');
+    return v.ok ? v.value : null;
+  };
+  const skipPlanned = (p: PlannedPick, why: string) => {
+    const s = skipped(p, why);
+    if (!s) return;
+    setSkipping(null);
+    void undoGroup(`Skipped: ${p.selection}`, `rollover:${s.ladder}`, async () => {
+      rollover.setPlanned(chain, picks.filter((x) => x.id !== p.id), `Not planned any more: ${p.selection}`);
+      saveSkippedBet(s);
+    });
+  };
   const picks = plannedOf(chain);
   const outlook = planOutlook(chain, bets);
   const put = (p: PlannedPick) => rollover.setPlanned(chain, picks.some((x) => x.id === p.id) ? picks.map((x) => (x.id === p.id ? p : x)) : [...picks, p], picks.some((x) => x.id === p.id) ? `Planned pick changed: ${p.selection}` : `Planned: ${p.selection}`);
@@ -49,10 +71,14 @@ export function LadderPlan({ chain, state, rollover, onGoal }: { chain: Bet[]; s
               <button type="button" className="rounded px-1.5 font-semibold text-indigo-200 hover:bg-indigo-600/30" title={PLACE[state].title} onClick={() => rollover.placePlanned(chain, p)}>
                 {PLACE[state].label}
               </button>
+              <button type="button" className="rounded px-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-white" title="You are not placing it: write down why" aria-label={`Skip ${p.selection}`} onClick={() => setSkipping(p.id)}>
+                Skip
+              </button>
               <button type="button" className="rounded px-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-white" title="Take it off the plan" aria-label={`Remove planned ${p.selection}`} onClick={() => rollover.setPlanned(chain, picks.filter((x) => x.id !== p.id), `Not planned any more: ${p.selection}`)}>
                 ✕
               </button>
             </span>
+            {skipping === p.id && <SkipAsk onSkip={(why) => skipPlanned(p, why)} onClose={() => setSkipping(null)} />}
           </div>
         ),
       )}
@@ -71,11 +97,27 @@ export function LadderPlan({ chain, state, rollover, onGoal }: { chain: Bet[]; s
         </div>
       )}
       {typing === 'new' ? (
-        <PlanForm onSave={put} onClose={() => setTyping(null)} stay />
+        <PlanForm onSave={(p) => put(p)} onClose={() => setTyping(null)} stay />
+      ) : typing === 'skip' ? (
+        <PlanForm
+          add="Add skipped"
+          skip
+          startDay={formatDate(todayISO())}
+          onSave={(p, why, noBrainer) => {
+            const s = skipped(p, why ?? '', noBrainer);
+            if (!s) return;
+            saveSkippedBet(s);
+            setTyping(null);
+          }}
+          onClose={() => setTyping(null)}
+        />
       ) : (
         <div className="flex gap-1.5">
           <button type="button" className={link} title="A pick you mean to add: it counts for nothing until you place it" onClick={() => setTyping('new')} data-testid="plan-add">
             + Plan next
+          </button>
+          <button type="button" className={link} title="A bet you did not put on this ladder, and why: it changes nothing on it" onClick={() => setTyping('skip')} data-testid="skip-add">
+            + Skipped
           </button>
           {onGoal && (
             <button type="button" className={link} title="Give this ladder a goal: the amount you want it to reach" onClick={onGoal} data-testid="goal-add">
@@ -102,16 +144,18 @@ export function PlannedDay({ date, settled = false }: { date: string; settled?: 
   );
 }
 
-/** `stay`: it empties for the next pick after each one; Esc closes it. `startDay`: a new pick's game day, dd/mm/yyyy. `add`: the button's words for a new pick. */
-export function PlanForm({ pick, onSave, onClose, stay = false, startDay = '', add = 'Plan it' }: { pick?: PlannedPick; onSave(p: PlannedPick): void; onClose(): void; stay?: boolean; startDay?: string; add?: string }) {
+/** `stay`: it empties for the next pick after each one; Esc closes it. `startDay`: a new pick's game day, dd/mm/yyyy. `add`: the button's words for a new pick. `skip` (BT-146): it is a skipped bet: asks why, and whether it was a no brainer. */
+export function PlanForm({ pick, onSave, onClose, stay = false, startDay = '', add = 'Plan it', skip = false }: { pick?: PlannedPick; onSave(p: PlannedPick, why?: string, noBrainer?: boolean): void; onClose(): void; stay?: boolean; startDay?: string; add?: string; skip?: boolean }) {
   const { suggestFor } = useApp();
   const [text, setText] = useState(pick?.selection ?? '');
   const [price, setPrice] = useState(pick?.odds == null ? '' : formatOdds(pick.odds));
   const [day, setDay] = useState(pick ? (pick.date ? formatDate(pick.date) : '') : startDay);
+  const [why, setWhy] = useState('');
+  const [noBrainer, setNoBrainer] = useState(false);
   const box = useRef<HTMLFormElement>(null);
   const odds = price.trim() ? oddsFromText(price) : null;
   const date = day.trim() ? parseDateInput(day) : '';
-  const ready = !!text.trim() && (!price.trim() || (odds != null && odds > 1)) && date != null;
+  const ready = !!text.trim() && (!price.trim() || (odds != null && odds > 1)) && date != null && (!skip || !!why.trim());
   return (
     <form
       ref={box}
@@ -126,7 +170,7 @@ export function PlanForm({ pick, onSave, onClose, stay = false, startDay = '', a
       onSubmit={(e) => {
         e.preventDefault();
         if (!ready) return;
-        onSave({ id: pick?.id ?? crypto.randomUUID(), selection: text.trim(), odds, date: date ?? '', ...(pick?.result ? { result: pick.result } : {}) });
+        onSave({ id: pick?.id ?? crypto.randomUUID(), selection: text.trim(), odds, date: date ?? '', ...(pick?.result ? { result: pick.result } : {}) }, why, noBrainer);
         if (!stay) return;
         setText('');
         setPrice('');
@@ -134,11 +178,22 @@ export function PlanForm({ pick, onSave, onClose, stay = false, startDay = '', a
         box.current?.querySelector('input')?.focus();
       }}
     >
-      <Autocomplete autoFocus className="field w-48 py-0.5 text-xs" value={text} onChange={setText} getSuggestions={(q) => (q ? suggestFor('selection', q) : [])} placeholder="Pacers ML" aria-label="Planned pick" />
+      <Autocomplete autoFocus className="field w-48 py-0.5 text-xs" value={text} onChange={setText} getSuggestions={(q) => (q ? suggestFor('selection', q) : [])} placeholder="Pacers ML" aria-label={skip ? 'Skipped pick' : 'Planned pick'} />
       <span className="w-32">
-        <OddsInput className="field py-0.5 text-xs" value={price} onChange={setPrice} placeholder="odds (optional)" aria-label="Planned odds" />
+        <OddsInput className="field py-0.5 text-xs" value={price} onChange={setPrice} placeholder="odds (optional)" aria-label={skip ? 'Skipped odds' : 'Planned odds'} />
       </span>
-      <DayInput value={day} onChange={setDay} label="Planned game day" />
+      <DayInput value={day} onChange={setDay} label={skip ? 'Skipped game day' : 'Planned game day'} />
+      {skip && (
+        <>
+          <span className="w-56">
+            <SkipWhy className="field py-0.5 text-xs" value={why} onChange={setWhy} />
+          </span>
+          <label className="flex items-center gap-1 py-0.5 text-zinc-300">
+            <input type="checkbox" checked={noBrainer} onChange={(e) => setNoBrainer(e.target.checked)} />
+            No brainer
+          </label>
+        </>
+      )}
       <button type="submit" className="btn py-0.5 text-xs" disabled={!ready}>
         {pick ? 'Save' : add}
       </button>

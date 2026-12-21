@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getLowestBets, getUnitSettings, listLadderDismissed, listLadderSeeds, listPlannedBets, saveUnitSettings } from '@/lib/server/db';
+import { getLowestBets, getUnitSettings, listLadderDismissed, listLadderSeeds, listPlannedBets, listSkippedBets, saveUnitSettings } from '@/lib/server/db';
 import { MONEY, type Money } from '@/lib/types';
 import { readUnitSizes } from '@/lib/units';
 
@@ -7,12 +7,12 @@ export const dynamic = 'force-dynamic';
 
 /**
  * BT-38: the unit size per money type, and which types were already offered "apply to older bets". With them the books'
- * lowest bets (BT-133) and the "Ladder ready" wins dismissed (BT-138) and the ladders waiting for their first bet, and the planned bets (BT-142): every page load asks for this one anyway, so they
+ * lowest bets (BT-133) and the "Ladder ready" wins dismissed (BT-138) and the ladders waiting for their first bet, the planned bets (BT-142) and the skipped ones (BT-146): every page load asks for this one anyway, so they
  * cost no request of their own.
  */
 export async function GET() {
-  const [units, lowestBets, ladderDismissed, ladderSeeds, plannedBets] = await Promise.all([getUnitSettings(), getLowestBets(), listLadderDismissed(), listLadderSeeds(), listPlannedBets()]);
-  return NextResponse.json({ ...units, lowestBets, ladderDismissed, ladderSeeds, plannedBets }, { headers: { 'Cache-Control': 'no-store' } });
+  const [units, lowestBets, ladderDismissed, ladderSeeds, plannedBets, skippedBets] = await Promise.all([getUnitSettings(), getLowestBets(), listLadderDismissed(), listLadderSeeds(), listPlannedBets(), listSkippedBets()]);
+  return NextResponse.json({ ...units, lowestBets, ladderDismissed, ladderSeeds, plannedBets, skippedBets }, { headers: { 'Cache-Control': 'no-store' } });
 }
 
 export async function PUT(request: Request) {
