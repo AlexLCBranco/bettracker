@@ -1,4 +1,4 @@
-// BT-58: day headers show the day's record before a bolder net; each week ends with a subtotal row (All tab only).
+// BT-58: day headers show the day's record with a bolder net (BT-151: the net large, the record small under it); each week ends with a subtotal row (All tab only).
 import { createBet, expect, test, viewMenu } from './helpers';
 
 test('BT-58: day record, louder net, weekly subtotal on All only', async ({ page, request, tag }) => {
@@ -11,8 +11,9 @@ test('BT-58: day record, louder net, weekly subtotal on All only', async ({ page
   await (await viewMenu(page)).getByRole('radio', { name: 'Real R$' }).click();
   await page.getByLabel('Search bets').fill(tag);
 
-  await expect(page.getByTestId('day-totals')).toHaveText(['1 bet · 1W 0L · +R$ 100,00', '2 bets · 0W 1L · 1 pending · -R$ 40,00', '1 bet · 1W 0L · +R$ 20,00']);
-  await expect(page.getByTestId('day-net-real').first()).toHaveClass(/font-bold/);
+  await expect(page.getByTestId('day-count')).toHaveText(['1 bet · 1W 0L', '2 bets · 0W 1L · 1 pending', '1 bet · 1W 0L']);
+  await expect(page.getByTestId('day-nets')).toHaveText(['+R$ 100,00', '-R$ 40,00', '+R$ 20,00']);
+  await expect(page.getByTestId('day-nets').first()).toHaveClass(/font-bold/);
 
   const weeks = page.getByTestId('week-subtotal');
   await expect(weeks).toHaveCount(2);

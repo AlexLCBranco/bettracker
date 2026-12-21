@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-21
+- BT-151 — A day's heading that can be seen (v0.209.0)
+  Each day in the Bets table starts with a clear band after a gap, the date and the day's result in large type with the record small under it, and the band stays in sight while that day's rows scroll.
 - BT-150 — Bets table: numbers nearer the names, a narrower actions column, the no-brainer colour across the row (v0.208.0)
   On a wide screen the stake and odds follow the bet's name, buttons that do not fit go on a second line, and a no-brainer row is yellow from end to end.
 - BT-149 — The two halves of a split shot are one row while they are the same (v0.207.0)

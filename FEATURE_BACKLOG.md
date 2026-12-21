@@ -18,17 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-151 — A day's heading that can be seen
-**In short:** Each day in the Bets table starts with a clear band: a gap above, the date in large type, the day's result in large type.
-**Batch:** D
-**Why (owner, 2026-12-21, with a picture of the "Sun, 20 Dec" line):** "add like a better day transition this is very small". Today the day line is the size of a bet's sub-line and touches the last bet of the day before. He approved the drawing.
-**What:**
-- A gap (about one row's height) between the last row of a day and the next day's heading.
-- The heading is a band with its own background and a stronger bottom line: the date large on the left ("Sun, 20 Dec"), then the day's buttons as they are (NBA, Football, Board, Games, Copy cards, + note); on the right the day's +/- large, with "18 bets · 3W 4L · 11 pending" small under it (BT-58's record, same numbers).
-- It sticks under the table's column heading while that day's rows scroll, and is pushed out by the next day's band.
-- Weekly subtotal rows (BT-58) keep working and stay visually lighter than a day band.
-**Tests:** e2e: a day band's date is at least the set size, has a gap above it, and stays visible while its rows scroll; the numbers on it equal the old line's.
-
 ### BT-152 — NBA rows: a Hoop Rotations button for the game
 **In short:** Next to Box, HJ and Cal an NBA bet gets "HR", which opens that game in Hoop Rotations.
 **Batch:** E

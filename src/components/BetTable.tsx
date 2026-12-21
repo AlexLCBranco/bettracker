@@ -145,8 +145,9 @@ function TierChip({ odds, banked }: { odds: number; banked?: boolean }) {
   );
 }
 
-/** BT-26: rows as tall as they need; the selected row (keyboard settling) is tinted. */
-const ROW = 'group scroll-mt-28 border-b border-zinc-900 hover:bg-zinc-900/50 data-[selected]:bg-emerald-500/[0.07] data-[multi]:bg-sky-500/[0.12] data-[multi]:hover:bg-sky-500/[0.16]';
+/** BT-26: rows as tall as they need; the selected row (keyboard settling) is tinted. The scroll margin clears the stuck
+ * column heading and day band (BT-151). */
+const ROW = 'group scroll-mt-38 border-b border-zinc-900 hover:bg-zinc-900/50 data-[selected]:bg-emerald-500/[0.07] data-[multi]:bg-sky-500/[0.12] data-[multi]:hover:bg-sky-500/[0.16]';
 /** A dutch's or rollover's own row: a header over the bets under it, set apart from the rows above. */
 const GROUP_HEAD = 'bg-zinc-900/60 border-t border-t-zinc-700';
 /** The last row of a group closes it. */
@@ -287,6 +288,11 @@ function MoreGames({ games }: { games: { game: string; links: GameMark[] }[] }) 
   useEffect(() => {
     if (!at) return;
     const close = () => setAt(null);
+    // a scroll that does not move the chip leaves the list open (the scroll that brought the row into view can end after the click)
+    const top = chip.current?.getBoundingClientRect().top;
+    const scrolled = () => {
+      if (chip.current?.getBoundingClientRect().top !== top) close();
+    };
     const away = (e: MouseEvent) => {
       if (!box.current?.contains(e.target as Node) && !chip.current?.contains(e.target as Node)) close();
     };
@@ -297,12 +303,12 @@ function MoreGames({ games }: { games: { game: string; links: GameMark[] }[] }) 
     };
     document.addEventListener('mousedown', away);
     document.addEventListener('keydown', key, true);
-    window.addEventListener('scroll', close, true);
+    window.addEventListener('scroll', scrolled, true);
     window.addEventListener('resize', close);
     return () => {
       document.removeEventListener('mousedown', away);
       document.removeEventListener('keydown', key, true);
-      window.removeEventListener('scroll', close, true);
+      window.removeEventListener('scroll', scrolled, true);
       window.removeEventListener('resize', close);
     };
   }, [at]);
@@ -443,7 +449,7 @@ export function BetTable({ days, selected, select, settle, annotating, annotate,
     });
 
   if (!days.length && !top) return <p className="py-10 text-center text-sm text-zinc-500">{empty}</p>;
-  const th = 'sticky top-14 z-[2] bg-zinc-950 px-2 py-2 text-[11px] font-medium text-zinc-500 shadow-[inset_0_-1px_0_rgb(39_39_42)]';
+  const th = 'sticky top-14 z-[12] h-[33px] bg-zinc-950 px-2 py-0 text-[11px] font-medium text-zinc-500 shadow-[inset_0_-1px_0_rgb(39_39_42)] first:before:absolute first:before:inset-y-0 first:before:-left-[3px] first:before:w-[3px] first:before:bg-zinc-950';
   const row = { open, toggle, selected, multi, desc, whatIf, select, settle, annotating, annotate, rollover, ladderLog };
   const weeks = weekly ? weekTotals(days) : null;
   // 2026-11-28: a hypothetical day net shows its units with the money beside it, whatever the view
@@ -487,21 +493,29 @@ export function BetTable({ days, selected, select, settle, annotating, annotate,
           )}
           {days.map((d, di) => (
             <Fragment key={`${d.date}-${d.rows[0] ? rowKey(d.rows[0]) : `skipped-${d.section ?? ''}`}`}>
+              {/* BT-151: a gap before each day but the first */}
+              {!d.flat && di > 0 && (
+                <tr aria-hidden data-testid="day-gap">
+                  <td colSpan={COLS} className="h-12 p-0" />
+                </tr>
+              )}
               {/* BT-95: the Open tab's "Ready to settle" and "Later" lines, each over the first day of its group */}
               {d.section && d.section !== days[di - 1]?.section && (
                 <tr data-testid="open-section" data-section={d.section}>
-                  <td colSpan={COLS} className={`px-2 pb-1 ${di > 0 ? 'pt-4' : 'pt-1'} text-[11px] font-semibold uppercase tracking-wide ${d.section === 'ready' ? 'text-amber-300' : 'text-zinc-400'}`}>
+                  <td colSpan={COLS} className={`px-2 pb-1 pt-1 text-[11px] font-semibold uppercase tracking-wide ${d.section === 'ready' ? 'text-amber-300' : 'text-zinc-400'}`}>
                     {SECTION_LABEL[d.section]}
                   </td>
                 </tr>
               )}
               {/* BT-108: the Today tab has no day heading */}
               {!d.flat && (
-              <tr className="border-b border-zinc-800 bg-zinc-900/70" data-testid="day-header" data-date={d.date}>
-                <td colSpan={COLS} className="px-2 py-1.5">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="flex items-center gap-2">
-                      <span className="font-semibold text-zinc-200" data-testid="day-label">
+              <tr className="border-b border-zinc-800" data-testid="day-header" data-date={d.date}>
+                {/* BT-151: the band sticks under the column heading until the next day's slides over it. So all bands are opaque and
+                    one height, above the rows' own layers (z-10) and under the heading; the one with its note open is on top. The strip before it covers the rows' coloured edge, which is drawn outside the cell. */}
+                <td colSpan={COLS} className="sticky top-[89px] z-[11] bg-zinc-900 px-2 py-0 shadow-[inset_0_-2px_0_rgb(82_82_91)] before:absolute before:inset-y-0 before:-left-[3px] before:w-[3px] before:bg-zinc-900 has-[textarea]:z-[13]" data-testid="day-band">
+                  <div className="flex h-14 items-center justify-between gap-4 whitespace-nowrap text-xs">
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span className="mr-1 text-xl font-semibold text-zinc-100" data-testid="day-label">
                         {formatDayHeader(d.date)}
                       </span>
                       <DayLinks date={d.date} />
@@ -515,27 +529,35 @@ export function BetTable({ days, selected, select, settle, annotating, annotate,
                       {/* BT-93: the day's note, the same one the Calendar shows */}
                       <DayNoteChip date={d.date} />
                     </span>
-                    {/* BT-58: the day's record before its net; the net larger and bolder */}
-                    <span className="flex items-baseline gap-1.5 tabular-nums text-zinc-400" data-testid="day-totals">
-                      {betsText(d.count)}
-                      {recordText(d.record) && (
-                        <>
-                          {' · '}
-                          <span className="text-zinc-300" data-testid="day-record">
-                            {recordText(d.record)}
-                          </span>
-                        </>
+                    <span className="flex flex-col items-end tabular-nums text-zinc-400" data-testid="day-totals">
+                      {d.nets.length > 0 && (
+                        <span className="text-xl font-bold leading-7" data-testid="day-nets">
+                          {d.nets.map((n, i) => (
+                            <Fragment key={n.money}>
+                              {i > 0 && <span className="font-normal text-zinc-500"> · </span>}
+                              <span className={netTone(n)} data-testid={`day-net-${n.money}`}>
+                                {netText(n)}
+                              </span>
+                            </Fragment>
+                          ))}
+                        </span>
                       )}
-                      {d.nets.map((n) => (
-                        <Fragment key={n.money}>
-                          {' · '}
-                          <span className={`text-sm font-bold ${netTone(n)}`} data-testid={`day-net-${n.money}`}>
-                            {netText(n)}
-                          </span>
-                        </Fragment>
-                      ))}
-                      {/* BT-97 */}
-                      <SwingTotal bets={d.rows.flatMap(rowBets)} testId="day-swing" className="ml-1.5" />
+                      {/* BT-58: the day's record */}
+                      <span className="leading-4">
+                        <span data-testid="day-count">
+                          {betsText(d.count)}
+                          {recordText(d.record) && (
+                            <>
+                              {' · '}
+                              <span className="text-zinc-300" data-testid="day-record">
+                                {recordText(d.record)}
+                              </span>
+                            </>
+                          )}
+                        </span>
+                        {/* BT-97 */}
+                        <SwingTotal bets={d.rows.flatMap(rowBets)} testId="day-swing" className="ml-2" />
+                      </span>
                     </span>
                   </div>
                 </td>

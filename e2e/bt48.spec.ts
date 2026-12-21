@@ -16,5 +16,5 @@ test('day header: NBA and Football marks with the day in their address', async (
     await expect(a).toHaveAttribute('rel', 'noopener noreferrer');
   }
   await expect(nba).toHaveAttribute('title', 'NBA Slate, 02/01');
-  expect(heightBefore).toBeLessThan(40);
+  expect(heightBefore).toBeLessThan(60); // BT-151: the day band's one height
 });
