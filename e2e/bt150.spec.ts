@@ -75,3 +75,25 @@ for (const width of [1880, 1280])
     expect(box.x).toBeGreaterThanOrEqual(cell.x);
     await saved(page);
   });
+
+// CI (Linux) draws "✕" and "…" wider than Windows does: the five settle buttons were one group that could not wrap.
+test('BT-150: with a slightly wider font a dutch’s settle buttons go on a second line, not out of their cell', async ({ page, request, tag }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const d = `du-${tag}`;
+  for (const s of ['Jokic 10+ rebounds', 'Jokic 12+ assists'])
+    await createBet(request, { placedDate: '2000-01-01', gameDate: '2000-01-01', dutchId: d, type: 'combination', odds: 3, stake: 10, betText: `${tag} ${s} + Nuggets moneyline`, legs: [{ sport: 'NBA', game: 'Nuggets vs Lakers', market: 'Player props', selection: s, odds: 1.8 }, { sport: 'NBA', game: 'Nuggets vs Lakers', market: 'Moneyline', selection: 'Nuggets moneyline', odds: 2 }] });
+  await page.goto('/');
+  await page.addStyleTag({ content: '[data-testid=dutch-settle] button { letter-spacing: 1px }' });
+  await page.getByLabel('Search bets').fill(tag);
+  await page.getByLabel('Search bets').blur();
+  const dutch = page.locator(`[data-dutch-id="${d}"]`);
+  const settle = dutch.getByTestId('dutch-settle');
+  await expect(settle.getByRole('button')).toHaveCount(5);
+  const m = await settle.evaluate((e) => {
+    const cell = e.closest('td')!;
+    const box = cell.getBoundingClientRect();
+    return { over: cell.scrollWidth - cell.clientWidth, out: [...e.querySelectorAll('button')].filter((b) => b.getBoundingClientRect().left < box.left - 1 || b.getBoundingClientRect().right > box.right + 1).map((b) => b.textContent) };
+  });
+  expect(m.out).toEqual([]);
+  expect(m.over).toBeLessThanOrEqual(1);
+});

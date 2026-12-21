@@ -19,7 +19,7 @@ export function DutchSettleButtons({ dutchId, bets, onSettle }: { dutchId: strin
   const [picking, setPicking] = useState(false);
   if (!pending.length) return null;
   return (
-    <span className="relative inline-flex gap-0.5" data-testid="dutch-settle">
+    <span className="relative inline-flex flex-wrap justify-end gap-0.5" data-testid="dutch-settle">
       <button className={LOST} title="0 won: every split lost" aria-label="Dutch: none won" onClick={() => onSettle('none')}>
         0 W
       </button>

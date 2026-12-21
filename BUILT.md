@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-21
+- A dutch's settle buttons stay inside their column (v0.211.1)
+  Where the font is wider, the five buttons of a pending dutch go on a second line instead of sticking out.
 - BT-153 — Football rows: Sofascore and FotMob buttons (v0.211.0)
   A football bet has "SS" and "FM" instead of "GAME": each looks the match up and opens the first result on Sofascore or FotMob, which can be an earlier meeting of the same teams.
 - BT-152 — NBA rows: a Hoop Rotations button for the game (v0.210.0)
