@@ -2,7 +2,7 @@
 // tests/fixtures/nba-schedule.json, no live request).
 import { createBet, expect, test } from './helpers';
 
-test('BT-74: an NBA game gets BOX, HJ, HR and CAL marks, football a Google search, an unknown game nothing', async ({ page, request, tag }) => {
+test('BT-74: an NBA game gets BOX, HJ, HR and CAL marks, football SS and FM, an unknown game nothing', async ({ page, request, tag }) => {
   const mk = (sel: string, game: string, sport: string, gameDate: string, over: Record<string, unknown> = {}) =>
     createBet(request, { betText: '', gameDate, legs: [{ sport, game, selection: `${tag} ${sel}`, odds: 2 }], ...over });
   const nba = await mk('Maxey 25+', 'Cavs @ Sixers', 'NBA', '2026-10-22');
@@ -64,7 +64,10 @@ test('BT-74: an NBA game gets BOX, HJ, HR and CAL marks, football a Google searc
     ['HR', 'https://rotationkit.vercel.app/?game=0022600007'],
     ['CAL', 'https://gauntlet-home.vercel.app/calendar/?view=matchup&game=0022600007&layout=calendar'],
   ]);
-  expect(await hrefs(foot)).toEqual([['GAME', 'https://www.google.com/search?q=Flamengo%20vs%20Palmeiras%20Dec%205%202026%20-ai']]);
+  expect(await hrefs(foot)).toEqual([
+    ['SS', 'https://duckduckgo.com/?q=!ducky+site%3Asofascore.com+Flamengo+Palmeiras+Dec+5+2026'],
+    ['FM', 'https://duckduckgo.com/?q=!ducky+site%3Afotmob.com+Flamengo+Palmeiras+Dec+5+2026'],
+  ]);
   await expect(row(none).getByTestId('game-link')).toHaveCount(0);
   const each = row(two).getByTestId('game-of-several');
   await expect(each).toHaveCount(2);
@@ -72,7 +75,7 @@ test('BT-74: an NBA game gets BOX, HJ, HR and CAL marks, football a Google searc
   await expect(each.nth(1)).toHaveText(/^Nuggets @ OKC\s*BOX\s*HJ\s*HR\s*CAL$/);
   expect(await each.nth(0).getByTestId('game-link').evaluateAll((as) => as.map((a) => a.getAttribute('href')))).toEqual(['https://www.nba.com/game/cle-vs-phi-0022600006/box-score', 'https://hoopsjunkie.io/games/2026-10-22/cle-vs-phi', 'https://rotationkit.vercel.app/?game=0022600006', 'https://gauntlet-home.vercel.app/calendar/?view=matchup&game=0022600006&layout=calendar']);
   expect(await each.nth(1).getByTestId('game-link').evaluateAll((as) => as.map((a) => a.getAttribute('href')))).toEqual(['https://www.nba.com/game/den-vs-okc-0022600007/box-score', 'https://hoopsjunkie.io/games/2026-10-22/den-vs-okc', 'https://rotationkit.vercel.app/?game=0022600007', 'https://gauntlet-home.vercel.app/calendar/?view=matchup&game=0022600007&layout=calendar']);
-  await expect(row(pair).getByTestId('game-of-several')).toHaveText([/^Cavs @ Sixers\s*BOX\s*HJ\s*HR\s*CAL$/, /^Flamengo x Palmeiras\s*GAME$/]);
+  await expect(row(pair).getByTestId('game-of-several')).toHaveText([/^Cavs @ Sixers\s*BOX\s*HJ\s*HR\s*CAL$/, /^Flamengo x Palmeiras\s*SS\s*FM$/]);
   await expect(row(pair).getByTestId('several-games')).toHaveCount(0);
   await expect(row(three).getByTestId('game-of-several')).toHaveText([/^Cavs @ Sixers\s*BOX\s*HJ\s*HR\s*CAL$/, /^Nuggets @ OKC\s*BOX\s*HJ\s*HR\s*CAL$/]);
   await expect(row(three).getByTestId('game-link')).toHaveCount(8);
@@ -80,8 +83,8 @@ test('BT-74: an NBA game gets BOX, HJ, HR and CAL marks, football a Google searc
   await expect(chip).toHaveText('+1');
   await chip.click();
   const more = page.getByTestId('more-games');
-  await expect(more.getByTestId('more-game')).toHaveText([/^Flamengo x Palmeiras\s*GAME$/]);
-  await expect(more.getByTestId('game-link')).toHaveAttribute('href', 'https://www.google.com/search?q=Flamengo%20vs%20Palmeiras%20Oct%2022%202026%20-ai');
+  await expect(more.getByTestId('more-game')).toHaveText([/^Flamengo x Palmeiras\s*SS\s*FM$/]);
+  await expect(more.getByTestId('game-link').first()).toHaveAttribute('href', 'https://duckduckgo.com/?q=!ducky+site%3Asofascore.com+Flamengo+Palmeiras+Oct+22+2026');
   // the chip opens no game editor, and Esc closes the list
   await expect(page.getByRole('dialog', { name: 'Edit game' })).toHaveCount(0);
   await page.keyboard.press('Escape');

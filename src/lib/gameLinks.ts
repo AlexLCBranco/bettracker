@@ -35,15 +35,16 @@ export function siteOf(text: string): { site: string; name: string; url: string 
   return { site: host, name: host, url: u.href };
 }
 
-/** What a mark says: "SS", "HJ", or the domain's first letters. */
+/** What a mark says: "SS", "HJ", "FM", or the domain's first letters. */
 export function siteMark(site: string): string {
   if (site === 'sofascore') return 'SS';
   if (site === 'hoopsjunkie') return 'HJ';
+  if (site === 'fotmob.com') return 'FM';
   return site.split('.')[0]!.slice(0, 2).toUpperCase();
 }
 
 export function siteName(site: string): string {
-  return site === 'sofascore' ? 'Sofascore' : site === 'hoopsjunkie' ? 'Hoops Junkie' : site;
+  return site === 'sofascore' ? 'Sofascore' : site === 'hoopsjunkie' ? 'Hoops Junkie' : site === 'fotmob.com' ? 'FotMob' : site;
 }
 
 /** The links of one game on one date, Hoops Junkie first, then Sofascore, then others. */

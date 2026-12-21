@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-21
+- BT-153 — Football rows: Sofascore and FotMob buttons (v0.211.0)
+  A football bet has "SS" and "FM" instead of "GAME": each looks the match up and opens the first result on Sofascore or FotMob, which can be an earlier meeting of the same teams.
 - BT-152 — NBA rows: a Hoop Rotations button for the game (v0.210.0)
   An NBA bet's game has "HR" between HJ and CAL: it opens that game in Hoop Rotations.
 - BT-151 — A day's heading that can be seen (v0.209.0)

@@ -18,17 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-153 — Football rows: Sofascore and FotMob buttons
-**In short:** A football bet gets "SS" and "FM" buttons that jump to the match on Sofascore and FotMob.
-**Batch:** E
-**Why (owner, 2026-12-21):** "for soccer gimme the buttons with the links of sofascore and fotmob if u can". Today a football row has one "GAME" mark, a Google search. Neither bettracker nor footykit holds those sites' match ids, so an exact address cannot be built; footykit already jumps to a site's first result for player pages (`firstResult`, a DuckDuckGo "!ducky site:…" link).
-**What:**
-- Two marks for a football game with two sides: `SS` = first result on sofascore.com, `FM` = first result on fotmob.com, each searching "home team away team" plus the game date, built the way footykit builds `firstResult`.
-- First, test it on the football bets already in the database (all of them if few, a sample of 20 otherwise): open each address and note where it lands. Put the hit count in the report. If a site lands on the right match clearly more often than not, its button replaces "GAME"; if both do, "GAME" goes. If a site is poor, keep "GAME" and leave that site's button out, and say so.
-- A link pasted by hand (BT-42) still comes first, as today.
-- The owner was told this is a search and can land on an earlier meeting of the same teams; that is accepted.
-**Tests:** unit: a football game with a date gives the SS and FM addresses; one side missing gives none.
-
 ### BT-154 — Right-click works on the Bets table
 **In short:** Right-clicking a bet, a dutch, a rollover, a ladder or a leg opens its menu at the mouse, with settle at the top.
 **Batch:** F

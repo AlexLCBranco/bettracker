@@ -1,7 +1,8 @@
 // BT-74: box score links worked out for a game, with nothing pasted. NBA: the game is found in the NBA's schedule
 // feed (scheduleLeagueV2.json, read on the server once a day from calendarkit's daily snapshot of it:
 // src/lib/server/nbaSchedule.ts) from the row's two teams and its game date, and gets a "BOX" mark (NBA.com's box score), a Hoops Junkie mark, (BT-152) an "HR" mark (the game in Hoop Rotations) and (BT-126) a "CAL" mark (calendarkit's matchup page). Football:
-// a Google search for the match and its date (as footykit FK-91 builds it). A link pasted by hand (BT-42) stays first.
+// (BT-153) an "SS" and an "FM" mark, the first result for the match and its date on Sofascore and on FotMob (as footykit builds its
+// player links): their match ids are not known here, so it can land on an earlier meeting of the same teams. A link pasted by hand (BT-42) stays first.
 
 import { normalize } from './autocomplete';
 import { siteMark, siteName, type GameLink } from './gameLinks';
@@ -31,7 +32,7 @@ export const NO_SCHEDULE: NbaSchedule = { teams: [], games: [] };
 export interface GameMark {
   site: string;
   url: string;
-  /** What the mark says ("BOX", "HJ", "HR", "CAL", "GAME"). */
+  /** What the mark says ("BOX", "HJ", "HR", "CAL", "SS", "FM"). */
   mark: string;
   title: string;
   /** The one game it was worked out for (`markGameKey`); a pasted link has none: it belongs to the whole game text. */
@@ -164,10 +165,10 @@ export const hoopRotationsUrl = (g: Pick<NbaGame, 'id'>) => `https://rotationkit
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-/** A Google search for a match, as footykit builds it (FK-91): "Home vs Away Mon D YYYY -ai". */
-export function googleMatchUrl(home: string, away: string, day: string): string {
+/** BT-153: a match on one site: DuckDuckGo's "first result" (!ducky) limited to it, as footykit's `firstResult` builds it: "home away Mon D YYYY". */
+export function firstMatchUrl(site: string, home: string, away: string, day: string): string {
   const [y, mo, d] = day.split('-');
-  return `https://www.google.com/search?q=${encodeURIComponent(`${home} vs ${away} ${MONTHS[Number(mo) - 1]} ${Number(d)} ${y} -ai`)}`;
+  return `https://duckduckgo.com/?q=${encodeURIComponent(`!ducky site:${site} ${home} ${away} ${MONTHS[Number(mo) - 1]} ${Number(d)} ${y}`).replace(/%20/g, '+')}`;
 }
 
 export { isFootball };
@@ -201,7 +202,9 @@ export function gameMarks(links: GameLink[], bets: Pick<Bet, 'legs' | 'gameDate'
         continue;
       }
       const sides = gameTeams(l.game);
-      if (sides.length === 2 && isFootball(l.sport)) add({ site: 'google', url: googleMatchUrl(sides[0]!, sides[1]!, b.gameDate), mark: 'GAME', title: `Search Google for ${sides[0]} vs ${sides[1]}` }, `${normalize(l.game)}|${b.gameDate}`, l.game);
+      if (sides.length !== 2 || !isFootball(l.sport)) continue;
+      for (const [site, domain] of [['sofascore', 'sofascore.com'], ['fotmob.com', 'fotmob.com']] as const)
+        add({ site, url: firstMatchUrl(domain, sides[0]!, sides[1]!, b.gameDate), mark: siteMark(site), title: `Find ${sides[0]} vs ${sides[1]} on ${siteName(site)}` }, `${normalize(l.game)}|${b.gameDate}`, l.game);
     }
   return out;
 }

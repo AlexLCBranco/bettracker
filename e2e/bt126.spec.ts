@@ -19,7 +19,7 @@ test('BT-126: CAL shows last on an NBA game and opens calendarkit on that matchu
   await expect(cal).toHaveAttribute('href', CAL);
   await expect(cal).toHaveAttribute('target', '_blank');
   await expect(cal).toHaveAttribute('title', "Open both teams' schedules in calendarkit");
-  await expect(page.locator(`[data-bet-id="${foot.id}"]`).getByTestId('game-link')).toHaveText(['GAME']);
+  await expect(page.locator(`[data-bet-id="${foot.id}"]`).getByTestId('game-link')).toHaveText(['SS', 'FM']);
 
   const [tab] = await Promise.all([context.waitForEvent('page'), cal.click()]);
   await tab.waitForLoadState();

@@ -1,7 +1,7 @@
 // BT-74: box score links worked out from a row's teams and game date.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { calendarkitMatchupUrl, findNbaGame, gameMarks, markGameKey, googleMatchUrl, hoopsJunkieUrl, isFootball, nbaBoxScoreUrl, NO_SCHEDULE, slimSchedule, teamIndex, teamOf } from '@/lib/boxScore';
+import { calendarkitMatchupUrl, findNbaGame, firstMatchUrl, gameMarks, markGameKey, hoopsJunkieUrl, isFootball, nbaBoxScoreUrl, NO_SCHEDULE, slimSchedule, teamIndex, teamOf } from '@/lib/boxScore';
 import { bet, leg } from './helpers';
 
 const schedule = slimSchedule(JSON.parse(readFileSync('tests/fixtures/nba-schedule.json', 'utf8')));
@@ -64,10 +64,11 @@ describe('finding the game', () => {
 
 describe('the addresses', () => {
   const g = { id: '0022600001', date: '2026-10-20', away: 'BOS', home: 'DET' };
-  it('NBA.com box score, Hoops Junkie (calendarkit’s rule), Google for football (footykit FK-91)', () => {
+  it('NBA.com box score, Hoops Junkie (calendarkit’s rule), the first result on a site for football (BT-153)', () => {
     expect(nbaBoxScoreUrl(g)).toBe('https://www.nba.com/game/bos-vs-det-0022600001/box-score');
     expect(hoopsJunkieUrl(g)).toBe('https://hoopsjunkie.io/games/2026-10-20/bos-vs-det');
-    expect(googleMatchUrl('Flamengo', 'Palmeiras', '2026-12-05')).toBe('https://www.google.com/search?q=Flamengo%20vs%20Palmeiras%20Dec%205%202026%20-ai');
+    expect(firstMatchUrl('sofascore.com', 'Flamengo', 'Palmeiras', '2026-12-05')).toBe('https://duckduckgo.com/?q=!ducky+site%3Asofascore.com+Flamengo+Palmeiras+Dec+5+2026');
+    expect(firstMatchUrl('fotmob.com', 'Brighton & Hove', 'Grêmio', '2026-11-23')).toBe('https://duckduckgo.com/?q=!ducky+site%3Afotmob.com+Brighton+%26+Hove+Gr%C3%AAmio+Nov+23+2026');
   });
   it('football by its sport', () => {
     expect(['Football', 'soccer', 'Futebol', 'football (BR)'].map(isFootball)).toEqual([true, true, true, true]);
@@ -140,9 +141,19 @@ describe('a row’s marks', () => {
     const two = bet({ type: 'combination', gameDate: '2026-10-22', legs: [leg({ game: 'Cavs vs Sixers' }), leg({ game: 'Nuggets vs Thunder' })] });
     expect(marks([two]).map((m) => m[0])).toEqual(['BOX', 'HJ', 'HR', 'CAL', 'BOX', 'HJ', 'HR', 'CAL']);
   });
-  it('football: a Google search; no game found or the feed down: no mark', () => {
+  it('BT-153: football gets SS and FM; no game found or the feed down: no mark', () => {
     const foot = bet({ gameDate: '2026-12-05', legs: [leg({ sport: 'Football', game: 'Flamengo vs Palmeiras' })] });
-    expect(marks([foot])).toEqual([['GAME', 'https://www.google.com/search?q=Flamengo%20vs%20Palmeiras%20Dec%205%202026%20-ai']]);
+    expect(marks([foot])).toEqual([
+      ['SS', 'https://duckduckgo.com/?q=!ducky+site%3Asofascore.com+Flamengo+Palmeiras+Dec+5+2026'],
+      ['FM', 'https://duckduckgo.com/?q=!ducky+site%3Afotmob.com+Flamengo+Palmeiras+Dec+5+2026'],
+    ]);
+    expect(gameMarks([], [foot], schedule, teams).map((m) => m.title)).toEqual(['Find Flamengo vs Palmeiras on Sofascore', 'Find Flamengo vs Palmeiras on FotMob']);
+    // one side missing: nothing to look for
+    for (const game of ['Flamengo', 'Flamengo vs ', '']) expect(marks([bet({ gameDate: '2026-12-05', legs: [leg({ sport: 'Football', game })] })])).toEqual([]);
+    // a pasted link comes first and its site is not added again
+    const link = (site: string, url: string) => ({ game: 'flamengo vs palmeiras', date: '2026-12-05', site, url });
+    expect(marks([foot], [link('sofascore', 'https://www.sofascore.com/mine')])).toEqual([['SS', 'https://www.sofascore.com/mine'], ['FM', 'https://duckduckgo.com/?q=!ducky+site%3Afotmob.com+Flamengo+Palmeiras+Dec+5+2026']]);
+    expect(marks([foot], [link('fotmob.com', 'https://www.fotmob.com/mine')])).toEqual([['FM', 'https://www.fotmob.com/mine'], ['SS', 'https://duckduckgo.com/?q=!ducky+site%3Asofascore.com+Flamengo+Palmeiras+Dec+5+2026']]);
     expect(marks([bet({ gameDate: '2026-10-20', legs: [leg({ sport: 'Tennis', game: 'Alcaraz vs Sinner' })] })])).toEqual([]);
     expect(gameMarks([], [nba], NO_SCHEDULE, teamIndex())).toEqual([]);
   });

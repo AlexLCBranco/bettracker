@@ -15,6 +15,7 @@ describe('siteOf', () => {
     expect(siteMark('espn.com')).toBe('ES');
     expect(siteMark('sofascore')).toBe('SS');
     expect(siteMark('hoopsjunkie')).toBe('HJ');
+    expect(siteMark('fotmob.com')).toBe('FM');
   });
   it('refuses anything that is not an http(s) URL', () => {
     for (const t of ['', 'sofascore.com/x', 'celtics lakers', 'javascript:alert(1)', 'ftp://sofascore.com/x', 'http://localhost/x']) expect(siteOf(t)).toBeNull();
