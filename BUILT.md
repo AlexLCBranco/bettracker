@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-21
+- BT-150 — Bets table: numbers nearer the names, a narrower actions column, the no-brainer colour across the row (v0.208.0)
+  On a wide screen the stake and odds follow the bet's name, buttons that do not fit go on a second line, and a no-brainer row is yellow from end to end.
 - BT-149 — The two halves of a split shot are one row while they are the same (v0.207.0)
   A shot split in half is one row marked "2 halves", each amount being one half's ("0,5u ×2"), with what the shot was in the blue line; a split dutch is one block the same way, and the first change to either half makes them two again.
 - BT-148 — A rollover with one bet is one row (v0.206.0)

@@ -80,6 +80,8 @@ the whole website, but a redesign wider than a backlog item asks for is talked t
   only says they were one (the 1/2 marks, "Join back", one bet for a mission, a dutch ladder's money taken from every part): no total reads it. Offered from 2u started on; refused if any total would move by a cent.
 - Two halves drawn as one (BT-149): `mergeHalves` (`src/lib/table.ts`) gives a day's rows as drawn, `twin` being the other half's own row, while `sameHalves` holds. Drawing only: counts, totals, cards and `days` keep both rows, amounts are never
   added up (`halfTexts`), and an action on the row goes on the first half. The Bets page skips the undrawn half's key for the arrows and picks both for a selection.
+- The Bets table's widths (BT-150): columns are fixed and the table stops growing at 1416px, so the numbers stay near the names. Nothing is cut with "…": text wraps, and buttons that do not fit wrap in
+  the actions cell; never widen a column for one row. The no brainer tint is `NB_TINT` on the `<tr>`.
 - A ladder on bonus money: what a rung puts on the next one, and in which money, is `ridesOn` (`src/lib/rollover.ts`): a won bonus rung rides its winnings only, as REAL money
   (`bankedMoney` on the chain, never the first bet's `money`); lost, it costs no real money. The Bonus filter keeps such a ladder whole (`byMoney`).
 - Starting a ladder ("New ladder", `src/components/NewLadder.tsx`): a won or cashed-out-in-profit bet becomes rung 1 (`canStartLadder`); a won rollover or one-sided dutch (`src/lib/ladderWins.ts`,

@@ -152,16 +152,18 @@ const GROUP_HEAD = 'bg-zinc-900/60 border-t border-t-zinc-700';
 /** The last row of a group closes it. */
 const GROUP_END = 'border-b-zinc-700';
 export const COLS = 7;
-/** The muted second line of the Bet cell: one line, cut with "…" (full text on hover). */
+/** The muted second line of the Bet cell; it wraps, never cut (BT-150). */
 const SUB = 'text-[11px] leading-5 text-zinc-500';
 /** Bet text: bold, wraps instead of being cut (BT-26). */
 const TEXT = 'font-semibold text-zinc-100 [overflow-wrap:anywhere]';
 const HYPO = 'text-violet-300';
 /** ✎ and ⋯: on row hover, keyboard focus and the selected row (W / L / V and the dutch settle buttons always show). */
-const HOVER_ONLY = 'inline-flex opacity-0 transition-opacity group-hover:opacity-100 group-data-[selected]:opacity-100 focus-within:opacity-100';
+const HOVER_ONLY = 'inline-flex flex-wrap items-center justify-end opacity-0 transition-opacity group-hover:opacity-100 group-data-[selected]:opacity-100 focus-within:opacity-100';
 const CELL = 'px-2 py-1.5 align-top';
 const NUM = 'whitespace-nowrap px-2 py-1.5 text-right align-top tabular-nums';
+/** BT-150: as wide as most rows need; a row with more buttons puts them on a second line. */
 const ACTIONS = 'whitespace-nowrap px-2 py-1 text-right align-top';
+const BUTTONS = 'inline-flex flex-wrap items-center justify-end gap-0.5';
 
 /**
  * The LIVE / PRE tag (BT-102): a click switches the row's bets (a dutch or shot: all of them) to the other one, as one
@@ -219,16 +221,13 @@ function partOf(x: { part?: GamePart; timeLeft?: string }): Part {
 }
 
 /**
- * BT-26: the Bet cell's second line, "game · sport · market · book" plus tags and the result sub-line. One line cut
- * with "…", the full text on hover; while one of its parts is being edited it is not cut (the suggestions show).
+ * BT-26: the Bet cell's second line, "game · sport · market · book" plus tags and the result sub-line.
  */
-function SubLine({ parts, children }: { parts: Part[]; children?: (onEdit: (on: boolean) => void) => Part[] }) {
-  const [editing, setEditing] = useState(0);
-  const onEdit = (on: boolean) => setEditing((n) => Math.max(0, n + (on ? 1 : -1)));
-  const all = [...parts, ...(children?.(onEdit) ?? [])].filter((p): p is { node: ReactNode; text: string } => !!p);
+function SubLine({ parts }: { parts: Part[] }) {
+  const all = parts.filter((p): p is { node: ReactNode; text: string } => !!p);
   if (!all.length) return null;
   return (
-    <div className={`${SUB} ${editing ? '' : 'overflow-hidden text-ellipsis whitespace-nowrap'}`} title={all.map((p) => p.text).filter(Boolean).join(' · ')} data-testid="bet-sub">
+    <div className={`${SUB} [overflow-wrap:anywhere]`} title={all.map((p) => p.text).filter(Boolean).join(' · ')} data-testid="bet-sub">
       {all.map((p, i) => (
         <Fragment key={i}>
           {i > 0 && <span className="text-zinc-700"> · </span>}
@@ -453,16 +452,16 @@ export function BetTable({ days, selected, select, settle, annotating, annotate,
 
   return (
     <div data-testid="bet-table-scroll">
-      <table className="w-full table-fixed text-sm" data-testid="bet-table">
+      {/* BT-150: the bet column stops growing (720px holds a combination dutch with its labels), so the numbers follow the text */}
+      <table className="w-full max-w-[1416px] table-fixed text-sm" data-testid="bet-table">
         <colgroup>
           <col className="w-8" />
           <col />
           <col className="w-[124px]" />
           <col className="w-[68px]" />
-          <col className="w-[124px]" />
+          <col className="w-[140px]" />
           <col className="w-[92px]" />
-          {/* BT-73: wide enough for a pending combination dutch: its settle buttons and "+ label" */}
-          <col className="w-[320px]" />
+          <col className="w-[240px]" />
         </colgroup>
         <thead>
           <tr className="text-left">
@@ -679,7 +678,7 @@ function DayGameRows({ date, games, onPick }: { date: string; games: DayGame[]; 
                 {g.game}
                 {g.links.length > 0 && <GameLinkMarks links={g.links.map(pasted)} />}
               </div>
-              <div className={`${SUB} overflow-hidden text-ellipsis whitespace-nowrap`} title={sub} data-testid="game-sub">
+              <div className={`${SUB} [overflow-wrap:anywhere]`} title={sub} data-testid="game-sub">
                 {sub}
               </div>
             </td>
@@ -742,10 +741,9 @@ const halfGoes = (twin: unknown) => (twin ? ' Only the first of its 2 halves goe
 type RowProps = { day?: string; open: Set<string>; toggle(id: string): void; selected: string | null; multi: ReadonlySet<string>; desc: DescriptionControl; whatIf?: WhatIfControl; select(key: string): void; settle: Settler; annotating: string | null; annotate(key: string | null): void; rollover: Rollover; ladderLog?: boolean };
 
 /**
- * BT-27: "+ label / result", faint, on row hover (T on the selected row does the same). `short` (BT-73, a pending
- * dutch, next to its settle buttons): "+ label", whole, so the actions column stays as wide as it was.
+ * BT-27: "+ label" (the label and the actual result), faint, on row hover (T on the selected row does the same).
  */
-function AnnotateButton({ onClick, short }: { onClick(): void; short?: boolean }) {
+function AnnotateButton({ onClick }: { onClick(): void }) {
   return (
     <button
       className="rounded px-1 py-0.5 text-[11px] text-zinc-500 hover:bg-zinc-800 hover:text-white"
@@ -757,7 +755,7 @@ function AnnotateButton({ onClick, short }: { onClick(): void; short?: boolean }
         onClick();
       }}
     >
-      {short ? '+ label' : '+ label / result'}
+      + label
     </button>
   );
 }
@@ -904,9 +902,9 @@ function DutchGroup({ bets, dutchId, twin, was, day, open, toggle, selected, mul
   };
   return (
     <>
-      <tr className={`${ROW} ${GROUP_HEAD}`} data-testid="dutch-row" data-dutch-id={dutchId} data-key={key} data-selected={isSel || undefined} data-multi={multi.has(key) || undefined} data-tone={tone} data-money={money} onClick={() => select(key)}>
+      <tr className={`${ROW} ${GROUP_HEAD} ${nb ? NB_TINT : ''}`} data-no-brainer={nb || undefined} data-testid="dutch-row" data-dutch-id={dutchId} data-key={key} data-selected={isSel || undefined} data-multi={multi.has(key) || undefined} data-tone={tone} data-money={money} onClick={() => select(key)}>
         <td className={TONE_RAIL[tone]} />
-        <td className={`${CELL} ${nb ? NB_TINT : ''}`} data-no-brainer={nb || undefined}>
+        <td className={CELL}>
           <div className={`${TEXT} flex flex-wrap items-center gap-x-1.5`} data-testid="bet-text" title={names}>
             <span className="min-w-0">
               {/* BT-88: "Dutch · Single player" first (a click on the type turns it to the other), then the name, in one flow so a long name wraps after the tag */}
@@ -1010,7 +1008,7 @@ function DutchGroup({ bets, dutchId, twin, was, day, open, toggle, selected, mul
           </span>
         </td>
         <td className={ACTIONS}>
-          <span className="inline-flex items-center gap-0.5">
+          <span className={BUTTONS}>
             {settle.undoShown === dutchId ? (
               <button className="rounded px-1.5 py-0.5 text-xs font-semibold text-amber-300 hover:bg-amber-600/30" title="Undo the settle (Z)" onClick={settle.undo}>
                 Undo
@@ -1036,7 +1034,7 @@ function DutchGroup({ bets, dutchId, twin, was, day, open, toggle, selected, mul
               {/* a pending dutch shows its settle buttons: its no brainer toggle is in the ⋯ menu (and X) */}
               {!pending.length && <NoBrainerButton bets={bets} />}
               {/* BT-73: the label button is always there, pending or settled */}
-              <AnnotateButton onClick={annotateHere} short={pending.length > 0} />
+              <AnnotateButton onClick={annotateHere} />
               <RambleLink href={rambleBetUrl(dutchId)} />
               {/* BT-105: with all five settle buttons (a shared leg) there is no room for ✎ too: it is in the ⋯ menu then */}
               {!crowded && (
@@ -1463,7 +1461,7 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, open, toggle, se
           </span>
         </td>
         <td className={ACTIONS}>
-          <span className="inline-flex items-center gap-0.5">
+          <span className={BUTTONS}>
             {rung && (
               <button
                 className="whitespace-nowrap rounded px-1.5 py-0.5 text-xs font-semibold text-indigo-200 hover:bg-indigo-600/30"
@@ -1577,7 +1575,7 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, open, toggle, se
               )}
               {winButton}
               {/* the label button, when the row has no settle or leg buttons to share the column with (always in the ⋯ menu, and T) */}
-              {!isOpen && !pendingBet && <AnnotateButton onClick={annotateHere} short />}
+              {!isOpen && !pendingBet && <AnnotateButton onClick={annotateHere} />}
               <RowMenu
                 label={ladder ? 'More ladder actions' : 'More rollover actions'}
                 items={menu}
@@ -1733,7 +1731,7 @@ function BetRow({ b, twin, was, day, open, toggle, selected, multi, desc, select
   };
   return (
     <>
-      <tr className={`${ROW} ${child && (split?.last ?? link!.last) ? GROUP_END : ''}`} data-testid={shot ? 'rollover-row' : 'bet-row'} data-rollover-id={shot?.rolloverId} data-outcome={shot?.outcome} data-bet-id={b.id} data-child={child || undefined} data-key={rowId} data-nested={nested || undefined} data-split-of={nested ? split.dutchKey.slice(6) : undefined} data-selected={isSel || undefined} data-multi={inMulti || undefined} data-tone={tone} data-money={b.money} onClick={() => select(rowId)}>
+      <tr className={`${ROW} ${child && (split?.last ?? link!.last) ? GROUP_END : ''} ${b.noBrainer && !nested ? NB_TINT : ''}`} data-no-brainer={(b.noBrainer && !nested) || undefined} data-testid={shot ? 'rollover-row' : 'bet-row'} data-rollover-id={shot?.rolloverId} data-outcome={shot?.outcome} data-bet-id={b.id} data-child={child || undefined} data-key={rowId} data-nested={nested || undefined} data-split-of={nested ? split.dutchKey.slice(6) : undefined} data-selected={isSel || undefined} data-multi={inMulti || undefined} data-tone={tone} data-money={b.money} onClick={() => select(rowId)}>
         <td className={`relative px-1 align-top ${child ? TONE_RAIL[(split ?? link)!.groupTone] : TONE_EDGE[tone]}`}>
           {nested && <Connector last={split.last} />}
           {link && <Connector last={link.last} />}
@@ -1743,7 +1741,7 @@ function BetRow({ b, twin, was, day, open, toggle, selected, multi, desc, select
             </span>
           )}
         </td>
-        <td className={`${CELL} ${child ? `relative ${TONE_INNER[tone]} ${subDutch ? 'pl-8' : 'pl-3'}` : ''} ${b.noBrainer && !nested ? NB_TINT : ''}`} data-no-brainer={(b.noBrainer && !nested) || undefined}>
+        <td className={`${CELL} ${child ? `relative ${TONE_INNER[tone]} ${subDutch ? 'pl-8' : 'pl-3'}` : ''}`}>
           {/* BT-54: a dutch leg's splits in a shot: a second bracket joins them */}
           {subDutch && (
             <>
@@ -1821,22 +1819,21 @@ function BetRow({ b, twin, was, day, open, toggle, selected, multi, desc, select
             </div>
           </div>
           <SubLine
-            parts={[gamePart([b], names, split ? [] : gameMarks(linksForBets(gameLinks, [b]), [b], nba.schedule, nba.teams))]}
-          >
-            {(onEdit) => [
+            parts={[
+              gamePart([b], names, split ? [] : gameMarks(linksForBets(gameLinks, [b]), [b], nba.schedule, nba.teams)),
               solo
-                ? leg0?.sport && { text: leg0.sport, node: <Cell bare inline kind="text" field="sport" value={leg0.sport} label="Sport" onEdit={onEdit} onSave={(v) => saveLeg(0, { sport: v })} /> }
+                ? leg0?.sport && { text: leg0.sport, node: <Cell bare inline kind="text" field="sport" value={leg0.sport} label="Sport" onSave={(v) => saveLeg(0, { sport: v })} /> }
                 : (() => {
                     const sports = [...new Set(b.legs.map((l) => l.sport).filter(Boolean))].join(', ');
                     return sports && { text: sports, node: sports };
                   })(),
-              solo ? leg0?.market && !nested && { text: leg0.market, node: <Cell bare inline kind="text" field="market" sport={leg0.sport} game={leg0.game} value={leg0.market} label="Market" onEdit={onEdit} onSave={(v) => saveLeg(0, { market: v })} /> } : marketsPart(legMarkets(b.legs)),
-              (!nested || b.book !== split.book) && { text: b.book, node: <span data-testid="book"><Cell bare inline kind="text" field="book" value={b.book} label="Book" empty="no book" onEdit={onEdit} onSave={(v) => save({ book: v })} /></span> },
+              solo ? leg0?.market && !nested && { text: leg0.market, node: <Cell bare inline kind="text" field="market" sport={leg0.sport} game={leg0.game} value={leg0.market} label="Market" onSave={(v) => saveLeg(0, { market: v })} /> } : marketsPart(legMarkets(b.legs)),
+              (!nested || b.book !== split.book) && { text: b.book, node: <span data-testid="book"><Cell bare inline kind="text" field="book" value={b.book} label="Book" empty="no book" onSave={(v) => save({ book: v })} /></span> },
               b.gameDate !== (day ?? b.placedDate) && {
                 text: `game ${formatDayMonth(b.gameDate)}`,
                 node: (
                   <span data-testid="game-date">
-                    <Cell bare inline kind="date" value={formatDate(b.gameDate)} display={`game ${formatDayMonth(b.gameDate)}`} label="Game date" onEdit={onEdit} onSave={(v) => save({ gameDate: parseDateInput(v) ?? b.gameDate })} />
+                    <Cell bare inline kind="date" value={formatDate(b.gameDate)} display={`game ${formatDayMonth(b.gameDate)}`} label="Game date" onSave={(v) => save({ gameDate: parseDateInput(v) ?? b.gameDate })} />
                   </span>
                 ),
               },
@@ -1844,7 +1841,7 @@ function BetRow({ b, twin, was, day, open, toggle, selected, multi, desc, select
                 text: `Combo ×${b.legs.length}`,
                 node: (
                   <span data-testid="type">
-                    <Cell bare inline kind="select" options={['solo', 'combination']} labels={{ solo: 'Solo', combination: 'Combo' }} display={`Combo ×${b.legs.length}`} extraClass="text-zinc-300" value={b.type} label="Type" onEdit={onEdit} onSave={setType} />
+                    <Cell bare inline kind="select" options={['solo', 'combination']} labels={{ solo: 'Solo', combination: 'Combo' }} display={`Combo ×${b.legs.length}`} extraClass="text-zinc-300" value={b.type} label="Type" onSave={setType} />
                   </span>
                 ),
               },
@@ -1853,7 +1850,7 @@ function BetRow({ b, twin, was, day, open, toggle, selected, multi, desc, select
               partOf(b),
               resultLinePart(betResultLine(b)),
             ]}
-          </SubLine>
+          />
           {!shot && was && <SplitWas text={`Split shot ${was}`} />}
           {shot && (
             <div className="text-[12px] leading-5 text-sky-300 [overflow-wrap:anywhere]" data-testid={shot.lineId}>
@@ -1883,7 +1880,7 @@ function BetRow({ b, twin, was, day, open, toggle, selected, multi, desc, select
           {settle.cashoutFor === b.id ? (
             <CashoutBox bet={b} onDone={(a) => settle.settleBet(b, 'cash-out', a, group)} onClose={settle.cancelCashout} />
           ) : nested ? (
-            <span className="inline-flex items-center gap-0.5">
+            <span className={BUTTONS}>
               {pending && <CashoutButton onClick={() => settle.startCashout(b.id)} />}
               <span className={HOVER_ONLY} data-testid="row-actions">
                 {bankable && (
@@ -1913,7 +1910,7 @@ function BetRow({ b, twin, was, day, open, toggle, selected, multi, desc, select
             </span>
           ) : (
             (
-              <span className="inline-flex items-center gap-0.5">
+              <span className={BUTTONS}>
                 {/* BT-18 / BT-23: W / L / V always on unsettled bets (a settled one changes from its result pill) */}
                 {pending &&
                   QUICK_RESULTS.map(({ r, key: k, cls }) => (
@@ -2013,11 +2010,11 @@ function BetRow({ b, twin, was, day, open, toggle, selected, multi, desc, select
           const lt = resultTone(l.result);
           const legLost = l.result === 'lost' || l.result === 'half-lost';
           return (
-            <tr key={l.id} className={`group ${ROW} text-xs`} data-testid="leg-row" data-leg-of={b.id} data-lost={legLost || undefined} data-tone={lt}>
+            <tr key={l.id} className={`group ${ROW} text-xs ${combo && l.noBrainer && !nested ? NB_TINT : ''}`} data-no-brainer={(combo && l.noBrainer && !nested) || undefined} data-testid="leg-row" data-leg-of={b.id} data-lost={legLost || undefined} data-tone={lt}>
               <td className={`relative px-1 ${TONE_EDGE[lt]}`}>
                 <Connector last={i === b.legs.length - 1 && (nested ? split.last : link ? link.last : true)} />
               </td>
-              <td className={`${CELL} ${indent ? 'pl-9' : 'pl-5'} ${combo && l.noBrainer && !nested ? NB_TINT : ''}`} data-no-brainer={(combo && l.noBrainer && !nested) || undefined}>
+              <td className={`${CELL} ${indent ? 'pl-9' : 'pl-5'}`}>
                 <div className="flex items-start gap-1.5">
                   <span className="mt-px shrink-0 text-[10px] leading-4 text-zinc-500">Leg {i + 1}</span>
                   <div className="min-w-0 flex-1 [overflow-wrap:anywhere]" data-testid="bet-text">
@@ -2031,14 +2028,14 @@ function BetRow({ b, twin, was, day, open, toggle, selected, multi, desc, select
                     {combo && l.noBrainer && !nested && <NoBrainerChip />}
                   </div>
                 </div>
-                <SubLine parts={[]}>
-                  {(onEdit) => [
-                    { text: displayGame(l.game, l.sport, names), node: <Cell bare inline kind="text" field="game" sport={l.sport} value={l.game} display={displayGame(l.game, l.sport, names)} empty="no game" label={`Leg ${i + 1} game`} onEdit={onEdit} onSave={(v) => saveLeg(i, { game: v })} /> },
-                    { text: l.sport, node: <Cell bare inline kind="text" field="sport" value={l.sport} empty="sport" label={`Leg ${i + 1} sport`} onEdit={onEdit} onSave={(v) => saveLeg(i, { sport: v })} /> },
-                    { text: l.market, node: <Cell bare inline kind="text" field="market" sport={l.sport} game={l.game} value={l.market} empty="market" label={`Leg ${i + 1} market`} onEdit={onEdit} onSave={(v) => saveLeg(i, { market: v })} /> },
+                <SubLine
+                  parts={[
+                    { text: displayGame(l.game, l.sport, names), node: <Cell bare inline kind="text" field="game" sport={l.sport} value={l.game} display={displayGame(l.game, l.sport, names)} empty="no game" label={`Leg ${i + 1} game`} onSave={(v) => saveLeg(i, { game: v })} /> },
+                    { text: l.sport, node: <Cell bare inline kind="text" field="sport" value={l.sport} empty="sport" label={`Leg ${i + 1} sport`} onSave={(v) => saveLeg(i, { sport: v })} /> },
+                    { text: l.market, node: <Cell bare inline kind="text" field="market" sport={l.sport} game={l.game} value={l.market} empty="market" label={`Leg ${i + 1} market`} onSave={(v) => saveLeg(i, { market: v })} /> },
                     partOf(l),
                   ]}
-                </SubLine>
+                />
               </td>
               <td />
               <Cell kind="odds" value={formatOdds(l.odds)} label={`Leg ${i + 1} odds`} onSave={(v) => saveLeg(i, { odds: v.trim() ? (oddsFromText(v) ?? l.odds) : null })} right />
@@ -2182,12 +2179,12 @@ function CashoutBox({ bet, onDone, onClose }: { bet: Bet; onDone(amount: number)
         </span>
       </span>
       {noUnit && (
-        <span className="max-w-[260px] text-right text-[11px] leading-4 text-amber-300" data-testid="cashout-preview">
+        <span className="max-w-[224px] text-right text-[11px] leading-4 text-amber-300" data-testid="cashout-preview">
           No unit size for {sym}: set it on the Bankroll page
         </span>
       )}
       {read && (
-        <span className="max-w-[260px] text-right text-[11px] leading-4 text-zinc-400" data-testid="cashout-preview">
+        <span className="max-w-[224px] text-right text-[11px] leading-4 text-zinc-400" data-testid="cashout-preview">
           {cashoutLine(read, bet.money)} · profit <span className={read.profit > 0 ? 'text-emerald-400' : read.profit < 0 ? 'text-red-400' : 'text-zinc-300'}>{formatMoney(read.profit, bet.money, true)}</span>
         </span>
       )}
@@ -2365,8 +2362,6 @@ type CellProps = {
   title?: string;
   /** The <td>'s test id and data-col (stake, odds). */
   testId?: string;
-  /** Told when editing starts and ends (the muted line stops cutting its text meanwhile). */
-  onEdit?(on: boolean): void;
 } & (
   | { kind: 'text'; field: Field; sport?: string; game?: string }
   | { kind: 'number' }
@@ -2381,13 +2376,9 @@ type CellProps = {
  */
 function Cell(props: CellProps) {
   const { suggestFor } = useApp();
-  const [editing, setEditingState] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(props.value);
   const done = useRef(false);
-  const setEditing = (on: boolean) => {
-    setEditingState(on);
-    props.onEdit?.(on);
-  };
   const start = () => {
     if (editing) return;
     done.current = false;

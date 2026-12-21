@@ -6,8 +6,8 @@ import type { Bet } from '@/lib/types';
 
 // BT-44: the "no brainer" mark, yellow (owner, 2026-11-27; labels are red). The colour lives here only: change NB_TINT and the chip's classes to restyle it.
 
-/** The bet cell's tint. A background only: no change in row height, widths or alignment. */
-export const NB_TINT = 'bg-yellow-400/[0.12]';
+/** The row's tint, on every cell of it (BT-150). A background only: no change in row height, widths or alignment. */
+export const NB_TINT = '[&>td]:bg-yellow-400/[0.12]';
 
 export const isNoBrainer = (bets: Pick<Bet, 'noBrainer'>[]) => bets.some((b) => b.noBrainer);
 

@@ -98,7 +98,7 @@ test('BT-27: a lost combination lists every losing leg with what happened; no "l
   const row = page.locator(`[data-bet-id="${combo.id}"]`);
   await search(page, tag);
   await expect(row.getByTestId('loss-line')).toHaveCount(0); // two legs not set: nothing to list yet
-  await row.getByTestId('bet-sub').click();
+  await row.locator('[data-col=profit]').click();
   await page.keyboard.press('t');
   await page.getByLabel('Actual: Jokic 12+ ass').fill('11'); // a stat line under 12+: that leg lost on its own
   await page.getByLabel('Actual: Celtics ML').fill('111-112');

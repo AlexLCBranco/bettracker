@@ -18,16 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-150 — Bets table: numbers nearer the names, a narrower actions column, the no-brainer colour across the row
-**In short:** On a wide screen the stake and odds sit close to the bet's name, the empty space on the right shrinks, and a no-brainer row is yellow all the way across.
-**Batch:** D
-**Why (owner, 2026-12-21):** same talk as BT-148. Measured live at 1880px: the bet column takes about 60% of the screen and its text uses about half of that; the last column is a fixed 320px on every row (BT-73, for one worst case) and is empty on most; the yellow fills only the bet cell, so it looks like a slab that stops for no reason.
-**What:**
-- The bet column stops growing: give the table (or the bet column) a maximum width so stake / odds / +/- / result follow the text instead of sitting across the screen. Pick the width from the widest real row (a combination dutch with labels) so nothing is cut and nothing gets "…". The table stays left-aligned; columns stay fixed so rows still line up.
-- The actions column: only as wide as what most rows need (settle buttons W L V C, "+ Leg", "⋯"). The wide case of BT-73 (a pending combination dutch's settle buttons and "+ label") must still fit: let that row's buttons wrap to a second line or move "+ label" into "⋯", whichever keeps every row's columns aligned.
-- No brainer (BT-44): the tint covers the whole row, every cell, not the bet cell only. The colour still lives in `NoBrainer.tsx` only.
-**Tests:** e2e at 1880px and 1280px: the stake column starts within a set distance of the end of the bet column's widest text; no cell is clipped; a pending combination dutch shows all its settle buttons; a no-brainer row has the tint on its first and last cell.
-
 ### BT-151 — A day's heading that can be seen
 **In short:** Each day in the Bets table starts with a clear band: a gap above, the date in large type, the day's result in large type.
 **Batch:** D

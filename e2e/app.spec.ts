@@ -1453,9 +1453,9 @@ test('BT-26: one Bets page: stats strip, filters with ⋯ and ?, tabs, the money
   await page.getByRole('button', { name: 'Keyboard shortcuts' }).click();
   await expect(page.getByTestId('key-help')).toContainText('Dutch: toggle a split that won');
 
-  // full window width
+  // full window width, up to the table's own maximum (BT-150)
   const table = await page.getByTestId('bet-table').boundingBox();
-  expect(table!.width).toBeGreaterThan(page.viewportSize()!.width - 80);
+  expect(table!.width).toBeGreaterThanOrEqual(Math.min(1416, page.viewportSize()!.width - 80));
 
   // Analytics: the chart, and the same money switch
   await page.getByRole('link', { name: 'Analytics' }).click();
