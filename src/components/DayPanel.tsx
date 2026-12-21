@@ -2,7 +2,7 @@
 
 // BT-119: a tall drawer on the right of the window (never a small box, never a sideways scroll): the header pinned,
 // the cards in 2 or 3 equal columns filled top to bottom (CSS columns, balanced, so no column holds a hole bigger than
-// a card), open bets first then in the order placed, each settled card with its net. Esc or a click outside closes it.
+// a card), open bets first then in the order placed, each card with what it made, lost or has banked. Esc or a click outside closes it.
 // BT-91: the Calendar's day panel: the day's figures and links on top, then its bets as the very cards the gauntlet
 // whiteboard draws (src/betkit/Cards.tsx, same width and gap, no second style). One component, so the first design is
 // easy to change. Which bets: src/lib/dayPanel.ts. BT-93: the day's note sits under its figures.
@@ -15,7 +15,7 @@ import { useUnitsView } from './Money';
 import { Card } from '@/betkit/Cards';
 import type { CalendarDay } from '@/lib/calendar';
 import { CARD_GAP, CARD_WIDTH, betCards } from '@/lib/cards';
-import { cardHref, netText, panelColumns, panelRows, panelWidth, PANEL_PAD } from '@/lib/dayPanel';
+import { cardAmounts, cardHref, panelColumns, panelRows, panelWidth, PANEL_PAD } from '@/lib/dayPanel';
 import { footballDayUrl, nbaSlateUrl, whiteboardDayUrl } from '@/lib/dayLinks';
 import { formatDayHeader } from '@/lib/dates';
 import { groupHref } from '@/lib/groupFilter';
@@ -131,7 +131,7 @@ export function DayPanel({ date, day, bets, fmt, close, step, canStep, open }: P
                 data-testid="panel-card"
                 data-key={c.key}
               >
-                <Card card={c} tones={labelTones} net={rows[i]!.settled ? { value: rows[i]!.net, text: netText(rows[i]!.row, rows[i]!.net, unitsView) } : undefined} />
+                <Card card={c} tones={labelTones} {...cardAmounts(rows[i]!, all, unitsView)} />
               </button>
             ))}
           </div>

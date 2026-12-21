@@ -4,8 +4,9 @@
 
 import { CARD_GAP, CARD_WIDTH } from './cardLayout';
 import { dayRows, rowResult } from './dayCards';
-import { groupRows, type BetRow } from './dutch';
+import { chainDutchIds, dutchWithShots, groupRows, type BetRow } from './dutch';
 import { formatMoney, profitMoney } from './money';
+import { bankedItems, chainsOf, type BankedItem } from './rollover';
 import { rowDate } from './table';
 import type { Bet } from './types';
 import { formatUnits } from './units';
@@ -51,6 +52,38 @@ export function netText(row: BetRow, net: number, unitsView: boolean): string {
   const size = bets[0]!.unitSize;
   if (unitsView && size && size > 0 && bets.every((b) => b.unitSize === size)) return formatUnits(net / size, true);
   return formatMoney(net, profitMoney(bets[0]!.money), true);
+}
+
+/** What a card says at the right of its stake: what it made or lost, and what is banked for its next bet. */
+export interface CardAmounts {
+  net?: { value: number; text: string };
+  /** "3,4u banked": the money waiting, stake included, so never signed. */
+  banked?: string;
+}
+
+const bankedText = (items: BankedItem[], unitsView: boolean) =>
+  items.map((it) => (unitsView && it.unitSize ? formatUnits(it.amount / it.unitSize) : formatMoney(it.amount, it.money))).join(' + ') + ' banked';
+
+/**
+ * A card's amounts. Settled: its net; a closed shot that started from a dutch split says where its money is counted (its
+ * dutch's card, `rowResult`). An open shot: what is banked. A dutch whose own bets are all settled but whose shot is not:
+ * the net of the splits that did not roll, as the day's net counts them, and what the shot has banked. A bet, dutch or shot
+ * still to settle, and a ladder between two rungs: nothing.
+ */
+export function cardAmounts({ row, settled, net }: PanelRow, all: Bet[], unitsView: boolean): CardAmounts {
+  if (settled) {
+    const inDutch = row.kind === 'rollover' && row.bets.some((b) => b.dutchId && !chainDutchIds(all).has(b.dutchId));
+    return { net: { value: net, text: inDutch ? 'in its dutch' : netText(row, net, unitsView) } };
+  }
+  if (row.kind === 'bet' || row.bets.some((b) => b.result === 'pending')) return {};
+  const shots = row.kind === 'rollover' ? [row.bets] : [...chainsOf(all).values()].filter((c) => c.some((b) => b.dutchId === row.dutchId));
+  const items = bankedItems(shots.flat());
+  const out: CardAmounts = items.length ? { banked: bankedText(items, unitsView) } : {};
+  if (row.kind === 'dutch' && row.bets.some((b) => !b.rolloverId)) {
+    const value = dutchWithShots(row.bets, shots).profit;
+    out.net = { value, text: netText(row, value, unitsView) };
+  }
+  return out;
 }
 
 /** Every day that has a bet, oldest first ("YYYY-MM-DD"). */

@@ -57,8 +57,8 @@ function Line({ line }: { line: CardLine }) {
   );
 }
 
-/** `net`: BT-119, what a settled card made or lost, at the right of its stake line (the day panel passes it). */
-export function Card({ card, tones, net }: { card: BetCard; tones: LabelTones; net?: { value: number; text: string } }) {
+/** `net`: BT-119, what a settled card made or lost, at the right of its stake line; `banked`: "3,4u banked", under it (the day panel passes both). */
+export function Card({ card, tones, net, banked }: { card: BetCard; tones: LabelTones; net?: { value: number; text: string }; banked?: string }) {
   return (
     <div className={`rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2.5 font-sans text-zinc-100 ${TONE_EDGE[card.pill.tone]}`} style={{ width: CARD_WIDTH }} data-testid="bet-card" data-kind={card.kind}>
       <div className="flex items-start justify-between gap-2">
@@ -78,9 +78,10 @@ export function Card({ card, tones, net }: { card: BetCard; tones: LabelTones; n
           @ {card.odds}
         </span>
         <span className={`text-sm font-semibold ${MONEY_TEXT[card.money] || 'text-zinc-300'}`}>{card.stake}</span>
-        {net && (
-          <span className={`ml-auto text-sm font-semibold ${signTone(net.value)}`} data-testid="card-net">
-            {net.text}
+        {(net || banked) && (
+          <span className="ml-auto flex flex-col items-end whitespace-nowrap text-sm font-semibold">
+            {net && <span className={signTone(net.value)} data-testid="card-net">{net.text}</span>}
+            {banked && <span className="text-sky-300" data-testid="card-banked">{banked}</span>}
           </span>
         )}
       </div>

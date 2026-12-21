@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-21
+- The Calendar's day cards say what is banked too (v0.199.0)
+  An open rollover shows its banked amount in blue; a dutch with a split banked shows what its other splits made and what is banked; a closed rollover that came from a dutch says "in its dutch" instead of 0.
 - Banked shots show on the Calendar (v0.198.0)
   The day of a shot's latest bet says how much is banked in blue under its record, with the amount and number of shots in the hover tip; a banked shot no longer counts as pending there.
 - Ladders no longer count as banked shots (v0.197.1)

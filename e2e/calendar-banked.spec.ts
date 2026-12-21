@@ -31,3 +31,28 @@ test('a calendar day shows what is banked, apart from its net and its pending be
   await cell.click();
   await expect(page.getByText(/1 pending · 2 banked/)).toBeVisible();
 });
+
+test('each card of the day panel says what it made, lost or has banked', async ({ page, request, tag }) => {
+  const day = { placedDate: '2000-01-08', gameDate: '2000-01-08', stake: 100 };
+  await createBet(request, { ...day, betText: `${tag} open shot`, odds: 1.75, result: 'won', rolloverId: `${tag}-one`, banked: true });
+  await createBet(request, { ...day, betText: `${tag} lost`, result: 'lost' });
+  await createBet(request, { ...day, betText: `${tag} split a`, dutchId: `${tag}-d`, odds: 3.5, result: 'won' });
+  await createBet(request, { ...day, betText: `${tag} split b`, dutchId: `${tag}-d`, odds: 3.4, result: 'won', rolloverId: `${tag}-two`, banked: true });
+  await page.goto('/analytics');
+  await (await viewMenu(page)).getByRole('radio', { name: 'Real R$' }).click();
+  await page.keyboard.press('Escape');
+  await page.goto('/analytics?tab=calendar&month=2000-01');
+  await page.locator('[data-testid=cal-day][data-date="2000-01-08"]').click();
+
+  const card = (key: string) => page.locator(`[data-testid=panel-card][data-key="${key}"]`);
+  const shot = card(`rollover:${tag}-one`);
+  await expect(shot.getByTestId('card-banked')).toHaveText(/^R\$\s175,00 banked$/);
+  await expect(shot.getByTestId('card-net')).toHaveCount(0);
+  const dutch = card(`dutch:${tag}-d`);
+  await expect(dutch.getByTestId('card-net')).toHaveText(/^\+R\$\s250,00$/);
+  await expect(dutch.getByTestId('card-banked')).toHaveText(/^R\$\s340,00 banked$/);
+  await expect(page.locator('[data-testid=panel-card][data-key^="bet:"]').getByTestId('card-net')).toHaveText(/^-R\$\s100,00$/);
+  // nothing runs out of the card
+  for (const c of await page.getByTestId('bet-card').all()) expect(await c.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+  await page.screenshot({ path: test.info().outputPath('cards.png') });
+});
