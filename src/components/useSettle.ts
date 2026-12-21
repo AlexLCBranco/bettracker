@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { betLabel } from '@/lib/dutch';
 import { beforeOf, betResultChanges, legResultChanges, SETTLE_KEYS, settleDutchRow, settlePatch, type DutchRowAction, type SettleChange, type SettleStep } from '@/lib/settle';
+import { onlyBet } from '@/lib/shotRow';
 import { RESULT_LABEL, type Bet, type Result, type WouldHave } from '@/lib/types';
 import { nextWouldHave } from '@/lib/woulda';
 import { useApp } from './AppProvider';
@@ -43,7 +44,8 @@ export function settleBetKey(settle: Settler, notify: Notify, b: Bet, key: strin
 
 /** The same on a shot's or ladder's row: it settles the bet being played. */
 export function settleChainKey(settle: Settler, notify: Notify, chain: Bet[], key: string): void {
-  const p = chain.find((b) => b.result === 'pending');
+  // BT-148: a rollover's only bet has no row of its own, so its row takes the bet's keys (a cash-out's W / L)
+  const p = chain.find((b) => b.result === 'pending') ?? onlyBet(chain);
   if (!p) return notify('Nothing pending in this shot: settle its bets on their own rows', 'error');
   settleBetKey(settle, notify, p, key);
 }

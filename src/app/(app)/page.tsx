@@ -7,6 +7,7 @@ import { useToggleNoBrainer } from '@/components/NoBrainer';
 import { BulkBar } from '@/components/BulkBar';
 import { useMarquee } from '@/components/useMarquee';
 import { rangeKeys, selectedRows, toggleKey, topKey } from '@/lib/selection';
+import { onlyBet } from '@/lib/shotRow';
 import { Autocomplete } from '@/components/Autocomplete';
 import { BetTable, COLS } from '@/components/BetTable';
 import { usePlannedRows } from '@/components/PlannedBets';
@@ -358,7 +359,10 @@ function Bets() {
       if (!selected) return;
       if (k === 't') {
         e.preventDefault();
-        return setAnnotating(selected);
+        // BT-148: a rollover's only bet: T is the bet's own (the rollover's label is in the ⋯ menu)
+        const only = selected.startsWith('rollover:') ? shown.filter((b) => b.rolloverId === selected.slice(9)) : [];
+        const bet = only.length ? onlyBet(only) : null;
+        return setAnnotating(bet ? `bet:${bet.id}` : selected);
       }
       // BT-47: D opens or closes the selected row's description (a split: its dutch's)
       if (k === 'd') {

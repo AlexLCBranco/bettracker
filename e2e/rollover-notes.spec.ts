@@ -72,7 +72,7 @@ test('rollover: label it, write a note on it, reload: both there, its bets untou
   expect(notes.find((n) => n.dutchId === r)).toMatchObject({ label: `${tag} whole`, preAnalysis: 'riding the hot hand' });
 });
 
-test('an open rollover keeps its leg buttons: the label is in its ⋯ menu', async ({ page, request, tag }) => {
+test('a one-bet rollover: its own label is in its ⋯ menu', async ({ page, request, tag }) => {
   const r = `ro-${tag}`.replace(/[^A-Za-z0-9_-]/g, '');
   await createBet(request, { betText: `${tag} banked`, stake: 100, odds: 1.5, result: 'won', rolloverId: r, banked: true });
   const shot = page.locator(`[data-key="rollover:${r}"]`);
@@ -81,10 +81,9 @@ test('an open rollover keeps its leg buttons: the label is in its ⋯ menu', asy
   await page.getByLabel('Search bets').blur();
   await expect(shot).toBeVisible();
   await shot.hover();
-  await expect(shot.getByRole('button', { name: 'Label and actual result' })).toHaveCount(0);
   expect(await page.getByTestId('bet-table-scroll').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   await shot.getByRole('button', { name: 'More rollover actions' }).click();
-  await page.getByRole('menuitem', { name: 'Label' }).click();
+  await page.getByRole('menuitem', { name: 'Label', exact: true }).click();
   await page.getByRole('combobox', { name: 'Label' }).fill(`${tag} open one`);
   await page.getByRole('combobox', { name: 'Label' }).press('Enter');
   await expect(shot.getByTestId('label-chip')).toHaveText(`${tag} open one`);

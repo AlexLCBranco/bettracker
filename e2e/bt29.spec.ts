@@ -15,9 +15,9 @@ const wonBet = (request: APIRequestContext, tag: string) => createBet(request, {
 async function bankAndAddLeg(page: Page, tag: string, betId: string) {
   await page.locator(`[data-bet-id="${betId}"]`).getByTestId('bank').click();
   const shot = page.getByTestId('rollover-row');
-  await expect(shot.getByTestId('result')).toHaveText('Open');
+  await expect(shot).toHaveAttribute('data-outcome', 'open');
   await expect(shot.getByTestId('shot-line')).toHaveText(/^Banked R\$\s160,00 @ 1\.60 · needs a Mini · 1\.13\+$/);
-  await expect(shot.getByTestId('tier-chip')).toHaveText(/Banked Pepsi/i);
+  await expect(shot.getByTestId('tier-chip')).toHaveCount(0); // BT-148: the blue line says what it needs
 
   await shot.getByTestId('add-leg').click();
   const form = page.getByRole('dialog', { name: 'Add rollover leg' });
@@ -76,7 +76,7 @@ test('BT-29: B banks, B again closes back to a plain won bet; Z undoes the close
   await row.click();
   await page.keyboard.press('b');
   const shot = page.getByTestId('rollover-row');
-  await expect(shot.getByTestId('result')).toHaveText('Open');
+  await expect(shot).toHaveAttribute('data-outcome', 'open');
   await expect(page.getByTestId('stat-pending-value')).toHaveText('1');
   await expect.poll(async () => (await betsTagged(request, tag))[0]).toMatchObject({ banked: true });
 
@@ -86,7 +86,7 @@ test('BT-29: B banks, B again closes back to a plain won bet; Z undoes the close
   await expect.poll(async () => (await betsTagged(request, tag))[0]).toMatchObject({ rolloverId: null, banked: false });
 
   await page.keyboard.press('z');
-  await expect(shot.getByTestId('result')).toHaveText('Open');
+  await expect(shot).toHaveAttribute('data-outcome', 'open');
   await page.keyboard.press('z');
   await expect(shot).toBeHidden();
   await expect.poll(async () => (await betsTagged(request, tag))[0]).toMatchObject({ rolloverId: null, banked: false });
@@ -97,7 +97,7 @@ test('BT-29: Z after adding a leg removes it and the shot is open again', async 
   await search(page, tag);
   const shot = await bankAndAddLeg(page, tag, first.id);
   await page.keyboard.press('z');
-  await expect(shot.getByTestId('result')).toHaveText('Open');
+  await expect(shot).toHaveAttribute('data-outcome', 'open');
   await expect.poll(async () => (await betsTagged(request, tag)).length).toBe(1);
 });
 
@@ -110,7 +110,7 @@ test('a won dutch split banks: its shot starts from the split payout, dutch + sh
 
   await page.locator(`[data-split-of="${d}"][data-bet-id="${won.id}"]`).getByTestId('bank').click();
   const shot = page.getByTestId('rollover-row');
-  await expect(shot.getByTestId('result')).toHaveText('Open');
+  await expect(shot).toHaveAttribute('data-outcome', 'open');
   await expect(shot.getByTestId('shot-line')).toHaveText(/^Banked R\$\s100,00 @ 1\.11 /); // BT-39: 100 returned on the dutch's 90
   await expect(page.getByTestId('dutch-row')).toHaveCount(1);
   // one bet, pending while the shot is open
@@ -142,7 +142,7 @@ test('a banked dutch split is named by its selection under its shot, not "(no te
   await search(page, tag);
   await page.locator(`[data-split-of="${d}"][data-bet-id="${won.id}"]`).getByTestId('bank').click();
   const shot = page.getByTestId('rollover-row');
-  await expect(shot.getByTestId('result')).toHaveText('Open');
+  await expect(shot).toHaveAttribute('data-outcome', 'open');
   const under = page.locator(`[data-bet-id="${won.id}"]:not([data-split-of])`);
   await expect(under.getByTestId('bet-text')).toContainText('Scottie 2 4Q ass');
   await expect(under.getByTestId('bet-text')).not.toContainText('(no text)');
@@ -156,7 +156,7 @@ test('BT-39: a shot banked from a dutch split reads the dutch odds in the Banked
   await page.locator(`[data-split-of="${d}"][data-bet-id="${won.id}"]`).getByTestId('bank').click();
   const shot = page.getByTestId('rollover-row');
   await expect(shot.getByTestId('shot-line')).toHaveText(/^Banked R\$\s139,86 @ 1\.40 · needs a Mini · 1\.29\+$/);
-  await expect(shot.getByTestId('tier-chip')).toHaveText(/Banked Semi/i);
+  await expect(shot.getByTestId('tier-chip')).toHaveCount(0); // BT-148: the blue line says what it needs
   await saved(page);
   await page.getByTestId('banked').click();
   const item = page.getByTestId('banked-panel').getByTestId('banked-item').filter({ hasText: /R\$\s139,86/ }).filter({ hasText: '@ 1.40 Semi' });
@@ -192,7 +192,7 @@ test('BT-29: a positive cash-out banks its amount; the next leg is staked with i
   await search(page, tag);
   await page.locator(`[data-bet-id="${first.id}"]`).getByTestId('bank').click();
   const shot = page.getByTestId('rollover-row');
-  await expect(shot.getByTestId('result')).toHaveText('Open');
+  await expect(shot).toHaveAttribute('data-outcome', 'open');
   await expect(shot.getByTestId('shot-line')).toHaveText(/^Banked R\$\s140,00 @ 1\.40 · needs a Mini · 1\.29\+$/);
   await shot.getByTestId('add-leg').click();
   const form = page.getByRole('dialog', { name: 'Add rollover leg' });

@@ -10,7 +10,7 @@ test("BT-49: banked @ 1.55, what if 1.20 → 1.86 Shot; Enter opens Add leg with
   await page.getByLabel('Search bets').fill(tag);
   await page.getByLabel('Search bets').blur();
   const shot = page.locator(`[data-key="rollover:${first.rolloverId}"]`);
-  await expect(shot.getByTestId('result')).toHaveText('Open');
+  await expect(shot).toHaveAttribute('data-outcome', 'open');
 
   const widths = () => page.locator('[data-testid=bet-table] thead th').evaluateAll((ths) => ths.map((t) => Math.round(t.getBoundingClientRect().width)));
   const before = await widths();
@@ -57,7 +57,7 @@ test("BT-49: banked @ 1.55, what if 1.20 → 1.86 Shot; Enter opens Add leg with
   await form.getByLabel('Odds').fill('1.1');
   await expect(preview.getByTestId('whatif-odds')).toHaveText('1.71');
   await form.getByRole('button', { name: 'Cancel' }).click();
-  await expect(shot.getByTestId('type')).toHaveText('×1');
+  await expect(shot).toHaveAttribute('data-outcome', 'open');
 });
 
 test('BT-49: the top-bar Banked list tries an odd and places it on the Banked tab', async ({ page, request, tag }) => {

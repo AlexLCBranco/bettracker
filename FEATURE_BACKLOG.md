@@ -18,20 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-148 — A rollover with one bet is one row
-**In short:** A rollover that has only one bet is drawn as that bet's row with the banked line under it, not as a header row plus the same bet again.
-**Batch:** D
-**Why (owner, 2026-12-21, with a picture of two one-bet rollovers taking four rows):** "im not a fan of the table design for the bets here". Claude chat looked at the live Banked tab: every banked item there is a ×1 rollover, so 19 items are 38 rows, about five per screen, with the name, stake, odds, tier chip and LIVE all printed twice. The owner saw the drawing and said "im fine with those suggestions".
-**What:**
-- A rollover whose chain has exactly one leg (`chainLegs(bets).length === 1`, not a ladder) draws one row: the bet's own row (name, labels, game line, stake, odds, +/-, result) and, as a third line in the bet cell, the rollover's state in the header's blue: "Banked H$ 1.520,00 @ 1.52 · needs a Mini 1.19+" (today's `shot` text; "Finished @ …" where the header says that today).
-- No separate "Rollover" header row, no "×1", no connector, for these. The header row comes back, as today, the moment the chain has two legs or more. Multi-bet rollovers and ladders are not touched.
-- Shown once, not twice: LIVE / PRE. The tier chip (BANKED PEPSI etc.) is dropped on these rows, the blue line says what it needs.
-- Always visible, as buttons, exactly like today (owner: "i want the buttons so this version"): the game links, the book, "what if". Nothing moves behind a hover.
-- The row's actions: "+ Leg" stays a visible button; "+ Dutch leg", "Close" and everything else the header's menu has today go in the row's "⋯" menu. The bet's own menu items join the same menu, no item is lost.
-- The what-if row, the notes row and the label still open from this one row. `data-testid="rollover-row"` stays on it so the rollover can still be found.
-- Alignment (owner's standing rule): the stake, odds, +/- and result of this row sit in the same columns as every other row. No "…" cut text.
-**Tests:** unit: a one-leg rollover gives one row model, a two-leg one gives header plus legs. e2e: a banked ×1 shows one row with the banked line and "+ Leg"; adding a leg brings the header back; every menu item of the old header and of the bet is still reachable.
-
 ### BT-149 — The two halves of a split shot as one row while they are the same
 **In short:** A shot split in half shows as one row marked "2 halves" until the halves differ.
 **Batch:** D

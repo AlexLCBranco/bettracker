@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-21
+- BT-148 — A rollover with one bet is one row (v0.206.0)
+  A rollover that has only one bet is that bet's row, with "Banked … · needs …" in blue under it and "+ Leg" in sight; "Dutch leg", "Close shot" and the rest are in its ⋯ menu, and the header row comes back with the second leg.
 - BT-147 — A ladder the whiteboard can draw (v0.205.0)
   Nothing changes on screen: the whiteboard can now list the open ladders and draw one as a small card with its goal bar, its rungs and their legs, skipped and planned picks in grey, and what is next.
 - BT-146 — Skipped bets, with the reason (v0.204.0)

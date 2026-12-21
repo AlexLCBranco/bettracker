@@ -29,7 +29,7 @@ test('BT-87: tick on the form, win → Banked by itself; Z undoes the banking to
   // win: banked, as the hand step does it (an open one-bet shot)
   await row.getByRole('button', { name: 'Mark Won' }).click();
   const shot = page.getByTestId('rollover-row').filter({ hasText: tag });
-  await expect(shot.getByTestId('result')).toHaveText('Open');
+  await expect(shot).toHaveAttribute('data-outcome', 'open');
   await expect.poll(async () => (await one(request, tag)).banked).toBe(true);
   expect((await one(request, tag)).rolloverId).toMatch(/^ro-/);
   await expect(page.getByRole('status')).toContainText('Banked:');

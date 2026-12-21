@@ -3,6 +3,7 @@
 
 import { playingRung } from './ladderLegs';
 import { canBank, chainSummary, isLadder } from './rollover';
+import { onlyBet } from './shotRow';
 import type { Bet } from './types';
 
 export interface KeyHint {
@@ -17,6 +18,7 @@ const h = (keys: string, label: string, press: string | null = keys.toLowerCase(
 
 const SETTLE: KeyHint[] = [h('W', 'won'), h('L', 'lost'), h('V', 'void'), h('C', 'cash-out')];
 const HALF: KeyHint[] = [h('H', 'half-won'), h('J', 'half-lost')];
+const WOULDA: KeyHint[] = [h('W', 'woulda won'), h('L', 'woulda lost')];
 const COMMON: KeyHint[] = [h('T', 'label'), h('D', 'description'), h('X', 'no brainer')];
 
 /**
@@ -45,12 +47,13 @@ export function keyHints(selected: string | null, all: Bet[]): KeyHint[][] {
 
   if (selected.startsWith('rollover:')) {
     if (chain.some((b) => b.result === 'pending')) groups.unshift(SETTLE);
+    else if (chain.length && onlyBet(chain)?.result === 'cash-out') groups.unshift(WOULDA);
   } else if (selected.startsWith('dutch:')) {
     const bets = all.filter((b) => b.dutchId === selected.slice(6));
     if (bets.some((b) => b.result === 'pending')) groups.push([h('1-9', 'toggle', null), h('Enter', 'confirm', 'Enter'), h('0', 'none'), h('V', 'void'), h('S', 'shared leg')]);
   } else if (one) {
     if (one.result === 'pending') groups.unshift(SETTLE, HALF);
-    else if (one.result === 'cash-out') groups.unshift([h('W', 'woulda won'), h('L', 'woulda lost')]);
+    else if (one.result === 'cash-out') groups.unshift(WOULDA);
     if (!chain.length && canBank(one)) groups.push([h('B', 'bank')]);
   }
   groups.push(COMMON);

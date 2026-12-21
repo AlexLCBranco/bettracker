@@ -59,7 +59,8 @@ import { groupNoBrainer } from '@/lib/noBrainer';
 import { partOf as splitPart, splitOffered } from '@/lib/splitShot';
 import { AddLeg } from './AddLeg';
 import { PartChip, SplitLine } from './SplitShot';
-import { bankAgainNeeds, canBeRungOne, chainLegs, chainPending, chainSummary, chainTotalOdds, chainWouldPay, firstFactor, goalText, isLadder, ladderOf, ladderProgress, ladderStrip, needsText, tierOf, type ChainOutcome } from '@/lib/rollover';
+import { shotLine, shotRows } from '@/lib/shotRow';
+import { canBeRungOne, chainLegs, chainPending, chainSummary, chainTotalOdds, chainWouldPay, firstFactor, goalText, isLadder, ladderOf, ladderProgress, ladderStrip, tierOf, type ChainOutcome } from '@/lib/rollover';
 import type { Rollover } from './useRollover';
 import { CopyCardsButton } from './CardsCopy';
 import { partTag, type GamePart } from '@/lib/part';
@@ -1080,10 +1081,9 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
   const names = bets.map((b) => tidyText(b.betText || betLabel(b), nameCasing)).join(' → ');
   const books = [...new Set(bets.map((b) => b.book).filter(Boolean))];
   const situation = shared(bets, (b) => b.situation);
-  const shot = `Banked ${formatMoney(s.banked, money)} @ ${formatOdds(s.odds, 2)} · ${needsText(s)}`;
-  // BT-53: finished under 1.80 and bankable again: what the next bet would need to make it a shot
-  const again = isOpen ? null : bankAgainNeeds(raw, allBets);
-  const againText = again != null ? `Finished @ ${formatOdds(s.odds, 2)} · ${needsText({ needs: again })}` : '';
+  const line = shotLine(raw, allBets);
+  // BT-148: one bet is one row
+  const one = shotRows(raw, allBets);
   const bankable = rollover.canBank(last);
   // BT-35: a ladder: rungs, no odds target, no Shot / Mini / Semi / Pepsi chip
   const ladder = isLadder(bets);
@@ -1110,6 +1110,118 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
     select(key);
     annotate(key);
   };
+  const whatIfButton = isOpen && !ladder && (
+    <button
+      type="button"
+      className={`rounded px-1 text-[10px] font-bold leading-4 ${whatIf.openId === rolloverId ? 'bg-sky-500/30 text-sky-100' : 'text-sky-400 hover:bg-sky-500/20 hover:text-sky-100'}`}
+      title="What if: try a next-leg odd and see the final shot (I)"
+      aria-label="What if"
+      aria-expanded={whatIf.openId === rolloverId}
+      onClick={(e) => {
+        e.stopPropagation();
+        select(key);
+        whatIf.toggle(rolloverId);
+      }}
+      data-testid="whatif-toggle"
+    >
+      what if
+    </button>
+  );
+  const whatIfRow = isOpen && !ladder && whatIf.openId === rolloverId && (
+    <tr className="border-b border-zinc-900 bg-sky-500/[0.04]" data-testid="whatif-row">
+      <td />
+      <td colSpan={COLS - 1} className="px-2 py-1.5">
+        <WhatIfPanel
+          shot={s}
+          needs={s.needs}
+          money={money}
+          unitSize={bets[0]!.unitSize ?? units.unitSizes[money]}
+          onPlace={(next) => {
+            whatIf.close();
+            rollover.addLeg(bets, next);
+          }}
+          onClose={whatIf.close}
+        />
+      </td>
+    </tr>
+  );
+  const winButton = win && (
+    <button
+      className="whitespace-nowrap rounded px-1.5 py-0.5 text-xs font-semibold text-indigo-200 hover:bg-indigo-600/30"
+      title={`Start a ladder with the ${formatMoney(win.amount, win.from.prefill.money)} this rollover paid; its first bet comes later`}
+      onClick={(e) => {
+        e.stopPropagation();
+        startLadder(win.from);
+      }}
+      data-testid="rollover-start-ladder"
+    >
+      Start ladder
+    </button>
+  );
+  const menu: MenuItem[] = [
+    { label: 'Label', icon: '#', onClick: annotateHere },
+    ...(bankable ? [{ label: 'Bank for rollover', icon: '⤴', onClick: () => rollover.bank(last) }] : []),
+    ...(win ? [{ label: 'Start ladder', icon: '⇈', onClick: () => startLadder(win.from) }] : []),
+    ...(startedId ? [{ label: 'View ladder', icon: '⇈', onClick: () => openLadder(startedId) }] : []),
+    ...(isOpen && !ladder && splitOffered(rolloverId, allBets, units.unitSizes[money]) ? [{ label: 'Split in half', icon: '½', onClick: () => void splitShot(rolloverId) }] : []),
+    ...(isOpen && part ? [{ label: 'Join back', icon: '∪', onClick: () => void joinShot(part.group) }] : []),
+    ...(isOpen && !ladder ? [{ label: 'Close shot', icon: '■', onClick: () => rollover.close(bets) }] : []),
+    ...(ladder ? [{ label: hasGoal ? 'Change goal' : 'Set goal', icon: '◎', onClick: () => setGoalOpen(true) }] : []),
+    ...(ladderLog ? [{ label: 'Show in Bets', icon: '↗', onClick: () => openRow(key, raw) }] : []),
+    // BT-36: plan the remaining rungs in the Sim
+    ...(ladder && chainPending(s.outcome) ? [{ label: 'Open in sim', icon: '↗', onClick: () => router.push(`/ladders?tab=sim&ladder=${encodeURIComponent(rolloverId)}`) }] : []),
+    {
+      label: ladder ? 'Delete ladder' : 'Delete rollover',
+      icon: '🗑',
+      danger: true,
+      onClick: () => {
+        if (window.confirm(`Delete this ${ladder ? 'ladder' : 'rollover'} and its ${bets.length} bets (${names})? Ctrl+Z undoes it.`))
+          void undoGroup(`Deleted a ${ladder ? 'ladder' : 'rollover'} (${bets.length} bets)`, undefined, async () => {
+            dropLadderSeed(rolloverId);
+            for (const b of bets) await remove(b.id);
+          });
+      },
+    },
+  ];
+  const editor = annotating === key && <Annotator kind="rollover" rolloverId={rolloverId} bets={raw} onClose={() => annotate(null)} />;
+  if (one.rows === 1)
+    return (
+      <>
+        <BetRow
+          b={one.bet}
+          day={day}
+          open={open}
+          toggle={toggle}
+          selected={selected}
+          select={select}
+          settle={settle}
+          annotating={annotating}
+          annotate={annotate}
+          multi={multi}
+          desc={desc}
+          rollover={rollover}
+          shot={{
+            key,
+            rolloverId,
+            outcome: s.outcome,
+            line: one.line,
+            lineId: `${line.kind || 'rollover'}-line`,
+            marks: (
+              <>
+                {whatIfButton}
+                {label && normalize(label) !== normalize(one.bet.label) && <LabelChip label={label} bets={raw} link={groupLink(dutchNotes[rolloverId])} />}
+                <DescriptionMark rowKey={key} bets={raw} control={desc} own={dutchTexts(dutchNotes[rolloverId])} />
+              </>
+            ),
+            addLeg: isOpen ? () => rollover.addLeg(bets) : null,
+            winButton,
+            menu: [...(isOpen ? [{ label: 'Dutch leg', icon: '+', onClick: () => router.push(`/betting-tool?rollover=${encodeURIComponent(rolloverId)}`) }] : []), ...menu],
+            editor,
+          }}
+        />
+        {whatIfRow}
+      </>
+    );
   return (
     <>
       <tr className={`${ROW} ${GROUP_HEAD}`} data-testid="rollover-row" data-rollover-id={rolloverId} data-key={key} data-selected={isSel || undefined} data-multi={multi.has(key) || undefined} data-tone={tone} data-money={money} data-outcome={s.outcome} onClick={() => select(key)}>
@@ -1151,23 +1263,7 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
                 </span>
                 <TierChip odds={s.odds} banked={isOpen} />
                 <PartChip bets={raw} />
-                {isOpen && (
-                  <button
-                    type="button"
-                    className={`rounded px-1 text-[10px] font-bold leading-4 ${whatIf.openId === rolloverId ? 'bg-sky-500/30 text-sky-100' : 'text-sky-400 hover:bg-sky-500/20 hover:text-sky-100'}`}
-                    title="What if: try a next-leg odd and see the final shot (I)"
-                    aria-label="What if"
-                    aria-expanded={whatIf.openId === rolloverId}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      select(key);
-                      whatIf.toggle(rolloverId);
-                    }}
-                    data-testid="whatif-toggle"
-                  >
-                    what if
-                  </button>
-                )}
+                {whatIfButton}
               </>
             )}
             {bets.length > 1 && groupNoBrainer(bets, true) && <NoBrainerChip />}
@@ -1177,19 +1273,11 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
           </div>
           <SubLine
             parts={[
-              isOpen && !ladder && {
-                text: shot,
+              !!line.text && {
+                text: line.text,
                 node: (
-                  <span className="text-sky-300" data-testid="shot-line">
-                    {shot}
-                  </span>
-                ),
-              },
-              !!againText && {
-                text: againText,
-                node: (
-                  <span className="text-sky-300" data-testid="again-line">
-                    {againText}
+                  <span className="text-sky-300" data-testid={`${line.kind}-line`}>
+                    {line.text}
                   </span>
                 ),
               },
@@ -1287,7 +1375,7 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
               onClose={() => setGoalOpen(false)}
             />
           )}
-          {annotating === key && <Annotator kind="rollover" rolloverId={rolloverId} bets={raw} onClose={() => annotate(null)} />}
+          {editor}
         </td>
         <td className={NUM} data-testid="rollover-stake" data-col="stake" title="The first bet's stake: the rolled stakes are the same money">
           <span className={MONEY_TEXT[money] || 'text-zinc-200'}>{us && money === 'hypothetical' ? <UnitsAndMoney units={us.stake} money={s.stake} type={money} /> : us ? formatUnits(us.stake) : formatMoney(s.stake, money)}</span>
@@ -1423,48 +1511,12 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
                   Bank
                 </button>
               )}
-              {win && (
-                <button
-                  className="whitespace-nowrap rounded px-1.5 py-0.5 text-xs font-semibold text-indigo-200 hover:bg-indigo-600/30"
-                  title={`Start a ladder with the ${formatMoney(win.amount, win.from.prefill.money)} this rollover paid; its first bet comes later`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    startLadder(win.from);
-                  }}
-                  data-testid="rollover-start-ladder"
-                >
-                  Start ladder
-                </button>
-              )}
+              {winButton}
               {/* the label button, when the row has no settle or leg buttons to share the column with (always in the ⋯ menu, and T) */}
               {!isOpen && !pendingBet && <AnnotateButton onClick={annotateHere} short />}
               <RowMenu
                 label={ladder ? 'More ladder actions' : 'More rollover actions'}
-                items={[
-                  { label: 'Label', icon: '#', onClick: annotateHere },
-                  ...(bankable ? [{ label: 'Bank for rollover', icon: '⤴', onClick: () => rollover.bank(last) }] : []),
-                  ...(win ? [{ label: 'Start ladder', icon: '⇈', onClick: () => startLadder(win.from) }] : []),
-                  ...(startedId ? [{ label: 'View ladder', icon: '⇈', onClick: () => openLadder(startedId) }] : []),
-                  ...(isOpen && !ladder && splitOffered(rolloverId, allBets, units.unitSizes[money]) ? [{ label: 'Split in half', icon: '½', onClick: () => void splitShot(rolloverId) }] : []),
-                  ...(isOpen && part ? [{ label: 'Join back', icon: '∪', onClick: () => void joinShot(part.group) }] : []),
-                  ...(isOpen && !ladder ? [{ label: 'Close shot', icon: '■', onClick: () => rollover.close(bets) }] : []),
-                  ...(ladder ? [{ label: hasGoal ? 'Change goal' : 'Set goal', icon: '◎', onClick: () => setGoalOpen(true) }] : []),
-                  ...(ladderLog ? [{ label: 'Show in Bets', icon: '↗', onClick: () => openRow(key, raw) }] : []),
-                  // BT-36: plan the remaining rungs in the Sim
-                  ...(ladder && chainPending(s.outcome) ? [{ label: 'Open in sim', icon: '↗', onClick: () => router.push(`/ladders?tab=sim&ladder=${encodeURIComponent(rolloverId)}`) }] : []),
-                  {
-                    label: ladder ? 'Delete ladder' : 'Delete rollover',
-                    icon: '🗑',
-                    danger: true,
-                    onClick: () => {
-                      if (window.confirm(`Delete this ${ladder ? 'ladder' : 'rollover'} and its ${bets.length} bets (${names})? Ctrl+Z undoes it.`))
-                        void undoGroup(`Deleted a ${ladder ? 'ladder' : 'rollover'} (${bets.length} bets)`, undefined, async () => {
-                          dropLadderSeed(rolloverId);
-                          for (const b of bets) await remove(b.id);
-                        });
-                    },
-                  },
-                ]}
+                items={menu}
               />
             </span>
           </span>
@@ -1494,24 +1546,7 @@ function RolloverGroup({ bets: raw, rolloverId, day, open, toggle, selected, mul
         </Fragment>
       ))}
       {/* BT-49: the "what if" box opens under the shot, never widening a column */}
-      {isOpen && !ladder && whatIf.openId === rolloverId && (
-        <tr className="border-b border-zinc-900 bg-sky-500/[0.04]" data-testid="whatif-row">
-          <td />
-          <td colSpan={COLS - 1} className="px-2 py-1.5">
-            <WhatIfPanel
-              shot={s}
-              needs={s.needs}
-              money={money}
-              unitSize={bets[0]!.unitSize ?? units.unitSizes[money]}
-              onPlace={(next) => {
-                whatIf.close();
-                rollover.addLeg(bets, next);
-              }}
-              onClose={whatIf.close}
-            />
-          </td>
-        </tr>
-      )}
+      {whatIfRow}
     </>
   );
 }
@@ -1531,6 +1566,23 @@ interface ChainLink {
   current?: boolean;
 }
 
+/** BT-148: a rollover's only bet: its row is the rollover's too, with the rollover's state, buttons and menu on it. */
+interface OnlyBet {
+  key: string;
+  rolloverId: string;
+  outcome: ChainOutcome;
+  /** "Banked H$ 1.520,00 @ 1.52 · needs …", and its test id. */
+  line: string;
+  lineId: string;
+  /** After the bet's own marks: "what if", the rollover's label, the notes. */
+  marks: ReactNode;
+  addLeg: (() => void) | null;
+  winButton: ReactNode;
+  menu: MenuItem[];
+  /** The rollover's label box, when it is open. */
+  editor: ReactNode;
+}
+
 interface Split {
   /** The dutch's tone: its rail runs down the left of every split. */
   groupTone: Tone;
@@ -1548,7 +1600,7 @@ interface Split {
   pick: { n: number; on: boolean; toggle(): void } | null;
 }
 
-function BetRow({ b, day, open, toggle, selected, multi, desc, select, settle, split, link, annotating, annotate, rollover }: { b: Bet; split?: Split; link?: ChainLink } & RowProps) {
+function BetRow({ b, day, open, toggle, selected, multi, desc, select, settle, split, link, shot, annotating, annotate, rollover }: { b: Bet; split?: Split; link?: ChainLink; shot?: OnlyBet } & RowProps) {
   const { update, remove, openEdit, openNew, names, bets: allBets, gameLinks, units, nba, batches } = useApp();
   const router = useRouter();
   // BT-136: the PP batch it was logged from, while that has the leg still
@@ -1576,12 +1628,14 @@ function BetRow({ b, day, open, toggle, selected, multi, desc, select, settle, s
   const combo = b.type === 'combination';
   const tone = betTone(b);
   const key = `bet:${b.id}`;
+  // the row it is selected as
+  const rowId = shot?.key ?? key;
   const indent = nested || !!link;
   // a split or a shot's bet: under its group's row, on the group's rail
   const child = indent;
   const subDutch = !!link?.leg.dutch;
-  const isSel = selected === key || (nested && selected === split.dutchKey) || (!!link && selected === link.chainKey);
-  const inMulti = multi.has(key) || (nested && multi.has(split.dutchKey)) || (!!link && multi.has(link.chainKey));
+  const isSel = selected === key || selected === rowId || (nested && selected === split.dutchKey) || (!!link && selected === link.chainKey);
+  const inMulti = multi.has(rowId) || (nested && multi.has(split.dutchKey)) || (!!link && multi.has(link.chainKey));
   // BT-29: Bank on a won or positive cash-out bet or dutch split (in a shot only its last bet, once closed)
   const bankable = rollover.canBank(b);
   // BT-35: a won plain bet can become rung 1 of a ladder
@@ -1604,7 +1658,7 @@ function BetRow({ b, day, open, toggle, selected, multi, desc, select, settle, s
   // BT-52: every bet cell has its notes mark, so the text always flows inline with what follows it
   const flow = true;
   const annotateHere = () => {
-    select(key);
+    select(rowId);
     annotate(key);
   };
   const setType = (v: string) => {
@@ -1613,7 +1667,7 @@ function BetRow({ b, day, open, toggle, selected, multi, desc, select, settle, s
   };
   return (
     <>
-      <tr className={`${ROW} ${child && (split?.last ?? link!.last) ? GROUP_END : ''}`} data-testid="bet-row" data-bet-id={b.id} data-child={child || undefined} data-key={key} data-nested={nested || undefined} data-split-of={nested ? split.dutchKey.slice(6) : undefined} data-selected={isSel || undefined} data-multi={inMulti || undefined} data-tone={tone} data-money={b.money} onClick={() => select(key)}>
+      <tr className={`${ROW} ${child && (split?.last ?? link!.last) ? GROUP_END : ''}`} data-testid={shot ? 'rollover-row' : 'bet-row'} data-rollover-id={shot?.rolloverId} data-outcome={shot?.outcome} data-bet-id={b.id} data-child={child || undefined} data-key={rowId} data-nested={nested || undefined} data-split-of={nested ? split.dutchKey.slice(6) : undefined} data-selected={isSel || undefined} data-multi={inMulti || undefined} data-tone={tone} data-money={b.money} onClick={() => select(rowId)}>
         <td className={`relative px-1 align-top ${child ? TONE_RAIL[(split ?? link)!.groupTone] : TONE_EDGE[tone]}`}>
           {nested && <Connector last={split.last} />}
           {link && <Connector last={link.last} />}
@@ -1690,14 +1744,14 @@ function BetRow({ b, day, open, toggle, selected, multi, desc, select, settle, s
               {pending && b.bankOnWin && !b.rolloverId && !b.dutchId && <BankOnWinMark bet={b} />}
               {chip && <LabelChip label={chip} bets={[b]} link={b.labelLink} why={b.labelWhy} />}
               {/* BT-52: a dutch split or a chain's bet has its own notes, opened by hand (the switch opens its row's) */}
-              <DescriptionMark rowKey={key} bets={[b]} control={desc} byHand={nested || !!link} />
+              {shot ? shot.marks : <DescriptionMark rowKey={key} bets={[b]} control={desc} byHand={nested || !!link} />}
               <WouldaChip bet={b} fmt={inUnits} />
               {b.toLadder && (
                 <span className="ml-1.5 whitespace-nowrap rounded bg-indigo-500/15 px-1 align-[1px] text-[10px] font-bold leading-4 text-indigo-200" title={`${formatMoney(b.toLadder.amount, profitMoney(b.money))} of what this split paid went to a ladder: it counts there, not in the dutch`} data-testid="to-ladder">
                   → ladder
                 </span>
               )}
-              {(link || b.banked) && !b.ladder && <TierChip odds={b.dutchId && (!link || link.index === 0) ? firstFactor(b, allBets) : b.odds} banked={b.banked && (link ? link.index === link.chain.length - 1 : rollover.chainOf(b).length === 1)} />}
+              {!shot && (link || b.banked) && !b.ladder && <TierChip odds={b.dutchId && (!link || link.index === 0) ? firstFactor(b, allBets) : b.odds} banked={b.banked && (link ? link.index === link.chain.length - 1 : rollover.chainOf(b).length === 1)} />}
             </div>
           </div>
           <SubLine
@@ -1734,9 +1788,15 @@ function BetRow({ b, day, open, toggle, selected, multi, desc, select, settle, s
               resultLinePart(betResultLine(b)),
             ]}
           </SubLine>
+          {shot && (
+            <div className="text-[12px] leading-5 text-sky-300 [overflow-wrap:anywhere]" data-testid={shot.lineId}>
+              {shot.line}
+            </div>
+          )}
           {link?.ladder && <RungBar bet={b} />}
           {losses.length > 0 && <LossLine entries={losses} />}
           {annotating === key && <Annotator kind="bet" bet={b} group={split?.group ?? [b]} onClose={() => annotate(null)} />}
+          {shot?.editor}
         </td>
         <Cell kind="number" testId="stake" value={String(b.stake)} display={b.money === 'hypothetical' && b.unitSize ? <UnitsAndMoney units={b.stake / b.unitSize} money={b.stake} type={b.money} /> : inUnits ? inUnits(b.stake) : formatMoney(b.stake, b.money)} extraClass={MONEY_TEXT[b.money] || undefined} title={[b.money !== 'real' ? MONEY_TITLE[b.money] : '', returns].filter(Boolean).join(' · ') || undefined} label="Stake" onSave={(v) => save(stakeFromCell(v, b))} right />
         <Cell kind="odds" testId="odds" value={formatOdds(b.odds)} {...(isEstimated(b) ? { display: <EstimatedOdds bet={b} />, title: `Estimated: ${formatOdds(b.fullOdds!, 2)} with the void leg taken off. Double click to type what the book pays` } : {})} label="Odds" onSave={(v) => save({ odds: oddsFromText(v) ?? b.odds })} right />
@@ -1746,7 +1806,7 @@ function BetRow({ b, day, open, toggle, selected, multi, desc, select, settle, s
         </td>
         <td className={CELL} data-col="result">
           <ResultCell bet={b} fmt={inUnits} title={hits ? missesTitle(hits) : undefined} onPick={(r) => settle.settleBet(b, r, null, group)} onWouldHave={(w) => {
-            select(key);
+            select(rowId);
             settle.wouldHave(b, w);
           }} />
           {/* BT-104: inside the fixed-width result column, so no column moves */}
@@ -1795,6 +1855,20 @@ function BetRow({ b, day, open, toggle, selected, multi, desc, select, settle, s
                     </button>
                   ))}
                 {pending && <CashoutButton onClick={() => settle.startCashout(b.id)} />}
+                {shot?.addLeg && (
+                  <button
+                    className="whitespace-nowrap rounded px-1.5 py-0.5 text-xs font-semibold text-sky-300 hover:bg-sky-600/30"
+                    title="Add the next bet with the banked payout (A)"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      select(rowId);
+                      shot.addLeg!();
+                    }}
+                    data-testid="add-leg"
+                  >
+                    + Leg
+                  </button>
+                )}
                 <span className={HOVER_ONLY} data-testid="row-actions">
                   {bankable && (
                     <button
@@ -1822,6 +1896,7 @@ function BetRow({ b, day, open, toggle, selected, multi, desc, select, settle, s
                       Start ladder
                     </button>
                   )}
+                  {shot?.winButton}
                   <NoBrainerButton bets={[b]} />
                   <AnnotateButton onClick={annotateHere} />
                   <RambleLink href={rambleBetUrl(b.id)} />
@@ -1829,9 +1904,10 @@ function BetRow({ b, day, open, toggle, selected, multi, desc, select, settle, s
                     ✎
                   </IconButton>
                   <RowMenu
-                    label="More actions"
+                    label={shot ? 'More rollover actions' : 'More actions'}
                     items={[
-                      ...(bankable ? [{ label: 'Bank for rollover', icon: '⤴', onClick: () => rollover.bank(b) }] : []),
+                      ...(shot?.menu.filter((m) => !m.danger) ?? []),
+                      ...(bankable && !shot ? [{ label: 'Bank for rollover', icon: '⤴', onClick: () => rollover.bank(b) }] : []),
                       ...(b.rolloverId && !nested ? [{ label: `Remove from ${link?.ladder ? 'ladder' : 'rollover'}`, icon: '⤓', onClick: () => rollover.detach(b) }] : []),
                       ...(ppBatch ? [{ label: 'Open the PP batch', icon: '↗', onClick: openBatch }] : []),
                       { label: 'Duplicate', icon: '⧉', onClick: () => openNew(duplicateForm(b)) },
@@ -1844,6 +1920,7 @@ function BetRow({ b, day, open, toggle, selected, multi, desc, select, settle, s
                           if (window.confirm(`Delete this bet (${formatMoney(b.stake, b.money)} @${formatOdds(b.odds)} ${text})? Ctrl+Z undoes it.`)) void remove(b.id);
                         },
                       },
+                      ...(shot?.menu.filter((m) => m.danger) ?? []),
                     ]}
                   />
                 </span>

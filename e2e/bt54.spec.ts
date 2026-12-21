@@ -10,8 +10,10 @@ test('BT-54: + Dutch leg dutches the banked payout, the shot rolls on with what 
   await (await viewMenu(page)).getByRole('radio', { name: /Hypothetical/ }).click();
   await page.getByLabel('Search bets').fill(tag);
   const shot = page.getByTestId('rollover-row');
-  await expect(shot.getByTestId('result')).toHaveText('Open');
-  await shot.getByTestId('dutch-leg').click();
+  await expect(shot).toHaveAttribute('data-outcome', 'open');
+  await shot.hover();
+  await shot.getByRole('button', { name: 'More rollover actions' }).click();
+  await page.getByRole('menuitem', { name: 'Dutch leg' }).click();
 
   // the Betting Tool in rollover mode: the total stake is the banked payout, locked
   await expect(page).toHaveURL(/\/betting-tool\?rollover=/);
@@ -69,6 +71,6 @@ test('BT-54: + Dutch leg dutches the banked payout, the shot rolls on with what 
   // the whole dutch's return banks again, from the shot's row
   await shot.hover();
   await shot.getByTestId('bank').click();
-  await expect(shot.getByTestId('result')).toHaveText('Open');
+  await expect(shot).toHaveAttribute('data-outcome', 'open');
   await expect(shot.getByTestId('shot-line')).toHaveText(/^Banked H\$\s136,20 @ 1\.36 · needs a Semi · 1\.33\+$/);
 });
