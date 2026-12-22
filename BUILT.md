@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-22
+- BT-160 — Every bet row shows LIVE or PRE: checked, with a test (v0.218.0)
+  Nothing changes on screen: every bet row already has the tag (pregame bets got theirs in v0.142.0), and a test now keeps it so on all five tabs.
 - BT-159 — The whiteboard can save a bet's Pre and Post notes (v0.218.0)
   Nothing changes in bettracker's pages: a note written on the gauntlet's game board is saved on the bet or dutch here, and never over one you changed here since.
 - BT-158 — A day's cards carry each bet's Pre and Post notes and its confidence (v0.217.0)

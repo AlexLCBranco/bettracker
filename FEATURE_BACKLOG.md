@@ -6,14 +6,6 @@ Items are grouped in batches (`**Batch:**` line, set in Claude chat): one Claude
 
 ## Ready
 
-### BT-160 — Every bet row shows LIVE or PRE: checked, with a test
-**In short:** Find out why a bet sometimes has no LIVE / PRE tag, fix it if it still happens, and add a test so it cannot come back.
-**Batch:** A
-Owner, 2026-12-22: "sometimes the live/pregame label doesnt appear this is an earlier version of the website maybe the problem went away just check it". His picture is a solo NBA row ("Jalen Green 4 4Q pts", Suns @ Jazz) that does show LIVE.
-- Read by Claude chat in the code on 2026-12-22 (v at commit 6dd5bc8), not on the live site: `BetTable.tsx` draws the tag on every bet line, except a bet inside a dutch or a shot whose tag is the same as its group's (left out on purpose). Nothing else was found that hides it. Not checked: the cards (`src/betkit`), the Today tab's "Finishing today" rows, planned and skipped bets, rollover rows on one line (BT-148).
-- Do: open every tab on a copy of the owner's data and list every bet row with no tag. If a kind of row has none by mistake, fix it. If every row has it (or its group does), change nothing and say so in the report.
-- Tests: unit or e2e: every solo bet row on Today, All, Open and Settled has a LIVE or PRE tag; a dutch or shot shows it at least once.
-
 ### BT-161 — "Even" when a cash-out is exactly the stake, "Even-ish" when it is only close
 **In short:** A cash-out for exactly the stake reads "Even cash-out"; within 20% but not exact stays "Even-ish cash-out".
 **Batch:** A
