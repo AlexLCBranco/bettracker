@@ -22,13 +22,14 @@ Owner, 2026-12-22: "if its exactlu even its even but if its kinda even its eveni
 - Counting stays as BT-125 has it (an exact even is still inside the even-ish group in Analytics unless that reads wrong there: say which in the report).
 - Tests: unit: stake 1000, cash-out 1000 = "Even cash-out"; 1000.01 and 800 = "Even-ish cash-out"; 799.99 = "Cash-out".
 
-### BT-162 — Open tab: the bets made last come first
-**In short:** The Open tab starts with the newest bets instead of the oldest.
+### BT-162 — Open tab: inside a day, the bet made last is on top
+**In short:** On the Open tab, a new bet lands above the older bets of the same day instead of under them.
 **Batch:** A
-Owner, 2026-12-22: "the open tab should start with the latest bets made". Today (`tabDays`, `src/lib/view.ts`): "Ready to settle" runs oldest day first, "Later" soonest game first.
-- Claude chat's reading, to be shown to the owner in the report: the two groups stay ("Ready to settle" first, then "Later"); inside each, the newest day is on top, and inside a day the bet added last is on top (as on Today and All).
-- The settle keys and the selection keep walking the rows in the order drawn.
-- Tests: unit on `tabDays`: two ready days come newest first; two bets of one day come newest added first.
+Owner, 2026-12-22: "the open tab should start with the latest bets made", then: "lets say i have 2 bets on monday and 9 bets on sunday and its sunday: as the day progresses i want to focus on the newer bets that i make so they appear above the older ones".
+- Open tab (`tabDays` / `openParts` / `queueRows`, `src/lib/view.ts`): inside each day, in "Ready to settle" and in "Later", rows are ordered by when they were added, newest on top (`addedAt`, as the Today tab does; a dutch or rollover goes by its newest part).
+- The order of the days and the two groups do not change.
+- The selection and the arrows keep walking the rows in the order drawn.
+- Tests: unit on `tabDays`: three bets of one day added at 10:00, 14:00 and 18:00 come 18:00, 14:00, 10:00; the days' order is as before.
 
 ### BT-163 — Back and forward arrows
 **In short:** Two small arrows, ← and →, take you to the page you were on before and forward again, as in calendarkit.
