@@ -18,24 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-169 — Bets page: the empty right side becomes a day rail, and a clicked bet's detail
-**In short:** The empty strip at the right of the bets table shows the day (at stake, to win, the games, today's planned picks), and a clicked bet's notes and links.
-**Batch:** B
-Blocked: waits for bettracker BT-164
-**Why (owner, 2026-12-22):** "i need ideas for the dead space on the right side here"; "its very important to get that page right". He was shown three sketches (A day rail, B bet detail, C wider table) and said "im fine with ur suggestion": A, with B shown while a bet is clicked.
-**What:**
-- On a window wide enough to leave at least 320 px at the right of the table (his is about 1900 px wide, the table ends near 1420), a rail fills that space, from the tabs' line down, staying in view while the table scrolls. On a narrower window there is no rail and nothing else changes. The table itself keeps its width and columns.
-- **Day rail** (what it shows by default), for the app's day (to 5 a.m.), on every tab:
-  - "Tonight": At stake (units and money), If all win, and the day's result so far once something is settled. One line per kind of money in use, as the Bets widget's day result does.
-  - "Games": every game of the day from the day's games row (BT-113), in start order: teams, start time, the live or final score when the app already has it, and the number of bets on it. A click on a game filters the table to it; a second click clears.
-  - "Planned": today's planned picks only, each with "Place". The Planned tab keeps the full list.
-  - The day's note, if there is one.
-- **Bet detail**: one click on a bet's row (not on a link, a button or a text box) shows that bet in the rail instead: name, game and start time, to win, its Pre and Post notes at full size and editable there (saved on click-away), its labels and its links (box score, HJ, HR, calendar, game board). A click on the same row, on empty space or Esc goes back to the day rail.
-- No new fetches: the rail reads what the page already loaded.
-**Not in it:** changing the table's columns; a rail on Analytics.
-**Tests:** unit: the day's sums per kind of money; bets per game. e2e at 1900 × 870: the rail sits right of the table with no horizontal scroll bar and the table's column positions are unchanged; a click on a row shows its notes, typing and clicking away saves; Esc returns to the day; at 1280 wide there is no rail.
-**Estimate:** build ~60–90 min · suite ~5 min
-
 ### BT-170 — The ladder card: links, and what started the ladder
 **In short:** The ladder card the whiteboard draws gets a link on its title, on each rung and on each leg, and a line saying which bet started it.
 **Batch:** C

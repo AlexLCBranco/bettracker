@@ -1,0 +1,371 @@
+'use client';
+
+// BT-169: the rail in the empty strip at the right of the bets table, on a window wide enough for it. It shows the app's
+// day (at stake, the games, today's planned picks, the day's note), or the bet clicked in the table with its Pre and Post
+// notes to read and write. It asks the server for nothing: everything is already on the page.
+
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { gameMarks } from '@/lib/boxScore';
+import { rowCard } from '@/lib/cards';
+import { formatDayHeader, todayISO } from '@/lib/dates';
+import { gameBoardUrl } from '@/lib/dayLinks';
+import { betGames, betsOfDay, dayMoney, railGames, rowOfKey, startTime, toWin, type MoneyAmounts } from '@/lib/dayRail';
+import { notesOf, SLOT_FIELD, SLOT_LABEL, type Texts } from '@/lib/descriptions';
+import { betLabel, rowBets, type BetRow } from '@/lib/dutch';
+import { dutchIfs } from '@/lib/dutchIfs';
+import { dutchLabel, dutchTexts, groupLink, rolloverLabel } from '@/lib/dutchNotes';
+import { linksForBets } from '@/lib/gameLinks';
+import { formatMoney, ownProfit, profitMoney } from '@/lib/money';
+import { groupTags } from '@/lib/occasion';
+import { pickForm } from '@/lib/planForm';
+import { chainSummary } from '@/lib/rollover';
+import { shotLine } from '@/lib/shotRow';
+import { tidyText } from '@/lib/tidy';
+import type { Bet } from '@/lib/types';
+import { formatUnits } from '@/lib/units';
+import { LabelChip } from './Annotator';
+import { useApp } from './AppProvider';
+import { GameLinkMarks, ProfitText } from './BetTable';
+import { ConfidenceMark } from './Confidence';
+import { DayNoteBlock } from './DayNote';
+import { plannedOdds } from './LadderPlan';
+import { useUnitsView } from './Money';
+import { MONEY_OPTION_LABEL, MONEY_TEXT } from './moneyStyle';
+import { NoBrainerChip } from './NoBrainer';
+import { OccasionChips } from './Occasion';
+import { SITUATION_TEXT } from './situationStyle';
+import { TONE_BADGE } from './tone';
+
+/** The table's card at its full width (the table stops at 1416px, BT-150, plus the card's padding and border). */
+export const TABLE_CARD = 'w-[1434px]';
+/** The page's padding 32, the card 1434, a gap 12, the rail 320 or more, a scroll bar up to 17. */
+const WIDE = '(min-width: 1815px)';
+
+const watchRoom = (cb: () => void) => {
+  const m = window.matchMedia(WIDE);
+  m.addEventListener('change', cb);
+  return () => m.removeEventListener('change', cb);
+};
+
+/** Whether the window leaves room for the rail. */
+export const useRailRoom = () =>
+  useSyncExternalStore(
+    watchRoom,
+    () => window.matchMedia(WIDE).matches,
+    () => false,
+  );
+
+const H = 'text-[11px] font-semibold uppercase tracking-wide text-zinc-400';
+
+/** What a click on is not a click on empty space. */
+const NOT_EMPTY = 'tr:not([aria-hidden]), header, a, button, input, textarea, select, label, [role=dialog], [role=menu], [data-testid=day-rail]';
+
+type GamePick = { key: string; game: string };
+
+/** `bets`: the ones the money switch shows. `open`: the row clicked in the table, by its key. */
+export function DayRail({ bets, open, onClose, game, onGame }: { bets: Bet[]; open: string | null; onClose(): void; game: string | null; onGame(g: GamePick | null): void }) {
+  const { bets: all } = useApp();
+  const row = useMemo(() => rowOfKey(open, all), [open, all]);
+  const box = useRef<HTMLElement>(null);
+  // as tall as what is left of the window under its top, above the version in the corner
+  useLayoutEffect(() => {
+    const fit = () => {
+      const el = box.current;
+      if (el) el.style.maxHeight = `${Math.max(160, window.innerHeight - Math.max(64, el.getBoundingClientRect().top) - 28)}px`;
+    };
+    fit();
+    window.addEventListener('scroll', fit, { passive: true });
+    window.addEventListener('resize', fit);
+    return () => {
+      window.removeEventListener('scroll', fit);
+      window.removeEventListener('resize', fit);
+    };
+  });
+  const close = useRef(onClose);
+  useEffect(() => {
+    close.current = onClose;
+  });
+  const showing = !!row;
+  // a click on empty space goes back to the day; caught before React, so what was clicked is still on the page
+  useEffect(() => {
+    if (!showing) return;
+    const away = (e: MouseEvent) => {
+      if (!(e.target as HTMLElement).closest(NOT_EMPTY)) close.current();
+    };
+    document.addEventListener('click', away, true);
+    return () => document.removeEventListener('click', away, true);
+  }, [showing]);
+  return (
+    <aside ref={box} className="card sticky top-16 min-w-0 flex-1 self-start overflow-y-auto p-4 text-sm" aria-label={row ? 'Bet' : 'Today'} data-testid="day-rail">
+      {row ? <BetDetail key={open} row={row} onClose={onClose} /> : <Day bets={bets} game={game} onGame={onGame} />}
+    </aside>
+  );
+}
+
+function Day({ bets, game, onGame }: { bets: Bet[]; game: string | null; onGame(g: GamePick | null): void }) {
+  const { nba, names, plannedBets, dayNotes, openNew } = useApp();
+  const today = todayISO();
+  const money = useMemo(() => dayMoney(betsOfDay(bets, today)), [bets, today]);
+  const games = useMemo(() => railGames(today, bets, nba.schedule, nba.teams, names), [today, bets, nba, names]);
+  const planned = plannedBets.filter((p) => p.date === today).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  return (
+    <div className="space-y-5" data-testid="rail-day">
+      <section data-testid="rail-money">
+        <h2 className="flex items-baseline justify-between">
+          <span className="text-base font-semibold text-zinc-100">Tonight</span>
+          <span className="text-xs text-zinc-500">{formatDayHeader(today)}</span>
+        </h2>
+        {money.length === 0 && <p className="mt-1 text-xs text-zinc-500">No bets on today&apos;s games.</p>}
+        {money.map((m) => {
+          const amount = (k: keyof MoneyAmounts, signed = false) => (
+            <>
+              {m.units && <span>{formatUnits(m.units[k], signed)}</span>}
+              <span className={m.units ? 'ml-1.5 text-[11px] font-normal text-zinc-500' : ''}>{formatMoney(m[k], k === 'stake' ? m.money : profitMoney(m.money), signed)}</span>
+            </>
+          );
+          return (
+            <dl key={m.money} className="mt-2 grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5" data-testid="rail-money-line" data-money={m.money}>
+              {(money.length > 1 || m.money !== 'real') && <dt className={`col-span-2 text-xs ${MONEY_TEXT[m.money] || 'text-zinc-300'}`}>{MONEY_OPTION_LABEL[m.money]}</dt>}
+              {m.pending && (
+                <>
+                  <Line label="At stake" title="The bets on today's games not settled yet; a rollover or ladder counts its first stake" testId="rail-stake">
+                    <span className={MONEY_TEXT[m.money] || 'text-zinc-100'}>{amount('stake')}</span>
+                  </Line>
+                  <Line label="If all win" title="The profit if every one of those bets wins" testId="rail-all-win">
+                    <span className="text-emerald-400">{amount('ifAllWin', true)}</span>
+                  </Line>
+                </>
+              )}
+              {m.settled && (
+                <Line label="So far" title="What today's settled bets made" testId="rail-so-far">
+                  <span className={m.soFar > 0 ? 'text-emerald-400' : m.soFar < 0 ? 'text-red-400' : 'text-zinc-300'}>{amount('soFar', true)}</span>
+                </Line>
+              )}
+            </dl>
+          );
+        })}
+      </section>
+
+      <section data-testid="rail-games">
+        <h2 className={H}>Games</h2>
+        {games.length === 0 && <p className="mt-1 text-xs text-zinc-500">No games today.</p>}
+        <ul className="-mx-1.5 mt-1">
+          {games.map((g) => {
+            const on = game === g.key;
+            return (
+              <li key={g.key}>
+                <button
+                  type="button"
+                  className={`flex w-full items-baseline gap-2 rounded px-1.5 py-1 text-left ${on ? 'bg-sky-500/25 text-sky-100' : 'hover:bg-zinc-800'}`}
+                  aria-pressed={on}
+                  title={on ? 'Show every bet again' : `Show only the bets on ${g.name}`}
+                  onClick={() => onGame(on ? null : { key: g.key, game: g.name })}
+                  data-testid="rail-game"
+                  data-game={g.key}
+                >
+                  <span className="w-10 shrink-0 text-xs tabular-nums text-zinc-500">{startTime(g.start)}</span>
+                  <span className={`min-w-0 flex-1 [overflow-wrap:anywhere] ${g.bets ? 'text-zinc-100' : 'text-zinc-400'}`}>{g.name}</span>
+                  {g.bets > 0 && (
+                    <span className="shrink-0 rounded-full bg-emerald-500/20 px-1.5 text-xs font-semibold text-emerald-200" data-testid="rail-game-bets">
+                      {g.bets} {g.bets === 1 ? 'bet' : 'bets'}
+                    </span>
+                  )}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        {!nba.schedule.games.length && <p className="mt-1 text-[11px] text-zinc-500">The NBA schedule is not loaded: only games with a bet are listed.</p>}
+      </section>
+
+      {planned.length > 0 && (
+        <section data-testid="rail-planned">
+          <h2 className={H}>Planned</h2>
+          <ul className="mt-1 space-y-1">
+            {planned.map((p) => (
+              <li key={p.id} className="flex items-baseline gap-2" data-testid="rail-pick">
+                <span className="min-w-0 flex-1 text-zinc-200 [overflow-wrap:anywhere]">{p.selection}</span>
+                <span className="shrink-0 text-xs tabular-nums text-zinc-500">{plannedOdds(p)}</span>
+                <button type="button" className="shrink-0 rounded px-1.5 text-xs font-semibold text-indigo-200 hover:bg-indigo-600/30" title="Open the bet form with it; saving the bet takes it off the plan" onClick={() => openNew(pickForm([p]), undefined, undefined, undefined, p)}>
+                  Place
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {dayNotes[today] && (
+        <section data-testid="rail-note">
+          <h2 className={H}>Note</h2>
+          <DayNoteBlock date={today} />
+        </section>
+      )}
+    </div>
+  );
+}
+
+function Line({ label, title, testId, children }: { label: string; title: string; testId: string; children: ReactNode }) {
+  return (
+    <>
+      <dt className="text-zinc-400 [overflow-wrap:anywhere]" title={title}>
+        {label}
+      </dt>
+      <dd className="text-right font-semibold tabular-nums" data-testid={testId}>
+        {children}
+      </dd>
+    </>
+  );
+}
+
+function BetDetail({ row, onClose }: { row: BetRow; onClose(): void }) {
+  const { bets: all, names, dutchNotes, gameLinks, nba, update, saveDutchNote, undoGroup } = useApp();
+  const [unitsView] = useUnitsView();
+  const bets = rowBets(row);
+  const card = rowCard(row, { names, dutchNotes, all, unitsView });
+  const games = betGames(bets, nba.schedule, nba.teams, names);
+  const marks = gameMarks(linksForBets(gameLinks, bets), bets, nba.schedule, nba.teams);
+  // a link pasted by hand is the whole row's
+  const pasted = marks.filter((m) => !m.game);
+  const money = profitMoney(card.money);
+  // units only when every bet is of one size
+  const size = bets.every((b) => b.unitSize === bets[0]!.unitSize) ? bets[0]!.unitSize : null;
+  const win = toWin(row, all);
+  const ifs = row.kind === 'dutch' ? dutchIfs(bets) : [];
+  const made = row.kind === 'rollover' ? chainSummary(bets, all).profit : bets.reduce((s, b) => s + ownProfit(b), 0);
+  const state = row.kind === 'rollover' ? shotLine(bets, all).text : '';
+  const group = row.kind === 'dutch' ? { kind: row.kind, id: row.dutchId } : row.kind === 'rollover' ? { kind: row.kind, id: row.rolloverId } : null;
+  const note = group ? dutchNotes[group.id] : undefined;
+  const label = row.kind === 'bet' ? row.bet.label : row.kind === 'dutch' ? dutchLabel(note, bets) : rolloverLabel(note);
+  const kind = card.tag ?? (row.kind === 'bet' ? (row.bet.type === 'solo' ? 'Solo' : `Combo ×${row.bet.legs.length}`) : 'Ladder');
+  const situation = card.situation === 'mixed' ? 'LIVE + PRE' : SITUATION_TEXT[card.situation];
+  const books = [...new Set(bets.map((b) => b.book).filter(Boolean))].join(', ');
+  // a dutch's or rollover's own notes first, then the ones written on its bets
+  const written = group ? bets.filter((b) => b.preAnalysis.trim() || b.postAnalysis.trim()) : [];
+  const saveBet = (id: string) => (patch: Partial<Texts>) => void undoGroup('Notes edited', `bet:${id}`, () => update(id, patch, {}).catch(() => undefined));
+  return (
+    <div className="space-y-4" data-testid="rail-bet">
+      <div>
+        <div className="flex items-start gap-2">
+          <h2 className="min-w-0 flex-1 text-base font-semibold text-zinc-100 [overflow-wrap:anywhere]" data-testid="rail-name">
+            {card.title} {card.count && <span className="text-xs font-normal text-zinc-500">{card.count}</span>}
+          </h2>
+          <button type="button" className="rounded px-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-white" title="Back to the day (Esc)" aria-label="Back to the day" onClick={onClose}>
+            ✕
+          </button>
+        </div>
+        <p className="text-xs text-zinc-500">{[kind, situation, books].filter(Boolean).join(' · ')}</p>
+        <div className="-ml-1.5 mt-1 empty:hidden" data-testid="rail-labels">
+          {card.noBrainer && <NoBrainerChip />}
+          {row.kind === 'bet' && <ConfidenceMark bet={row.bet} />}
+          <OccasionChips tags={groupTags(bets)} />
+          {label.trim() && <LabelChip label={label} bets={bets} link={row.kind === 'bet' ? row.bet.labelLink : groupLink(note)} why={row.kind === 'bet' ? row.bet.labelWhy : undefined} />}
+        </div>
+      </div>
+
+      {(games.length > 0 || pasted.length > 0) && (
+        <ul className="space-y-1" data-testid="rail-bet-games">
+          {games.map((g) => {
+            const links = [...marks.filter((m) => m.game === g.key), ...(g.id ? [{ site: 'gameboard', url: gameBoardUrl(g.id), mark: 'BOARD', title: `Open the game's board on the whiteboard: ${g.name}` }] : [])];
+            return (
+              <li key={g.key} data-testid="rail-bet-game">
+                <span className="text-zinc-200">{g.name}</span>
+                {g.start && <span className="ml-1.5 text-xs tabular-nums text-zinc-500">{startTime(g.start)}</span>}
+                {links.length > 0 && <GameLinkMarks links={links} />}
+              </li>
+            );
+          })}
+          {pasted.length > 0 && (
+            <li className="-ml-1">
+              <GameLinkMarks links={pasted} />
+            </li>
+          )}
+        </ul>
+      )}
+
+      <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5" data-testid="rail-figures">
+        <Line label="Stake" title={row.kind === 'rollover' ? 'The first stake: the only money put in' : 'The stake'} testId="rail-bet-stake">
+          <span className={MONEY_TEXT[card.money] || 'text-zinc-100'}>{card.stake}</span> <span className="font-normal text-zinc-400">@ {card.odds}</span>
+        </Line>
+        {win != null && (
+          <Line label="To win" title="The profit if it wins" testId="rail-to-win">
+            <ProfitText value={win} money={money} unitSize={size} />
+          </Line>
+        )}
+        {ifs.map((x) => (
+          <Line key={x.all ? 'all' : x.wins[0]} label={x.all ? (x.wins.length === 2 ? 'Both win' : `All ${x.wins.length} win`) : `If ${tidyText(betLabel(bets.find((b) => b.id === x.wins[0])!), names)} wins`} title="The whole dutch's profit" testId="rail-if">
+            <ProfitText value={x.profit} money={money} unitSize={size} />
+          </Line>
+        ))}
+        {card.pill.tone !== 'pending' && (
+          <Line label="Result" title="How it came out" testId="rail-result">
+            <span className={`mr-2 rounded-full px-2 py-0.5 text-xs font-medium ${TONE_BADGE[card.pill.tone]}`}>{card.pill.label}</span>
+            <ProfitText value={made} money={money} unitSize={size} />
+          </Line>
+        )}
+      </dl>
+      {state && <p className="text-xs text-sky-300">{state}</p>}
+
+      {group ? <Notes notes={dutchTexts(note)} save={(patch) => void saveDutchNote(group.id, patch, group.kind)} /> : <Notes notes={notesOf(bets[0]!)} save={saveBet(bets[0]!.id)} />}
+      {written.map((b) => {
+        const name = tidyText(b.betText || betLabel(b), names);
+        return (
+          <section key={b.id} data-testid="rail-part-notes">
+            <h3 className="mb-1 text-xs font-semibold text-zinc-300 [overflow-wrap:anywhere]">{name}</h3>
+            <Notes of={name} notes={notesOf(b)} save={saveBet(b.id)} />
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+function Notes({ notes, save, of }: { notes: Texts; save(patch: Partial<Texts>): void; of?: string }) {
+  return (
+    <div className="space-y-2">
+      {(['pre', 'post'] as const).map((s) => (
+        <label key={s} className="block">
+          <span className={H}>{SLOT_LABEL[s]}</span>
+          <NoteField label={`${SLOT_LABEL[s]} note${of ? `: ${of}` : ''}`} text={notes[SLOT_FIELD[s]]} placeholder={s === 'pre' ? 'Why this bet' : 'What happened'} onSave={(v) => save({ [SLOT_FIELD[s]]: v })} />
+        </label>
+      ))}
+    </div>
+  );
+}
+
+/** A note, always open to typing and as tall as its text. Leaving it saves; Esc puts back what was there. */
+function NoteField({ label, text, placeholder, onSave }: { label: string; text: string; placeholder: string; onSave(v: string): void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const now = useRef({ draft, text, onSave });
+  useLayoutEffect(() => {
+    now.current = { draft, text, onSave };
+  });
+  const finish = useCallback(() => {
+    const { draft: typed, text: was, onSave: put } = now.current;
+    now.current.draft = null;
+    if (typed != null && typed.trim() !== was.trim()) put(typed.trim());
+  }, []);
+  // the rail gone (← →, a narrower window) with a note half typed: it is kept
+  useEffect(() => finish, [finish]);
+  return (
+    <textarea
+      className="field mt-0.5 block min-h-16 resize-none whitespace-pre-wrap leading-5 [field-sizing:content] [overflow-wrap:anywhere]"
+      aria-label={label}
+      placeholder={placeholder}
+      value={draft ?? text}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={() => {
+        finish();
+        setDraft(null);
+      }}
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape') return;
+        e.preventDefault();
+        e.stopPropagation();
+        now.current.draft = null;
+        setDraft(null);
+        e.currentTarget.blur();
+      }}
+    />
+  );
+}

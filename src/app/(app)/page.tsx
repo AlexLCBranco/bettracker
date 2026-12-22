@@ -12,6 +12,7 @@ import { BetTable, COLS } from '@/components/BetTable';
 import { usePlannedRows } from '@/components/PlannedBets';
 import { notPlaced } from '@/lib/plannedBets';
 import { looseSkips, skipsShown, withSkips } from '@/lib/skippedBets';
+import { DayRail, TABLE_CARD, useRailRoom } from '@/components/DayRail';
 import { DateField } from '@/components/BetFormModal';
 import { DataTransfer } from '@/components/DataTransfer';
 import { LadderReady } from '@/components/LadderReady';
@@ -53,7 +54,7 @@ export default function BetsPage() {
 }
 
 const HELP: [string, string][] = [
-  ['Click', 'Select a row'],
+  ['Click', 'Select a row; on a wide window it opens at the right (click it again or Esc: back to the day)'],
   ['Right click', 'The row’s menu: settle, edit, delete… (a day’s heading too; Shift+right click: the browser’s own)'],
   ['Double click', 'Edit a cell'],
   ['↑ ↓', 'Move the selection'],
@@ -93,6 +94,7 @@ function Bets() {
     if (t !== tab) views.go(qs ? `/?${qs}` : '/');
     // BT-155: a tab opens with nothing selected
     setPicked(null);
+    setDetail(null);
   };
 
   // BT-66: a result in the address (/?result=won) starts the Result filter
@@ -188,6 +190,10 @@ function Bets() {
   // BT-163: selecting a row is no step, but Back to a view selects its row again
   const [picked, setPickedAs] = useView<string | null>('row', null);
   const setPicked = useCallback((k: string | null) => setPickedAs(k, 'quiet'), [setPickedAs]);
+  // BT-169: the bet shown in the rail at the right of the table; like the selected row, no step of ← →
+  const wide = useRailRoom();
+  const [detail, setDetailAs] = useView<string | null>('detail', null);
+  const setDetail = useCallback((k: string | null) => setDetailAs(k, 'quiet'), [setDetailAs]);
   // BT-138: "View ladder" and "from <dutch>" inside the log: selects the row again even when the address is the same, and
   // drops the filters typed here when they hide it (the address's own tab and groups go with the address)
   useEffect(() => {
@@ -296,6 +302,8 @@ function Bets() {
     // a plain click selects one row again
     anchor.current = k;
     if (multi.size) setMulti(new Set());
+    // BT-169: a click on the row itself shows it in the rail, one more goes back to the day; a double click edits its cell
+    if (wide && e.detail < 2 && !t.closest('a, button, input, textarea, select, label, [role=dialog]')) setDetail(detail === tr.dataset.key ? null : tr.dataset.key!);
   };
   // BT-154: a right-click that opened a row's menu picks that one row, as a plain click does
   const onTableMenu = (e: React.MouseEvent) => {
@@ -360,12 +368,17 @@ function Bets() {
       }
       if (k === 'ArrowDown' || k === 'ArrowUp') {
         e.preventDefault();
-        return setPicked(moveKey(keys, navKey(selected), k === 'ArrowDown' ? 1 : -1));
+        const to = moveKey(keys, navKey(selected), k === 'ArrowDown' ? 1 : -1);
+        if (detail) setDetail(to);
+        return setPicked(to);
       }
       if (k === 'Escape') {
         if (help) setHelp(false);
         else if (multi.size) setMulti(new Set());
-        else if (gameFilter) setGameFilter(null);
+        else if (wide && detail) {
+          setDetail(null);
+          setPicked(null);
+        } else if (gameFilter) setGameFilter(null);
         else setPicked(null);
         return;
       }
@@ -501,6 +514,9 @@ function Bets() {
         </div>
       </div>
 
+      {/* BT-169: on a wide window the day rail stands at the right, from the tabs' line down; the table keeps its width */}
+      <div className={wide ? 'flex items-start gap-3' : ''}>
+      <div className={`space-y-3 ${wide ? `${TABLE_CARD} shrink-0` : ''}`}>
       <div role="tablist" aria-label="Show" className="flex items-center gap-1 border-b border-zinc-800">
         {TABS.map((t) => (
           <button
@@ -580,6 +596,9 @@ function Bets() {
           <p className="py-10 text-center text-sm text-zinc-500">Loading…</p>
         )}
       </section>
+      </div>
+      {wide && loaded && <DayRail bets={scoped} open={detail} onClose={() => setDetail(null)} game={gameFilter?.key ?? null} onGame={setGameFilter} />}
+      </div>
       {marquee && <div aria-hidden className="pointer-events-none fixed z-40 rounded-sm border border-sky-400/70 bg-sky-400/10" style={marquee} data-testid="marquee" />}
       {multiActive && <BulkBar rows={multiRows} rollover={rollover} clear={() => setMulti(new Set())} fmt={(n, signed) => formatMoney(n, scope, signed)} />}
       {multiActive && <div aria-hidden className="h-16" />}

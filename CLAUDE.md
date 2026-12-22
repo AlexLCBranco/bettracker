@@ -90,6 +90,8 @@ the whole website, but a redesign wider than a backlog item asks for is talked t
 - The Bets table's widths (BT-150): columns are fixed and the table stops growing at 1416px, so the numbers stay near the names. Nothing is cut with "…": text wraps, and buttons that do not fit wrap in
 - Folding (BT-168, `src/lib/folds.ts`, `src/components/useFolds.ts`): the arrow of any row with lines under it, and "Hide legs" (Bets page only, `hideLegs` on `BetTable`). The view `folds` is a step of ← → and is also kept in
   localStorage, so a reload keeps it. A folded row must still do everything from its main line: a box that opens on a line under it (the cash-out) opens on the main line instead.
+- The day rail (BT-169, `src/lib/dayRail.ts`, `src/components/DayRail.tsx`): only from 1815px wide (`useRailRoom`), so the table keeps its 1416px; narrower, nothing of it exists. It fetches nothing. `detail` (the row shown in it) is set by a click on the row itself,
+  never by its buttons, and is `quiet` in the view history like the selected row. A rollover counts its first stake there, and money kinds are never added together.
   the actions cell; never widen a column for one row. The no brainer tint is `NB_TINT` on the `<tr>`.
 - A ladder on bonus money: what a rung puts on the next one, and in which money, is `ridesOn` (`src/lib/rollover.ts`): a won bonus rung rides its winnings only, as REAL money
   (`bankedMoney` on the chain, never the first bet's `money`); lost, it costs no real money. The Bonus filter keeps such a ladder whole (`byMoney`).

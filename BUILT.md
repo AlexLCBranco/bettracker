@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-22
+- BT-169 — Bets page: a day rail at the right, and a clicked bet in full (v0.225.0)
+  On a window about 1815 px wide or more, the empty strip shows the day (at stake, if all win, so far, the games, today's planned picks, the day's note), and a click on a bet shows it there with its links and its Pre and Post notes to edit.
 - BT-168 — Fold a dutch or a rollover to its main line (v0.224.0)
   A small arrow at the left of a dutch, rollover, ladder or combination folds it to its main line, "Hide legs" beside "Descriptions" folds them all, and both stay after a reload.
 - BT-167 — "Woulda won" / "Woulda lost" (v0.223.2)

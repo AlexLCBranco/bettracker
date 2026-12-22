@@ -364,7 +364,7 @@ function MoreGames({ games }: { games: { game: string; links: GameMark[] }[] }) 
  * BT-42 / BT-74: one small mark per game page link, opening it in a new tab: the pasted ones, then the ones worked
  * out (BOX, HJ, HR, CAL, SS, FM). Nothing at all when there is none. Same line box as the text: no row gets taller.
  */
-function GameLinkMarks({ links }: { links: GameMark[] }) {
+export function GameLinkMarks({ links }: { links: GameMark[] }) {
   return (
     <span className="ml-1 inline-flex gap-0.5 align-baseline" data-testid="game-links">
       {links.map((l) => (

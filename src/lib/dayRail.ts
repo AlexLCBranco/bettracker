@@ -1,0 +1,151 @@
+// BT-169: what the rail at the right of the bets table says: the app's day in money, its games with the bets on each, and
+// one bet's row in full. Pure; src/components/DayRail.tsx draws it, from what the page already loaded.
+
+import { findNbaGame, markGameKey, type NbaGame, type NbaSchedule } from './boxScore';
+import { countBets, type BetRow } from './dutch';
+import { gameMatchKey } from './gamesInvolved';
+import { ownProfit, ownStake, profit } from './money';
+import { rambleDay } from './ramble';
+import { chainAsBet, chainsOf, chainSummary } from './rollover';
+import { onlyBet } from './shotRow';
+import { displayGame } from './table';
+import { gameTeams, splitGames, type NameCasing } from './tidy';
+import { MONEY, type Bet, type Money } from './types';
+import { asUnitBets } from './units';
+import { tabBets, tabDays } from './view';
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+/** What a chain with a bet in play makes if that bet wins and the money is taken: its payout less the money put in. */
+export function chainIfWon(raw: Bet[], all: Bet[] = raw): number {
+  const won = raw.map((b): Bet => (b.result === 'pending' ? { ...b, result: 'won', banked: false, ...(b.ladder ? { ladder: { ...b.ladder, taken: true } } : {}) } : b));
+  return chainSummary(won, all).profit;
+}
+
+export interface MoneyAmounts {
+  /** What the pending bets have on them; a rollover or ladder counts its own first stake, as everywhere. */
+  stake: number;
+  /** What they make if every one of them wins (a bonus bet: its winnings only). */
+  ifAllWin: number;
+  /** What the settled bets made so far. */
+  soFar: number;
+}
+
+export interface DayMoney extends MoneyAmounts {
+  money: Money;
+  pending: boolean;
+  settled: boolean;
+  /** The same in units, when every bet of this money has a unit size. */
+  units: MoneyAmounts | null;
+}
+
+function amounts(bets: Bet[]): MoneyAmounts & { pending: boolean; settled: boolean } {
+  const out = { stake: 0, ifAllWin: 0, soFar: 0, pending: false, settled: false };
+  const add = (one: Bet, ifWon: () => number) => {
+    if (one.result === 'pending') {
+      out.pending = true;
+      out.stake += ownStake(one);
+      out.ifAllWin += ifWon();
+    } else {
+      out.settled = true;
+      out.soFar += profit(one);
+    }
+  };
+  for (const b of bets) if (!b.rolloverId) add(b, () => profit({ ...b, result: 'won' }));
+  for (const chain of chainsOf(bets).values()) {
+    // money banked, waiting for its next bet: nothing of it is in play today
+    if (chainSummary(chain, bets).outcome === 'open') continue;
+    add(chainAsBet(chain, bets), () => chainIfWon(chain, bets));
+  }
+  return { ...out, stake: round2(out.stake), ifAllWin: round2(out.ifAllWin), soFar: round2(out.soFar) };
+}
+
+/** The bets under a day on the All tab, each once. */
+export const betsOfDay = (bets: Bet[], date: string): Bet[] => tabBets(tabDays(bets, 'all', date).filter((d) => d.date === date));
+
+/** A day's money, one entry per kind in use, never added together. `bets`: the day's (betsOfDay). */
+export function dayMoney(bets: Bet[]): DayMoney[] {
+  // a ladder that began on bonus money goes on in real money: it is one bet, of its first bet's kind
+  const kindOf = new Map<string, Money>([...chainsOf(bets)].map(([id, chain]) => [id, chainSummary(chain).bets[0]!.money]));
+  return MONEY.flatMap((money) => {
+    const mine = bets.filter((b) => (b.rolloverId ? kindOf.get(b.rolloverId) : b.money) === money);
+    const a = amounts(mine);
+    if (!a.pending && !a.settled) return [];
+    const u = asUnitBets(mine);
+    return [{ money, ...a, units: u && amounts(u) }];
+  });
+}
+
+export interface RailGame {
+  key: string;
+  name: string;
+  /** The start (UTC ISO); '' when it is not known. */
+  start: string;
+  /** Bets on it, a dutch or a rollover counted once. */
+  bets: number;
+}
+
+const startOf = (g: NbaGame | null, schedule: NbaSchedule) => (g && schedule.games.find((x) => x[0] === g.id)?.[4]) || '';
+
+/** Every game of a day: the ones with a bet and the rest of the NBA's, by start time; a start not known goes last. */
+export function railGames(date: string, bets: Bet[], schedule: NbaSchedule, index: Map<string, string>, names?: NameCasing): RailGame[] {
+  const mine = bets.filter((b) => (b.gameDate || b.placedDate) === date);
+  return rambleDay(date, { bets: mine, schedule, names })
+    .games.map((g) => ({
+      key: g.key,
+      name: g.name,
+      start: startOf(findNbaGame(schedule, index, g.key, date), schedule),
+      bets: g.hasBet ? countBets(mine.filter((b) => b.legs.some((l) => gameMatchKey(l.game) === g.key))).count : 0,
+    }))
+    .sort((a, b) => (a.start && b.start ? a.start.localeCompare(b.start) : a.start ? -1 : b.start ? 1 : 0));
+}
+
+export interface BetGame {
+  /** What its marks go by (`GameMark.game`). */
+  key: string;
+  name: string;
+  start: string;
+  /** The NBA's id, when it is in the schedule. */
+  id: string | null;
+}
+
+/** The games a row's bets are on, each once. */
+export function betGames(bets: Bet[], schedule: NbaSchedule, index: Map<string, string>, names?: NameCasing): BetGame[] {
+  const out = new Map<string, BetGame>();
+  for (const b of bets)
+    for (const l of b.legs)
+      for (const game of splitGames(l.game)) {
+        const key = markGameKey(game);
+        if (!key || out.has(key)) continue;
+        const nba = gameTeams(game).length === 2 ? findNbaGame(schedule, index, game, b.gameDate) : null;
+        out.set(key, { key, name: displayGame(game, l.sport, names), start: startOf(nba, schedule), id: nba?.id ?? null });
+      }
+  return [...out.values()];
+}
+
+/** The row a key of the table names ("bet:<id>", a dutch's split too, "dutch:<id>", "rollover:<id>"); null once it is gone. */
+export function rowOfKey(key: string | null, bets: Bet[]): BetRow | null {
+  if (!key) return null;
+  const at = key.indexOf(':');
+  const kind = key.slice(0, at);
+  const id = key.slice(at + 1);
+  if (kind === 'bet') {
+    const bet = bets.find((b) => b.id === id);
+    return bet ? { kind, bet } : null;
+  }
+  const mine = bets.filter((b) => (kind === 'dutch' ? b.dutchId : b.rolloverId) === id);
+  if (!mine.length) return null;
+  if (kind === 'dutch') return { kind, dutchId: id, bets: mine };
+  // BT-148: a rollover with one bet is that bet's row
+  const only = onlyBet(mine);
+  return only ? { kind: 'bet', bet: only } : { kind: 'rollover', rolloverId: id, bets: mine };
+}
+
+/** What a bet or a chain still in play makes if it wins; null for a dutch (dutchIfs says it split by split) and once settled. */
+export function toWin(r: BetRow, all: Bet[]): number | null {
+  if (r.kind === 'bet') return r.bet.result === 'pending' ? ownProfit({ ...r.bet, result: 'won' }) : null;
+  return r.kind === 'rollover' && chainSummary(r.bets, all).outcome === 'pending' ? chainIfWon(r.bets, all) : null;
+}
+
+/** "20:30" on this computer's clock; '' when not known. */
+export const startTime = (iso: string) => (iso ? new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '');
