@@ -39,8 +39,7 @@ test('BT-37: cash out, W, W again clears, L, Z, and the Analytics verdict', asyn
   };
   const plain = await size();
 
-  await row.click({ position: { x: 5, y: 5 } });
-  await page.keyboard.press('w');
+  await row.getByRole('button', { name: 'Woulda won' }).click();
   const chip = row.getByTestId('woulda-chip');
   await expect(chip).toHaveText(/^Woulda won · left R\$\s43,00$/);
   await expect(chip).toHaveCSS('text-transform', 'uppercase');
@@ -49,7 +48,8 @@ test('BT-37: cash out, W, W again clears, L, Z, and the Analytics verdict', asyn
   // alignment: the pill and the row keep their size
   expect(await size()).toEqual(plain);
 
-  await page.keyboard.press('w');
+  await pill.hover();
+  await row.getByRole('button', { name: 'Woulda won' }).click();
   await expect(chip).toHaveCount(0);
   await expect(row.getByTestId('woulda-keys')).toHaveAttribute('data-open', 'true');
   await expect.poll(async () => (await betsTagged(request, tag))[0]).toMatchObject({ wouldHave: null });
@@ -59,11 +59,11 @@ test('BT-37: cash out, W, W again clears, L, Z, and the Analytics verdict', asyn
   await row.getByRole('button', { name: 'Woulda lost' }).click();
   await expect(chip).toHaveText(/^Woulda lost · saved R\$\s145,00$/);
   expect(await size()).toEqual(plain);
-  await page.keyboard.press('z');
+  await page.keyboard.press('Control+z');
   await expect(chip).toHaveCount(0);
   await expect.poll(async () => (await betsTagged(request, tag))[0]).toMatchObject({ wouldHave: null });
 
-  await page.keyboard.press('l');
+  await row.getByRole('button', { name: 'Woulda lost' }).click();
   await expect(chip).toHaveAttribute('data-kind', 'lost');
   await expect.poll(async () => (await betsTagged(request, tag))[0]).toMatchObject({ wouldHave: 'lost' });
   await saved(page);

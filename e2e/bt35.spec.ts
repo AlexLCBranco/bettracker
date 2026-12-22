@@ -40,13 +40,13 @@ test('BT-35: start ladder → next rung → win → take → rungs and profit; Z
   await expect(page.getByTestId('stat-net-value')).toHaveText(/\+R\$\s300,00/);
 
   // Z: take, the win, the rung, the start
-  await page.keyboard.press('z');
+  await page.keyboard.press('Control+z');
   await expect(row.getByTestId('result')).toHaveText('Open');
-  await page.keyboard.press('z');
+  await page.keyboard.press('Control+z');
   await expect(row.getByTestId('result')).toHaveText('Pending');
-  await page.keyboard.press('z');
+  await page.keyboard.press('Control+z');
   await expect(row.getByTestId('type')).toHaveText('Ladder ×1');
-  await page.keyboard.press('z');
+  await page.keyboard.press('Control+z');
   await expect(row).toBeHidden();
   await expect.poll(async () => (await betsTagged(request, tag)).map((b) => [b.rolloverId, b.ladder])).toEqual([[null, null]]);
 });

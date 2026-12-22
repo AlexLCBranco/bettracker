@@ -1,5 +1,5 @@
 // A rollover has its own label and its own Pre / Live / Post notes, above its bets' (as a dutch has, BT-73).
-import { betsTagged, createBet, expect, saved, test } from './helpers';
+import { betsTagged, createBet, expect, rowMenu, saved, test } from './helpers';
 
 test('rollover: label it, write a note on it, reload: both there, its bets untouched', async ({ page, request, tag }) => {
   const r = `ro-${tag}`.replace(/[^A-Za-z0-9_-]/g, '');
@@ -32,9 +32,8 @@ test('rollover: label it, write a note on it, reload: both there, its bets untou
   await expect(row(b1).getByTestId('label-chip')).toHaveText(`${tag} own`);
   await expect(row(b2).getByTestId('label-chip')).toHaveCount(0);
 
-  // T on the selected rollover opens the same editor; the injury button labels it an injury
-  await shot.locator('td').nth(2).click();
-  await page.keyboard.press('t');
+  // the rollover's menu opens the same editor; the injury button labels it an injury
+  await rowMenu(shot, 'Label');
   await expect(page.getByRole('combobox', { name: 'Label' })).toHaveValue(`${tag} whole`);
   await shot.getByTestId('injury-button').click();
   await page.getByRole('combobox', { name: 'Label' }).press('Enter');

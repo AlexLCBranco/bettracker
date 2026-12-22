@@ -93,7 +93,7 @@ export function DescriptionMark({ rowKey, bets, control, byHand = false, own }: 
       <button
         type="button"
         className={`ml-1.5 inline-flex items-center gap-px rounded px-0.5 align-[1px] text-[11px] leading-4 ${open ? 'bg-sky-500/25 text-sky-200' : has ? 'text-sky-300/80 hover:bg-sky-500/20 hover:text-sky-200' : 'text-zinc-600 hover:bg-zinc-800 hover:text-zinc-300'}`}
-        title={open ? `Close the notes (D) · ${state}` : has ? `Open the notes under the row (D) · ${state}` : 'Add a note: Pre, Live or Post (D)'}
+        title={open ? `Close the notes · ${state}` : has ? `Open the notes under the row · ${state}` : 'Add a note: Pre, Live or Post'}
         aria-label={open ? 'Close description' : has ? 'Open description' : 'Add description'}
         aria-expanded={open}
         data-testid="desc-mark"

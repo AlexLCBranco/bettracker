@@ -3,11 +3,9 @@
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Fragment, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useApp } from '@/components/AppProvider';
-import { useToggleNoBrainer } from '@/components/NoBrainer';
 import { BulkBar } from '@/components/BulkBar';
 import { useMarquee } from '@/components/useMarquee';
 import { rangeKeys, selectedRows, toggleKey, topKey } from '@/lib/selection';
-import { onlyBet } from '@/lib/shotRow';
 import { mergeHalves } from '@/lib/table';
 import { Autocomplete } from '@/components/Autocomplete';
 import { BetTable, COLS } from '@/components/BetTable';
@@ -20,22 +18,21 @@ import { RestoreRescale } from '@/components/RestoreRescale';
 import { SELECT_ROW } from '@/components/useOpenLadder';
 import { useMoneyScope, useUnitsView } from '@/components/Money';
 import { isTyping, isUndoKey } from '@/components/Shell';
-import { settleBetKey, settleChainKey, useSettle } from '@/components/useSettle';
+import { useSettle } from '@/components/useSettle';
 import { useRollover } from '@/components/useRollover';
 import { chainSummary, isLadder } from '@/lib/rollover';
 import { parseDateInput, todayISO } from '@/lib/dates';
-import { chainDutchIds, countBets, rowBets, rowKey, rowKeyOf } from '@/lib/dutch';
+import { chainDutchIds, countBets, rowKey, rowKeyOf } from '@/lib/dutch';
 import { useDescriptionControl } from '@/components/Description';
 import { filterBets, NO_FILTERS, type Filters } from '@/lib/filters';
 import { filterChips, withoutChip, type FilterChip } from '@/lib/filterChips';
-import { keyHints } from '@/lib/keyHints';
 import { applyGroups, GROUP_LABEL, groupHref, hasDateGroup, matchGroup, parseGroups, withoutGroup, withoutGroups } from '@/lib/groupFilter';
 import { daysWithGame } from '@/lib/gamesInvolved';
 import { betStart } from '@/lib/boxScore';
 import type { GamesControl } from '@/components/BetTable';
 import { formatMoney } from '@/lib/money';
 import { byMoney } from '@/lib/scope';
-import { SETTLE_KEYS, sharedLegOf } from '@/lib/settle';
+import { sharedLegOf } from '@/lib/settle';
 import { headline } from '@/lib/headline';
 import { periodRange, type Period } from '@/lib/period';
 import { PeriodSwitch, usePeriod } from '@/components/Period';
@@ -58,10 +55,6 @@ const HELP: [string, string][] = [
   ['Right click', 'The row’s menu: settle, edit, delete… (a day’s heading too; Shift+right click: the browser’s own)'],
   ['Double click', 'Edit a cell'],
   ['↑ ↓', 'Move the selection'],
-  ['W L V', 'Won, lost, void'],
-  ['C', 'Cash-out (the amount returned, or a % of the full payout)'],
-  ['W L', 'On a cash-out: woulda won / lost (again: clear)'],
-  ['H J', 'Half-won, half-lost'],
   ['U', 'Show amounts as money or units'],
   ['1-9', 'Dutch: toggle a split that won'],
   ['Enter', 'Dutch: confirm (toggled won, rest lost)'],
@@ -70,10 +63,7 @@ const HELP: [string, string][] = [
   ['B', 'Bank a won bet for a rollover; on an open shot, close it'],
   ['A', 'Open shot: add the next leg'],
   ['I', 'Open shot: what if (try a next-leg odd, Enter adds it)'],
-  ['T', 'Label and actual result'],
-  ['X', 'No brainer on / off (a dutch: the whole dutch)'],
-  ['D', 'Description: open / close it under the row'],
-  ['Ctrl+Z or Z', 'Undo the last change: add, edit, delete, settle, ladder or rollover step'],
+  ['Ctrl+Z', 'Undo the last change: add, edit, delete, settle, ladder or rollover step'],
   ['N', 'New bet'],
   ['M', 'Insert money (bankroll)'],
   ['O', 'Odds converter (top bar): type odds in any format, Enter opens New bet with them, Esc clears'],
@@ -83,12 +73,10 @@ const HELP: [string, string][] = [
   ['?', 'Show these keys'],
 ];
 
-const DUTCH_KEYS_HELP = 'A dutch settles with 1-9 to toggle the splits that won, then Enter; 0 (none won), V (void all) or S (shared leg lost).';
-
 /**
  * BT-26: the home page. Headline tiles (BT-55), one row of filters, All / Open / Settled / Banked tabs (BT-95) and the bet table. Settling
- * works from the keyboard on the selected row in any tab, as fast as the old Settle queue: after a settle the next row
- * is selected.
+ * is by mouse, on the row's buttons or its right-click menu (BT-156: no letter settles, labels or marks a bet); after a
+ * settle of the selected row the next one is selected.
  */
 function Bets() {
   const { bets: all, loaded, suggestFor, form, dutchForm, moneyForm, notify, lastUndo, dutchNotes, nba, skippedBets } = useApp();
@@ -274,7 +262,6 @@ function Bets() {
     q.delete('leg');
     window.history.replaceState(null, '', `${window.location.pathname}${q.size ? `?${q}` : ''}`);
   }, [loaded, legParam, selParam, all, rollover, params]);
-  const toggleNoBrainer = useToggleNoBrainer();
 
   // BT-45: several rows selected at once (drag, Ctrl / Shift+click, Ctrl+A); the single keyboard row stays as it was
   const [multiRaw, setMulti] = useState<ReadonlySet<string>>(new Set());
@@ -345,10 +332,7 @@ function Bets() {
   );
 
   const [help, setHelp] = useState(false);
-  // BT-59: the selected row's keys; a click presses the key, through the same handler as the keyboard
-  const hints = useMemo(() => keyHints(selected, all), [selected, all]);
-  const press = (key: string) => handler.current(new KeyboardEvent('keydown', { key, cancelable: true }));
-  // BT-27: the row whose label / actual editor is open; it never opens on its own (settling stays W / L / V)
+  // BT-27: the row whose label / actual editor is open; it never opens on its own (settling never opens it)
   const [annotating, setAnnotating] = useState<string | null>(null);
   const handler = useRef<(e: KeyboardEvent) => void>(() => {});
   useEffect(() => {
@@ -382,39 +366,9 @@ function Bets() {
         return;
       }
       // BT-45: while several rows are selected the single-row keys do nothing, so a stray key cannot settle many bets
-      if (multiActive && k !== 'z') return;
-      if (k === 'z') {
-        e.preventDefault();
-        return settle.undo();
-      }
+      if (multiActive) return;
       if (!selected) return;
-      if (k === 't') {
-        e.preventDefault();
-        // BT-148: a rollover's only bet: T is the bet's own (the rollover's label is in the ⋯ menu)
-        const only = selected.startsWith('rollover:') ? shown.filter((b) => b.rolloverId === selected.slice(9)) : [];
-        const bet = only.length ? onlyBet(only) : null;
-        return setAnnotating(bet ? `bet:${bet.id}` : selected);
-      }
-      // BT-47: D opens or closes the selected row's description (a split: its dutch's)
-      if (k === 'd') {
-        e.preventDefault();
-        const r = allRows.find((x) => rowKey(x) === navKey(selected));
-        if (r) desc.toggle(rowKey(r), rowBets(r));
-        return;
-      }
-      // BT-44: X toggles the no brainer mark (a split marks its whole dutch)
-      if (k === 'x') {
-        e.preventDefault();
-        const one = selected.startsWith('bet:') ? byId.get(selected.slice(4)) : undefined;
-        const dutchId = selected.startsWith('dutch:') ? selected.slice(6) : one?.dutchId;
-        // a ladder's or rollover's row: all its bets
-        const chainOn = selected.startsWith('rollover:') ? shown.filter((b) => b.rolloverId === selected.slice(9)) : [];
-        const rowBets = chainOn.length ? chainOn : dutchId ? shown.filter((b) => b.dutchId === dutchId) : one ? [one] : [];
-        if (!rowBets.length) return notify('X marks a bet, a dutch or a ladder as a no brainer', 'error');
-        void toggleNoBrainer(rowBets);
-        return;
-      }
-      // BT-29: a rollover shot, or a bet in one: B banks / closes, A adds a leg, W / L / V settle its pending bet
+      // BT-29: a rollover shot, or a bet in one: B banks / closes, A adds a leg
       const sel = selected.startsWith('bet:') ? byId.get(selected.slice(4)) : undefined;
       const chainId = selected.startsWith('rollover:') ? selected.slice(9) : sel?.rolloverId;
       const chain = chainId ? all.filter((b) => b.rolloverId === chainId) : [];
@@ -436,11 +390,6 @@ function Bets() {
         if (chain.length && !isLadder(chain) && chainSummary(chain).outcome === 'open') return whatIf.toggle(chainId!);
         return notify('I tries a next-leg odd on an open (banked) shot', 'error');
       }
-      if (selected.startsWith('rollover:')) {
-        if (!(k in SETTLE_KEYS)) return;
-        e.preventDefault();
-        return settleChainKey(settle, notify, chain, k);
-      }
       if (selected.startsWith('dutch:')) {
         const dutchId = selected.slice(6);
         const bets = shown.filter((b) => b.dutchId === dutchId);
@@ -455,24 +404,13 @@ function Bets() {
         } else if (k === '0') {
           e.preventDefault();
           settle.settleDutch(dutchId, bets, 'none');
-        } else if (k === 'v') {
-          e.preventDefault();
-          settle.settleDutch(dutchId, bets, 'void');
         } else if (k === 's') {
           e.preventDefault();
           const sl = sharedLegOf({ kind: 'dutch', key: dutchId, dutchId, bets, pending });
           if ('error' in sl) notify(sl.error, 'error');
           else settle.settleDutch(dutchId, bets, 'shared');
-        } else if (k in SETTLE_KEYS) {
-          e.preventDefault();
-          notify(DUTCH_KEYS_HELP, 'error');
         }
-        return;
       }
-      const b: Bet | undefined = byId.get(selected.slice(4));
-      if (!b || !(k in SETTLE_KEYS)) return;
-      e.preventDefault();
-      settleBetKey(settle, notify, b, k, b.dutchId ? shown.filter((x) => x.dutchId === b.dutchId) : [b]);
     };
   });
   useEffect(() => {
@@ -634,7 +572,7 @@ function Bets() {
             )}
           </button>
         ))}
-        <label className={`${settle.canUndo && lastUndo ? '' : 'ml-auto'} mr-3 flex items-center gap-1.5 text-xs text-zinc-400`} title="Open every bet's description under its row (D opens one)">
+        <label className={`${settle.canUndo && lastUndo ? '' : 'ml-auto'} mr-3 flex items-center gap-1.5 text-xs text-zinc-400`} title="Open every bet's description under its row (the ¶ mark opens one)">
           <input type="checkbox" checked={desc.switchOn} onChange={(e) => setDescSwitch(e.target.checked)} aria-label="Descriptions" />
           Descriptions
         </label>
@@ -643,34 +581,12 @@ function Bets() {
           Show total swing
         </label>
         {settle.canUndo && lastUndo && (
-          <button className="ml-auto max-w-md truncate text-xs text-zinc-400 hover:text-white" title={`Undo: ${lastUndo.label} (Ctrl+Z or Z)`} onClick={settle.undo} data-testid="undo-last">
+          <button className="ml-auto max-w-md truncate text-xs text-zinc-400 hover:text-white" title={`Undo: ${lastUndo.label} (Ctrl+Z)`} onClick={settle.undo} data-testid="undo-last">
             ↶ Undo: {lastUndo.label} <span className="text-zinc-600">· Ctrl+Z</span>
           </button>
         )}
       </div>
 
-      {/* BT-59: the keys that work on the selected row; its height is kept so the table never jumps */}
-      <div className="flex h-6 items-center gap-3 overflow-hidden text-xs text-zinc-400" data-testid="key-hints">
-        {!multiActive &&
-          hints.map((g, i) => (
-            <span key={i} className="flex items-center gap-1.5">
-              {i > 0 && <span className="text-zinc-700">·</span>}
-              {g.map((k) =>
-                k.press ? (
-                  <button key={k.keys} className="flex items-center gap-1 rounded px-1 hover:bg-zinc-800 hover:text-white" onClick={() => press(k.press!)} title={`Press ${k.keys}`} data-testid="key-hint">
-                    <kbd>{k.keys}</kbd>
-                    {k.label}
-                  </button>
-                ) : (
-                  <span key={k.keys} className="flex items-center gap-1 px-1" data-testid="key-hint">
-                    <kbd>{k.keys}</kbd>
-                    {k.label}
-                  </span>
-                ),
-              )}
-            </span>
-          ))}
-      </div>
       <section ref={tableBox} className="card px-2 pb-2" onClickCapture={onTableClick} onContextMenu={onTableMenu}>
         {loaded ? (
           <SwingContext.Provider value={swingOn}>

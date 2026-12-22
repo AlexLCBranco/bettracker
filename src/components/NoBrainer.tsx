@@ -34,7 +34,7 @@ export function useToggleNoBrainer() {
 /** The row's one-click toggle, next to "+ label / result". */
 export function NoBrainerButton({ bets }: { bets: Bet[] }) {
   const toggle = useToggleNoBrainer();
-  return <NBButton on={isOn(bets)} what="no brainer" keyHint onClick={() => void toggle(bets)} />;
+  return <NBButton on={isOn(bets)} what="no brainer" onClick={() => void toggle(bets)} />;
 }
 
 /** One leg's mark on or off: its bet is a no brainer once every leg is. */
@@ -53,11 +53,11 @@ export function LegNoBrainerButton({ bet, index }: { bet: Bet; index: number }) 
   return <NBButton on={on} what={`leg ${index + 1} no brainer`} onClick={() => toggle(bet, index)} />;
 }
 
-function NBButton({ on, what, keyHint, onClick }: { on: boolean; what: string; keyHint?: boolean; onClick(): void }) {
+function NBButton({ on, what, onClick }: { on: boolean; what: string; onClick(): void }) {
   return (
     <button
       className={`whitespace-nowrap rounded px-0.5 py-0.5 text-[11px] hover:bg-zinc-800 ${on ? 'text-yellow-300 hover:text-white' : 'text-zinc-500 hover:text-white'}`}
-      title={`${on ? 'Remove the no brainer mark' : 'Mark as a no brainer'}${keyHint ? ' (X)' : ''}`}
+      title={on ? 'Remove the no brainer mark' : 'Mark as a no brainer'}
       aria-label={`${on ? 'Remove' : 'Mark'} ${what}`}
       aria-pressed={on}
       data-testid="toggle-no-brainer"

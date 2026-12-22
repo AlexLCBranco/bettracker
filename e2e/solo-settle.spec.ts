@@ -33,8 +33,8 @@ test('row T editor: the settle toggle is off by default; switched on, Save settl
   const box = page.getByRole('combobox', { name: 'Actual result and label' });
 
   // off by default: saves the actual only
-  await page.locator(`[data-bet-id="${a.id}"]`).getByTestId('bet-sub').click();
-  await page.keyboard.press('t');
+  await page.locator(`[data-bet-id="${a.id}"]`).hover();
+  await page.locator(`[data-bet-id="${a.id}"]`).getByRole('button', { name: 'Label and actual result' }).click();
   await box.fill('27 pts');
   await expect(page.getByTestId('settle-from-actual')).toHaveText('Settle: Lost');
   await box.press('Enter');
@@ -42,8 +42,8 @@ test('row T editor: the settle toggle is off by default; switched on, Save settl
   expect((await betsTagged(request, tag)).find((x) => x.id === a.id)!.result).toBe('pending');
 
   // switched on: the result goes with it
-  await page.locator(`[data-bet-id="${b.id}"]`).getByTestId('bet-sub').click();
-  await page.keyboard.press('t');
+  await page.locator(`[data-bet-id="${b.id}"]`).hover();
+  await page.locator(`[data-bet-id="${b.id}"]`).getByRole('button', { name: 'Label and actual result' }).click();
   await box.fill('31 pts');
   await page.getByTestId('settle-from-actual').click();
   await expect(page.getByTestId('settle-from-actual')).toHaveAttribute('aria-pressed', 'true');

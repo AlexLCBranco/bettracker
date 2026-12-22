@@ -1,6 +1,6 @@
 // BT-106: W / L on the dutch splits that are a rollover's second bet. Owner's shape: Bet 1 won, Bet 2 a two-split
 // dutch, live, on the 2nd half.
-import { betsTagged, createBet, expect, saved, test } from './helpers';
+import { betsTagged, createBet, expect, rowMenu, saved, test } from './helpers';
 
 async function shot(request: Parameters<typeof createBet>[0], tag: string) {
   const rolloverId = `ro-${tag}`;
@@ -12,7 +12,7 @@ async function shot(request: Parameters<typeof createBet>[0], tag: string) {
   return { a, b };
 }
 
-for (const how of ['click', 'keys'] as const) {
+for (const how of ['click', 'menu'] as const) {
   test(`BT-106: W / L settle the dutch splits inside a rollover (${how})`, async ({ page, request, tag }) => {
     const { a, b } = await shot(request, tag);
     await page.goto('/?tab=open');
@@ -28,11 +28,9 @@ for (const how of ['click', 'keys'] as const) {
       await rowB.hover();
       await rowB.getByLabel('Mark Lost').click();
     } else {
-      await rowA.getByTestId('bet-text').first().click();
-      await page.keyboard.press('w');
+      await rowMenu(rowA, 'Won');
       await expect(rowA.getByTestId('result')).toHaveText('Won');
-      await rowB.getByTestId('bet-text').first().click();
-      await page.keyboard.press('l');
+      await rowMenu(rowB, 'Lost');
     }
     // the shot is won (bet 2's dutch returned more than its stake), so it leaves Open; All shows it settled
     await expect(ro).toHaveCount(0);
@@ -45,15 +43,15 @@ for (const how of ['click', 'keys'] as const) {
     await expect(rowA.getByTestId('result')).toHaveText('Won');
     await expect(rowB.getByTestId('result')).toHaveText('Lost');
     // undo twice brings both back to Pending
-    await page.keyboard.press('z');
-    await page.keyboard.press('z');
+    await page.keyboard.press('Control+z');
+    await page.keyboard.press('Control+z');
     await expect(rowA.getByTestId('result')).toHaveText('Pending');
     await expect(rowB.getByTestId('result')).toHaveText('Pending');
     await expect(ro.getByTestId('result')).toHaveText('Pending');
   });
 }
 
-test('BT-106: woulda W / L on a cashed-out split inside a rollover answer a click and a key', async ({ page, request, tag }) => {
+test('BT-106: woulda W / L on a cashed-out split inside a rollover answer a click', async ({ page, request, tag }) => {
   const { a } = await shot(request, tag);
   await request.patch(`/api/bets/${a.id}`, { data: { result: 'cash-out', cashout: 50 } });
   await page.goto('/?tab=all');
@@ -62,7 +60,8 @@ test('BT-106: woulda W / L on a cashed-out split inside a rollover answer a clic
   await expect(rowA.getByTestId('result')).toContainText('Cash-out');
   await rowA.getByLabel('Woulda won').click();
   await expect(rowA.getByTestId('woulda-chip')).toContainText(/won/i);
-  await page.keyboard.press('l');
+  await rowA.getByTestId('result').hover();
+  await rowA.getByLabel('Woulda lost').click();
   await expect(rowA.getByTestId('woulda-chip')).toContainText(/lost/i);
   await saved(page);
   expect((await betsTagged(request, tag)).find((x) => x.id === a.id)!.wouldHave).toBe('lost');

@@ -1,5 +1,5 @@
 // BT-34: the blue C button opens the cash-out box; an amount or a percentage of the full payout, both shown.
-import { betsTagged, createBet, expect, test } from './helpers';
+import { betsTagged, createBet, expect, rowMenu, test } from './helpers';
 
 test('BT-34: click C → 70% → both values shown → Enter → cash-out and profit → Z undoes', async ({ page, request, tag }) => {
   const b = await createBet(request, { betText: `${tag} cash me`, stake: 100, odds: 2 });
@@ -8,7 +8,7 @@ test('BT-34: click C → 70% → both values shown → Enter → cash-out and pr
   const row = page.locator(`[data-bet-id="${b.id}"]`);
   const c = row.getByTestId('cashout-button');
   await expect(c).toHaveText('C');
-  await expect(c).toHaveAttribute('title', 'Cash-out (C)');
+  await expect(c).toHaveAttribute('title', 'Cash-out');
   // saturated blue, not V's grey
   const color = await c.evaluate((el) => getComputedStyle(el).color);
   expect(color).not.toBe(await row.getByRole('button', { name: 'Mark Void' }).evaluate((el) => getComputedStyle(el).color));
@@ -26,7 +26,7 @@ test('BT-34: click C → 70% → both values shown → Enter → cash-out and pr
   await expect(row.getByTestId('profit')).toHaveText(/\+R\$\s40,00/);
   await expect.poll(async () => (await betsTagged(request, tag))[0]).toMatchObject({ result: 'cash-out', cashout: 140 });
 
-  await page.keyboard.press('z');
+  await page.keyboard.press('Control+z');
   await expect(row.getByTestId('result')).toHaveText('Pending');
   await expect.poll(async () => (await betsTagged(request, tag))[0]).toMatchObject({ result: 'pending', cashout: null });
 });
@@ -43,9 +43,8 @@ test('BT-34: the % toggle is remembered and an amount still works; Esc closes', 
   await row.getByLabel('Cash-out amount').press('Escape');
   await expect(row.getByTestId('cashout-box')).toBeHidden();
 
-  // reopened (with the C key on the selected row): the % mode is remembered; switching to R$ reads an amount
-  await row.click();
-  await page.keyboard.press('c');
+  // reopened (from the row's menu): the % mode is remembered; switching to R$ reads an amount
+  await rowMenu(row, 'Cash-out');
   await expect(row.getByRole('radio', { name: '%' })).toHaveAttribute('aria-checked', 'true');
   await row.getByRole('radio', { name: 'R$' }).click();
   await row.getByLabel('Cash-out amount').fill('12,50');

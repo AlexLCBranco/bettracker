@@ -71,7 +71,7 @@ the whole website, but a redesign wider than a backlog item asks for is talked t
   The wins to remind of are `readyLadders` (`src/lib/ladderReady.ts`, shown by `src/components/LadderReady.tsx`), worked out each time; only
   dismissals are saved (table `ladder_dismissed`, sent with `/api/units`). Wins older than BT-138 were dismissed once, when it first opened the database.
 - The Ladders page (BT-139, `/ladders`: Log, and the sim at `?tab=sim`) stores only the ladders waiting for a first bet: the rest is the Bets log's ladders. Lists and record are `src/lib/ladderLog.ts`; its rows are
-  `BetTable` with `ladderLog`, never a second ladder row, and a new settle key goes in `useSettle.ts` (`settleBetKey`, `settleChainKey`), used by both pages. All time, no period. The ladder
+  `BetTable` with `ladderLog`, never a second ladder row, and its settle keys are in `useSettle.ts` (`settleBetKey`, `settleChainKey`). All time, no period. The ladder
   figures live only here (Analytics keeps the Ladder row of its Type breakdown). `/ladder-sim` and `/analytics?tab=ladders` go there in the browser.
 - "In ladders" at Net on the Bets and Analytics pages is `inLadders` (`src/lib/ladderLog.ts`): what is in ladders now, no period and no filter, one amount per money type, never added to Net. A ladder is never a banked shot: not in `bankedItems` (top bar) nor on the Banked tab. The Analytics Calendar shows `bankedItems` too, on the day of the shot's newest bet: never in that day's net or its pending count.
 - A rollover with one bet is one row (BT-148, `shotRows` / `onlyBet` in `src/lib/shotRow.ts`): the bet's own row, keyed `rollover:<id>`, that also takes the header's buttons, menu and notes; a new action on the
@@ -84,6 +84,7 @@ the whole website, but a redesign wider than a backlog item asks for is talked t
   wrap or grow. Layers inside the table: rows up to `z-10`, band 11, heading 12. A row's `scroll-mt` (`ROW`) clears both.
 - A row's menu (BT-154, `src/components/RowMenu.tsx`): the "⋯" and a right-click on the row (`tr`) open one list, settle items first (`settleItems`, the buttons' own code). `bare` = right-click only (a split, a leg, a day's heading).
   Links, text boxes and dialogs keep the browser's menu. A right-click selects with `select(key, true)`: the page must not scroll to that row, a scroll that moves it closes the menu.
+- No letter settles, labels or marks a bet on the Bets page (BT-156, owner: "the keyboard shortcuts only glitch shit out"): W L V C H J T D X Z stay unused there; undo is Ctrl+Z. The Ladders and PP pages keep their own keys.
 - The Bets table's widths (BT-150): columns are fixed and the table stops growing at 1416px, so the numbers stay near the names. Nothing is cut with "…": text wraps, and buttons that do not fit wrap in
   the actions cell; never widen a column for one row. The no brainer tint is `NB_TINT` on the `<tr>`.
 - A ladder on bonus money: what a rung puts on the next one, and in which money, is `ridesOn` (`src/lib/rollover.ts`): a won bonus rung rides its winnings only, as REAL money

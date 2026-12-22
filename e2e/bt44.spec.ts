@@ -1,7 +1,7 @@
 // BT-44: the "no brainer" mark, toggled from the row and with X.
 import { betsTagged, createBet, expect, saved, test } from './helpers';
 
-test('no brainer: toggle from the row, tinted row and chip, kept after a reload, X turns it off', async ({ page, request, tag }) => {
+test('no brainer: toggle from the row, tinted row and chip, kept after a reload, off again', async ({ page, request, tag }) => {
   const b = await createBet(request, { betText: `${tag} jokic 10+ reb`, legs: [{ selection: `${tag} jokic 10+ reb`, odds: 2 }] });
   await page.goto('/');
   await page.getByLabel('Search bets').fill(tag);
@@ -28,10 +28,10 @@ test('no brainer: toggle from the row, tinted row and chip, kept after a reload,
   await expect(row.getByTestId('no-brainer-chip')).toBeVisible();
   await expect(row).toHaveAttribute('data-no-brainer', 'true');
 
-  // X on the selected row turns it off
+  // the same button turns it off
   await page.getByLabel('Search bets').blur();
-  await row.locator('[data-col=profit]').click();
-  await page.keyboard.press('x');
+  await row.hover();
+  await row.getByRole('button', { name: 'Remove no brainer' }).click();
   await expect(row.getByTestId('no-brainer-chip')).toHaveCount(0);
   await saved(page);
   expect((await betsTagged(request, tag))[0]!.noBrainer).toBe(false);

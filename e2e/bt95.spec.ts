@@ -1,5 +1,5 @@
 // BT-95: the Bets page tabs are All · Open · Settled · Banked. Open: the bets ready to settle first, then the later ones.
-import { betsTagged, createBet, expect, test } from './helpers';
+import { betsTagged, createBet, expect, rowMenu, test } from './helpers';
 import type { Locator } from '@playwright/test';
 
 const before = async (a: Locator, b: Locator) => a.evaluate((x, y) => !!(x.compareDocumentPosition(y) & Node.DOCUMENT_POSITION_FOLLOWING), await b.elementHandle());
@@ -32,8 +32,8 @@ test('BT-95: Open holds Ready to settle then Later; settling moves a bet to Sett
   await page.keyboard.press('ArrowDown');
   await expect(dueRow).toHaveAttribute('data-selected', 'true');
 
-  // W settles it: it leaves Open (its line goes with it) and is on Settled
-  await page.keyboard.press('w');
+  // settled: it leaves Open (its line goes with it) and is on Settled
+  await rowMenu(dueRow, 'Won');
   await expect.poll(async () => (await betsTagged(request, tag)).find((b) => b.id === due.id)?.result).toBe('won');
   await expect(dueRow).toHaveCount(0);
   await expect(page.getByTestId('open-section')).toHaveText(['Later']);

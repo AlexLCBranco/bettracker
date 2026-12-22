@@ -54,8 +54,8 @@ const ACTION_LABEL = (a: DutchRowAction, bets: Bet[]) =>
   a === 'none' ? 'None won' : a === 'all' ? 'All won' : a === 'void' ? 'Void' : a === 'shared' ? 'Shared leg lost' : a.length ? `Won: ${a.map((i) => betLabel(bets.filter((b) => b.result === 'pending')[i]!)).join(', ')}` : 'None won';
 
 /**
- * BT-26: settling on the Bets page, by key or button: the old Settle queue's functions with one undo history for the
- * page (Z undoes the last, several steps back). `settled(key)` runs after a settle (to move the selection on),
+ * BT-26: settling on the Bets page: the old Settle queue's functions with one undo history for the
+ * page (Ctrl+Z undoes the last, several steps back). `settled(key)` runs after a settle (to move the selection on),
  * `restored(key)` after an undo (to select that row again).
  */
 export function useSettle({ settled, restored }: { settled(key: string): void; restored(key: string): void }): Settler {
@@ -105,7 +105,7 @@ export function useSettle({ settled, restored }: { settled(key: string): void; r
       const unpriced = b.type === 'combination' && own?.result === 'pending' && !!own.legs?.every((l) => l.result === 'won' || l.result === 'void');
       const moved = changes.filter((c) => c.id !== b.id || c.result !== b.result).length;
       if (changes.length) pushChanges(group, changes, `bet:${b.id}`, `Leg ${RESULT_LABEL[r]}: ${leg?.selection || 'leg'}${moved > 1 ? ` · ${changes.length} bets` : ''}`);
-      if (unpriced) notify('The void leg has no odds to take off: type what the bet pays now in its odds, then press W', 'error');
+      if (unpriced) notify('The void leg has no odds to take off: type what the bet pays now in its odds, then mark it won', 'error');
     },
     settleDutch(dutchId, bets, action) {
       const step = settleDutchRow(dutchId, bets, action);

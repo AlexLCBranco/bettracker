@@ -18,17 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-156 — The letter keys and their hint bar are gone
-**In short:** W, L, V, C, H, J, T, D and X no longer do anything on the Bets page, and the bar that lists them is removed.
-**Batch:** F
-**Why (owner, 2026-12-21, with a picture of the key hints):** "the keyboard shortcuts only glitch shit out cause i think that im selecting somewhere else to type and bettracker just goes crazy", then "these can go". A letter typed while the cursor is not in a text box acts on the selected row, so typing a team name can settle a bet.
-**What:**
-- Build after BT-154. Before removing a key, confirm its action can be done with the mouse: won / lost / void / cash-out (buttons and BT-154's menu), half-won / half-lost (BT-154's menu; if they are keyboard-only today, the menu is where they live from now on), label, description, no brainer (their own controls). Anything that would be lost goes in the "⋯" menu first.
-- Remove those nine single-letter keys from the Bets page's key handler and remove the key hints bar (BT-59) with the code that builds it (`keyHints`).
-- Stay: arrows, Esc, undo (Ctrl+Z and the "z" key only if it cannot be typed by accident; if in doubt keep Ctrl+Z only), "?" help, Ctrl+A and the marquee keys of BT-45. Update the "?" help so it lists only what still works.
-- Other pages' own keys are not part of this item.
-**Tests:** e2e: with a pending row selected, pressing w, l, v, c, h, j, t, d, x changes nothing; the hints bar is not in the page; every one of those nine actions is done once with the mouse.
-
 ### BT-157 — Confidence, 1 to 5, on a bet
 **In short:** A bet can carry how sure you were, from 1 to 5, set when you place it and shown as "3/5".
 **Batch:** G

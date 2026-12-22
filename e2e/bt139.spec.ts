@@ -82,7 +82,7 @@ test('BT-139: a ladder on both pages: won here, seen in Bets, next rung, taken, 
   await page.keyboard.press('Control+z');
   await expect(playing.getByTestId('result')).toHaveText('Open');
   expect(await record(page)).toEqual([won, lost]);
-  await page.keyboard.press('z');
+  await page.keyboard.press('Control+z');
   await expect(playing.getByTestId('result')).toHaveText('Pending');
   await saved(page);
   await page.getByRole('link', { name: 'Bets', exact: true }).click();
@@ -102,7 +102,7 @@ test('BT-139: a ready win is the same line on both pages; "View ladder" opens th
   await page.getByRole('link', { name: 'Bets', exact: true }).click();
   await expect(page.getByTestId('stats')).toBeVisible();
   await expect(line).toHaveCount(0);
-  await page.keyboard.press('z');
+  await page.keyboard.press('Control+z');
   await expect(line).toHaveCount(1);
 
   // started from this page; another ladder beside it

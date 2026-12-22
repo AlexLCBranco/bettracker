@@ -1,5 +1,5 @@
 // BT-27: label chip and actual results on a bet.
-import { betsTagged, createBet, expect, test } from './helpers';
+import { betsTagged, createBet, expect, rowMenu, test } from './helpers';
 import type { Page } from '@playwright/test';
 
 async function search(page: Page, tag: string) {
@@ -18,8 +18,8 @@ test('BT-27: T on a solo row: "24 pts #label" saves the actual and the label; Es
   await expect(row.getByTestId('label-chip')).toHaveCount(0);
   await expect(row.getByTestId('actual')).toHaveCount(0);
 
-  await row.getByTestId('bet-sub').click();
-  await page.keyboard.press('t');
+  await row.hover();
+  await row.getByRole('button', { name: 'Label and actual result' }).click();
   const box = page.getByRole('combobox', { name: 'Actual result and label' });
   await expect(box).toBeFocused();
   await box.fill(`24 pts #${label}`);
@@ -27,7 +27,8 @@ test('BT-27: T on a solo row: "24 pts #label" saves the actual and the label; Es
   await expect(page.getByTestId('annotator')).toHaveCount(0);
   expect((await betsTagged(request, tag)).find((b) => b.id === solo.id)!.label).toBe(''); // Esc saved nothing
 
-  await page.keyboard.press('t');
+  await row.hover();
+  await row.getByRole('button', { name: 'Label and actual result' }).click();
   await box.fill(`24 pts #${label}`);
   await box.press('Enter');
   await expect(page.getByTestId('annotator')).toHaveCount(0);
@@ -77,8 +78,7 @@ test('BT-27: T on a solo row: "24 pts #label" saves the actual and the label; Es
   await box.press('Escape');
 
   // settling never opens the editor
-  await otherRow.getByTestId('bet-sub').click();
-  await page.keyboard.press('w');
+  await rowMenu(otherRow, 'Won');
   await expect.poll(async () => (await betsTagged(request, tag)).find((b) => b.id === other.id)!.result).toBe('won');
   await expect(page.getByTestId('annotator')).toHaveCount(0);
 });
@@ -98,8 +98,8 @@ test('BT-27: a lost combination lists every losing leg with what happened; no "l
   const row = page.locator(`[data-bet-id="${combo.id}"]`);
   await search(page, tag);
   await expect(row.getByTestId('loss-line')).toHaveCount(0); // two legs not set: nothing to list yet
-  await row.locator('[data-col=profit]').click();
-  await page.keyboard.press('t');
+  await row.hover();
+  await row.getByRole('button', { name: 'Label and actual result' }).click();
   await page.getByLabel('Actual: Jokic 12+ ass').fill('11'); // a stat line under 12+: that leg lost on its own
   await page.getByLabel('Actual: Celtics ML').fill('111-112');
   await page.getByRole('button', { name: 'Celtics ML result: pending' }).click(); // → won

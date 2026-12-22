@@ -19,9 +19,8 @@ test('descriptions: D opens it under the row, click away saves, Esc discards, th
   await expect(row(c).getByTestId('desc-mark')).toHaveAttribute('data-filled', 'post');
   await expect(row(b).getByTestId('desc-mark')).not.toHaveAttribute('data-filled');
 
-  // D on a row without one opens empty boxes; typing then clicking away saves
-  await row(b).locator('td').first().click();
-  await page.keyboard.press('d');
+  // the mark on a row without one opens empty boxes; typing then clicking away saves
+  await row(b).getByTestId('desc-mark').click();
   await expect(descRow(b)).toBeVisible();
   await descRow(b).getByLabel('Pre note').fill('typed from the table');
   await page.getByTestId('stats').click({ position: { x: 4, y: 4 } });

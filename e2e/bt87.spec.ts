@@ -35,7 +35,7 @@ test('BT-87: tick on the form, win → Banked by itself; Z undoes the banking to
   await expect(page.getByRole('status')).toContainText('Banked:');
 
   // undo the settle: pending again, not banked, still set to bank on a win
-  await page.keyboard.press('z');
+  await page.keyboard.press('Control+z');
   await expect.poll(async () => { const b = await one(request, tag); return [b.result, b.banked, b.rolloverId, b.bankOnWin]; }).toEqual(['pending', false, null, true]);
   await expect(row.getByTestId('bank-on-win')).toBeVisible();
 

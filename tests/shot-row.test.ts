@@ -1,6 +1,5 @@
 // BT-148: a rollover with one bet is one row; from two legs on it is a header over its legs.
 import { describe, expect, it } from 'vitest';
-import { keyHints } from '@/lib/keyHints';
 import { onlyBet, shotLine, shotRows } from '@/lib/shotRow';
 import type { Bet } from '@/lib/types';
 import { bet } from './helpers';
@@ -34,9 +33,8 @@ describe('BT-148: the rows of a rollover', () => {
     expect(shotRows([won({ banked: false, result: 'pending' })])).toMatchObject({ rows: 1, line: 'Rollover' });
   });
 
-  it("its row takes the bet's keys: a cash-out still asks what would have happened", () => {
+  it("a cashed-out one is still one bet", () => {
     const b = won({ result: 'cash-out', cashout: 1400 });
     expect(onlyBet([b])?.id).toBe(b.id);
-    expect(keyHints('rollover:r', [b])[0]!.map((h) => h.label)).toEqual(['woulda won', 'woulda lost']);
   });
 });

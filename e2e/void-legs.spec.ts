@@ -35,7 +35,7 @@ test('two legs won and one void: the rung is won at the reduced odds; undo resto
   await saved(page);
   expect(await stored()).toEqual([['won', 2.4, 3.36, 'won,won,void']]);
 
-  for (let i = 0; i < 3; i++) await page.keyboard.press('z');
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Control+z');
   await expect(ladder).toHaveAttribute('data-outcome', 'pending');
   await expect(ladder.getByTestId('rollover-odds')).toContainText('3.36');
   await saved(page);

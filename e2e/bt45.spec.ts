@@ -39,7 +39,7 @@ test('marquee: drag over three rows, read the totals, bulk Won then undo', async
   for (const i of [1, 2, 3]) await expect(rows[i]!).toHaveAttribute('data-multi', 'true');
   await expect(rows[0]!).not.toHaveAttribute('data-multi', 'true');
 
-  // single-row keys do nothing while several rows are selected
+  // a letter does nothing while several rows are selected
   await page.keyboard.press('w');
   await page.waitForTimeout(300);
   expect((await betsTagged(request, tag)).every((b) => b.result === 'pending')).toBe(true);

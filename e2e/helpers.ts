@@ -1,4 +1,4 @@
-import { test as base, expect, type APIRequestContext, type Page, type Response } from '@playwright/test';
+import { test as base, expect, type APIRequestContext, type Locator, type Page, type Response } from '@playwright/test';
 import type { Bet } from '../src/lib/types';
 import { patchPage, patchRequest } from './base';
 import { deleteBatchIds, deleteEntryIds, deleteIds, deleteMissionIds, listBatches, listEntries, listMissions } from './cleanup';
@@ -107,6 +107,12 @@ export const test = base.extend<{ tag: string }>({
 });
 
 export { expect };
+
+/** Picks an action in a row's right-click menu (BT-154). `cell`: where to click, the +/- cell unless told. */
+export async function rowMenu(row: Locator, name: string, cell: Locator = row.locator('[data-col=profit]')) {
+  await cell.click({ button: 'right' });
+  await row.page().getByRole('menu').getByRole('menuitem', { name, exact: true }).click();
+}
 
 /** BT-60: the money scope and units switches live in the top bar's menu: opens it when closed, returns its panel. */
 export async function viewMenu(page: Page) {

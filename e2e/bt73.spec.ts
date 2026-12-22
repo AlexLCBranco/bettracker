@@ -1,5 +1,5 @@
 // BT-73: a dutch has its own label and its own Pre / Live / Post notes, above its splits'.
-import { betsTagged, createBet, expect, saved, test } from './helpers';
+import { betsTagged, createBet, expect, rowMenu, saved, test } from './helpers';
 
 test('BT-73: label a pending dutch, write a dutch note, reload: both there, the splits untouched', async ({ page, request, tag }) => {
   const d = `${tag}-d`;
@@ -39,9 +39,8 @@ test('BT-73: label a pending dutch, write a dutch note, reload: both there, the 
   await expect(split(s1).getByTestId('label-chip')).toHaveText(`${tag} own`);
   await expect(split(s2).getByTestId('label-chip')).toHaveCount(0);
 
-  // T on the selected dutch opens the same editor, on the dutch's label
-  await dutch.locator('td').nth(2).click();
-  await page.keyboard.press('t');
+  // the dutch's menu opens the same editor, on the dutch's label
+  await rowMenu(dutch, 'Label / result');
   await expect(page.getByRole('combobox', { name: 'Label' })).toHaveValue(`${tag} whole`);
   await page.keyboard.press('Escape');
 

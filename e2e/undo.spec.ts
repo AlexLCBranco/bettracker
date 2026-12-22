@@ -1,5 +1,5 @@
 // Ctrl+Z undoes the last change to the bets (add, edit, delete); "Remove from ladder" keeps the bet as a plain bet.
-import { betsTagged, createBet, expect, saved, test } from './helpers';
+import { betsTagged, createBet, expect, rowMenu, saved, test } from './helpers';
 
 test('Ctrl+Z: a bet added by mistake goes; an edit goes back; a deleted bet comes back as it was', async ({ page, request, tag }) => {
   await page.goto('/');
@@ -108,9 +108,8 @@ test('a slow server: settle then Z at once saves in order, "saving…" shows, an
     await route.continue();
   });
   const row = page.locator(`[data-bet-id="${b.id}"]`).first();
-  await row.click();
-  await page.keyboard.press('l');
-  await page.keyboard.press('z');
+  await rowMenu(row, 'Lost');
+  await page.keyboard.press('Control+z');
   await expect(page.getByTestId('saving')).toBeVisible();
   await saved(page);
   await expect(page.getByTestId('saving')).toBeHidden();
@@ -171,8 +170,7 @@ test('a slow server: delete a ladder of two rungs and press Ctrl+Z at once, the 
   await page.goto('/');
   await page.getByLabel('Search bets').fill(tag);
   // a change before the delete: Ctrl+Z must not undo this one
-  await page.locator(`[data-bet-id="${other.id}"]`).first().click();
-  await page.keyboard.press('l');
+  await rowMenu(page.locator(`[data-bet-id="${other.id}"]`).first(), 'Lost');
   await saved(page);
   await page.route('**/api/bets/*', async (route) => {
     if (route.request().method() === 'DELETE') await new Promise((r) => setTimeout(r, 1000));

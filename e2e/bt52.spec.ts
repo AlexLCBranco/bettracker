@@ -44,9 +44,8 @@ test('BT-52: add a note from a row with none, switch slots, links, D, the switch
   await expect.poll(async () => (await betsTagged(request, tag)).find((x) => x.id === none.id)).toMatchObject({ preAnalysis: 'pre thought', liveAnalysis: 'live thought', postAnalysis: 'post thought' });
   await expect(row(none).getByTestId('desc-mark')).toHaveAttribute('data-filled', 'pre,live,post');
 
-  // D on the selected row opens it on its last filled slot; the link is a real link, new tab
-  await row(live).locator('td').first().click();
-  await page.keyboard.press('d');
+  // the mark opens it on its last filled slot; the link is a real link, new tab
+  await row(live).getByTestId('desc-mark').click();
   const lr = descRow(`bet:${live.id}`);
   await expect(lr).toHaveAttribute('data-slot', 'live');
   const link = lr.getByTestId('note-link');

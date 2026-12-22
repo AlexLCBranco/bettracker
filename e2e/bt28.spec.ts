@@ -49,7 +49,7 @@ test('BT-28: L on a shared leg of a dutch → every split and the dutch read Los
       ['lost', 'lost'],
     ]);
 
-  await page.keyboard.press('z');
+  await page.keyboard.press('Control+z');
   await expect(dutch.getByTestId('result')).toHaveText('Pending');
   await expect
     .poll(async () => (await betsTagged(request, tag)).map((x) => [x.result, ...x.legs.map((l) => l.result)]))

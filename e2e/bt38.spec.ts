@@ -1,7 +1,7 @@
 // BT-38: units. Set a unit size on the Bankroll page, quick-add a stake in units, toggle U and read the row and the
 // totals in units; nothing in the table moves between money view and units view. The unit settings are global, so
 // each test puts back exactly what was there (the live site's own settings included).
-import { betsTagged, createBet, expect, saved, test, viewMenu } from './helpers';
+import { betsTagged, createBet, expect, rowMenu, saved, test, viewMenu } from './helpers';
 import type { APIRequestContext, Locator, Page } from '@playwright/test';
 import type { UnitSettings } from '../src/lib/units';
 
@@ -60,8 +60,7 @@ test('BT-38: unit size → quick-add "H$1,5u" → U shows units, nothing moves; 
   await page.getByLabel('Search bets').blur();
   const row = page.locator(`[data-bet-id="${b!.id}"]`);
   await expect(row.getByTestId('stake')).toHaveText(/H\$\s150,00/);
-  await row.click({ position: { x: 5, y: 5 } });
-  await page.keyboard.press('w');
+  await rowMenu(row, 'Won');
   await expect(row.getByTestId('profit')).toHaveText(/\+H\$\s150,00/);
   await saved(page);
   const money = await layout(row);

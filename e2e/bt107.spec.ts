@@ -22,12 +22,13 @@ test('BT-107: cash out on Open, the row leaves and the Open count drops; woulda 
   await page.getByLabel('Search bets').fill(tag);
   await expect(page.getByTestId('bet-row')).toHaveCount(1);
 
-  // Settled has it, with the woulda W / L beside it: a click, then a key
+  // Settled has it, with the woulda W / L beside it: a click, then the other
   await page.getByRole('tab', { name: /^Settled/ }).click();
   await expect(row.getByTestId('cashout-amount')).toHaveText(/^R\$\s64,00/);
   await row.getByLabel('Woulda won').click();
   await expect(row.getByTestId('woulda-chip')).toContainText(/won/i);
-  await page.keyboard.press('l');
+  await row.getByTestId('result').hover();
+  await row.getByLabel('Woulda lost').click();
   await expect(row.getByTestId('woulda-chip')).toContainText(/lost/i);
   await saved(page);
   expect((await betsTagged(request, tag)).find((x) => x.id === b.id)!.wouldHave).toBe('lost');

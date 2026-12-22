@@ -403,7 +403,7 @@ interface TableProps {
   /** `stay`: the row is under the mouse, so the page must not scroll to it (BT-154: a scroll closes its menu). */
   select(key: string, stay?: boolean): void;
   settle: Settler;
-  /** BT-27: the row whose label / actual editor is open (T), and how to open or close it. */
+  /** BT-27: the row whose label / actual editor is open, and how to open or close it. */
   annotating: string | null;
   annotate(key: string | null): void;
   /** BT-29: bank, add leg, close. */
@@ -799,7 +799,7 @@ function AnnotateButton({ onClick }: { onClick(): void }) {
   return (
     <button
       className="rounded px-1 py-0.5 text-[11px] text-zinc-500 hover:bg-zinc-800 hover:text-white"
-      title="Label and actual result (T)"
+      title="Label and actual result"
       aria-label="Label and actual result"
       data-testid="annotate"
       onClick={(e) => {
@@ -1062,7 +1062,7 @@ function DutchGroup({ bets, dutchId, twin, was, day, open, toggle, selected, mul
         <td className={ACTIONS}>
           <span className={BUTTONS}>
             {settle.undoShown === dutchId ? (
-              <button className="rounded px-1.5 py-0.5 text-xs font-semibold text-amber-300 hover:bg-amber-600/30" title="Undo the settle (Z)" onClick={settle.undo}>
+              <button className="rounded px-1.5 py-0.5 text-xs font-semibold text-amber-300 hover:bg-amber-600/30" title="Undo the settle (Ctrl+Z)" onClick={settle.undo}>
                 Undo
               </button>
             ) : (
@@ -1083,7 +1083,7 @@ function DutchGroup({ bets, dutchId, twin, was, day, open, toggle, selected, mul
                   Start ladder
                 </button>
               )}
-              {/* a pending dutch shows its settle buttons: its no brainer toggle is in the ⋯ menu (and X) */}
+              {/* a pending dutch shows its settle buttons: its no brainer toggle is in the ⋯ menu */}
               {!pending.length && <NoBrainerButton bets={bets} />}
               {/* BT-73: the label button is always there, pending or settled */}
               <AnnotateButton onClick={annotateHere} />
@@ -1215,6 +1215,7 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, open, toggle, se
   const winFrom = ladder ? betWinOrigin(bets, allBets, dutchNotes, nameCasing) : null;
   const openRow = useOpenRow();
   const [goalOpen, setGoalOpen] = useState(false);
+  const toggleNB = useToggleNoBrainer();
   const router = useRouter();
   // the rollover's own label and notes (each bet under it keeps its own)
   const label = rolloverLabel(dutchNotes[rolloverId]);
@@ -1601,7 +1602,7 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, open, toggle, se
                 <button
                   key={r}
                   className={`rounded px-1.5 py-0.5 text-xs font-semibold ${cls}`}
-                  title={`${RESULT_LABEL[r]} (${k})`}
+                  title={RESULT_LABEL[r]}
                   aria-label={`Mark ${RESULT_LABEL[r]}`}
                   onClick={(e) => {
                     e.stopPropagation();
@@ -1628,12 +1629,12 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, open, toggle, se
                 </button>
               )}
               {winButton}
-              {/* the label button, when the row has no settle or leg buttons to share the column with (always in the ⋯ menu, and T) */}
+              {/* the label button, when the row has no settle or leg buttons to share the column with (always in the ⋯ menu) */}
               {!isOpen && !pendingBet && <AnnotateButton onClick={annotateHere} />}
               <RowMenu
                 label={ladder ? 'More ladder actions' : 'More rollover actions'}
                 onPoint={() => select(key, true)}
-                items={[...(pendingBet ? settleItems(pendingBet, settle, [pendingBet]) : []), ...menu]}
+                items={[...(pendingBet ? settleItems(pendingBet, settle, [pendingBet]) : []), { label: groupNoBrainer(raw, raw.every((b) => b.rolloverId)) ? 'Remove no brainer' : 'Mark no brainer', icon: '★', onClick: () => void toggleNB(raw) }, ...menu]}
               />
             </span>
           </span>
@@ -1982,7 +1983,7 @@ function BetRow({ b, twin, was, day, open, toggle, selected, multi, desc, select
                 {/* BT-18 / BT-23: W / L / V always on unsettled bets (a settled one changes from its result pill) */}
                 {pending &&
                   QUICK_RESULTS.map(({ r, key: k, cls }) => (
-                    <button key={r} className={`rounded px-1.5 py-0.5 text-xs font-semibold ${cls}`} title={`${RESULT_LABEL[r]} (${k})`} aria-label={`Mark ${RESULT_LABEL[r]}`} onClick={() => settle.settleBet(b, r, null, group)}>
+                    <button key={r} className={`rounded px-1.5 py-0.5 text-xs font-semibold ${cls}`} title={RESULT_LABEL[r]} aria-label={`Mark ${RESULT_LABEL[r]}`} onClick={() => settle.settleBet(b, r, null, group)}>
                       {k}
                     </button>
                   ))}
@@ -2175,12 +2176,12 @@ function GoalEditor({ goal, money, onSave, onClose }: { goal: { goalRungs: numbe
   );
 }
 
-/** BT-34: "C", blue, after W / L / V: opens the cash-out box on this bet (same as C on the selected row). */
+/** BT-34: "C", blue, after W / L / V: opens the cash-out box on this bet. */
 function CashoutButton({ onClick }: { onClick(): void }) {
   return (
     <button
       className="rounded px-1.5 py-0.5 text-xs font-bold text-blue-500 hover:bg-blue-600/40 hover:text-blue-300"
-      title="Cash-out (C)"
+      title="Cash-out"
       aria-label="Mark Cash-out"
       data-testid="cashout-button"
       onClick={(e) => {

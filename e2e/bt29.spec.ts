@@ -64,7 +64,7 @@ test('BT-29: bank → add leg → lose loses the first R$ 100 only; Z puts it ba
   await expect(shot.getByTestId('profit')).toHaveText(/-R\$\s100,00/);
   await expect(page.getByTestId('stat-winrate')).toContainText('0W / 1L');
 
-  await page.keyboard.press('z');
+  await page.keyboard.press('Control+z');
   await expect(shot.getByTestId('result')).toHaveText('Pending');
   await expect.poll(async () => (await betsTagged(request, tag)).map((b) => b.result).sort()).toEqual(['pending', 'won']);
 });
@@ -85,9 +85,9 @@ test('BT-29: B banks, B again closes back to a plain won bet; Z undoes the close
   await expect(page.locator(`[data-bet-id="${first.id}"]`).getByTestId('result')).toHaveText('Won');
   await expect.poll(async () => (await betsTagged(request, tag))[0]).toMatchObject({ rolloverId: null, banked: false });
 
-  await page.keyboard.press('z');
+  await page.keyboard.press('Control+z');
   await expect(shot).toHaveAttribute('data-outcome', 'open');
-  await page.keyboard.press('z');
+  await page.keyboard.press('Control+z');
   await expect(shot).toBeHidden();
   await expect.poll(async () => (await betsTagged(request, tag))[0]).toMatchObject({ rolloverId: null, banked: false });
 });
@@ -96,7 +96,7 @@ test('BT-29: Z after adding a leg removes it and the shot is open again', async 
   const first = await wonBet(request, tag);
   await search(page, tag);
   const shot = await bankAndAddLeg(page, tag, first.id);
-  await page.keyboard.press('z');
+  await page.keyboard.press('Control+z');
   await expect(shot).toHaveAttribute('data-outcome', 'open');
   await expect.poll(async () => (await betsTagged(request, tag)).length).toBe(1);
 });

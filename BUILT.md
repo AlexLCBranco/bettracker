@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-22
+- BT-156 — The letter keys and their hint bar are gone (v0.214.0)
+  On the Bets page W, L, V, C, H, J, T, D, X and Z do nothing, so typing outside a box can no longer settle or mark a bet; each action is on the row or its right-click menu, undo is Ctrl+Z, and a ladder or rollover of several bets has "Mark no brainer" in its menu.
 - BT-155 — No bet is selected until you pick one (v0.213.0)
   Opening the Bets page or changing tab selects nothing; a link to a bet still selects it once, and a reload after that starts with nothing selected.
 - BT-154 — Right-click works on the Bets table (v0.212.0)

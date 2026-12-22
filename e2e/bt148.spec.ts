@@ -39,9 +39,8 @@ test('BT-148: one row for one bet, the header comes back with a second leg', asy
   await page.keyboard.press('Escape');
   for (const name of ['Mark no brainer', 'Label and actual result', 'Edit']) await expect(row.getByRole('button', { name, exact: true })).toBeVisible();
 
-  // T is the bet's own box, I the what if, D the notes: all from this one row
-  await row.locator('[data-col=profit]').click();
-  await page.keyboard.press('t');
+  // the bet's own label box, the what if and the notes: all from this one row
+  await row.getByRole('button', { name: 'Label and actual result', exact: true }).click();
   await expect(page.getByRole('combobox', { name: 'Label' })).toHaveValue(`#${tag} mark`);
   await page.keyboard.press('Escape');
   await page.keyboard.press('i');
@@ -63,13 +62,12 @@ test('BT-148: one row for one bet, the header comes back with a second leg', asy
   await saved(page);
 });
 
-test("BT-148: W on a one-bet rollover's cash-out says what would have happened", async ({ page, request, tag }) => {
+test("BT-148: 'Woulda won' on a one-bet rollover's cash-out says what would have happened", async ({ page, request, tag }) => {
   const r = `ro-${tag}`;
   await createBet(request, { betText: `${tag} cashed`, stake: 100, odds: 2, result: 'cash-out', cashout: 140, rolloverId: r, banked: true });
   await open(page, tag);
   const row = page.locator(`[data-key="rollover:${r}"]`);
-  await row.locator('[data-col=profit]').click();
-  await page.keyboard.press('w');
+  await row.getByLabel('Woulda won').click();
   await expect(row.getByTestId('woulda-chip')).toBeVisible();
   await saved(page);
 });
