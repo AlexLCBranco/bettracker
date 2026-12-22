@@ -18,17 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-155 — No bet is selected until you pick one
-**In short:** Loading the Bets page or changing tab selects nothing; a row is selected only by a click or an arrow key.
-**Batch:** F
-**Why (owner, 2026-12-21):** "whenever i load the page theres always a selected bet take that out". Two causes in `src/app/(app)/page.tsx`: the Open tab selects the first bet that is ready to settle by itself (left from the old Settle queue), and a `sel=` in the address selects that row again on every reload.
-**What:**
-- Remove the automatic pick: `selected` is `picked` when valid, otherwise nothing, on every tab.
-- Links that open a bet ("Show in Bets", a jump from a ladder or the calendar, `sel=` with `leg=`) still select and scroll to it, once. After it has been applied, take `sel` (and `leg`) out of the address without a reload, so reloading or bookmarking the page starts with nothing selected.
-- After a settle the next row is still selected, as today (that is a pick the user caused).
-- Arrow down with nothing selected picks the first row; Esc clears.
-**Tests:** e2e: open /bets and each tab, no row has `data-selected`; open a "Show in Bets" link, the row is selected and the address has no `sel` after; reload, nothing is selected.
-
 ### BT-156 — The letter keys and their hint bar are gone
 **In short:** W, L, V, C, H, J, T, D and X no longer do anything on the Bets page, and the bar that lists them is removed.
 **Batch:** F

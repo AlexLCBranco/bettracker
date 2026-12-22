@@ -69,6 +69,6 @@ test('BT-91: the day panel shows the day as cards, steps with the arrows, closes
   await page.goto('/analytics?tab=calendar&month=2000-03');
   await cell('2000-03-06').click();
   await panel.getByTestId('panel-card').first().click();
-  await expect(page).toHaveURL(new RegExp(`/bets\\?day=2000-03-06&sel=bet%3A${mar.id}$`));
+  await expect(page).toHaveURL(/\/bets\?day=2000-03-06$/);
   await expect(page.locator(`[data-testid=bet-row][data-bet-id="${mar.id}"]`)).toHaveAttribute('data-selected', 'true');
 });

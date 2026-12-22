@@ -105,6 +105,8 @@ function Bets() {
     const q = new URLSearchParams(groupHref(groups).slice(2));
     if (t !== 'all') q.set('tab', t);
     const qs = q.toString();
+    // BT-155: a tab opens with nothing selected
+    setPicked(null);
     router.replace(qs ? `/?${qs}` : '/', { scroll: false });
   };
 
@@ -190,7 +192,7 @@ function Bets() {
   const headCount = countBets(headBets).count;
   const totalCount = countBets(scoped).count;
 
-  // selection: a row key, or a dutch split's "bet:<id>"; the Open tab starts on its first bet ready to settle, like the old queue
+  // selection: a row key, or a dutch split's "bet:<id>"; nothing until a click, an arrow key or a link picks one (BT-155)
   // the top bar's Banked list opens a shot here: ?tab=banked&sel=rollover:<id>
   const selParam = params.get('sel');
   const [picked, setPicked] = useState<string | null>(selParam);
@@ -231,7 +233,7 @@ function Bets() {
     setPicked(k);
   };
   const target = hidden.get(rowOf(picked) ?? '') ?? picked;
-  const selected = valid(target) ? target : tab === 'open' && days[0]?.section === 'ready' ? (keys[0] ?? null) : null;
+  const selected = valid(target) ? target : null;
   // ↑ ↓ from a split move from its dutch
   const navKey = rowOf;
   const keysRef = useRef(keys);
@@ -253,18 +255,25 @@ function Bets() {
   const [whatIfId, setWhatIfId] = useState<string | null>(null);
   const whatIf = useMemo(() => ({ openId: whatIfId, toggle: (id: string) => setWhatIfId((x) => (x === id ? null : id)), close: () => setWhatIfId(null) }), [whatIfId]);
   // BT-49: the top bar's Banked list places a leg here: ?tab=banked&sel=rollover:<id>&leg=<odds> opens "+ Add leg"
+  // BT-155: `sel` and `leg` are used once, then leave the address (no reload, no request), so a reload or a bookmark selects nothing
   const legParam = params.get('leg');
   const legDone = useRef<string | null>(null);
   useEffect(() => {
-    if (!loaded || !legParam || !selParam?.startsWith('rollover:')) return;
+    if (!selParam && !legParam) legDone.current = null;
+    if (!loaded || (!selParam && !legParam)) return;
     const mark = `${selParam}|${legParam}`;
     if (legDone.current === mark) return;
     legDone.current = mark;
-    const chain = all.filter((b) => b.rolloverId === selParam.slice(9));
-    const odds = Number(legParam);
-    if (chain.length && odds > 1) rollover.addLeg(chain, odds);
-    router.replace(`/?tab=banked&sel=${encodeURIComponent(selParam)}`, { scroll: false });
-  }, [loaded, legParam, selParam, all, rollover, router]);
+    if (legParam && selParam?.startsWith('rollover:')) {
+      const chain = all.filter((b) => b.rolloverId === selParam.slice(9));
+      const odds = Number(legParam);
+      if (chain.length && odds > 1) rollover.addLeg(chain, odds);
+    }
+    const q = new URLSearchParams(params.toString());
+    q.delete('sel');
+    q.delete('leg');
+    window.history.replaceState(null, '', `${window.location.pathname}${q.size ? `?${q}` : ''}`);
+  }, [loaded, legParam, selParam, all, rollover, params]);
   const toggleNoBrainer = useToggleNoBrainer();
 
   // BT-45: several rows selected at once (drag, Ctrl / Shift+click, Ctrl+A); the single keyboard row stays as it was

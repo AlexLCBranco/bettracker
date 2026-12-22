@@ -46,7 +46,7 @@ test('BT-139: a ladder on both pages: won here, seen in Bets, next rung, taken, 
   await playing.hover();
   await playing.getByRole('button', { name: 'More ladder actions' }).click();
   await page.getByRole('menuitem', { name: 'Show in Bets' }).click();
-  await expect(page).toHaveURL(/\/bets\?sel=/);
+  await expect(page).toHaveURL(/\/bets$/);
   await expect(page.locator(key)).toHaveAttribute('data-selected', 'true');
   await expect(page.locator(key).getByTestId('result')).toHaveText('Open');
   await page.locator(key).hover();

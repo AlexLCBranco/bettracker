@@ -26,8 +26,10 @@ test('BT-95: Open holds Ready to settle then Later; settling moves a bet to Sett
   expect(await before(ready, dueRow)).toBe(true);
   expect(await before(dueRow, laterLine)).toBe(true);
   expect(await before(laterLine, laterRow)).toBe(true);
-  // the badge counts only the one ready to settle; the first of them is selected, as the settle queue was
+  // the badge counts only the one ready to settle; nothing is selected until a key or a click (BT-155)
   await expect(page.getByTestId('settle-count')).toHaveText('1');
+  await expect(page.locator('tr[data-selected]')).toHaveCount(0);
+  await page.keyboard.press('ArrowDown');
   await expect(dueRow).toHaveAttribute('data-selected', 'true');
 
   // W settles it: it leaves Open (its line goes with it) and is on Settled

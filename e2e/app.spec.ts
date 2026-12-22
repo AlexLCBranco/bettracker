@@ -108,6 +108,8 @@ test('Open tab: W settles the selected row and selects the next, Z undoes, C ask
   await page.getByLabel('Search bets').blur();
   const selected = page.locator('[data-testid=bet-row][data-selected]');
   await expect(page.getByTestId('bet-row').first()).toContainText(`${tag} first`);
+  await expect(selected).toHaveCount(0);
+  await page.keyboard.press('ArrowDown');
   await expect(selected).toContainText(`${tag} first`);
 
   await page.keyboard.press('w');
@@ -1215,8 +1217,8 @@ test('BT-24: the ⋯ menu opens fully visible on dutch and bet rows, stays while
       }),
     );
   for (const [row, button, items, open] of [
-    [page.locator(`[data-dutch-id="${d}"]`), 'More dutch actions', ['Duplicate dutch', 'Ungroup dutch', 'Delete dutch', 'Label / result', 'Rename dutch', 'Mark no brainer'], 'Log dutch'],
-    [page.locator(`[data-bet-id="${single.id}"]`), 'More actions', ['Duplicate', 'Start ladder', 'Delete'], 'New bet'],
+    [page.locator(`[data-dutch-id="${d}"]`), 'More dutch actions', ['Only Celtics ML won', 'Only Warriors ML won', 'All won', 'None won', 'Void all', 'Duplicate dutch', 'Ungroup dutch', 'Delete dutch', 'Label / result', 'Rename dutch', 'Mark no brainer'], 'Log dutch'],
+    [page.locator(`[data-bet-id="${single.id}"]`), 'More actions', ['Won', 'Lost', 'Void', 'Cash-out', 'Half-won', 'Half-lost', 'Duplicate', 'Start ladder', 'Delete'], 'New bet'],
   ] as const) {
     await row.hover();
     await row.getByRole('button', { name: button }).click();
@@ -1236,7 +1238,7 @@ test('BT-24: the ⋯ menu opens fully visible on dutch and bet rows, stays while
       }),
     ).toBe(1);
     expect(await itemsOnTop()).toEqual(items.map((i) => `${i}: on top`));
-    await page.getByRole('menuitem', { name: items[0], exact: true }).click();
+    await page.getByRole('menuitem', { name: /^Duplicate/ }).click();
     const dialog = page.getByRole('dialog', { name: open });
     await expect(dialog).toBeVisible();
     // Cancel, not Esc: on the live site the form's first box opens its recent entries, which Esc closes first
@@ -1406,7 +1408,9 @@ test('BT-26: settle three bets in a row from the Open tab with the keyboard only
   await page.goto('/?tab=open');
   await page.getByLabel('Search bets').fill(tag);
   await page.getByLabel('Search bets').blur();
-  // the first row is selected, oldest first
+  // ↓ picks the first row, oldest first (BT-155: nothing is selected before)
+  await expect(page.getByTestId('dutch-row')).toBeVisible();
+  await page.keyboard.press('ArrowDown');
   await expect(selected).toHaveAttribute('data-key', `bet:${single.id}`);
   await page.keyboard.press('w');
   await expect(selected).toHaveAttribute('data-key', `bet:${combo.id}`);

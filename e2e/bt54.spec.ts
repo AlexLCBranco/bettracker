@@ -38,7 +38,7 @@ test('BT-54: + Dutch leg dutches the banked payout, the shot rolls on with what 
   await form.getByRole('button', { name: 'Log 2 bets as the next leg' }).click();
 
   // back on the Bets page: the shot is one row with its dutch leg under it, no dutch row of its own
-  await expect(page).toHaveURL(/sel=rollover/);
+  await expect(page).toHaveURL(/\/bets$/);
   await page.getByLabel('Search bets').fill(tag);
   await expect(shot.getByTestId('type')).toHaveText('×2');
   await expect(shot.getByTestId('result')).toHaveText('Pending');
