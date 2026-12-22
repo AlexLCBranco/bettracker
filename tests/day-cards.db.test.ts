@@ -45,11 +45,11 @@ async function fromEveryBet(date: string, unitsView: boolean, money: MoneyScope 
   return betCards(dayRows(byMoney(all, money), date), { unitsView, names: betNames(all), dutchNotes: toDutchNotes(await db.listDutchNotes()), all });
 }
 const answer = async (date: string, unitsView = false, money?: MoneyScope) => dayCards(date, { ...(await db.readDay(date)), unitsView, money });
-/** The cards as "Copy cards" draws them: without BT-99's settled / net and BT-145's banked. */
+/** The cards as "Copy cards" draws them: without BT-99's settled / net, BT-145's banked and BT-158's notes and confidence. */
 const drawn = async (date: string, unitsView = false, money?: MoneyScope) => (await answer(date, unitsView, money)).cards.map((c) => {
-    const { settled, net, banked, ...drawn } = c;
-    void [settled, net, banked];
-    return { ...drawn, lines: drawn.lines.map(({ banked: b, ...l }) => (void b, l)) };
+    const { settled, net, banked, notes, confidence, confidenceAt, ...drawn } = c;
+    void [settled, net, banked, notes, confidence, confidenceAt];
+    return { ...drawn, lines: drawn.lines.map(({ banked: b, notes: n, confidence: k, confidenceAt: at, ...l }) => (void [b, n, k, at], l)) };
   });
 
 let plain: Bet;
@@ -139,9 +139,9 @@ describe('one day read from the database', () => {
   it('the stamp changes on a settle and stays the same otherwise', async () => {
     const before = (await answer(D1)).stamp;
     expect((await answer(D1)).stamp).toBe(before);
-    // another day's bet settled, and a note the cards do not show
+    // another day's bet settled, and a note the answer does not hold
     await settle(far, 'won');
-    plain = await db.updateBet(plain, input({ ...plain, preAnalysis: 'a note' }));
+    plain = await db.updateBet(plain, input({ ...plain, liveAnalysis: 'a note' }));
     expect((await answer(D1)).stamp).toBe(before);
     expect((await answer(D1, true)).stamp).not.toBe(before);
     plain = await settle(plain, 'won');

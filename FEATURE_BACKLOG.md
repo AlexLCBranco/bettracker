@@ -18,18 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-158 — A day's cards carry each bet's Pre and Post notes and its confidence
-**In short:** Nothing changes in bettracker: the cards the whiteboard reads now also bring what you wrote before and after each bet, and its confidence.
-**Batch:** G
-**Why (owner, 2026-12-21):** on the gauntlet's game board he wants "bets i have for this game" with their reasoning in view: "i think the bets widget and the relevant lines being with a fixed decsription here would help me go on tangents and research more stuff". gauntlet GT-89 shows them and waits for this.
-**What:** after BT-157.
-- The day's cards (`/api/cards`, BT-81, and the betkit's types, BT-82) give, for each card, its Pre note and its Post note as plain text, its confidence and when that was set, and what is needed to save a note back (BT-159): which bet, or which dutch, the note belongs to, and a stamp of the note as it is now.
-- A single bet's card: the bet's own `preAnalysis` and `postAnalysis`. A dutch's card: the dutch's notes (the ones `/api/dutch-notes` saves). A rollover's or ladder's card: each bet's own notes, on its own line of the card. The Live note is not sent.
-- Pictures in a note (BT-111) are not sent; only the text.
-- The answer's stamp (its ETag) changes when a note or a confidence changes, so the whiteboard sees it.
-- The betkit's own drawing of cards and rows does not change.
-**Tests:** unit: cards of a saved day with a single bet, a dutch and a rollover carry the right notes, confidence and save-back ids; the stamp changes when a note changes and not otherwise; Live is never in the answer.
-
 ### BT-159 — The whiteboard can save a bet's Pre and Post notes
 **In short:** Nothing changes in bettracker's pages: a note written on the gauntlet's game board is saved on the bet here.
 **Batch:** G

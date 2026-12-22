@@ -3,7 +3,8 @@
 // server reads only what this needs (readDay in server/db.ts) and the route answers it.
 
 import { DAY_CARDS_API } from '../betkit/api';
-import { betCards, isBankedWin, type BetCard } from './cards';
+import { withNotes, type WithNotes } from './cardNotes';
+import { betCards, isBankedWin } from './cards';
 import { chainDutchIds, dutchSummary, dutchWithShots, type BetRow } from './dutch';
 import type { DutchNotes } from './dutchNotes';
 import { tonesFor, type LabelTones } from './labelTone';
@@ -24,8 +25,9 @@ export { DAY_CARDS_API };
  * BT-99: a card of the day's answer: what "Copy cards" draws, plus how it came out (gauntlet's daily plus / minus).
  * BT-145: its `kind` says what it is (a ladder's rungs are the lines of a "ladder" card), and each of its `lines` is a
  * piece with its own `text`, `game` and `result`; a single bet has no lines (the card's own title and game).
+ * BT-158: and its Pre and Post notes and confidence, with what saves a note back (cardNotes.ts).
  */
-export interface DayCard extends BetCard {
+export interface DayCard extends WithNotes {
   /** False while the card is pending: a bet still to settle, a rollover or ladder still open. */
   settled: boolean;
   /**
@@ -100,7 +102,7 @@ export function dayCards(date: string, input: DayCardsInput): DayCards {
   // as the Bets page: the rows are those of the money shown, a shot's dutch is looked up among every bet
   const rows = dayRows(byMoney(o.bets, money), date);
   const bankedChains = new Set(bankedItems(o.bets).map((it) => it.rolloverId));
-  const cards: DayCard[] = betCards(rows, { unitsView, names: o.names, dutchNotes: o.dutchNotes, all: o.bets, bankedChains }).map((c, i) => ({ ...c, ...rowResult(rows[i]!, o.bets), banked: rowBanked(rows[i]!, bankedChains) }));
+  const cards: DayCard[] = betCards(rows, { unitsView, names: o.names, dutchNotes: o.dutchNotes, all: o.bets, bankedChains }).map((c, i) => ({ ...withNotes(c, rows[i]!, o.bets, o.dutchNotes), ...rowResult(rows[i]!, o.bets), banked: rowBanked(rows[i]!, bankedChains) }));
   const labelTones = tonesFor(cards.map((c) => c.label), o.labelTones);
   const body = { api: DAY_CARDS_API, date, unitsView, money, cards, labelTones };
   return { ...body, stamp: stampOf(JSON.stringify(body)) };

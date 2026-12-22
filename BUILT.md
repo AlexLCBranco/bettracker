@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-22
+- BT-158 — A day's cards carry each bet's Pre and Post notes and its confidence (v0.217.0)
+  Nothing changes in bettracker: the cards the whiteboard reads now also bring what you wrote before and after each bet, and how sure you were.
 - BT-157 — Confidence, 1 to 5, on a bet (v0.216.0)
   The bet form has five small buttons for how sure you are; the bet's row then shows "3/5", and a click on the lit button clears it.
 - The last keys that acted on a selected bet are gone (v0.215.0)

@@ -14,13 +14,14 @@ import { Ladder } from './Ladder';
 import { BetRows } from './Rows';
 import { BASE_PATH } from '@/lib/base';
 import type { BetCard as CardData } from '@/lib/cards';
+import type { CardNotes, NoteOwner } from '@/lib/cardNotes';
 import type { DayCards } from '@/lib/dayCards';
 import type { LadderAnswer, LadderItemCard, LaddersAnswer } from '@/lib/ladderCard';
 import type { LabelTones } from '@/lib/labelTone';
 
 export { BETKIT_API, DAY_CARDS_API, LADDER_API } from './api';
 export { cardColumns, sheetWidth, CARD_GAP, CARD_WIDTH, MAX_COLUMNS } from '@/lib/cardLayout';
-export type { DayCards, CardData, LabelTones, LadderAnswer, LadderItemCard, LaddersAnswer };
+export type { DayCards, CardData, CardNotes, NoteOwner, LabelTones, LadderAnswer, LadderItemCard, LaddersAnswer };
 
 /** The class the stylesheet is kept under. */
 export const BETKIT_ROOT = 'betkit';
