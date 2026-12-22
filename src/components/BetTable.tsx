@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -29,6 +29,7 @@ import { useUnitsView } from './Money';
 import { asUnitBets, formatUnits, readStake, toUnits } from '@/lib/units';
 import type { Field } from '@/lib/autocomplete';
 import { useApp } from './AppProvider';
+import { useView } from './useView';
 import { Autocomplete } from './Autocomplete';
 import { OddsInput } from './OddsInput';
 import { comboHits, dutchHits, missesTitle, multiWinLabel } from '@/lib/hits';
@@ -432,6 +433,8 @@ export interface GamesControl {
   pick(g: DayGame): void;
 }
 
+const NO_IDS: string[] = [];
+
 /**
  * BT-26: bets as one full-width table under a header per day. Columns: [▸] [Bet: all leftover width] [Stake] [Odds]
  * [+/-] [Result] [actions]; the numbers are fixed narrow columns, so they line up on every row type. The Bet cell is
@@ -439,19 +442,16 @@ export interface GamesControl {
  * summary row with one such block per split under it. A click selects a row (keyboard settling), a double click edits.
  */
 export function BetTable({ days, selected, select, settle, annotating, annotate, rollover, multi = NO_KEYS, desc = NO_DESC, whatIf = NO_WHATIF, games = NO_GAMES, empty = 'No bets yet. Type one in the quick-add line above.', weekly = false, ladderLog, top }: TableProps) {
-  const [open, setOpen] = useState<Set<string>>(new Set());
+  // BT-163: an opened bet is a step of ← →
+  const [openIds, setOpen] = useView<string[]>('opened', NO_IDS);
+  const open = useMemo(() => new Set(openIds), [openIds]);
   const [unitsView] = useUnitsView();
   const { names, gameLinks, bets: allBets, dutchNotes } = useApp();
   const splitWas = useSplitWas();
   // BT-154: the day (and Open tab section) whose note box is open (from its chip or from the heading's menu)
   const [noteDay, setNoteDay] = useState<string | null>(null);
   const toggle = (id: string) =>
-    setOpen((s) => {
-      const n = new Set(s);
-      if (n.has(id)) n.delete(id);
-      else n.add(id);
-      return n;
-    });
+    setOpen((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
 
   if (!days.length && !top) return <p className="py-10 text-center text-sm text-zinc-500">{empty}</p>;
   const th = 'sticky top-14 z-[12] h-[33px] bg-zinc-950 px-2 py-0 text-[11px] font-medium text-zinc-500 shadow-[inset_0_-1px_0_rgb(39_39_42)] first:before:absolute first:before:inset-y-0 first:before:-left-[3px] first:before:w-[3px] first:before:bg-zinc-950';

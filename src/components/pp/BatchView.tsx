@@ -14,6 +14,7 @@ import { MoneySelect } from '@/components/Money';
 import { MONEY_TEXT } from '@/components/moneyStyle';
 import { OddsInput } from '@/components/OddsInput';
 import { useStoredFlag } from '@/components/Period';
+import { useView } from '@/components/useView';
 import { isTyping, isUndoKey } from '@/components/Shell';
 import { Builder, ShotPlanner, useBatchScheme, type BatchScheme } from './Builder';
 import { L, LegForm, LegName } from './LegForm';
@@ -127,11 +128,12 @@ export function BatchView({ id, extraTabs = [] }: { id: string; extraTabs?: Extr
   const params = useSearchParams();
   const router = useRouter();
   const batch = batches.find((b) => b.id === id);
-  const [editing, setEditing] = useState(params.get('edit') === '1');
-  const [tab, setTab] = useState<string>(params.get('tab') ?? 'legs');
-  const [selected, setSelected] = useState<string | null>(null);
+  const [editing, setEditing] = useView('editing', params.get('edit') === '1');
+  const [tab, setTab] = useView<string>('tab', params.get('tab') ?? 'legs');
+  const [selected, pickLeg] = useView<string | null>('leg', null);
+  const setSelected = (id: string | null) => pickLeg(id, 'quiet');
   const [annotating, setAnnotating] = useState<string | null>(null);
-  const [legFilter, setLegFilter] = useState<string | null>(null);
+  const [legFilter, setLegFilter] = useView<string | null>('leg-filter', null);
   const [undo, setUndo] = useState<UndoStep[]>([]);
   // BT-130: the leg in the Replace window, and the combo V is asking about
   const [replacing, setReplacing] = useState<string | null>(null);
@@ -327,7 +329,7 @@ export function BatchView({ id, extraTabs = [] }: { id: string; extraTabs?: Extr
               Delete batch
             </button>
           )}
-          <button className={`btn text-xs ${editing ? 'btn-primary' : ''}`} onClick={() => setEditing((e) => !e)} data-testid="edit-toggle">
+          <button className={`btn text-xs ${editing ? 'btn-primary' : ''}`} onClick={() => setEditing((e) => !e, 'quiet')} data-testid="edit-toggle">
             {editing ? 'Done' : 'Edit'}
           </button>
         </span>
@@ -342,8 +344,8 @@ export function BatchView({ id, extraTabs = [] }: { id: string; extraTabs?: Extr
           save={save}
           scheme={scheme!}
           editPool={() => {
-            setEditing(true);
             setTab('legs');
+            setEditing(true, 'quiet');
           }}
         />
       )}
@@ -884,8 +886,8 @@ const CARDS_KEY = 'bettracker:pp-cards';
 const matches = (v: TicketView, f: Filter) => f === 'all' || (f === 'alive' ? isAlive(v.status) : v.status === f);
 
 function TicketsView({ batch, editing, save, legFilter, setLegFilter }: { batch: PPBatch; editing: boolean; save(p: Partial<BatchInput>): unknown; legFilter: string | null; setLegFilter(id: string | null): void }) {
-  const [filter, setFilter] = useState<Filter>('all');
-  const [sort, setSort] = useState<Sort>('number');
+  const [filter, setFilter] = useView<Filter>('show', 'all');
+  const [sort, setSort] = useView<Sort>('sort', 'number');
   const [edit, setEdit] = useState<string | 'new' | null>(null);
   const [cards, setCards] = useStoredFlag(CARDS_KEY);
   const views = useMemo(() => batch.tickets.map((t) => ticketView(t, batch)), [batch]);

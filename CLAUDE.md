@@ -84,6 +84,8 @@ the whole website, but a redesign wider than a backlog item asks for is talked t
   wrap or grow. Layers inside the table: rows up to `z-10`, band 11, heading 12. A row's `scroll-mt` (`ROW`) clears both.
 - A row's menu (BT-154, `src/components/RowMenu.tsx`): the "⋯" and a right-click on the row (`tr`) open one list, settle items first (`settleItems`, the buttons' own code). `bare` = right-click only (a split, a leg, a day's heading).
   Links, text boxes and dialogs keep the browser's menu. A right-click selects with `select(key, true)`: the page must not scroll to that row, a scroll that moves it closes the menu.
+- ← → (BT-163, `src/lib/viewHistory.ts`): whatever a click changes on a page is a browser history entry. New view state uses `useView` (`src/components/useView.ts`), not `useState`: a step by default, `'quiet'` for what only belongs to the
+  view (the selected row), `'typing:<box>'` for a text box. Another address of the same page goes through `views.go`, never `router.replace`; everything one click changes is one step. A new page starts clean, a reload too. Never data: that is Undo's.
 - No letter settles, labels or marks a bet on the Bets page (BT-156, owner: "the keyboard shortcuts only glitch shit out"): nor any other letter, number or Enter on the selected row (v0.215.0): only arrows, Esc, Ctrl+A, Ctrl+Z and "?" work there, plus the app-wide N U M O. The Ladders and PP pages keep their own keys.
 - The Bets table's widths (BT-150): columns are fixed and the table stops growing at 1416px, so the numbers stay near the names. Nothing is cut with "…": text wraps, and buttons that do not fit wrap in
   the actions cell; never widen a column for one row. The no brainer tint is `NB_TINT` on the `<tr>`.

@@ -2,10 +2,11 @@
 
 // BT-137: the one place that knows where a ladder is opened (BT-139: on the Ladders page), and a row of the Bets log.
 
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { todayISO } from '@/lib/dates';
 import { filterBets, NO_FILTERS } from '@/lib/filters';
 import { periodRange } from '@/lib/period';
+import { views } from '@/lib/viewHistory';
 import { ladderItems } from '@/lib/ladderLog';
 import { MONEY_SYMBOL } from '@/lib/money';
 import { byMoney, MONEY_SCOPE_LABEL } from '@/lib/scope';
@@ -20,13 +21,17 @@ export const SELECT_ROW = 'bettracker:select-row';
 /** Opens a row of the Bets log ("rollover:…", "dutch:…"), selected, from any page or from the log itself. */
 export function useOpenRow() {
   const router = useRouter();
+  const path = usePathname();
   const [scope, setScope] = useMoneyScope();
   const [period, setPeriod] = usePeriod();
   return (key: string, rows: Bet[]) => {
     // the remembered money and period switches may leave it out of the log: they widen, only then
-    if (!byMoney(rows, scope).length) setScope('both');
-    if (!filterBets(rows, { ...NO_FILTERS, ...periodRange(period, todayISO()) }).length) setPeriod('all');
-    router.push(`/?sel=${encodeURIComponent(key)}`);
+    if (!byMoney(rows, scope).length) setScope('both', 'quiet');
+    if (!filterBets(rows, { ...NO_FILTERS, ...periodRange(period, todayISO()) }).length) setPeriod('all', 'quiet');
+    const href = `/?sel=${encodeURIComponent(key)}`;
+    // BT-163: inside the log the step is made at once, so the row is selected on the new one and Back shows the old view
+    if (path === '/') views.go(href);
+    else router.push(href);
     window.dispatchEvent(new CustomEvent(SELECT_ROW, { detail: key }));
   };
 }
@@ -38,7 +43,7 @@ export function useOpenLadder() {
   const [scope, setScope] = useMoneyScope();
   return (rolloverId: string) => {
     // the remembered money switch may leave it out: it widens, only then (one with no bet yet is always shown)
-    if (!waitingLadders.some((s) => s.id === rolloverId) && !ladderItems(bets, scope).some((x) => x.id === rolloverId)) setScope('both');
+    if (!waitingLadders.some((s) => s.id === rolloverId) && !ladderItems(bets, scope).some((x) => x.id === rolloverId)) setScope('both', 'quiet');
     router.push(`/ladders?sel=${encodeURIComponent(`rollover:${rolloverId}`)}`);
   };
 }
@@ -51,7 +56,7 @@ export function useHiddenLadder() {
   return (b: Bet): boolean => {
     if (!b.ladder || !b.rolloverId || byMoney([b], scope).length) return false;
     const id = b.rolloverId;
-    notifyAction(`Ladder started in ${MONEY_SYMBOL[b.money]}. The money filter (${MONEY_SCOPE_LABEL[scope]}) hides it.`, { label: 'Show it', run: () => (setScope('both'), open(id)) });
+    notifyAction(`Ladder started in ${MONEY_SYMBOL[b.money]}. The money filter (${MONEY_SCOPE_LABEL[scope]}) hides it.`, { label: 'Show it', run: () => (setScope('both', 'quiet'), open(id)) });
     return true;
   };
 }

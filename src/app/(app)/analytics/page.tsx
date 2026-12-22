@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Suspense, useEffect, useMemo, type ReactNode } from 'react';
 import { useApp } from '@/components/AppProvider';
 import { ProfitText } from '@/components/BetTable';
 import { FixOldBets } from '@/components/FixOldBets';
@@ -33,7 +33,9 @@ import { PeriodSwitch, usePeriod, useStoredFlag } from '@/components/Period';
 import { vsText } from '@/lib/headline';
 import { groupHref, type GroupFilter, type GroupKind } from '@/lib/groupFilter';
 import Link from 'next/link';
-import { CalendarView } from '@/components/CalendarView';
+import { useView } from '@/components/useView';
+import { views } from '@/lib/viewHistory';
+import { CalendarView, OPEN_DAY } from '@/components/CalendarView';
 import { isMonth } from '@/lib/calendar';
 
 const COLUMNS: { key: SortKey; label: string; title?: string }[] = [
@@ -73,7 +75,13 @@ function Analytics() {
   useEffect(() => {
     if (moved) router.replace('/ladders');
   }, [moved, router]);
-  const setTab = (x: Tab) => router.replace(x === 'overview' ? '/analytics' : `/analytics?tab=${x}`, { scroll: false });
+  // BT-163: each tab, month and opened day is a step of ← →
+  const [, setDay] = useView<string | null>(OPEN_DAY, null);
+  const setTab = (x: Tab) => {
+    if (x === tab) return setDay(null);
+    views.go(x === 'overview' ? '/analytics' : `/analytics?tab=${x}`);
+    setDay(null, 'quiet');
+  };
   // BT-14: real and hypothetical money never mix unless "Both" is picked
   const [scope] = useMoneyScope();
   const scoped = useMemo(() => byMoney(all, scope), [all, scope]);
@@ -81,7 +89,7 @@ function Analytics() {
   const [period, setPeriod] = usePeriod();
   const [dutchMore, setDutchMore] = useStoredFlag('bettracker:dutch-more');
   // BT-85: the Dutches block's tiles and tables for one type only (null = every dutch)
-  const [dutchKind, setDutchKind] = useState<DutchType | null>(null);
+  const [dutchKind, setDutchKind] = useView<DutchType | null>('dutch-type', null);
   const today = todayISO();
   const money = useMemo(() => filterBets(scoped, { ...NO_FILTERS, ...periodRange(period, today) }), [scoped, period, today]);
   // BT-146
@@ -97,12 +105,12 @@ function Analytics() {
   const fmt = (n: number, signed = false, m: MoneyScope = scope) => (unitBets ? formatUnits(n, signed) : formatMoney(n, m, signed));
   // BT-69: the Calendar has its own month (in the address), over every bet of the money scope, not the period
   const month = isMonth(params.get('month')) ? params.get('month')! : today.slice(0, 7);
-  const setMonth = (m: string | null) => router.replace(m ? `/analytics?tab=calendar&month=${m}` : '/analytics?tab=calendar', { scroll: false });
+  const setMonth = (m: string | null) => views.go(m ? `/analytics?tab=calendar&month=${m}` : '/analytics?tab=calendar');
   const calBets = useMemo(() => (unitsView ? asUnitBets(scoped) : null) ?? scoped, [unitsView, scoped]);
   const calUnits = unitsView && calBets !== scoped;
   const calFmt = (n: number, signed = false, m: MoneyScope = scope) => (calUnits ? formatUnits(n, signed) : formatMoney(n, m, signed));
-  const [dim, setDim] = useState<Dimension>('sport');
-  const [sort, setSort] = useState<SortKey>('natural');
+  const [dim, setDim] = useView<Dimension>('by', 'sport');
+  const [sort, setSort] = useView<SortKey>('sort', 'natural');
 
   const rows = useMemo(() => breakdown(bets, dim, dutchNotes), [bets, dim, dutchNotes]);
   // missing ROI / win rate ("-") always last; BT-61: Shot's sub-rows stay under it

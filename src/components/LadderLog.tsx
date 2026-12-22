@@ -23,6 +23,7 @@ import { useToggleNoBrainer } from './NoBrainer';
 import { isTyping } from './Shell';
 import { Tile } from './Tile';
 import { useRollover } from './useRollover';
+import { useView } from './useView';
 import { settleBetKey, settleChainKey, useSettle } from './useSettle';
 
 /** Finished ladders shown before "Show all", so the record under them stays in reach. */
@@ -44,12 +45,10 @@ export function LadderLog({ openSim }: { openSim(): void }) {
 
   // "View ladder" on a dutch and the mark on a PP open one here: /ladders?sel=rollover:<id>
   const sel = useSearchParams().get('sel');
-  const [picked, setPicked] = useState<string | null>(sel);
-  const [seen, setSeen] = useState(sel);
-  if (sel !== seen) {
-    setSeen(sel);
-    if (sel) setPicked(sel);
-  }
+  // BT-163: kept with the page's view, for the address it was picked on: another ladder's link picks its own
+  const [pick, setPick] = useView<{ sel: string | null; key: string | null } | null>('ladder', null);
+  const picked = pick && (pick.sel === sel || !sel) ? pick.key : sel;
+  const setPicked = (key: string | null) => setPick({ sel, key }, 'quiet');
   const find = (key: string | null) => (key ? items.find((x) => keyOf(x) === key || x.bets.some((b) => `bet:${b.id}` === key)) : undefined);
   const current = find(picked);
   const selected = current ? picked : null;
@@ -64,7 +63,7 @@ export function LadderLog({ openSim }: { openSim(): void }) {
     stay.current = null;
   }, [selected]);
 
-  const [all, setAll] = useState(false);
+  const [all, setAll] = useView('all-finished', false);
   const showAll = all || (!!current && finished.indexOf(current) >= FINISHED_SHOWN);
   const shown = showAll ? finished : finished.slice(0, FINISHED_SHOWN);
 

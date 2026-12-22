@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-22
+- BT-163 — Back and forward arrows (v0.221.0)
+  ← and → at the left of the top bar walk the views you opened (page, tab, day, opened bet or ladder, filters, period), as the browser's own back and forward now do too.
 - BT-162 — Open tab: the bet made last is on top of its day (v0.220.0)
   Inside each day, in "Ready to settle" and in "Later", a new bet lands above the older ones; the order of the days is the same as before.
 - BT-161 — "Even cash-out" when it is exactly the stake (v0.219.0)

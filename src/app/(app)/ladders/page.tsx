@@ -3,10 +3,11 @@
 // BT-139: the Ladders page. Log: every ladder, playing and finished, with the Bets log's own rows and actions, and
 // their record. Sim: the simulator (BT-36). It stores nothing of its own: these are the bets the Bets log shows.
 
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
 import { LadderLog } from '@/components/LadderLog';
 import { LadderSim } from '@/components/LadderSim';
+import { views } from '@/lib/viewHistory';
 
 const TABS = { log: 'Log', sim: 'Sim' } as const;
 type Tab = keyof typeof TABS;
@@ -21,9 +22,8 @@ export default function LaddersPage() {
 }
 
 function Ladders() {
-  const router = useRouter();
   const tab: Tab = useSearchParams().get('tab') === 'sim' ? 'sim' : 'log';
-  const setTab = (t: Tab) => router.replace(t === 'sim' ? '/ladders?tab=sim' : '/ladders', { scroll: false });
+  const setTab = (t: Tab) => t !== tab && views.go(t === 'sim' ? '/ladders?tab=sim' : '/ladders');
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">Ladders</h1>

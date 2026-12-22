@@ -6,15 +6,6 @@ Items are grouped in batches (`**Batch:**` line, set in Claude chat): one Claude
 
 ## Ready
 
-### BT-163 — Back and forward arrows
-**In short:** Two small arrows, ← and →, take you to the page you were on before and forward again, as in calendarkit.
-**Batch:** B
-Owner, 2026-12-22: "i need this feature on bettracker", with a picture of calendarkit's ← → pair (calendarkit: `src/App.tsx`).
-- The pair sits in the top bar (`Shell.tsx`), same size and look as calendarkit's; an arrow with nowhere to go is greyed.
-- It walks everything a click can change: page (Bets, Analytics, Ladders, ...), tab, an opened day, an opened bet or ladder, filters. Each of those must be in the address (or the app's own history) so Back returns to exactly that view; the browser's own back button does the same thing.
-- It never undoes data (that is Undo's job) and never leaves the app.
-- Tests: e2e: Bets › Open › Analytics › a day; ← three times returns each view in turn, → goes forward again; the arrows grey at both ends.
-
 Words the owner uses (keep them in the UI):
 - **PP**: one combination ticket aiming at total odds of about 20, placed with bonus money. (What the letters stand
   for was never said: do not expand them.)

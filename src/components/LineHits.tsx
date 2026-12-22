@@ -3,7 +3,8 @@
 // BT-96: the Analytics box "Missed by 1 / Exactly on the line", with a list behind each count.
 
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
+import { useView } from './useView';
 import { formatDate } from '@/lib/dates';
 import { groupHref } from '@/lib/groupFilter';
 import { lineReport, type LineLeg } from '@/lib/lineHits';
@@ -16,7 +17,7 @@ const LIST_LABEL: Record<List, string> = { missed: 'Missed by 1', exactly: 'Exac
 
 export function LineHits({ bets }: { bets: Bet[] }) {
   const r = useMemo(() => lineReport(bets), [bets]);
-  const [open, setOpen] = useState<List | null>(null);
+  const [open, setOpen] = useView<List | null>('line-hits', null);
   const share = (n: number) => (r.counted ? formatPercent(n / r.counted) : '-');
   const toggle = (l: List) => setOpen(open === l ? null : l);
   const rows: Record<List, LineLeg[]> = { missed: r.missedBy1, exactly: r.exactly, missing: r.missing };

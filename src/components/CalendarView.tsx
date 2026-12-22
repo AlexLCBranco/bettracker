@@ -5,9 +5,10 @@
 // BT-92: the grid fills the window (its weeks share the height) and each day has small buttons at its bottom.
 // BT-91: a click on a day opens its panel on the right (src/components/DayPanel.tsx; BT-119: a drawer over the grid).
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { useApp } from './AppProvider';
 import { DayPanel } from './DayPanel';
+import { useView } from './useView';
 import { useFillHeight } from './useFillHeight';
 import { betCountText, betDays, dayButtons, stepDay, type DayButton } from '@/lib/dayPanel';
 import { footballDayUrl, nbaSlateUrl, whiteboardDayUrl } from '@/lib/dayLinks';
@@ -16,6 +17,9 @@ import { formatDayHeader } from '@/lib/dates';
 import { firstLine } from '@/lib/dayNotes';
 import { formatPercent } from '@/lib/stats';
 import type { Bet, Money } from '@/lib/types';
+
+/** BT-163: the opened day in the page's view (`useView`). */
+export const OPEN_DAY = 'day';
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 // the fill by strength 1-4 (whole class names, so Tailwind sees them)
@@ -42,7 +46,7 @@ interface Props {
 export function CalendarView({ bets, cardBets, month, today, setMonth, fmt, openHref, openWeek }: Props) {
   const cal = useMemo(() => calendarMonth(bets, month, today), [bets, month, today]);
   // BT-91: the day whose panel is open
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useView<string | null>(OPEN_DAY, null);
   const days = useMemo(() => betDays(bets), [bets]);
   const openDay = open ? (cal.weeks.flatMap((w) => w.days).find((d) => d.date === open) ?? null) : null;
   const toggleDay = (date: string) => setOpen((o) => (o === date ? null : date));

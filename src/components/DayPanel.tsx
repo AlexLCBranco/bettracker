@@ -56,7 +56,7 @@ export function DayPanel({ date, day, bets, fmt, close, step, canStep, open }: P
   useEffect(() => {
     const on = (e: MouseEvent) => {
       const t = e.target as Element | null;
-      if (!t || !t.isConnected || ref.current?.contains(t) || t.closest('[data-testid=cal-cell], [role=dialog]') || document.querySelector('[role=dialog]')) return;
+      if (!t || !t.isConnected || ref.current?.contains(t) || t.closest('[data-testid=cal-cell], [data-testid=page-history], [role=dialog], [role=tab], a') || document.querySelector('[role=dialog]')) return;
       close();
     };
     document.addEventListener('mousedown', on);

@@ -6,11 +6,12 @@
 // slot (Pre when empty), the three slots one click apart. A note's web addresses are links; a click on its text edits it. A click away
 // saves, Esc discards. The "Descriptions" switch opens every row that has one.
 
-import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { betLabel } from '@/lib/dutch';
 import { descriptionChanges, filledSlots, isDescriptionOpen, linkParts, nextSlot, notesOf, rowHasDescription, SLOT_FIELD, SLOT_LABEL, SLOTS, startSlot, type Slot, type Texts } from '@/lib/descriptions';
 import { dutchTexts } from '@/lib/dutchNotes';
 import { toggleKey } from '@/lib/selection';
+import { useView } from './useView';
 import type { Bet } from '@/lib/types';
 import { pictureUrl, useApp } from './AppProvider';
 import { pictureCount, picturesIn, type PictureCounts } from '@/lib/pictures';
@@ -48,10 +49,15 @@ export interface DescriptionControl {
   switchOn: boolean;
 }
 
+const NONE: string[] = [];
+
 /** The table's description control with its switch: the rows opened or closed by hand, over what the switch opens. */
 export function useDescriptionControl(): { desc: DescriptionControl; setSwitch(on: boolean): void } {
   const [switchOn, setSwitchRaw] = useDescriptionsSwitch();
-  const [flipped, setFlipped] = useState<ReadonlySet<string>>(new Set());
+  // BT-163: Back shows them as they were; opening one is no step of its own
+  const [flippedKeys, setKeys] = useView<string[]>('descriptions', NONE);
+  const flipped = useMemo<ReadonlySet<string>>(() => new Set(flippedKeys), [flippedKeys]);
+  const setFlipped = useCallback((fn: (f: ReadonlySet<string>) => ReadonlySet<string>) => setKeys((k) => [...fn(new Set(k))], 'quiet'), [setKeys]);
   const desc = useMemo<DescriptionControl>(
     () => ({
       switchOn,
@@ -65,12 +71,12 @@ export function useDescriptionControl(): { desc: DescriptionControl; setSwitch(o
           return n;
         }),
     }),
-    [switchOn, flipped],
+    [switchOn, flipped, setFlipped],
   );
   return {
     desc,
     setSwitch(on) {
-      setFlipped(new Set());
+      setFlipped(() => new Set());
       setSwitchRaw(on);
     },
   };

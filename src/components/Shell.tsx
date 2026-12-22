@@ -17,6 +17,7 @@ import { BankedBar } from './Banked';
 import { ResultOffer } from './pp/Offer';
 import { DutchFormModal } from './DutchFormModal';
 import { useMoneyScope, useUnitsView, ViewMenu } from './Money';
+import { usePageArrows } from './useView';
 import { QuickAdd } from './QuickAdd';
 import { focusOddsBox, ODDS_KEY, OddsBox } from './OddsBox';
 import { isUndoKey } from '@/lib/undo';
@@ -143,8 +144,10 @@ function Frame({ children }: { children: ReactNode }) {
         <div className="flex h-14 items-center gap-5 px-4">
           <Link href="/" className="flex items-center gap-2 font-bold">
             <span className="grid h-8 w-8 place-items-center rounded-lg bg-white text-black">↗</span>
-            BetTracker
+            {/* BT-163: on a narrower window the arrows take the name's place, so the quick-add box keeps its room */}
+            <span className="max-[1700px]:sr-only">BetTracker</span>
           </Link>
+          <PageArrows />
           <div className="flex-1">
             <QuickAdd />
           </div>
@@ -208,6 +211,22 @@ function Frame({ children }: { children: ReactNode }) {
       <ResultOffer />
       <SiteVersion />
     </div>
+  );
+}
+
+/** BT-163: ← → walk the views opened in this tab, as the browser's own back and forward do; calendarkit's pair. */
+function PageArrows() {
+  const { back, forward, travel } = usePageArrows();
+  const box = 'h-full w-[30px] bg-zinc-900 text-base font-bold leading-none text-zinc-100 enabled:hover:text-emerald-400 disabled:cursor-default disabled:text-zinc-400 disabled:opacity-40';
+  return (
+    <span role="group" aria-label="Page history" className="inline-flex h-8 flex-none overflow-hidden rounded-lg border border-zinc-700" data-testid="page-history">
+      <button type="button" className={box} aria-label="Back" title={back ? 'Back to the view before (Alt+←)' : 'Nothing to go back to'} disabled={!back} onClick={() => travel(-1)} data-testid="page-back">
+        ←
+      </button>
+      <button type="button" className={`${box} border-l border-zinc-700`} aria-label="Forward" title={forward ? 'Forward again (Alt+→)' : 'Nothing to go forward to'} disabled={!forward} onClick={() => travel(1)} data-testid="page-forward">
+        →
+      </button>
+    </span>
   );
 }
 

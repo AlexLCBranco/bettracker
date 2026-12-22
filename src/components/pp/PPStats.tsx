@@ -2,10 +2,11 @@
 
 // BT-32: PP stats, per batch (the batch's Stats tab) and across batches (top of the PP page, with a date range).
 
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { DateField } from '@/components/BetFormModal';
 import { MONEY_TEXT } from '@/components/moneyStyle';
+import { useView } from '@/components/useView';
 import { formatDate, formatShortDate, parseDateInput } from '@/lib/dates';
 import { formatMoney, profitMoney } from '@/lib/money';
 import { batchSummary, isMixed, type PPBatch } from '@/lib/pp';
@@ -111,8 +112,8 @@ const AXIS = '#a1a1aa';
 
 /** The research over all batches in a date range. */
 export function AcrossBatches({ batches }: { batches: PPBatch[] }) {
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
+  const [from, setFrom] = useView('from', '');
+  const [to, setTo] = useView('to', '');
   const shown = useMemo(() => batchesBetween(batches, parseDateInput(from) ?? '', parseDateInput(to) ?? ''), [batches, from, to]);
   const tiers = useMemo(() => tierStats(shown), [shown]);
   const over = useMemo(() => tierHitOverTime(shown), [shown]);
@@ -129,11 +130,11 @@ export function AcrossBatches({ batches }: { batches: PPBatch[] }) {
         <div className="flex items-end gap-2">
           <label className="flex w-28 flex-col gap-0.5">
             <span className="text-[11px] text-zinc-500">From</span>
-            <DateField value={from} onChange={setFrom} aria-label="Stats from" />
+            <DateField value={from} onChange={(v) => setFrom(v, 'typing:from')} aria-label="Stats from" />
           </label>
           <label className="flex w-28 flex-col gap-0.5">
             <span className="text-[11px] text-zinc-500">To</span>
-            <DateField value={to} onChange={setTo} aria-label="Stats to" />
+            <DateField value={to} onChange={(v) => setTo(v, 'typing:to')} aria-label="Stats to" />
           </label>
         </div>
       </div>

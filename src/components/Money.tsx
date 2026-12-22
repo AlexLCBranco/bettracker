@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { MoneyScope } from '@/lib/money';
+import { views, type How } from '@/lib/viewHistory';
 import { isMoneyScope, MONEY_SCOPE_LABEL, MONEY_SCOPES } from '@/lib/scope';
 import { MONEY, type Money } from '@/lib/types';
 import { MONEY_OPTION_LABEL, MONEY_TITLE } from './moneyStyle';
@@ -36,7 +37,16 @@ const readScope = (): MoneyScope => {
   return isMoneyScope(saved) ? saved : 'real';
 };
 
-export function useMoneyScope(): [MoneyScope, (s: MoneyScope) => void] {
+views.share('money', {
+  read: readScope,
+  write: (s) => {
+    localStorage.setItem(KEY, s as MoneyScope);
+    listeners.forEach((l) => l());
+  },
+});
+
+/** BT-163: a change is a step of ← →; `quiet` when the caller opens another page with it. */
+export function useMoneyScope(): [MoneyScope, (s: MoneyScope, how?: How) => void] {
   // the server (and the first client render) shows Real; the saved choice comes from localStorage
   const scope = useSyncExternalStore(
     (cb) => {
@@ -46,13 +56,7 @@ export function useMoneyScope(): [MoneyScope, (s: MoneyScope) => void] {
     readScope,
     () => 'real' as MoneyScope,
   );
-  return [
-    scope,
-    (s) => {
-      localStorage.setItem(KEY, s);
-      listeners.forEach((l) => l());
-    },
-  ];
+  return [scope, (s, how = 'step') => views.setShared('money', s, how)];
 }
 
 export function MoneyScopeSwitch({ scope, onChange }: { scope: MoneyScope; onChange(s: MoneyScope): void }) {

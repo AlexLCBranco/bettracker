@@ -1,6 +1,6 @@
 'use client';
 
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { Fragment, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useApp } from '@/components/AppProvider';
 import { BulkBar } from '@/components/BulkBar';
@@ -20,6 +20,8 @@ import { useMoneyScope, useUnitsView } from '@/components/Money';
 import { isTyping, isUndoKey } from '@/components/Shell';
 import { useSettle } from '@/components/useSettle';
 import { useRollover } from '@/components/useRollover';
+import { useView } from '@/components/useView';
+import { views, type How } from '@/lib/viewHistory';
 import { parseDateInput, todayISO } from '@/lib/dates';
 import { chainDutchIds, countBets, rowKey, rowKeyOf } from '@/lib/dutch';
 import { useDescriptionControl } from '@/components/Description';
@@ -64,6 +66,8 @@ const HELP: [string, string][] = [
   ['?', 'Show these keys'],
 ];
 
+const NO_DAYS: string[] = [];
+
 /**
  * BT-26: the home page. Headline tiles (BT-55), one row of filters, All / Open / Settled / Banked tabs (BT-95) and the bet table. Settling
  * is by mouse, on the row's buttons or its right-click menu (BT-156: no letter settles, labels or marks a bet); after a
@@ -75,7 +79,6 @@ function Bets() {
   const startOf = useCallback((b: Bet) => betStart(b, nba.schedule, nba.teams), [nba]);
   const [scope] = useMoneyScope();
   const params = useSearchParams();
-  const router = useRouter();
   const tabParam = params.get('tab');
   const tab: Tab = parseTab(tabParam);
   // BT-66: the Analytics group filters stay in the address when the tab changes
@@ -84,19 +87,25 @@ function Bets() {
     const q = new URLSearchParams(groupHref(groups).slice(2));
     if (t !== 'all') q.set('tab', t);
     const qs = q.toString();
+    // BT-163: each tab is a step of ← →
+    if (t !== tab) views.go(qs ? `/?${qs}` : '/');
     // BT-155: a tab opens with nothing selected
     setPicked(null);
-    router.replace(qs ? `/?${qs}` : '/', { scroll: false });
   };
 
   // BT-66: a result in the address (/?result=won) starts the Result filter
-  const [f, setF] = useState<Filters>(() => {
+  const [startF] = useState<Filters>(() => {
     const res = params.get('result');
     return { ...NO_FILTERS, result: (RESULTS as readonly string[]).includes(res ?? '') ? (res as Filters['result']) : '' };
   });
-  const [fromText, setFromText] = useState('');
-  const [toText, setToText] = useState('');
-  const set = <K extends keyof Filters>(k: K, v: Filters[K]) => setF((x) => ({ ...x, [k]: v }));
+  // BT-163: a change of filter is a step of ← → (a text typed in one go is one)
+  const [f, setF] = useView<Filters>('filters', startF);
+  useEffect(() => {
+    if (startF.result) setF((x) => x, 'quiet');
+  }, [startF, setF]);
+  const [fromText, setFromText] = useView('from', '');
+  const [toText, setToText] = useView('to', '');
+  const set = <K extends keyof Filters>(k: K, v: Filters[K], how?: How) => setF((x) => ({ ...x, [k]: v }), how);
 
   const today = todayISO();
   const scoped = useMemo(() => byMoney(all, scope), [all, scope]);
@@ -114,7 +123,7 @@ function Bets() {
     if (dated) {
       const q = new URLSearchParams(params.toString());
       q.delete('week');
-      router.replace(withoutGroup(q, 'day'), { scroll: false });
+      views.go(withoutGroup(q, 'day'));
     }
     setFromText('');
     setToText('');
@@ -124,18 +133,18 @@ function Bets() {
   const filtered = useMemo(() => filterBets(applyGroups(inPeriod, groups, dutchNotes), { ...f, money: '', from: '', to: '' }), [inPeriod, groups, f, dutchNotes]);
   const groupChips = useMemo(() => groups.map((g) => ({ kind: g.kind, label: `${GROUP_LABEL[g.kind]}: ${matchGroup(inPeriod, g, dutchNotes).label || g.key.replace(/^\u0000/, '')}` })), [groups, inPeriod, dutchNotes]);
   // BT-50: a game picked from a day's games shows only the bets that include it (Esc or × clears it)
-  const [gameFilter, setGameFilter] = useState<{ key: string; game: string } | null>(null);
-  const [gameDays, setGameDays] = useState<ReadonlySet<string>>(new Set());
+  const [gameFilter, setGameFilter] = useView<{ key: string; game: string } | null>('game', null);
+  const [gameDays, setGameDays] = useView<string[]>('game-days', NO_DAYS);
   const games = useMemo<GamesControl>(
     () => ({
-      days: gameDays,
-      toggle: (d) => setGameDays((s) => toggleKey(s, d)),
+      days: new Set(gameDays),
+      toggle: (d) => setGameDays((s) => [...toggleKey(new Set(s), d)]),
       pick: (g) => {
         setGameFilter({ key: g.key, game: g.game });
-        setGameDays(new Set());
+        setGameDays([]);
       },
     }),
-    [gameDays],
+    [gameDays, setGameDays, setGameFilter],
   );
   // BT-57: the filters in use, as chips
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -147,7 +156,7 @@ function Bets() {
     else setF((x) => withoutChip(x, k));
   };
   const clearAll = () => {
-    if (groups.length) router.replace(withoutGroups(new URLSearchParams(params.toString())), { scroll: false });
+    if (groups.length) views.go(withoutGroups(new URLSearchParams(params.toString())));
     setF(NO_FILTERS);
     setFromText('');
     setToText('');
@@ -174,12 +183,9 @@ function Bets() {
   // selection: a row key, or a dutch split's "bet:<id>"; nothing until a click, an arrow key or a link picks one (BT-155)
   // the top bar's Banked list opens a shot here: ?tab=banked&sel=rollover:<id>
   const selParam = params.get('sel');
-  const [picked, setPicked] = useState<string | null>(selParam);
-  const [seenSel, setSeenSel] = useState(selParam);
-  if (selParam !== seenSel) {
-    setSeenSel(selParam);
-    if (selParam) setPicked(selParam);
-  }
+  // BT-163: selecting a row is no step, but Back to a view selects its row again
+  const [picked, setPickedAs] = useView<string | null>('row', null);
+  const setPicked = useCallback((k: string | null) => setPickedAs(k, 'quiet'), [setPickedAs]);
   // BT-138: "View ladder" and "from <dutch>" inside the log: selects the row again even when the address is the same, and
   // drops the filters typed here when they hide it (the address's own tab and groups go with the address)
   useEffect(() => {
@@ -197,7 +203,7 @@ function Bets() {
     };
     window.addEventListener(SELECT_ROW, onSelect);
     return () => window.removeEventListener(SELECT_ROW, onSelect);
-  }, [scoped, f, custom, range, gameFilter, today]);
+  }, [scoped, f, custom, range, gameFilter, today, setF, setFromText, setToText, setGameFilter, setPicked]);
   const byId = useMemo(() => new Map(shown.map((b) => [b.id, b])), [shown]);
   const valid = (k: string | null) => !!k && (keys.includes(k) || (k.startsWith('bet:') && byId.has(k.slice(4))));
   // one of a hidden half's is its row
@@ -243,6 +249,7 @@ function Bets() {
     const mark = `${selParam}|${legParam}`;
     if (legDone.current === mark) return;
     legDone.current = mark;
+    if (selParam) setPicked(selParam);
     if (legParam && selParam?.startsWith('rollover:')) {
       const chain = all.filter((b) => b.rolloverId === selParam.slice(9));
       const odds = Number(legParam);
@@ -252,7 +259,7 @@ function Bets() {
     q.delete('sel');
     q.delete('leg');
     window.history.replaceState(null, '', `${window.location.pathname}${q.size ? `?${q}` : ''}`);
-  }, [loaded, legParam, selParam, all, rollover, params]);
+  }, [loaded, legParam, selParam, all, rollover, params, setPicked]);
 
   // BT-45: several rows selected at once (drag, Ctrl / Shift+click, Ctrl+A); the single keyboard row stays as it was
   const [multiRaw, setMulti] = useState<ReadonlySet<string>>(new Set());
@@ -377,7 +384,7 @@ function Bets() {
 
       {/* BT-57: Search stays visible; the other filters open from one button, and each one in use is a chip */}
       <div className="flex flex-wrap items-center gap-2" data-testid="filters">
-        <input className="field w-80" value={f.text} onChange={(e) => set('text', e.target.value)} placeholder="Search: bet, game, selection" aria-label="Search bets" />
+        <input className="field w-80" value={f.text} onChange={(e) => set('text', e.target.value, 'typing:text')} placeholder="Search: bet, game, selection" aria-label="Search bets" />
         <Popover
           label="Filters"
           align="left"
@@ -397,17 +404,17 @@ function Bets() {
           <div className="grid w-[36rem] grid-cols-2 gap-x-3 gap-y-2" data-testid="filters-panel">
             <div className="col-span-2 flex gap-3">
               <F label="From" w="flex-1">
-                <DateField value={fromText} onChange={setFromText} aria-label="From date" />
+                <DateField value={fromText} onChange={(v) => setFromText(v, 'typing:from')} aria-label="From date" />
               </F>
               <F label="To" w="flex-1">
-                <DateField value={toText} onChange={setToText} aria-label="To date" />
+                <DateField value={toText} onChange={(v) => setToText(v, 'typing:to')} aria-label="To date" />
               </F>
             </div>
             <F label="Book" w="min-w-0">
-              <Autocomplete value={f.book} onChange={(v) => set('book', v)} getSuggestions={(q) => suggestFor('book', q)} aria-label="Filter book" />
+              <Autocomplete value={f.book} onChange={(v) => set('book', v, 'typing:book')} getSuggestions={(q) => suggestFor('book', q)} aria-label="Filter book" />
             </F>
             <F label="Sport" w="min-w-0">
-              <Autocomplete value={f.sport} onChange={(v) => set('sport', v)} getSuggestions={(q) => suggestFor('sport', q)} aria-label="Filter sport" />
+              <Autocomplete value={f.sport} onChange={(v) => set('sport', v, 'typing:sport')} getSuggestions={(q) => suggestFor('sport', q)} aria-label="Filter sport" />
             </F>
             <F label="Type" w="min-w-0">
               <select className="field" value={f.type} onChange={(e) => set('type', e.target.value as Filters['type'])} aria-label="Filter type">
@@ -458,7 +465,7 @@ function Bets() {
               className="rounded-full px-1 text-zinc-400 hover:bg-zinc-700 hover:text-white"
               aria-label={`Clear ${c.label}`}
               title="Clear this filter"
-              onClick={() => router.replace(withoutGroup(new URLSearchParams(params.toString()), c.kind), { scroll: false })}
+              onClick={() => views.go(withoutGroup(new URLSearchParams(params.toString()), c.kind))}
             >
               ×
             </button>

@@ -3,6 +3,7 @@
 // BT-56: the period switch and its remembered choice, one for the Bets page and Analytics (BT-63).
 
 import { useSyncExternalStore } from 'react';
+import { views, type How } from '@/lib/viewHistory';
 import { DEFAULT_PERIOD, isPeriod, PERIOD_LABEL, PERIOD_TITLE, PERIODS, type Period } from '@/lib/period';
 
 const KEY = 'bettracker:period';
@@ -12,7 +13,16 @@ const read = (): Period => {
   return isPeriod(v) ? v : DEFAULT_PERIOD;
 };
 
-export function usePeriod(): [Period, (p: Period) => void] {
+views.share('period', {
+  read,
+  write: (v) => {
+    localStorage.setItem(KEY, v as Period);
+    listeners.forEach((l) => l());
+  },
+});
+
+/** BT-163: a change is a step of ← →; `quiet` when the caller opens another page with it. */
+export function usePeriod(): [Period, (p: Period, how?: How) => void] {
   const p = useSyncExternalStore(
     (cb) => {
       listeners.add(cb);
@@ -21,13 +31,7 @@ export function usePeriod(): [Period, (p: Period) => void] {
     read,
     () => DEFAULT_PERIOD,
   );
-  return [
-    p,
-    (v) => {
-      localStorage.setItem(KEY, v);
-      listeners.forEach((l) => l());
-    },
-  ];
+  return [p, (v, how = 'step') => views.setShared('period', v, how)];
 }
 
 /** Today / 7d / 30d / Month / All; "Custom" lights up (not clickable) while typed From / To dates are in use. */
