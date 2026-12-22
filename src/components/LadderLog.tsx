@@ -53,8 +53,15 @@ export function LadderLog({ openSim }: { openSim(): void }) {
   const find = (key: string | null) => (key ? items.find((x) => keyOf(x) === key || x.bets.some((b) => `bet:${b.id}` === key)) : undefined);
   const current = find(picked);
   const selected = current ? picked : null;
+  // BT-154: a row picked by a right-click is under the mouse: scrolling to it would close its menu
+  const stay = useRef<string | null>(null);
+  const select = (k: string, here = false) => {
+    stay.current = here ? k : null;
+    setPicked(k);
+  };
   useEffect(() => {
-    if (selected) document.querySelector(`[data-key="${selected}"]`)?.scrollIntoView({ block: 'nearest' });
+    if (selected && stay.current !== selected) document.querySelector(`[data-key="${selected}"]`)?.scrollIntoView({ block: 'nearest' });
+    stay.current = null;
   }, [selected]);
 
   const [all, setAll] = useState(false);
@@ -99,7 +106,7 @@ export function LadderLog({ openSim }: { openSim(): void }) {
   }, []);
 
   if (!loaded) return <p className="py-10 text-center text-sm text-zinc-500">Loading…</p>;
-  const table = { selected, select: setPicked, settle, annotating, annotate: setAnnotating, rollover, desc, ladderLog: true };
+  const table = { selected, select, settle, annotating, annotate: setAnnotating, rollover, desc, ladderLog: true };
 
   return (
     <div className="space-y-4" data-testid="ladder-log">

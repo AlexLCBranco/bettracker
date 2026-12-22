@@ -69,10 +69,9 @@ export function DayNoteBlock({ date }: { date: string }) {
 }
 
 /** The Bets day header's note: "+ note", or the first line; a click opens the whole text to read and change. */
-export function DayNoteChip({ date }: { date: string }) {
+export function DayNoteChip({ date, open, onOpen: setOpen }: { date: string; open: boolean; onOpen(o: boolean): void }) {
   const { dayNotes } = useApp();
   const note = dayNotes[date] ?? '';
-  const [open, setOpen] = useState(false);
   return (
     <span className="relative inline-flex min-w-0 items-center" data-testid="day-note">
       <button

@@ -55,6 +55,7 @@ export default function BetsPage() {
 
 const HELP: [string, string][] = [
   ['Click', 'Select a row'],
+  ['Right click', 'The row’s menu: settle, edit, delete… (a day’s heading too; Shift+right click: the browser’s own)'],
   ['Double click', 'Edit a cell'],
   ['↑ ↓', 'Move the selection'],
   ['W L V', 'Won, lost, void'],
@@ -223,6 +224,12 @@ function Bets() {
     const b = k?.startsWith('bet:') ? byId.get(k.slice(4)) : undefined;
     return !b || allKeys.includes(k!) ? k : b.dutchId || b.rolloverId ? rowKeyOf(b, chainDutchIds(shown)) : k;
   };
+  // BT-154: a row picked by a right-click is under the mouse: scrolling to it would close its menu
+  const stay = useRef<string | null>(null);
+  const select = (k: string, here = false) => {
+    stay.current = here ? k : null;
+    setPicked(k);
+  };
   const target = hidden.get(rowOf(picked) ?? '') ?? picked;
   const selected = valid(target) ? target : tab === 'open' && days[0]?.section === 'ready' ? (keys[0] ?? null) : null;
   // ↑ ↓ from a split move from its dutch
@@ -292,6 +299,14 @@ function Bets() {
     }
     // a plain click selects one row again
     anchor.current = k;
+    if (multi.size) setMulti(new Set());
+  };
+  // BT-154: a right-click that opened a row's menu picks that one row, as a plain click does
+  const onTableMenu = (e: React.MouseEvent) => {
+    const tr = (e.target as HTMLElement).closest<HTMLElement>('tr');
+    if (!e.defaultPrevented || !tr || tr.dataset.testid === 'day-header') return;
+    const k = tr.dataset.key && lineToRow(tr.dataset.key);
+    if (k) anchor.current = k;
     if (multi.size) setMulti(new Set());
   };
   // BT-47: descriptions opened under their rows; the switch opens every row that has one
@@ -457,7 +472,8 @@ function Bets() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
   useEffect(() => {
-    if (selected) document.querySelector(`[data-key="${selected}"]`)?.scrollIntoView({ block: 'nearest' });
+    if (selected && stay.current !== selected) document.querySelector(`[data-key="${selected}"]`)?.scrollIntoView({ block: 'nearest' });
+    stay.current = null;
   }, [selected]);
 
   return (
@@ -646,7 +662,7 @@ function Bets() {
             </span>
           ))}
       </div>
-      <section ref={tableBox} className="card px-2 pb-2" onClickCapture={onTableClick}>
+      <section ref={tableBox} className="card px-2 pb-2" onClickCapture={onTableClick} onContextMenu={onTableMenu}>
         {loaded ? (
           <SwingContext.Provider value={swingOn}>
           <BetTable
@@ -658,7 +674,7 @@ function Bets() {
             days={tableDays}
             weekly={tab === 'all' || tab === 'settled'}
             selected={selected}
-            select={setPicked}
+            select={select}
             settle={settle}
             annotating={annotating}
             annotate={setAnnotating}

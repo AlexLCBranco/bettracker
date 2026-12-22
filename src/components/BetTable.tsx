@@ -34,8 +34,9 @@ import { OddsInput } from './OddsInput';
 import { comboHits, dutchHits, missesTitle, multiWinLabel } from '@/lib/hits';
 import { splitGames, tidyText } from '@/lib/tidy';
 import { DutchSettleButtons } from './DutchSettle';
+import { RowMenu, type MenuItem } from './RowMenu';
 import { GameTarget } from './GameEditor';
-import { isNoBrainer, LegNoBrainerButton, NB_TINT, NoBrainerButton, NoBrainerChip, useToggleNoBrainer } from './NoBrainer';
+import { isNoBrainer, LegNoBrainerButton, NB_TINT, NoBrainerButton, NoBrainerChip, useToggleLegNoBrainer, useToggleNoBrainer } from './NoBrainer';
 import { OccasionChips } from './Occasion';
 import { groupTags, occasionTags } from '@/lib/occasion';
 import { MissionMark } from './MissionMark';
@@ -44,7 +45,7 @@ import { gameMarks, markGameKey, pasted, type GameMark } from '@/lib/boxScore';
 import { betTone, groupTone, resultTone, type Tone } from '@/lib/tone';
 import { TONE_BADGE, TONE_EDGE, TONE_INNER, TONE_RAIL, TONE_TEXT } from './tone';
 import { dayGames, type DayGame } from '@/lib/gamesInvolved';
-import { betResultLine, betsText, blockAt, displayGame, dutchResultLine, legGames, legMarkets, mergeHalves, recordText, weekTotals, type DayNet } from '@/lib/table';
+import { betResultLine, betsText, blockAt, displayGame, dutchResultLine, legGames, legMarkets, mergeHalves, recordText, weekTotals, type DayGroup, type DayNet } from '@/lib/table';
 import { SECTION_LABEL } from '@/lib/view';
 import type { Settler } from './useSettle';
 import { losingLegs } from '@/lib/actuals';
@@ -62,7 +63,7 @@ import { HalvesChip, PartChip, SplitLine, useSplitWas } from './SplitShot';
 import { halvesLine, shotLine, shotRows } from '@/lib/shotRow';
 import { canBeRungOne, chainLegs, chainPending, chainSummary, chainTotalOdds, chainWouldPay, firstFactor, goalText, isLadder, ladderOf, ladderProgress, ladderStrip, tierOf, type ChainOutcome } from '@/lib/rollover';
 import type { Rollover } from './useRollover';
-import { CopyCardsButton } from './CardsCopy';
+import { CopyCardsButton, useCopyCards } from './CardsCopy';
 import { partTag, type GamePart } from '@/lib/part';
 import { PartTag } from './PartChips';
 import { SwingLine, SwingTotal } from './Swing';
@@ -74,7 +75,7 @@ import { movedText } from '@/lib/ladderMoney';
 import { winKey } from '@/lib/betSource';
 import { useStartLadder } from './LadderReady';
 import { useOpenLadder, useOpenRow } from './useOpenLadder';
-import { dutchQueue, sharedLegOf } from '@/lib/settle';
+import { dutchQueue, sharedLegOf, type DutchRowAction } from '@/lib/settle';
 import { OvertimeChip } from './OvertimeChip';
 
 const QUICK_RESULTS: { r: Result; key: string; cls: string }[] = [
@@ -399,7 +400,8 @@ interface TableProps {
   days: SkipDay[];
   /** The selected row's key ("bet:<id>", "dutch:<id>"). */
   selected: string | null;
-  select(key: string): void;
+  /** `stay`: the row is under the mouse, so the page must not scroll to it (BT-154: a scroll closes its menu). */
+  select(key: string, stay?: boolean): void;
   settle: Settler;
   /** BT-27: the row whose label / actual editor is open (T), and how to open or close it. */
   annotating: string | null;
@@ -440,6 +442,8 @@ export function BetTable({ days, selected, select, settle, annotating, annotate,
   const [unitsView] = useUnitsView();
   const { names, gameLinks, bets: allBets, dutchNotes } = useApp();
   const splitWas = useSplitWas();
+  // BT-154: the day (and Open tab section) whose note box is open (from its chip or from the heading's menu)
+  const [noteDay, setNoteDay] = useState<string | null>(null);
   const toggle = (id: string) =>
     setOpen((s) => {
       const n = new Set(s);
@@ -527,7 +531,8 @@ export function BetTable({ days, selected, select, settle, annotating, annotate,
                         </>
                       )}
                       {/* BT-93: the day's note, the same one the Calendar shows */}
-                      <DayNoteChip date={d.date} />
+                      <DayNoteChip date={d.date} open={noteDay === `${d.section ?? ''}${d.date}`} onOpen={(o) => setNoteDay(o ? `${d.section ?? ''}${d.date}` : null)} />
+                      <DayMenu date={d.date} rows={d.rows} games={games} openNote={() => setNoteDay(`${d.section ?? ''}${d.date}`)} />
                     </span>
                     <span className="flex flex-col items-end tabular-nums text-zinc-400" data-testid="day-totals">
                       {d.nets.length > 0 && (
@@ -657,6 +662,31 @@ function DayLinks({ date }: { date: string }) {
   );
 }
 
+/** BT-154: a right-click on a day's heading: what the heading's own links and buttons do. */
+function DayMenu({ date, rows, games, openNote }: { date: string; rows: DayGroup['rows']; games: GamesControl; openNote(): void }) {
+  const { copy } = useCopyCards();
+  const { dayNotes } = useApp();
+  const link = (label: string, url: string): MenuItem => ({ label, icon: '↗', onClick: () => window.open(url, '_blank', 'noopener,noreferrer') });
+  return (
+    <RowMenu
+      bare
+      label="Day actions"
+      items={[
+        link('Board', whiteboardDayUrl(date)),
+        ...(rows.length
+          ? [
+              { label: games.days.has(date) ? 'Show the bets' : 'Games', icon: '≡', onClick: () => games.toggle(date) },
+              { label: 'Copy cards', icon: '⧉', onClick: () => void copy(rows) },
+            ]
+          : []),
+        { label: dayNotes[date] ? 'Edit note' : '+ note', icon: '✎', onClick: openNote },
+        link('NBA', nbaSlateUrl(date)),
+        link('Football', footballDayUrl(date)),
+      ]}
+    />
+  );
+}
+
 /** BT-50: switches a day between its bets and its games. */
 function GamesToggle({ on, date, onClick }: { on: boolean; date: string; onClick(): void }) {
   return (
@@ -760,7 +790,7 @@ function SplitWas({ text }: { text: string }) {
 const halfGoes = (twin: unknown) => (twin ? ' Only the first of its 2 halves goes.' : '');
 
 /** `day`: the date of the day header the row is under (a game date): a bet shows its game date only when it is another day. */
-type RowProps = { day?: string; open: Set<string>; toggle(id: string): void; selected: string | null; multi: ReadonlySet<string>; desc: DescriptionControl; whatIf?: WhatIfControl; select(key: string): void; settle: Settler; annotating: string | null; annotate(key: string | null): void; rollover: Rollover; ladderLog?: boolean };
+type RowProps = { day?: string; open: Set<string>; toggle(id: string): void; selected: string | null; multi: ReadonlySet<string>; desc: DescriptionControl; whatIf?: WhatIfControl; select(key: string, stay?: boolean): void; settle: Settler; annotating: string | null; annotate(key: string | null): void; rollover: Rollover; ladderLog?: boolean };
 
 /**
  * BT-27: "+ label" (the label and the actual result), faint, on row hover (T on the selected row does the same).
@@ -1066,7 +1096,9 @@ function DutchGroup({ bets, dutchId, twin, was, day, open, toggle, selected, mul
               )}
               <RowMenu
                 label="More dutch actions"
+                onPoint={() => select(key, true)}
                 items={[
+                  ...dutchSettleItems(dutchId, bets, settle),
                   ...(crowded ? [{ label: 'Edit dutch', icon: '✎', onClick: editHere }] : []),
                   ...(win ? [{ label: 'Start ladder', icon: '⇈', onClick: () => startLadder(win.from) }] : []),
                   ...(ladderId ? [{ label: 'View ladder', icon: '⇈', onClick: () => openLadder(ladderId) }] : []),
@@ -1600,7 +1632,8 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, open, toggle, se
               {!isOpen && !pendingBet && <AnnotateButton onClick={annotateHere} />}
               <RowMenu
                 label={ladder ? 'More ladder actions' : 'More rollover actions'}
-                items={menu}
+                onPoint={() => select(key, true)}
+                items={[...(pendingBet ? settleItems(pendingBet, settle, [pendingBet]) : []), ...menu]}
               />
             </span>
           </span>
@@ -1688,6 +1721,7 @@ interface Split {
 function BetRow({ b, twin, was, day, open, toggle, selected, multi, desc, select, settle, split, link, shot, annotating, annotate, rollover }: { b: Bet; twin?: Bet; was?: string; split?: Split; link?: ChainLink; shot?: OnlyBet } & RowProps) {
   const { update, remove, openEdit, openNew, names, bets: allBets, gameLinks, units, nba, batches } = useApp();
   const router = useRouter();
+  const toggleLegNB = useToggleLegNoBrainer();
   // BT-136: the PP batch it was logged from, while that has the leg still
   const logged = b.source?.kind === 'pp-legs' ? b.source : null;
   const ppBatch = logged ? batches.find((x) => x.id === logged.batch && ppLegsOf(b, x).length > 0) : undefined;
@@ -1929,6 +1963,18 @@ function BetRow({ b, twin, was, day, open, toggle, selected, multi, desc, select
                   ✎
                 </IconButton>
               </span>
+              <RowMenu
+                bare
+                label="Split actions"
+                onPoint={() => select(rowId, true)}
+                items={[
+                  ...settleItems(b, settle, group),
+                  ...(bankable ? [{ label: 'Bank for rollover', icon: '⤴', onClick: () => rollover.bank(b) }] : []),
+                  { label: 'Label / result', icon: '#', onClick: annotateHere },
+                  ...(ppBatch ? [{ label: 'Open the PP batch', icon: '↗', onClick: openBatch }] : []),
+                  { label: 'Edit', icon: '✎', onClick: () => openEdit(b) },
+                ]}
+              />
             </span>
           ) : (
             (
@@ -1991,7 +2037,9 @@ function BetRow({ b, twin, was, day, open, toggle, selected, multi, desc, select
                   </IconButton>
                   <RowMenu
                     label={shot ? 'More rollover actions' : 'More actions'}
+                    onPoint={() => select(rowId, true)}
                     items={[
+                      ...settleItems(b, settle, group),
                       ...(shot?.menu.filter((m) => !m.danger) ?? []),
                       ...(bankable && !shot ? [{ label: 'Bank for rollover', icon: '⤴', onClick: () => rollover.bank(b) }] : []),
                       ...(b.rolloverId && !nested ? [{ label: `Remove from ${link?.ladder ? 'ladder' : 'rollover'}`, icon: '⤓', onClick: () => rollover.detach(b) }] : []),
@@ -2073,6 +2121,16 @@ function BetRow({ b, twin, was, day, open, toggle, selected, multi, desc, select
                     <LegNoBrainerButton bet={b} index={i} />
                   </span>
                 )}
+                <RowMenu
+                  bare
+                  label={`Leg ${i + 1} actions`}
+                  onPoint={() => select(rowId, true)}
+                  items={[
+                    ...legItems(l, b, (r) => settle.settleLeg(group, b, i, r)),
+                    ...(combo && !nested ? [{ label: l.noBrainer ? 'Remove no brainer' : 'Mark no brainer', icon: '★', onClick: () => toggleLegNB(b, i) }] : []),
+                    { label: 'Edit bet', icon: '✎', onClick: () => openEdit(b) },
+                  ]}
+                />
               </td>
             </tr>
           );
@@ -2517,79 +2575,37 @@ function DutchNameInput({ value, onDone }: { value: string; onDone(v: string | n
   );
 }
 
-type MenuItem = { label: string; icon: string; onClick(): void; danger?: boolean };
+const RESULT_ICON: Partial<Record<Result, string>> = { won: '✓', lost: '✕', void: '○', 'cash-out': 'C', 'half-won': '½', 'half-lost': '½', pending: '?' };
 
-/** "⋯": the row's less used actions (Duplicate, Delete), so the actions column stays narrow (BT-15). */
-function RowMenu({ label, items }: { label: string; items: MenuItem[] }) {
-  // BT-24: drawn in a portal on <body> with a fixed position. Inside the sticky actions cell (z-index 1) the next rows'
-  // sticky cells painted over it. Closes on a scroll that moves its button or a click elsewhere.
-  const [at, setAt] = useState<{ top?: number; bottom?: number; right: number } | null>(null);
-  const open = at != null;
-  const box = useRef<HTMLSpanElement>(null);
-  const menu = useRef<HTMLSpanElement>(null);
-  const setOpen = (o: boolean | ((x: boolean) => boolean)) => {
-    const next = typeof o === 'function' ? o(open) : o;
-    const r = box.current?.getBoundingClientRect();
-    if (!next || !r) return setAt(null);
-    // opens upward when it would run past the bottom of the window
-    const right = window.innerWidth - r.right;
-    setAt(r.bottom + 4 + items.length * 28 + 10 > window.innerHeight ? { bottom: window.innerHeight - r.top + 4, right } : { top: r.bottom + 4, right });
-  };
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: MouseEvent) => !box.current?.contains(e.target as Node) && !menu.current?.contains(e.target as Node) && setAt(null);
-    // BT-24: leaving the search box scrolls that input, which used to close the menu the moment it opened
-    const close = (e: Event) => {
-      const t = e.target;
-      if (t === document || (t instanceof Node && t.contains(box.current))) setAt(null);
-    };
-    document.addEventListener('mousedown', away);
-    window.addEventListener('scroll', close, true);
-    return () => {
-      document.removeEventListener('mousedown', away);
-      window.removeEventListener('scroll', close, true);
-    };
-  }, [open]);
-  return (
-    <span ref={box} className="relative inline-flex">
-      <button className="rounded px-1.5 py-0.5 text-xs text-zinc-400 hover:bg-zinc-800 hover:text-white" title={label} aria-label={label} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        ⋯
-      </button>
-      {open &&
-        createPortal(
-          <span
-          ref={menu}
-          role="menu"
-          style={at ?? undefined}
-          className="fixed z-50 flex w-44 flex-col rounded-md border border-zinc-700 bg-zinc-900 py-1 text-left text-xs shadow-xl"
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') {
-              e.stopPropagation();
-              setOpen(false);
-            }
-          }}
-        >
-          {items.map((it, i) => (
-            <button
-              key={it.label}
-              role="menuitem"
-              autoFocus={i === 0}
-              aria-label={it.label}
-              className={`flex items-center gap-2 px-3 py-1.5 text-left hover:bg-zinc-800 ${it.danger ? 'text-red-300' : 'text-zinc-200'}`}
-              onClick={() => {
-                setOpen(false);
-                it.onClick();
-              }}
-            >
-              <span className="w-4 text-center">{it.icon}</span>
-              {it.label}
-            </button>
-          ))}
-        </span>,
-          document.body,
-        )}
-    </span>
-  );
+/** BT-154: a pending bet settled from its menu, by the same code as its buttons. */
+const settleItems = (b: Bet, settle: Settler, group: Bet[]): MenuItem[] =>
+  b.result !== 'pending'
+    ? []
+    : (['won', 'lost', 'void', 'cash-out', 'half-won', 'half-lost'] as const).map((r) => ({
+        label: RESULT_LABEL[r],
+        icon: RESULT_ICON[r]!,
+        settle: true,
+        onClick: () => (r === 'cash-out' ? settle.startCashout(b.id) : settle.settleBet(b, r, null, group)),
+      }));
+
+/** BT-154: the same for a dutch: which of its splits won (each by name while they are few; the "Pick W…" button takes any set). */
+function dutchSettleItems(dutchId: string, bets: Bet[], settle: Settler): MenuItem[] {
+  const pending = bets.filter((b) => b.result === 'pending');
+  if (!pending.length) return [];
+  const item = (label: string, r: Result, action: DutchRowAction): MenuItem => ({ label, icon: RESULT_ICON[r]!, settle: true, onClick: () => settle.settleDutch(dutchId, bets, action) });
+  return [
+    ...(pending.length >= 2 && pending.length <= 4 ? pending.map((b, i) => item(`Only ${betLabel(b)} won`, 'won', [i])) : []),
+    item('All won', 'won', 'all'),
+    item('None won', 'lost', 'none'),
+    ...('name' in sharedLegOf(dutchQueue(dutchId, bets)[0]) ? [item('Shared leg lost', 'lost', 'shared')] : []),
+    item('Void all', 'void', 'void'),
+  ];
 }
+
+/** BT-154: a leg's results, the ones its own buttons offer (LegResult). */
+const legItems = (leg: Leg, bet: Bet, onPick: (r: Result) => void): MenuItem[] =>
+  (['won', 'lost', 'void', 'pending'] as const)
+    .filter((r) => r !== leg.result && !(r === 'void' && leg.result === 'pending' && bet.result !== 'pending'))
+    .map((r) => ({ label: r === 'pending' ? 'Not settled' : RESULT_LABEL[r], icon: RESULT_ICON[r]!, settle: true, onClick: () => onPick(r) }));
 
 const capitalize = (s: string) => (s ? s[0]!.toUpperCase() + s.slice(1) : s);

@@ -37,11 +37,20 @@ export function NoBrainerButton({ bets }: { bets: Bet[] }) {
   return <NBButton on={isOn(bets)} what="no brainer" keyHint onClick={() => void toggle(bets)} />;
 }
 
-/** One leg's toggle: its bet is a no brainer once every leg is. */
-export function LegNoBrainerButton({ bet, index }: { bet: Bet; index: number }) {
+/** One leg's mark on or off: its bet is a no brainer once every leg is. */
+export function useToggleLegNoBrainer() {
   const { update } = useApp();
+  return (bet: Bet, index: number) => {
+    const on = !!bet.legs[index]?.noBrainer;
+    void update(bet.id, markLeg(bet, index, !on), { label: on ? 'No brainer removed from a leg' : 'Leg marked no brainer' }).catch(() => undefined);
+  };
+}
+
+/** One leg's toggle. */
+export function LegNoBrainerButton({ bet, index }: { bet: Bet; index: number }) {
+  const toggle = useToggleLegNoBrainer();
   const on = !!bet.legs[index]?.noBrainer;
-  return <NBButton on={on} what={`leg ${index + 1} no brainer`} onClick={() => void update(bet.id, markLeg(bet, index, !on), { label: on ? 'No brainer removed from a leg' : 'Leg marked no brainer' }).catch(() => undefined)} />;
+  return <NBButton on={on} what={`leg ${index + 1} no brainer`} onClick={() => toggle(bet, index)} />;
 }
 
 function NBButton({ on, what, keyHint, onClick }: { on: boolean; what: string; keyHint?: boolean; onClick(): void }) {

@@ -18,19 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-154 — Right-click works on the Bets table
-**In short:** Right-clicking a bet, a dutch, a rollover, a ladder or a leg opens its menu at the mouse, with settle at the top.
-**Batch:** F
-**Why (owner, 2026-12-21):** "right click over stuff should be functional in the website". The app handles no right-click today, so the browser's own menu shows everywhere.
-**What:**
-- Right-click on any row of the Bets table opens that row's existing "⋯" menu (`RowMenu`, the same items, one list to maintain) at the mouse position. It also selects the row.
-- For a pending bet the menu starts with Won / Lost / Void / Cash-out, and Half-won / Half-lost where the bet can take them, so a bet can be settled without going to the right edge. These call the same settle code as the buttons (`useSettle.ts`).
-- Right-click on a day's heading: that day's actions (Board, Games, Copy cards, + note, and its sport filters).
-- Links, buttons that are links (Box, HJ, HR, Cal, SS, FM, label links) and text boxes keep the browser's own menu, so "open in new tab" and paste still work.
-- Closes on Esc, on a click elsewhere and on scroll, like `RowMenu` today. Opens upward near the bottom of the window.
-- This item is the Bets page table (and the same table on the ladder log, since it is `BetTable`). PP, Analytics and the Ladders page's own controls are not part of it.
-**Tests:** e2e: right-click a pending bet, choose Won, the bet is won and can be undone; right-click a game link shows no app menu; right-click a day heading offers "+ note".
-
 ### BT-155 — No bet is selected until you pick one
 **In short:** Loading the Bets page or changing tab selects nothing; a row is selected only by a click or an arrow key.
 **Batch:** F
