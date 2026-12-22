@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-22
+- BT-164 — A "Planned" tab for planned bets (v0.222.0)
+  Planned picks have a tab of their own with a count, newest day first, and no longer show on Open or Today.
 - BT-163 — Back and forward arrows (v0.221.0)
   ← and → at the left of the top bar walk the views you opened (page, tab, day, opened bet or ladder, filters, period), as the browser's own back and forward now do too.
 - BT-162 — Open tab: the bet made last is on top of its day (v0.220.0)

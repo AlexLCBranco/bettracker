@@ -418,6 +418,7 @@ interface TableProps {
   whatIf?: WhatIfControl;
   /** BT-50: the days showing their games instead of their bets, and what a click on a game does. */
   games?: GamesControl;
+  /** What it says with no rows; '' = nothing (the rows of `top` are all there is). */
   empty?: string;
   /** BT-58: a subtotal row after each week (the All tab). */
   weekly?: boolean;
@@ -489,7 +490,7 @@ export function BetTable({ days, selected, select, settle, annotating, annotate,
         </thead>
         <tbody>
           {top}
-          {!days.length && (
+          {!days.length && empty && (
             <tr>
               <td colSpan={COLS} className="py-10 text-center text-sm text-zinc-500">
                 {empty}

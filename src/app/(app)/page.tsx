@@ -69,12 +69,12 @@ const HELP: [string, string][] = [
 const NO_DAYS: string[] = [];
 
 /**
- * BT-26: the home page. Headline tiles (BT-55), one row of filters, All / Open / Settled / Banked tabs (BT-95) and the bet table. Settling
+ * BT-26: the home page. Headline tiles (BT-55), one row of filters, All / Open / Planned / Settled / Banked tabs (BT-95, BT-164) and the bet table. Settling
  * is by mouse, on the row's buttons or its right-click menu (BT-156: no letter settles, labels or marks a bet); after a
  * settle of the selected row the next one is selected.
  */
 function Bets() {
-  const { bets: all, loaded, suggestFor, form, dutchForm, moneyForm, lastUndo, dutchNotes, nba, skippedBets } = useApp();
+  const { bets: all, loaded, suggestFor, form, dutchForm, moneyForm, lastUndo, dutchNotes, nba, skippedBets, plannedBets } = useApp();
   // BT-114: a bet's NBA tip-off, to order the Today tab's "Finishing today" rows
   const startOf = useCallback((b: Bet) => betStart(b, nba.schedule, nba.teams), [nba]);
   const [scope] = useMoneyScope();
@@ -320,8 +320,8 @@ function Bets() {
     return () => document.removeEventListener('mousedown', away);
   }, [multi.size]);
 
-  // BT-142: the planned bets, over the bets on Open and Today; the search finds them too
-  const plannedRows = usePlannedRows(tab === 'open' || tab === 'today', f.text, COLS);
+  // BT-142, BT-164: the planned bets, on their own tab only; the search finds them there
+  const planned = usePlannedRows(tab === 'planned', f.text, COLS);
 
   // BT-146: the skipped bets, each on its day in the table only: no tile, count or key reads them
   const tableDays = useMemo(
@@ -517,6 +517,12 @@ function Bets() {
                 {counts.banked}
               </span>
             )}
+            {/* BT-164 */}
+            {t === 'planned' && plannedBets.length > 0 && (
+              <span className="ml-1.5 rounded-full bg-indigo-500/25 px-1.5 py-0.5 text-xs font-semibold text-indigo-200" data-testid="planned-tab-count" title={`${plannedBets.length} planned`}>
+                {plannedBets.length}
+              </span>
+            )}
             {t === 'open' && counts.settle > 0 && (
               <span className="ml-1.5 rounded-full bg-amber-500 px-1.5 py-0.5 text-xs font-bold text-black" data-testid="settle-count" title={`${counts.settle} ready to settle`}>
                 {counts.settle}
@@ -547,7 +553,7 @@ function Bets() {
             desc={desc}
             whatIf={whatIf}
             games={games}
-            top={plannedRows}
+            top={planned.rows}
             days={tableDays}
             weekly={tab === 'all' || tab === 'settled'}
             selected={selected}
@@ -556,7 +562,7 @@ function Bets() {
             annotating={annotating}
             annotate={setAnnotating}
             rollover={rollover}
-            empty={tab === 'today' ? 'No bets placed or finishing today.' : tab === 'open' ? 'Nothing open: every bet is settled.' : tab === 'settled' ? 'Nothing settled yet.' : tab === 'banked' ? 'Nothing banked: Bank a won or cashed-out bet to roll its payout on.' : all.length ? 'No bets match these filters.' : undefined}
+            empty={tab === 'today' ? 'No bets placed or finishing today.' : tab === 'open' ? 'Nothing open: every bet is settled.' : tab === 'planned' ? (planned.any ? '' : plannedBets.length ? 'No planned bets match this search.' : 'Nothing planned: write a bet down with "+ Plan a bet".') : tab === 'settled' ? 'Nothing settled yet.' : tab === 'banked' ? 'Nothing banked: Bank a won or cashed-out bet to roll its payout on.' : all.length ? 'No bets match these filters.' : undefined}
           />
           </SwingContext.Provider>
         ) : (

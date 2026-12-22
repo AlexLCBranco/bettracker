@@ -9,9 +9,9 @@ import { bet } from './helpers';
 const plan = (id: string, date = '', n = 0, odds: number | null = null): PlannedBet => ({ id, selection: `Pick ${id}`, odds, date, createdAt: `2026-12-20T12:00:0${n}.000Z` });
 
 describe('planned bets (BT-142)', () => {
-  it('by game day, those without one last, then as they were written; the search narrows them', () => {
+  it('newest game day first (BT-164), those without one last, a day as it was written; the search narrows them', () => {
     const all = [plan('d', '', 1), plan('c', '2026-12-21', 3), plan('b', '2026-12-21', 2), plan('a', '2026-12-20', 4)];
-    expect(plannedShown(all).map((p) => p.id)).toEqual(['a', 'b', 'c', 'd']);
+    expect(plannedShown(all).map((p) => p.id)).toEqual(['b', 'c', 'a', 'd']);
     expect(plannedShown(all, 'PICK c').map((p) => p.id)).toEqual(['c']);
     expect(plannedShown(all, 'nothing')).toEqual([]);
   });

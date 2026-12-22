@@ -7,10 +7,11 @@ const planned = async (request: APIRequestContext, tag: string) => ((await (awai
 test('plan a bet with no odds, change it, place it, undo; nothing counts it', async ({ page, request, tag }) => {
   try {
     await createBet(request, { betText: `${tag} open bet`, book: `${tag}` });
-    await page.goto('/?tab=open');
+    await page.goto('/?tab=planned');
     const rows = page.getByTestId('planned-bet').filter({ hasText: tag });
     const headline = page.getByTestId('stats');
-    await expect(page.getByTestId('bet-table')).toContainText(`${tag} open bet`);
+    await expect(headline).toBeVisible();
+    await expect(page.getByTestId('due-count')).toBeVisible();
     const before = await headline.innerText();
     const due = await page.getByTestId('due-count').innerText();
 
@@ -33,11 +34,11 @@ test('plan a bet with no odds, change it, place it, undo; nothing counts it', as
     await pick.press('Escape');
     await expect(form).toHaveCount(0);
 
-    // its day has passed: first, and amber
-    await expect(rows.nth(0)).toContainText(/Planned.*Old pick.*3 Jan 2000.*@ 1\.85/i);
-    await expect(rows.nth(0).getByTestId('planned-day')).toHaveClass(/amber/);
-    await expect(rows.nth(1)).toContainText(/Lakers ML.*today.*no odds yet/i);
-    await expect(rows.nth(1).getByTestId('planned-day')).not.toHaveClass(/amber/);
+    // its day has passed: under today's, and amber
+    await expect(rows.nth(1)).toContainText(/Planned.*Old pick.*3 Jan 2000.*@ 1\.85/i);
+    await expect(rows.nth(1).getByTestId('planned-day')).toHaveClass(/amber/);
+    await expect(rows.nth(0)).toContainText(/Lakers ML.*today.*no odds yet/i);
+    await expect(rows.nth(0).getByTestId('planned-day')).not.toHaveClass(/amber/);
     expect(await headline.innerText()).toBe(before);
     expect(await page.getByTestId('due-count').innerText()).toBe(due);
     await saved(page);
@@ -48,34 +49,28 @@ test('plan a bet with no odds, change it, place it, undo; nothing counts it', as
     for (const i of [0, 1]) expect(await right(rows.nth(i).locator('td').nth(3).locator('span'))).toBeLessThanOrEqual(await right(head));
     if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
 
-    // on Today after a reload, not on All
     await page.reload();
     await expect(rows).toHaveCount(2);
-    await page.getByRole('tab', { name: /^Today/ }).click();
-    await expect(rows).toHaveCount(2);
-    await page.getByRole('tab', { name: 'All' }).click();
-    await expect(rows).toHaveCount(0);
-    await page.getByRole('tab', { name: /^Open/ }).click();
 
     // ✕ is one undo step
-    await rows.nth(0).getByRole('button', { name: /Remove planned/ }).click();
+    await rows.nth(1).getByRole('button', { name: /Remove planned/ }).click();
     await expect(rows).toHaveCount(1);
     await page.keyboard.press('Control+z');
     await expect(rows).toHaveCount(2);
     // a click on the pick changes it
-    await rows.nth(0).getByRole('button', { name: `${tag} Old pick`, exact: true }).click();
+    await rows.nth(1).getByRole('button', { name: `${tag} Old pick`, exact: true }).click();
     await form.getByLabel('Planned pick').fill(`${tag} New pick`);
     await form.getByRole('button', { name: 'Save' }).click();
-    await expect(rows.nth(0)).toContainText('New pick');
+    await expect(rows.nth(1)).toContainText('New pick');
 
     // Place: closed without saving, it stays
     const dialog = page.getByRole('dialog', { name: 'New bet' });
-    await rows.nth(1).getByRole('button', { name: 'Place', exact: true }).click();
+    await rows.nth(0).getByRole('button', { name: 'Place', exact: true }).click();
     await expect(dialog.getByLabel('Odds', { exact: true })).toHaveValue('');
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
     await expect(rows).toHaveCount(2);
-    await rows.nth(1).getByRole('button', { name: 'Place', exact: true }).click();
+    await rows.nth(0).getByRole('button', { name: 'Place', exact: true }).click();
     await dialog.getByLabel('Stake').fill('10');
     await dialog.getByLabel('Odds', { exact: true }).fill('1.9');
     await dialog.getByRole('button', { name: 'Save', exact: true }).click();

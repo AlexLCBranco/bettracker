@@ -1,4 +1,4 @@
-// BT-26: the Bets page's tabs (BT-95: All / Open / Settled / Banked; BT-108: Today first), the order its rows are in, and where the selection goes.
+// BT-26: the Bets page's tabs (BT-95: All / Open / Settled / Banked; BT-108: Today first; BT-164: Planned), the order its rows are in, and where the selection goes.
 
 import { groupRows, rowBets, rowKey, type BetRow } from './dutch';
 import { chainSummary, isLadder } from './rollover';
@@ -6,14 +6,15 @@ import { settleQueue } from './settle';
 import { dayGroups, newestFirst, startedBy, type DayGroup } from './table';
 import type { Bet } from './types';
 
-export const TABS = ['today', 'all', 'open', 'settled', 'banked'] as const;
+export const TABS = ['today', 'all', 'open', 'planned', 'settled', 'banked'] as const;
 export type Tab = (typeof TABS)[number];
-export const TAB_LABEL: Record<Tab, string> = { today: 'Today', all: 'All', open: 'Open', settled: 'Settled', banked: 'Banked' };
+export const TAB_LABEL: Record<Tab, string> = { today: 'Today', all: 'All', open: 'Open', planned: 'Planned', settled: 'Settled', banked: 'Banked' };
 /** Each tab's hover text. Open and Banked never share a row: together they are everything still in play. */
 export const TAB_TITLE: Record<Tab, string> = {
   today: 'Every bet placed today (the day ends at 05:00), whatever its result, the one added last at the top; then, under "Finishing today", every bet placed earlier with a game today',
   all: 'Every bet',
   open: 'Every bet not settled yet: first the ones ready to settle (game today or earlier), then the later games; in a day, the one added last at the top',
+  planned: 'Bets you mean to make, newest day first: they count for nothing until you place them',
   settled: 'Every settled bet: won, lost, void or cashed out, newest day first',
   banked: 'Money won and banked, waiting for its next bet',
 };
@@ -56,6 +57,8 @@ const isSettledRow = (r: BetRow) => !isPendingRow(r) && !isWaitingRow(r);
  */
 export function tabDays(bets: Bet[], tab: Tab, today: string, startOf?: (b: Bet) => string): DayGroup[] {
   if (tab === 'today') return todayDays(bets, today, startOf);
+  // BT-164: its rows are planned picks, no bets (src/lib/plannedBets.ts)
+  if (tab === 'planned') return [];
   if (tab === 'open') {
     const { ready, later } = openParts(bets, today);
     return [...ready.map((d) => ({ ...d, section: 'ready' as const })), ...later.map((d) => ({ ...d, section: 'later' as const }))];

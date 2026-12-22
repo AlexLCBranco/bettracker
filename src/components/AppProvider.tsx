@@ -814,7 +814,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const label = `${was ? 'Planned bet changed' : 'Planned'}: ${p.selection}`;
       history.record({ label, revert: () => putPlanned(p.id, was, p) });
       void putPlanned(p.id, p, was);
-      notify(was ? label : `${label}. It waits on the Open and Today tabs.`);
+      notify(was ? label : `${label}. It waits on the Planned tab.`);
     },
     [history, putPlanned, notify],
   );

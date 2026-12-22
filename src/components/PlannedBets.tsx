@@ -1,7 +1,7 @@
 'use client';
 
-// BT-142: the planned bets as rows at the top of the bet table (same columns), and the form that adds one.
-import { useState } from 'react';
+// BT-142: the planned bets as rows of the bet table (same columns), on their own tab (BT-164), and the form that adds one.
+import { useState, type ReactNode } from 'react';
 import { formatDate, todayISO } from '@/lib/dates';
 import { pickForm } from '@/lib/planForm';
 import { plannedShown } from '@/lib/plannedBets';
@@ -11,8 +11,8 @@ import { SkipAsk } from './Skipped';
 import { skipPick } from '@/lib/skipForm';
 import type { PlannedBet } from '@/lib/types';
 
-/** Table rows; null when there is nothing to show. `list`: the tab lists them (the form opens on every tab). */
-export function usePlannedRows(list: boolean, text: string, cols: number) {
+/** Table rows, null when there is nothing to show, and whether any is a planned bet. `list`: the Planned tab (the form opens on every tab). */
+export function usePlannedRows(list: boolean, text: string, cols: number): { rows: ReactNode; any: boolean } {
   const { plannedBets, savePlannedBet, removePlannedBet, planOpen, setPlanOpen, openNew, saveSkippedBet, undoGroup, notify, defaults, units } = useApp();
   const [editing, setEditing] = useState<string | null>(null);
   // BT-146: the one being skipped, waiting for its why
@@ -27,9 +27,9 @@ export function usePlannedRows(list: boolean, text: string, cols: number) {
     });
   };
   const shown = list ? plannedShown(plannedBets, text) : [];
-  if (!planOpen && !shown.length) return null;
+  if (!planOpen && !shown.length) return { rows: null, any: false };
   const cell = 'border-y border-dashed border-zinc-700 px-2 py-1.5';
-  return (
+  const rows = (
     <>
       {planOpen && (
         <tr>
@@ -56,7 +56,8 @@ export function usePlannedRows(list: boolean, text: string, cols: number) {
           </tr>
         ) : (
           <tr key={p.id} className="align-top" data-testid="planned-bet">
-            <td className={`${cell} border-l`} />
+            {/* as wide as a bet row's edge, so the columns are where the other tabs have them */}
+            <td className={`${cell} border-l-[3px] border-l-zinc-700`} />
             <td className={cell}>
               <span className="flex flex-wrap items-baseline gap-x-2">
                 <span className="text-[10px] font-bold uppercase tracking-wide text-zinc-400">Planned</span>
@@ -95,4 +96,5 @@ export function usePlannedRows(list: boolean, text: string, cols: number) {
       </tr>
     </>
   );
+  return { rows, any: shown.length > 0 };
 }

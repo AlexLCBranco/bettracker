@@ -18,17 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-164 — A "Planned" tab for planned bets
-**In short:** Planned picks get their own tab with a count, and stop showing on Open and Today.
-**Batch:** A
-**Why (owner, 2026-12-22):** "shouldnt there be a planned tab for planned bets"; "i dont wanna see planned bets every time im checking the bets i have".
-**What:**
-- The tabs become Today · All · Open · Planned · Settled · Banked. "Planned" shows the number of planned picks in the same kind of badge as Open's.
-- The dashed planned rows (BT-142) are drawn only on the Planned tab, newest day first, with Place, Skip and × as today. They no longer sit on top of Open or Today. "+ Plan a bet" stays where it is and works from every tab.
-- The search finds planned picks only on the Planned tab. Back and forward (BT-163) walk this tab like the others.
-**Tests:** unit and e2e: a planned pick shows on Planned and on no other tab; the badge counts them and goes away at zero; Place, Skip and × work from the tab; the table's columns stay aligned with the other tabs.
-**Estimate:** build ~20–30 min · suite ~5 min
-
 ### BT-165 — A planned pick comes off the plan when its bet is made
 **In short:** Saving a bet offers to take the matching planned pick off the plan, and picks never placed go grey as "Not placed".
 **Batch:** A

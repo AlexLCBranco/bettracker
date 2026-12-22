@@ -116,10 +116,10 @@ export type SkipDay = DayGroup & { skipped?: SkippedBet[] };
 /**
  * The table's days with the skipped bets in them, each on its game day, after the day's bets; a day with none gets
  * its own place. The days' counts, nets and records stay the bets' own. Open: the ones with no result yet; Settled:
- * the others; Today: skipped or played today; Banked: none.
+ * the others; Today: skipped or played today; Banked, Planned: none.
  */
 export function withSkips(days: DayGroup[], skips: SkippedBet[], tab: Tab, today: string): SkipDay[] {
-  if (tab === 'banked' || !skips.length) return days;
+  if (tab === 'banked' || tab === 'planned' || !skips.length) return days;
   const placeOf = (s: SkippedBet): { date: string; section?: OpenSection; flat?: boolean } | null => {
     const date = s.bet.gameDate || s.bet.placedDate;
     if (tab === 'open') return s.result === 'pending' ? { date, section: date <= today ? 'ready' : 'later' } : null;

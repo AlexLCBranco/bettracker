@@ -114,7 +114,7 @@ test('the Bets page: from the form, quick add and a planned bet; on its day, in 
     await expect(quick).toHaveValue('');
 
     // a planned bet
-    await page.getByRole('tab', { name: /^Open/ }).click();
+    await page.getByRole('tab', { name: /^Planned/ }).click();
     await page.getByRole('button', { name: '+ Plan a bet' }).click();
     await page.getByLabel('Planned pick').fill(`${tag} planned`);
     await page.getByLabel('Planned pick').press('Enter');
@@ -123,6 +123,8 @@ test('the Bets page: from the form, quick add and a planned bet; on its day, in 
     await page.getByTestId('skip-ask').getByLabel('Why skipped').fill('Too late');
     await page.getByRole('button', { name: 'Skip it' }).click();
     await expect(page.getByTestId('planned-bet').filter({ hasText: tag })).toHaveCount(0);
+    await expect(mine).toHaveCount(0);
+    await page.getByRole('tab', { name: /^Open/ }).click();
     await expect(mine).toHaveCount(3);
 
     // settled: off Open, on Settled

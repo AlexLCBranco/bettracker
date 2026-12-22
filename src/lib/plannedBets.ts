@@ -1,7 +1,7 @@
 // BT-142: planned bets: bets he means to make, written down before the book opens their odds. Kept in a table of their
 // own (`planned_bets`), never among the bets, so they count nowhere until placed: a bet made from one is an ordinary bet.
 
-import { byGameDay, readPlanned } from './ladderPlan';
+import { readPlanned } from './ladderPlan';
 import { normalize } from './normalize';
 import type { PlannedBet } from './types';
 
@@ -15,8 +15,9 @@ export function readPlannedBet(raw: unknown): PlannedBet | null {
   return { ...pick, createdAt: typeof at === 'string' && !Number.isNaN(Date.parse(at)) ? at : new Date().toISOString() };
 }
 
-/** The ones shown: by game day (none last), then in the order they were written; `text`: the page's search. */
+/** The Planned tab's (BT-164): newest game day first (none last), a day's in the order they were written; `text`: the page's search. */
 export function plannedShown(all: PlannedBet[], text = ''): PlannedBet[] {
   const q = normalize(text);
-  return byGameDay([...all].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))).filter((p) => !q || normalize(p.selection).includes(q));
+  // '' sorts after every date this way round
+  return all.filter((p) => !q || normalize(p.selection).includes(q)).sort((a, b) => b.date.localeCompare(a.date) || a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
 }
