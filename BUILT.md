@@ -28,6 +28,7 @@ Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never 
 
 ### Internal
 - Saving the backlog, ideas and reports no longer uses up one of Vercel's 100 deployments a day (backlogkit BL-74, v0.221.1)
+  Checked live: the push with this change made exactly one deployment; this line was then saved in a push of its own, to check that it makes none.
 
 ## 2026-12-21
 - A dutch's settle buttons stay inside their column (v0.211.1)
