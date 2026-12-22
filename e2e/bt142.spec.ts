@@ -34,9 +34,9 @@ test('plan a bet with no odds, change it, place it, undo; nothing counts it', as
     await pick.press('Escape');
     await expect(form).toHaveCount(0);
 
-    // its day has passed: under today's, and amber
-    await expect(rows.nth(1)).toContainText(/Planned.*Old pick.*3 Jan 2000.*@ 1\.85/i);
-    await expect(rows.nth(1).getByTestId('planned-day')).toHaveClass(/amber/);
+    // its day has passed: under "Earlier", grey (BT-165)
+    await expect(rows.nth(1)).toContainText(/Not placed.*Old pick.*3 Jan 2000.*@ 1\.85/i);
+    await expect(rows.nth(1).getByTestId('planned-day')).not.toHaveClass(/amber/);
     await expect(rows.nth(0)).toContainText(/Lakers ML.*today.*no odds yet/i);
     await expect(rows.nth(0).getByTestId('planned-day')).not.toHaveClass(/amber/);
     expect(await headline.innerText()).toBe(before);

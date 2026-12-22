@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-22
+- BT-165 — A planned pick comes off the plan when its bet is made (v0.223.0)
+  Saving a bet that looks like a planned pick of that day shows a ticked "Takes '…' off the plan" line (quick add does it and says so, one Ctrl+Z undoes both), and picks never placed go grey under "Earlier".
 - BT-164 — A "Planned" tab for planned bets (v0.222.0)
   Planned picks have a tab of their own with a count, newest day first, and no longer show on Open or Today.
 - BT-163 — Back and forward arrows (v0.221.0)

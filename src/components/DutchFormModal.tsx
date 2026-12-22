@@ -9,7 +9,7 @@ import { SITUATIONS, type Bet, type Money } from '@/lib/types';
 import { moneyPreview, parseStakeText, previewText, readStake } from '@/lib/units';
 import { clashText, teamClashes } from '@/lib/clash';
 import { dutchBankable } from '@/lib/autoBank';
-import { parseDateInput } from '@/lib/dates';
+import { parseDateInput, todayISO } from '@/lib/dates';
 import { useApp } from './AppProvider';
 import { Autocomplete } from './Autocomplete';
 import { DateField } from './BetFormModal';
@@ -20,6 +20,7 @@ import { UnitsAndMoney } from './BetTable';
 import { footballBet, specialChoices } from '@/lib/occasion';
 import { nationalTv } from '@/lib/boxScore';
 import { OccasionTicks, SpecialList } from './Occasion';
+import { useOffPlan } from './OffPlan';
 
 /** Logs a dutch as linked bets in one go: shared fields once, a book per selection, a game and market per leg. */
 export function DutchFormModal() {
@@ -109,6 +110,8 @@ function Body() {
   const tvOn = gameDateISO ? nationalTv(nba.schedule, nba.teams, [...d.games, ...[...picks.game.rows.flat(), ...picks.game.shared].map((p) => p.value ?? '')], gameDateISO) : '';
   // the box as shown and saved: the schedule's say until ticked or unticked by hand
   const tvShown = tvTouched ? !!d.tvGame : !!tvOn;
+  // BT-165: the planned picks one of its splits looks like
+  const offPlan = useOffPlan(d.rows.map((r) => ({ legs: [...r.legs, ...d.shared], betText: r.selection })), gameDateISO ?? todayISO(), !edit);
   const isCombo = (i: number) => d.rows[i]!.legs.length + d.shared.length >= 2;
 
   const saveEdit = async (e: NonNullable<typeof edit>) => {
@@ -140,11 +143,12 @@ function Body() {
     setSaving(true);
     // BT-123: "2 bets saved." with "Copy card"; the Betting Tool also clears itself (BT-9)
     const after = dutchForm!.onSaved;
+    const said = offPlan.said('Dutch added');
     const onSaved = (made: Bet[]) => {
-      notifySaved(made);
+      notifySaved(made, undefined, said);
       after?.(made);
     };
-    const r = await logDraft({ ...toSave, tvGame: tvShown }, defaults.book, crypto.randomUUID(), createMany, onSaved);
+    const r = await logDraft({ ...toSave, tvGame: tvShown }, defaults.book, crypto.randomUUID(), (inputs) => offPlan.take('Dutch added', () => createMany(inputs)), onSaved);
     setSaving(false);
     if (r.ok) closeDutch();
     else setError(r.error);
@@ -434,6 +438,8 @@ function Body() {
             {error}
           </p>
         )}
+
+        {offPlan.lines}
 
         <div className="flex justify-end gap-2">
           <button type="button" className="btn" onClick={closeDutch}>

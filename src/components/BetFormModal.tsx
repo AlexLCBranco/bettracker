@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { autoBankable } from '@/lib/autoBank';
 import { BankOnWinTick } from './BankOnWin';
-import { formatDate, parseDateInput } from '@/lib/dates';
+import { formatDate, parseDateInput, todayISO } from '@/lib/dates';
 import { defaultStake, editPatch, emptyLeg, formFromBet, formToBet, legsOdds, newForm, nextForm, withMoney, withSizes, overridesLegs, withLegs, withNoBrainer, withPartEnding, type BetForm, type LegForm } from '@/lib/form';
 import { PartChips } from './PartChips';
 import { formatMoney, formatOdds, MONEY_SYMBOL, oddsFromText, parseNumber, profitMoney, winReturn } from '@/lib/money';
@@ -42,6 +42,7 @@ import { OccasionTicks, SpecialList } from './Occasion';
 import { stakeNote, winInfo } from '@/lib/ladderStart';
 import { isWinSource } from '@/lib/betSource';
 import { useHiddenLadder } from './useOpenLadder';
+import { useOffPlan } from './OffPlan';
 import { legsText, openBetsFrom, settleSource, sharesGame } from '@/lib/ppBets';
 import { betLabel } from '@/lib/dutch';
 
@@ -209,9 +210,12 @@ function FormBody() {
     const source = !from ? null : from.source.kind === 'pp-legs' ? settleSource(from.source, v.value.legs) : ladderOn ? from.source : null;
     const fromWin = isWinSource(from?.source);
     const made = source ? { source } : {};
+    // BT-165: read before the save, which forgets the boxes
+    const what = rollover ? (rollover.ladder ? 'Rung added' : 'Leg added') : 'Bet added';
+    const said = offPlan.said(what);
     const placing = (fn: () => Promise<Bet>) =>
       !planned
-        ? fn()
+        ? offPlan.take(what, fn)
         : undoGroup(`Placed: ${planned.selection}`, undefined, async () => {
             const bet = await fn();
             removePlannedBet(planned);
@@ -224,8 +228,15 @@ function FormBody() {
       else if (rollover) {
         const input = { ...v.value, stake: rollover.stake, money: rollover.money, rolloverId: rollover.rolloverId, banked: false, ladder: rollover.ladder ?? null, ...(rollover.source ? { source: rollover.source } : {}) };
         // the rollover records its own undo step ("Rung added")
-        saved = await create(input, false);
-        if (rollover.onSaved) rollover.onSaved(saved);
+        saved = await offPlan.take(
+          what,
+          async () => {
+            const bet = await create(input, false);
+            rollover.onSaved?.(bet);
+            return bet;
+          },
+          `rollover:${rollover.rolloverId}`,
+        );
       }
       else if (ladderOn) {
         const ga = goalAmount.trim() ? parseNumber(goalAmount) : null;
@@ -233,11 +244,13 @@ function FormBody() {
         const id = startId ?? newRolloverId();
         const start = () => create({ ...v.value, ...made, rolloverId: id, banked: false, ladder: withPlanned({ goalRungs: ga == null ? (ladderStart?.goalRungs ?? null) : null, goalAmount: ga, taken: false }, handed?.planned ?? []) });
         saved = handed
-          ? await undoGroup('New ladder started with the planned picks', `rollover:${id}`, async () => {
-              const bet = await start();
-              await handed.onStarted?.();
-              return bet;
-            })
+          ? await placing(() =>
+              undoGroup('New ladder started with the planned picks', `rollover:${id}`, async () => {
+                const bet = await start();
+                await handed.onStarted?.();
+                return bet;
+              }),
+            )
           : await placing(start);
         setHanded(undefined);
       } else saved = await placing(() => create({ ...v.value, ...made, bankOnWin: bankOn && autoBankable(v.value) }));
@@ -250,7 +263,7 @@ function FormBody() {
       setTonePick(null);
       if (editing) notify('Bet updated');
       // BT-123: a new bet's notice offers "Copy card"
-      else if (!rollover && !hiddenLadder(saved)) notifySaved([saved], handed?.note);
+      else if (!rollover && !hiddenLadder(saved, said)) notifySaved([saved], handed?.note, said);
       if (another && !editing && !rollover) {
         setF(nextForm(f, units.unitSizes));
         setOddsOverride(false);
@@ -300,6 +313,8 @@ function FormBody() {
   const football = footballBet(f.type === 'solo' ? [f.sport] : f.legs.map((l) => l.sport));
   // BT-136
   const formLegs = f.type === 'solo' ? [{ game: f.game, selection: f.selection }] : f.legs;
+  // BT-165: the planned picks this bet looks like ("Place" takes its own off)
+  const offPlan = useOffPlan([{ legs: formLegs, betText: f.betText }], gameDateISO ?? todayISO(), !editing && !skipOn && !planned);
   const legsFrom = from?.source.kind === 'pp-legs' ? from.source : null;
   const already = legsFrom ? openBetsFrom(bets, legsFrom, formLegs) : [];
   const winNote = win && stakeNote(stake, typed?.ok ? typed.money : f.money, win.paid, win.money, win.kept);
@@ -702,6 +717,8 @@ function FormBody() {
             {error}
           </p>
         )}
+
+        {offPlan.lines}
 
         <div className="flex justify-end gap-2">
           <button type="button" className="btn" onClick={closeForm}>

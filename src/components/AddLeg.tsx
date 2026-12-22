@@ -9,6 +9,7 @@ import { useApp } from './AppProvider';
 import { Autocomplete } from './Autocomplete';
 import { DayInput } from './LadderPlan';
 import { OddsInput } from './OddsInput';
+import { useOffPlan } from './OffPlan';
 
 /** One more leg on a ladder still playing: what it is and its odds. Stays open for the next one; Esc closes it. `pick`: the planned one being placed. */
 export function AddLeg({ rung, pick, onAdd, onClose }: { rung: Bet; pick?: PlannedPick | null; onAdd(leg: { selection: string; odds: number; sport?: string; noBrainer?: boolean; date?: string }): void; onClose(): void }) {
@@ -22,6 +23,8 @@ export function AddLeg({ rung, pick, onAdd, onClose }: { rung: Bet; pick?: Plann
   const sport = asLegs(rung).at(-1)!.sport;
   const date = day.trim() ? parseDateInput(day) : '';
   const ready = !!text.trim() && odds != null && odds > 1 && date != null;
+  // BT-165: a leg with no day of its own is played on the rung's
+  const offPlan = useOffPlan([{ legs: [{ selection: text }], betText: '' }], date || rung.gameDate);
   const total = odds != null && odds > 1 ? joinedOdds([rung, { odds }]) : null;
   return (
     <form
@@ -38,7 +41,7 @@ export function AddLeg({ rung, pick, onAdd, onClose }: { rung: Bet; pick?: Plann
       onSubmit={(e) => {
         e.preventDefault();
         if (!ready) return;
-        onAdd({ selection: text.trim(), odds: odds!, sport, noBrainer: nb, date: date ?? '' });
+        void offPlan.take(`Leg added: ${text.trim()}`, async () => onAdd({ selection: text.trim(), odds: odds!, sport, noBrainer: nb, date: date ?? '' }), `rollover:${rung.rolloverId}`);
         setNb(false);
         setText('');
         setPrice('');
@@ -66,6 +69,7 @@ export function AddLeg({ rung, pick, onAdd, onClose }: { rung: Bet; pick?: Plann
           {formatOdds(rung.odds, 2)} → <b className="text-zinc-200">{formatOdds(total, 2)}</b>, pays {formatMoney(Math.round(rung.stake * (total - (rung.money === 'bonus' ? 1 : 0)) * 100) / 100, profitMoney(rung.money))}
         </span>
       )}
+      {offPlan.lines}
     </form>
   );
 }

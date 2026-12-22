@@ -48,15 +48,15 @@ export function useOpenLadder() {
   };
 }
 
-/** After a bet is saved: when it started a ladder the money filter hides, says so with a button that shows it (true: said). */
+/** After a bet is saved: when it started a ladder the money filter hides, says so with a button that shows it (true: said). `first`: what else the notice says, before that. */
 export function useHiddenLadder() {
   const { notifyAction } = useApp();
   const [scope, setScope] = useMoneyScope();
   const open = useOpenLadder();
-  return (b: Bet): boolean => {
+  return (b: Bet, first?: string): boolean => {
     if (!b.ladder || !b.rolloverId || byMoney([b], scope).length) return false;
     const id = b.rolloverId;
-    notifyAction(`Ladder started in ${MONEY_SYMBOL[b.money]}. The money filter (${MONEY_SCOPE_LABEL[scope]}) hides it.`, { label: 'Show it', run: () => (setScope('both', 'quiet'), open(id)) });
+    notifyAction(`${first ? `${first}. ` : ''}Ladder started in ${MONEY_SYMBOL[b.money]}. The money filter (${MONEY_SCOPE_LABEL[scope]}) hides it.`, { label: 'Show it', run: () => (setScope('both', 'quiet'), open(id)) });
     return true;
   };
 }

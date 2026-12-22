@@ -7,13 +7,13 @@ import { expect } from './helpers';
 type Units = { plannedBets: PlannedBet[]; skippedBets: SkippedBet[] };
 const read = async (request: APIRequestContext) => (await (await request.get('/api/units')).json()) as Units;
 
-/** A planned bet for a game day, "YYYY-MM-DD" ('' = none). */
-export async function plan(request: APIRequestContext, selection: string, date: string) {
-  const res = await request.put('/api/planned-bets', { data: { id: crypto.randomUUID(), selection, odds: null, date, createdAt: new Date().toISOString() } });
+/** A planned bet for a game day, "YYYY-MM-DD" ('' = none). `tag`: when the selection itself has none (BT-165 matches bets by its words). */
+export async function plan(request: APIRequestContext, selection: string, date: string, tag = 'p') {
+  const res = await request.put('/api/planned-bets', { data: { id: `${tag}-${crypto.randomUUID()}`, selection, odds: null, date, createdAt: new Date().toISOString() } });
   expect(res.ok(), await res.text()).toBe(true);
 }
 
-export const plansOf = async (request: APIRequestContext, tag: string) => (await read(request)).plannedBets.filter((p) => p.selection.includes(tag));
+export const plansOf = async (request: APIRequestContext, tag: string) => (await read(request)).plannedBets.filter((p) => p.selection.includes(tag) || p.id.startsWith(tag));
 
 /** Deletes the test's planned and skipped bets. */
 export async function clearPlans(request: APIRequestContext, tag: string) {

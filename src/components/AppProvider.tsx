@@ -172,7 +172,8 @@ interface AppCtx {
   /** A notice with one button, for ACTION_NOTICE_MS; the returned function takes the button off (its page went away). */
   notifyAction(text: string, action: { label: string; run(): void }): () => void;
   /** BT-123: "Bet saved." / "2 bets saved." (then `detail`), with a "Copy card" button for those bets, for SAVED_NOTICE_MS. */
-  notifySaved(made: Bet[], detail?: string): void;
+  /** `said` (BT-165): the whole notice, in place of "Bet saved." and `detail`. */
+  notifySaved(made: Bet[], detail?: string, said?: string): void;
   /** BT-33: the bankroll's money entries, newest first, and the balances they make with the bets. */
   entries: MoneyEntry[];
   bankroll: Bankroll;
@@ -504,8 +505,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => setToast((t) => (t?.id === id ? { ...t, action: undefined } : t));
   }, []);
   const notifySaved = useCallback(
-    (made: Bet[], detail?: string) =>
-      setToast({ text: `${savedText(made.length)}${detail ? ` ${detail}` : ''}`, kind: 'ok', id: Date.now(), undoable: Date.now() - history.recordedAt < 1500, saved: made }),
+    (made: Bet[], detail?: string, said?: string) =>
+      setToast({ text: said ?? `${savedText(made.length)}${detail ? ` ${detail}` : ''}`, kind: 'ok', id: Date.now(), undoable: Date.now() - history.recordedAt < 1500, saved: made }),
     [history],
   );
   const lastUndo = history.peek();

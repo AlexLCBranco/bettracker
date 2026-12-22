@@ -10,6 +10,7 @@ import { mergeHalves } from '@/lib/table';
 import { Autocomplete } from '@/components/Autocomplete';
 import { BetTable, COLS } from '@/components/BetTable';
 import { usePlannedRows } from '@/components/PlannedBets';
+import { notPlaced } from '@/lib/plannedBets';
 import { looseSkips, skipsShown, withSkips } from '@/lib/skippedBets';
 import { DateField } from '@/components/BetFormModal';
 import { DataTransfer } from '@/components/DataTransfer';
@@ -321,6 +322,8 @@ function Bets() {
   }, [multi.size]);
 
   // BT-142, BT-164: the planned bets, on their own tab only; the search finds them there
+  // BT-165: the ones never placed are not waiting any more
+  const plannedCount = plannedBets.filter((p) => !notPlaced(p, today)).length;
   const planned = usePlannedRows(tab === 'planned', f.text, COLS);
 
   // BT-146: the skipped bets, each on its day in the table only: no tile, count or key reads them
@@ -518,9 +521,9 @@ function Bets() {
               </span>
             )}
             {/* BT-164 */}
-            {t === 'planned' && plannedBets.length > 0 && (
-              <span className="ml-1.5 rounded-full bg-indigo-500/25 px-1.5 py-0.5 text-xs font-semibold text-indigo-200" data-testid="planned-tab-count" title={`${plannedBets.length} planned`}>
-                {plannedBets.length}
+            {t === 'planned' && plannedCount > 0 && (
+              <span className="ml-1.5 rounded-full bg-indigo-500/25 px-1.5 py-0.5 text-xs font-semibold text-indigo-200" data-testid="planned-tab-count" title={`${plannedCount} planned`}>
+                {plannedCount}
               </span>
             )}
             {t === 'open' && counts.settle > 0 && (

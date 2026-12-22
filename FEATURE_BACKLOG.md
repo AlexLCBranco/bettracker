@@ -18,18 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-165 — A planned pick comes off the plan when its bet is made
-**In short:** Saving a bet offers to take the matching planned pick off the plan, and picks never placed go grey as "Not placed".
-**Batch:** A
-**Why (owner, 2026-12-22):** "planned bets gotta disappear or something on bettracker once a similar bet is made how will that work we gotta get a system down". He said "ok" to this system the same day.
-**What:**
-- "Place" on a planned pick keeps working as it does (BT-142).
-- A bet saved any other way (quick add, full form, a dutch, a rollover, a ladder rung): when a planned pick of the same day (the app's day, to 5 a.m.) shares a word of at least 3 letters with the bet's selection, any split or any leg, ignoring case, accents and the words "pts", "ass", "reb", "ml", "the", "more", "over", "under", the form shows one line above Save: "Takes 'zion pts' off the plan", with a ticked box. One line per matching pick. Unticked, the pick stays. Quick add has no form: there the pick comes off and the undo line says "Bet added · 'zion pts' off the plan".
-- Nothing is ever taken off silently, and one Ctrl+Z brings back both the bet's absence and the pick.
-- A planned pick whose day is over (past 5 a.m.) and was neither placed nor skipped turns grey with the words "Not placed", moves under a thin "Earlier" line at the bottom of the Planned tab, keeps Skip (to say why and mark Woulda won / Woulda lost) and ×, and no longer counts in the tab's badge.
-**Tests:** unit: the word match (accents, case, ignored words, a leg of a dutch, no match on a 2-letter word); the day edge at 5 a.m. e2e: the line shows and unticking keeps the pick; quick add takes it off and undo restores it; a pick of yesterday shows "Not placed" under "Earlier" and is out of the badge.
-**Estimate:** build ~40–60 min · suite ~5 min
-
 ### BT-166 — Quick add: no "Skipped" box
 **In short:** The "Skipped" tick box leaves the quick-add row.
 **Batch:** A

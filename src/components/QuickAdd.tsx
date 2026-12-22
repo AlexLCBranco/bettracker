@@ -18,12 +18,15 @@ import { useHiddenLadder } from './useOpenLadder';
 import { Autocomplete } from './Autocomplete';
 import { SkipWhy } from './Skipped';
 import { formToSkip } from '@/lib/skipForm';
+import { offPlanText, planMatches } from '@/lib/plannedBets';
+import { useTakeOff } from './OffPlan';
 
 /** One line, e.g. "150 @2.10 lakers ml" + Enter: saved as pending with the last-used defaults. */
 export function QuickAdd() {
-  const { bets, suggestFor, defaults, create, openNew, notify, notifySaved, undo, units, setPlanOpen, saveSkippedBet } = useApp();
+  const { bets, suggestFor, defaults, create, openNew, notify, notifySaved, undo, units, setPlanOpen, saveSkippedBet, plannedBets } = useApp();
   const path = usePathname();
   const hiddenLadder = useHiddenLadder();
+  const takeOff = useTakeOff();
   const [line, setLine] = useState('');
   const [busy, setBusy] = useState(false);
   // BT-87: "Bank it if it wins" for the next bet added here ("#bank" on the line does the same)
@@ -126,11 +129,14 @@ export function QuickAdd() {
     setBusy(true);
     try {
       // BT-35: "ladder" on the line: rung 1 of a new ladder
-      const made = await create(p.ladder ? { ...v.value, rolloverId: newRolloverId(), ladder: { ...p.ladder, taken: false } } : { ...v.value, bankOnWin: bankOnWin && autoBankable(v.value) });
+      // BT-165: no form here to ask in: the planned picks it matches come off, and the notice and its undo say so
+      const off = planMatches(plannedBets, [v.value], v.value.gameDate);
+      const said = off.length ? `Bet added · ${offPlanText(off)}` : undefined;
+      const made = await takeOff(off, said ?? '', () => create(p.ladder ? { ...v.value, rolloverId: newRolloverId(), ladder: { ...p.ladder, taken: false } } : { ...v.value, bankOnWin: bankOnWin && autoBankable(v.value) }));
       setLine('');
       setBankOn(false);
       clearMarks();
-      if (!hiddenLadder(made)) notifySaved([made], `${formatMoney(p.stake, v.value.money)} @${formatOdds(p.odds)} ${p.betText}`.trim());
+      if (!hiddenLadder(made, said)) notifySaved([made], `${formatMoney(p.stake, v.value.money)} @${formatOdds(p.odds)} ${p.betText}`.trim(), said);
     } catch (e) {
       notify((e as Error).message, 'error');
     } finally {

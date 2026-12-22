@@ -25,9 +25,10 @@ export function SkipWhy({ value, onChange, className = 'field', autoFocus }: { v
   return <Autocomplete autoFocus={autoFocus} className={className} value={value} onChange={onChange} getSuggestions={(q) => skipReasons(skippedBets, q)} maxLength={200} placeholder="Why you skipped it" aria-label="Why skipped" />;
 }
 
-/** "Skip" on a planned pick: asks why, then skips it. */
-export function SkipAsk({ onSkip, onClose }: { onSkip(why: string): void; onClose(): void }) {
+/** "Skip" on a planned pick: asks why, then skips it. `over` (BT-165): its day is over, so what it would have done can be said too. */
+export function SkipAsk({ onSkip, onClose, over = false }: { onSkip(why: string, result: SkipResult): void; onClose(): void; over?: boolean }) {
   const [why, setWhy] = useState('');
+  const [result, setResult] = useState<SkipResult>('pending');
   return (
     <form
       className="flex w-full items-start gap-2 text-xs"
@@ -40,12 +41,18 @@ export function SkipAsk({ onSkip, onClose }: { onSkip(why: string): void; onClos
       }}
       onSubmit={(e) => {
         e.preventDefault();
-        if (why.trim()) onSkip(why);
+        if (why.trim()) onSkip(why, result);
       }}
     >
       <span className="w-64">
         <SkipWhy autoFocus className="field py-0.5 text-xs" value={why} onChange={setWhy} />
       </span>
+      {over &&
+        MARKS.filter((m) => m.r !== 'void').map((m) => (
+          <button key={m.r} type="button" aria-pressed={result === m.r} className={`whitespace-nowrap rounded border border-zinc-700 px-1.5 py-0.5 ${result === m.r ? m.on : 'text-zinc-400 hover:text-white'}`} onClick={() => setResult(nextSkipResult(result, m.r))}>
+            {SKIP_RESULT_LABEL[m.r]}
+          </button>
+        ))}
       <button type="submit" className="btn py-0.5 text-xs" disabled={!why.trim()}>
         Skip it
       </button>
