@@ -31,7 +31,7 @@ export function LadderAfter({ chain, rollover }: { chain: Bet[]; rollover: Rollo
   const put = (p: PlannedPick, label: string) => rollover.setPlanned(chain, picks.some((x) => x.id === p.id) ? picks.map((x) => (x.id === p.id ? p : x)) : [...picks, p], label);
   const mark = (p: PlannedPick, r: PickResult) => {
     const { result, ...rest } = p;
-    put(result === r ? rest : { ...rest, result: r }, result === r ? `Result cleared: ${p.selection}` : `${p.selection} would have been ${r}`);
+    put(result === r ? rest : { ...rest, result: r }, result === r ? `Result cleared: ${p.selection}` : `Woulda ${r === 'void' ? 'been void' : r}: ${p.selection}`);
   };
   const startable = picks.filter((p) => !p.result && p.odds != null).length;
   const n = after.steps.length;

@@ -502,7 +502,7 @@ function Analytics() {
               />
             </div>
             <p className="mt-2 text-xs text-zinc-500" data-testid="cashout-verdict-note">
-              Saved by cashing out (it would have lost) minus left on the table (it would have won); above 0, cashing out paid.
+              Saved by cashing out (woulda lost) minus left on the table (woulda won); above 0, cashing out paid.
               {verdict.net != null && ` Saved ${fmt(verdict.saved, false, profitScope)}, left ${fmt(verdict.left, false, profitScope)}.`}
             </p>
           </section>

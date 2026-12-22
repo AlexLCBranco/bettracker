@@ -54,7 +54,7 @@ describe('one ladder', () => {
     const bets = [one, two].map((b) => ({ ...b, ladder: { ...ladder, planned } }));
     const a = oneLadder('l1', { bets, skippedBets: [skipped(), skipped({ id: 's2', ladder: 'other' })] })!;
     expect(a.ladder.rows.map((r) => r.kind)).toEqual(['rung', 'skipped', 'rung', 'leg', 'leg', 'planned']);
-    expect(a.ladder.rows[1]).toMatchObject({ text: 'Suns ML', odds: '1.80', stake: '', note: 'Skipped: Odds melted', pill: { label: 'Would have won', tone: 'neutral' } });
+    expect(a.ladder.rows[1]).toMatchObject({ text: 'Suns ML', odds: '1.80', stake: '', note: 'Skipped: Odds melted', pill: { label: 'Woulda won', tone: 'neutral' } });
     expect(a.ladder.rows[5]).toMatchObject({ text: 'Lakers ML', odds: '', note: '25/12/2026', pill: { label: 'Planned' } });
     const plain = oneLadder('l1', { bets: [one, two] })!.ladder;
     expect([a.ladder.line, a.ladder.bars, a.ladder.odds, a.ladder.stake]).toEqual([plain.line, plain.bars, plain.odds, plain.stake]);

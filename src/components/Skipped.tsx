@@ -160,7 +160,7 @@ export function SkippedBox({ skips }: { skips: SkippedBet[] }) {
         <thead>
           <tr className="border-b border-zinc-800 text-left text-xs text-zinc-400">
             <th className="py-1 pr-3 font-medium">Why</th>
-            {['Skipped', 'Would have won', 'Would have lost'].map((h) => (
+            {['Skipped', 'Woulda won', 'Woulda lost'].map((h) => (
               <th key={h} className="px-3 py-1 text-right font-medium">
                 {h}
               </th>

@@ -81,7 +81,7 @@ export function skipReasons(all: SkippedBet[], query = ''): string[] {
 
 /** W / L / V: what would have happened; the one already set clears it. */
 export const nextSkipResult = (now: SkipResult, pressed: SkipResult): SkipResult => (now === pressed ? 'pending' : pressed);
-export const SKIP_RESULT_LABEL: Record<SkipResult, string> = { pending: 'Skipped', won: 'Would have won', lost: 'Would have lost', void: 'Would have been void' };
+export const SKIP_RESULT_LABEL: Record<SkipResult, string> = { pending: 'Skipped', won: 'Woulda won', lost: 'Woulda lost', void: 'Woulda been void' };
 
 /** The ones the page's money, dates and filters show. The Result filters are about placed bets: with one on, none. */
 export function skipsShown(all: SkippedBet[], scope: MoneyScope, f: Filters): SkippedBet[] {

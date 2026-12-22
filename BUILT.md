@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-22
+- BT-167 — "Woulda won" / "Woulda lost" (v0.223.2)
+  Every "Would have won" and "Would have lost" on screen, in menus, headings, undo lines and copied pictures, now reads "Woulda won" and "Woulda lost".
 - BT-166 — Quick add: no "Skipped" box (v0.223.1)
   The "Skipped" tick box is gone from the quick-add row; skipping stays in the full form, on ladders and on planned picks.
 - BT-165 — A planned pick comes off the plan when its bet is made (v0.223.0)

@@ -123,8 +123,8 @@ export function useSettle({ settled, restored }: { settled(key: string): void; r
       if (b.result !== 'cash-out') return;
       const next = nextWouldHave(b.wouldHave, pressed);
       const name = b.betText || betLabel(b) || 'bet';
-      void update(b.id, { wouldHave: next }, { label: next ? `Woulda ${next}: ${name}` : `Would-have cleared: ${name}`, key: `bet:${b.id}` }).catch(() => undefined);
-      notify(next ? `Woulda ${next}: ${name}` : `Would-have cleared: ${name}`);
+      void update(b.id, { wouldHave: next }, { label: next ? `Woulda ${next}: ${name}` : `Woulda cleared: ${name}`, key: `bet:${b.id}` }).catch(() => undefined);
+      notify(next ? `Woulda ${next}: ${name}` : `Woulda cleared: ${name}`);
     },
     canUndo: !!lastUndo,
     undoShown,

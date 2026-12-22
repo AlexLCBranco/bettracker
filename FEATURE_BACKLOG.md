@@ -18,14 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-167 — "Woulda won" / "Woulda lost"
-**In short:** Every "Would have won" and "Would have lost" on screen reads "Woulda won" and "Woulda lost".
-**Batch:** A
-**Why (owner, 2026-12-22):** "woulda won / woulda lost fuck the 'have'".
-**What:** Change the words everywhere they are shown: bet rows and cards, skipped rows, ladder cards (the one the whiteboard draws too), the copied pictures, Analytics headings, menus, undo lines and tooltips. Stored values and test ids do not change.
-**Tests:** a test that fails if "Would have won" or "Would have lost" is left in any text shown on screen; the existing cash-out and skipped tests pass with the new words.
-**Estimate:** build ~10–15 min · suite ~5 min
-
 ### BT-168 — Fold a dutch or a rollover to its main line
 **In short:** A small arrow on a dutch, a rollover or any bet with several lines folds it to its first line, and one box folds them all.
 **Batch:** B

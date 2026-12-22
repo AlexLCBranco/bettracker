@@ -45,14 +45,14 @@ test('a ladder: add one with a why, turn a planned pick into one, settle it, und
     await expect(row.getByTestId('planned-pick')).toHaveCount(1);
 
     const one = skips(page, tag);
-    await one.getByRole('button', { name: 'Would have won' }).click();
-    await expect(one.getByTestId('skip-result')).toHaveText('Would have won');
-    await one.getByRole('button', { name: 'Would have lost' }).click();
-    await expect(one.getByTestId('skip-result')).toHaveText('Would have lost');
+    await one.getByRole('button', { name: 'Woulda won' }).click();
+    await expect(one.getByTestId('skip-result')).toHaveText('Woulda won');
+    await one.getByRole('button', { name: 'Woulda lost' }).click();
+    await expect(one.getByTestId('skip-result')).toHaveText('Woulda lost');
     if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-ladder.png` });
     expect(await figures()).toEqual(before);
     await page.reload();
-    await expect(one.getByTestId('skip-result')).toHaveText('Would have lost');
+    await expect(one.getByTestId('skip-result')).toHaveText('Woulda lost');
     expect(await skipped(request, tag)).toMatchObject([{ why: 'Ladder too big for this bet', result: 'lost', ladder: `${tag}-l` }]);
     expect(await betsTagged(request, tag)).toHaveLength(1);
   } finally {
@@ -132,10 +132,10 @@ test('the Bets page: from the form and a planned bet; on its day, in no figure; 
 
     // settled: off Open, on Settled
     const second = mine.filter({ hasText: 'second' });
-    await second.getByRole('button', { name: 'Would have won' }).click();
+    await second.getByRole('button', { name: 'Woulda won' }).click();
     await expect(mine).toHaveCount(2);
     await page.getByRole('tab', { name: 'Settled' }).click();
-    await expect(second.getByTestId('skip-result')).toHaveText('Would have won');
+    await expect(second.getByTestId('skip-result')).toHaveText('Woulda won');
 
     await page.getByRole('tab', { name: 'All' }).click();
     await expect(mine).toHaveCount(3);

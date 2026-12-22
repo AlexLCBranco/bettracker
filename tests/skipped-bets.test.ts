@@ -41,8 +41,8 @@ describe('skipped bets (BT-146)', () => {
 
   it('settling says what would have happened; the same mark again clears it', () => {
     const won = nextSkipResult('pending', 'won');
-    expect(SKIP_RESULT_LABEL[won]).toBe('Would have won');
-    expect(SKIP_RESULT_LABEL[nextSkipResult(won, 'lost')]).toBe('Would have lost');
+    expect(SKIP_RESULT_LABEL[won]).toBe('Woulda won');
+    expect(SKIP_RESULT_LABEL[nextSkipResult(won, 'lost')]).toBe('Woulda lost');
     expect(nextSkipResult('lost', 'lost')).toBe('pending');
   });
 

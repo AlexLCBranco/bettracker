@@ -423,7 +423,7 @@ function FormBody() {
             </span>
             {rollover?.shot && <WhatIfPreview shot={rollover.shot} odds={f.odds} money={rollover.money} unitSize={rollover.shot.unitSize} />}
           </L>
-          <L label={skipOn ? 'Would have' : 'Result *'}>
+          <L label={skipOn ? 'Woulda' : 'Result *'}>
             <select className="field" value={f.result} onChange={(e) => set('result', e.target.value as BetForm['result'])} aria-label="Result">
               {(skipOn ? SKIP_RESULTS : RESULTS).map((r) => (
                 <option key={r} value={r}>
