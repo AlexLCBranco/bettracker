@@ -99,6 +99,9 @@ export interface Bet {
   bankOnWin?: boolean;
   /** BT-44: marked as a "no brainer" (its own on/off mark, separate from the label); false on older bets. A combination's: every leg is one. */
   noBrainer: boolean;
+  /** BT-157: how sure he was, 1 to 5 (src/lib/confidence.ts), and when that was last set (ISO); null / missing = none. */
+  confidence?: number | null;
+  confidenceAt?: string | null;
   /** BT-120: the game is on (US national) TV; false / missing = off. */
   tvGame?: boolean;
   /** BT-120: the "Special game" mark and its occasions ("Christmas Day", "NBA Cup"); null / missing = not ticked, [] = ticked with none chosen. */

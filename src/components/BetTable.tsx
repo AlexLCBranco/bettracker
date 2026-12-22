@@ -57,6 +57,7 @@ import { Annotator, LabelChip, LossLine } from './Annotator';
 import { BankOnWinMark } from './BankOnWin';
 import { ladderLegCount, playingRung } from '@/lib/ladderLegs';
 import { groupNoBrainer } from '@/lib/noBrainer';
+import { ConfidenceMark } from './Confidence';
 import { halfTexts, inHalf, partOf as splitPart, splitOffered } from '@/lib/splitShot';
 import { AddLeg } from './AddLeg';
 import { HalvesChip, PartChip, SplitLine, useSplitWas } from './SplitShot';
@@ -1840,6 +1841,7 @@ function BetRow({ b, twin, was, day, open, toggle, selected, multi, desc, select
               )}
               {!indent && b.splitFrom && (twin ? <HalvesChip /> : <PartChip bets={[b]} />)}
               {b.noBrainer && !nested && <NoBrainerChip />}
+              <ConfidenceMark bet={b} />
               {!nested && <OccasionChips tags={occasionTags(b)} />}
               <MissionMark bets={[b]} />
               {pending && b.bankOnWin && !b.rolloverId && !b.dutchId && <BankOnWinMark bet={b} />}

@@ -18,19 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-157 — Confidence, 1 to 5, on a bet
-**In short:** A bet can carry how sure you were, from 1 to 5, set when you place it and shown as "3/5".
-**Batch:** G
-**Why (owner, 2026-12-21, in Claude chat, planning the gauntlet's game boards and asking how people who decide for a living plan):** asked whether a confidence number belongs on his bets or unit size already says it: "confidence number would work yeah im only simulating the shots system cause its simpler but confidence level helps yeah". It is for looking back: was the reasoning right, not only did the bet win.
-**What:**
-- One more thing on a bet: confidence, 1 to 5, or none. Five small buttons "1 2 3 4 5" where the no-brainer mark is set (the bet form and the bet's edit); a click on the lit one clears it. One plain line of help: "How sure are you? 1 = a guess, 5 = as sure as you get."
-- Shown on the bet's row as a small grey "3/5" when it has one; nothing when it has none.
-- It is its own mark. It changes no stake, unit, shot, rollover, PP tier or no-brainer rule, and no total.
-- Remember when it was last set (a time kept with it), so a board can later tell a confidence set before the game from one changed after.
-- Each bet of a dutch or rollover can have its own. Old bets have none.
-- No Analytics view in this item.
-**Tests:** unit: a bet with and without confidence saves and reads back, the time is kept, old bets read as none. e2e with a throwaway bet: set 3, see "3/5", change to 5, clear; totals and units unchanged.
-
 ### BT-158 — A day's cards carry each bet's Pre and Post notes and its confidence
 **In short:** Nothing changes in bettracker: the cards the whiteboard reads now also bring what you wrote before and after each bet, and its confidence.
 **Batch:** G

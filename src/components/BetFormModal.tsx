@@ -16,6 +16,7 @@ import { quickAddLegs } from '@/lib/quickadd';
 import { withPlanned } from '@/lib/ladderPlan';
 import { newRolloverId } from '@/lib/rollover';
 import { nbMark, settleMarks } from '@/lib/noBrainer';
+import { ConfidencePicker } from './Confidence';
 import { pictureUrl, useApp } from './AppProvider';
 import { PictureStrip, pictureInput, type Thumb } from './Pictures';
 import { picturesIn, shrinkPicture, type Shrunk } from '@/lib/pictures';
@@ -480,6 +481,7 @@ function FormBody() {
             onSpecial={(s) => set('special', s)}
           />
         </div>
+        {!skipOn && <ConfidencePicker value={f.confidence ?? null} onChange={(c) => set('confidence', c)} />}
         {f.special && <SpecialList special={f.special} choices={specialChoices(football, bets, f.special)} onChange={(s) => set('special', s)} />}
 
         {bankTick && !skipOn && <BankOnWinTick on={bankOn} allowed={!ladderOn && odds != null && autoBankable({ odds, money: f.money, ladder: editing?.ladder ?? null, dutchId: editing?.dutchId ?? null })} onChange={setBankOn} />}

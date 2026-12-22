@@ -105,6 +105,8 @@ the whole website, but a redesign wider than a backlog item asks for is talked t
   all are void; a price typed over the estimate stays, and a void leg with no odds leaves the bet pending for the owner. A settle change carries both (`settlePatch` / `applyChange` in `src/lib/settle.ts`): never save only its result and legs. Bets settled before v0.183.0 are never repriced.
 - The no brainer mark is per pick (`src/lib/noBrainer.ts`): on each leg of a combination (a ladder rung too), and the bet's own `noBrainer` follows: on only when every leg has it
   (`settleMarks`, applied on save and on read; change it with `markBet` / `markLeg`, never `noBrainer` alone). A ladder or rollover is one when all its bets are; a dutch is marked as a whole.
+- Confidence (BT-157, `src/lib/confidence.ts`): 1 to 5 or none on each bet, its own mark: no stake, unit, no brainer rule or total reads it. `confidenceAt` moves only when the number does (`confidenceTime`, applied in `createBets` / `updateBet`);
+  a save that brings its own time keeps it, which is how undo puts the old one back. A skipped bet has none.
 - Analytics' "Part of game" (BT-140) is one block per sport (`partBySport` in `src/lib/analytics.ts`), the plain table with one sport only. A `sport` and a `part` filter together must match the same bet (`applyGroups`).
 - Missions (BT-76, `src/lib/missions.ts`, page `/missions`, table `missions`): a bet counts by itself when it is real
   money at the mission's book, placed from the start to the end date, not void, and meets the conditions set; bets put

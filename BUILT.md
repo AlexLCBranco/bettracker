@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-22
+- BT-157 — Confidence, 1 to 5, on a bet (v0.216.0)
+  The bet form has five small buttons for how sure you are; the bet's row then shows "3/5", and a click on the lit button clears it.
 - The last keys that acted on a selected bet are gone (v0.215.0)
   On the Bets page S, B, A, I, the numbers and Enter do nothing either: settle, bank, add a leg and "what if" are on the row or its right-click menu, and a dutch's winners are picked with "Pick W…" or the menu.
 - BT-156 — The letter keys and their hint bar are gone (v0.214.0)

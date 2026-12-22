@@ -60,6 +60,8 @@ export interface BetForm {
   actual: string;
   /** BT-44: the no brainer mark. */
   noBrainer: boolean;
+  /** BT-157: how sure he is, 1 to 5; missing / null = none. */
+  confidence?: number | null;
   /** BT-120: the TV game mark and the Special game occasions (null = not ticked); missing = off. */
   tvGame?: boolean;
   special?: string[] | null;
@@ -179,6 +181,7 @@ export function formFromBet(b: Bet): BetForm {
     labelWhy: b.labelWhy ?? '',
     actual: solo?.actual ?? '',
     noBrainer: b.noBrainer,
+    confidence: b.confidence ?? null,
     tvGame: !!b.tvGame,
     special: b.special ?? null,
     part: readPart(b.part),
@@ -191,6 +194,8 @@ export function formFromBet(b: Bet): BetForm {
 export function duplicateForm(b: Bet, today = todayISO()): BetForm {
   return {
     ...formFromBet(b),
+    // BT-157: how sure he is of this one is not said yet
+    confidence: null,
     // every leg is in again
     odds: formatOdds(b.fullOdds ?? b.odds),
     result: 'pending',
@@ -238,6 +243,7 @@ export function nextForm(f: BetForm, sizes: UnitSizes = NO_UNITS): BetForm {
     label: '',
     actual: '',
     noBrainer: false,
+    confidence: null,
     tvGame: false,
     special: null,
     part: 'full',
@@ -291,6 +297,7 @@ export function formToBet(f: BetForm, today = todayISO(), sizes: UnitSizes = NO_
     label: f.label,
     labelWhy: f.labelWhy ?? '',
     noBrainer: f.noBrainer,
+    confidence: f.confidence ?? null,
     tvGame: !!f.tvGame,
     special: f.special ?? null,
     part: f.part ?? 'full',

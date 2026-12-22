@@ -168,6 +168,9 @@ export function joinPlan(rows: BetRow[], keep = false): JoinPlan {
     label: rung?.label || (keep ? '' : same((b) => b.label, '')),
     // each leg keeps its own mark; the rung is a no brainer when all are
     noBrainer: all.every((b) => b.noBrainer),
+    // BT-157: the rung keeps its own; bets made into a ladder keep the one they share
+    confidence: rung ? (rung.confidence ?? null) : keep ? null : same((b) => b.confidence ?? null, null),
+    confidenceAt: rung ? (rung.confidenceAt ?? null) : keep ? null : (first.confidenceAt ?? null),
     tvGame: all.some((b) => b.tvGame),
     special: specials.length ? [...new Set(specials.flat())] : null,
     // each leg has its own

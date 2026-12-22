@@ -1,6 +1,7 @@
 // Checks and normalizes a bet coming from a client (create, update, import). Shared by server and form.
 
 import { nbMark, settleMarks } from './noBrainer';
+import { readConfidence, readConfidenceAt } from './confidence';
 import { isValidISODate } from './dates';
 import { cleanLink } from './labelLink';
 import { readSpecial } from './occasion';
@@ -76,6 +77,9 @@ export function validateBet(raw: unknown): Validated {
   // BT-37: what a cash-out would have done; dropped once the result is anything else
   if (r.wouldHave != null && r.wouldHave !== '' && !WOULD_HAVE.includes(r.wouldHave as WouldHave)) return { ok: false, error: 'Would-have must be won or lost' };
   const wouldHave = result === 'cash-out' && r.wouldHave ? (r.wouldHave as WouldHave) : null;
+  // BT-157
+  const confidence = readConfidence(r.confidence);
+  if (confidence === undefined) return { ok: false, error: 'Confidence must be 1 to 5' };
   // BT-38: the unit size in force when the bet was placed
   const unitSize = r.unitSize == null || r.unitSize === '' ? null : num(r.unitSize);
   if (r.unitSize != null && r.unitSize !== '' && (unitSize == null || unitSize <= 0)) return { ok: false, error: 'Unit size must be above 0' };
@@ -159,6 +163,8 @@ export function validateBet(raw: unknown): Validated {
       labelWhy: str(r.label).trim() ? cleanWhy(r.labelWhy) : '',
       // BT-44: a missing mark (older files and clients) is off
       noBrainer: marks.noBrainer,
+      confidence,
+      confidenceAt: confidence == null ? null : readConfidenceAt(r.confidenceAt),
       // BT-120: a missing mark (older files and clients) is off
       tvGame: r.tvGame === true || r.tvGame === 1,
       special: readSpecial(r.special),
