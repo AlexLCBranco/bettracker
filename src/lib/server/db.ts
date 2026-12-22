@@ -27,7 +27,7 @@ import { isWinSource, readFrom, readSource, sourceJSON } from '../betSource';
 import { readSplitFrom, splitFromJSON, type Swap, type SwapPlan } from '../splitShot';
 import { pastWins } from '../ladderReady';
 import { readSeed, type LadderSeed } from '../ladderSeed';
-import { readPlannedBet } from '../plannedBets';
+import { readLeftPlan, readPlannedBet, type LeftPlan, type PlanEnd } from '../plannedBets';
 import { readSkipped, type SkippedBet } from '../skippedBets';
 import { countPictures, readDataUrl, type Picture, type PictureCounts, type PictureInput } from '../pictures';
 import type { Slot } from '../descriptions';
@@ -241,6 +241,11 @@ const SCHEMA = [
     id TEXT PRIMARY KEY,
     data TEXT NOT NULL
   )`,
+  // BT-171: the planned picks that were placed or skipped, each as JSON with the id of what it became
+  `CREATE TABLE IF NOT EXISTS planned_done (
+    id TEXT PRIMARY KEY,
+    data TEXT NOT NULL
+  )`,
   // BT-146: the skipped bets (src/lib/skippedBets.ts), each as JSON
   `CREATE TABLE IF NOT EXISTS skipped_bets (
     id TEXT PRIMARY KEY,
@@ -419,12 +424,38 @@ export async function listPlannedBets(): Promise<PlannedBet[]> {
   });
 }
 
+/** Puts it on the plan (or back on it, by an undo: then nothing became of it). */
 export async function savePlannedBet(p: PlannedBet): Promise<void> {
-  await (await db()).execute({ sql: 'INSERT INTO planned_bets (id, data) VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET data = excluded.data', args: [p.id, JSON.stringify(p)] });
+  await (await db()).batch(
+    [
+      { sql: 'INSERT INTO planned_bets (id, data) VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET data = excluded.data', args: [p.id, JSON.stringify(p)] },
+      { sql: 'DELETE FROM planned_done WHERE id = ?', args: [p.id] },
+    ],
+    'write',
+  );
 }
 
-export async function deletePlannedBet(id: string): Promise<void> {
-  await (await db()).execute({ sql: 'DELETE FROM planned_bets WHERE id = ?', args: [id] });
+/** Takes it off the plan. `end` (BT-171): what it became, kept with the pick as it was; without it nothing is kept. */
+export async function deletePlannedBet(id: string, end: PlanEnd | null = null): Promise<void> {
+  const c = await db();
+  const was = end && (await listPlannedBets()).find((p) => p.id === id);
+  await c.batch(
+    [
+      { sql: 'DELETE FROM planned_bets WHERE id = ?', args: [id] },
+      ...(was ? [{ sql: 'INSERT OR REPLACE INTO planned_done (id, data) VALUES (?, ?)', args: [id, JSON.stringify({ ...was, ...end })] }] : []),
+    ],
+    'write',
+  );
+}
+
+/** BT-171: what a day's planned picks need (src/lib/plannedDay.ts), without reading the bets. */
+export async function readPlannedDay(date: string): Promise<{ planned: PlannedBet[]; left: LeftPlan[]; bets: Set<string>; skipped: SkippedBet[] }> {
+  const c = await db();
+  const [planned, done] = await Promise.all([listPlannedBets(), c.execute({ sql: "SELECT data FROM planned_done WHERE json_extract(data, '$.date') = ? ORDER BY id", args: [date] })]);
+  const left = done.rows.flatMap((r) => readLeftPlan(JSON.parse(s(r.data))) ?? []);
+  const ids = left.flatMap((p) => p.bet ?? []);
+  const [bets, skipped] = await Promise.all([ids.length ? c.execute({ sql: `SELECT id FROM bets WHERE id IN (${marks(ids.length)})`, args: ids }) : null, left.some((p) => p.skip) ? listSkippedBets() : []]);
+  return { planned, left, bets: new Set(bets?.rows.map((r) => s(r.id))), skipped };
 }
 
 /** Import: only the ones not here yet. */

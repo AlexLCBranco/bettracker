@@ -17,7 +17,7 @@ import { ROW_HEIGHT, When } from './Rows';
 const COLUMNS = '18px 220px 36px 52px 96px 116px';
 
 /** Every link leaves the whiteboard where it is. */
-const A = ({ href, id, children }: { href: string; id: string; children: ReactNode }) => (
+export const A = ({ href, id, children }: { href: string; id: string; children: ReactNode }) => (
   <a href={href} target="_blank" rel="noreferrer" className="underline decoration-zinc-600 underline-offset-2" data-testid={id}>
     {children}
   </a>

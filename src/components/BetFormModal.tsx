@@ -172,7 +172,7 @@ function FormBody() {
     if (pending.length) return setError('A skipped bet keeps no pictures: take them off first');
     if (planned)
       await undoGroup(`Skipped: ${planned.selection}`, undefined, async () => {
-        removePlannedBet(planned);
+        removePlannedBet(planned, { skip: v.value.id });
         saveSkippedBet(v.value);
       });
     else saveSkippedBet(v.value, skipWas);
@@ -218,7 +218,7 @@ function FormBody() {
         ? offPlan.take(what, fn)
         : undoGroup(`Placed: ${planned.selection}`, undefined, async () => {
             const bet = await fn();
-            removePlannedBet(planned);
+            removePlannedBet(planned, { bet: bet.id });
             return bet;
           });
     try {

@@ -41,7 +41,7 @@ export function AddLeg({ rung, pick, onAdd, onClose }: { rung: Bet; pick?: Plann
       onSubmit={(e) => {
         e.preventDefault();
         if (!ready) return;
-        void offPlan.take(`Leg added: ${text.trim()}`, async () => onAdd({ selection: text.trim(), odds: odds!, sport, noBrainer: nb, date: date ?? '' }), `rollover:${rung.rolloverId}`);
+        void offPlan.take(`Leg added: ${text.trim()}`, async () => (onAdd({ selection: text.trim(), odds: odds!, sport, noBrainer: nb, date: date ?? '' }), rung), `rollover:${rung.rolloverId}`);
         setNb(false);
         setText('');
         setPrice('');

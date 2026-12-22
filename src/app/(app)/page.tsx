@@ -11,6 +11,7 @@ import { Autocomplete } from '@/components/Autocomplete';
 import { BetTable, COLS } from '@/components/BetTable';
 import { usePlannedRows } from '@/components/PlannedBets';
 import { notPlaced } from '@/lib/plannedBets';
+import { pickForm } from '@/lib/planForm';
 import { looseSkips, skipsShown, withSkips } from '@/lib/skippedBets';
 import { DayRail, TABLE_CARD, useRailRoom } from '@/components/DayRail';
 import { DateField } from '@/components/BetFormModal';
@@ -77,7 +78,7 @@ const NO_DAYS: string[] = [];
  * settle of the selected row the next one is selected.
  */
 function Bets() {
-  const { bets: all, loaded, suggestFor, form, dutchForm, moneyForm, lastUndo, dutchNotes, nba, skippedBets, plannedBets } = useApp();
+  const { bets: all, loaded, suggestFor, form, dutchForm, moneyForm, lastUndo, dutchNotes, nba, skippedBets, plannedBets, openNew, notify } = useApp();
   // BT-114: a bet's NBA tip-off, to order the Today tab's "Finishing today" rows
   const startOf = useCallback((b: Bet) => betStart(b, nba.schedule, nba.teams), [nba]);
   const [scope] = useMoneyScope();
@@ -272,6 +273,21 @@ function Bets() {
     q.delete('leg');
     window.history.replaceState(null, '', `${window.location.pathname}${q.size ? `?${q}` : ''}`);
   }, [loaded, legParam, selParam, tabParam, all, rollover, params, setPicked, widen]);
+
+  // BT-171: "Place" on the whiteboard's planned picks: /?place=<id> opens the bet window with that pick, once
+  const placeParam = params.get('place');
+  const placeDone = useRef<string | null>(null);
+  useEffect(() => {
+    if (!placeParam) placeDone.current = null;
+    if (!loaded || !placeParam || placeDone.current === placeParam) return;
+    placeDone.current = placeParam;
+    const pick = plannedBets.find((p) => p.id === placeParam);
+    if (pick) openNew(pickForm([pick]), undefined, undefined, undefined, pick);
+    else notify('That pick is not on the plan any more', 'error');
+    const q = new URLSearchParams(params.toString());
+    q.delete('place');
+    window.history.replaceState(null, '', `${window.location.pathname}${q.size ? `?${q}` : ''}`);
+  }, [loaded, placeParam, params, plannedBets, openNew, notify]);
 
   // BT-45: several rows selected at once (drag, Ctrl / Shift+click, Ctrl+A); the single keyboard row stays as it was
   const [multiRaw, setMulti] = useState<ReadonlySet<string>>(new Set());

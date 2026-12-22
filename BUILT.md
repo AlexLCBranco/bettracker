@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-22
+- BT-171 — Planned picks the whiteboard can draw (v0.227.0)
+  Nothing changes on screen here: the whiteboard can read a day's planned picks (placed, skipped and why, not placed), and "Place" there opens the bet window with that pick.
 - BT-170 — The ladder card: links, and what started the ladder (v0.226.0)
   The whiteboard's ladder card links its title, rungs and NBA legs, and it and the Bets page say "Started from: AD or Trae dutch · both won", a link to that bet; ladder legs on the Bets page get a BOARD mark.
 - BT-169 — Bets page: a day rail at the right, and a clicked bet in full (v0.225.0)

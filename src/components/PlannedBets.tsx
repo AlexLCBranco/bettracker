@@ -23,7 +23,7 @@ export function usePlannedRows(list: boolean, text: string, cols: number): { row
     if (!v.ok) return notify(v.error, 'error');
     setSkipping(null);
     void undoGroup(`Skipped: ${p.selection}`, undefined, async () => {
-      removePlannedBet(p);
+      removePlannedBet(p, { skip: v.value.id });
       saveSkippedBet({ ...v.value, result });
     });
   };

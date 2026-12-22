@@ -15,6 +15,22 @@ export function readPlannedBet(raw: unknown): PlannedBet | null {
   return { ...pick, createdAt: typeof at === 'string' && !Number.isNaN(Date.parse(at)) ? at : new Date().toISOString() };
 }
 
+/** BT-171: what a pick became when it left the plan: a bet, or a skipped bet (their id). */
+export type PlanEnd = { bet: string } | { skip: string };
+/** Such a pick, kept apart from the plan (table `planned_done`) only so a day can say what was planned and what became of it. */
+export type LeftPlan = PlannedBet & { bet?: string; skip?: string };
+
+export function readPlanEnd(raw: unknown): PlanEnd | null {
+  const r = (raw ?? {}) as { bet?: unknown; skip?: unknown };
+  const id = (v: unknown): v is string => typeof v === 'string' && ID.test(v);
+  return id(r.bet) ? { bet: r.bet } : id(r.skip) ? { skip: r.skip } : null;
+}
+export function readLeftPlan(raw: unknown): LeftPlan | null {
+  const p = readPlannedBet(raw);
+  const end = readPlanEnd(raw);
+  return p && end && { ...p, ...end };
+}
+
 /** BT-165: its day is over and it was neither placed nor skipped. `today`: the app's day (todayISO: until 5 a.m. it is still the day before). */
 export const notPlaced = (p: PlannedPick, today: string) => !!p.date && p.date < today;
 

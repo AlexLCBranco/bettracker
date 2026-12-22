@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { readPlannedBet } from '@/lib/plannedBets';
+import { readPlanEnd, readPlannedBet } from '@/lib/plannedBets';
 import { deletePlannedBet, savePlannedBet } from '@/lib/server/db';
 
 export const dynamic = 'force-dynamic';
@@ -12,10 +12,10 @@ export async function PUT(request: Request) {
   return NextResponse.json(planned);
 }
 
-/** Body: { id }. */
+/** Body: { id }, with `bet` or `skip` (an id) when it was placed or skipped (BT-171). */
 export async function DELETE(request: Request) {
   const body = (await request.json().catch(() => null)) as { id?: unknown } | null;
   if (typeof body?.id !== 'string' || !body.id) return NextResponse.json({ error: 'Send { id }' }, { status: 400 });
-  await deletePlannedBet(body.id);
+  await deletePlannedBet(body.id, readPlanEnd(body));
   return NextResponse.json({ id: body.id });
 }

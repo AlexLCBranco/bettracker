@@ -9,5 +9,8 @@ export const BETKIT_HOST = '__betkitHost';
 /** BT-147: the `api` of the ladders' answers (src/lib/ladderCard.ts) the kit draws. */
 export const LADDER_API = 1;
 
+/** BT-171: the `api` of a day's planned picks (src/lib/plannedDay.ts) the kit draws. */
+export const PLANNED_API = 1;
+
 /** The `api` of a day's answer (BT-81, src/lib/dayCards.ts) the kit draws. */
 export const DAY_CARDS_API = 1;

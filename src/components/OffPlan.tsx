@@ -3,17 +3,19 @@
 // BT-165: saving a bet offers to take the planned picks it matches off the plan: a ticked line each, over the form's buttons.
 import { useState } from 'react';
 import { offPlanText, planMatches, type Named } from '@/lib/plannedBets';
-import type { PlannedBet } from '@/lib/types';
+import type { Bet, PlannedBet } from '@/lib/types';
 import { useApp } from './AppProvider';
 
-/** Saves with `save`, then takes `off` off the plan: one undo step, called and announced as `said`. Without any, just saves. */
+type Made = Bet | Bet[];
+/** Saves with `save`, then takes `off` off the plan: one undo step, called and announced as `said`. Without any, just saves. `save` gives the bet it made (a dutch: its splits), which the picks became (BT-171). */
 export function useTakeOff() {
   const { removePlannedBet, undoGroup, notify } = useApp();
-  return async <T,>(off: PlannedBet[], said: string, save: () => Promise<T>, key?: string): Promise<T> => {
+  return async <T extends Made>(off: PlannedBet[], said: string, save: () => Promise<T>, key?: string): Promise<T> => {
     if (!off.length) return save();
     return undoGroup(said, key, async () => {
       const done = await save();
-      for (const p of off) removePlannedBet(p);
+      const bet = Array.isArray(done) ? done[0] : (done as Bet);
+      for (const p of off) removePlannedBet(p, bet && { bet: bet.id });
       notify(said);
       return done;
     });
@@ -31,7 +33,7 @@ export function useOffPlan(bets: Named[], day: string, on = true) {
     /** The notice after saving: "Bet added · 'zion pts' off the plan"; undefined when nothing comes off. */
     said: (what: string) => (off.length ? `${what} · ${offPlanText(off)}` : undefined),
     /** Saves the bet and takes the ticked picks off; the next bet starts with every box ticked again. */
-    async take<T>(what: string, save: () => Promise<T>, key?: string): Promise<T> {
+    async take<T extends Made>(what: string, save: () => Promise<T>, key?: string): Promise<T> {
       const done = await takeOff(off, `${what} · ${offPlanText(off)}`, save, key);
       setKept([]);
       return done;

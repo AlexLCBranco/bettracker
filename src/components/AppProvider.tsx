@@ -20,6 +20,7 @@ import { ticketMoney, type BatchInput, type PPBatch, type PPLeg } from '@/lib/pp
 import { revertPatch, UndoHistory, type UndoStep } from '@/lib/undo';
 import { atCurrentUnit, NO_UNITS, toStoredPatch, type UnitSettings } from '@/lib/units';
 import { addLink, type GameLink } from '@/lib/gameLinks';
+import type { PlanEnd } from '@/lib/plannedBets';
 import { applyDutchPatch, revertDutchPatch, toDutchNotes, type DutchNote, type DutchNotePatch, type DutchNotes } from '@/lib/dutchNotes';
 import { cleanNote, toDayNotes, withNote, type DayNote, type DayNotes } from '@/lib/dayNotes';
 import { normalize } from '@/lib/autocomplete';
@@ -245,7 +246,8 @@ interface AppCtx {
   /** BT-142: the planned bets, and their form on the Bets page. Each change is one undo step; `was`: the one being changed. */
   plannedBets: PlannedBet[];
   savePlannedBet(p: PlannedBet, was?: PlannedBet): void;
-  removePlannedBet(p: PlannedBet): void;
+  /** `end` (BT-171): what it became, when it was placed or skipped. */
+  removePlannedBet(p: PlannedBet, end?: PlanEnd): void;
   /** BT-146: the skipped bets, H$ ones at today's 1u like the bets. Each change is one undo step; `was`: the one being changed. */
   skippedBets: SkippedBet[];
   saveSkippedBet(x: SkippedBet, was?: SkippedBet): void;
@@ -798,11 +800,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
   // BT-142: `now` in place of `was` (undefined: not there); put back if the server refuses
   const putPlanned = useCallback(
-    async (id: string, now: PlannedBet | undefined, was: PlannedBet | undefined) => {
+    async (id: string, now: PlannedBet | undefined, was: PlannedBet | undefined, end?: PlanEnd) => {
       const show = (p: PlannedBet | undefined) => setPlannedBets((all) => [...all.filter((x) => x.id !== id), ...(p ? [p] : [])]);
       show(now);
       try {
-        await write('/api/planned-bets', { method: now ? 'PUT' : 'DELETE', body: JSON.stringify(now ?? { id }) });
+        await write('/api/planned-bets', { method: now ? 'PUT' : 'DELETE', body: JSON.stringify(now ?? { id, ...end }) });
       } catch (e) {
         show(was);
         notify((e as Error).message, 'error');
@@ -820,10 +822,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [history, putPlanned, notify],
   );
   const removePlannedBet = useCallback(
-    (p: PlannedBet) => {
+    (p: PlannedBet, end?: PlanEnd) => {
       const label = `Not planned any more: ${p.selection}`;
       history.record({ label, revert: () => putPlanned(p.id, p, undefined) });
-      void putPlanned(p.id, undefined, p);
+      void putPlanned(p.id, undefined, p, end);
       notify(label);
     },
     [history, putPlanned, notify],

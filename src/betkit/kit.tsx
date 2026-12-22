@@ -6,11 +6,13 @@
 // the page's own React tree.
 //
 // The kit draws from the answers of GET /bets/api/cards?date=YYYY-MM-DD (BT-81, src/lib/dayCards.ts) and, for a ladder,
-// GET /bets/api/ladders?id=<id> (BT-147, src/lib/ladderCard.ts), and nothing else.
+// GET /bets/api/ladders?id=<id> (BT-147, src/lib/ladderCard.ts), for a day's planned picks GET /bets/api/planned?date=
+// (BT-171, src/lib/plannedDay.ts), and nothing else.
 // Its stylesheet only reaches what is inside an element with the class "betkit" (BetCards and BetCard put it on).
 
 import { Card, CardSheet } from './Cards';
 import { Ladder } from './Ladder';
+import { Planned } from './Planned';
 import { BetRows } from './Rows';
 import { BASE_PATH } from '@/lib/base';
 import type { BetCard as CardData } from '@/lib/cards';
@@ -19,10 +21,11 @@ import type { DayCards } from '@/lib/dayCards';
 import type { LadderAnswer, LadderItemCard, LaddersAnswer } from '@/lib/ladderCard';
 import type { LabelTones } from '@/lib/labelTone';
 import type { NoteSave, NoteSaved, NoteStale } from '@/lib/noteSave';
+import type { PlannedDay, PlannedLine } from '@/lib/plannedDay';
 
-export { BETKIT_API, DAY_CARDS_API, LADDER_API } from './api';
+export { BETKIT_API, DAY_CARDS_API, LADDER_API, PLANNED_API } from './api';
 export { cardColumns, sheetWidth, CARD_GAP, CARD_WIDTH, MAX_COLUMNS } from '@/lib/cardLayout';
-export type { DayCards, CardData, CardNotes, NoteOwner, NoteSave, NoteSaved, NoteStale, LabelTones, LadderAnswer, LadderItemCard, LaddersAnswer };
+export type { DayCards, CardData, CardNotes, NoteOwner, NoteSave, NoteSaved, NoteStale, LabelTones, LadderAnswer, LadderItemCard, LaddersAnswer, PlannedDay, PlannedLine };
 
 /** The class the stylesheet is kept under. */
 export const BETKIT_ROOT = 'betkit';
@@ -63,6 +66,18 @@ export function LadderCard({ ladder }: { ladder: LadderAnswer }) {
   return (
     <div className={BETKIT_ROOT} data-betkit="">
       <Ladder ladder={ladder.ladder} tones={ladder.labelTones} />
+    </div>
+  );
+}
+
+/** BT-171: where a day's planned picks are read (a PlannedDay). */
+export const plannedUrl = (date: string) => `${BASE_PATH}/api/planned?date=${encodeURIComponent(date)}`;
+
+/** BT-171: a day's planned picks, one line each: still to place (with "Place"), placed, skipped and why, or not placed. */
+export function PlannedCard({ day }: { day: Pick<PlannedDay, 'picks'> }) {
+  return (
+    <div className={BETKIT_ROOT} data-betkit="">
+      <Planned picks={day.picks} />
     </div>
   );
 }
