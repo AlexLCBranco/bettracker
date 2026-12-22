@@ -26,6 +26,9 @@ Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never 
 - BT-154 — Right-click works on the Bets table (v0.212.0)
   A right-click on a bet, a dutch, a split, a leg, a rollover, a ladder or a day's heading opens its menu at the mouse, with Won, Lost, Void, Cash-out and the halves at the top while it is pending; links and text boxes keep the browser's menu.
 
+### Internal
+- Saving the backlog, ideas and reports no longer uses up one of Vercel's 100 deployments a day (backlogkit BL-74, v0.221.1)
+
 ## 2026-12-21
 - A dutch's settle buttons stay inside their column (v0.211.1)
   Where the font is wider, the five buttons of a pending dutch go on a second line instead of sticking out.

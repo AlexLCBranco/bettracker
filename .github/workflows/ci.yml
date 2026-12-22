@@ -14,10 +14,12 @@ jobs:
   unit:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      deploys: ${{ steps.deploys.outputs.needed }}
     steps:
       - uses: actions/checkout@v5
         with:
-          fetch-depth: 2 # check-version compares HEAD with its parent
+          fetch-depth: 0 # check-version compares HEAD with its parent, deploy.mjs with the commit before the push
       - uses: actions/setup-node@v5
         with:
           node-version: 22
@@ -29,6 +31,11 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      # backlogkit BL-74: a push of only list files starts no deployment, so the live job has nothing to wait for
+      - id: deploys
+        run: node scripts/deploy.mjs --check
+        env:
+          BEFORE: ${{ github.event.before }}
 
   e2e:
     runs-on: ubuntu-latest
@@ -44,7 +51,7 @@ jobs:
       - run: npx playwright test
 
   live:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.unit.outputs.deploys == 'true'
     needs: [unit]
     runs-on: ubuntu-latest
     timeout-minutes: 25

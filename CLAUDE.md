@@ -223,3 +223,13 @@ costs the owner far more usage. Short sessions are cheaper and make fewer mistak
   of at most ten lines.
 - Where the repo has a `REPORTS.md`, the report's heading there names the batch:
   `## <YYYY-MM-DD> — Batch A: <the IDs built>` (backlogkit reads it).
+
+## Deploying (backlogkit BL-74, 2026-12-22)
+
+Vercel allows 100 deployments a day for all the owner's projects together, so its automatic deployments are off for `main`
+(`vercel.json`). The `deploy` workflow (`scripts/deploy.mjs`) starts one per push through a Deploy Hook (secret
+`VERCEL_DEPLOY_HOOK`), unless the push only changed list files (`FEATURE_BACKLOG.md`, `BUILT.md`, `IDEAS.md`, `REPORTS.md`).
+- A push of only list files puts nothing live, so there is no new deployment or commit to wait for after it.
+- A red `deploy` check means that push is not live. By hand: GitHub → Actions → deploy → Run workflow.
+- Never write `[skip ci]` in a commit that changes the app: it skips the `deploy` workflow too.
+- A workflow that pushes to `main` itself (`GITHUB_TOKEN`) starts no other workflow: it must run `scripts/deploy.mjs`.
