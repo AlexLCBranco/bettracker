@@ -18,14 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-166 — Quick add: no "Skipped" box
-**In short:** The "Skipped" tick box leaves the quick-add row.
-**Batch:** A
-**Why (owner, 2026-12-22):** "why is skipped here"; then "remove the skipped button from there".
-**What:** Remove the "Skipped" box from the quick-add row only. The row keeps "Bank if it wins", "TV game" and "Special game". Skipping stays everywhere else BT-146 put it: the full form's box, "+ Skipped" on a ladder, "Skip" on a planned pick.
-**Tests:** e2e: the quick-add row has no "Skipped" box; a skipped bet can still be made from the full form.
-**Estimate:** build ~10 min · suite ~5 min
-
 ### BT-167 — "Woulda won" / "Woulda lost"
 **In short:** Every "Would have won" and "Would have lost" on screen reads "Woulda won" and "Woulda lost".
 **Batch:** A

@@ -1,4 +1,4 @@
-// BT-146: skipped bets: on a ladder, from a planned pick, from the bet form and the quick-add line; settled as "would have", counted nowhere.
+// BT-146: skipped bets: on a ladder, from a planned pick, from the bet form; settled as "would have", counted nowhere.
 import type { APIRequestContext, Page } from '@playwright/test';
 import type { SkippedBet } from '../src/lib/skippedBets';
 import { betsTagged, createBet, expect, saved, test } from './helpers';
@@ -61,7 +61,7 @@ test('a ladder: add one with a why, turn a planned pick into one, settle it, und
   }
 });
 
-test('the Bets page: from the form, quick add and a planned bet; on its day, in no figure; Analytics says how many would have won', async ({ page, request, tag }) => {
+test('the Bets page: from the form and a planned bet; on its day, in no figure; Analytics says how many would have won', async ({ page, request, tag }) => {
   try {
     await createBet(request, { betText: `${tag} placed`, gameDate: '2000-01-03', placedDate: '2000-01-03' });
     await page.goto('/');
@@ -102,16 +102,19 @@ test('the Bets page: from the form, quick add and a planned bet; on its day, in 
     await expect(edit).toHaveCount(0);
     await expect(mine.getByTestId('stake')).toHaveText('');
 
-    // quick add: the line stays until there is a why
-    const quick = page.getByTestId('quick-add');
-    await quick.fill(`30 @2.10 ${tag} from quick`);
-    await page.getByRole('checkbox', { name: 'Skipped' }).check();
-    await quick.press('Enter');
-    await expect(quick).toHaveValue(/from quick/);
-    await page.getByTestId('quick-skip').getByLabel('Why skipped').fill(`${tag} odds melted`);
-    await page.getByTestId('quick-skip').getByLabel('Why skipped').press('Enter');
+    // BT-166: the quick-add row has no "Skipped" box, its other three stay
+    const row = page.locator('form').filter({ has: page.getByTestId('quick-add') });
+    await expect(row.getByRole('checkbox')).toHaveCount(3);
+    await expect(row.getByRole('checkbox', { name: 'Skipped' })).toHaveCount(0);
+    for (const name of ['Bank if it wins', 'TV game', 'Special game']) await expect(row.getByText(name)).toBeVisible();
+    // another one, from the full form
+    await row.getByRole('button', { name: 'Full form' }).click();
+    await dialog.getByLabel('Skipped', { exact: true }).check();
+    await dialog.getByLabel('Why skipped').fill(`${tag} odds melted`);
+    await dialog.getByLabel('Bet text').fill(`${tag} second`);
+    await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(dialog).toHaveCount(0);
     await expect(mine).toHaveCount(2);
-    await expect(quick).toHaveValue('');
 
     // a planned bet
     await page.getByRole('tab', { name: /^Planned/ }).click();
@@ -128,11 +131,11 @@ test('the Bets page: from the form, quick add and a planned bet; on its day, in 
     await expect(mine).toHaveCount(3);
 
     // settled: off Open, on Settled
-    const quickRow = mine.filter({ hasText: 'from quick' });
-    await quickRow.getByRole('button', { name: 'Would have won' }).click();
+    const second = mine.filter({ hasText: 'second' });
+    await second.getByRole('button', { name: 'Would have won' }).click();
     await expect(mine).toHaveCount(2);
     await page.getByRole('tab', { name: 'Settled' }).click();
-    await expect(quickRow.getByTestId('skip-result')).toHaveText('Would have won');
+    await expect(second.getByTestId('skip-result')).toHaveText('Would have won');
 
     await page.getByRole('tab', { name: 'All' }).click();
     await expect(mine).toHaveCount(3);
