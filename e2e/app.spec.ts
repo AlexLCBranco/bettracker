@@ -388,22 +388,17 @@ test('dutch: odds in any format, log as linked bets, one group row, settle with 
   await expect(page.locator('[data-testid=bet-row][data-nested]')).toHaveCount(3);
   await expect(page.getByTestId('stat-wagered')).toContainText(/1 of \d+ bets?/);
 
-  // To settle: the dutch is one row; 2 toggles Draw as won, Enter confirms (the others lost); Z undoes the whole group
+  // To settle: the dutch is one row; its menu says Draw won (the others lost); Ctrl+Z undoes the whole group
   await page.getByRole('tab', { name: /^Open/ }).click();
   await expect(group).toHaveCount(1);
-  await group.getByTestId('bet-text').click();
-  await page.keyboard.press('2');
-  await expect(page.getByRole('button', { name: /Toggle won/, pressed: true })).toHaveAccessibleName(/Draw/);
-  await page.keyboard.press('Enter');
+  await rowMenu(group, 'Only Draw won');
   const results = async () => Object.fromEntries((await betsTagged(request, tag)).map((b) => [b.legs[0]!.selection, b.result]));
   await expect.poll(results).toEqual({ Home: 'lost', Draw: 'won', Away: 'lost' });
   await expect(group).toHaveCount(0);
   await page.keyboard.press('Control+z');
   await expect.poll(results).toEqual({ Home: 'pending', Draw: 'pending', Away: 'pending' });
   await expect(group).toHaveCount(1);
-  await group.getByTestId('bet-text').click();
-  await page.keyboard.press('2');
-  await page.keyboard.press('Enter');
+  await rowMenu(group, 'Only Draw won');
   await expect.poll(results).toEqual({ Home: 'lost', Draw: 'won', Away: 'lost' });
 
   // Stats: one bet, one win, money bet by bet (Draw stake × 4 − 100)
@@ -485,14 +480,10 @@ test('dutch of combinations: shared leg, estimated and typed total, logged as co
   await nested.first().getByRole('button', { name: 'Show legs' }).click();
   await expect(page.getByTestId('leg-row')).toHaveCount(2);
 
-  // Settle: both won with 1, 2, Enter; their legs are marked won. Z undoes; then S = shared leg lost
+  // Settle: all won; their legs are marked won. Ctrl+Z undoes; then the shared leg lost
   await page.getByRole('tab', { name: /^Open/ }).click();
   const item = page.getByTestId('dutch-row');
-  await item.getByTestId('bet-text').click();
-  await page.keyboard.press('1');
-  await page.keyboard.press('2');
-  await expect(page.getByRole('button', { name: /Toggle won/, pressed: true })).toHaveCount(2);
-  await page.keyboard.press('Enter');
+  await rowMenu(item, 'All won');
   const state = async () => (await betsTagged(request, tag)).sort((a, b) => a.betText.localeCompare(b.betText)).map((b) => [b.result, ...b.legs.map((l) => l.result)]);
   await expect.poll(state).toEqual([
     ['won', 'won', 'won'],
@@ -508,8 +499,7 @@ test('dutch of combinations: shared leg, estimated and typed total, logged as co
     ['pending', 'pending', 'pending'],
     ['pending', 'pending', 'pending'],
   ]);
-  await item.getByTestId('bet-text').click();
-  await page.keyboard.press('s');
+  await rowMenu(item, 'Shared leg lost');
   await expect.poll(state).toEqual([
     ['lost', 'pending', 'lost'],
     ['lost', 'pending', 'lost'],
@@ -545,12 +535,11 @@ test('dutch hit count: the owner example settled three ways shows 0 of 2, 0 of 2
     return request.patch(`/api/bets/${id}`, { data: { result, legs: b.legs.map((l, i) => ({ selection: l.selection, odds: l.odds, result: legs[i] })) } });
   };
 
-  // 1: Celtics lose, settled from the queue with S
+  // 1: Celtics lose, settled from its menu
   await page.goto('/?tab=open');
   await page.getByLabel('Search bets').fill(tag);
   const item = page.getByTestId('dutch-row').filter({ hasText: `${tag} Book1` });
-  await item.getByTestId('bet-text').click();
-  await page.keyboard.press('s');
+  await rowMenu(item, 'Shared leg lost');
   await expect(item).toHaveCount(0);
 
   // 2: Celtics win, McCain and Mitchell both short
@@ -1416,9 +1405,7 @@ test('BT-26: settle three bets in a row from the Open tab', async ({ page, reque
   await expect(selected).toHaveAttribute('data-key', `bet:${combo.id}`);
   await rowMenu(selected, 'Lost');
   await expect(selected).toHaveAttribute('data-key', `dutch:${d}`);
-  await page.keyboard.press('2');
-  await expect(page.getByRole('button', { name: /Toggle won/, pressed: true })).toHaveCount(1);
-  await page.keyboard.press('Enter');
+  await rowMenu(selected, `Only ${tag} Away won`);
   await expect(page.getByText('Nothing open: every bet is settled.')).toBeVisible();
   const byText = async () => Object.fromEntries((await betsTagged(request, tag)).map((b) => [b.betText.replace(`${tag} `, '') || b.legs[0]!.selection.replace(`${tag} `, ''), b.result]));
   await expect.poll(byText).toEqual({ single: 'won', combo: 'lost', Home: 'lost', Away: 'won' });
@@ -1456,7 +1443,7 @@ test('BT-26: one Bets page: stats strip, filters with ⋯ and ?, tabs, the money
   await page.getByRole('button', { name: 'Export and import' }).click();
   await expect(page.getByRole('button', { name: 'Export JSON' })).toBeVisible();
   await page.getByRole('button', { name: 'Keyboard shortcuts' }).click();
-  await expect(page.getByTestId('key-help')).toContainText('Dutch: toggle a split that won');
+  await expect(page.getByTestId('key-help')).toContainText('Select every row shown');
 
   // full window width, up to the table's own maximum (BT-150)
   const table = await page.getByTestId('bet-table').boundingBox();

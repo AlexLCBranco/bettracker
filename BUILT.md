@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-22
+- The last keys that acted on a selected bet are gone (v0.215.0)
+  On the Bets page S, B, A, I, the numbers and Enter do nothing either: settle, bank, add a leg and "what if" are on the row or its right-click menu, and a dutch's winners are picked with "Pick W…" or the menu.
 - BT-156 — The letter keys and their hint bar are gone (v0.214.0)
   On the Bets page W, L, V, C, H, J, T, D, X and Z do nothing, so typing outside a box can no longer settle or mark a bet; each action is on the row or its right-click menu, undo is Ctrl+Z, and a ladder or rollover of several bets has "Mark no brainer" in its menu.
 - BT-155 — No bet is selected until you pick one (v0.213.0)

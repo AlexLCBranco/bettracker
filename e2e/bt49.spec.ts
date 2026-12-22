@@ -14,9 +14,8 @@ test("BT-49: banked @ 1.55, what if 1.20 → 1.86 Shot; Enter opens Add leg with
 
   const widths = () => page.locator('[data-testid=bet-table] thead th').evaluateAll((ths) => ths.map((t) => Math.round(t.getBoundingClientRect().width)));
   const before = await widths();
-  // the key opens it on the selected shot; the box sits under the row and keeps the "needs" hint
-  await shot.getByTestId('type').click();
-  await page.keyboard.press('i');
+  // its button opens it; the box sits under the row and keeps the "needs" hint
+  await shot.getByTestId('whatif-toggle').click();
   const box = page.getByTestId('whatif');
   await expect(box).toBeVisible();
   await expect(box.getByTestId('whatif-needs')).toHaveText('needs a Mini · 1.17+');

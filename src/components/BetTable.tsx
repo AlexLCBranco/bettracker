@@ -923,7 +923,6 @@ function DutchGroup({ bets, dutchId, twin, was, day, open, toggle, selected, mul
   const key = `dutch:${dutchId}`;
   const isSel = selected === key;
   const pending = bets.filter((b) => b.result === 'pending');
-  const winners = settle.winners(dutchId);
   // BT-105: the five settle buttons (with "Shared ✕") leave no room for ✎ beside the ramble link
   const queued = pending.length ? dutchQueue(dutchId, bets)[0] : undefined;
   const crowded = settle.undoShown !== dutchId && !!queued && 'name' in sharedLegOf(queued);
@@ -1146,7 +1145,6 @@ function DutchGroup({ bets, dutchId, twin, was, day, open, toggle, selected, mul
             dutchKey: key,
             book,
             situation,
-            pick: b.result === 'pending' ? { n: pending.indexOf(b), on: winners.includes(pending.indexOf(b)), toggle: () => settle.toggleWinner(dutchId, pending.indexOf(b)) } : null,
           }}
         />
       ))}
@@ -1229,7 +1227,7 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, open, toggle, se
     <button
       type="button"
       className={`rounded px-1 text-[10px] font-bold leading-4 ${whatIf.openId === rolloverId ? 'bg-sky-500/30 text-sky-100' : 'text-sky-400 hover:bg-sky-500/20 hover:text-sky-100'}`}
-      title="What if: try a next-leg odd and see the final shot (I)"
+      title="What if: try a next-leg odd and see the final shot"
       aria-label="What if"
       aria-expanded={whatIf.openId === rolloverId}
       onClick={(e) => {
@@ -1520,7 +1518,7 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, open, toggle, se
             {rung && (
               <button
                 className="whitespace-nowrap rounded px-1.5 py-0.5 text-xs font-semibold text-indigo-200 hover:bg-indigo-600/30"
-                title="Add a leg to the rung being played: same stake, the odds multiply (A)"
+                title="Add a leg to the rung being played: same stake, the odds multiply"
                 onClick={(e) => {
                   e.stopPropagation();
                   select(key);
@@ -1535,7 +1533,7 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, open, toggle, se
               <>
                 <button
                   className="rounded px-1.5 py-0.5 text-xs font-semibold text-indigo-200 hover:bg-indigo-600/30"
-                  title="The next rung: the whole payout is its stake (A)"
+                  title="The next rung: the whole payout is its stake"
                   onClick={(e) => {
                     e.stopPropagation();
                     select(key);
@@ -1562,7 +1560,7 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, open, toggle, se
               <>
                 <button
                   className="rounded px-1.5 py-0.5 text-xs font-semibold text-sky-300 hover:bg-sky-600/30"
-                  title="Add the next bet with the banked payout (A)"
+                  title="Add the next bet with the banked payout"
                   onClick={(e) => {
                     e.stopPropagation();
                     select(key);
@@ -1586,7 +1584,7 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, open, toggle, se
                 </button>
                 <button
                   className="rounded px-1.5 py-0.5 text-xs text-zinc-400 hover:bg-zinc-800 hover:text-white"
-                  title="Close the shot: no more legs (B)"
+                  title="Close the shot: no more legs"
                   onClick={(e) => {
                     e.stopPropagation();
                     rollover.close(bets);
@@ -1618,7 +1616,7 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, open, toggle, se
               {bankable && (
                 <button
                   className="rounded px-1.5 py-0.5 text-xs font-semibold text-sky-300 hover:bg-sky-600/30"
-                  title="Bank for rollover: keep the payout for the next bet (B)"
+                  title="Bank for rollover: keep the payout for the next bet"
                   onClick={(e) => {
                     e.stopPropagation();
                     rollover.bank(last);
@@ -1715,8 +1713,6 @@ interface Split {
   /** Every bet of the dutch, and the label they all share (BT-27). */
   group: Bet[];
   sharedLabel: string;
-  /** Its number key (1-9) while the dutch is pending: toggled = picked as a winner, Enter confirms. */
-  pick: { n: number; on: boolean; toggle(): void } | null;
 }
 
 function BetRow({ b, twin, was, day, open, toggle, selected, multi, desc, select, settle, split, link, shot, annotating, annotate, rollover }: { b: Bet; twin?: Bet; was?: string; split?: Split; link?: ChainLink; shot?: OnlyBet } & RowProps) {
@@ -1825,27 +1821,11 @@ function BetRow({ b, twin, was, day, open, toggle, selected, multi, desc, select
                 <Cell bare kind="select" options={['solo', 'combination']} labels={{ solo: 'Solo', combination: 'Combo' }} display={`Combo ×${b.legs.length}`} extraClass="rounded border border-fuchsia-400/40 bg-fuchsia-400/15 px-1 text-[10px] font-bold uppercase leading-4 tracking-wide text-fuchsia-300 hover:bg-fuchsia-400/25" value={b.type} label="Type" onSave={setType} />
               </span>
             )}
-            {nested &&
-              (split.pick ? (
-                <button
-                  className={`mt-px shrink-0 rounded border px-1 text-[10px] font-semibold leading-4 ${split.pick.on ? 'border-emerald-500 bg-emerald-500/20 text-emerald-300' : 'border-zinc-700 text-zinc-400 hover:text-white'}`}
-                  aria-label={`Toggle won: ${text}`}
-                  aria-pressed={split.pick.on}
-                  title={`Split ${split.index + 1}: press ${split.pick.n + 1} (dutch selected) or click to mark it won, Enter confirms`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    select(split.dutchKey);
-                    split.pick!.toggle();
-                  }}
-                  data-testid="split-label"
-                >
-                  Split {split.index + 1}
-                </button>
-              ) : (
-                <span className="mt-px shrink-0 text-[10px] leading-4 text-zinc-500" data-testid="split-label">
-                  Split {split.index + 1}
-                </span>
-              ))}
+            {nested && (
+              <span className="mt-px shrink-0 text-[10px] leading-4 text-zinc-500" data-testid="split-label">
+                Split {split.index + 1}
+              </span>
+            )}
             <div className={`min-w-0 flex-1 ${nested ? 'text-[13px]' : ''}`} data-testid="bet-text">
               {textOnLeg ? (
                 <Cell bare flow={flow} kind="text" field="selection" sport={leg0?.sport} game={leg0?.game} value={leg0?.selection ?? ''} display={text} label="Bet" extraClass={TEXT} onSave={(v) => saveLeg(0, { selection: v })} />
@@ -1943,7 +1923,7 @@ function BetRow({ b, twin, was, day, open, toggle, selected, multi, desc, select
                 {bankable && (
                   <button
                     className="rounded px-1.5 py-0.5 text-xs font-semibold text-sky-300 hover:bg-sky-600/30"
-                    title="Bank for rollover: this split's payout starts a shot (B)"
+                    title="Bank for rollover: this split's payout starts a shot"
                     onClick={(e) => {
                       e.stopPropagation();
                       rollover.bank(b);
@@ -1991,7 +1971,7 @@ function BetRow({ b, twin, was, day, open, toggle, selected, multi, desc, select
                 {shot?.addLeg && (
                   <button
                     className="whitespace-nowrap rounded px-1.5 py-0.5 text-xs font-semibold text-sky-300 hover:bg-sky-600/30"
-                    title="Add the next bet with the banked payout (A)"
+                    title="Add the next bet with the banked payout"
                     onClick={(e) => {
                       e.stopPropagation();
                       select(rowId);
@@ -2006,7 +1986,7 @@ function BetRow({ b, twin, was, day, open, toggle, selected, multi, desc, select
                   {bankable && (
                     <button
                       className="rounded px-1.5 py-0.5 text-xs font-semibold text-sky-300 hover:bg-sky-600/30"
-                      title="Bank for rollover: keep the payout for a later bet (B)"
+                      title="Bank for rollover: keep the payout for a later bet"
                       onClick={(e) => {
                         e.stopPropagation();
                         rollover.bank(b);

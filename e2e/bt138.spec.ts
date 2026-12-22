@@ -1,6 +1,6 @@
 // BT-138: a ladder from a double dutch win, its money in the totals, the links both ways, and the "Ladder ready" lines.
 import type { APIRequestContext, Page } from '@playwright/test';
-import { betsTagged, createBet, expect, saved, test, waitingLadder } from './helpers';
+import { betsTagged, createBet, expect, rowMenu, saved, test, waitingLadder } from './helpers';
 
 const form = (page: Page) => page.getByRole('dialog', { name: 'New bet' });
 const line = (page: Page, tag: string) => page.getByTestId('ladder-ready').filter({ hasText: tag });
@@ -18,10 +18,7 @@ test('BT-138: both sides win: the line, the ladder from it, +50 with "View ladde
   await expect(row).toBeVisible();
   await expect(line(page, tag)).toHaveCount(0);
 
-  await row.click();
-  await page.keyboard.press('1');
-  await page.keyboard.press('2');
-  await page.keyboard.press('Enter');
+  await rowMenu(row, 'All won');
   await expect(row.getByTestId('profit')).toContainText(/\+R\$\s200,00/);
   await expect(line(page, tag)).toContainText(/Ladder ready: R\$\s150,00 from /);
   await expect(line(page, tag).getByTestId('ladder-ready-hypo')).toHaveCount(0);
@@ -133,9 +130,7 @@ test('BT-138: one winner shows nothing; a hypothetical double win is marked, and
   await page.reload();
   await page.getByLabel('Search bets').fill(tag);
   const row = page.locator(`[data-dutch-id="${tag}-d"]`);
-  await row.click();
-  await page.keyboard.press('1');
-  await page.keyboard.press('Enter');
+  await rowMenu(row, `Only ${tag} one won`);
   await expect(row.getByTestId('result')).toHaveText('Won');
   await expect(line(page, tag)).toHaveCount(0);
   await row.hover();

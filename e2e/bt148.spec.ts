@@ -43,7 +43,7 @@ test('BT-148: one row for one bet, the header comes back with a second leg', asy
   await row.getByRole('button', { name: 'Label and actual result', exact: true }).click();
   await expect(page.getByRole('combobox', { name: 'Label' })).toHaveValue(`#${tag} mark`);
   await page.keyboard.press('Escape');
-  await page.keyboard.press('i');
+  await row.getByTestId('whatif-toggle').click();
   await expect(page.getByTestId('whatif-row')).toBeVisible();
   await page.getByTestId('whatif-input').press('Escape');
   await row.getByTestId('desc-mark').click();

@@ -20,7 +20,6 @@ import { useMoneyScope, useUnitsView } from '@/components/Money';
 import { isTyping, isUndoKey } from '@/components/Shell';
 import { useSettle } from '@/components/useSettle';
 import { useRollover } from '@/components/useRollover';
-import { chainSummary, isLadder } from '@/lib/rollover';
 import { parseDateInput, todayISO } from '@/lib/dates';
 import { chainDutchIds, countBets, rowKey, rowKeyOf } from '@/lib/dutch';
 import { useDescriptionControl } from '@/components/Description';
@@ -32,7 +31,6 @@ import { betStart } from '@/lib/boxScore';
 import type { GamesControl } from '@/components/BetTable';
 import { formatMoney } from '@/lib/money';
 import { byMoney } from '@/lib/scope';
-import { sharedLegOf } from '@/lib/settle';
 import { headline } from '@/lib/headline';
 import { periodRange, type Period } from '@/lib/period';
 import { PeriodSwitch, usePeriod } from '@/components/Period';
@@ -56,13 +54,6 @@ const HELP: [string, string][] = [
   ['Double click', 'Edit a cell'],
   ['↑ ↓', 'Move the selection'],
   ['U', 'Show amounts as money or units'],
-  ['1-9', 'Dutch: toggle a split that won'],
-  ['Enter', 'Dutch: confirm (toggled won, rest lost)'],
-  ['0', 'Dutch: none won'],
-  ['S', 'Dutch: shared leg lost'],
-  ['B', 'Bank a won bet for a rollover; on an open shot, close it'],
-  ['A', 'Open shot: add the next leg'],
-  ['I', 'Open shot: what if (try a next-leg odd, Enter adds it)'],
   ['Ctrl+Z', 'Undo the last change: add, edit, delete, settle, ladder or rollover step'],
   ['N', 'New bet'],
   ['M', 'Insert money (bankroll)'],
@@ -79,7 +70,7 @@ const HELP: [string, string][] = [
  * settle of the selected row the next one is selected.
  */
 function Bets() {
-  const { bets: all, loaded, suggestFor, form, dutchForm, moneyForm, notify, lastUndo, dutchNotes, nba, skippedBets } = useApp();
+  const { bets: all, loaded, suggestFor, form, dutchForm, moneyForm, lastUndo, dutchNotes, nba, skippedBets } = useApp();
   // BT-114: a bet's NBA tip-off, to order the Today tab's "Finishing today" rows
   const startOf = useCallback((b: Bet) => betStart(b, nba.schedule, nba.teams), [nba]);
   const [scope] = useMoneyScope();
@@ -364,52 +355,6 @@ function Bets() {
         else if (gameFilter) setGameFilter(null);
         else setPicked(null);
         return;
-      }
-      // BT-45: while several rows are selected the single-row keys do nothing, so a stray key cannot settle many bets
-      if (multiActive) return;
-      if (!selected) return;
-      // BT-29: a rollover shot, or a bet in one: B banks / closes, A adds a leg
-      const sel = selected.startsWith('bet:') ? byId.get(selected.slice(4)) : undefined;
-      const chainId = selected.startsWith('rollover:') ? selected.slice(9) : sel?.rolloverId;
-      const chain = chainId ? all.filter((b) => b.rolloverId === chainId) : [];
-      if (k === 'b') {
-        e.preventDefault();
-        if (chain.length && chainSummary(chain).outcome === 'open') return rollover.close(chain);
-        // BT-53: on a chain (its row or any of its bets) B banks the chain's last bet
-        const target = chain.length ? chainSummary(chain).bets.at(-1) : sel;
-        if (target) return rollover.bank(target);
-        return notify('B banks a won or positive cash-out bet', 'error');
-      }
-      if (k === 'a' && chain.length) {
-        e.preventDefault();
-        return rollover.addLeg(chain);
-      }
-      // BT-49: I opens or closes the open shot's "what if" box
-      if (k === 'i') {
-        e.preventDefault();
-        if (chain.length && !isLadder(chain) && chainSummary(chain).outcome === 'open') return whatIf.toggle(chainId!);
-        return notify('I tries a next-leg odd on an open (banked) shot', 'error');
-      }
-      if (selected.startsWith('dutch:')) {
-        const dutchId = selected.slice(6);
-        const bets = shown.filter((b) => b.dutchId === dutchId);
-        const pending = bets.filter((b) => b.result === 'pending');
-        if (!pending.length) return;
-        if (/^[1-9]$/.test(k)) {
-          e.preventDefault();
-          if (Number(k) <= pending.length) settle.toggleWinner(dutchId, Number(k) - 1);
-        } else if (k === 'Enter') {
-          e.preventDefault();
-          settle.settleDutch(dutchId, bets, settle.winners(dutchId));
-        } else if (k === '0') {
-          e.preventDefault();
-          settle.settleDutch(dutchId, bets, 'none');
-        } else if (k === 's') {
-          e.preventDefault();
-          const sl = sharedLegOf({ kind: 'dutch', key: dutchId, dutchId, bets, pending });
-          if ('error' in sl) notify(sl.error, 'error');
-          else settle.settleDutch(dutchId, bets, 'shared');
-        }
       }
     };
   });

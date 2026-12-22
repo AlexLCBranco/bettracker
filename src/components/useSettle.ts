@@ -26,9 +26,6 @@ export interface Settler {
   cashoutFor: string | null;
   startCashout(betId: string): void;
   cancelCashout(): void;
-  /** The splits toggled as won (1-9) on a dutch, before Enter. */
-  winners(dutchId: string): number[];
-  toggleWinner(dutchId: string, n: number): void;
 }
 
 type Notify = (text: string, kind?: 'error') => void;
@@ -62,7 +59,6 @@ export function useSettle({ settled, restored }: { settled(key: string): void; r
   const { update, notify, recordUndo, undo: undoLast, lastUndo } = useApp();
   const [undoShown, setUndoShown] = useState<string | null>(null);
   const [cashoutFor, setCashoutFor] = useState<string | null>(null);
-  const [picked, setPicked] = useState<{ dutchId: string; winners: number[] }>({ dutchId: '', winners: [] });
 
   useEffect(() => {
     if (!undoShown) return;
@@ -110,7 +106,6 @@ export function useSettle({ settled, restored }: { settled(key: string): void; r
     settleDutch(dutchId, bets, action) {
       const step = settleDutchRow(dutchId, bets, action);
       if (!step) return;
-      setPicked({ dutchId: '', winners: [] });
       setUndoShown(dutchId);
       push(step, `dutch:${dutchId}`, `${ACTION_LABEL(action, bets)} · dutch (${bets.length} bets)`);
     },
@@ -136,12 +131,5 @@ export function useSettle({ settled, restored }: { settled(key: string): void; r
     cashoutFor,
     startCashout: setCashoutFor,
     cancelCashout: () => setCashoutFor(null),
-    winners: (dutchId) => (picked.dutchId === dutchId ? picked.winners : []),
-    toggleWinner(dutchId, n) {
-      setPicked((p) => {
-        const w = p.dutchId === dutchId ? p.winners : [];
-        return { dutchId, winners: w.includes(n) ? w.filter((x) => x !== n) : [...w, n].sort((a, b) => a - b) };
-      });
-    },
   };
 }

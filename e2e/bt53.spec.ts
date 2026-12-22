@@ -1,6 +1,6 @@
 // BT-53: a rollover finished under 1.80 says what its next bet needs, and Bank shows on its row and its last bet's row:
 // either one banks it once.
-import { betsTagged, createBet, expect, saved, test } from './helpers';
+import { betsTagged, createBet, expect, rowMenu, saved, test } from './helpers';
 import type { APIRequestContext } from '@playwright/test';
 
 /** The owner's screenshot: Bet 1 won @ 1.53 (banked), Bet 2 cashed out R$ 170 on R$ 153. */
@@ -44,13 +44,12 @@ for (const where of ['parent', 'child'] as const) {
   });
 }
 
-test('BT-53: B on the selected chain row banks it again', async ({ page, request, tag }) => {
+test('BT-53: the menu of the chain row banks it again', async ({ page, request, tag }) => {
   await screenshotCase(request, tag);
   await page.goto('/');
   await page.getByLabel('Search bets').fill(tag);
   const shot = page.getByTestId('rollover-row');
-  await shot.click({ position: { x: 5, y: 5 } });
-  await page.keyboard.press('b');
+  await rowMenu(shot, 'Bank for rollover');
   await expect(shot.getByTestId('result')).toHaveText('Open');
   await expect(shot.getByTestId('shot-line')).toContainText('needs 1.06+');
 });

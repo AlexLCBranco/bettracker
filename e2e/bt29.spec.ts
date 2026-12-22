@@ -1,5 +1,5 @@
 // BT-29: rollover shots. Bank a won bet, add the next bet with its whole payout, settle; close; undo.
-import { betsTagged, createBet, expect, saved, test } from './helpers';
+import { betsTagged, createBet, expect, rowMenu, saved, test } from './helpers';
 import type { APIRequestContext, Page } from '@playwright/test';
 
 async function search(page: Page, tag: string) {
@@ -69,18 +69,17 @@ test('BT-29: bank → add leg → lose loses the first R$ 100 only; Z puts it ba
   await expect.poll(async () => (await betsTagged(request, tag)).map((b) => b.result).sort()).toEqual(['pending', 'won']);
 });
 
-test('BT-29: B banks, B again closes back to a plain won bet; Z undoes the close and the bank', async ({ page, request, tag }) => {
+test('BT-29: Bank, then Close shot goes back to a plain won bet; Z undoes the close and the bank', async ({ page, request, tag }) => {
   const first = await wonBet(request, tag);
   await search(page, tag);
   const row = page.locator(`[data-bet-id="${first.id}"]`).first();
-  await row.click();
-  await page.keyboard.press('b');
+  await rowMenu(row, 'Bank for rollover');
   const shot = page.getByTestId('rollover-row');
   await expect(shot).toHaveAttribute('data-outcome', 'open');
   await expect(page.getByTestId('stat-pending-value')).toHaveText('1');
   await expect.poll(async () => (await betsTagged(request, tag))[0]).toMatchObject({ banked: true });
 
-  await page.keyboard.press('b'); // the open shot is selected: B closes it
+  await rowMenu(shot, 'Close shot');
   await expect(shot).toBeHidden();
   await expect(page.locator(`[data-bet-id="${first.id}"]`).getByTestId('result')).toHaveText('Won');
   await expect.poll(async () => (await betsTagged(request, tag))[0]).toMatchObject({ rolloverId: null, banked: false });

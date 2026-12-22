@@ -143,9 +143,7 @@ test('BT-27: dutch: settling 1 of 2 lists the lost split’s own leg; one label 
   await search(page, tag);
 
   // split 1 won, split 2 lost: the shared Celtics ML won, so Garland is the leg that lost
-  await dutch.getByTestId('bet-sub').click();
-  await page.keyboard.press('1');
-  await page.keyboard.press('Enter');
+  await rowMenu(dutch, `Only ${tag} Mitchell 30+ pts + Celtics ML won`);
   await expect(split2.getByTestId('loss-line')).toHaveText('✗ Garland 20+ pts');
 
   // the dutch row's editor (mouse): the dutch's own label (BT-73), each distinct leg once
