@@ -23,7 +23,7 @@ import { confidenceTime, readConfidence } from '../confidence';
 import { isOvertimeMark, legMark } from '../overtime';
 import { readPlanned, withPlanned } from '../ladderPlan';
 import { readSpecial, specialJSON } from '../occasion';
-import { readSource, sourceJSON } from '../betSource';
+import { isWinSource, readFrom, readSource, sourceJSON } from '../betSource';
 import { readSplitFrom, splitFromJSON, type Swap, type SwapPlan } from '../splitShot';
 import { pastWins } from '../ladderReady';
 import { readSeed, type LadderSeed } from '../ladderSeed';
@@ -547,7 +547,7 @@ function readLadder(v: unknown): Bet['ladder'] {
   if (v == null || v === '') return null;
   try {
     const o = JSON.parse(String(v)) as Partial<NonNullable<Bet['ladder']>>;
-    return withPlanned({ goalRungs: typeof o.goalRungs === 'number' ? o.goalRungs : null, goalAmount: typeof o.goalAmount === 'number' ? o.goalAmount : null, taken: o.taken === true }, readPlanned(o.planned));
+    return withPlanned({ goalRungs: typeof o.goalRungs === 'number' ? o.goalRungs : null, goalAmount: typeof o.goalAmount === 'number' ? o.goalAmount : null, taken: o.taken === true, ...readFrom(o.from) }, readPlanned(o.planned));
   } catch {
     return null;
   }
@@ -637,14 +637,27 @@ export async function readDay(date: string): Promise<{ bets: Bet[]; ladderSeeds:
 
 /**
  * BT-147: what the ladders' answers need: every ladder's rungs (a rung is never in a dutch), the ladders waiting for a
- * first bet and the bets skipped, with the same texts as a day.
+ * first bet and the bets skipped, with the same texts as a day. BT-170: and what started them: those bets, dutches,
+ * rollovers and PP batches.
  */
-export async function readLadders(): Promise<{ bets: Bet[]; ladderSeeds: LadderSeed[]; skippedBets: SkippedBet[]; dutchNotes: DutchNotes; names: NameCasing; labelTones: LabelTones }> {
+export async function readLadders(): Promise<{ bets: Bet[]; batches: PPBatch[]; ladderSeeds: LadderSeed[]; skippedBets: SkippedBet[]; dutchNotes: DutchNotes; names: NameCasing; labelTones: LabelTones }> {
   const c = await db();
-  const { rows } = await c.execute(`SELECT * FROM bets WHERE rollover_id IN (SELECT rollover_id FROM bets WHERE ladder IS NOT NULL AND rollover_id IS NOT NULL) ORDER BY ${BET_ORDER}`);
-  const groups = [...new Set(rows.map((r) => s(r.rollover_id)))];
-  const [texts, ladderSeeds, skippedBets] = await Promise.all([withTexts(c, rows, groups), listLadderSeeds(), listSkippedBets()]);
-  return { ...texts, ladderSeeds, skippedBets };
+  const ladders = 'rollover_id IN (SELECT rollover_id FROM bets WHERE ladder IS NOT NULL AND rollover_id IS NOT NULL)';
+  const [rungs, ladderSeeds, skippedBets] = await Promise.all([c.execute(`SELECT * FROM bets WHERE ${ladders} ORDER BY ${BET_ORDER}`), listLadderSeeds(), listSkippedBets()]);
+  let rows = rungs.rows;
+  const sources = [...rows.map((r) => readSource(r.source)), ...ladderSeeds.map((x) => x.source)].filter(isWinSource);
+  const once = (ids: string[]) => [...new Set(ids)];
+  const dutches = once(sources.flatMap((x) => (x.kind === 'dutch-win' ? [x.dutch] : x.kind === 'bet-win' && x.of === 'dutch' ? [x.id] : [])));
+  const shots = once(sources.flatMap((x) => (x.kind === 'bet-win' && x.of === 'rollover' ? [x.id] : [])));
+  const own = once(rows.flatMap((r) => readLadder(r.ladder)?.from ?? []));
+  if (dutches.length + shots.length + own.length) {
+    const also = [['dutch_id', dutches], ['rollover_id', shots], ['id', own]] as const;
+    const where = [ladders, ...also.flatMap(([col, ids]) => (ids.length ? [`${col} IN (${marks(ids.length)})`] : []))].join(' OR ');
+    rows = (await c.execute({ sql: `SELECT * FROM bets WHERE ${where} ORDER BY ${BET_ORDER}`, args: [...dutches, ...shots, ...own] })).rows;
+  }
+  const groups = once(rows.flatMap((r) => [s(r.rollover_id), s(r.dutch_id)]).filter(Boolean));
+  const [texts, batches] = await Promise.all([withTexts(c, rows, groups), Promise.all(once(sources.flatMap((x) => (x.kind === 'pp-win' ? [x.batch] : []))).map(getBatch))]);
+  return { ...texts, batches: batches.filter((b) => b != null), ladderSeeds, skippedBets };
 }
 
 /** These bets with their legs, the labels of their groups (`noteIds`), the label tones and the proper spellings known anywhere. */

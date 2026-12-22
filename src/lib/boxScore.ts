@@ -5,9 +5,10 @@
 // player links): their match ids are not known here, so it can land on an earlier meeting of the same teams. A link pasted by hand (BT-42) stays first.
 
 import { normalize } from './autocomplete';
+import { gameBoardUrl } from './dayLinks';
 import { siteMark, siteName, type GameLink } from './gameLinks';
 import { gameTeams, isFootball, splitGames, tidyGame } from './tidy';
-import type { Bet } from './types';
+import type { Bet, Leg } from './types';
 
 /** The feed cut down to what the links need (sent to the browser once). */
 export interface NbaSchedule {
@@ -156,6 +157,15 @@ export const nbaBoxScoreUrl = (g: NbaGame) => `https://www.nba.com/game/${g.away
  */
 export const CALENDARKIT_URL = 'https://gauntlet-home.vercel.app/calendar/';
 export const calendarkitMatchupUrl = (g: Pick<NbaGame, 'id'>) => `${CALENDARKIT_URL}?view=matchup&game=${encodeURIComponent(g.id)}&layout=calendar`;
+
+/** BT-170: the whiteboard's board of a leg's game (the first one found, when its text holds two), as a mark; null when it is no NBA game the schedule has. */
+export function boardMark(leg: Pick<Leg, 'game'>, gameDate: string, schedule: NbaSchedule, index: Map<string, string>): GameMark | null {
+  for (const game of splitGames(leg.game)) {
+    const g = findNbaGame(schedule, index, game, gameDate);
+    if (g) return { site: 'gameboard', url: gameBoardUrl(g.id), mark: 'BOARD', title: `Open the game's board on the whiteboard: ${g.away} @ ${g.home}` };
+  }
+  return null;
+}
 
 /** The game's Hoops Junkie page, by calendarkit's rule (src/slate/links.ts): /games/<NBA date>/<away>-vs-<home>. */
 export const hoopsJunkieUrl = (g: NbaGame) => `https://hoopsjunkie.io/games/${g.date}/${g.away.toLowerCase()}-vs-${g.home.toLowerCase()}`;

@@ -39,7 +39,7 @@ describe('one ladder', () => {
       ['leg', '', 'Celtics ML', 'pregame', '1.40', '', 'Won'],
       ['leg', '', 'Knicks ML', 'pregame', '1.45', '', 'Pending'],
     ]);
-    expect(a.ladder).toMatchObject({ title: 'Ladder ×2', state: 'pending', picks: 'Jokic 10+ ast → Celtics and Knicks', url: '/bets/ladders?sel=rollover%3Al1' });
+    expect(a.ladder).toMatchObject({ title: 'Ladder ×2', state: 'pending', picks: 'Jokic 10+ ast → Celtics and Knicks', url: '/bets?sel=rollover%3Al1' });
     expect(a.ladder.bars.map((b) => spaces(b.text))).toEqual(['H$ 5.320,00 of H$ 20.000,00 · 26%']);
     expect(spaces(a.ladder.line)).toBe('next: H$ 10.799,60 @ 2.03');
 

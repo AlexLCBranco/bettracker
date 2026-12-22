@@ -153,6 +153,8 @@ export interface Ladder {
   taken: boolean;
   /** Picks he means to add, not placed: they count nowhere (src/lib/ladderPlan.ts); missing = none. */
   planned?: PlannedPick[];
+  /** BT-170: the plain bets it was started from, by id (a won bet, or the bets its picks were copied from); missing = none, or a ladder from before v0.226.0. */
+  from?: string[];
 }
 
 /** BT-142: a bet he means to make, written down before it is placed (src/lib/plannedBets.ts). */

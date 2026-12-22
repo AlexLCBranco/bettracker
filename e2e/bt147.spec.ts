@@ -40,7 +40,7 @@ test('BT-147: the open ladders are listed, one is drawn with its rungs, skipped 
     if (process.env.SHOT) await card.screenshot({ path: `${process.env.SHOT}-ladder-card.png` });
     await expect(card.getByTestId('goal-bar')).toContainText('H$ 5.320,00 of H$ 20.000,00 · 26%');
     await expect(card.getByTestId('ladder-next')).toHaveText('next: H$ 10.799,60 @ 2.03');
-    await expect(card.getByTestId('ladder-name')).toHaveAttribute('href', `/bets/ladders?sel=${encodeURIComponent(`rollover:${id}`)}`);
+    await expect(card.getByTestId('ladder-name')).toHaveAttribute('href', `/bets?sel=${encodeURIComponent(`rollover:${id}`)}`);
     await expect(card.locator('button, input')).toHaveCount(0);
 
     const rows = await card.getByTestId('ladder-row').evaluateAll((els) =>

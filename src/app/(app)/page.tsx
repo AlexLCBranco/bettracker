@@ -17,7 +17,7 @@ import { DateField } from '@/components/BetFormModal';
 import { DataTransfer } from '@/components/DataTransfer';
 import { LadderReady } from '@/components/LadderReady';
 import { RestoreRescale } from '@/components/RestoreRescale';
-import { SELECT_ROW } from '@/components/useOpenLadder';
+import { betsOfKey, SELECT_ROW, useWiden } from '@/components/useOpenLadder';
 import { useMoneyScope, useUnitsView } from '@/components/Money';
 import { isTyping, isUndoKey } from '@/components/Shell';
 import { useSettle } from '@/components/useSettle';
@@ -251,6 +251,7 @@ function Bets() {
   // BT-155: `sel` and `leg` are used once, then leave the address (no reload, no request), so a reload or a bookmark selects nothing
   const legParam = params.get('leg');
   const legDone = useRef<string | null>(null);
+  const widen = useWiden();
   useEffect(() => {
     if (!selParam && !legParam) legDone.current = null;
     if (!loaded || (!selParam && !legParam)) return;
@@ -258,6 +259,9 @@ function Bets() {
     if (legDone.current === mark) return;
     legDone.current = mark;
     if (selParam) setPicked(selParam);
+    // BT-170: a link from the whiteboard shows its bet whatever the switches remember
+    const linked = selParam && !tabParam ? betsOfKey(selParam, all) : [];
+    if (linked.length) widen(linked);
     if (legParam && selParam?.startsWith('rollover:')) {
       const chain = all.filter((b) => b.rolloverId === selParam.slice(9));
       const odds = Number(legParam);
@@ -267,7 +271,7 @@ function Bets() {
     q.delete('sel');
     q.delete('leg');
     window.history.replaceState(null, '', `${window.location.pathname}${q.size ? `?${q}` : ''}`);
-  }, [loaded, legParam, selParam, all, rollover, params, setPicked]);
+  }, [loaded, legParam, selParam, tabParam, all, rollover, params, setPicked, widen]);
 
   // BT-45: several rows selected at once (drag, Ctrl / Shift+click, Ctrl+A); the single keyboard row stays as it was
   const [multiRaw, setMulti] = useState<ReadonlySet<string>>(new Set());

@@ -8,6 +8,7 @@ import { toDutchNotes } from '@/lib/dutchNotes';
 import { oneLadder, openLadders } from '@/lib/ladderCard';
 
 const dir = mkdtempSync(join(tmpdir(), 'bettracker-ladders-'));
+process.env.NBA_SCHEDULE_FILE = 'tests/fixtures/nba-schedule.json';
 process.env.TURSO_DATABASE_URL = `file:${join(dir, 'test.db').replace(/\\/g, '/')}`;
 
 const db = await import('@/lib/server/db');
@@ -49,6 +50,20 @@ it('answers what every bet would give, and reads the ladders only', async () => 
   for (const id of ['ro-l', 'ro-over', 'ro-wait']) expect(await (await get(`?id=${id}`)).json()).toEqual(oneLadder(id, every));
   expect((await (await get('?id=ro-l')).json()).ladder).toMatchObject({ title: 'My ladder', label: 'streak', picks: 'McCain 25+ pts → Rung two' });
   expect((await db.readLadders()).bets.map((b) => b.betText).sort()).toEqual(['Dead', 'Mccain 25+ pts', 'Rung two']);
+});
+
+it('BT-170: what started a ladder is read with it: a dutch, a rollover, a plain bet, for a waiting ladder too', async () => {
+  const from = async (id: string) => (await (await get(`?id=${id}`)).json()).ladder.from;
+  for (const name of ['AD 25+ pts', 'Trae 25+ pts']) await add({ dutchId: 'd-1', result: 'won', odds: 3, betText: '', legs: [{ sport: 'NBA', game: '', market: '', selection: name, odds: 3 }] });
+  await db.patchDutchNote('d-1', { name: 'AD or Trae' });
+  await add({ rolloverId: 'ro-d', ladder, betText: 'Rung', stake: 300, source: { kind: 'dutch-win', dutch: 'd-1' } });
+  await db.saveLadderSeed({ id: 'ro-w2', amount: 40, money: 'real', book: '', source: { kind: 'bet-win', of: 'rollover', id: 'ro-shot' }, goalRungs: null, goalAmount: null, createdAt: '2026-11-20T12:00:00.000Z' });
+  const kept = await add({ betText: 'Kept bet' });
+  await add({ rolloverId: 'ro-c', ladder: { ...ladder, from: [kept.id, 'gone', 7] }, betText: 'Copied' });
+  expect(await from('ro-d')).toEqual({ name: 'AD or Trae dutch', how: 'both won', url: '/bets?sel=dutch%3Ad-1' });
+  expect(await from('ro-w2')).toEqual({ name: 'A shot rollover', how: 'still open', url: '/bets?sel=rollover%3Aro-shot' });
+  expect(await from('ro-c')).toEqual({ name: 'Kept bet', how: 'pending', url: `/bets?sel=${encodeURIComponent(`bet:${kept.id}`)}` });
+  expect(await from('ro-l')).toBeUndefined();
 });
 
 it('304 once the reader holds that stamp; 404 in plain words for a ladder that is gone, or a rollover', async () => {

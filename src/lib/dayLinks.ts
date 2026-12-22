@@ -15,5 +15,5 @@ export const footballDayUrl = (iso: string) => `${FOOTYKIT_URL}?date=${iso}`;
  * answers "No board for dd/mm" when there is none: bettracker cannot see its pages. */
 export const whiteboardDayUrl = (iso: string) => `${GAUNTLET_URL}?date=${iso}`;
 
-/** BT-169: the gauntlet's own board of one NBA game (gauntlet GT-60, its `src/games/gameBoards.ts`), by the NBA's game id. */
+/** BT-169, BT-170: the gauntlet's own board of one NBA game (gauntlet GT-60, its `src/games/gameBoards.ts`), by the NBA's game id. */
 export const gameBoardUrl = (id: string) => `${GAUNTLET_URL}?game=${encodeURIComponent(id)}`;

@@ -101,7 +101,7 @@ test('BT-137: win a PP, start its ladder, lose it: both figures, the same totals
   await pp(page, 7).getByTestId('pp-ladder').click();
   const row = page.locator(`[data-rollover-id="${one!.rolloverId}"]`);
   await expect(row).toHaveAttribute('data-selected', 'true');
-  await expect(row.getByTestId('ladder-origin')).toHaveText(`from PP 7, ${tag} batch`);
+  await expect(row.getByTestId('ladder-origin')).toHaveText(`Started from: PP 7, ${tag} batch · won`);
   await expect(row.getByTestId('from-the-pp')).toHaveText('From the PP: -');
   await page.locator(`[data-bet-id="${one!.id}"]`).getByRole('button', { name: 'More actions' }).click();
   await expect(page.getByRole('menuitem', { name: 'Duplicate' })).toBeVisible();
@@ -197,7 +197,7 @@ test('BT-137: rungs carry the link; the win taken back warns; deleting the ladde
   await expect(row).toHaveCount(0);
   await saved(page);
   await page.keyboard.press('Control+z');
-  await expect(row.getByTestId('ladder-from')).toHaveText(`PP 7, ${tag} batch`);
+  await expect(row.getByTestId('ladder-from')).toHaveText(`PP 7, ${tag} batch · won`);
   await saved(page);
 
   // the batch deleted: the ladder stays, with no link

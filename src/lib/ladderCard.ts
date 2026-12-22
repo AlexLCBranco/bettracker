@@ -3,18 +3,21 @@
 // Read only: planned picks and skipped bets are greyed rows, in no amount.
 
 import { LADDER_API } from '../betkit/api';
-import { BASE_PATH } from './base';
+import { withBase } from './base';
+import { boardMark, NO_SCHEDULE, teamIndex, type NbaSchedule } from './boxScore';
 import { betLine, legLines, nameOf, rowCard, type CardCashout, type CardLine, type CardPill } from './cards';
 import { formatDate } from './dates';
 import type { DutchNotes } from './dutchNotes';
 import { goalBars, goalBarText, seedBars, type GoalBar } from './ladderBars';
 import { isPlaying, ladderItems, ladderLine } from './ladderLog';
+import { rowPath, startedFrom } from './ladderFrom';
 import { plannedOf } from './ladderPlan';
 import { waitingSeeds, type LadderSeed } from './ladderSeed';
 import { laddersByWin } from './ladderStart';
 import { tonesFor, type LabelTones } from './labelTone';
 import { formatMoney, formatOdds } from './money';
 import type { OvertimeMark } from './overtime';
+import type { PPBatch } from './pp';
 import { chainsOf, chainSummary, isLadder, ladderNext, ladderProgress, type ChainOutcome } from './rollover';
 import { asBet, SKIP_RESULT_LABEL, skipsByRung, type SkippedBet } from './skippedBets';
 import { stampOf } from './stamp';
@@ -44,6 +47,8 @@ export interface LadderRow {
   overtime?: OvertimeMark;
   cashout?: CardCashout;
   noBrainer?: boolean;
+  /** BT-170: a rung: its bet on the Bets page; a leg: its game's board on the whiteboard. Absent = no link. */
+  url?: string;
 }
 
 /** An open ladder in the list to pick from. */
@@ -58,7 +63,7 @@ export interface LadderItemCard {
   money: Money;
   /** "next: H$ 10.799,60 @ 2.03"; a ladder that is over: what it came to. */
   line: string;
-  /** It in bettracker (a path on this site). */
+  /** It on the Bets page, or on the Ladders page while it waits for its first bet (a path on this site). */
   url: string;
 }
 
@@ -73,6 +78,8 @@ export interface LadderCardData extends LadderItemCard {
   stake: string;
   /** One per goal set, with its words; none without a goal. */
   bars: { bar: GoalBar; text: string }[];
+  /** BT-170: which bet started it, and that bet in bettracker; absent when the ladder keeps no record of one. */
+  from?: { name: string; how: string; url: string };
   /** None while it waits for its first bet. */
   rows: LadderRow[];
 }
@@ -92,8 +99,12 @@ export interface LadderAnswer {
 }
 
 export interface LaddersInput {
-  /** Every ladder's bets (every bet works too). */
+  /** Every ladder's bets and the ones that started them (every bet works too). */
   bets: Bet[];
+  /** The PP batches a ladder was started from. */
+  batches?: PPBatch[];
+  /** BT-170: the NBA schedule, to find a leg's board; left out = no such links. */
+  schedule?: NbaSchedule;
   ladderSeeds?: LadderSeed[];
   skippedBets?: SkippedBet[];
   dutchNotes?: DutchNotes;
@@ -101,10 +112,14 @@ export interface LaddersInput {
   labelTones?: LabelTones;
 }
 
-const urlOf = (id: string) => `${BASE_PATH}/ladders?sel=${encodeURIComponent(`rollover:${id}`)}`;
+const rowUrl = (key: string) => withBase(rowPath(key));
+const fromOf = (chain: Pick<Bet, 'source' | 'ladder'>[], o: LaddersInput): Pick<LadderCardData, 'from'> => {
+  const f = startedFrom(chain, o);
+  return f ? { from: { name: f.name, how: f.how, url: withBase(f.path) } } : {};
+};
 const typedName = (id: string, o: LaddersInput) => o.dutchNotes?.[id]?.name?.trim() ?? '';
 
-const lineRow = (kind: 'rung' | 'leg', number: string, l: CardLine, money?: Money): LadderRow => ({
+const lineRow = (kind: 'rung' | 'leg', number: string, l: CardLine, money?: Money, url?: string): LadderRow => ({
   kind,
   number,
   text: l.text,
@@ -118,6 +133,7 @@ const lineRow = (kind: 'rung' | 'leg', number: string, l: CardLine, money?: Mone
   ...(l.overtime ? { overtime: l.overtime } : {}),
   ...(l.cashout ? { cashout: l.cashout } : {}),
   ...(l.noBrainer ? { noBrainer: true } : {}),
+  ...(url ? { url } : {}),
 });
 
 const skipRow = (s: SkippedBet, names?: NameCasing): LadderRow => ({
@@ -134,14 +150,16 @@ const skipRow = (s: SkippedBet, names?: NameCasing): LadderRow => ({
 
 function rowsOf(id: string, bets: Bet[], o: LaddersInput): LadderRow[] {
   const skips = skipsByRung(o.skippedBets ?? [], id, bets);
+  const schedule = o.schedule ?? NO_SCHEDULE;
+  const teams = teamIndex(schedule.teams);
   return [
     ...bets.flatMap((b, i): LadderRow[] => {
       const legs = legLines(b, o.names);
       const line = betLine(b, { names: o.names });
       return [
         // a combination's legs say what happened on their own rows
-        lineRow('rung', String(i + 1), { ...line, ...(legs.length ? { actual: '' } : {}), ...(b.noBrainer ? { noBrainer: true } : {}) }, b.money),
-        ...legs.map((l) => lineRow('leg', '', l)),
+        lineRow('rung', String(i + 1), { ...line, ...(legs.length ? { actual: '' } : {}), ...(b.noBrainer ? { noBrainer: true } : {}) }, b.money, rowUrl(`bet:${b.id}`)),
+        ...legs.map((l, j) => lineRow('leg', '', l, undefined, boardMark(b.legs[j]!, b.gameDate, schedule, teams)?.url)),
         ...(skips.get(i) ?? []).map((s) => skipRow(s, o.names)),
       ];
     }),
@@ -161,7 +179,8 @@ function chainCard(id: string, chain: Bet[], o: LaddersInput): LadderCardData {
     state: s.outcome,
     money: card.money,
     line: ladderNext(chain, formatMoney) || ladderLine(s, ladderProgress(chain), formatMoney),
-    url: urlOf(id),
+    url: rowUrl(`rollover:${id}`),
+    ...fromOf(chain, o),
     pill: card.pill,
     label: card.label,
     ...(card.tags ? { tags: card.tags } : {}),
@@ -180,7 +199,8 @@ const seedCard = (s: LadderSeed, o: LaddersInput): LadderCardData => ({
   state: 'waiting',
   money: s.money,
   line: `${formatMoney(s.amount, s.money)} waiting for the first bet`,
-  url: urlOf(s.id),
+  url: withBase(`/ladders?sel=${encodeURIComponent(`rollover:${s.id}`)}`),
+  ...fromOf([{ source: s.source, ladder: { goalRungs: null, goalAmount: null, taken: false } }], o),
   pill: { label: 'Waiting', tone: 'pending' },
   label: '',
   noBrainer: false,

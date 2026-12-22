@@ -190,7 +190,8 @@ export function useRollover(settle: Settler): Rollover {
           else {
             const { id: _i, createdAt: _c, updatedAt: _u, pictures: _p, ...bet } = plan.gone[0]!;
             void [_i, _c, _u, _p];
-            const start = plan.kind === 'start' ? { stake, ladder: { ...plan.patch.ladder!, ...goal } } : {};
+            // BT-170: a copy keeps which bets it was made from
+            const start = plan.kind === 'start' ? { stake, ladder: { ...plan.patch.ladder!, ...goal, ...(plan.keep ? { from: plan.gone.map((b) => b.id) } : {}) } } : {};
             const copied = plan.keep ? { placedDate: todayISO(), labelLink: '', labelWhy: '' } : {};
             await create({ ...bet, ...plan.patch, ...copied, ...start, unitSize: units.unitSizes[plan.money], rolloverId: id, banked: false, wouldHave: null, source: plan.chain ? ladderSource(plan.chain) : null } as BetInput, {});
           }
@@ -209,7 +210,8 @@ export function useRollover(settle: Settler): Rollover {
       if (!canBeRungOne(b)) return notify('A ladder starts from a bet pending, won or cashed out in profit (not in a dutch or a rollover)', 'error');
       const pending = b.result === 'pending';
       const id = newRolloverId();
-      const ladder = { ...goal, taken: false };
+      // BT-170: started from a win: that bet
+      const ladder = { ...goal, taken: false, ...(pending ? {} : { from: [b.id] }) };
       const rides = ridesOn(b);
       save(b.id, { rolloverId: id, ladder, ...(b.bankOnWin ? { bankOnWin: false } : {}) });
       settle.record(`rollover:${id}`, pending ? `Ladder started: ${formatMoney(b.stake, b.money)} on rung 1` : `Ladder started: ${formatMoney(rides.amount, rides.money)} rides on the next rung`, () => save(b.id, { rolloverId: null, ladder: null, ...(b.bankOnWin ? { bankOnWin: true } : {}) }));

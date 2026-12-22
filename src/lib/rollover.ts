@@ -394,7 +394,7 @@ export const isLadder = (bets: Pick<Bet, 'ladder'>[]) => bets.some((b) => b.ladd
 /** A ladder's goal, as its rungs carry it. */
 export const ladderOf = (bets: Bet[]): Ladder => {
   const l = chainOrder(bets).find((b) => b.ladder)?.ladder;
-  return { goalRungs: l?.goalRungs ?? null, goalAmount: l?.goalAmount ?? null, taken: bets.some((b) => b.ladder?.taken), ...(l?.planned?.length ? { planned: l.planned } : {}) };
+  return { goalRungs: l?.goalRungs ?? null, goalAmount: l?.goalAmount ?? null, taken: bets.some((b) => b.ladder?.taken), ...(l?.planned?.length ? { planned: l.planned } : {}), ...(l?.from?.length ? { from: l.from } : {}) };
 };
 
 /** A won bet, or one cashed out in profit (not in a dutch or a chain), can become rung 1 of a new ladder. */

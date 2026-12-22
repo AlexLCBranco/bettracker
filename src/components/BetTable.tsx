@@ -43,7 +43,7 @@ import { OccasionChips } from './Occasion';
 import { groupTags, occasionTags } from '@/lib/occasion';
 import { MissionMark } from './MissionMark';
 import { linksForBets } from '@/lib/gameLinks';
-import { gameMarks, markGameKey, pasted, type GameMark } from '@/lib/boxScore';
+import { boardMark, gameMarks, markGameKey, pasted, type GameMark } from '@/lib/boxScore';
 import { betTone, groupTone, resultTone, type Tone } from '@/lib/tone';
 import { TONE_BADGE, TONE_EDGE, TONE_INNER, TONE_RAIL, TONE_TEXT } from './tone';
 import { dayGames, type DayGame } from '@/lib/gamesInvolved';
@@ -72,7 +72,8 @@ import { PartTag } from './PartChips';
 import { SwingLine, SwingTotal } from './Swing';
 import { rambleBetUrl, rambleGameUrl } from '@/lib/ramble';
 import { ppLegsOf } from '@/lib/ppBets';
-import { betWinOrigin, dutchOrigin, ladderOrigin } from '@/lib/ladderStart';
+import { startedFrom } from '@/lib/ladderFrom';
+import { ladderOrigin } from '@/lib/ladderStart';
 import { ladderFromKind, ladderLine } from '@/lib/ladderLog';
 import { movedText } from '@/lib/ladderMoney';
 import { winKey } from '@/lib/betSource';
@@ -1219,9 +1220,7 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, folds, selected,
   const strip = ladder ? ladderStrip(bets, formatMoney) : '';
   // BT-137: the PP its first stake came from
   const origin = ladder ? ladderOrigin(bets, batches) : null;
-  // BT-138: or the dutch
-  const dutchFrom = ladder ? dutchOrigin(bets, allBets, dutchNotes, nameCasing) : null;
-  const winFrom = ladder ? betWinOrigin(bets, allBets, dutchNotes, nameCasing) : null;
+  const started = ladder ? startedFrom(bets, { bets: allBets, batches, dutchNotes, names: nameCasing }) : null;
   const openRow = useOpenRow();
   const [goalOpen, setGoalOpen] = useState(false);
   const toggleNB = useToggleNoBrainer();
@@ -1358,7 +1357,15 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, folds, selected,
           <div className={`${TEXT} flex ${ladder ? '' : 'flex-wrap'} items-center gap-x-1.5`} data-testid="bet-text" title={names}>
             {ladder ? (
               <>
-                <span data-testid="type">Ladder ×{bets.length}</span>
+                <span data-testid="type">
+                  {ladderLog ? (
+                    <button type="button" className={LADDER_LINK} title="Show it on the Bets page" onClick={(e) => (e.stopPropagation(), openRow(key, raw))} data-testid="ladder-name">
+                      Ladder ×{bets.length}
+                    </button>
+                  ) : (
+                    <>Ladder ×{bets.length}</>
+                  )}
+                </span>
                 {ladderLegCount(bets) > bets.length && (
                   <span className="whitespace-nowrap text-xs font-normal text-zinc-400" data-testid="ladder-legs">
                     {ladderLegCount(bets)} legs
@@ -1427,67 +1434,36 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, folds, selected,
               {ladderLine(s, progress, formatMoney)}
             </div>
           )}
-          {origin && (
+          {/* BT-170: which bet started it */}
+          {started && (
             <div className="text-[12px] leading-5 text-zinc-400 [overflow-wrap:anywhere]" data-testid="ladder-origin">
-              from{' '}
-              <Link href={`/pp/${origin.batch.id}?tab=tickets`} className="text-indigo-200 hover:underline" title="Open the PP batch" onClick={(e) => e.stopPropagation()} data-testid="ladder-from">
-                {origin.name}
+              Started from:{' '}
+              <Link
+                href={started.path}
+                className="text-zinc-300 underline decoration-zinc-600 underline-offset-2 hover:text-white"
+                title={started.row ? 'Show that bet' : 'Open the PP batch'}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  // a plain click also widens the money and period switches that would hide it
+                  if (!started.row || e.ctrlKey || e.metaKey || e.shiftKey) return;
+                  e.preventDefault();
+                  openRow(started.row.key, started.row.bets);
+                }}
+                data-testid="ladder-from"
+              >
+                {started.name} · {started.how}
               </Link>
-              {origin.warning && (
-                <span className="text-amber-300" title="What the PP and the ladder made together is hidden until that PP is won again" data-testid="ladder-warning">
-                  {' · '}⚠ {origin.warning}
+              {started.warning && (
+                <span className="text-amber-300" title={WARNING_TITLE[ladderFromKind(bets)]} data-testid="ladder-warning">
+                  {' · '}⚠ {started.warning}
                 </span>
               )}
             </div>
           )}
-          {dutchFrom && (
-            <div className="text-[12px] leading-5 text-zinc-400 [overflow-wrap:anywhere]" data-testid="ladder-origin">
-              from{' '}
-              <button
-                type="button"
-                className="text-left text-indigo-200 hover:underline"
-                title="Show the dutch"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  openRow(`dutch:${dutchFrom.dutch}`, allBets.filter((b) => b.dutchId === dutchFrom.dutch));
-                }}
-                data-testid="ladder-from"
-              >
-                {dutchFrom.name}
-              </button>
-              {dutchFrom.warning && (
-                <span className="text-amber-300" title="Until that dutch has two wins again, this ladder's first stake counts as your own money" data-testid="ladder-warning">
-                  {' · '}⚠ {dutchFrom.warning}
-                </span>
-              )}
-            </div>
-          )}
-          {winFrom && (
-            <div className="text-[12px] leading-5 text-zinc-400 [overflow-wrap:anywhere]" data-testid="ladder-origin">
-              from{' '}
-              <button
-                type="button"
-                className="text-left text-indigo-200 hover:underline"
-                title="Show where the money came from"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  openRow(winFrom.key, winFrom.bets);
-                }}
-                data-testid="ladder-from"
-              >
-                {winFrom.name}
-              </button>
-              {winFrom.warning && (
-                <span className="text-amber-300" data-testid="ladder-warning">
-                  {' · '}⚠ {winFrom.warning}
-                </span>
-              )}
-            </div>
-          )}
-          {/* BT-139: no link to show: a plain bet, or a win whose PP or dutch is gone */}
-          {ladderLog && ladder && !origin && !dutchFrom && !winFrom && (
+          {/* BT-139: a win whose PP or dutch is gone; with no record of what started it, nothing (BT-170) */}
+          {ladderLog && ladder && !started && ladderFromKind(bets) !== 'bet' && (
             <div className="text-[12px] leading-5 text-zinc-400" data-testid="ladder-origin">
-              {{ dutch: 'from a double dutch deleted since', pp: 'from a PP deleted since', win: 'from a rollover or dutch deleted since', bet: 'from a plain bet' }[ladderFromKind(bets)]}
+              {{ dutch: 'from a double dutch deleted since', pp: 'from a PP deleted since', win: 'from a rollover or dutch deleted since', bet: '' }[ladderFromKind(bets)]}
             </div>
           )}
           {rung && rollover.legFor === rolloverId && <AddLeg key={`${rung.id}:${rollover.legPick?.id ?? ''}`} rung={rung} pick={rollover.legPick} onAdd={(leg) => rollover.putLeg(bets, leg)} onClose={rollover.closeLeg} />}
@@ -1672,7 +1648,7 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, folds, selected,
           multi={multi}
           desc={desc}
           rollover={rollover}
-          link={{ groupTone: tone, index: i, leg: legOf.get(b.id)!, last: i === bets.length - 1 && !showsLegs(b, folds, ladder) && !skips?.has(i), chainKey: key, chain: bets, ladder, current: ladder && (b.result === 'pending' || (isOpen && i === bets.length - 1)) }}
+          link={{ groupTone: tone, index: i, leg: legOf.get(b.id)!, last: i === bets.length - 1 && !showsLegs(b, folds, ladder) && !skips?.has(i), chainKey: key, chain: bets, ladder, ...(ladder && ladderLog ? { open: () => openRow(`bet:${b.id}`, [b]) } : {}), current: ladder && (b.result === 'pending' || (isOpen && i === bets.length - 1)) }}
         />
         {skips?.get(i)?.map((x, j, l) => {
           const end = i === bets.length - 1 && j === l.length - 1;
@@ -1686,6 +1662,16 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, folds, selected,
   );
 }
 
+const LADDER_LINK = 'underline decoration-zinc-600 underline-offset-2 hover:text-white';
+
+/** What a ladder's ⚠ means, by where it came from. */
+const WARNING_TITLE = {
+  pp: 'What the PP and the ladder made together is hidden until that PP is won again',
+  dutch: "Until that dutch has two wins again, this ladder's first stake counts as your own money",
+  win: undefined,
+  bet: undefined,
+};
+
 /** BT-29: a bet shown under its rollover shot. */
 interface ChainLink {
   index: number;
@@ -1696,6 +1682,8 @@ interface ChainLink {
   last: boolean;
   chainKey: string;
   chain: Bet[];
+  /** BT-170: on the Ladders page: shows this rung on the Bets page. */
+  open?(): void;
   /** BT-35: a ladder's rung ("Rung 2"); the rung being played is highlighted. */
   ladder?: boolean;
   current?: boolean;
@@ -1822,7 +1810,15 @@ function BetRow({ b, twin, was, day, folds, selected, multi, desc, select, settl
           <div className="flex items-start gap-1.5">
             {link && (
               <span className={`mt-px shrink-0 text-[10px] leading-4 ${link.current ? 'rounded bg-indigo-500/20 px-1 font-semibold text-indigo-200' : 'text-zinc-500'}`} data-testid="chain-label" data-current={link.current || undefined}>
-                {link.ladder ? 'Rung' : 'Bet'} {link.leg.n}
+                {link.open ? (
+                  <button type="button" className={LADDER_LINK} title="Show this bet on the Bets page" onClick={(e) => (e.stopPropagation(), link.open!())} data-testid="rung-link">
+                    Rung {link.leg.n}
+                  </button>
+                ) : (
+                  <>
+                    {link.ladder ? 'Rung' : 'Bet'} {link.leg.n}
+                  </>
+                )}
                 {link.leg.dutch && ' · dutch'}
               </span>
             )}
@@ -2078,6 +2074,8 @@ function BetRow({ b, twin, was, day, folds, selected, multi, desc, select, settl
         b.legs.map((l, i) => {
           const lt = resultTone(l.result);
           const legLost = l.result === 'lost' || l.result === 'half-lost';
+          // BT-170: a ladder leg's game, on the whiteboard (its name stays the box that is edited)
+          const board = link?.ladder ? boardMark(l, b.gameDate, nba.schedule, nba.teams) : null;
           return (
             <tr key={l.id} className={`group ${ROW} text-xs ${combo && l.noBrainer && !nested ? NB_TINT : ''}`} data-no-brainer={(combo && l.noBrainer && !nested) || undefined} data-testid="leg-row" data-leg-of={b.id} data-lost={legLost || undefined} data-tone={lt}>
               <td className={`relative px-1 ${TONE_EDGE[lt]}`}>
@@ -2087,13 +2085,14 @@ function BetRow({ b, twin, was, day, folds, selected, multi, desc, select, settl
                 <div className="flex items-start gap-1.5">
                   <span className="mt-px shrink-0 text-[10px] leading-4 text-zinc-500">Leg {i + 1}</span>
                   <div className="min-w-0 flex-1 [overflow-wrap:anywhere]" data-testid="bet-text">
-                    <Cell bare flow={!!l.actual} kind="text" field="selection" sport={l.sport} game={l.game} value={l.selection} display={tidyText(l.selection, names)} label={`Leg ${i + 1} selection`} extraClass="text-zinc-200" onSave={(v) => saveLeg(i, { selection: v })} />
+                    <Cell bare flow={!!l.actual || !!board} kind="text" field="selection" sport={l.sport} game={l.game} value={l.selection} display={tidyText(l.selection, names)} label={`Leg ${i + 1} selection`} extraClass="text-zinc-200" onSave={(v) => saveLeg(i, { selection: v })} />
                     {l.actual && (
                       <span className="text-zinc-400" data-testid="actual">
                         {' → '}
                         {l.actual}
                       </span>
                     )}
+                    {board && <GameLinkMarks links={[board]} />}
                     {combo && l.noBrainer && !nested && <NoBrainerChip />}
                   </div>
                 </div>

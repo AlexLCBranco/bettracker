@@ -84,6 +84,9 @@ export function ppOf(source: BetSource | null | undefined, batches: PPBatch[]): 
 
 const NOT_WON: Record<Exclude<TicketResult, 'won'>, string> = { pending: 'back to pending', lost: 'now lost', void: 'now void' };
 
+/** Why a ladder's PP is no win any more; null while it is. */
+export const ppWarning = (v: TicketView): string | null => (v.result !== 'won' ? `PP ${v.ticket.number} is ${NOT_WON[v.result]}` : !v.ticket.placed ? `PP ${v.ticket.number} is not ticked as placed` : null);
+
 export interface LadderOrigin {
   batch: PPBatch;
   /** "PP 7, Batch 18/12" */
@@ -105,7 +108,7 @@ export function ladderOrigin(chain: Bet[], batches: PPBatch[]): LadderOrigin | n
   const { batch, view, name } = pp;
   const money = profitMoney(batch.money);
   const s = chainSummary(chain);
-  const warning = view.result !== 'won' ? `PP ${view.ticket.number} is ${NOT_WON[view.result]}` : !view.ticket.placed ? `PP ${view.ticket.number} is not ticked as placed` : null;
+  const warning = ppWarning(view);
   const counts = !warning && s.bets[0]!.money === money;
   // an H$ ladder is shown at today's unit size: the PP's side follows it, or the two would not add up
   const unit = s.bets[0]!.unitSize;
@@ -122,7 +125,7 @@ export interface DutchOrigin {
 }
 
 /** BT-138: the dutch a ladder came from, as its row shows it; null when it came from none (or from one deleted since). */
-export function dutchOrigin(chain: Bet[], bets: Bet[], notes: DutchNotes, names?: NameCasing): DutchOrigin | null {
+export function dutchOrigin(chain: Pick<Bet, 'source' | 'ladder'>[], bets: Bet[], notes: DutchNotes, names?: NameCasing): DutchOrigin | null {
   const source = ladderSource(chain);
   const dutch = source?.kind === 'dutch-win' ? chainOrder(bets.filter((b) => b.dutchId === source.dutch)) : [];
   if (!dutch.length) return null;
@@ -139,7 +142,7 @@ export function betWinName(source: BetSource | null | undefined, bets: Bet[], no
 }
 
 /** Where a ladder came from, when it was a won rollover or a dutch won on one side; null otherwise, or when it is deleted since. */
-export function betWinOrigin(chain: Bet[], bets: Bet[], notes: DutchNotes, names?: NameCasing): { key: string; name: string; bets: Bet[]; warning: string | null } | null {
+export function betWinOrigin(chain: Pick<Bet, 'source' | 'ladder'>[], bets: Bet[], notes: DutchNotes, names?: NameCasing): { key: string; name: string; bets: Bet[]; warning: string | null } | null {
   const source = ladderSource(chain);
   const name = betWinName(source, bets, notes, names);
   if (source?.kind !== 'bet-win' || name == null) return null;

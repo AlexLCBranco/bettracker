@@ -87,5 +87,11 @@ export function readSource(raw: unknown): BetSource | null {
   return refs.length ? { kind: 'pp-legs', batch: r.batch, count: r.count, refs } : null;
 }
 
+/** BT-170: a ladder's `from` as stored or sent by a client: the ids of the plain bets it was started from. The field is left out when there are none. */
+export const readFrom = (raw: unknown): { from?: string[] } => {
+  const from = Array.isArray(raw) ? raw.filter(isId).slice(0, 30) : [];
+  return from.length ? { from } : {};
+};
+
 /** As stored; null = none. */
 export const sourceJSON = (s: BetSource | null | undefined): string | null => (s ? JSON.stringify(s) : null);

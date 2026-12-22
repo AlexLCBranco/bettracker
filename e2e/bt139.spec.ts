@@ -30,7 +30,7 @@ test('BT-139: a ladder on both pages: won here, seen in Bets, next rung, taken, 
   const playing = open(page).locator(key);
   await expect(playing.getByTestId('ladder-line')).toHaveText(/^R\$\s100,00 rides on rung 1$/);
   await expect(playing.getByTestId('ladder-goal')).toHaveText('rung 1 of 3');
-  await expect(playing.getByTestId('ladder-origin')).toHaveText('from a plain bet');
+  await expect(playing.getByTestId('ladder-origin')).toHaveCount(0);
   await expect(finished(page).locator(`[data-rollover-id="ro-${tag}-old"]`).getByTestId('ladder-line')).toHaveText(/^0 rungs climbed · R\$\s40,00 in, R\$\s0,00 out$/);
   const [won, lost] = await record(page);
   expect(lost).toBeGreaterThan(0);
@@ -119,7 +119,7 @@ test('BT-139: a ready win is the same line on both pages; "View ladder" opens th
   await expect(form).toHaveCount(0);
   await expect(line).toHaveCount(0);
   const row = open(page).getByTestId('rollover-row').filter({ hasText: `${tag} rung` });
-  await expect(row.getByTestId('ladder-origin')).toContainText('from ');
+  await expect(row.getByTestId('ladder-origin')).toHaveText(/^Started from: .+ dutch · both won$/);
   await saved(page);
 
   await row.getByTestId('ladder-from').click();
