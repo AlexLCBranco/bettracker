@@ -197,6 +197,46 @@ describe('BT-95: the Open and Settled tabs', () => {
   });
 });
 
+// BT-162: inside a day of the Open tab, the row added last is on top; the days and the two groups keep their order
+describe('BT-162: Open, the bet made last on top of its day', () => {
+  const at = (hour: number, over: Partial<Bet> = {}) => bet({ gameDate: TODAY, createdAt: `2026-11-23T${hour}:00:00.000Z`, ...over });
+  const soon = { gameDate: '2026-11-25' };
+  const keysOf = (bets: Bet[]) => rowKeys(tabDays(bets, 'open', TODAY));
+
+  for (const [group, over] of [['ready to settle', {}], ['later', soon]] as const)
+    it(`${group}: added at 10:00, 14:00 and 18:00 come 18:00, 14:00, 10:00, whatever order they load in`, () => {
+      const [a, b, c] = [at(10, over), at(14, over), at(18, over)];
+      for (const bets of [[c, b, a], [a, b, c], [b, c, a]]) expect(keysOf(bets)).toEqual([c, b, a].map((x) => `bet:${x.id}`));
+    });
+
+  it('the days are as before: ready oldest first, then later soonest first, however new a bet is', () => {
+    const old = at(19, { gameDate: '2026-11-21' });
+    const [now1, now2] = [at(10), at(12)];
+    const [next1, next2] = [at(11, soon), at(13, soon)];
+    const far = at(20, { gameDate: '2026-11-30' });
+    const days = tabDays([far, old, next2, now2, next1, now1], 'open', TODAY);
+    expect(days.map((d) => [d.section, d.date])).toEqual([['ready', '2026-11-21'], ['ready', TODAY], ['later', '2026-11-25'], ['later', '2026-11-30']]);
+    expect(rowKeys(days)).toEqual([old, now2, now1, next2, next1, far].map((x) => `bet:${x.id}`));
+  });
+
+  it('a dutch or a rollover goes by its newest part', () => {
+    const solo = at(14);
+    const dutch = [at(10, { dutchId: 'dn' }), at(16, { dutchId: 'dn' })];
+    const shot = [at(11, { rolloverId: 'rn', banked: true, result: 'won' }), at(18, { rolloverId: 'rn' })];
+    expect(keysOf([solo, ...dutch, ...shot])).toEqual(['rollover:rn', 'dutch:dn', `bet:${solo.id}`]);
+  });
+
+  it('a shot under the dutch it came from stays there and is one bet with it', () => {
+    const split = at(10, { dutchId: 'db', rolloverId: 'rb', banked: true, result: 'won' });
+    const other = at(10, { dutchId: 'db' });
+    const next = at(18, { rolloverId: 'rb' });
+    const [older, newer] = [at(14), at(19)];
+    const days = tabDays([newer, next, older, other, split], 'open', TODAY);
+    expect(rowKeys(days)).toEqual([`bet:${newer.id}`, 'dutch:db', 'rollover:rb', `bet:${older.id}`]);
+    expect(days[0]!.count).toBe(3);
+  });
+});
+
 // BT-106: a rollover whose second bet is a two-split dutch, both splits pending, is ONE row on Open (two rows with one
 // key made the page show a stale copy, so W / L on its splits seemed to do nothing)
 describe('BT-106: a shot with a dutch leg pending', () => {

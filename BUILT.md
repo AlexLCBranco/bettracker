@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-22
+- BT-162 — Open tab: the bet made last is on top of its day (v0.220.0)
+  Inside each day, in "Ready to settle" and in "Later", a new bet lands above the older ones; the order of the days is the same as before.
 - BT-161 — "Even cash-out" when it is exactly the stake (v0.219.0)
   A cash-out for the stake to the cent reads "Even cash-out" on the row, its card and the copied picture; one within 20% but not exact still reads "Even-ish cash-out".
 - BT-160 — Every bet row shows LIVE or PRE: checked, with a test (v0.218.0)

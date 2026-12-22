@@ -6,15 +6,6 @@ Items are grouped in batches (`**Batch:**` line, set in Claude chat): one Claude
 
 ## Ready
 
-### BT-162 — Open tab: inside a day, the bet made last is on top
-**In short:** On the Open tab, a new bet lands above the older bets of the same day instead of under them.
-**Batch:** A
-Owner, 2026-12-22: "the open tab should start with the latest bets made", then: "lets say i have 2 bets on monday and 9 bets on sunday and its sunday: as the day progresses i want to focus on the newer bets that i make so they appear above the older ones".
-- Open tab (`tabDays` / `openParts` / `queueRows`, `src/lib/view.ts`): inside each day, in "Ready to settle" and in "Later", rows are ordered by when they were added, newest on top (`addedAt`, as the Today tab does; a dutch or rollover goes by its newest part).
-- The order of the days and the two groups do not change.
-- The selection and the arrows keep walking the rows in the order drawn.
-- Tests: unit on `tabDays`: three bets of one day added at 10:00, 14:00 and 18:00 come 18:00, 14:00, 10:00; the days' order is as before.
-
 ### BT-163 — Back and forward arrows
 **In short:** Two small arrows, ← and →, take you to the page you were on before and forward again, as in calendarkit.
 **Batch:** B

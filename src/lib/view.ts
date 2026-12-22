@@ -3,7 +3,7 @@
 import { groupRows, rowBets, rowKey, type BetRow } from './dutch';
 import { chainSummary, isLadder } from './rollover';
 import { settleQueue } from './settle';
-import { dayGroups, newestFirst, type DayGroup } from './table';
+import { dayGroups, newestFirst, startedBy, type DayGroup } from './table';
 import type { Bet } from './types';
 
 export const TABS = ['today', 'all', 'open', 'settled', 'banked'] as const;
@@ -13,7 +13,7 @@ export const TAB_LABEL: Record<Tab, string> = { today: 'Today', all: 'All', open
 export const TAB_TITLE: Record<Tab, string> = {
   today: 'Every bet placed today (the day ends at 05:00), whatever its result, the one added last at the top; then, under "Finishing today", every bet placed earlier with a game today',
   all: 'Every bet',
-  open: 'Every bet not settled yet: first the ones ready to settle (game today or earlier), then the later games',
+  open: 'Every bet not settled yet: first the ones ready to settle (game today or earlier), then the later games; in a day, the one added last at the top',
   settled: 'Every settled bet: won, lost, void or cashed out, newest day first',
   banked: 'Money won and banked, waiting for its next bet',
 };
@@ -50,7 +50,7 @@ const isSettledRow = (r: BetRow) => !isPendingRow(r) && !isWaitingRow(r);
 /**
  * The table's days for a tab. All: every bet, latest game first, under its game date. Open (BT-95): first the Settle
  * queue (pending, game date today or earlier), oldest first, each day marked `section: 'ready'`; then every other pending
- * row (no bet due yet), soonest game first, marked 'later'. Settled: every settled row, latest game first like All.
+ * row (no bet due yet), soonest game first, marked 'later'; inside a day the row added last is on top (BT-162). Settled: every settled row, latest game first like All.
  * Banked: the open shots, by game date like All. A row is in one of Open / Banked at most. BT-107: Open holds only
  * what is still in play; a cash-out goes to Settled the moment it is saved, its woulda set or not.
  */
@@ -71,6 +71,7 @@ export function tabDays(bets: Bet[], tab: Tab, today: string, startOf?: (b: Bet)
 
 /** BT-108: when a row was last added to: its newest bet's creation time (a dutch or rollover goes by its newest part). */
 const addedAt = (r: BetRow) => rowBets(r).reduce((m, b) => (b.createdAt > m ? b.createdAt : m), '');
+const newest = (a: BetRow, b: BetRow) => addedAt(b).localeCompare(addedAt(a));
 
 /**
  * BT-108: the Today tab. Every row with a bet placed today (the app's day, ends 05:00, so `today` is todayISO()),
@@ -81,7 +82,6 @@ const addedAt = (r: BetRow) => rowBets(r).reduce((m, b) => (b.createdAt > m ? b.
  */
 export function todayDays(bets: Bet[], today: string, startOf: (b: Bet) => string = () => ''): DayGroup[] {
   const rows = groupRows(bets);
-  const newest = (a: BetRow, b: BetRow) => addedAt(b).localeCompare(addedAt(a));
   const placed = rows.filter((r) => rowBets(r).some((b) => b.placedDate === today)).sort(newest);
   const start = (r: BetRow) => rowBets(r).filter((b) => b.gameDate === today).map(startOf).filter(Boolean).sort()[0] ?? '';
   const finishing = rows
@@ -113,15 +113,29 @@ function queueRows(bets: Bet[], today: string): BetRow[] {
 /** How many rows are ready to settle (a shot with several bets due is one): the counts on the page and the top bar. */
 export const settleCount = (bets: Bet[], today: string) => queueRows(bets, today).length;
 
+/**
+ * Rows by game date, soonest first, and inside a day the one added last on top (BT-162). A shot whose dutch is on the same
+ * day stays right under it, as one bet (see blockAt): the two go by the newest bet of both.
+ */
+function openDays(rows: BetRow[]): DayGroup[] {
+  const leadOf = new Map(rows.map((r) => [r, (r.kind === 'rollover' && rows.find((d) => d.kind === 'dutch' && dateOf(d) === dateOf(r) && startedBy(r, d))) || r] as const));
+  const blocks = rows
+    .filter((r) => leadOf.get(r) === r)
+    .map((r) => {
+      const all = [r, ...rows.filter((x) => x !== r && leadOf.get(x) === r).sort(newest)];
+      return { all, date: dateOf(r), added: all.map(addedAt).sort().at(-1)! };
+    });
+  blocks.sort((a, b) => a.date.localeCompare(b.date) || b.added.localeCompare(a.added));
+  return dayGroups(blocks.flatMap((b) => b.all), dateOf);
+}
+
 /** BT-95: the Open tab's two groups: ready to settle (what "To settle" held) and later (what "Upcoming" held). */
 export function openParts(bets: Bet[], today: string): { ready: DayGroup[]; later: DayGroup[] } {
   const queue = queueRows(bets, today);
   const queued = new Set(queue.map(rowKey));
-  const byDate = (rows: BetRow[]) => dayGroups([...rows].sort((a, b) => dateOf(a).localeCompare(dateOf(b))), dateOf);
   return {
-    // oldest first
-    ready: byDate(queue),
-    later: byDate(groupRows(bets).filter((r) => isPendingRow(r) && !queued.has(rowKey(r)))),
+    ready: openDays(queue),
+    later: openDays(groupRows(bets).filter((r) => isPendingRow(r) && !queued.has(rowKey(r)))),
   };
 }
 

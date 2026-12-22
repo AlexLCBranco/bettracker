@@ -61,7 +61,7 @@ type DutchRow = Extract<BetRow, { kind: 'dutch' }>;
 type ShotRow = Extract<BetRow, { kind: 'rollover' }>;
 
 /** A shot whose first bet is a split of this dutch: the two count as ONE bet (see countBets). */
-const startedBy = (shot: ShotRow, dutch: DutchRow) => shot.bets.some((b) => b.dutchId === dutch.dutchId);
+export const startedBy = (shot: ShotRow, dutch: DutchRow) => shot.bets.some((b) => b.dutchId === dutch.dutchId);
 
 /**
  * Rows newest day first (the order given kept within a day). A dutch whose split started rollover shots forms one
