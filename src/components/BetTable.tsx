@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -29,7 +29,8 @@ import { useUnitsView } from './Money';
 import { asUnitBets, formatUnits, readStake, toUnits } from '@/lib/units';
 import type { Field } from '@/lib/autocomplete';
 import { useApp } from './AppProvider';
-import { useView } from './useView';
+import { useFolds, type FoldControl } from './useFolds';
+import { foldKey } from '@/lib/folds';
 import { Autocomplete } from './Autocomplete';
 import { OddsInput } from './OddsInput';
 import { comboHits, dutchHits, missesTitle, multiWinLabel } from '@/lib/hits';
@@ -193,6 +194,12 @@ function SituationTag({ bets, situation }: { bets: Bet[]; situation: Situation }
     </button>
   );
 }
+
+/** Whether a combination shows its legs; closed until clicked, but the rung being played shows them, each settled on its own. */
+const showsLegs = (b: Bet, folds: FoldControl, ladder = false) => {
+  const key = foldKey({ kind: 'bet', bet: b });
+  return !!key && folds.isOpen(key, ladder && b.result === 'pending');
+};
 
 /** ▸ that turns to point down when open; at least a 24px hit area. */
 function Chevron({ expanded, noun, onClick }: { expanded: boolean; noun: string; onClick(): void }) {
@@ -424,6 +431,8 @@ interface TableProps {
   weekly?: boolean;
   /** BT-139: the table is on the Ladders page: a ladder's row says what rides or what it came to, and has "Show in Bets". */
   ladderLog?: boolean;
+  /** BT-168: the page's "Hide legs" box folds these rows. */
+  hideLegs?: boolean;
   /** BT-142: rows above every bet (the planned bets), in the same columns. */
   top?: ReactNode;
 }
@@ -434,29 +443,23 @@ export interface GamesControl {
   pick(g: DayGame): void;
 }
 
-const NO_IDS: string[] = [];
-
 /**
  * BT-26: bets as one full-width table under a header per day. Columns: [▸] [Bet: all leftover width] [Stake] [Odds]
  * [+/-] [Result] [actions]; the numbers are fixed narrow columns, so they line up on every row type. The Bet cell is
  * two lines: the bet text (wraps, never cut) and a muted line with game, sport, market, book and tags. A dutch is a
  * summary row with one such block per split under it. A click selects a row (keyboard settling), a double click edits.
  */
-export function BetTable({ days, selected, select, settle, annotating, annotate, rollover, multi = NO_KEYS, desc = NO_DESC, whatIf = NO_WHATIF, games = NO_GAMES, empty = 'No bets yet. Type one in the quick-add line above.', weekly = false, ladderLog, top }: TableProps) {
-  // BT-163: an opened bet is a step of ← →
-  const [openIds, setOpen] = useView<string[]>('opened', NO_IDS);
-  const open = useMemo(() => new Set(openIds), [openIds]);
+export function BetTable({ days, selected, select, settle, annotating, annotate, rollover, multi = NO_KEYS, desc = NO_DESC, whatIf = NO_WHATIF, games = NO_GAMES, empty = 'No bets yet. Type one in the quick-add line above.', weekly = false, ladderLog, hideLegs = false, top }: TableProps) {
+  const folds = useFolds(hideLegs);
   const [unitsView] = useUnitsView();
   const { names, gameLinks, bets: allBets, dutchNotes } = useApp();
   const splitWas = useSplitWas();
   // BT-154: the day (and Open tab section) whose note box is open (from its chip or from the heading's menu)
   const [noteDay, setNoteDay] = useState<string | null>(null);
-  const toggle = (id: string) =>
-    setOpen((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
 
   if (!days.length && !top) return <p className="py-10 text-center text-sm text-zinc-500">{empty}</p>;
   const th = 'sticky top-14 z-[12] h-[33px] bg-zinc-950 px-2 py-0 text-[11px] font-medium text-zinc-500 shadow-[inset_0_-1px_0_rgb(39_39_42)] first:before:absolute first:before:inset-y-0 first:before:-left-[3px] first:before:w-[3px] first:before:bg-zinc-950';
-  const row = { open, toggle, selected, multi, desc, whatIf, select, settle, annotating, annotate, rollover, ladderLog };
+  const row = { folds, selected, multi, desc, whatIf, select, settle, annotating, annotate, rollover, ladderLog };
   const weeks = weekly ? weekTotals(days) : null;
   // 2026-11-28: a hypothetical day net shows its units with the money beside it, whatever the view
   const netText = (n: DayNet) => (n.money === 'hypothetical' && n.units != null ? <UnitsAndMoney units={n.units} money={n.value} type={n.money} signed /> : unitsView && n.units != null ? formatUnits(n.units, true) : formatMoney(n.value, n.money, true));
@@ -792,7 +795,7 @@ function SplitWas({ text }: { text: string }) {
 const halfGoes = (twin: unknown) => (twin ? ' Only the first of its 2 halves goes.' : '');
 
 /** `day`: the date of the day header the row is under (a game date): a bet shows its game date only when it is another day. */
-type RowProps = { day?: string; open: Set<string>; toggle(id: string): void; selected: string | null; multi: ReadonlySet<string>; desc: DescriptionControl; whatIf?: WhatIfControl; select(key: string, stay?: boolean): void; settle: Settler; annotating: string | null; annotate(key: string | null): void; rollover: Rollover; ladderLog?: boolean };
+type RowProps = { day?: string; folds: FoldControl; selected: string | null; multi: ReadonlySet<string>; desc: DescriptionControl; whatIf?: WhatIfControl; select(key: string, stay?: boolean): void; settle: Settler; annotating: string | null; annotate(key: string | null): void; rollover: Rollover; ladderLog?: boolean };
 
 /**
  * BT-27: "+ label" (the label and the actual result), faint, on row hover (T on the selected row does the same).
@@ -893,7 +896,7 @@ function DutchIfs({ bets, unitBets, money }: { bets: Bet[]; unitBets: Bet[] | nu
   );
 }
 
-function DutchGroup({ bets, dutchId, twin, was, day, open, toggle, selected, multi, desc, select, settle, annotating, annotate, rollover }: { bets: Bet[]; dutchId: string } & HalfProps & RowProps) {
+function DutchGroup({ bets, dutchId, twin, was, day, folds, selected, multi, desc, select, settle, annotating, annotate, rollover }: { bets: Bet[]; dutchId: string } & HalfProps & RowProps) {
   const { removeDutch, openDutch, ungroupDutch, names: nameCasing, gameLinks, dutchNotes, nba, saveDutchNote, ladderWins, dutchLadders, startedLadders } = useApp();
   // BT-138: the ladder its extra win started, or the win to start one with
   const extraLadder = dutchLadders.get(dutchId);
@@ -923,7 +926,9 @@ function DutchGroup({ bets, dutchId, twin, was, day, open, toggle, selected, mul
   const sport = shared(bets, (b) => b.legs[0]?.sport ?? '');
   const situation = shared(bets, (b) => b.situation);
   const key = `dutch:${dutchId}`;
-  const isSel = selected === key;
+  const unfolded = folds.isOpen(key, true);
+  // a split picked by a link while they are folded: its dutch shows it
+  const isSel = selected === key || (!unfolded && bets.some((b) => selected === `bet:${b.id}`));
   const pending = bets.filter((b) => b.result === 'pending');
   // BT-105: the five settle buttons (with "Shared ✕") leave no room for ✎ beside the ramble link
   const queued = pending.length ? dutchQueue(dutchId, bets)[0] : undefined;
@@ -956,7 +961,11 @@ function DutchGroup({ bets, dutchId, twin, was, day, open, toggle, selected, mul
   return (
     <>
       <tr className={`${ROW} ${GROUP_HEAD} ${nb ? NB_TINT : ''}`} data-no-brainer={nb || undefined} data-testid="dutch-row" data-dutch-id={dutchId} data-key={key} data-selected={isSel || undefined} data-multi={multi.has(key) || undefined} data-tone={tone} data-money={money} onClick={() => select(key)}>
-        <td className={TONE_RAIL[tone]} />
+        <td className={`px-1 align-top ${TONE_RAIL[tone]}`}>
+          <span className="inline-flex pt-1">
+            <Chevron expanded={unfolded} noun="splits" onClick={() => folds.toggle(key)} />
+          </span>
+        </td>
         <td className={CELL}>
           <div className={`${TEXT} flex flex-wrap items-center gap-x-1.5`} data-testid="bet-text" title={names}>
             <span className="min-w-0">
@@ -1122,14 +1131,13 @@ function DutchGroup({ bets, dutchId, twin, was, day, open, toggle, selected, mul
           </span>
         </td>
       </tr>
-      {bets.map((b, i) => (
+      {unfolded && bets.map((b, i) => (
         <BetRow
           key={b.id}
           b={b}
           twin={inHalf(b, twin)}
           day={day}
-          open={open}
-          toggle={toggle}
+          folds={folds}
           selected={selected}
           select={select}
           settle={settle}
@@ -1143,7 +1151,7 @@ function DutchGroup({ bets, dutchId, twin, was, day, open, toggle, selected, mul
             group: bets,
             sharedLabel: label,
             index: i,
-            last: i === bets.length - 1 && !open.has(b.id),
+            last: i === bets.length - 1 && !showsLegs(b, folds),
             dutchKey: key,
             book,
             situation,
@@ -1161,7 +1169,7 @@ const CHAIN_LABEL: Record<ChainOutcome, string> = { pending: 'Pending', open: 'O
  * first stake) with its bets under it, like a dutch's splits. An open shot shows what is banked and the odds the next
  * bet needs, with Add leg and Close.
  */
-function RolloverGroup({ bets: raw, rolloverId, twin, was, day, open, toggle, selected, multi, desc, whatIf = NO_WHATIF, select, settle, annotating, annotate, rollover, ladderLog }: { bets: Bet[]; rolloverId: string } & HalfProps & RowProps) {
+function RolloverGroup({ bets: raw, rolloverId, twin, was, day, folds, selected, multi, desc, whatIf = NO_WHATIF, select, settle, annotating, annotate, rollover, ladderLog }: { bets: Bet[]; rolloverId: string } & HalfProps & RowProps) {
   const { names: nameCasing, remove, undoGroup, bets: allBets, units, dutchNotes, batches, ladderWins, startedLadders, dropLadderSeed, splitShot, joinShot, skippedBets } = useApp();
   // a finished rollover that won can start a ladder with what it paid
   const winOf = winKey({ kind: 'bet-win', of: 'rollover', id: rolloverId });
@@ -1183,7 +1191,8 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, open, toggle, se
   const tone = groupTone(chainPending(s.outcome) ? 'pending' : (s.outcome as GroupOutcome));
   const money = bets[0]!.money;
   const key = `rollover:${rolloverId}`;
-  const isSel = selected === key;
+  const unfolded = folds.isOpen(key, true);
+  const isSel = selected === key || (!unfolded && raw.some((b) => selected === `bet:${b.id}`));
   const isOpen = s.outcome === 'open';
   const part = splitPart(raw, allBets);
   const last = bets.at(-1)!;
@@ -1306,8 +1315,7 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, open, toggle, se
           b={one.bet}
           twin={inHalf(one.bet, twin)}
           day={day}
-          open={open}
-          toggle={toggle}
+          folds={folds}
           selected={selected}
           select={select}
           settle={settle}
@@ -1341,7 +1349,11 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, open, toggle, se
   return (
     <>
       <tr className={`${ROW} ${GROUP_HEAD}`} data-testid="rollover-row" data-rollover-id={rolloverId} data-key={key} data-selected={isSel || undefined} data-multi={multi.has(key) || undefined} data-tone={tone} data-money={money} data-outcome={s.outcome} onClick={() => select(key)}>
-        <td className={TONE_RAIL[tone]} />
+        <td className={`px-1 align-top ${TONE_RAIL[tone]}`}>
+          <span className="inline-flex pt-1">
+            <Chevron expanded={unfolded} noun={ladder ? 'rungs' : 'bets'} onClick={() => folds.toggle(key)} />
+          </span>
+        </td>
         <td className={CELL}>
           <div className={`${TEXT} flex ${ladder ? '' : 'flex-wrap'} items-center gap-x-1.5`} data-testid="bet-text" title={names}>
             {ladder ? (
@@ -1516,6 +1528,10 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, open, toggle, se
           </span>
         </td>
         <td className={ACTIONS}>
+          {/* folded, the bet's own row is not there to hold its cash-out box */}
+          {!unfolded && pendingBet && settle.cashoutFor === pendingBet.id ? (
+            <CashoutBox bet={pendingBet} onDone={(a) => settle.settleBet(pendingBet, 'cash-out', a, [pendingBet])} onClose={settle.cancelCashout} />
+          ) : (
           <span className={BUTTONS}>
             {rung && (
               <button
@@ -1638,16 +1654,16 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, open, toggle, se
               />
             </span>
           </span>
+          )}
         </td>
       </tr>
-      {bets.map((b, i) => (
+      {unfolded && bets.map((b, i) => (
         <Fragment key={b.id}>
         <BetRow
           b={b}
           twin={inHalf(b, twin)}
           day={day}
-          open={open}
-          toggle={toggle}
+          folds={folds}
           selected={selected}
           select={select}
           settle={settle}
@@ -1656,7 +1672,7 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, open, toggle, se
           multi={multi}
           desc={desc}
           rollover={rollover}
-          link={{ groupTone: tone, index: i, leg: legOf.get(b.id)!, last: i === bets.length - 1 && !open.has(b.id) && !skips?.has(i), chainKey: key, chain: bets, ladder, current: ladder && (b.result === 'pending' || (isOpen && i === bets.length - 1)) }}
+          link={{ groupTone: tone, index: i, leg: legOf.get(b.id)!, last: i === bets.length - 1 && !showsLegs(b, folds, ladder) && !skips?.has(i), chainKey: key, chain: bets, ladder, current: ladder && (b.result === 'pending' || (isOpen && i === bets.length - 1)) }}
         />
         {skips?.get(i)?.map((x, j, l) => {
           const end = i === bets.length - 1 && j === l.length - 1;
@@ -1717,7 +1733,7 @@ interface Split {
   sharedLabel: string;
 }
 
-function BetRow({ b, twin, was, day, open, toggle, selected, multi, desc, select, settle, split, link, shot, annotating, annotate, rollover }: { b: Bet; twin?: Bet; was?: string; split?: Split; link?: ChainLink; shot?: OnlyBet } & RowProps) {
+function BetRow({ b, twin, was, day, folds, selected, multi, desc, select, settle, split, link, shot, annotating, annotate, rollover }: { b: Bet; twin?: Bet; was?: string; split?: Split; link?: ChainLink; shot?: OnlyBet } & RowProps) {
   const { update, remove, openEdit, openNew, names, bets: allBets, gameLinks, units, nba, batches } = useApp();
   const router = useRouter();
   const toggleLegNB = useToggleLegNoBrainer();
@@ -1741,8 +1757,7 @@ function BetRow({ b, twin, was, day, open, toggle, selected, multi, desc, select
   const saveLeg = (i: number, patch: Partial<Leg>) => save({ legs: b.legs.map((l, j) => (j === i ? { ...l, ...patch } : l)) });
 
   const nested = !!split;
-  // the rung being played shows its legs, each settled on its own (the chevron hides them)
-  const expanded = open.has(b.id) !== (!!link?.ladder && b.type === 'combination' && b.result === 'pending');
+  const expanded = showsLegs(b, folds, link?.ladder);
   const solo = b.type === 'solo';
   const combo = b.type === 'combination';
   const tone = betTone(b);
@@ -1792,7 +1807,7 @@ function BetRow({ b, twin, was, day, open, toggle, selected, multi, desc, select
           {link && <Connector last={link.last} />}
           {combo && (
             <span className={`${indent ? 'relative ml-3' : ''} inline-flex pt-1`}>
-              <Chevron expanded={expanded} noun="legs" onClick={() => toggle(b.id)} />
+              <Chevron expanded={expanded} noun="legs" onClick={() => folds.toggle(key)} />
             </span>
           )}
         </td>

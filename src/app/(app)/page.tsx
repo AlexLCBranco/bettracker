@@ -22,6 +22,7 @@ import { isTyping, isUndoKey } from '@/components/Shell';
 import { useSettle } from '@/components/useSettle';
 import { useRollover } from '@/components/useRollover';
 import { useView } from '@/components/useView';
+import { useFolds } from '@/components/useFolds';
 import { views, type How } from '@/lib/viewHistory';
 import { parseDateInput, todayISO } from '@/lib/dates';
 import { chainDutchIds, countBets, rowKey, rowKeyOf } from '@/lib/dutch';
@@ -306,6 +307,8 @@ function Bets() {
   };
   // BT-47: descriptions opened under their rows; the switch opens every row that has one
   const { desc, setSwitch: setDescSwitch } = useDescriptionControl();
+  // BT-168: "Hide legs" folds every row with lines under it
+  const folds = useFolds(true);
   // BT-97: off by default and not remembered
   const [swingOn, setSwingOn] = useState(false);
 
@@ -537,6 +540,10 @@ function Bets() {
           <input type="checkbox" checked={desc.switchOn} onChange={(e) => setDescSwitch(e.target.checked)} aria-label="Descriptions" />
           Descriptions
         </label>
+        <label className="mr-3 flex shrink-0 items-center gap-1.5 text-xs text-zinc-400" title="Show every dutch, rollover, ladder and combination as its main line only (a row's own arrow still opens it)">
+          <input type="checkbox" checked={folds.hide} onChange={(e) => folds.setHide(e.target.checked)} />
+          Hide legs
+        </label>
         <label className="mr-3 flex items-center gap-1.5 text-xs text-zinc-400" title="Each settled bet's swing: profit if it wins + stake if it loses; summed for each day and the period">
           <input type="checkbox" checked={swingOn} onChange={(e) => setSwingOn(e.target.checked)} aria-label="Show total swing" />
           Show total swing
@@ -558,6 +565,7 @@ function Bets() {
             games={games}
             top={planned.rows}
             days={tableDays}
+            hideLegs
             weekly={tab === 'all' || tab === 'settled'}
             selected={selected}
             select={select}

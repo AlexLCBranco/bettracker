@@ -18,18 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-168 — Fold a dutch or a rollover to its main line
-**In short:** A small arrow on a dutch, a rollover or any bet with several lines folds it to its first line, and one box folds them all.
-**Batch:** B
-**Why (owner, 2026-12-22):** "i should be able to hide the splits on dutches and rollovers anything that has multiple legs like this so essentially instead of always showing 3+ lines i would just display the first main line".
-**What:**
-- Every row with lines under it (a dutch's splits, a rollover's bets, a combination's legs, a ladder's rungs) gets a small arrow at the left of its main line. A click folds it to the main line alone, another opens it. The main line keeps everything it shows today (name, tags, stake, odds, result, the "If … wins" line of a dutch).
-- A "Hide legs" box next to "Descriptions" and "Show total swing" folds every such row on the page at once; with it ticked, a row's own arrow still opens that one row.
-- Both are remembered after a reload. A folded row still settles from its main line and its right-click menu.
-- The table's columns do not move when rows fold.
-**Tests:** unit: which rows can fold. e2e: fold one dutch, reload, still folded; "Hide legs" folds all and one arrow opens one; W on a folded solo-level dutch's main line still settles; column positions equal before and after.
-**Estimate:** build ~30–45 min · suite ~5 min
-
 ### BT-169 — Bets page: the empty right side becomes a day rail, and a clicked bet's detail
 **In short:** The empty strip at the right of the bets table shows the day (at stake, to win, the games, today's planned picks), and a clicked bet's notes and links.
 **Batch:** B

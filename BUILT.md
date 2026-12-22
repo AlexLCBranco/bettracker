@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-22
+- BT-168 — Fold a dutch or a rollover to its main line (v0.224.0)
+  A small arrow at the left of a dutch, rollover, ladder or combination folds it to its main line, "Hide legs" beside "Descriptions" folds them all, and both stay after a reload.
 - BT-167 — "Woulda won" / "Woulda lost" (v0.223.2)
   Every "Would have won" and "Would have lost" on screen, in menus, headings, undo lines and copied pictures, now reads "Woulda won" and "Woulda lost".
 - BT-166 — Quick add: no "Skipped" box (v0.223.1)

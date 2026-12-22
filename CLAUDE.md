@@ -88,6 +88,8 @@ the whole website, but a redesign wider than a backlog item asks for is talked t
   view (the selected row), `'typing:<box>'` for a text box. Another address of the same page goes through `views.go`, never `router.replace`; everything one click changes is one step. A new page starts clean, a reload too. Never data: that is Undo's.
 - No letter settles, labels or marks a bet on the Bets page (BT-156, owner: "the keyboard shortcuts only glitch shit out"): nor any other letter, number or Enter on the selected row (v0.215.0): only arrows, Esc, Ctrl+A, Ctrl+Z and "?" work there, plus the app-wide N U M O. The Ladders and PP pages keep their own keys.
 - The Bets table's widths (BT-150): columns are fixed and the table stops growing at 1416px, so the numbers stay near the names. Nothing is cut with "…": text wraps, and buttons that do not fit wrap in
+- Folding (BT-168, `src/lib/folds.ts`, `src/components/useFolds.ts`): the arrow of any row with lines under it, and "Hide legs" (Bets page only, `hideLegs` on `BetTable`). The view `folds` is a step of ← → and is also kept in
+  localStorage, so a reload keeps it. A folded row must still do everything from its main line: a box that opens on a line under it (the cash-out) opens on the main line instead.
   the actions cell; never widen a column for one row. The no brainer tint is `NB_TINT` on the `<tr>`.
 - A ladder on bonus money: what a rung puts on the next one, and in which money, is `ridesOn` (`src/lib/rollover.ts`): a won bonus rung rides its winnings only, as REAL money
   (`bankedMoney` on the chain, never the first bet's `money`); lost, it costs no real money. The Bonus filter keeps such a ladder whole (`byMoney`).

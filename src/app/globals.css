@@ -2,6 +2,8 @@
 
 :root {
   color-scheme: dark;
+  /* BT-168: a page made shorter by folding rows keeps its width when the scroll bar goes */
+  scrollbar-gutter: stable;
   --background: #050505;
   --foreground: #ededed;
 }
