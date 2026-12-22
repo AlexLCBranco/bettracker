@@ -18,10 +18,11 @@ import type { CardNotes, NoteOwner } from '@/lib/cardNotes';
 import type { DayCards } from '@/lib/dayCards';
 import type { LadderAnswer, LadderItemCard, LaddersAnswer } from '@/lib/ladderCard';
 import type { LabelTones } from '@/lib/labelTone';
+import type { NoteSave, NoteSaved, NoteStale } from '@/lib/noteSave';
 
 export { BETKIT_API, DAY_CARDS_API, LADDER_API } from './api';
 export { cardColumns, sheetWidth, CARD_GAP, CARD_WIDTH, MAX_COLUMNS } from '@/lib/cardLayout';
-export type { DayCards, CardData, CardNotes, NoteOwner, LabelTones, LadderAnswer, LadderItemCard, LaddersAnswer };
+export type { DayCards, CardData, CardNotes, NoteOwner, NoteSave, NoteSaved, NoteStale, LabelTones, LadderAnswer, LadderItemCard, LaddersAnswer };
 
 /** The class the stylesheet is kept under. */
 export const BETKIT_ROOT = 'betkit';

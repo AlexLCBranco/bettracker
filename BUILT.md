@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-22
+- BT-159 — The whiteboard can save a bet's Pre and Post notes (v0.218.0)
+  Nothing changes in bettracker's pages: a note written on the gauntlet's game board is saved on the bet or dutch here, and never over one you changed here since.
 - BT-158 — A day's cards carry each bet's Pre and Post notes and its confidence (v0.217.0)
   Nothing changes in bettracker: the cards the whiteboard reads now also bring what you wrote before and after each bet, and how sure you were.
 - BT-157 — Confidence, 1 to 5, on a bet (v0.216.0)
