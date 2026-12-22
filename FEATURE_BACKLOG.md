@@ -6,14 +6,6 @@ Items are grouped in batches (`**Batch:**` line, set in Claude chat): one Claude
 
 ## Ready
 
-### BT-161 — "Even" when a cash-out is exactly the stake, "Even-ish" when it is only close
-**In short:** A cash-out for exactly the stake reads "Even cash-out"; within 20% but not exact stays "Even-ish cash-out".
-**Batch:** A
-Owner, 2026-12-22: "if its exactlu even its even but if its kinda even its evenish". His picture: a 1u bet cashed out for 1u (53.19% of the full payout) reads "Even-ish cash-out".
-- `cashoutWord` (`src/lib/cashout.ts`, BT-125): amount equal to the stake (to the cent) = "Even cash-out"; within 20% either way and not equal = "Even-ish cash-out"; else "Cash-out". Everywhere the word is written follows: the table, the cards, the copied pictures, Analytics, the gauntlet rows (BT-144).
-- Counting stays as BT-125 has it (an exact even is still inside the even-ish group in Analytics unless that reads wrong there: say which in the report).
-- Tests: unit: stake 1000, cash-out 1000 = "Even cash-out"; 1000.01 and 800 = "Even-ish cash-out"; 799.99 = "Cash-out".
-
 ### BT-162 — Open tab: inside a day, the bet made last is on top
 **In short:** On the Open tab, a new bet lands above the older bets of the same day instead of under them.
 **Batch:** A

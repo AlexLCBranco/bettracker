@@ -77,15 +77,18 @@ export function isEvenCashout(amount: number, stake: number): boolean {
   return c >= s * (1 - EVEN_ISH_SHARE) - 1e-6 && c <= s * (1 + EVEN_ISH_SHARE) + 1e-6;
 }
 
-/** The word for a cashed-out bet's result: "Even-ish cash-out" within 20% of the stake (BT-125), else "Cash-out". */
-export const cashoutWord = (amount: number, stake: number): string => (isEvenCashout(amount, stake) ? 'Even-ish cash-out' : 'Cash-out');
+/** The word for a cashed-out bet's result: "Even cash-out" for the stake to the cent (BT-161), "Even-ish cash-out" within 20% of it (BT-125), else "Cash-out". */
+export function cashoutWord(amount: number, stake: number): string {
+  if (Math.round(amount * 100) === Math.round(stake * 100)) return 'Even cash-out';
+  return isEvenCashout(amount, stake) ? 'Even-ish cash-out' : 'Cash-out';
+}
 
-/** A bet's result as the app writes it: RESULT_LABEL, except an even-ish cash-out (BT-121, BT-125). */
+/** A bet's result as the app writes it: RESULT_LABEL, except an even or even-ish cash-out (BT-121, BT-125, BT-161). */
 export function betResultLabel(b: Pick<Bet, 'result' | 'stake' | 'cashout'>): string {
   return b.result === 'cash-out' && b.cashout != null ? cashoutWord(b.cashout, b.stake) : RESULT_LABEL[b.result];
 }
 
-/** A cashed-out bet's result, both values: "Cash-out · R$ 140,00 (70%)" ("Even-ish cash-out · …" within 20% of the stake). */
+/** A cashed-out bet's result, both values: "Cash-out · R$ 140,00 (70%)" ("Even cash-out · …", "Even-ish cash-out · …": see cashoutWord). */
 export function cashoutLabel(amount: number, stake: number, odds: number, money: MoneyScope, fmt?: (n: number) => string): string {
   const p = cashoutPercent(amount, stake, odds);
   return `${cashoutWord(amount, stake)} · ${fmt ? fmt(amount) : formatMoney(amount, money)}${p == null ? '' : ` (${formatPct(p)})`}`;

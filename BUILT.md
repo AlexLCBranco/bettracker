@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-22
+- BT-161 — "Even cash-out" when it is exactly the stake (v0.219.0)
+  A cash-out for the stake to the cent reads "Even cash-out" on the row, its card and the copied picture; one within 20% but not exact still reads "Even-ish cash-out".
 - BT-160 — Every bet row shows LIVE or PRE: checked, with a test (v0.218.0)
   Nothing changes on screen: every bet row already has the tag (pregame bets got theirs in v0.142.0), and a test now keeps it so on all five tabs.
 - BT-159 — The whiteboard can save a bet's Pre and Post notes (v0.218.0)

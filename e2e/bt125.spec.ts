@@ -1,8 +1,8 @@
-// BT-121, BT-125: a cash-out within 20% of the stake reads "Even-ish cash-out" on the row's pill and on its card in the
+// BT-121, BT-125, BT-161: a cash-out of the stake reads "Even cash-out", one within 20% of it "Even-ish cash-out", on the row's pill and on its card in the
 // Calendar's day panel, with its real amount; outside the range it reads "Cash-out".
 import { createBet, expect, test, viewMenu } from './helpers';
 
-test('BT-125: an even-ish cash-out says so on the row and the card, with its real loss', async ({ page, request, tag }) => {
+test('BT-125, BT-161: an even and an even-ish cash-out say so on the row and the card, with its real loss', async ({ page, request, tag }) => {
   const day = { placedDate: '2000-02-11', gameDate: '2000-02-11' };
   const even = await createBet(request, { ...day, betText: `${tag} even`, stake: 1000, odds: 1.66, result: 'cash-out', cashout: 1000 });
   const ish = await createBet(request, { ...day, betText: `${tag} ish`, stake: 1000, odds: 1.66, result: 'cash-out', cashout: 850 });
@@ -13,7 +13,7 @@ test('BT-125: an even-ish cash-out says so on the row and the card, with its rea
   await page.getByLabel('Search bets').fill(tag);
   const row = (id: typeof even.id) => page.locator(`[data-bet-id="${id}"]`);
   const pill = (id: typeof even.id) => row(id).getByTestId('result');
-  await expect(pill(even.id)).toContainText('Even-ish cash-out');
+  await expect(pill(even.id)).toContainText('Even cash-out');
   await expect(pill(even.id).getByTestId('cashout-amount')).toHaveText(/1\.000,00 \(60\.24%\)$/);
   await expect(pill(even.id)).toHaveClass(/bg-zinc-500\/15/);
   await expect(pill(ish.id)).toContainText('Even-ish cash-out');
@@ -30,8 +30,8 @@ test('BT-125: an even-ish cash-out says so on the row and the card, with its rea
   await page.goto('/analytics?tab=calendar&month=2000-02');
   await page.locator('[data-testid=cal-day][data-date="2000-02-11"]').click();
   const card = (id: typeof even.id) => page.getByTestId('day-panel').locator(`[data-testid=panel-card][data-key="bet:${id}"]`);
-  await expect(card(even.id)).toContainText('Even-ish cash-out');
+  await expect(card(even.id)).toContainText('Even cash-out');
   await expect(card(ish.id)).toContainText('Even-ish cash-out');
-  await expect(card(up.id)).not.toContainText('Even-ish');
-  await expect(card(down.id)).not.toContainText('Even-ish');
+  await expect(card(up.id)).not.toContainText('Even');
+  await expect(card(down.id)).not.toContainText('Even');
 });

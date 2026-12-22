@@ -1,8 +1,8 @@
-// BT-121, BT-125: a cash-out that gives back the stake give or take 20% (both ends included) reads "Even-ish cash-out";
+// BT-121, BT-125, BT-161: a cash-out of exactly the stake reads "Even cash-out", one within 20% of it (both ends included) "Even-ish cash-out";
 // outside that range it is a normal cash-out. Money is never rounded: the amount and percentage show as they are, and
 // the colour follows the real profit. It still counts as a cash-out everywhere (filters, the Cash-outs tab).
 import { describe, expect, it } from 'vitest';
-import { betResultLabel, cashoutLabel, EVEN_ISH_SHARE, isEvenCashout } from '@/lib/cashout';
+import { betResultLabel, cashoutLabel, cashoutWord, EVEN_ISH_SHARE, isEvenCashout } from '@/lib/cashout';
 import { rowCard } from '@/lib/cards';
 import { filterBets, NO_FILTERS } from '@/lib/filters';
 import { betTone } from '@/lib/tone';
@@ -24,9 +24,16 @@ describe('even-ish cash-out', () => {
     expect(isEvenCashout(26.67, 33.33)).toBe(true);
     expect(isEvenCashout(26.66, 33.33)).toBe(false);
   });
-  it('stake back: "Even-ish cash-out", with the amount and percentage, neutral', () => {
-    expect(cashoutLabel(1000, 1000, 1.66, 'hypothetical')).toBe('Even-ish cash-out · H$ 1.000,00 (60.24%)');
-    expect(betResultLabel(co(1000))).toBe('Even-ish cash-out');
+  it('BT-161: the exact stake is "Even", a cent off is "Even-ish", past 20% is neither', () => {
+    expect(cashoutWord(1000, 1000)).toBe('Even cash-out');
+    for (const a of [1000.01, 999.99, 800, 1200]) expect(cashoutWord(a, 1000)).toBe('Even-ish cash-out');
+    for (const a of [799.99, 1200.01]) expect(cashoutWord(a, 1000)).toBe('Cash-out');
+    // to the cent, whatever the float says
+    expect(cashoutWord(0.1 + 0.2, 0.3)).toBe('Even cash-out');
+  });
+  it('stake back: "Even cash-out", with the amount and percentage, neutral', () => {
+    expect(cashoutLabel(1000, 1000, 1.66, 'hypothetical')).toBe('Even cash-out · H$ 1.000,00 (60.24%)');
+    expect(betResultLabel(co(1000))).toBe('Even cash-out');
     expect(betTone(co(1000))).toBe('neutral');
   });
   it('inside the range the real money still shows, and the colour follows it', () => {
@@ -42,7 +49,7 @@ describe('even-ish cash-out', () => {
     }
   });
   it('the card (the day panel, copied cards, the whiteboard) says it on its pill', () => {
-    expect(rowCard({ kind: 'bet', bet: co(1000) }).pill).toEqual({ label: 'Even-ish cash-out', tone: 'neutral' });
+    expect(rowCard({ kind: 'bet', bet: co(1000) }).pill).toEqual({ label: 'Even cash-out', tone: 'neutral' });
     expect(rowCard({ kind: 'bet', bet: co(850) }).pill.label).toBe('Even-ish cash-out');
     expect(rowCard({ kind: 'bet', bet: co(799.99) }).pill.label).toBe('Cash-out');
   });
