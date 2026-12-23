@@ -118,9 +118,9 @@ Blocked: waits for gauntlet GT-111
 - Football in Tonight = the day's My Slate games of footykit (FK-97), plus any football game with a bet. Never the whole football day.
 - First check how My Slate's picks can be read from bettracker. If they cannot (they live in the browser of another site), build only the hide chips below, and write in the build notes what footykit has to offer for the rest.
 - A small chip per sport beside "Games" ("NBA", "Football"): a click hides that sport's games, a second click shows them. A hidden sport says how many it hides ("Football · 3 hidden"). Remembered between visits.
-- Not decided by the owner (Claude's choice, change it if he says so): a hidden sport hides its games with a bet too; the count tells him they are there.
+- A game with a bet is never hidden: hiding a sport takes away only its games with no bet (owner, 2026-12-23: "if a bet involves a game then the game is always relevant"). The count is of the games hidden.
 - Football reads "Home x Away" (BT-78). Keep the alignment; no "…" truncation.
-**Tests:** unit: a football day with 12 games and 2 in My Slate lists 2; one more with a bet lists 3. e2e: click "Football", its games go and "3 hidden" shows; reload, still hidden.
+**Tests:** unit: a football day with 12 games and 2 in My Slate lists 2; one more with a bet lists 3. e2e: click "Football": its games with no bet go, the one with a bet stays and "2 hidden" shows; reload, still hidden.
 **Estimate:** build ~45–60 min · suite ~5 min
 
 ## Held (needs the owner's "go"; never built from "build the backlog")
