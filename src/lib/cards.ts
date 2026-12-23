@@ -150,7 +150,8 @@ const co = (b: Bet, unitsView: boolean) => {
 const betPill = (b: Bet): CardPill => ({ label: betResultLabel(b), tone: betTone(b) });
 export const nameOf = (b: Bet, names?: NameCasing) => tidyText(b.betText || betLabel(b), names);
 const legName = (l: Leg, i: number, names?: NameCasing) => tidyText(l.selection.trim() || l.game.trim() || `Leg ${i + 1}`, names);
-const gameOf = (bets: Pick<Bet, 'legs'>[], names?: NameCasing) => legGames(bets.flatMap((b) => b.legs), names).join(' · ');
+/** The games of these bets, "A @ B" each, joined; '' when none was entered. */
+export const gameOf = (bets: Pick<Bet, 'legs'>[], names?: NameCasing) => legGames(bets.flatMap((b) => b.legs), names).join(' · ');
 const situationOf = (bets: Bet[]): BetCard['situation'] => (bets.every((b) => b.situation === bets[0]!.situation) ? bets[0]!.situation : 'mixed');
 
 /** What happened on a bet: a solo's actual; a combination's legs that have one, "Jokic 12+ ass 11 · Celtics ML 111-112". */

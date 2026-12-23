@@ -4,7 +4,7 @@
 
 import { DAY_CARDS_API } from '../betkit/api';
 import { withNotes, type WithNotes } from './cardNotes';
-import { betCards, isBankedWin } from './cards';
+import { betCards, gameOf, isBankedWin, type BetCard } from './cards';
 import { chainDutchIds, dutchSummary, dutchWithShots, type BetRow } from './dutch';
 import type { DutchNotes } from './dutchNotes';
 import { tonesFor, type LabelTones } from './labelTone';
@@ -43,6 +43,16 @@ export interface DayCard extends WithNotes {
   banked: boolean;
 }
 
+/**
+ * A ladder, rollover or dutch that had a bet on the day asked but is listed under a later one (it sits where its newest bet
+ * is, `rowDate`): as it is now, its `game` only the games of that day's bets. It is not one of the day's cards: nothing
+ * adds it up, and it has no net. For gauntlet's Slate, which marks a game's bets on the game's own day (GT-106).
+ */
+export interface MovedCard extends BetCard {
+  settled: boolean;
+  banked: boolean;
+}
+
 export interface DayCards {
   api: number;
   /** The day asked for, "YYYY-MM-DD" (the bets' game date, as the Bets table's day headers). */
@@ -52,6 +62,8 @@ export interface DayCards {
   /** The money shown, as the app's Real / Bonus / Hypothetical / All switch: "real" unless asked otherwise. */
   money: MoneyScope;
   cards: DayCard[];
+  /** What had a bet on this day and is a card of a later day. */
+  movedOn: MovedCard[];
   /** The green / grey labels among these cards' labels, by label key; every other label is red (labelTone.ts). */
   labelTones: LabelTones;
   /** Changes only when something above changed: the same stamp means nothing to redraw. */
@@ -72,6 +84,11 @@ export interface DayCardsInput {
 
 /** The Bets table's rows under this day on the All tab, in its order: what the day header's "Copy cards" copies. */
 export const dayRows = (bets: Bet[], date: string): BetRow[] => tabDays(bets, 'all', date).find((d) => d.date === date)?.rows ?? [];
+
+/** The rows with a bet on this day that sit under another day (a ladder that went on). */
+export const movedRows = (bets: Bet[], date: string): BetRow[] =>
+  tabDays(bets, 'all', date).filter((d) => d.date !== date).flatMap((d) => d.rows).filter((r) => onDay(r, date).length > 0);
+const onDay = (r: BetRow, date: string): Bet[] => (r.kind === 'bet' ? [r.bet] : r.bets).filter((b) => (b.gameDate || b.placedDate) === date);
 
 /** BT-99: how one row came out, by the app's own money rules (money.ts, dutch.ts, rollover.ts); `all` finds the rest of its groups. */
 export function rowResult(r: BetRow, all: Bet[]): { settled: boolean; net: number } {
@@ -100,10 +117,14 @@ export function dayCards(date: string, input: DayCardsInput): DayCards {
   const unitsView = !!o.unitsView;
   const money = o.money ?? 'real';
   // as the Bets page: the rows are those of the money shown, a shot's dutch is looked up among every bet
-  const rows = dayRows(byMoney(o.bets, money), date);
+  const shown = byMoney(o.bets, money);
+  const rows = dayRows(shown, date);
   const bankedChains = new Set(bankedItems(o.bets).map((it) => it.rolloverId));
-  const cards: DayCard[] = betCards(rows, { unitsView, names: o.names, dutchNotes: o.dutchNotes, all: o.bets, bankedChains }).map((c, i) => ({ ...withNotes(c, rows[i]!, o.bets, o.dutchNotes), ...rowResult(rows[i]!, o.bets), banked: rowBanked(rows[i]!, bankedChains) }));
+  const options = { unitsView, names: o.names, dutchNotes: o.dutchNotes, all: o.bets, bankedChains };
+  const cards: DayCard[] = betCards(rows, options).map((c, i) => ({ ...withNotes(c, rows[i]!, o.bets, o.dutchNotes), ...rowResult(rows[i]!, o.bets), banked: rowBanked(rows[i]!, bankedChains) }));
+  const moved = movedRows(shown, date);
+  const movedOn: MovedCard[] = betCards(moved, options).map((c, i) => ({ ...c, game: gameOf(onDay(moved[i]!, date), o.names), settled: rowResult(moved[i]!, o.bets).settled, banked: rowBanked(moved[i]!, bankedChains) }));
   const labelTones = tonesFor(cards.map((c) => c.label), o.labelTones);
-  const body = { api: DAY_CARDS_API, date, unitsView, money, cards, labelTones };
+  const body = { api: DAY_CARDS_API, date, unitsView, money, cards, movedOn, labelTones };
   return { ...body, stamp: stampOf(JSON.stringify(body)) };
 }

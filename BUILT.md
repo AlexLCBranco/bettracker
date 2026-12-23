@@ -2,6 +2,10 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
+## 2026-12-23
+- A day also gives the ladders and rollovers that had a bet on it (v0.228.0)
+  Nothing changes on screen here: when a ladder goes on to a later day, the whiteboard can still show its bets on the earlier day's games (gauntlet GT-106).
+
 ## 2026-12-22
 - BT-171 — Planned picks the whiteboard can draw (v0.227.0)
   Nothing changes on screen here: the whiteboard can read a day's planned picks (placed, skipped and why, not placed), and "Place" there opens the bet window with that pick.
