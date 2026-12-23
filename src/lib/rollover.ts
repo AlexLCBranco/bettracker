@@ -573,6 +573,16 @@ export function bankedTotals(items: BankedItem[]): { money: Bet['money']; amount
   return (['real', 'bonus', 'hypothetical'] as const).filter((k) => m.has(k)).map((k) => ({ money: k, amount: m.get(k)! }));
 }
 
+/**
+ * BT-172: what the banked wins still waiting for their next bet have made so far, on their own: each one's payout minus its
+ * stake. No net counts any of it yet (an open shot is pending there, 0), so net + this is "every banked win counted as won".
+ * `units`: in units, when every bet has a unit size.
+ */
+export function bankedMade(bets: Bet[], units = false): { made: number; count: number } {
+  const items = bankedItems(bets);
+  return { made: items.reduce((t, it) => t + (it.amount - it.stake) / (units ? (it.unitSize ?? 1) : 1), 0), count: items.length };
+}
+
 // BT-49: "what if" on a banked shot: a possible next-leg odd and the shot it would make. Nothing is saved.
 
 /** What a banked shot is now: its odds so far, the payout banked (the next stake) and the first stake. */

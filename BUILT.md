@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-23
+- BT-172 — Net box: "Banked as wins" (v0.234.0)
+  While a banked win waits for its next bet, a line under the net says what the net would be if every one of them simply counted as won, per kind of money, following the period and the filters.
 - BT-174 — A Settings page (v0.233.0)
   "Settings", last in the top menu: tick "Bank a win under 1.80 by itself" once and every new bet and dutch under 1.80 starts with its bank tick on; the cash-out mode, how the Bets page starts, each book's lowest bet and the label colours are there too.
 - BT-175 — A "Swing" switch on every day (v0.232.0)

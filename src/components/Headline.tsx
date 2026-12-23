@@ -142,6 +142,18 @@ function NetGroup({ g, many, other }: { g: HeadlineGroup; many: boolean; other?:
         <Spark values={g.curve} />
         <InLadders g={g} />
       </div>
+      {/* BT-172 */}
+      {g.bankedAsWins && (
+        <p
+          className="mt-1.5 w-fit text-xs text-zinc-400"
+          title={`The net if ${g.bankedAsWins.count === 1 ? 'the banked win' : `the ${g.bankedAsWins.count} banked wins`} still waiting for a next bet simply counted as won. The net above has nothing from ${g.bankedAsWins.count === 1 ? 'it' : 'them'} yet.`}
+          data-testid="stat-banked-as-wins"
+        >
+          Banked as wins:{' '}
+          <b className={`font-semibold tabular-nums ${tone(g.bankedAsWins.net)}`}>{fmt(g.bankedAsWins.net, true)}</b>
+          {g.bankedAsWins.money != null && <span className="tabular-nums"> · {formatMoney(g.bankedAsWins.money, g.money, true)}</span>}
+        </p>
+      )}
       <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-zinc-400">
         <span data-testid={many ? undefined : 'stat-roi'}>
           ROI{' '}

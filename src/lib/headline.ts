@@ -2,6 +2,7 @@
 // and hypothetical money together: scope "All" gives one group per money type, side by side.
 
 import type { MoneyScope } from './money';
+import { bankedMade } from './rollover';
 import { cumulativeProfit, summarize, type Summary } from './stats';
 import { asUnitBets, formatUnits } from './units';
 import { formatMoney } from './money';
@@ -18,6 +19,8 @@ export interface HeadlineGroup {
   units: boolean;
   /** 2026-11-28: hypothetical money counted in units also keeps its money figures, shown beside the units. */
   moneySummary?: Summary | null;
+  /** BT-172: the net with every banked win still waiting counted as won (`money`: beside units, as the net has it); absent with none waiting. */
+  bankedAsWins?: { net: number; money: number | null; count: number } | null;
 }
 
 /** The bets of a scope split by money type: one group, or real and hypothetical side by side for "All". */
@@ -35,7 +38,11 @@ export function headline(bets: Bet[], scope: MoneyScope, unitsView: boolean): He
     const hypo = money === 'hypothetical';
     const u = unitsView || hypo ? asUnitBets(g) : null;
     const counted = u ?? g;
-    return { money, summary: summarize(counted), curve: cumulativeProfit(counted).map((p) => p.cumulative), units: !!u, moneySummary: hypo && u ? summarize(g) : null };
+    const summary = summarize(counted);
+    const moneySummary = hypo && u ? summarize(g) : null;
+    const waiting = bankedMade(g, !!u);
+    const bankedAsWins = waiting.count ? { net: summary.netProfit + waiting.made, money: moneySummary && moneySummary.netProfit + bankedMade(g).made, count: waiting.count } : null;
+    return { money, summary, curve: cumulativeProfit(counted).map((p) => p.cumulative), units: !!u, moneySummary, bankedAsWins };
   });
 }
 

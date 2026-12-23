@@ -18,14 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-172 — Net box: "if every banked win counted as a win"
-**In short:** The Net box shows a second figure: what the net would be if every win now sitting banked were simply counted as won.
-**Batch:** C
-**Why (owner, 2026-12-23, on the Net box):** "i need a section on net here that shows the +- if every current banked shot at that point just counted as win".
-**What:** Under the net, one line: "Banked as wins: +3,10u · H$ …" = the net shown plus what each banked win still waiting for its next bet would have made on its own (its payout minus its stake). It follows the period buttons (Today, 7d, 30d, Month, All) and the filters like the net does, and each kind of money keeps its own figure. Hidden when nothing is banked and waiting in that period. Hover says how many banked wins are in it. First check how the net counts a banked win that is still waiting today (pending, or already in) and write it in the report; the new line must never count the same money twice.
-**Tests:** unit: net with one banked waiting win, with one that rolled on and won, one that rolled on and lost, and none. e2e: the line shows with a banked win and is gone without one.
-**Estimate:** build ~25 min · suite ~5 min
-
 ### BT-173 — Analytics: what banking did, to judge the 1.80 line
 **In short:** A new Analytics section shows how banked wins ended up and what the result would have been with the line at 1.70 or 2.00.
 **Batch:** C
