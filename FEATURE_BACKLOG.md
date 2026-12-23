@@ -18,15 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-176 — No "Bank" on a shot that is already a shot
-**In short:** A rollover that has already reached shot odds no longer offers "Bank" on its last bet.
-**Batch:** B
-**Why (owner, 2026-12-23, on a won rollover at 1.98 whose second bet still showed "Bank"):** "i shouldnt get the option of banking this bet here".
-**Read in the code (Claude chat):** `canBank` (`src/lib/rollover.ts`) allows the last bet of a closed chain that is up overall, whatever its total odds. In `BetTable.tsx` only one of the menus hides it for a shot (`bankable && !shot`); the "Bank" button on the row and the other menus do not.
-**What:** When the chain's total odds are 1.80 or more (the Shot line), nothing offers to bank it: not the row's "Bank" button, not the "⋯" menu, not the right-click menu, not the bulk bar. A chain still under 1.80 keeps "Bank" as today. Put the rule in one place (`canBank`) so every button follows it.
-**Tests:** unit: `canBank` false for the last leg of a won chain at 1.98, true at 1.62. e2e: the row in the owner's picture (1.62 then 1.22, both won) shows no "Bank".
-**Estimate:** build ~10–15 min · suite ~5 min
-
 ### BT-177 — A bet's line says when its game started
 **In short:** Each bet, and each bet inside a rollover or dutch, shows its game's start time: "21:00" before the game, "started 14:15" once it is on or over.
 **Batch:** B

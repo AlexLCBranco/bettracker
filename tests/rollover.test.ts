@@ -197,7 +197,7 @@ describe('bank rules, validation, export', () => {
     expect(canBank(bet({ result: 'pending' }))).toBe(false);
     expect(canBank(bet({ result: 'won', dutchId: 'd' }))).toBe(true);
     expect(canBank(bet({ result: 'lost', dutchId: 'd' }))).toBe(false);
-    const c = chain('r', [{ odds: 1.6, banked: true }, { odds: 1.2 }]);
+    const c = chain('r', [{ odds: 1.4, banked: true }, { odds: 1.2 }]);
     expect(canBank(c[0]!, c)).toBe(false);
     expect(canBank(c[1]!, c)).toBe(true);
   });

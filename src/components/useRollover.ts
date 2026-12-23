@@ -60,9 +60,9 @@ export function useRollover(settle: Settler): Rollover {
   const chainOf = (b: Bet) => (b.rolloverId ? bets.filter((x) => x.rolloverId === b.rolloverId) : [b]);
   const self: Rollover = {
     chainOf,
-    canBank: (b) => canBank(b, chainOf(b)),
+    canBank: (b) => canBank(b, chainOf(b), bets),
     bank(b) {
-      if (!canBank(b, chainOf(b))) return notify('Only a won or positive cash-out bet, or a shot that is up overall (not bonus money, not a ladder rung), can be banked', 'error');
+      if (!canBank(b, chainOf(b), bets)) return notify('Only a won or positive cash-out bet, or a rollover that is up overall and still under 1.80 (not bonus money, not a ladder rung), can be banked', 'error');
       const before = { rolloverId: b.rolloverId, banked: b.banked };
       const id = b.rolloverId ?? newRolloverId();
       save(b.id, { rolloverId: id, banked: true });

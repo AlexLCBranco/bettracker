@@ -62,6 +62,32 @@ describe('bank again', () => {
   });
 });
 
+describe('BT-176: a chain that is a shot already is not banked again', () => {
+  const chain = (first: number, second: number) => [
+    bet({ rolloverId: 's', stake: 100, odds: first, result: 'won', banked: true, createdAt: at(0) }),
+    bet({ rolloverId: 's', stake: 100 * first, odds: second, result: 'won', createdAt: at(1) }),
+  ];
+  it('the owner\'s rollover, 1.62 then 1.22 (1.98): no', () => {
+    const c = chain(1.62, 1.22);
+    expect(chainSummary(c).outcome).toBe('won');
+    expect(canBank(c[1]!, c)).toBe(false);
+  });
+  it('1.35 then 1.20 (1.62): yes', () => {
+    const c = chain(1.35, 1.2);
+    expect(canBank(c[1]!, c)).toBe(true);
+  });
+  it('the line itself, 1.50 then 1.20 (1.80): no', () => {
+    const c = chain(1.5, 1.2);
+    expect(canBank(c[1]!, c)).toBe(false);
+  });
+  it('a chain from a dutch split goes by the whole dutch\'s odds', () => {
+    // 46.62 @ 3.00 won, 53.38 lost: 1.40 on the dutch's 100, then 1.20 = 1.68
+    const c = [bet({ rolloverId: 's', dutchId: 'd', stake: 46.62, odds: 3, result: 'won', banked: true, createdAt: at(0) }), bet({ rolloverId: 's', stake: 139.86, odds: 1.2, result: 'won', createdAt: at(1) })];
+    const lost = bet({ dutchId: 'd', stake: 53.38, odds: 1.8, result: 'lost', createdAt: at(0) });
+    expect(canBank(c[1]!, c, [...c, lost])).toBe(true);
+  });
+});
+
 describe('a shot whose last cash-out lost on its own stake but is up overall', () => {
   /** The owner's screenshot: Bet 1 won @ 1.63 on 1000 (banked), Bet 2 cashed out 1250 on 1630: the shot is up 250. */
   const shot = () => [

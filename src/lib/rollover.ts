@@ -347,9 +347,10 @@ export const payoutOf = (b: Bet) => round2(returned(b));
 
 /**
  * Can this bet be banked: a won or positive cash-out bet (a dutch split too), or the last bet of a closed chain that is up
- * overall and whose last leg returned something (a cash-out below that bet's own stake still rolls on).
+ * overall, still under shot odds (BT-176), and whose last leg returned something (a cash-out below that bet's own stake
+ * still rolls on). `all`: where a dutch split's siblings are found (BT-39), so its odds are the dutch's.
  */
-export function canBank(b: Bet, chain: Bet[] = []): boolean {
+export function canBank(b: Bet, chain: Bet[] = [], all: Bet[] = chain): boolean {
   // BT-33: a bonus bet's payout is its winnings only, in real money: it cannot roll on as the same money
   // BT-35: a ladder's rungs are never banked (a won rung rides on by itself)
   // a won dutch split starts a shot with its payout; the dutch and its shot are then one bet (see countBets)
@@ -360,7 +361,9 @@ export function canBank(b: Bet, chain: Bet[] = []): boolean {
   const legs = chainLegs(chain);
   const lastLeg = legs.at(-1);
   if (!lastLeg?.some((x) => x.id === b.id) || legBanked(lastLeg) || !lastLegRollable(lastLeg, legs.length)) return false;
-  return chainSummary(chain).outcome === 'won';
+  const s = chainSummary(chain, all);
+  // BT-176: a chain at 1.80+ is a shot already: nothing left to roll for
+  return s.outcome === 'won' && neededOdds(s.odds) != null;
 }
 
 /**
@@ -380,7 +383,7 @@ export function needsText(s: Pick<ChainSummary, 'needs'>): string {
 export function bankAgainNeeds(chain: Bet[], all: Bet[] = chain): number | null {
   const ordered = chainOrder(chain);
   const last = ordered.at(-1);
-  if (!last || isLadder(ordered) || !canBank(last, ordered)) return null;
+  if (!last || isLadder(ordered) || !canBank(last, ordered, all)) return null;
   return neededOdds(chainSummary(ordered, all).odds);
 }
 

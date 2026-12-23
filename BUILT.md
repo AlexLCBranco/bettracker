@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-23
+- BT-176 — No "Bank" on a rollover that is a shot already (v0.230.2)
+  A won rollover at 1.80 or more no longer offers "Bank", on its row, on its last bet or in their menus; under 1.80 it still does.
 - BT-182 — The bet form's Save is always on screen (v0.230.1)
   Cancel, "Save and add another" and Save (and what Save answers) stay at the bottom of the window in the bet form and the dutch form, while the fields scroll above them.
 - BT-181 — Plan a bet from the Planned tab (v0.230.0)
