@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-23
+- BT-177 — A bet's line says when its game starts or started (v0.231.0)
+  The small line under a bet, a dutch and each bet inside a rollover or dutch shows "21:00" before the game and "started 14:15" once it is on or over; NBA games only, nothing when the time is not known.
 - BT-176 — No "Bank" on a rollover that is a shot already (v0.230.2)
   A won rollover at 1.80 or more no longer offers "Bank", on its row, on its last bet or in their menus; under 1.80 it still does.
 - BT-182 — The bet form's Save is always on screen (v0.230.1)

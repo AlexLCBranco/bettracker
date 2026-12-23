@@ -149,3 +149,16 @@ export function toWin(r: BetRow, all: Bet[]): number | null {
 
 /** "20:30" on this computer's clock; '' when not known. */
 export const startTime = (iso: string) => (iso ? new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '');
+
+/** BT-177: has a game with this start begun (on or over); false when the start is not known. */
+export const hasStarted = (iso: string, now: number) => !!iso && Date.parse(iso) <= now;
+
+/** BT-177: a bet's line: "21:00" before its game, "started 14:15" once it is on or over; '' when the start is not known. */
+export const startText = (iso: string, started: boolean) => (iso ? `${started ? 'started ' : ''}${startTime(iso)}` : '');
+
+/** BT-177: when a row's first game starts, and each game's own start for the tooltip when there are several; null when none is known. */
+export function firstStart(games: Pick<BetGame, 'name' | 'start'>[]): { start: string; title: string } | null {
+  const known = games.filter((g) => g.start).sort((a, b) => a.start.localeCompare(b.start));
+  if (!known.length) return null;
+  return { start: known[0]!.start, title: known.length > 1 ? `The first game's start. ${known.map((g) => `${g.name} ${startTime(g.start)}`).join(', ')}` : "The game's start" };
+}

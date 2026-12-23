@@ -18,15 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-177 — A bet's line says when its game started
-**In short:** Each bet, and each bet inside a rollover or dutch, shows its game's start time: "21:00" before the game, "started 14:15" once it is on or over.
-**Batch:** B
-**Why (owner, 2026-12-23, on a rollover's two bets, one LIVE and one PRE):** "there should be a started at 14:15 line somewhere here".
-**Claude chat's reading, not confirmed by the owner:** "started at" is the game's start, not the minute the bet was typed. If the owner meant the time the bet was placed, say so in the report and build nothing more.
-**What:** In the bet's small grey line (game · links · sport · market · book …), after the game's day: the start time on the owner's clock. Only when the app knows it (the right-hand "Tonight" panel already shows start times through `startTime` in `src/lib/dayRail.ts`: use the same source, ask the server for nothing new). No time known: nothing, no gap. The table's columns stay aligned.
-**Tests:** unit: the text before, during and after the game and with no time. e2e: a bet on a game with a known start shows it; alignment check of the table unchanged.
-**Estimate:** build ~20 min · suite ~5 min
-
 ### BT-175 — "Show total swing" on every day's header too
 **In short:** Each day's header gets its own small "swing" switch; the one at the top stays and still turns it on everywhere.
 **Batch:** B

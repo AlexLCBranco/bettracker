@@ -80,6 +80,7 @@ import { movedText } from '@/lib/ladderMoney';
 import { winKey } from '@/lib/betSource';
 import { useStartLadder } from './LadderReady';
 import { useOpenLadder, useOpenRow } from './useOpenLadder';
+import { useGameStart } from './useGameStart';
 import { dutchQueue, sharedLegOf, type DutchRowAction } from '@/lib/settle';
 import { OvertimeChip } from './OvertimeChip';
 
@@ -374,6 +375,9 @@ function marketsPart(markets: string[]): Part {
     ),
   };
 }
+
+/** BT-177: when the game starts or started, after its day; nothing when it is not known. */
+const startPart = (s: ReturnType<typeof useGameStart>): Part => s && { text: s.text, node: <span className="whitespace-nowrap tabular-nums" title={s.title} data-testid="game-start">{s.text}</span> };
 
 const resultLinePart = (text: string | null): Part => (text ? { text, node: <span className="text-zinc-400" data-testid="result-sub">{text}</span> } : null);
 
@@ -880,6 +884,7 @@ function DutchGroup({ bets, dutchId, twin, was, day, folds, selected, multi, des
   const twinMoved = extraLadder && twin ? movedText(twin) : null;
   const startLadder = useStartLadder();
   const openLadder = useOpenLadder();
+  const start = useGameStart(bets);
   const s = dutchSummary(bets);
   // BT-38: the units view, when every split has a unit size
   const [unitsView] = useUnitsView();
@@ -998,6 +1003,7 @@ function DutchGroup({ bets, dutchId, twin, was, day, folds, selected, multi, des
               marketsPart(legMarkets(legs)),
               books.length > 0 && { text: books.join(', '), node: books.join(', ') },
               game !== (day ?? placed) && { text: `game ${formatDayMonth(game)}`, node: <span data-testid="game-date">game {formatDayMonth(game)}</span> },
+              startPart(start),
               resultLinePart(dutchResultLine(bets)),
             ]}
           />
@@ -1695,6 +1701,7 @@ interface Split {
 
 function BetRow({ b, twin, was, day, folds, selected, multi, desc, select, settle, split, link, shot, annotating, annotate, rollover }: { b: Bet; twin?: Bet; was?: string; split?: Split; link?: ChainLink; shot?: OnlyBet } & RowProps) {
   const { update, remove, openEdit, openNew, names, bets: allBets, gameLinks, units, nba, batches } = useApp();
+  const start = useGameStart([b]);
   const router = useRouter();
   const toggleLegNB = useToggleLegNoBrainer();
   // BT-136: the PP batch it was logged from, while that has the leg still
@@ -1860,6 +1867,7 @@ function BetRow({ b, twin, was, day, folds, selected, multi, desc, select, settl
                   </span>
                 ),
               },
+              startPart(start),
               combo && indent && {
                 text: `Combo ×${b.legs.length}`,
                 node: (
