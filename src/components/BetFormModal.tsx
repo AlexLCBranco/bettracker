@@ -43,6 +43,7 @@ import { stakeNote, winInfo } from '@/lib/ladderStart';
 import { isWinSource } from '@/lib/betSource';
 import { useHiddenLadder } from './useOpenLadder';
 import { useOffPlan } from './OffPlan';
+import { FORM_WINDOW, FormBar } from './FormBar';
 import { angleOf } from '@/lib/angle';
 import { legsText, openBetsFrom, settleSource, sharesGame } from '@/lib/ppBets';
 import { betLabel } from '@/lib/dutch';
@@ -328,7 +329,7 @@ function FormBody() {
   const lastSport = f.type === 'solo' ? f.sport : (f.legs.at(-1)?.sport ?? defaults.sport);
 
   return (
-    <div className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-black/70 p-4 pt-10" onMouseDown={(e) => e.target === e.currentTarget && closeForm()}>
+    <div className={FORM_WINDOW} onMouseDown={(e) => e.target === e.currentTarget && closeForm()}>
       <form
         role="dialog"
         aria-modal="true"
@@ -718,27 +719,27 @@ function FormBody() {
           </p>
         ))}
 
-        {error && (
-          <p role="alert" className="text-sm text-red-400">
-            {error}
-          </p>
-        )}
-
-        {offPlan.lines}
-
-        <div className="flex justify-end gap-2">
-          <button type="button" className="btn" onClick={closeForm}>
-            Cancel
-          </button>
-          {!editing && !rollover && !skipWas && (
-            <button type="button" className="btn" disabled={saving} onClick={() => void save(true)}>
-              Save and add another
-            </button>
+        <FormBar>
+          {error && (
+            <p role="alert" className="text-sm text-red-400">
+              {error}
+            </p>
           )}
-          <button type="submit" className="btn btn-primary" disabled={saving}>
-            {editing ? 'Save changes' : 'Save'}
-          </button>
-        </div>
+          {offPlan.lines}
+          <div className="flex justify-end gap-2">
+            <button type="button" className="btn" onClick={closeForm}>
+              Cancel
+            </button>
+            {!editing && !rollover && !skipWas && (
+              <button type="button" className="btn" disabled={saving} onClick={() => void save(true)}>
+                Save and add another
+              </button>
+            )}
+            <button type="submit" className="btn btn-primary" disabled={saving}>
+              {editing ? 'Save changes' : 'Save'}
+            </button>
+          </div>
+        </FormBar>
       </form>
     </div>
   );

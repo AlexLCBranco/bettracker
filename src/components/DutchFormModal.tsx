@@ -21,6 +21,7 @@ import { footballBet, specialChoices } from '@/lib/occasion';
 import { nationalTv } from '@/lib/boxScore';
 import { OccasionTicks, SpecialList } from './Occasion';
 import { useOffPlan } from './OffPlan';
+import { FORM_WINDOW, FormBar } from './FormBar';
 
 /** Logs a dutch as linked bets in one go: shared fields once, a book per selection, a game and market per leg. */
 export function DutchFormModal() {
@@ -180,7 +181,7 @@ function Body() {
     ));
 
   return (
-    <div className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-black/70 p-4 pt-10" onMouseDown={(e) => e.target === e.currentTarget && closeDutch()}>
+    <div className={FORM_WINDOW} onMouseDown={(e) => e.target === e.currentTarget && closeDutch()}>
       <form
         role="dialog"
         aria-modal="true"
@@ -433,22 +434,22 @@ function Body() {
           </p>
         ))}
 
-        {error && (
-          <p role="alert" className="text-sm text-red-400">
-            {error}
-          </p>
-        )}
-
-        {offPlan.lines}
-
-        <div className="flex justify-end gap-2">
-          <button type="button" className="btn" onClick={closeDutch}>
-            Cancel
-          </button>
-          <button type="submit" className="btn btn-primary" disabled={saving}>
-            {edit ? 'Save changes' : d.rolloverId ? `Log ${d.rows.length} bets as the next leg` : `Log ${d.rows.length} bets`}
-          </button>
-        </div>
+        <FormBar>
+          {error && (
+            <p role="alert" className="text-sm text-red-400">
+              {error}
+            </p>
+          )}
+          {offPlan.lines}
+          <div className="flex justify-end gap-2">
+            <button type="button" className="btn" onClick={closeDutch}>
+              Cancel
+            </button>
+            <button type="submit" className="btn btn-primary" disabled={saving}>
+              {edit ? 'Save changes' : d.rolloverId ? `Log ${d.rows.length} bets as the next leg` : `Log ${d.rows.length} bets`}
+            </button>
+          </div>
+        </FormBar>
       </form>
     </div>
   );

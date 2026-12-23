@@ -18,14 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-182 — The bet form's Save is always on screen
-**In short:** Save, "Save and add another" and Cancel stay at the bottom of the bet form however long it is.
-**Batch:** A
-**Why (owner, 2026-12-23, on "Add rollover leg"):** "i shouldnt have to scroll to get to the save button it should always be on the screen".
-**What:** In the bet form and the dutch form the buttons sit in a bar fixed to the bottom of the form's box; only the fields above scroll. At the owner's window (about 1900 x 870) and at a low one (600 high) the buttons are fully visible without scrolling. Enter and Ctrl+Shift+Enter as today.
-**Tests:** e2e at 1900x870 and 1280x600: open the full form, a rollover leg and a dutch; the Save button is inside the window without scrolling.
-**Estimate:** build ~15 min · suite ~5 min
-
 ### BT-176 — No "Bank" on a shot that is already a shot
 **In short:** A rollover that has already reached shot odds no longer offers "Bank" on its last bet.
 **Batch:** B
