@@ -8,6 +8,8 @@ const leg = (selection: string, game: string) => ({ selection, game, sport: 'Bas
 
 test('BT-177: the start time before the game, "started" after it, nothing when it is not known', async ({ page, request, tag }) => {
   test.skip(!!process.env.E2E_BASE_URL, 'the live schedule and the live day are not the test’s');
+  // the clock's turn alone takes up to 20 s
+  test.setTimeout(60_000);
   await page.clock.setFixedTime(at('21:00'));
   const day = { placedDate: DAY, gameDate: DAY };
   const [early, late] = ['Cavaliers @ 76ers', 'Nuggets @ Thunder'];
