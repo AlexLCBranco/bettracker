@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { autoBankable } from '@/lib/autoBank';
+import { autoBankable, tickStarts } from '@/lib/autoBank';
 import { BankOnWinTick } from './BankOnWin';
 import { formatDate, parseDateInput, todayISO } from '@/lib/dates';
 import { defaultStake, editPatch, emptyLeg, formFromBet, formToBet, legsOdds, newForm, nextForm, withMoney, withSizes, overridesLegs, withLegs, withNoBrainer, withPartEnding, type BetForm, type LegForm } from '@/lib/form';
@@ -59,7 +59,7 @@ export function BetFormModal() {
 const markedForm = (f: BetForm): BetForm => ({ ...f, ...settleMarks(f.type, f.noBrainer, f.legs) });
 
 function FormBody() {
-  const { form: req, bets, batches, defaults, presets, suggestFor, create, update, closeForm, undoGroup, notify, notifySaved, units, labelTones, setLabelTone, pictures, loadPictures, addPictures, removePicture, nba, dutchNotes, names, removePlannedBet, saveSkippedBet } = useApp();
+  const { form: req, bets, batches, defaults, presets, suggestFor, create, update, closeForm, undoGroup, notify, notifySaved, units, appSettings, labelTones, setLabelTone, pictures, loadPictures, addPictures, removePicture, nba, dutchNotes, names, removePlannedBet, saveSkippedBet } = useApp();
   // the label's tone, once picked here (null: the label's own)
   const [tonePick, setTonePick] = useState<LabelTone | null>(null);
   // BT-110: picking the coaching label puts the cursor in its why box
@@ -101,7 +101,9 @@ function FormBody() {
   const hiddenLadder = useHiddenLadder();
   const [goalAmount, setGoalAmount] = useState(ladderStart?.goalAmount != null ? String(ladderStart.goalAmount) : '');
   // BT-87: "Bank it if it wins" (a new bet under shot odds only); BT-101: on Edit bet too, from the bet's own
-  const [bankOn, setBankOn] = useState(!!(req?.mode === 'new' ? req.prefill?.bankOnWin : editing?.bankOnWin));
+  // BT-174: a new bet's starts as the setting says until it is clicked (or quick add brought its own)
+  const [bankPick, setBankPick] = useState<boolean | null>(() => (editing ? !!editing.bankOnWin : ((req?.mode === 'new' ? req.prefill?.bankOnWin : undefined) ?? null)));
+  const bankOn = tickStarts(bankPick, appSettings.bankWins);
   // BT-120: the TV box follows the schedule's national TV until it is ticked or unticked by hand
   const [tvTouched, setTvTouched] = useState(!!editing || !!skipWas || !!(req?.mode === 'new' && req.prefill?.tvGame));
   // BT-136: what the bet is made from (legs of a PP batch); "Save and add another" starts a bet from nothing
@@ -275,6 +277,7 @@ function FormBody() {
         setF(nextForm(f, units.unitSizes));
         setOddsOverride(false);
         setTvTouched(false);
+        if (appSettings.bankWins) setBankPick(null);
         // BT-137: the next bet is not a ladder of that win too
         if (fromWin) setLadderOn(false);
         stakeRef.current?.focus();
@@ -506,7 +509,7 @@ function FormBody() {
         {!skipOn && <ConfidencePicker value={f.confidence ?? null} onChange={(c) => set('confidence', c)} />}
         {f.special && <SpecialList special={f.special} choices={specialChoices(football, bets, f.special)} onChange={(s) => set('special', s)} />}
 
-        {bankTick && !skipOn && <BankOnWinTick on={bankOn} allowed={!ladderOn && odds != null && autoBankable({ odds, money: f.money, ladder: editing?.ladder ?? null, dutchId: editing?.dutchId ?? null })} onChange={setBankOn} />}
+        {bankTick && !skipOn && <BankOnWinTick on={bankOn} allowed={!ladderOn && odds != null && autoBankable({ odds, money: f.money, ladder: editing?.ladder ?? null, dutchId: editing?.dutchId ?? null })} onChange={setBankPick} />}
 
         {presets.length > 0 && !rollover && (
           <div className="flex flex-wrap items-center gap-2 text-xs">

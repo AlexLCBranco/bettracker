@@ -301,7 +301,9 @@ const distinct = (xs: string[]) => xs.map((x) => x.trim()).filter((x, i, a) => x
 
 /** Duplicate a dutch: the same selections, odds, stakes, books, games and markets, dated today, to log as a new dutch. */
 export function duplicateDutchDraft(bets: Bet[], today = todayISO()): DutchDraft {
-  return { ...draftOf(bets, true), placedDate: formatDate(today), gameDate: formatDate(today) };
+  const d = draftOf(bets, true);
+  // BT-174: a new bet: not ticked on the first one, it starts as the setting says
+  return { ...d, bankOnWin: d.bankOnWin || undefined, placedDate: formatDate(today), gameDate: formatDate(today) };
 }
 
 /** Edit a logged dutch (BT-12): its draft as saved (dates included), each row tied to its bet. */

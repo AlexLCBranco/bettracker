@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-23
+- BT-174 — A Settings page (v0.233.0)
+  "Settings", last in the top menu: tick "Bank a win under 1.80 by itself" once and every new bet and dutch under 1.80 starts with its bank tick on; the cash-out mode, how the Bets page starts, each book's lowest bet and the label colours are there too.
 - BT-175 — A "Swing" switch on every day (v0.232.0)
   Each day's header ends with a small "Swing" switch for that day's bets and total only; "Show total swing" at the top still shows every day, and turning it off leaves each day as you had it.
 - BT-177 — A bet's line says when its game starts or started (v0.231.0)

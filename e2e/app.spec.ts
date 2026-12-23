@@ -158,7 +158,7 @@ test('nav badge opens the Open tab; old /history and /settle addresses land on B
   await page.getByTestId('due-count').click();
   await expect(page).toHaveURL(/\/bets\?tab=open$/);
   await expect(page.getByRole('tab', { name: /^Open/ })).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByRole('navigation').getByRole('link')).toHaveText(['Bets', /^\d+$/, 'Analytics', 'Dutch tool', 'Ladders', 'PP', 'Missions']);
+  await expect(page.getByRole('navigation').getByRole('link')).toHaveText(['Bets', /^\d+$/, 'Analytics', 'Dutch tool', 'Ladders', 'PP', 'Missions', 'Settings']);
   await page.goto('/history');
   await expect(page).toHaveURL(/\/bets$/);
   await page.goto('/settle');

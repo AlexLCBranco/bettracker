@@ -90,6 +90,8 @@ const LINKS = [
   { href: '/pp', label: 'PP' },
   // BT-76
   { href: '/missions', label: 'Missions' },
+  // BT-174
+  { href: '/settings', label: 'Settings' },
 ];
 
 function Frame({ children }: { children: ReactNode }) {
@@ -141,7 +143,8 @@ function Frame({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col">
       <header className="sticky top-0 z-30 border-b border-zinc-800 bg-black/90 backdrop-blur">
-        <div className="flex h-14 items-center gap-5 px-4">
+        {/* BT-174: closer together on a narrower window: "Settings" takes no room from the quick-add box */}
+        <div className="flex h-14 items-center gap-5 px-4 max-[1700px]:gap-3">
           <Link href="/" className="flex items-center gap-2 font-bold">
             <span className="grid h-8 w-8 place-items-center rounded-lg bg-white text-black">↗</span>
             {/* BT-163: on a narrower window the arrows take the name's place, so the quick-add box keeps its room */}
@@ -159,7 +162,7 @@ function Frame({ children }: { children: ReactNode }) {
           {path !== '/' && <BankrollBar />}
           {/* money won and banked, waiting for its next bet */}
           <BankedBar />
-          <nav className="flex items-center gap-4 text-sm">
+          <nav className="flex items-center gap-4 text-sm max-[1700px]:gap-3">
             {LINKS.map((l) => (
               <span key={l.href} className="inline-flex items-center">
                 <Link href={l.href} className={path === l.href || (l.href !== '/' && path.startsWith(`${l.href}/`)) ? 'font-semibold text-white' : 'text-zinc-400 hover:text-white'}>

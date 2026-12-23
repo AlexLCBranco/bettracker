@@ -59,6 +59,9 @@ export function PeriodSwitch({ value, onChange }: { value: Period | 'custom'; on
   );
 }
 
+/** BT-174: "Show total swing" starts on (Settings); ticking it on the Bets page is still not remembered. */
+export const SWING_START = 'bettracker:swing-start';
+
 /** BT-68: a remembered on / off switch (localStorage), off by default. */
 const flagListeners = new Set<() => void>();
 export function useStoredFlag(key: string): [boolean, (on: boolean) => void] {

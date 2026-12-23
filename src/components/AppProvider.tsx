@@ -15,6 +15,7 @@ import type { Bet, BetInput, Ladder, Money, PlannedBet, PlannedPick } from '@/li
 import { bankroll as computeBankroll, type Bankroll, type EntryInput, type MoneyEntry } from '@/lib/bankroll';
 import { todayISO } from '@/lib/dates';
 import { withTone, type LabelTone, type LabelTones } from '@/lib/labelTone';
+import { NO_SETTINGS, type AppSettings } from '@/lib/appSettings';
 import { withLowest, type LowestBets } from '@/lib/ppSize';
 import { ticketMoney, type BatchInput, type PPBatch, type PPLeg } from '@/lib/pp';
 import { revertPatch, UndoHistory, type UndoStep } from '@/lib/undo';
@@ -189,6 +190,9 @@ interface AppCtx {
   /** BT-38: the unit size per money type (Bankroll page) and which types were offered "apply to older bets". */
   units: UnitSettings;
   saveUnits(s: UnitSettings): Promise<void>;
+  /** BT-174: the Settings page's own settings (the others there live where they always did). */
+  appSettings: AppSettings;
+  saveAppSettings(s: AppSettings): Promise<void>;
   /** Which labels are positive (green) or neutral (grey); every other label is negative (red). */
   labelTones: LabelTones;
   setLabelTone(label: string, tone: LabelTone): Promise<void>;
@@ -346,6 +350,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [planOpen, setPlanOpen] = useState(false);
   const [missions, setMissions] = useState<Mission[]>([]);
   const [units, setUnits] = useState<UnitSettings>({ unitSizes: NO_UNITS, offered: [] });
+  const [appSettings, setAppSettings] = useState<AppSettings>(NO_SETTINGS);
   const [gameLinks, setGameLinks] = useState<GameLink[]>([]);
   // BT-74: loaded on its own, after everything else: the Bets page never waits for it, and a failure shows no marks
   const [schedule, setSchedule] = useState<NbaSchedule>(NO_SCHEDULE);
@@ -391,8 +396,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [writes] = useState(refreshGate);
   useEffect(() => {
     // the quick-add box works before the bets have loaded: a bet saved meanwhile must not be wiped out by the first load
-    loadWhenQuiet(writes, () => Promise.all([api<Bet[]>('/api/bets'), api<MoneyEntry[]>('/api/money'), api<PPBatch[]>('/api/pp'), api<UnitSettings & { lowestBets: LowestBets; ladderDismissed: string[]; ladderSeeds: LadderSeed[]; plannedBets: PlannedBet[]; skippedBets: SkippedBet[] }>('/api/units'), api<GameLink[]>('/api/game-links'), api<LabelTones>('/api/label-tones'), api<DutchNote[]>('/api/dutch-notes'), api<Mission[]>('/api/missions'), api<DayNote[]>('/api/day-notes')]))
-      .then(([b, e, p, { lowestBets: lows, ladderDismissed: gone, ladderSeeds: seeds, plannedBets: plan, skippedBets: skips, ...u }, g, t, dn, ms, days]) => {
+    loadWhenQuiet(writes, () => Promise.all([api<Bet[]>('/api/bets'), api<MoneyEntry[]>('/api/money'), api<PPBatch[]>('/api/pp'), api<UnitSettings & { lowestBets: LowestBets; ladderDismissed: string[]; ladderSeeds: LadderSeed[]; plannedBets: PlannedBet[]; skippedBets: SkippedBet[]; appSettings: AppSettings }>('/api/units'), api<GameLink[]>('/api/game-links'), api<LabelTones>('/api/label-tones'), api<DutchNote[]>('/api/dutch-notes'), api<Mission[]>('/api/missions'), api<DayNote[]>('/api/day-notes')]))
+      .then(([b, e, p, { lowestBets: lows, ladderDismissed: gone, ladderSeeds: seeds, plannedBets: plan, skippedBets: skips, appSettings: own, ...u }, g, t, dn, ms, days]) => {
+        setAppSettings(own);
         setLowestBets(lows);
         setDismissed(gone);
         setSeeds(seeds);
@@ -1121,6 +1127,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
     },
     [units, write, notify],
   );
+  const saveAppSettings = useCallback(
+    async (next: AppSettings) => {
+      setAppSettings(next);
+      try {
+        setAppSettings(await write<AppSettings>('/api/settings', { method: 'PUT', body: JSON.stringify(next) }));
+      } catch (e) {
+        setAppSettings(appSettings);
+        notify((e as Error).message, 'error');
+      }
+    },
+    [appSettings, write, notify],
+  );
   const setLabelTone = useCallback(
     async (label: string, tone: LabelTone) => {
       const before = labelTonesRef.current;
@@ -1357,6 +1375,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     removeGameLink,
     units,
     saveUnits,
+    appSettings,
+    saveAppSettings,
     labelTones,
     setLabelTone,
     lowestBets,

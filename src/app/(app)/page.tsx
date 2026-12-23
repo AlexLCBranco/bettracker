@@ -39,7 +39,7 @@ import { formatMoney } from '@/lib/money';
 import { byMoney } from '@/lib/scope';
 import { headline } from '@/lib/headline';
 import { periodRange, type Period } from '@/lib/period';
-import { PeriodSwitch, usePeriod } from '@/components/Period';
+import { PeriodSwitch, SWING_START, usePeriod, useStoredFlag } from '@/components/Period';
 import { Headline } from '@/components/Headline';
 import { SwingContext, SwingTotal, type SwingControl } from '@/components/Swing';
 import { RESULT_LABEL, RESULTS, type Bet } from '@/lib/types';
@@ -337,8 +337,10 @@ function Bets() {
   const { desc, setSwitch: setDescSwitch } = useDescriptionControl();
   // BT-168: "Hide legs" folds every row with lines under it
   const folds = useFolds(true);
-  // BT-97: off by default and not remembered
-  const [swingOn, setSwingOn] = useState(false);
+  // BT-97: off by default and not remembered; BT-174: Settings can make it start on
+  const [swingStart] = useStoredFlag(SWING_START);
+  const [swingPick, setSwingOn] = useState<boolean | null>(null);
+  const swingOn = swingPick ?? swingStart;
   // BT-175: each day's own switch, kept while the one for every day is on
   const [swingDays, setSwingDays] = useView<string[]>('swing-days', NO_DAYS);
   const swing = useMemo<SwingControl>(() => ({ all: swingOn, days: new Set(swingDays), toggle: (d) => setSwingDays((s) => [...toggleKey(new Set(s), d)]) }), [swingOn, swingDays, setSwingDays]);

@@ -9,6 +9,12 @@ import type { Bet, BetInput, Money } from './types';
 export const autoBankable = (b: Pick<BetInput, 'odds' | 'money' | 'ladder' | 'dutchId'>) => b.odds < SHOT_TARGET && b.money !== 'bonus' && !b.ladder && !b.dutchId;
 
 /**
+ * BT-174: does a new bet's tick start on. `pick`: what was ticked or unticked for this bet (null: nothing yet), over the
+ * setting "Bank a win under 1.80 by itself" (Settings page). Whether the bet can carry it at all is `autoBankable` / `dutchBankable`.
+ */
+export const tickStarts = (pick: boolean | null | undefined, setting: boolean) => pick ?? setting;
+
+/**
  * The fields the save also changes. Settled as a win (from anything but won): banked under a new rollover id, unless
  * it is already in a rollover. A win taken back (undo, or changed to another result) while it is still banked alone
  * (no next leg added yet): back to a plain bet. Lost, void or cashed out: nothing, the tick just stops showing.

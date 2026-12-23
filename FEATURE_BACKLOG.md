@@ -18,19 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-174 — A Settings page, starting with "bank every win under 1.80 by itself"
-**In short:** A new Settings tab where you tick once that every bet under shot odds is banked when it wins, plus the app's other switches in one place.
-**Batch:** C
-**Why (owner, 2026-12-23):** "general setting on bettracker where i get to tick where bets lower than 1,8 auto bank" and "theres some stuff that u could also put on this new settings tab".
-**Read in the code (Claude chat):** there is no settings page. "Bank it if it wins" (BT-87) and a dutch's "Bank it if only one wins" (BT-116) are ticks on each bet, off by default (`src/lib/autoBank.ts`).
-**What:**
-- "Settings" as the last entry of the top menu.
-- First setting: "Bank a win under 1.80 by itself" (off as today). On: every new bet that can carry the tick (under 1.80, not bonus money, not a ladder rung; a dutch under solo level) starts with it ticked; it can still be unticked on one bet. Bets already made are not touched.
-- Also on the page, each one only moved or mirrored, never changed in what it does. Candidates Claude chat saw in the code, check each: how a cash-out is typed (amount or percent, `useCashoutMode`), the unit's size (`/api/units`), each book's lowest bet (`/api/lowest-bets`), label colours (`/api/label-tones`), the starting period of the Net box (`Period.tsx`), and the starting state of "Descriptions", "Hide legs" and "Show total swing". If one of these already has a good home, link to it from Settings instead of copying it. List in the report what went on the page and what did not, with the reason.
-- Not on the page: the 1.80 line itself. It stays fixed until BT-173's numbers say whether to move it.
-**Tests:** unit: a new bet's tick with the setting on and off, for a solo, a bonus bet, a ladder rung and a dutch. e2e: tick the setting, add a 1.60 bet, win it, it is banked; untick, the next one is not.
-**Estimate:** build ~45 min · suite ~5 min
-
 ### BT-172 — Net box: "if every banked win counted as a win"
 **In short:** The Net box shows a second figure: what the net would be if every win now sitting banked were simply counted as won.
 **Batch:** C

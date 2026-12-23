@@ -4,6 +4,7 @@ import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { MONEY, type Bet, type BetInput, type Leg, type Money, type PlannedBet } from '../types';
 import { readUnitSizes, type UnitSettings } from '../units';
+import { readAppSettings, type AppSettings } from '../appSettings';
 import type { RestoreItem } from '../repairRescale';
 import { readLabelTones, type LabelTones } from '../labelTone';
 import type { ImportBet } from '../transfer';
@@ -1196,6 +1197,18 @@ export async function getLabelTones(): Promise<LabelTones> {
 export async function saveLabelTones(tones: unknown): Promise<LabelTones> {
   const clean = readLabelTones(tones);
   await (await db()).execute({ sql: 'INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)', args: ['label-tones', JSON.stringify(clean)] });
+  return clean;
+}
+
+// ---- BT-174: the Settings page's own settings ----
+
+export async function getAppSettings(): Promise<AppSettings> {
+  return readAppSettings(await metaJSON(await db(), 'app-settings'));
+}
+
+export async function saveAppSettings(s: AppSettings): Promise<AppSettings> {
+  const clean = readAppSettings(s);
+  await (await db()).execute({ sql: 'INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)', args: ['app-settings', JSON.stringify(clean)] });
   return clean;
 }
 

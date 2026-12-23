@@ -8,7 +8,7 @@ import { formatMoney, formatOdds } from '@/lib/money';
 import { parseQuickAdd, quickAddLegs, splitQuickAddText } from '@/lib/quickadd';
 import { moneyPreview, previewText, unitsToMoney } from '@/lib/units';
 import { newRolloverId, SHOT_TARGET } from '@/lib/rollover';
-import { autoBankable } from '@/lib/autoBank';
+import { autoBankable, tickStarts } from '@/lib/autoBank';
 import { BankOnWinTick } from './BankOnWin';
 import { footballBet, specialChoices } from '@/lib/occasion';
 import { OccasionTicks, SpecialList } from './Occasion';
@@ -22,19 +22,21 @@ import { useTakeOff } from './OffPlan';
 
 /** One line, e.g. "150 @2.10 lakers ml" + Enter: saved as pending with the last-used defaults. */
 export function QuickAdd() {
-  const { bets, suggestFor, defaults, create, openNew, notify, notifySaved, undo, units, setPlanOpen, plannedBets } = useApp();
+  const { bets, suggestFor, defaults, create, openNew, notify, notifySaved, undo, units, appSettings, setPlanOpen, plannedBets } = useApp();
   const path = usePathname();
   const hiddenLadder = useHiddenLadder();
   const takeOff = useTakeOff();
   const [line, setLine] = useState('');
   const [busy, setBusy] = useState(false);
   // BT-87: "Bank it if it wins" for the next bet added here ("#bank" on the line does the same)
-  const [bankOn, setBankOn] = useState(false);
+  // BT-174: until it is clicked it is as the setting says
+  const [bankPick, setBankPick] = useState<boolean | null>(null);
+  const bankOn = tickStarts(bankPick, appSettings.bankWins);
   // BT-120: "TV game" and "Special game" for the next bet added here ("#tv" / "#special" on the line do the same)
   const [tvOn, setTvOn] = useState(false);
   const [special, setSpecial] = useState<string[] | null>(null);
-  const typedOdds = parseQuickAdd(line).odds;
-  const bankAllowed = typedOdds == null || typedOdds < SHOT_TARGET;
+  const typed = parseQuickAdd(line);
+  const bankAllowed = (typed.odds == null || typed.odds < SHOT_TARGET) && (typed.money ?? defaults.money) !== 'bonus' && !typed.ladder;
   const ref = useRef<HTMLInputElement>(null);
 
   // Empty line: recent whole lines (stake @odds text) to repeat a bet. Typing: the text part is completed from past bet texts.
@@ -98,7 +100,7 @@ export function QuickAdd() {
     };
     if (!p.ok) {
       openNew({ type: base.type, legs: base.legs, stake: p.stake != null ? String(p.stake) : '', odds: p.odds != null ? String(p.odds) : '', betText: p.betText, noBrainer: base.noBrainer, tvGame, special: specialSet, part: base.part, timeLeft: base.timeLeft, bankOnWin, ...(p.money ? { money: p.money } : {}) });
-      setBankOn(false);
+      setBankPick(null);
       clearMarks();
       notify(`${p.reason}: finish the bet in the form`);
       setLine('');
@@ -119,7 +121,7 @@ export function QuickAdd() {
       const input = withPicks([v.value], off)[0]!;
       const made = await takeOff(off, said ?? '', () => create(p.ladder ? { ...input, rolloverId: newRolloverId(), ladder: { ...p.ladder, taken: false } } : { ...input, bankOnWin: bankOnWin && autoBankable(v.value) }));
       setLine('');
-      setBankOn(false);
+      setBankPick(null);
       clearMarks();
       if (!hiddenLadder(made, said)) notifySaved([made], `${formatMoney(p.stake, v.value.money)} @${formatOdds(p.odds)} ${p.betText}`.trim(), said);
     } catch (e) {
@@ -172,7 +174,7 @@ export function QuickAdd() {
             </span>
           )}
         </div>
-        <BankOnWinTick compact on={bankOn} allowed={bankAllowed} onChange={setBankOn} />
+        <BankOnWinTick compact on={bankOn} allowed={bankAllowed} onChange={setBankPick} />
         <OccasionTicks compact tv={tvOn} onTv={setTvOn} special={special} onSpecial={setSpecial} />
         <button type="submit" className="btn btn-primary" disabled={busy}>
           Add

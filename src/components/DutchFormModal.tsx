@@ -8,7 +8,7 @@ import { formatMoney, formatOdds, oddsFromText } from '@/lib/money';
 import { SITUATIONS, type Bet, type Money } from '@/lib/types';
 import { moneyPreview, parseStakeText, previewText, readStake } from '@/lib/units';
 import { clashText, teamClashes } from '@/lib/clash';
-import { dutchBankable } from '@/lib/autoBank';
+import { dutchBankable, tickStarts } from '@/lib/autoBank';
 import { parseDateInput, todayISO } from '@/lib/dates';
 import { useApp } from './AppProvider';
 import { Autocomplete } from './Autocomplete';
@@ -33,7 +33,7 @@ export function DutchFormModal() {
 const CHIPS: Record<PickField, 'games' | 'markets'> = { game: 'games', market: 'markets' };
 
 function Body() {
-  const { dutchForm, bets, defaults, units, suggestFor, createMany, update, remove, closeDutch, notify, notifySaved, undoGroup, nba } = useApp();
+  const { dutchForm, bets, defaults, units, appSettings, suggestFor, createMany, update, remove, closeDutch, notify, notifySaved, undoGroup, nba } = useApp();
   /** BT-12: editing a logged dutch: selections, odds and stakes become editable, splits can be added and removed. */
   const edit = dutchForm!.edit;
   const [d, setD] = useState<DutchDraft>(() => dutchForm!.draft);
@@ -96,7 +96,9 @@ function Body() {
   const combined = numbersOk ? 1 / d.rows.reduce((s, r) => s + 1 / r.odds, 0) : NaN;
   // BT-116: only a dutch below solo level (1.80) can bank itself when one selection wins; hidden, the tick is off
   const bankShown = numbersOk && dutchBankable({ combined, money: d.money, rolloverId: d.rolloverId });
-  const toSave = { ...d, rows: rowsNow, bankOnWin: bankShown && !!d.bankOnWin };
+  // BT-174: a new dutch's tick starts as the setting says until it is clicked
+  const bankOn = tickStarts(d.bankOnWin, !edit && appSettings.bankWins);
+  const toSave = { ...d, rows: rowsNow, bankOnWin: bankShown && bankOn };
   const outcomes = !numbersOk ? [] : outcomeTable(
     Math.round(total * 100) / 100,
     stakes,
@@ -241,7 +243,7 @@ function Body() {
           </label>
           {bankShown && (
             <label className="flex w-fit items-center gap-1.5 text-sm text-zinc-300" title="When exactly one selection wins and the rest lose, the dutch's return goes to Banked by itself, ready for its next leg">
-              <input type="checkbox" checked={!!d.bankOnWin} onChange={(e) => set('bankOnWin', e.target.checked)} aria-label="Bank it if only one wins" />
+              <input type="checkbox" checked={bankOn} onChange={(e) => set('bankOnWin', e.target.checked)} aria-label="Bank it if only one wins" />
               Bank it if only one wins
             </label>
           )}

@@ -17,6 +17,27 @@ const load = () => {
   }
 };
 
+const listeners = new Set<() => void>();
+
+/** BT-174: "Hide legs" as the Bets page will start with it, for the Settings page: the same kept box, nothing of its own. */
+export function useHideLegs(): [boolean, (on: boolean) => void] {
+  const on = useSyncExternalStore(
+    (cb) => {
+      listeners.add(cb);
+      return () => listeners.delete(cb);
+    },
+    () => readFolds(load()).hide,
+    () => false,
+  );
+  return [
+    on,
+    (v) => {
+      localStorage.setItem(STORE, JSON.stringify(hideAll(readFolds(load()), v)));
+      listeners.forEach((l) => l());
+    },
+  ];
+}
+
 export interface FoldControl {
   isOpen(key: string, starts: boolean): boolean;
   toggle(key: string): void;
