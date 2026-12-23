@@ -18,20 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-183 — Planned picks can carry a game, a reason, a choice and how sure you are (for the whiteboard's Angle card)
-**In short:** A planned pick can remember its game, why you like it, how sure you are and the board it came from, and the bet placed from it keeps all of that.
-**Batch:** A
-**Why (owner, 2026-12-23):** "Planned bets created from an Angle card keep: the game, the reason text, the choice (ML / Edge / Both), the confidence, and a link back to the game board." First of the Angle items (gauntlet GT-111 waits for this one).
-**Read in the code on 2026-12-23 (Claude chat):** a planned pick today is only a line of text, rough odds and a day (`PlannedPick` in `src/lib/types.ts`); it has no game, no confidence and no kind. Confidence 1 to 5 exists only on placed bets. "Place" takes the pick off the plan, so anything stored only on the pick is lost at that moment.
-**What:**
-- A planned pick gets five optional fields: game (the same game a bet has), reason (one line), choice ("ML", "Edge" or "Both"), confidence 1 to 5, and the address of the game board it came from. Picks made by hand leave them empty and look as today.
-- A pick with a reason shows it under its line, small; with a board address it shows the "BOARD" link the bets have; with a confidence, the same mark the bets use.
-- "Place" fills the bet form with the game and the confidence, and the placed bet keeps the reason, the choice and the board link (shown in the bet's detail, with "Angle" in front). A dutch or a combination placed from the pick keeps them too.
-- The whiteboard can create such picks: the same way it already saves a bet's notes from a game board (gauntlet GT-90), one request per pick, answered with the pick's id; and it can ask which bets were placed from a pick id, with their result.
-- "Both" from the card arrives as two separate picks, each marked "Both"; they are never joined.
-**Tests:** unit: a pick with and without the new fields; placing keeps reason, choice, board link and confidence on a solo, a dutch and a combination. API: create from outside, read back the bets of a pick. e2e: the pick's line shows reason and BOARD link.
-**Estimate:** build ~45–60 min · suite ~5 min
-
 ### BT-181 — Plan a bet from the Planned tab
 **In short:** The Planned tab has its own line to add a planned pick, so you do not go back up to "+ Plan a bet".
 **Batch:** A

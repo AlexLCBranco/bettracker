@@ -16,6 +16,7 @@ import { isUndoKey } from '@/lib/undo';
 import { useApp } from './AppProvider';
 import { useHiddenLadder } from './useOpenLadder';
 import { Autocomplete } from './Autocomplete';
+import { withPicks } from '@/lib/angle';
 import { offPlanText, planMatches } from '@/lib/plannedBets';
 import { useTakeOff } from './OffPlan';
 
@@ -115,7 +116,8 @@ export function QuickAdd() {
       // BT-165: no form here to ask in: the planned picks it matches come off, and the notice and its undo say so
       const off = planMatches(plannedBets, [v.value], v.value.gameDate);
       const said = off.length ? `Bet added · ${offPlanText(off)}` : undefined;
-      const made = await takeOff(off, said ?? '', () => create(p.ladder ? { ...v.value, rolloverId: newRolloverId(), ladder: { ...p.ladder, taken: false } } : { ...v.value, bankOnWin: bankOnWin && autoBankable(v.value) }));
+      const input = withPicks([v.value], off)[0]!;
+      const made = await takeOff(off, said ?? '', () => create(p.ladder ? { ...input, rolloverId: newRolloverId(), ladder: { ...p.ladder, taken: false } } : { ...input, bankOnWin: bankOnWin && autoBankable(v.value) }));
       setLine('');
       setBankOn(false);
       clearMarks();

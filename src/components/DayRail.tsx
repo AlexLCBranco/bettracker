@@ -25,10 +25,12 @@ import type { Bet } from '@/lib/types';
 import { formatUnits } from '@/lib/units';
 import { LabelChip } from './Annotator';
 import { useApp } from './AppProvider';
-import { GameLinkMarks, ProfitText } from './BetTable';
+import { ProfitText } from './BetTable';
+import { GameLinkMarks } from './GameLinkMarks';
 import { ConfidenceMark } from './Confidence';
 import { DayNoteBlock } from './DayNote';
 import { plannedOdds } from './LadderPlan';
+import { AngleLines } from './AngleLines';
 import { useUnitsView } from './Money';
 import { MONEY_OPTION_LABEL, MONEY_TEXT } from './moneyStyle';
 import { NoBrainerChip } from './NoBrainer';
@@ -305,6 +307,8 @@ function BetDetail({ row, onClose }: { row: BetRow; onClose(): void }) {
         )}
       </dl>
       {state && <p className="text-xs text-sky-300">{state}</p>}
+
+      <AngleLines bets={bets} />
 
       {group ? <Notes notes={dutchTexts(note)} save={(patch) => void saveDutchNote(group.id, patch, group.kind)} /> : <Notes notes={notesOf(bets[0]!)} save={saveBet(bets[0]!.id)} />}
       {written.map((b) => {

@@ -3,7 +3,7 @@
 import { formFromBet, formToBet, newForm, type BetForm } from './form';
 import { pickForm } from './planForm';
 import { asBet, checkSkipped, SKIP_RESULTS, type SkippedBet, type SkipResult } from './skippedBets';
-import type { Money, PlannedPick } from './types';
+import type { Money, PickAngle, PlannedPick } from './types';
 import type { UnitSizes } from './units';
 
 type Keep = Pick<SkippedBet, 'id' | 'ladder' | 'after' | 'createdAt'>;
@@ -36,7 +36,7 @@ export interface SkipFrom {
 }
 
 /** A pick (typed on a ladder, or a planned one) as a skipped bet: no stake. */
-export function skipPick(p: PlannedPick, why: string, from: SkipFrom, sizes: UnitSizes): ReturnType<typeof checkSkipped> {
+export function skipPick(p: PlannedPick & PickAngle, why: string, from: SkipFrom, sizes: UnitSizes): ReturnType<typeof checkSkipped> {
   const form = { ...newForm({ book: from.book, sport: from.sport, situation: 'pregame', type: 'solo', money: from.money }), ...pickForm([p], from.sport), noBrainer: !!from.noBrainer };
   return formToSkip(form, why, sizes, newSkip(from.ladder?.id ?? null, from.ladder?.after ?? null));
 }

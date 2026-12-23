@@ -12,6 +12,7 @@ import { descriptionChanges, filledSlots, isDescriptionOpen, linkParts, nextSlot
 import { dutchTexts } from '@/lib/dutchNotes';
 import { toggleKey } from '@/lib/selection';
 import { useView } from './useView';
+import { AngleLines } from './AngleLines';
 import type { Bet } from '@/lib/types';
 import { pictureUrl, useApp } from './AppProvider';
 import { pictureCount, picturesIn, type PictureCounts } from '@/lib/pictures';
@@ -312,6 +313,7 @@ export function DescriptionRow({ rowKey, bets, cols, control, dutch }: { rowKey:
               </div>
             );
           })}
+          <AngleLines bets={bets} />
           <p className="text-[11px] text-zinc-500">A click elsewhere saves · Esc closes without saving · Ctrl+V or drop a picture to add it</p>
         </div>
       </td>

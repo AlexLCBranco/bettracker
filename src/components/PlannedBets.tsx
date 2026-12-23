@@ -8,6 +8,9 @@ import { notPlaced, plannedShown } from '@/lib/plannedBets';
 import { useApp } from './AppProvider';
 import { PlanForm, PlannedDay, plannedOdds } from './LadderPlan';
 import { SkipAsk } from './Skipped';
+import { ConfidenceMark } from './Confidence';
+import { GameLinkMarks } from './GameLinkMarks';
+import { angleText, boardLinkMark } from '@/lib/angle';
 import { skipPick } from '@/lib/skipForm';
 import type { SkipResult } from '@/lib/skippedBets';
 import type { PlannedBet } from '@/lib/types';
@@ -73,7 +76,15 @@ export function usePlannedRows(list: boolean, text: string, cols: number): { row
                 <span className="text-xs">
                   <PlannedDay date={p.date} settled={over} />
                 </span>
+                <ConfidenceMark bet={p} />
+                {p.board && <GameLinkMarks links={[boardLinkMark(p.board)]} />}
               </span>
+              {/* BT-183: what a pick from the whiteboard's Angle card says */}
+              {(p.game || angleText(p)) && (
+                <div className="mt-0.5 text-xs text-zinc-500 [overflow-wrap:anywhere]" data-testid="planned-reason">
+                  {[p.game, angleText(p)].filter(Boolean).join(' · ')}
+                </div>
+              )}
               {skipping === p.id && <SkipAsk over={over} onSkip={(why, result) => skip(p, why, result)} onClose={() => setSkipping(null)} />}
             </td>
             <td className={cell} />

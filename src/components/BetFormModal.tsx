@@ -43,6 +43,7 @@ import { stakeNote, winInfo } from '@/lib/ladderStart';
 import { isWinSource } from '@/lib/betSource';
 import { useHiddenLadder } from './useOpenLadder';
 import { useOffPlan } from './OffPlan';
+import { angleOf } from '@/lib/angle';
 import { legsText, openBetsFrom, settleSource, sharesGame } from '@/lib/ppBets';
 import { betLabel } from '@/lib/dutch';
 
@@ -159,6 +160,8 @@ function FormBody() {
     setOddsOverride(overridesLegs(v, f.legs));
     set('odds', v);
   };
+  // BT-183: a planned pick placed as a combination is its first leg, game and all
+  const setType = (type: BetForm['type']) => setF((x) => ({ ...x, type, ...(planned && type === 'combination' && !x.legs.length ? { legs: [{ ...emptyLeg(x.sport), game: x.game, market: x.market, selection: x.selection, odds: x.odds, ...nbMark(x.noBrainer) }] } : {}) }));
   const setLeg = (i: number, patch: Partial<LegForm>) => setLegs((legs) => legs.map((l, j) => (j === i ? { ...l, ...patch } : l)));
 
   // BT-137, BT-138: the win this ladder starts from: its first stake is read against what that paid
@@ -213,6 +216,9 @@ function FormBody() {
     // BT-165: read before the save, which forgets the boxes
     const what = rollover ? (rollover.ladder ? 'Rung added' : 'Leg added') : 'Bet added';
     const said = offPlan.said(what);
+    // BT-183: what the pick said stays on the bet (its game and confidence are in the form already)
+    const angle = planned && angleOf(planned);
+    const value = planned ? { ...v.value, ...(angle ? { angle } : {}) } : offPlan.mark([v.value])[0]!;
     const placing = (fn: () => Promise<Bet>) =>
       !planned
         ? offPlan.take(what, fn)
@@ -226,7 +232,7 @@ function FormBody() {
       let saved: Bet;
       if (editing) saved = await update(editing.id, editPatch(editing, v.value, units.unitSizes, bankTick ? bankOn : undefined), {});
       else if (rollover) {
-        const input = { ...v.value, stake: rollover.stake, money: rollover.money, rolloverId: rollover.rolloverId, banked: false, ladder: rollover.ladder ?? null, ...(rollover.source ? { source: rollover.source } : {}) };
+        const input = { ...value, stake: rollover.stake, money: rollover.money, rolloverId: rollover.rolloverId, banked: false, ladder: rollover.ladder ?? null, ...(rollover.source ? { source: rollover.source } : {}) };
         // the rollover records its own undo step ("Rung added")
         saved = await offPlan.take(
           what,
@@ -242,7 +248,7 @@ function FormBody() {
         const ga = goalAmount.trim() ? parseNumber(goalAmount) : null;
         if (goalAmount.trim() && !(ga != null && ga > 0)) throw new Error('The ladder goal must be an amount above 0');
         const id = startId ?? newRolloverId();
-        const start = () => create({ ...v.value, ...made, rolloverId: id, banked: false, ladder: withPlanned({ goalRungs: ga == null ? (ladderStart?.goalRungs ?? null) : null, goalAmount: ga, taken: false }, handed?.planned ?? []) });
+        const start = () => create({ ...value, ...made, rolloverId: id, banked: false, ladder: withPlanned({ goalRungs: ga == null ? (ladderStart?.goalRungs ?? null) : null, goalAmount: ga, taken: false }, handed?.planned ?? []) });
         saved = handed
           ? await placing(() =>
               undoGroup('New ladder started with the planned picks', `rollover:${id}`, async () => {
@@ -253,7 +259,7 @@ function FormBody() {
             )
           : await placing(start);
         setHanded(undefined);
-      } else saved = await placing(() => create({ ...v.value, ...made, bankOnWin: bankOn && autoBankable(v.value) }));
+      } else saved = await placing(() => create({ ...value, ...made, bankOnWin: bankOn && autoBankable(v.value) }));
       setPlanned(undefined);
       if (ladderOn) setStartId(undefined);
       from?.onSaved?.(saved);
@@ -526,7 +532,7 @@ function FormBody() {
             <Autocomplete value={f.book} onChange={(v) => set('book', v)} getSuggestions={(q) => suggestFor('book', q)} aria-label="Book" />
           </L>
           <L label="Type">
-            <select className="field" value={f.type} onChange={(e) => set('type', e.target.value as BetForm['type'])} aria-label="Type">
+            <select className="field" value={f.type} onChange={(e) => setType(e.target.value as BetForm['type'])} aria-label="Type">
               {BET_TYPES.map((t) => (
                 <option key={t} value={t}>
                   {t === 'solo' ? 'Solo' : 'Combination'}

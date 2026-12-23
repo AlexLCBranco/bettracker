@@ -6,12 +6,13 @@ import { PLANNED_API } from '../betkit/api';
 import { withBase } from './base';
 import type { CardPill } from './cards';
 import { rowPath } from './ladderFrom';
-import { formatOdds } from './money';
+import { betLabel } from './dutch';
+import { formatOdds, ownProfit } from './money';
 import { notPlaced, type LeftPlan } from './plannedBets';
 import type { SkippedBet } from './skippedBets';
 import { stampOf } from './stamp';
 import { tidyText, type NameCasing } from './tidy';
-import type { PlannedBet } from './types';
+import type { Bet, Money, PlannedBet, Result } from './types';
 
 /** `waiting`: still to place; `not-placed`: its day is over and nothing was done with it. */
 export type PlannedState = 'waiting' | 'placed' | 'skipped' | 'not-placed';
@@ -75,4 +76,39 @@ export function plannedDay(date: string, today: string, o: PlannedDayInput): Pla
     .map((x) => x.line);
   const body = { api: PLANNED_API, date, picks };
   return { ...body, stamp: stampOf(JSON.stringify(body)) };
+}
+
+/** BT-183: a bet placed from a pick. */
+export interface PickBet {
+  id: string;
+  text: string;
+  odds: number;
+  stake: number;
+  money: Money;
+  result: Result;
+  /** What it made; null while pending. */
+  profit: number | null;
+  /** The bet on the Bets page (a path on this site). */
+  url: string;
+}
+
+/** BT-183: GET /bets/api/planned?pick=<id>: what became of one pick. */
+export interface PickAnswer {
+  api: number;
+  id: string;
+  state: PlannedState;
+  bets: PickBet[];
+}
+
+/** Null when nothing is left of it: removed from the plan, or its bet or skipped bet deleted. */
+export function pickAnswer(id: string, today: string, o: { planned: PlannedBet | null; left: LeftPlan | null; bets: Bet[]; skipped: boolean }): PickAnswer | null {
+  const state: PlannedState | null = o.bets.length ? 'placed' : o.planned ? (notPlaced(o.planned, today) ? 'not-placed' : 'waiting') : o.left?.skip && o.skipped ? 'skipped' : null;
+  return (
+    state && {
+      api: PLANNED_API,
+      id,
+      state,
+      bets: o.bets.map((b) => ({ id: b.id, text: betLabel(b), odds: b.odds, stake: b.stake, money: b.money, result: b.result, profit: b.result === 'pending' ? null : ownProfit(b), url: withBase(rowPath(`bet:${b.id}`)) })),
+    }
+  );
 }

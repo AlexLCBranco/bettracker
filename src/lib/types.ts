@@ -114,6 +114,8 @@ export interface Bet {
   overtime?: OvertimeMark | null;
   /** BT-136: what in the app the bet was made from (a PP batch's legs; BT-137: a ladder's rungs, the win it started from); missing / null = nothing. */
   source?: BetSource | null;
+  /** BT-183: what the planned pick it was placed from said (src/lib/angle.ts); missing / null = placed from none, or from one made by hand. */
+  angle?: BetAngle | null;
   /** One part of a banked shot that was split (src/lib/splitShot.ts); missing / null = never split. */
   splitFrom?: SplitFrom | null;
   /**
@@ -158,8 +160,29 @@ export interface Ladder {
 }
 
 /** BT-142: a bet he means to make, written down before it is placed (src/lib/plannedBets.ts). */
-export interface PlannedBet extends PlannedPick {
+export interface PlannedBet extends PlannedPick, PickAngle {
   createdAt: string;
+}
+
+export const CHOICES = ['ML', 'Edge', 'Both'] as const;
+export type AngleChoice = (typeof CHOICES)[number];
+
+/** BT-183: what a pick from the whiteboard's Angle card also says (src/lib/angle.ts); every one missing on a pick made by hand. */
+export interface PickAngle {
+  game?: string;
+  /** Why he likes it, one line. */
+  reason?: string;
+  /** "Both": one of two picks, never joined. */
+  choice?: AngleChoice;
+  /** 1 to 5, as on a bet. */
+  confidence?: number;
+  /** The address of the game board it came from. */
+  board?: string;
+}
+
+/** BT-183: what of it a bet keeps, and the id of the pick. */
+export interface BetAngle extends Pick<PickAngle, 'reason' | 'choice' | 'board'> {
+  pick: string;
 }
 
 export interface PlannedPick {

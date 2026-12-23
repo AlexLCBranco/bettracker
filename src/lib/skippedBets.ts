@@ -43,7 +43,7 @@ export function checkSkipped(raw: unknown): { ok: true; value: SkippedBet } | { 
   if (!r.bet || typeof r.bet !== 'object') return { ok: false, error: 'A skipped bet needs its bet' };
   const b = r.bet as Record<string, unknown>;
   // a bet's own checks, with a stand-in for what was left out; nothing that ties it to other bets or to money
-  const v = validateBet({ ...b, stake: b.stake ?? 1, odds: b.odds ?? 2, result: 'pending', cashout: null, dutchId: null, rolloverId: null, banked: false, ladder: null, wouldHave: null, bankOnWin: false, source: null, splitFrom: null, fullOdds: null, confidence: null });
+  const v = validateBet({ ...b, stake: b.stake ?? 1, odds: b.odds ?? 2, result: 'pending', cashout: null, dutchId: null, rolloverId: null, banked: false, ladder: null, wouldHave: null, bankOnWin: false, source: null, angle: null, splitFrom: null, fullOdds: null, confidence: null });
   if (!v.ok) return v;
   const bet: SkippedBet['bet'] = { ...v.value, stake: b.stake == null ? null : v.value.stake, odds: b.odds == null ? null : v.value.odds };
   if (bet.odds == null && bet.type === 'solo') bet.legs = bet.legs.map((l) => ({ ...l, odds: null }));

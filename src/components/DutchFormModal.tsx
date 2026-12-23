@@ -148,7 +148,7 @@ function Body() {
       notifySaved(made, undefined, said);
       after?.(made);
     };
-    const r = await logDraft({ ...toSave, tvGame: tvShown }, defaults.book, crypto.randomUUID(), (inputs) => offPlan.take('Dutch added', () => createMany(inputs)), onSaved);
+    const r = await logDraft({ ...toSave, tvGame: tvShown }, defaults.book, crypto.randomUUID(), (inputs) => offPlan.take('Dutch added', () => createMany(offPlan.mark(inputs))), onSaved);
     setSaving(false);
     if (r.ok) closeDutch();
     else setError(r.error);

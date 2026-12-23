@@ -2,8 +2,9 @@
 
 // BT-165: saving a bet offers to take the planned picks it matches off the plan: a ticked line each, over the form's buttons.
 import { useState } from 'react';
+import { withPicks } from '@/lib/angle';
 import { offPlanText, planMatches, type Named } from '@/lib/plannedBets';
-import type { Bet, PlannedBet } from '@/lib/types';
+import type { Bet, BetInput, PlannedBet } from '@/lib/types';
 import { useApp } from './AppProvider';
 
 type Made = Bet | Bet[];
@@ -32,6 +33,8 @@ export function useOffPlan(bets: Named[], day: string, on = true) {
   return {
     /** The notice after saving: "Bet added · 'zion pts' off the plan"; undefined when nothing comes off. */
     said: (what: string) => (off.length ? `${what} · ${offPlanText(off)}` : undefined),
+    /** BT-183: the bets as saved: with what the ticked picks say. */
+    mark: <T extends BetInput>(made: T[]) => withPicks(made, off),
     /** Saves the bet and takes the ticked picks off; the next bet starts with every box ticked again. */
     async take<T extends Made>(what: string, save: () => Promise<T>, key?: string): Promise<T> {
       const done = await takeOff(off, `${what} · ${offPlanText(off)}`, save, key);

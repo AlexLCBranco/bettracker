@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-23
+- BT-183 — Planned picks can carry a game, a reason, a choice and how sure you are (v0.229.0)
+  A pick from the whiteboard's Angle card shows its game, reason, confidence and a BOARD link on the Planned tab, and the bet placed from it keeps them, shown as "Angle · …" in the bet's detail.
 - A day also gives the ladders and rollovers that had a bet on it (v0.228.0)
   Nothing changes on screen here: when a ladder goes on to a later day, the whiteboard can still show its bets on the earlier day's games (gauntlet GT-106).
 

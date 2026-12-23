@@ -10,7 +10,7 @@ const dir = mkdtempSync(join(tmpdir(), 'bettracker-planned-'));
 process.env.TURSO_DATABASE_URL = `file:${join(dir, 'test.db').replace(/\\/g, '/')}`;
 const db = await import('@/lib/server/db');
 const { validateBet } = await import('@/lib/validate');
-const { GET } = await import('@/app/api/planned/route');
+const { GET, POST } = await import('@/app/api/planned/route');
 const { DELETE, PUT } = await import('@/app/api/planned-bets/route');
 
 afterAll(() => {
@@ -70,4 +70,40 @@ it('a day that is over: not placed, with no "Place"', () => {
   expect(of('2026-12-20')).toMatchObject({ state: 'waiting', place: '/bets?place=p' });
   expect(of('2026-12-21')).toMatchObject({ state: 'not-placed', pill: { label: 'Not placed' } });
   expect(of('2026-12-21').place).toBeUndefined();
+});
+
+it('BT-183: a pick made from the whiteboard, and the bets placed from it with their result', async () => {
+  const post = (body: unknown) => POST(new Request('http://localhost/bets/api/planned', { method: 'POST', body: JSON.stringify(body) }));
+  const ask = async (id: string) => {
+    const res = await GET(new Request(`http://localhost/bets/api/planned?pick=${id}`));
+    return { status: res.status, body: await res.json() };
+  };
+  const made = await post({ date: DAY, selection: 'Lakers ML', game: 'Suns @ Lakers', reason: 'B2B', choice: 'Both', confidence: 4, board: 'https://x.app/?game=1' });
+  expect(made.status).toBe(201);
+  const { id } = (await made.json()) as { id: string };
+  expect((await post({ date: DAY, selection: 'x', choice: 'Under' })).status).toBe(400);
+  expect((await db.listPlannedBets()).find((p) => p.id === id)).toMatchObject({ selection: 'Lakers ML', game: 'Suns @ Lakers', reason: 'B2B', choice: 'Both', confidence: 4 });
+  expect(await ask(id)).toMatchObject({ status: 200, body: { id, state: 'waiting', bets: [] } });
+
+  // placed as a dutch: both splits, by the angle they carry
+  const split = (selection: string) => {
+    const v = validateBet({ stake: 10, odds: 2, result: 'pending', placedDate: DAY, gameDate: DAY, dutchId: 'du', legs: [{ selection }], angle: { pick: id, reason: 'B2B', choice: 'Both' } });
+    if (!v.ok) throw new Error(v.error);
+    return v.value;
+  };
+  const bets = await db.createBets([split('Lakers ML'), split('Reaves 20+')]);
+  await send(DELETE, { id, bet: bets[0]!.id });
+  const { updateBet, getBet } = db;
+  // an edit keeps the angle
+  await updateBet(bets[0]!, { ...bets[0]!, result: 'won' });
+  expect((await getBet(bets[0]!.id))!.angle).toEqual({ pick: id, reason: 'B2B', choice: 'Both' });
+  expect((await ask(id)).body).toMatchObject({ state: 'placed', bets: [{ id: bets[0]!.id, text: 'Lakers ML', result: 'won', profit: 10, url: `/bets?sel=${encodeURIComponent(`bet:${bets[0]!.id}`)}` }, { result: 'pending', profit: null }] });
+  for (const b of bets) await db.deleteBet(b.id);
+  expect((await ask(id)).status).toBe(404);
+
+  // a pick made by hand is answered too, by the bet it became
+  const plain = await bet();
+  await send(DELETE, { id: 'placed', bet: plain.id });
+  expect((await ask('placed')).body).toMatchObject({ state: 'placed', bets: [{ id: plain.id }] });
+  expect((await ask('nothing')).status).toBe(404);
 });
