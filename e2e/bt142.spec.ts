@@ -16,7 +16,7 @@ test('plan a bet with no odds, change it, place it, undo; nothing counts it', as
     const due = await page.getByTestId('due-count').innerText();
 
     await page.getByRole('button', { name: '+ Plan a bet' }).click();
-    const form = page.getByTestId('plan-form');
+    const form = page.getByTestId('plan-line').getByTestId('plan-form');
     const pick = form.getByLabel('Planned pick');
     await expect(pick).toBeFocused();
     await expect(form.getByLabel('Planned game day')).not.toHaveValue('');
@@ -32,7 +32,8 @@ test('plan a bet with no odds, change it, place it, undo; nothing counts it', as
     await form.getByRole('button', { name: 'Plan it' }).click();
     await expect(rows).toHaveCount(2);
     await pick.press('Escape');
-    await expect(form).toHaveCount(0);
+    // the tab's own line stays (BT-181), without the cursor
+    await expect(pick).not.toBeFocused();
 
     // its day has passed: under "Earlier", grey (BT-165)
     await expect(rows.nth(1)).toContainText(/Not placed.*Old pick.*3 Jan 2000.*@ 1\.85/i);
@@ -59,8 +60,9 @@ test('plan a bet with no odds, change it, place it, undo; nothing counts it', as
     await expect(rows).toHaveCount(2);
     // a click on the pick changes it
     await rows.nth(1).getByRole('button', { name: `${tag} Old pick`, exact: true }).click();
-    await form.getByLabel('Planned pick').fill(`${tag} New pick`);
-    await form.getByRole('button', { name: 'Save' }).click();
+    const change = page.getByTestId('bet-table').getByTestId('plan-form').nth(1);
+    await change.getByLabel('Planned pick').fill(`${tag} New pick`);
+    await change.getByRole('button', { name: 'Save' }).click();
     await expect(rows.nth(1)).toContainText('New pick');
 
     // Place: closed without saving, it stays

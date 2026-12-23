@@ -609,7 +609,7 @@ function Bets() {
             annotating={annotating}
             annotate={setAnnotating}
             rollover={rollover}
-            empty={tab === 'today' ? 'No bets placed or finishing today.' : tab === 'open' ? 'Nothing open: every bet is settled.' : tab === 'planned' ? (planned.any ? '' : plannedBets.length ? 'No planned bets match this search.' : 'Nothing planned: write a bet down with "+ Plan a bet".') : tab === 'settled' ? 'Nothing settled yet.' : tab === 'banked' ? 'Nothing banked: Bank a won or cashed-out bet to roll its payout on.' : all.length ? 'No bets match these filters.' : undefined}
+            empty={tab === 'today' ? 'No bets placed or finishing today.' : tab === 'open' ? 'Nothing open: every bet is settled.' : tab === 'planned' ? (planned.any ? '' : plannedBets.length ? 'No planned bets match this search.' : 'Nothing planned: write a bet down in the line above.') : tab === 'settled' ? 'Nothing settled yet.' : tab === 'banked' ? 'Nothing banked: Bank a won or cashed-out bet to roll its payout on.' : all.length ? 'No bets match these filters.' : undefined}
           />
           </SwingContext.Provider>
         ) : (

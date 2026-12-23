@@ -18,14 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-181 — Plan a bet from the Planned tab
-**In short:** The Planned tab has its own line to add a planned pick, so you do not go back up to "+ Plan a bet".
-**Batch:** A
-**Why (owner, 2026-12-23, on the Planned tab):** "i should be able to plan a bet through the planned tab".
-**What:** On the Planned tab, a first line in the list, always there, also when the list is empty: the pick's text, rough odds (may stay empty) and its day (today by default). Enter adds it and leaves the cursor in the line for the next one. It makes the same pick as "+ Plan a bet" in the quick-add bar, which stays.
-**Tests:** e2e: type a pick on the Planned tab, Enter, it is in the list and the count goes up; a second one right after without clicking.
-**Estimate:** build ~15–20 min · suite ~5 min
-
 ### BT-182 — The bet form's Save is always on screen
 **In short:** Save, "Save and add another" and Cancel stay at the bottom of the bet form however long it is.
 **Batch:** A

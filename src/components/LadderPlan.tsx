@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { formatDate, formatDayMonth, parseDateInput, todayISO } from '@/lib/dates';
 import { plannedOf, planOutlook } from '@/lib/ladderPlan';
 import { formatMoney, formatOdds, oddsFromText } from '@/lib/money';
@@ -144,15 +144,28 @@ export function PlannedDay({ date, settled = false }: { date: string; settled?: 
   );
 }
 
-/** `stay`: it empties for the next pick after each one; Esc closes it. `startDay`: a new pick's game day, dd/mm/yyyy. `add`: the button's words for a new pick. `skip` (BT-146): it is a skipped bet: asks why, and whether it was a no brainer. */
-export function PlanForm({ pick, onSave, onClose, stay = false, startDay = '', add = 'Plan it', skip = false }: { pick?: PlannedPick; onSave(p: PlannedPick, why?: string, noBrainer?: boolean): void; onClose(): void; stay?: boolean; startDay?: string; add?: string; skip?: boolean }) {
+/** `stay`: it empties for the next pick after each one; Esc closes it. `startDay`: a new pick's game day, dd/mm/yyyy. `add`: the button's words for a new pick. `skip` (BT-146): it is a skipped bet: asks why, and whether it was a no brainer. `line` (BT-181): it is always there: it takes the cursor only when `focus` is on (and calls `onClose` to turn it off), Esc empties it, and nothing closes it. */
+export function PlanForm({ pick, onSave, onClose, stay = false, startDay = '', add = 'Plan it', skip = false, line = false, focus = false }: { pick?: PlannedPick; onSave(p: PlannedPick, why?: string, noBrainer?: boolean): void; onClose(): void; stay?: boolean; startDay?: string; add?: string; skip?: boolean; line?: boolean; focus?: boolean }) {
   const { suggestFor } = useApp();
   const [text, setText] = useState(pick?.selection ?? '');
   const [price, setPrice] = useState(pick?.odds == null ? '' : formatOdds(pick.odds));
-  const [day, setDay] = useState(pick ? (pick.date ? formatDate(pick.date) : '') : startDay);
+  // null: untouched, so a line left open overnight is on the new day
+  const [dayTyped, setDay] = useState<string | null>(pick ? (pick.date ? formatDate(pick.date) : '') : null);
+  const day = dayTyped ?? startDay;
   const [why, setWhy] = useState('');
   const [noBrainer, setNoBrainer] = useState(false);
   const box = useRef<HTMLFormElement>(null);
+  const empty = () => {
+    setText('');
+    setPrice('');
+    setDay(null);
+  };
+  useEffect(() => {
+    if (!focus) return;
+    box.current?.querySelector('input')?.focus();
+    // asked for once: the next "+ Plan a bet" asks again
+    onClose();
+  }, [focus, onClose]);
   const odds = price.trim() ? oddsFromText(price) : null;
   const date = day.trim() ? parseDateInput(day) : '';
   const ready = !!text.trim() && (!price.trim() || (odds != null && odds > 1)) && date != null && (!skip || !!why.trim());
@@ -165,6 +178,10 @@ export function PlanForm({ pick, onSave, onClose, stay = false, startDay = '', a
         if (e.key !== 'Escape' || e.defaultPrevented) return;
         e.preventDefault();
         e.stopPropagation();
+        if (line) {
+          empty();
+          (e.target as HTMLElement).blur();
+        }
         onClose();
       }}
       onSubmit={(e) => {
@@ -172,13 +189,11 @@ export function PlanForm({ pick, onSave, onClose, stay = false, startDay = '', a
         if (!ready) return;
         onSave({ id: pick?.id ?? crypto.randomUUID(), selection: text.trim(), odds, date: date ?? '', ...(pick?.result ? { result: pick.result } : {}) }, why, noBrainer);
         if (!stay) return;
-        setText('');
-        setPrice('');
-        setDay(startDay);
+        empty();
         box.current?.querySelector('input')?.focus();
       }}
     >
-      <Autocomplete autoFocus className="field w-48 py-0.5 text-xs" value={text} onChange={setText} getSuggestions={(q) => (q ? suggestFor('selection', q) : [])} placeholder="Pacers ML" aria-label={skip ? 'Skipped pick' : 'Planned pick'} />
+      <Autocomplete autoFocus={!line} className="field w-48 py-0.5 text-xs" value={text} onChange={setText} getSuggestions={(q) => (q ? suggestFor('selection', q) : [])} placeholder="Pacers ML" aria-label={skip ? 'Skipped pick' : 'Planned pick'} />
       <span className="w-32">
         <OddsInput className="field py-0.5 text-xs" value={price} onChange={setPrice} placeholder="odds (optional)" aria-label={skip ? 'Skipped odds' : 'Planned odds'} />
       </span>
@@ -197,9 +212,11 @@ export function PlanForm({ pick, onSave, onClose, stay = false, startDay = '', a
       <button type="submit" className="btn py-0.5 text-xs" disabled={!ready}>
         {pick ? 'Save' : add}
       </button>
-      <button type="button" className="py-0.5 text-zinc-400 hover:text-white" onClick={onClose}>
-        Close
-      </button>
+      {!line && (
+        <button type="button" className="py-0.5 text-zinc-400 hover:text-white" onClick={onClose}>
+          Close
+        </button>
+      )}
     </form>
   );
 }

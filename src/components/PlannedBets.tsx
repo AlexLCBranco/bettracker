@@ -1,6 +1,6 @@
 'use client';
 
-// BT-142: the planned bets as rows of the bet table (same columns), on their own tab (BT-164), and the form that adds one.
+// BT-142: the planned bets as rows of the bet table (same columns), on their own tab (BT-164), and the form that adds one: always there as that tab's first line (BT-181).
 import { Fragment, useState, type ReactNode } from 'react';
 import { formatDate, todayISO } from '@/lib/dates';
 import { pickForm } from '@/lib/planForm';
@@ -35,15 +35,15 @@ export function usePlannedRows(list: boolean, text: string, cols: number): { row
   // BT-165: the ones whose day is over, never placed or skipped, under "Earlier"
   const late = all.filter((p) => notPlaced(p, today));
   const shown = [...all.filter((p) => !notPlaced(p, today)), ...late];
-  if (!planOpen && !shown.length) return { rows: null, any: false };
+  if (!list && !planOpen) return { rows: null, any: false };
   const cell = 'border-y border-dashed border-zinc-700 px-2 py-1.5';
   const rows = (
     <>
-      {planOpen && (
-        <tr>
+      {(list || planOpen) && (
+        <tr data-testid="plan-line">
           <td />
           <td colSpan={cols - 1} className="px-2 py-2">
-            <PlanForm stay startDay={formatDate(today)} onSave={(p) => savePlannedBet({ ...p, createdAt: new Date().toISOString() })} onClose={() => setPlanOpen(false)} />
+            <PlanForm stay line={list} focus={list && planOpen} startDay={formatDate(today)} onSave={(p) => savePlannedBet({ ...p, createdAt: new Date().toISOString() })} onClose={() => setPlanOpen(false)} />
           </td>
         </tr>
       )}
