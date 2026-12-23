@@ -123,4 +123,88 @@ Blocked: waits for gauntlet GT-111
 **Tests:** unit: a football day with 12 games and 2 in My Slate lists 2; one more with a bet lists 3. e2e: click "Football": its games with no bet go, the one with a bet stays and "2 hidden" shows; reload, still hidden.
 **Estimate:** build ~45–60 min · suite ~5 min
 
+### BT-192 — Tonight: each team on its own line
+**In short:** Every game in the Tonight list takes two lines, one per team, each with that team's own marks.
+**Batch:** I
+**Why (owner, 2026-12-23, on the Tonight list):** "ok here we gonna need to do the system for games: team a - information @ team b - information maybe 2 collumns here makes sense i dont know yet" · on the two layouts drawn in chat: "3a i think but it will take several attempts until we get this right".
+**Read in the code (Claude chat):** one line per game today (`src/components/DayRail.tsx`, `RailGameName`): time, away name and chips, "@", home name and chips, the bet count. BT-179's rule: an NBA line is always one height.
+**What:**
+- A game is two lines: the away team with its marks (B2B, 3in4), then "@" and the home team with its marks. The TV mark sits on the home line.
+- The time (left) and the bet count (right) are written once and sit across both lines.
+- Every game is the same height (two lines); names go short before a mark is cut, as today.
+- A football game ("Home x Away", BT-78) is two lines too.
+- A game with a bet keeps its brighter look; a click still shows only that game's bets.
+- The list gets about twice as tall: on a big night it scrolls inside the rail. The owner knows.
+- This is a first version: the owner expects to change it after using it. A team's line is where more information will go later; add nothing now that he did not ask for.
+- No "…" truncation.
+**Tests:** unit: a game gives two lines, each with its own team's marks. e2e: a night with an NBA game where both teams have marks shows them on separate lines, and the bet count once.
+**Estimate:** build ~30–40 min · suite ~5 min
+
+### BT-193 — Net header: four boxes, one meaning each
+**In short:** The numbers at the top (net, banked, ladders) become four boxes with plain labels.
+**Batch:** J
+**Why (owner, 2026-12-23, on the Net header):** "this thing has to be clearer now that has more information" · on the two layouts drawn in chat: "6a same situation as the previous item it will take several attempts until we get this right".
+**Read in the code (Claude chat):** `src/components/Headline.tsx` / `src/lib/headline.ts`. "Banked as wins" shows net + `bankedMade` (what the net would be), not what banking made, and that amount alone is nowhere in the header. "In ladders" (`inLadders`) has no period and no filter, and nothing says so.
+**What:**
+- Four boxes in one row, same size, each a small label, the big number in units, the money under it:
+  1. "Settled": the net of the period, as today, with the small curve inside it.
+  2. "Banked, still riding": what the waiting shots made (`bankedMade`), on its own.
+  3. "If banked count as wins": box 1 plus box 2 (today's "Banked as wins" number).
+  4. "In ladders now": as today, with "all time" under it, because it does not follow the period switch.
+- With no banked shot waiting, boxes 2 and 3 are not drawn; with nothing in ladders, box 4 is not.
+- The line under them (ROI, Win, record, pending count, Wagered, "192 of 192 bets") stays as it is. Pending stays a count.
+- No number changes: only where it is and what it is called. Same on the Bets and the Analytics pages.
+- This is a first version: the owner expects to change it after using it.
+- No "…" truncation; the boxes wrap to a second row on a narrow window.
+**Tests:** unit: box 3 = box 1 + box 2; boxes hide when empty. e2e: with a banked shot waiting and a ladder open, the four labels show with their numbers.
+**Estimate:** build ~40–50 min · suite ~5 min
+
+### BT-194 — Settings is a gear at the right of the top bar
+**In short:** "Settings" leaves the row of pages and becomes a gear icon at the far right.
+**Batch:** J
+**Why (owner, 2026-12-23, on the row of pages):** "setting shouldnt be placed in here like this man gimme some other options" · on the options: "7a is fine".
+**Read in the code (Claude chat):** `LINKS` in `src/components/Shell.tsx` has Settings as the seventh page link (BT-174).
+**What:**
+- The word "Settings" is taken out of the row of pages.
+- A gear icon sits at the far right of the top bar. Pointing at it says "Settings"; a click opens the same page.
+- On the Settings page the gear looks active, as a page link does.
+- Nothing on the Settings page changes.
+**Tests:** e2e: the row of pages has no "Settings"; the gear opens /settings and is marked active there.
+**Estimate:** build ~10–15 min · suite ~5 min
+
+### BT-195 — Calendar: a day's banked wins stay on that day, with their odds
+**In short:** Every day says how many wins were banked on it and at what odds, for good, next to its record.
+**Batch:** K
+**Why (owner, 2026-12-23, on the December calendar):** "banked bets arent showing for earlier days for some reason" · "a banked shot is supposed to indicate the results of the day like so ok 3-4 but 4 banked shots avg 1,63 per banked shot" · "3 banked shots 1,4 1,5 1,6 so the avg is 1,5 on the 3 shots maybe naming them looks better or a toggle for the information as a popup i dont know yet but the banked information is very important i gotta know cause like sometimes i have multiple 1,7s banked in a day and thats way different than a banked 1,3".
+**Read in the code (Claude chat):** a day shows "banked" only for shots still waiting for a bet (`bankedItems` in `src/lib/calendar.ts`), and a whole shot sits under the day of its newest bet (`rowDate`, `src/lib/table.ts`). So once a banked win gets its next bet, its own day says nothing of it. 22 Dec reads "2W-1L" with two banked wins that day.
+**What:**
+- A banked win belongs to the day its game was played, and stays there whatever the shot does later (a next bet, a later day, won, lost).
+- A win counts as banked on its day when, after it, the shot was still open. A dutch is one win, at the dutch's odds; a second banking of the same shot shows the shot's odds at that moment. Check in the data how a shot closed by hand is told apart; if it cannot be told, say so in the build notes instead of guessing.
+- The calendar cell, next to the record:
+  - up to 4 banked wins: the count and each one's odds, "3 banked · 1.40 1.50 1.60";
+  - 5 or more: the count, the plain average of the odds and the lowest and highest, "7 banked · avg 1.55 · 1.30 to 1.72".
+- Pointing at that line opens a list: each banked win with its bet text, its odds and what became of it ("still riding", "won later", "lost later"), and the money still waiting (today's blue "3,24u banked" line moves here).
+- The day panel's header always lists the odds. The week column and the month's line show count, average, lowest and highest.
+- The record (W-L) and every net stay exactly as they are: this is said beside them and counted in neither. Where a shot is listed (its newest bet's day) does not change.
+- First version: the owner is not sure yet between the odds in the cell and a pop-up, and will judge it live.
+- No "…" truncation.
+**Tests:** unit: a win banked on day 1 whose shot lost on day 3 is a banked win of day 1 and changes no net or record; 3 wins give the three odds, 5 give average and range; a ladder is never one. e2e: a day with two banked wins shows "2 banked" and both odds; after the next bet is placed on a later day, the first day still shows them.
+**Estimate:** build ~60–75 min · suite ~5 min
+
+### BT-196 — Day cards: two sizes, in even rows
+**In short:** A day's cards come in two heights only, and line up in rows you read left to right.
+**Batch:** K
+**Why (owner, 2026-12-23, on a day's cards):** "i still think that the cards could be displayed in a better way where like the cards stay consistent in size most of the time" · on the two layouts drawn in chat: "2 sizes i guess the dead space defeats the point of cards cause cards are supposed to be a prettier display of the bets".
+**Read in the code (Claude chat):** the day panel fills 2 or 3 newspaper columns top to bottom (`columnCount` in `src/components/DayPanel.tsx`), every card as tall as its text; a long name or a tags row makes one card taller than its neighbour.
+**What:**
+- Two heights: a short card (a bet with nothing under it) and a tall card (a dutch, a rollover, a ladder or a combination: room for two lines under it).
+- The name always has room for two lines and the tags row always has its place, so neither changes a card's height.
+- Rows, read left to right, in place of columns read top to bottom. Tall cards first, then short ones; inside each size, the order of the Bets page.
+- A card with more than two lines under it (three legs, three splits) grows, and its row with it. Never hide a line behind "+1 more".
+- Width (280px), the room between cards and the number of columns stay as they are.
+- "Copy cards" uses the same look. The cards the whiteboard draws keep their kit names; if this would change their size there, say so in the build notes.
+- No "…" truncation.
+**Tests:** unit: the order (tall first, then short, Bets page order inside). e2e: a day with three dutches and three plain bets shows two rows of three, every card in a row the same height.
+**Estimate:** build ~45–60 min · suite ~5 min
+
 ## Held (needs the owner's "go"; never built from "build the backlog")
