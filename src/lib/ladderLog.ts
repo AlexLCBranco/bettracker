@@ -7,7 +7,7 @@ import { moneyGroups } from './headline';
 import type { MoneyScope } from './money';
 import { chainPending, chainsOf, chainSummary, isLadder, ladderReport, type ChainSummary, type LadderProgress, type LadderReport } from './rollover';
 import { byMoney } from './scope';
-import type { LadderSeed } from './ladderSeed';
+import { startingSeeds, type LadderSeed } from './ladderSeed';
 import { MONEY, type Bet, type Money } from './types';
 
 /** Where a ladder came from. It stays what it was when the dutch or the PP is deleted since. */
@@ -62,16 +62,17 @@ export function inLadders(bets: Bet[], seeds: LadderSeed[], scope: Exclude<Money
   const add = (m: Money, n: number) => sum.set(m, round2((sum.get(m) ?? 0) + n));
   for (const s of waiting) add(s.money, s.amount);
   for (const { summary: s } of playing) {
-    if (s.outcome === 'open') add(s.bankedMoney, s.banked);
+    // what was added and waits for its next rung is in `waiting` already
+    if (s.outcome === 'open') add(s.bankedMoney, s.banked - s.waits);
     else for (const b of s.bets) if (b.result === 'pending') add(b.money, b.stake);
   }
-  return { ladders: playing.length + waiting.length, amounts: MONEY.flatMap((money) => (sum.get(money) ? [{ money, amount: sum.get(money)! }] : [])) };
+  return { ladders: playing.length + startingSeeds(waiting, bets).length, amounts: MONEY.flatMap((money) => (sum.get(money) ? [{ money, amount: sum.get(money)! }] : [])) };
 }
 
 /** What a ladder's row says on the Ladders page: what rides now, or what it came to. */
 export function ladderLine(s: ChainSummary, p: LadderProgress, money: (n: number, m: Money) => string): string {
-  if (s.outcome === 'pending') return `${money(p.amount, p.money)} rides on rung ${p.rung}`;
-  if (s.outcome === 'open') return `${money(p.amount, p.money)} won, waiting for rung ${p.rung}`;
+  if (s.outcome === 'pending') return `${money(p.amount, p.money)} rides on rung ${p.rung}${s.waits ? `, ${money(s.waits, p.money)} added for rung ${p.rung + 1}` : ''}`;
+  if (s.outcome === 'open') return `${money(round2(p.amount - s.waits), p.money)} won${s.waits ? ` + ${money(s.waits, p.money)} added` : ''}, waiting for rung ${p.rung}`;
   return `${p.climbed} ${p.climbed === 1 ? 'rung' : 'rungs'} climbed · ${money(s.stake, s.bets[0]!.money)} in, ${money(p.amount, p.money)} out`;
 }
 

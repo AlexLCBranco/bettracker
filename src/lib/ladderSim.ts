@@ -1,6 +1,7 @@
 // BT-36: the ladder simulator. Plan a ladder rung by rung: start stake, odds per rung (one for all, any rung typed
 // over), what the money becomes, the total odds, and the chance of getting there if every bet is fair at its odds.
 
+import { addedAt } from './ladderAdds';
 import { chainOrder, ridesOn } from './rollover';
 import type { Bet, Result } from './types';
 
@@ -154,6 +155,8 @@ export function readPlan(raw: unknown): SimPlan {
   };
 }
 
+const addedAfter = (bets: Bet[], i: number) => (i < bets.length - 1 ? addedAt(bets, i + 1) : (bets[i]!.waits ?? 0));
+
 /** "Open in sim": a real ladder's rungs, placed ones locked, the plan's rung count / target from its goal. */
 export function planFromLadder(chain: Bet[], current: SimPlan): SimPlan {
   const bets = chainOrder(chain);
@@ -171,7 +174,8 @@ export function planFromLadder(chain: Bet[], current: SimPlan): SimPlan {
     notes: Object.fromEntries(bets.map((b, i) => [i + 1, b.betText])),
     target: goal?.goalAmount ?? current.target,
     money: first.money === 'hypothetical' ? 'hypothetical' : 'real',
-    locked: bets.map((b, i) => ({ rung: i + 1, odds: b.stake > 0 && (b.money === 'bonus' || (b.result === 'cash-out' && b.cashout != null)) ? ridesOn(b).amount / b.stake : b.odds, result: b.result })),
+    // BT-180: with money added after a rung, what the next one has for each unit on it (the Sim itself knows no added money)
+    locked: bets.map((b, i) => ({ rung: i + 1, odds: b.stake > 0 && addedAfter(bets, i) ? (ridesOn(b).amount + addedAfter(bets, i)) / b.stake : b.stake > 0 && (b.money === 'bonus' || (b.result === 'cash-out' && b.cashout != null)) ? ridesOn(b).amount / b.stake : b.odds, result: b.result })),
     fromLadder: first.rolloverId,
   };
 }

@@ -73,6 +73,8 @@ export const test = base.extend<{ tag: string }>({
     const onResponse = (res: Response) => {
       // a ladder with no bet yet holds money: left behind, it would stay out of the bankroll
       if (res.request().method() === 'PUT' && new URL(res.url()).pathname === '/bets/api/ladder-seeds') seeds.add((res.request().postDataJSON() as { id: string }).id);
+      // BT-180: joined, or put into a ladder
+      if (res.request().method() === 'POST' && new URL(res.url()).pathname === '/bets/api/ladder-seeds') for (const s of (res.request().postDataJSON() as { put: { id: string }[] }).put) seeds.add(s.id);
       if (res.request().method() !== 'POST' || new URL(res.url()).pathname !== '/bets/api/bets' || res.status() !== 201) return;
       reading.push(
         res

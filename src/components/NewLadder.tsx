@@ -4,20 +4,19 @@
 // its first bet comes later (src/lib/ladderSeed.ts), or now with "Add first bet". And the lines of the ladders waiting.
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { joinSeeds, seedParts, seedWins, startingSeeds, takesMoney, type LadderSeed } from '@/lib/ladderSeed';
+import { isPlaying, ladderItems } from '@/lib/ladderLog';
 import { formatDate } from '@/lib/dates';
 import { pickWins, readyWins, type PickWin } from '@/lib/ladderReady';
-import type { LadderSeed } from '@/lib/ladderSeed';
-import { betWinName, ppOf } from '@/lib/ladderStart';
-import { dutchName } from '@/lib/dutchName';
-import { winKey } from '@/lib/betSource';
 import { formatMoney, formatOdds, MONEY_SYMBOL, parseNumber, profitMoney } from '@/lib/money';
-import { newRolloverId } from '@/lib/rollover';
+import { ladderNext, newRolloverId } from '@/lib/rollover';
 import { betLabel } from '@/lib/dutch';
 import { joinPlan, pendingStarts } from '@/lib/ladderLegs';
 import { tidyText } from '@/lib/tidy';
 import type { Bet, Money } from '@/lib/types';
 import { readStake } from '@/lib/units';
 import { useApp } from './AppProvider';
+import { useWinNames } from './LadderMoney';
 import { MoneySelect } from './Money';
 import { MONEY_TEXT } from './moneyStyle';
 import type { Rollover } from './useRollover';
@@ -29,14 +28,14 @@ const SHOWN = 50;
 function useFirstBet() {
   const { openNew } = useApp();
   return (s: LadderSeed) =>
-    openNew({ stake: String(s.amount), money: s.money, ...(s.book ? { book: s.book } : {}) }, undefined, { goalRungs: s.goalRungs, goalAmount: s.goalAmount, id: s.id }, s.source ? { source: s.source } : undefined);
+    openNew({ stake: String(s.amount), money: s.money, ...(s.book ? { book: s.book } : {}) }, undefined, { goalRungs: s.goalRungs, goalAmount: s.goalAmount, id: s.id, added: s.added }, s.source ? { source: s.source } : undefined);
 }
 
 export function NewLadder({ rollover, onClose }: { rollover: Rollover; onClose(): void }) {
   const { bets, ladderWins, waitingLadders, names, units, saveLadderSeed } = useApp();
   const firstBet = useFirstBet();
   const wins = useMemo(
-    () => pickWins(readyWins([...ladderWins.values()], bets, waitingLadders.flatMap((s) => (s.source ? [winKey(s.source)] : []))), bets, names),
+    () => pickWins(readyWins([...ladderWins.values()], bets, waitingLadders.flatMap(seedWins)), bets, names),
     [ladderWins, bets, waitingLadders, names],
   );
   const pendings = useMemo(() => pendingStarts(bets), [bets]);
@@ -267,25 +266,78 @@ const Label = ({ text, children }: { text: string; children: ReactNode }) => (
 
 /** The ladders waiting for their first bet, in any money: the money filter never hides them. `sel`: the row "View ladder" asked for. */
 export function WaitingLadders({ sel }: { sel: string | null }) {
-  const { waitingLadders: seeds, removeLadderSeed, loaded, bets, batches, dutchNotes, names } = useApp();
+  const { waitingLadders, removeLadderSeed, changeLadderSeeds, loaded, bets, names } = useApp();
   const firstBet = useFirstBet();
+  const from = useWinNames();
+  // BT-180: money put into a running ladder is a line of that ladder
+  const seeds = useMemo(() => startingSeeds(waitingLadders, bets), [waitingLadders, bets]);
+  const running = useMemo(() => ladderItems(bets).filter(isPlaying), [bets]);
+  // the line whose list is open: another amount to join, or a ladder to put it into
+  const [picking, setPicking] = useState<{ id: string; what: 'join' | 'ladder' } | null>(null);
   const picked = loaded && seeds.some((s) => `rollover:${s.id}` === sel) ? sel : null;
   useEffect(() => {
     if (picked) document.querySelector(`[data-key="${picked}"]`)?.scrollIntoView({ block: 'nearest' });
   }, [picked]);
   if (!loaded || !seeds.length) return null;
-  const from = (s: LadderSeed) => {
-    if (!s.source) return 'a typed amount';
-    const d = s.source.kind === 'dutch-win' ? s.source.dutch : null;
-    const dutch = d ? bets.filter((b) => b.dutchId === d) : [];
-    return (dutch.length ? dutchName(dutchNotes[d!], dutch, names) : (ppOf(s.source, batches)?.name ?? betWinName(s.source, bets, dutchNotes, names))) ?? 'a win deleted since';
+  const amountOf = (s: LadderSeed) => <b className={MONEY_TEXT[s.money] || 'text-white'}>{formatMoney(s.amount, s.money)}</b>;
+  const join = (s: LadderSeed, other: LadderSeed) => {
+    const one = joinSeeds(s, other, newRolloverId());
+    if (one) changeLadderSeeds(`Joined: ${formatMoney(s.amount, s.money)} + ${formatMoney(other.amount, other.money)} = ${formatMoney(one.amount, one.money)}`, [one], [s, other]);
+    setPicking(null);
+  };
+  const put = (s: LadderSeed, ladder: string) => {
+    changeLadderSeeds(`Added to the ladder: ${formatMoney(s.amount, s.money)}`, [{ ...s, into: ladder }], []);
+    setPicking(null);
+  };
+  const more = 'rounded border border-zinc-700 px-2 py-0.5 text-xs text-zinc-200 hover:border-zinc-500 hover:text-white';
+  const choice = 'flex w-full flex-wrap items-baseline gap-x-3 px-3 py-1.5 text-left text-sm hover:bg-zinc-900';
+  const line = (s: LadderSeed) => {
+    const others = seeds.filter((x) => x.id !== s.id && x.money === s.money);
+    const ladders = running.filter((x) => takesMoney(x.bets) === s.money);
+    const open = picking?.id === s.id ? picking.what : null;
+    const toggle = (what: 'join' | 'ladder') => setPicking(open === what ? null : { id: s.id, what });
+    return {
+      buttons: (
+        <>
+          {others.length > 0 && (
+            <button type="button" className={more} aria-expanded={open === 'join'} title="Make this and another waiting amount one" onClick={() => toggle('join')}>
+              Join…
+            </button>
+          )}
+          {ladders.length > 0 && (
+            <button type="button" className={more} aria-expanded={open === 'ladder'} title="Put it into a ladder that is running: it goes on that ladder's next rung" onClick={() => toggle('ladder')}>
+              Add to a ladder…
+            </button>
+          )}
+        </>
+      ),
+      list: open && (open === 'join' ? others : ladders).length > 0 && (
+        <div role="group" aria-label={open === 'join' ? 'Join it with' : 'Add it to'} className="max-h-64 w-full divide-y divide-zinc-800 overflow-y-auto rounded-md border border-zinc-800" onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), setPicking(null))}>
+          {open === 'join'
+            ? others.map((x) => (
+                <button key={x.id} type="button" className={choice} onClick={() => join(s, x)}>
+                  {amountOf(x)}
+                  <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">from {from(seedParts(x))}</span>
+                </button>
+              ))
+            : ladders.map((x) => (
+                <button key={x.id} type="button" className={choice} onClick={() => put(s, x.id)}>
+                  <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{x.bets.map((b) => tidyText(b.betText || betLabel(b), names)).join(' → ')}</span>
+                  <span className="shrink-0 text-xs text-zinc-400">{ladderNext(x.bets, formatMoney)}</span>
+                </button>
+              ))}
+        </div>
+      ),
+    };
   };
   return (
     <section aria-label="Ladders waiting for their first bet" className="card divide-y divide-zinc-800 border-indigo-500/40" data-testid="ladders-waiting">
-      {seeds.map((s) => (
+      {seeds.map((s) => {
+        const { buttons, list } = line(s);
+        return (
         <div key={s.id} className={`flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1.5 text-sm text-zinc-200 ${picked === `rollover:${s.id}` ? 'bg-indigo-500/20' : ''}`} data-testid="ladder-waiting" data-seed={s.id} data-key={`rollover:${s.id}`} data-selected={picked === `rollover:${s.id}` || undefined}>
           <span className="min-w-0 [overflow-wrap:anywhere]">
-            <span className="font-semibold text-indigo-200">Waiting for its first bet:</span> <b className={MONEY_TEXT[s.money] || 'text-white'}>{formatMoney(s.amount, s.money)}</b> from {from(s)}
+            <span className="font-semibold text-indigo-200">Waiting for its first bet:</span> {amountOf(s)} from {from(seedParts(s))}
             {s.goalRungs != null && <span className="text-zinc-400"> · goal {s.goalRungs} rungs</span>}
             {s.goalRungs == null && s.goalAmount != null && <span className="text-zinc-400"> · goal {formatMoney(s.goalAmount, profitMoney(s.money))}</span>}
           </span>
@@ -293,12 +345,15 @@ export function WaitingLadders({ sel }: { sel: string | null }) {
             <button type="button" className="rounded border border-indigo-700 px-2 py-0.5 text-xs font-semibold text-indigo-200 hover:bg-indigo-600/30" onClick={() => firstBet(s)}>
               Add first bet
             </button>
+            {buttons}
             <button type="button" className="rounded px-1.5 py-0.5 text-xs text-zinc-400 hover:bg-zinc-800 hover:text-white" title="The money goes back where it came from" onClick={() => removeLadderSeed(s)}>
               Remove
             </button>
           </span>
+          {list}
         </div>
-      ))}
+        );
+      })}
     </section>
   );
 }

@@ -18,18 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-180 — Ladders: join waiting amounts, and add money to a ladder that is running
-**In short:** Two waiting ladder amounts can be joined into one, and a waiting or typed amount can be put into a ladder that already exists.
-**Batch:** E
-**Why (owner, 2026-12-23, on two "Waiting for its first bet: H$ 1.747,52" lines):** "i should be able to combine ladders values like these and also add those ladder starters and whatever amount into existing ladders".
-**What:**
-- Each waiting line gets "Join…" : pick another waiting line of the same kind of money; they become one line with the sum, "from" naming both sources. "Remove" on a joined line sends each part back where it came from.
-- Each waiting line gets "Add to a ladder…" with the list of running ladders of the same kind of money; and each running ladder gets "Add money…" for a typed amount (taken from the bankroll like a new ladder's start).
-- Added money joins what is riding: if the ladder's next bet is not placed yet, that bet's stake grows by it; if a rung is open, it waits and joins the stake of the rung after it. The ladder's history shows the addition as its own line ("+ H$ 1.747,52 from Jenkins 6 ass or 20 pts"), and its goal and profit figures count the added money as money put in, never as profit.
-- Different kinds of money are never mixed; bonus money follows the rules a ladder has today.
-**Tests:** unit: join two seeds and undo; add to a ladder between rungs and during an open rung; profit never counts added money. e2e: the two lines in the owner's picture become one of H$ 3.495,04.
-**Estimate:** build ~60–75 min · suite ~5 min
-
 ### BT-184 — Angle bets remember whether the reason held
 **In short:** A bet that came from an Angle card stores the yes or no you give after the game: did the reason hold.
 **Batch:** F

@@ -67,7 +67,8 @@ import { tierHits } from '@/lib/ppStats';
 import { tierBorder, tierKey } from '@/lib/ppTierColor';
 import { batchTableHtml, batchTableText } from '@/lib/ppCopy';
 import { canReplace, undoOf, undoReplace, type Replaced, type ReplaceUndo } from '@/lib/ppReplace';
-import { laddersFrom, ppPaid } from '@/lib/ladderStart';
+import { winKey } from '@/lib/betSource';
+import { ppPaid } from '@/lib/ladderStart';
 import { betsOnLeg, legPicks, pickKey, type Pick1 } from '@/lib/ppBets';
 import { resetCounts, resetLegs, resetQuestion, undoReset } from '@/lib/ppReset';
 
@@ -903,10 +904,16 @@ function TicketsView({ batch, editing, save, legFilter, setLegFilter }: { batch:
   const key = useMemo(() => tierKey(batch), [batch]);
   const tierName = new Map(batch.tiers.map((t) => [t.id, t.name]));
   const repeatOn = (n: number) => repeats.filter((x) => x.numbers.includes(n));
-  const { notify, bets, waitingLadders } = useApp();
+  const { notify, startedLadders } = useApp();
   const ladders = useMemo(
-    () => new Map([...waitingLadders.flatMap((s) => (s.source?.kind === 'pp-win' && s.source.batch === batch.id ? [[s.source.ticket, s.id] as const] : [])), ...laddersFrom(bets, batch.id)]),
-    [bets, batch.id, waitingLadders],
+    () =>
+      new Map(
+        batch.tickets.flatMap((t) => {
+          const id = startedLadders.get(winKey({ kind: 'pp-win', batch: batch.id, ticket: t.id }));
+          return id ? [[t.id, id] as const] : [];
+        }),
+      ),
+    [batch, startedLadders],
   );
   // every PP of the batch (not only the filtered ones): HTML for apps that paste tables, plain text for the rest
   const copyTable = async () => {

@@ -60,7 +60,7 @@ export function goalBars(chain: Bet[]): GoalBar[] {
   const secured = won(lost ? { amount: lost.stake, money: lost.money } : p);
   return [
     ...(p.goal.goalRungs != null ? [bar('rungs', p.climbed, p.climbed + (pending ? 1 : 0), p.goal.goalRungs)] : []),
-    ...(p.goal.goalAmount != null ? [bar('amount', secured, pending ? won(ridesOn(pending)) : secured, p.goal.goalAmount)] : []),
+    ...(p.goal.goalAmount != null ? [bar('amount', secured, pending ? won(ridesOn(pending)) + s.waits : secured, p.goal.goalAmount)] : []),
   ];
 }
 

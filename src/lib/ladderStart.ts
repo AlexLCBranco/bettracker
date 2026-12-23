@@ -11,6 +11,7 @@ import { dutchExtra, dutchLadders, dutchWin } from './ladderMoney';
 import { betsOfWin, betWin } from './ladderWins';
 import { formatMoney, MONEY_SYMBOL, profitMoney } from './money';
 import { ticketView, type PPBatch, type TicketResult, type TicketView } from './pp';
+import { winLadders } from './ladderSeed';
 import { chainOrder, chainPending, chainSummary } from './rollover';
 import type { NameCasing } from './tidy';
 import type { Bet, Money } from './types';
@@ -53,24 +54,13 @@ export function ladderSource(chain: Pick<Bet, 'source' | 'ladder'>[]): WinSource
   return null;
 }
 
-/** The ladder started from each win, by the win's key (the oldest one, should there ever be two). */
-export function laddersByWin(bets: Bet[]): Map<string, string> {
-  const m = new Map<string, string>();
-  for (const b of chainOrder(bets.filter((x) => x.rolloverId && x.ladder))) {
-    const s = ladderSource([b]);
-    if (s && !m.has(winKey(s))) m.set(winKey(s), b.rolloverId!);
-  }
-  return m;
-}
+/** The ladder with each win's money, by the win's key (the oldest one, should there ever be two). */
+export const laddersByWin = winLadders;
 
 /** The ladder started from each PP of a batch, by the PP's id (the oldest one, should there ever be two). */
 export function laddersFrom(bets: Bet[], batchId: string): Map<string, string> {
-  const m = new Map<string, string>();
-  for (const b of chainOrder(bets)) {
-    const s = b.rolloverId ? ladderSource([b]) : null;
-    if (s?.kind === 'pp-win' && s.batch === batchId && !m.has(s.ticket)) m.set(s.ticket, b.rolloverId!);
-  }
-  return m;
+  const start = winKey({ kind: 'pp-win', batch: batchId, ticket: '' });
+  return new Map([...winLadders(bets)].flatMap(([k, id]) => (k.startsWith(start) ? [[k.slice(start.length), id] as const] : [])));
 }
 
 /** What a source points at now; null when its PP or batch is gone. */
@@ -147,6 +137,27 @@ export function betWinOrigin(chain: Pick<Bet, 'source' | 'ladder'>[], bets: Bet[
   const name = betWinName(source, bets, notes, names);
   if (source?.kind !== 'bet-win' || name == null) return null;
   return { key: `${source.of}:${source.id}`, name, bets: betsOfWin(source, bets), warning: betWin(source, bets) ? null : `that ${source.of} is not a win any more` };
+}
+
+export interface NameInput {
+  bets: Bet[];
+  batches: PPBatch[];
+  notes: DutchNotes;
+  names?: NameCasing;
+}
+
+/** BT-180: where one piece of a ladder's money came from: "PP 7, Batch 18/12", a dutch's name, "a typed amount". */
+export function winName(source: WinSource | null, o: NameInput): string {
+  if (!source) return 'a typed amount';
+  const dutch = source.kind === 'dutch-win' ? chainOrder(o.bets.filter((b) => b.dutchId === source.dutch)) : [];
+  if (dutch.length) return dutchName(o.notes[dutch[0]!.dutchId!], dutch, o.names);
+  return ppOf(source, o.batches)?.name ?? betWinName(source, o.bets, o.notes, o.names) ?? 'a win deleted since';
+}
+
+/** The same for several pieces: "AD or Trae and PP 7, Batch 18/12"; the typed ones are said once. */
+export function winNames(parts: { source: WinSource | null }[], o: NameInput): string {
+  const typed = parts.filter((p) => !p.source).length;
+  return [...parts.flatMap((p) => (p.source ? [winName(p.source, o)] : [])), ...(typed ? [typed > 1 ? `${typed} typed amounts` : 'a typed amount'] : [])].join(' and ');
 }
 
 export interface WinInfo {

@@ -28,7 +28,8 @@ import { readSpecial, specialJSON } from '../occasion';
 import { isWinSource, readFrom, readSource, sourceJSON } from '../betSource';
 import { readSplitFrom, splitFromJSON, type Swap, type SwapPlan } from '../splitShot';
 import { pastWins } from '../ladderReady';
-import { readSeed, type LadderSeed } from '../ladderSeed';
+import { readAdded, withAdded } from '../ladderAdds';
+import { readSeed, seedParts, type LadderSeed } from '../ladderSeed';
 import { readLeftPlan, readPlannedBet, type LeftPlan, type PlanEnd } from '../plannedBets';
 import { readSkipped, type SkippedBet } from '../skippedBets';
 import { countPictures, readDataUrl, type Picture, type PictureCounts, type PictureInput } from '../pictures';
@@ -413,6 +414,18 @@ export async function saveLadderSeed(seed: LadderSeed): Promise<void> {
   await (await db()).execute({ sql: 'INSERT INTO ladder_seeds (id, data) VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET data = excluded.data', args: [seed.id, JSON.stringify(seed)] });
 }
 
+/** BT-180: several at once, all or none: the ones saved, and the ids gone. */
+export async function changeLadderSeeds(put: LadderSeed[], gone: string[]): Promise<void> {
+  if (!put.length && !gone.length) return;
+  await (await db()).batch(
+    [
+      ...gone.map((id) => ({ sql: 'DELETE FROM ladder_seeds WHERE id = ?', args: [id] })),
+      ...put.map((x) => ({ sql: 'INSERT INTO ladder_seeds (id, data) VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET data = excluded.data', args: [x.id, JSON.stringify(x)] })),
+    ],
+    'write',
+  );
+}
+
 export async function deleteLadderSeed(id: string): Promise<void> {
   await (await db()).execute({ sql: 'DELETE FROM ladder_seeds WHERE id = ?', args: [id] });
 }
@@ -603,7 +616,7 @@ function readLadder(v: unknown): Bet['ladder'] {
   if (v == null || v === '') return null;
   try {
     const o = JSON.parse(String(v)) as Partial<NonNullable<Bet['ladder']>>;
-    return withPlanned({ goalRungs: typeof o.goalRungs === 'number' ? o.goalRungs : null, goalAmount: typeof o.goalAmount === 'number' ? o.goalAmount : null, taken: o.taken === true, ...readFrom(o.from) }, readPlanned(o.planned));
+    return withAdded(withPlanned({ goalRungs: typeof o.goalRungs === 'number' ? o.goalRungs : null, goalAmount: typeof o.goalAmount === 'number' ? o.goalAmount : null, taken: o.taken === true, ...readFrom(o.from) }, readPlanned(o.planned)), readAdded(o.added));
   } catch {
     return null;
   }
@@ -669,10 +682,10 @@ export async function readDay(date: string): Promise<{ bets: Bet[]; ladderSeeds:
   let dutches = groups('dutch_id');
   let chains = groups('rollover_id');
   // BT-138: a dutch and the ladder its extra win started are read together, whichever is on the day: the money is shared
-  const links = (await c.execute(`SELECT DISTINCT rollover_id, source FROM bets WHERE rollover_id IS NOT NULL AND source LIKE '%"dutch-win"%'`)).rows.flatMap((r) => {
-    const from = readSource(r.source);
-    return from?.kind === 'dutch-win' ? [{ dutch: from.dutch, chain: s(r.rollover_id) }] : [];
-  });
+  const links = (await c.execute(`SELECT DISTINCT rollover_id, source, ladder FROM bets WHERE rollover_id IS NOT NULL AND (source LIKE '%"dutch-win"%' OR ladder LIKE '%"dutch-win"%')`)).rows.flatMap((r) =>
+    // BT-180: the dutches whose win was joined or added to it too
+    [readSource(r.source), ...(readLadder(r.ladder)?.added ?? []).map((a) => a.source)].flatMap((from) => (from?.kind === 'dutch-win' ? [{ dutch: from.dutch, chain: s(r.rollover_id) }] : [])),
+  );
   // the parts of a split dutch too: a ladder its extra win started took from each
   for (const r of (await c.execute("SELECT DISTINCT dutch_id, split_from FROM bets WHERE dutch_id IS NOT NULL AND split_from LIKE '%\"dutch\"%'")).rows) {
     const whole = readSplitFrom(r.split_from)?.dutch;
@@ -688,7 +701,7 @@ export async function readDay(date: string): Promise<{ bets: Bet[]; ladderSeeds:
     dutches = groups('dutch_id');
     chains = groups('rollover_id');
   }
-  return { ladderSeeds: dutches.length ? await listLadderSeeds() : [], ...(await withTexts(c, rows, [...dutches, ...chains])) };
+  return { ladderSeeds: dutches.length + chains.length ? await listLadderSeeds() : [], ...(await withTexts(c, rows, [...dutches, ...chains])) };
 }
 
 /**
@@ -701,7 +714,7 @@ export async function readLadders(): Promise<{ bets: Bet[]; batches: PPBatch[]; 
   const ladders = 'rollover_id IN (SELECT rollover_id FROM bets WHERE ladder IS NOT NULL AND rollover_id IS NOT NULL)';
   const [rungs, ladderSeeds, skippedBets] = await Promise.all([c.execute(`SELECT * FROM bets WHERE ${ladders} ORDER BY ${BET_ORDER}`), listLadderSeeds(), listSkippedBets()]);
   let rows = rungs.rows;
-  const sources = [...rows.map((r) => readSource(r.source)), ...ladderSeeds.map((x) => x.source)].filter(isWinSource);
+  const sources = [...rows.map((r) => readSource(r.source)), ...ladderSeeds.flatMap((x) => seedParts(x).map((p) => p.source))].filter(isWinSource);
   const once = (ids: string[]) => [...new Set(ids)];
   const dutches = once(sources.flatMap((x) => (x.kind === 'dutch-win' ? [x.dutch] : x.kind === 'bet-win' && x.of === 'dutch' ? [x.id] : [])));
   const shots = once(sources.flatMap((x) => (x.kind === 'bet-win' && x.of === 'rollover' ? [x.id] : [])));

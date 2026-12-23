@@ -52,5 +52,5 @@ export function planOutlook(chain: Bet[], all: Bet[] = chain): { odds: number; a
   // a bonus stake given back is not a payout to multiply
   if (end.money === 'bonus') return null;
   const times = picks.reduce((p, x) => p * x.odds!, 1);
-  return { odds: chainTotalOdds(chain, all) * times, amount: Math.round(end.amount * times * 100) / 100, money: end.money };
+  return { odds: chainTotalOdds(chain, all) * times, amount: Math.round((end.amount + s.waits) * times * 100) / 100, money: end.money };
 }

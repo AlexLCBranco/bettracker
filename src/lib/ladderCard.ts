@@ -12,7 +12,8 @@ import { goalBars, goalBarText, seedBars, type GoalBar } from './ladderBars';
 import { isPlaying, ladderItems, ladderLine } from './ladderLog';
 import { rowPath, startedFrom } from './ladderFrom';
 import { plannedOf } from './ladderPlan';
-import { waitingSeeds, type LadderSeed } from './ladderSeed';
+import { addedAt } from './ladderAdds';
+import { startingSeeds, waitingSeeds, withWaits, type LadderSeed } from './ladderSeed';
 import { laddersByWin } from './ladderStart';
 import { tonesFor, type LabelTones } from './labelTone';
 import { formatMoney, formatOdds } from './money';
@@ -41,7 +42,7 @@ export interface LadderRow {
   /** A rung's own money: a ladder started on bonus money goes on as real money. */
   money?: Money;
   pill: CardPill;
-  /** Why it was skipped, or a planned pick's day; '' = nothing to say. */
+  /** Why it was skipped, a planned pick's day, or the money added to the ladder on this rung (BT-180); '' = nothing to say. */
   note: string;
   actual: string;
   overtime?: OvertimeMark;
@@ -74,7 +75,7 @@ export interface LadderCardData extends LadderItemCard {
   noBrainer: boolean;
   /** Every leg's odds multiplied; '' with no bet yet. */
   odds: string;
-  /** The first stake, the only money put in. */
+  /** The money put in: the first stake, and what was added since. */
   stake: string;
   /** One per goal set, with its words; none without a goal. */
   bars: { bar: GoalBar; text: string }[];
@@ -156,9 +157,13 @@ function rowsOf(id: string, bets: Bet[], o: LaddersInput): LadderRow[] {
     ...bets.flatMap((b, i): LadderRow[] => {
       const legs = legLines(b, o.names);
       const line = betLine(b, { names: o.names });
+      const more = i ? addedAt(bets, i) : 0;
       return [
         // a combination's legs say what happened on their own rows
-        lineRow('rung', String(i + 1), { ...line, ...(legs.length ? { actual: '' } : {}), ...(b.noBrainer ? { noBrainer: true } : {}) }, b.money, rowUrl(`bet:${b.id}`)),
+        {
+          ...lineRow('rung', String(i + 1), { ...line, ...(legs.length ? { actual: '' } : {}), ...(b.noBrainer ? { noBrainer: true } : {}) }, b.money, rowUrl(`bet:${b.id}`)),
+          ...(more ? { note: `+ ${formatMoney(more, b.money)} added` } : {}),
+        },
         ...legs.map((l, j) => lineRow('leg', '', l, undefined, boardMark(b.legs[j]!, b.gameDate, schedule, teams)?.url)),
         ...(skips.get(i) ?? []).map((s) => skipRow(s, o.names)),
       ];
@@ -210,10 +215,14 @@ const seedCard = (s: LadderSeed, o: LaddersInput): LadderCardData => ({
   rows: [],
 });
 
-const waitingOf = (o: LaddersInput) => waitingSeeds(o.ladderSeeds ?? [], o.bets, laddersByWin(o.bets));
+const waitingOf = (o: LaddersInput) => startingSeeds(waitingSeeds(o.ladderSeeds ?? [], o.bets, laddersByWin(o.bets)), o.bets);
+
+/** BT-180: with the money that waits for a running ladder's next rung. */
+const marked = (o: LaddersInput): LaddersInput => ({ ...o, bets: withWaits(o.bets, o.ladderSeeds ?? []) });
 
 /** The ladders still going, of every money: the ones playing, newest first, then the ones with no bet yet. */
-export function openLadders(o: LaddersInput): LaddersAnswer {
+export function openLadders(input: LaddersInput): LaddersAnswer {
+  const o = marked(input);
   const cards = [...ladderItems(o.bets).filter(isPlaying).map((x) => chainCard(x.id, x.bets, o)), ...waitingOf(o).map((s) => seedCard(s, o))];
   const ladders = cards.map(({ id, title, picks, state, money, line, url }): LadderItemCard => ({ id, title, picks, state, money, line, url }));
   const body = { api: LADDER_API, ladders };
@@ -221,7 +230,8 @@ export function openLadders(o: LaddersInput): LaddersAnswer {
 }
 
 /** One ladder, playing or over; null when there is none by this id (deleted, or never a ladder). */
-export function oneLadder(id: string, o: LaddersInput): LadderAnswer | null {
+export function oneLadder(id: string, input: LaddersInput): LadderAnswer | null {
+  const o = marked(input);
   const chain = chainsOf(o.bets).get(id);
   const seed = chain ? undefined : waitingOf(o).find((s) => s.id === id);
   const ladder = chain && isLadder(chain) ? chainCard(id, chain, o) : seed ? seedCard(seed, o) : null;

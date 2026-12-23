@@ -11,7 +11,7 @@ import { loadWhenQuiet, REFRESH_MIN_MS, refreshGate } from '@/lib/refresh';
 import { tidyBet, type NameCasing } from '@/lib/tidy';
 import { asBet, SKIP_RESULT_LABEL, type SkippedBet } from '@/lib/skippedBets';
 import { formFromSkip } from '@/lib/skipForm';
-import type { Bet, BetInput, Ladder, Money, PlannedBet, PlannedPick } from '@/lib/types';
+import type { Bet, BetInput, Ladder, LadderAdd, Money, PlannedBet, PlannedPick } from '@/lib/types';
 import { bankroll as computeBankroll, type Bankroll, type EntryInput, type MoneyEntry } from '@/lib/bankroll';
 import { todayISO } from '@/lib/dates';
 import { withTone, type LabelTone, type LabelTones } from '@/lib/labelTone';
@@ -36,9 +36,8 @@ import { betChanges, legFromBet, legsTouched, undoChanges } from '@/lib/ppBets';
 import { applyChange, settlePatch, type SettleChange } from '@/lib/settle';
 import { dutchLadders as laddersOfDutches, withLadderWins } from '@/lib/ladderMoney';
 import { betWins, dutchWins, ppWins, readyWins, type ReadyWin } from '@/lib/ladderReady';
-import { waitingSeeds, type LadderSeed } from '@/lib/ladderSeed';
+import { addsWaiting, seedWins, waitingSeeds, waitingWins, type LadderSeed } from '@/lib/ladderSeed';
 import { laddersByWin } from '@/lib/ladderStart';
-import { winKey } from '@/lib/betSource';
 import { formatMoney } from '@/lib/money';
 
 /** How a write goes into the undo history: false keeps it out (a step recorded elsewhere covers it). */
@@ -63,6 +62,8 @@ export interface RolloverAdd {
   money: Money;
   /** BT-35: the next rung of a ladder carries the ladder's goal. */
   ladder?: Ladder;
+  /** BT-180: how much of the stake is money added to the ladder since its last rung. */
+  more?: number;
   /** BT-49: a shot (not a ladder): what it is now, for the form's "if it wins" preview, and its unit size. */
   shot?: { odds: number; banked: number; stake: number; unitSize: number | null };
   /** BT-137: the win its ladder started from: every rung keeps it. */
@@ -75,6 +76,8 @@ export type LadderStart = {
   goalRungs: number | null;
   goalAmount: number | null;
   id?: string;
+  /** BT-180: what that waiting amount was joined from. */
+  added?: LadderAdd[];
   /** Picks planned for it, and what saving its first bet also does (one undo step with it): they come from a ladder that is over. */
   planned?: PlannedPick[];
   onStarted?(): Promise<unknown>;
@@ -243,6 +246,10 @@ interface AppCtx {
   /** The ladders put aside (for the export), and the ones still waiting for their first bet, newest first. Both changes go into the undo history. */
   ladderSeeds: LadderSeed[];
   waitingLadders: LadderSeed[];
+  /** BT-180: the money among them that waits for a running ladder's next rung, by ladder id. */
+  ladderAdds: Map<string, LadderSeed[]>;
+  /** BT-180: joins waiting amounts or puts them into a ladder, all at once and one undo step: the ones as they are now, and the ones gone. */
+  changeLadderSeeds(label: string, put: LadderSeed[], gone: LadderSeed[]): void;
   saveLadderSeed(seed: LadderSeed): void;
   removeLadderSeed(seed: LadderSeed): void;
   /** With a whole ladder deleted: the money it was started with goes back too, instead of waiting for a new first bet. */
@@ -381,6 +388,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // BT-138: and a dutch's extra win put on a ladder is marked on both, here, from every bet: no page works it out again
   // (a ladder with no bet yet has its money too)
   const waitingLadders = useMemo(() => waitingSeeds(ladderSeeds, bets, laddersByWin(bets)), [ladderSeeds, bets]);
+  const ladderAdds = useMemo(() => addsWaiting(waitingLadders, bets), [waitingLadders, bets]);
   const shown = useMemo(() => withLadderWins(bets.map((b) => atCurrentUnit(b, hypoUnit)), waitingLadders), [bets, hypoUnit, waitingLadders]);
   const names = useMemo(() => betNames(bets), [bets]);
   const namesRef = useRef(names);
@@ -760,10 +768,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
   // BT-138
   const ladderWins = useMemo(() => new Map([...dutchWins(shown, dutchNotes, names), ...ppWins(batches, hypoUnit), ...betWins(shown, dutchNotes, names)].map((w) => [w.key, w])), [shown, dutchNotes, names, batches, hypoUnit]);
-  const startedLadders = useMemo(() => new Map([...waitingLadders.flatMap((s) => (s.source ? [[winKey(s.source), s.id] as const] : [])), ...laddersByWin(shown)]), [shown, waitingLadders]);
+  const startedLadders = useMemo(() => new Map([...waitingWins(waitingLadders, shown), ...laddersByWin(shown)]), [shown, waitingLadders]);
   // reminded of: double dutch wins and PPs (other wins start one from their row), not put aside for a ladder already
   const readyLadders = useMemo(
-    () => readyWins([...ladderWins.values()].filter((w) => w.from.source.kind !== 'bet-win'), shown, [...ladderDismissed, ...waitingLadders.flatMap((s) => (s.source ? [winKey(s.source)] : []))]),
+    () => readyWins([...ladderWins.values()].filter((w) => w.from.source.kind !== 'bet-win'), shown, [...ladderDismissed, ...waitingLadders.flatMap(seedWins)]),
     [ladderWins, shown, ladderDismissed, waitingLadders],
   );
   const putSeed = useCallback(
@@ -797,12 +805,33 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
   const dropLadderSeed = useCallback(
     (ladderId: string) => {
-      const seed = ladderSeeds.find((s) => s.id === ladderId);
-      if (!seed) return;
-      history.record({ label: `Removed a ladder of ${formatMoney(seed.amount, seed.money)}`, revert: () => putSeed(seed, true) });
-      void putSeed(seed, false);
+      // BT-180: and the money put into it since
+      for (const seed of ladderSeeds.filter((s) => s.id === ladderId || s.into === ladderId)) {
+        history.record({ label: `Removed a ladder of ${formatMoney(seed.amount, seed.money)}`, revert: () => putSeed(seed, true) });
+        void putSeed(seed, false);
+      }
     },
     [history, ladderSeeds, putSeed],
+  );
+  const changeLadderSeeds = useCallback(
+    (label: string, put: LadderSeed[], gone: LadderSeed[]) => {
+      const before = [...ladderSeeds.filter((s) => put.some((p) => p.id === s.id)), ...gone];
+      const swap = async (now: LadderSeed[], was: LadderSeed[]) => {
+        const out = new Set([...now, ...was].map((s) => s.id));
+        const show = (list: LadderSeed[]) => setSeeds((all) => [...all.filter((s) => !out.has(s.id)), ...list]);
+        show(now);
+        try {
+          await write('/api/ladder-seeds', { method: 'POST', body: JSON.stringify({ put: now, gone: was.filter((s) => !now.some((n) => n.id === s.id)).map((s) => s.id) }) });
+        } catch (e) {
+          show(was);
+          notify((e as Error).message, 'error');
+        }
+      };
+      history.record({ label, revert: () => swap(before, put) });
+      void swap(put, before);
+      notify(label);
+    },
+    [history, ladderSeeds, write, notify],
   );
   // BT-142: `now` in place of `was` (undefined: not there); put back if the server refuses
   const putPlanned = useCallback(
@@ -871,7 +900,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     },
     [history, putSkipped, notify],
   );
-  const dutchLadders = useMemo(() => new Map([...waitingLadders.flatMap((s) => (s.source?.kind === 'dutch-win' ? [[s.source.dutch, s.id] as const] : [])), ...laddersOfDutches(shown)]), [shown, waitingLadders]);
+  const dutchLadders = useMemo(() => new Map([...waitingWins(waitingLadders, shown).flatMap(([k, id]) => (k.startsWith('dutch:') ? [[k.slice('dutch:'.length), id] as const] : [])), ...laddersOfDutches(shown)]), [shown, waitingLadders]);
   const setLadderDismissed = useCallback(
     (win: Pick<ReadyWin, 'key' | 'name'>, dismissed: boolean) => {
       const put = async (on: boolean) => {
@@ -1389,6 +1418,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     startedLadders,
     ladderSeeds,
     waitingLadders,
+    ladderAdds,
+    changeLadderSeeds,
     saveLadderSeed,
     removeLadderSeed,
     dropLadderSeed,

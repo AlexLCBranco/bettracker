@@ -1,6 +1,6 @@
 // The data model. Dates are local calendar dates as "YYYY-MM-DD" strings: never Date objects, never UTC.
 
-import type { BetSource } from './betSource';
+import type { BetSource, WinSource } from './betSource';
 import type { GamePart } from './part';
 import type { OvertimeMark } from './overtime';
 import type { PictureCounts } from './pictures';
@@ -120,11 +120,13 @@ export interface Bet {
   splitFrom?: SplitFrom | null;
   /**
    * BT-138: worked out from all the bets, never saved (src/lib/ladderMoney.ts). `toLadder`: on a won dutch split, how much
-   * of its payout went to a ladder; `fromWin`: on that ladder's first rung, how much of its stake came from there.
+   * of its payout went to a ladder; `fromWin`: on that ladder's first rung (BT-180: or the rung it was added to), how much of its stake came from there.
    * `profit` counts them, so the money is in one place only. Missing = none.
    */
   toLadder?: { amount: number; ladder: string };
   fromWin?: number;
+  /** BT-180: worked out too, never saved: on a running ladder's last rung, the money added that waits for its next one (src/lib/ladderSeed.ts). */
+  waits?: number;
   /** BT-111: how many pictures each description slot holds (read from the database, never written with the bet); missing = none. */
   pictures?: PictureCounts;
   /** ISO timestamps, used for "most recent" ordering. */
@@ -157,6 +159,19 @@ export interface Ladder {
   planned?: PlannedPick[];
   /** BT-170: the plain bets it was started from, by id (a won bet, or the bets its picks were copied from); missing = none, or a ladder from before v0.226.0. */
   from?: string[];
+  /** BT-180: the money added to it, and what its start was joined from, up to this rung (src/lib/ladderAdds.ts); missing = none. */
+  added?: LadderAdd[];
+}
+
+/** BT-180: one piece of money put into a ladder, in the ladder's own money. */
+export interface LadderAdd {
+  id: string;
+  amount: number;
+  /** The book of the win it came from; '' = none. */
+  book: string;
+  /** The win it came from; null = a typed amount. */
+  source: WinSource | null;
+  createdAt: string;
 }
 
 /** BT-142: a bet he means to make, written down before it is placed (src/lib/plannedBets.ts). */
@@ -200,7 +215,7 @@ export const PICK_RESULTS = ['won', 'lost', 'void'] as const;
 export type PickResult = (typeof PICK_RESULTS)[number];
 
 /** What a client sends to create a bet. */
-export type BetInput = Omit<Bet, 'id' | 'createdAt' | 'updatedAt' | 'legs' | 'pictures' | 'toLadder' | 'fromWin'> & { legs: Omit<Leg, 'id'>[] };
+export type BetInput = Omit<Bet, 'id' | 'createdAt' | 'updatedAt' | 'legs' | 'pictures' | 'toLadder' | 'fromWin' | 'waits'> & { legs: Omit<Leg, 'id'>[] };
 
 export const RESULT_LABEL: Record<Result, string> = {
   pending: 'Pending',

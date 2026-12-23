@@ -13,6 +13,7 @@ import { soloSettle } from '@/lib/actuals';
 import { BET_TYPES, RESULT_LABEL, RESULTS, SITUATIONS, type Bet } from '@/lib/types';
 import { clashText, teamClashes } from '@/lib/clash';
 import { quickAddLegs } from '@/lib/quickadd';
+import { sumAdds, withAdded } from '@/lib/ladderAdds';
 import { withPlanned } from '@/lib/ladderPlan';
 import { newRolloverId } from '@/lib/rollover';
 import { nbMark, settleMarks } from '@/lib/noBrainer';
@@ -41,6 +42,7 @@ import { nationalTv } from '@/lib/boxScore';
 import { OccasionTicks, SpecialList } from './Occasion';
 import { stakeNote, winInfo } from '@/lib/ladderStart';
 import { isWinSource } from '@/lib/betSource';
+import { useWinNames } from './LadderMoney';
 import { useHiddenLadder } from './useOpenLadder';
 import { useOffPlan } from './OffPlan';
 import { FORM_WINDOW, FormBar } from './FormBar';
@@ -96,6 +98,9 @@ function FormBody() {
   const [ladderOn, setLadderOn] = useState(!!ladderStart);
   // a ladder that waited for this bet keeps its id; the next bet added starts one of its own
   const [startId, setStartId] = useState(ladderStart?.id);
+  // BT-180: what its money was joined from
+  const joined = (startId && ladderStart?.added) || [];
+  const joinedFrom = useWinNames();
   // the same for the picks planned for it
   const [handed, setHanded] = useState(ladderStart?.planned ? ladderStart : undefined);
   const hiddenLadder = useHiddenLadder();
@@ -251,7 +256,7 @@ function FormBody() {
         const ga = goalAmount.trim() ? parseNumber(goalAmount) : null;
         if (goalAmount.trim() && !(ga != null && ga > 0)) throw new Error('The ladder goal must be an amount above 0');
         const id = startId ?? newRolloverId();
-        const start = () => create({ ...value, ...made, rolloverId: id, banked: false, ladder: withPlanned({ goalRungs: ga == null ? (ladderStart?.goalRungs ?? null) : null, goalAmount: ga, taken: false }, handed?.planned ?? []) });
+        const start = () => create({ ...value, ...made, rolloverId: id, banked: false, ladder: withAdded(withPlanned({ goalRungs: ga == null ? (ladderStart?.goalRungs ?? null) : null, goalAmount: ga, taken: false }, handed?.planned ?? []), joined) });
         saved = handed
           ? await placing(() =>
               undoGroup('New ladder started with the planned picks', `rollover:${id}`, async () => {
@@ -327,7 +332,7 @@ function FormBody() {
   const offPlan = useOffPlan([{ legs: formLegs, betText: f.betText }], gameDateISO ?? todayISO(), !editing && !skipOn && !planned);
   const legsFrom = from?.source.kind === 'pp-legs' ? from.source : null;
   const already = legsFrom ? openBetsFrom(bets, legsFrom, formLegs) : [];
-  const winNote = win && stakeNote(stake, typed?.ok ? typed.money : f.money, win.paid, win.money, win.kept);
+  const winNote = win && stakeNote(stake, typed?.ok ? typed.money : f.money, win.paid + sumAdds(joined), win.money, win.kept);
   const guessed = !!legsFrom && f.type === 'combination' && legsEstimate != null && !oddsOverride && sharesGame(formLegs.map((l) => l.game));
   const lastSport = f.type === 'solo' ? f.sport : (f.legs.at(-1)?.sport ?? defaults.sport);
 
@@ -378,6 +383,11 @@ function FormBody() {
           <div className="space-y-1 rounded-md border border-indigo-500/40 bg-indigo-500/10 px-3 py-2 text-sm text-indigo-200" data-testid="from-win">
             <p>
               From {win.name}: {win.kept != null ? 'its extra win' : 'it'} paid <b className={MONEY_TEXT[win.money] || 'text-white'}>{formatMoney(win.paid, win.money)}</b>.{' '}
+              {ladderOn && joined.length > 0 && (
+                <span data-testid="win-joined">
+                  With <b className={MONEY_TEXT[win.money] || 'text-white'}>{formatMoney(sumAdds(joined), win.money)}</b> from {joinedFrom(joined)}.{' '}
+                </span>
+              )}
               {!ladderOn ? <span className="text-amber-300">⚠ Not a ladder any more: saved as a plain bet, with no link to the {win.what}.</span> : winNote && !winNote.own && <span data-testid="win-stake">{winNote.text}</span>}
             </p>
             {ladderOn && winNote?.own && (
@@ -462,7 +472,13 @@ function FormBody() {
         {rollover && (
           <p className="rounded-md border border-sky-500/40 bg-sky-500/10 px-3 py-2 text-sm text-sky-200" data-testid="rollover-note">
             {rollover.ladder ? (
-              <>Ladder: the whole payout, {formatMoney(rollover.stake, rollover.money)}, goes on this rung.</>
+              rollover.more ? (
+                <>
+                  Ladder: the whole payout, {formatMoney(rollover.stake - rollover.more, rollover.money)}, and the {formatMoney(rollover.more, rollover.money)} added go on this rung.
+                </>
+              ) : (
+                <>Ladder: the whole payout, {formatMoney(rollover.stake, rollover.money)}, goes on this rung.</>
+              )
             ) : (
               <>Rollover: the whole banked payout, {formatMoney(rollover.stake, rollover.money)}, goes on this bet. Its odds multiply the shot&apos;s.</>
             )}

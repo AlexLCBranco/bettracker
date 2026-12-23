@@ -8,10 +8,12 @@ import type { Bet, PlannedPick } from '@/lib/types';
 import { useApp } from './AppProvider';
 import { Autocomplete } from './Autocomplete';
 import { OddsInput } from './OddsInput';
+import { AddMoneyForm } from './LadderMoney';
 import { SkipAsk, SkipWhy } from './Skipped';
 import { skipPick } from '@/lib/skipForm';
 import { chainOrder, ridesOn } from '@/lib/rollover';
 import { asLegs } from '@/lib/ladderLegs';
+import { takesMoney } from '@/lib/ladderSeed';
 import type { Rollover } from './useRollover';
 
 const PLACE = {
@@ -22,7 +24,9 @@ const PLACE = {
 /** The picks planned next on a ladder: added, changed, placed when he is ready, or taken off. Once it is over: LadderAfter. */
 export function LadderPlan({ chain, state, rollover, onGoal }: { chain: Bet[]; state: keyof typeof PLACE; rollover: Rollover; onGoal: (() => void) | null }) {
   const { bets, units, saveSkippedBet, undoGroup, notify } = useApp();
-  // the pick being typed: 'new', 'skip' (BT-146), or the id of the one being changed
+  // BT-180: the money that can be put into it; null: none now
+  const takes = takesMoney(chain);
+  // the pick being typed: 'new', 'skip' (BT-146), 'money' (BT-180), or the id of the one being changed
   const [typing, setTyping] = useState<string | null>(null);
   // BT-146: the planned pick being skipped, waiting for its why
   const [skipping, setSkipping] = useState<string | null>(null);
@@ -111,14 +115,21 @@ export function LadderPlan({ chain, state, rollover, onGoal }: { chain: Bet[]; s
           }}
           onClose={() => setTyping(null)}
         />
+      ) : typing === 'money' && takes ? (
+        <AddMoneyForm ladder={chain[0]!.rolloverId!} money={takes} onClose={() => setTyping(null)} />
       ) : (
-        <div className="flex gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
           <button type="button" className={link} title="A pick you mean to add: it counts for nothing until you place it" onClick={() => setTyping('new')} data-testid="plan-add">
             + Plan next
           </button>
           <button type="button" className={link} title="A bet you did not put on this ladder, and why: it changes nothing on it" onClick={() => setTyping('skip')} data-testid="skip-add">
             + Skipped
           </button>
+          {takes && (
+            <button type="button" className={link} title="Put more money into this ladder: it goes on its next rung" onClick={() => setTyping('money')} data-testid="money-add">
+              Add money…
+            </button>
+          )}
           {onGoal && (
             <button type="button" className={link} title="Give this ladder a goal: the amount you want it to reach" onClick={onGoal} data-testid="goal-add">
               + Goal

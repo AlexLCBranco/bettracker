@@ -235,8 +235,8 @@ export function rowCard(r: BetRow, o: CardOptions = {}): BetCard {
     // BT-118: the legs' odds multiplied, whatever the result (never the 0.00 a dead dutch leg returned)
     odds: formatOdds(chainTotalOdds(r.bets, o.all ?? r.bets), 2),
     ...(s.outcome === 'lost' ? { oddsTitle: `would have paid ${formatMoney(chainWouldPay(r.bets, o.all ?? r.bets), profitMoney(s.bets[0]!.money))}` } : {}),
-    // the only money put in: the first bet's stake
-    stake: stakeText([s.bets[0]!], units),
+    // the money put in: the first bet's stake, and what was added to a ladder since (BT-180)
+    stake: stakeText([{ ...s.bets[0]!, stake: s.stake }], units),
     money: s.bets[0]!.money,
     pill: { label: CHAIN_LABEL[s.outcome], tone: groupTone(chainPending(s.outcome) ? 'pending' : (s.outcome as GroupOutcome)) },
     // its own label, else the one label its bets carry

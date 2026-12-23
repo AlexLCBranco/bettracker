@@ -16,6 +16,7 @@ import { isEstimated } from '@/lib/voidLegs';
 import { GoalBars, RungBar } from './LadderBars';
 import { LadderAfter } from './LadderAfter';
 import { LadderPlan } from './LadderPlan';
+import { AddedRow, useWinNames } from './LadderMoney';
 import { SkippedRow } from './Skipped';
 import { skipsByRung, type SkipDay } from '@/lib/skippedBets';
 import { formatMoney, formatOdds, MONEY_SYMBOL, oddsFromText, ownProfit, parseNumber, profitMoney, winReturn, type MoneyScope } from '@/lib/money';
@@ -76,7 +77,9 @@ import { ppLegsOf } from '@/lib/ppBets';
 import { startedFrom } from '@/lib/ladderFrom';
 import { ladderOrigin } from '@/lib/ladderStart';
 import { ladderFromKind, ladderLine } from '@/lib/ladderLog';
+import { joinedAdds, sumAdds } from '@/lib/ladderAdds';
 import { movedText } from '@/lib/ladderMoney';
+import { seedParts } from '@/lib/ladderSeed';
 import { winKey } from '@/lib/betSource';
 import { useStartLadder } from './LadderReady';
 import { useOpenLadder, useOpenRow } from './useOpenLadder';
@@ -1153,7 +1156,7 @@ const CHAIN_LABEL: Record<ChainOutcome, string> = { pending: 'Pending', open: 'O
  * bet needs, with Add leg and Close.
  */
 function RolloverGroup({ bets: raw, rolloverId, twin, was, day, folds, selected, multi, desc, whatIf = NO_WHATIF, select, settle, annotating, annotate, rollover, ladderLog }: { bets: Bet[]; rolloverId: string } & HalfProps & RowProps) {
-  const { names: nameCasing, remove, undoGroup, bets: allBets, units, dutchNotes, batches, ladderWins, startedLadders, dropLadderSeed, splitShot, joinShot, skippedBets } = useApp();
+  const { names: nameCasing, remove, undoGroup, bets: allBets, units, dutchNotes, batches, ladderWins, startedLadders, dropLadderSeed, splitShot, joinShot, skippedBets, ladderAdds, removeLadderSeed } = useApp();
   // a finished rollover that won can start a ladder with what it paid
   const winOf = winKey({ kind: 'bet-win', of: 'rollover', id: rolloverId });
   const startedId = startedLadders.get(winOf);
@@ -1195,6 +1198,11 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, folds, selected,
   const ladder = isLadder(bets);
   // BT-146: the bets skipped on it, each after the rung it would have followed
   const skips = ladder ? skipsByRung(skippedBets, rolloverId, bets) : null;
+  // BT-180: the money added to it, on the rung each piece went on, and what waits for the next one
+  const adds = ladder ? joinedAdds(bets) : [];
+  const waitingAdds = (ladder && ladderAdds.get(rolloverId)) || [];
+  const joinedStart = (ladder && bets[0]!.ladder?.added) || [];
+  const winNames = useWinNames();
   const progress = ladder ? ladderProgress(bets) : null;
   // a ladder still playing takes more legs: same stake, the odds multiply
   const rung = ladder ? playingRung(bets) : null;
@@ -1271,6 +1279,7 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, folds, selected,
     ...(isOpen && !ladder && splitOffered(rolloverId, allBets, units.unitSizes[money]) ? [{ label: 'Split in half', icon: '½', onClick: () => void splitShot(rolloverId) }] : []),
     ...(isOpen && part ? [{ label: 'Join back', icon: '∪', onClick: () => void joinShot(part.group) }] : []),
     ...(isOpen && !ladder ? [{ label: 'Close shot', icon: '■', onClick: () => rollover.close(bets) }] : []),
+    ...waitingAdds.map((x) => ({ label: `Remove + ${formatMoney(x.amount, x.money)}`, icon: '−', onClick: () => removeLadderSeed(x) })),
     ...(ladder ? [{ label: hasGoal ? 'Change goal' : 'Set goal', icon: '◎', onClick: () => setGoalOpen(true) }] : []),
     ...(ladderLog ? [{ label: 'Show in Bets', icon: '↗', onClick: () => openRow(key, raw) }] : []),
     // BT-36: plan the remaining rungs in the Sim
@@ -1435,6 +1444,7 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, folds, selected,
               >
                 {started.name} · {started.how}
               </Link>
+              {joinedStart.length > 0 && <span data-testid="ladder-joined">{` + ${formatMoney(sumAdds(joinedStart), money)} from ${winNames(joinedStart)}`}</span>}
               {started.warning && (
                 <span className="text-amber-300" title={WARNING_TITLE[ladderFromKind(bets)]} data-testid="ladder-warning">
                   {' · '}⚠ {started.warning}
@@ -1464,7 +1474,7 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, folds, selected,
           )}
           {editor}
         </td>
-        <td className={NUM} data-testid="rollover-stake" data-col="stake" title="The first bet's stake: the rolled stakes are the same money">
+        <td className={NUM} data-testid="rollover-stake" data-col="stake" title={adds.length ? "The first bet's stake and the money added since: the rolled stakes are the same money" : "The first bet's stake: the rolled stakes are the same money"}>
           <span className={MONEY_TEXT[money] || 'text-zinc-200'}>{ts ? <Halves one={{ value: s.stake, units: us && us.stake }} two={{ value: ts.stake, units: tus && tus.stake }} money={money} /> : us && money === 'hypothetical' ? <UnitsAndMoney units={us.stake} money={s.stake} type={money} /> : us ? formatUnits(us.stake) : formatMoney(s.stake, money)}</span>
         </td>
         <td className={`${NUM} text-zinc-200`} data-testid="rollover-odds" data-col="odds" title={[s.baseStake !== s.stake ? `The bets' odds multiplied, the dutch split counted on the whole dutch's stake (${formatMoney(s.baseStake, money)})` : "The bets' odds multiplied (a dutch leg at its combined odds, a void counts 1.00)", s.outcome === 'lost' && `would have paid ${formatMoney(chainWouldPay(raw, allBets), profitMoney(money))}`].filter(Boolean).join(' · ')}>
@@ -1528,7 +1538,7 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, folds, selected,
                   }}
                   data-testid="take"
                 >
-                  Take {formatMoney(s.banked, s.bankedMoney)}
+                  Take {formatMoney(s.banked - s.waits, s.bankedMoney)}
                 </button>
               </>
             )}
@@ -1617,6 +1627,7 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, folds, selected,
       </tr>
       {unfolded && bets.map((b, i) => (
         <Fragment key={b.id}>
+        {adds.map(({ add, at }) => at === i && <AddedRow key={add.id} parts={[add]} amount={add.amount} money={b.money} rung={i + 1} span={COLS - 1} rail={{ node: <Connector last={false} />, cls: TONE_RAIL[tone], end: '' }} />)}
         <BetRow
           b={b}
           twin={inHalf(b, twin)}
@@ -1630,14 +1641,19 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, folds, selected,
           multi={multi}
           desc={desc}
           rollover={rollover}
-          link={{ groupTone: tone, index: i, leg: legOf.get(b.id)!, last: i === bets.length - 1 && !showsLegs(b, folds, ladder) && !skips?.has(i), chainKey: key, chain: bets, ladder, ...(ladder && ladderLog ? { open: () => openRow(`bet:${b.id}`, [b]) } : {}), current: ladder && (b.result === 'pending' || (isOpen && i === bets.length - 1)) }}
+          link={{ groupTone: tone, index: i, leg: legOf.get(b.id)!, last: i === bets.length - 1 && !showsLegs(b, folds, ladder) && !skips?.has(i) && !waitingAdds.length, chainKey: key, chain: bets, ladder, ...(ladder && ladderLog ? { open: () => openRow(`bet:${b.id}`, [b]) } : {}), current: ladder && (b.result === 'pending' || (isOpen && i === bets.length - 1)) }}
         />
         {skips?.get(i)?.map((x, j, l) => {
-          const end = i === bets.length - 1 && j === l.length - 1;
+          const end = i === bets.length - 1 && j === l.length - 1 && !waitingAdds.length;
           return <SkippedRow key={x.id} s={x} day={day} rail={{ node: <Connector last={end} />, cls: TONE_RAIL[tone], end: end ? GROUP_END : '' }} />;
         })}
         </Fragment>
       ))}
+      {unfolded &&
+        waitingAdds.map((x, i) => {
+          const end = i === waitingAdds.length - 1;
+          return <AddedRow key={x.id} parts={seedParts(x)} amount={x.amount} money={x.money} seed={x} rung={bets.length + 1} span={COLS - 1} rail={{ node: <Connector last={end} />, cls: TONE_RAIL[tone], end: end ? GROUP_END : '' }} />;
+        })}
       {/* BT-49: the "what if" box opens under the shot, never widening a column */}
       {whatIfRow}
     </>

@@ -2,7 +2,7 @@
 // unit size set on the Bankroll page. A bet keeps its stake in money plus the unit size in force when it was placed,
 // so changing the unit size later never rewrites old bets. The units view shows stakes and profit as "1u", "+0,45u".
 
-import { MONEY, type Bet, type Money } from './types';
+import { MONEY, type Bet, type Ladder, type Money } from './types';
 
 export type UnitSizes = Record<Money, number | null>;
 export const NO_UNITS: UnitSizes = { real: null, bonus: null, hypothetical: null };
@@ -74,16 +74,19 @@ export const previewText = (units: number, amount: number, money: Money, fmt: (n
  * money functions (profit, summarize, breakdown) give units. Null when any bet has no unit size or the bets mix money
  * types (units of different types are never added together): the caller then shows money.
  */
-export function asUnitBets<T extends Pick<Bet, 'stake' | 'cashout' | 'unitSize' | 'money' | 'toLadder' | 'fromWin'>>(bets: T[]): T[] | null {
+export function asUnitBets<T extends Pick<Bet, 'stake' | 'cashout' | 'unitSize' | 'money' | 'toLadder' | 'fromWin' | 'waits' | 'ladder'>>(bets: T[]): T[] | null {
   if (!bets.length) return null;
   const money = bets[0]!.money;
   const out: T[] = [];
   for (const b of bets) {
     if (!b.unitSize || b.money !== money) return null;
-    out.push({ ...b, stake: b.stake / b.unitSize, cashout: b.cashout == null ? null : b.cashout / b.unitSize, ...(b.toLadder ? { toLadder: { ...b.toLadder, amount: b.toLadder.amount / b.unitSize } } : {}), ...(b.fromWin ? { fromWin: b.fromWin / b.unitSize } : {}) });
+    out.push({ ...b, stake: b.stake / b.unitSize, cashout: b.cashout == null ? null : b.cashout / b.unitSize, ...(b.toLadder ? { toLadder: { ...b.toLadder, amount: b.toLadder.amount / b.unitSize } } : {}), ...(b.fromWin ? { fromWin: b.fromWin / b.unitSize } : {}), ...(b.waits ? { waits: b.waits / b.unitSize } : {}), ...(b.ladder?.added ? { ladder: scaleAdded(b.ladder, 1 / b.unitSize) } : {}) });
   }
   return out;
 }
+
+/** BT-180: a ladder with the money added to it on another scale. Not rounded: there and back must give the same. */
+const scaleAdded = (l: Ladder, k: number): Ladder => (l.added ? { ...l, added: l.added.map((a) => ({ ...a, amount: a.amount * k })) } : l);
 
 /** Valid stored unit sizes (above 0, or null). */
 export function readUnitSizes(raw: unknown): UnitSizes {
@@ -105,23 +108,24 @@ export const moneyPreview = (amount: number, unitSize: number, money: Money, fmt
  * placed with) times today's 1u. Display only: the stored stake and unit size never change. Other bets, H$ bets
  * without a unit size, or no current H$ unit size: the bet as it is.
  */
-export function atCurrentUnit<T extends Pick<Bet, 'money' | 'stake' | 'cashout' | 'unitSize'>>(b: T, current: number | null): T {
+export function atCurrentUnit<T extends Pick<Bet, 'money' | 'stake' | 'cashout' | 'unitSize'> & { ladder?: Ladder | null }>(b: T, current: number | null): T {
   if (b.money !== 'hypothetical' || !b.unitSize || !current || b.unitSize === current) return b;
   const k = current / b.unitSize;
-  return { ...b, stake: round2(b.stake * k), cashout: b.cashout == null ? null : round2(b.cashout * k), unitSize: current };
+  return { ...b, stake: round2(b.stake * k), cashout: b.cashout == null ? null : round2(b.cashout * k), unitSize: current, ...(b.ladder?.added ? { ladder: scaleAdded(b.ladder, k) } : {}) };
 }
 
 /**
  * An edit typed against the shown bet (atCurrentUnit) turned back into the stored bet's scale, so a stake or cash-out
  * typed at today's 1u keeps its units. A patch that sets the unit size or the money type itself is kept as it is.
  */
-export function toStoredPatch<P extends { stake?: number; cashout?: number | null; unitSize?: number | null; money?: Money }>(patch: P, stored: Pick<Bet, 'money' | 'unitSize'>, current: number | null): P {
+export function toStoredPatch<P extends { stake?: number; cashout?: number | null; unitSize?: number | null; money?: Money; ladder?: Ladder | null }>(patch: P, stored: Pick<Bet, 'money' | 'unitSize'>, current: number | null): P {
   if (stored.money !== 'hypothetical' || !stored.unitSize || !current || stored.unitSize === current) return patch;
   if (patch.unitSize !== undefined || (patch.money !== undefined && patch.money !== stored.money)) return patch;
   const k = stored.unitSize / current;
   const out = { ...patch };
   if (out.stake !== undefined) out.stake = round2(out.stake * k);
   if (out.cashout != null) out.cashout = round2(out.cashout * k);
+  if (out.ladder?.added) out.ladder = scaleAdded(out.ladder, k);
   return out;
 }
 

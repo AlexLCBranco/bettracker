@@ -7,6 +7,8 @@ import { todayISO } from '@/lib/dates';
 import { betLabel } from '@/lib/dutch';
 import { asLegs, playingRung, withLeg, withNewLegs, type JoinPlan } from '@/lib/ladderLegs';
 import { formatMoney, formatOdds } from '@/lib/money';
+import { allAdds, withAdded } from '@/lib/ladderAdds';
+import { seedParts } from '@/lib/ladderSeed';
 import { ladderSource } from '@/lib/ladderStart';
 import { canBank, canBeRungOne, payoutOf, canStartLadder, chainLegs, chainOrder, chainSummary, detachPlan, isLadder, ladderOf, newRolloverId, ridesOn } from '@/lib/rollover';
 import { pickForm } from '@/lib/planForm';
@@ -52,12 +54,14 @@ export interface Rollover {
 }
 
 export function useRollover(settle: Settler): Rollover {
-  const { bets, create, update, remove, openNew, notify, undoGroup, units, defaults } = useApp();
+  const { bets, create, update, remove, openNew, notify, undoGroup, units, defaults, ladderAdds } = useApp();
   const hidden = useHiddenLadder();
   const [legFor, setLegFor] = useState<string | null>(null);
   const [legPick, setLegPick] = useState<PlannedPick | null>(null);
   const save = (id: string, patch: Partial<Bet>) => void update(id, patch).catch(() => undefined);
   const chainOf = (b: Bet) => (b.rolloverId ? bets.filter((x) => x.rolloverId === b.rolloverId) : [b]);
+  // BT-180: what the next rung of a ladder carries of the money put into it: what is in it, and what waited for this rung
+  const addsFor = (chain: Bet[]) => [...allAdds(chainOrder(chain)), ...(ladderAdds.get(chain[0]!.rolloverId ?? '') ?? []).flatMap(seedParts)];
   const self: Rollover = {
     chainOf,
     canBank: (b) => canBank(b, chainOf(b), bets),
@@ -87,7 +91,8 @@ export function useRollover(settle: Settler): Rollover {
           stake: s.banked,
           // a won bonus rung pays its winnings as real money
           money: s.bankedMoney,
-          ladder: ladder ? withPlanned({ ...ladderOf(chain), taken: false }, rest) : undefined,
+          ladder: ladder ? withAdded(withPlanned({ ...ladderOf(chain), taken: false }, rest), addsFor(chain)) : undefined,
+          more: s.waits,
           source: ladderSource(chain),
           shot: ladder ? undefined : { odds: s.odds, banked: s.banked, stake: s.stake, unitSize: first.unitSize ?? units.unitSizes[first.money] },
           onSaved: (bet) => {
@@ -192,8 +197,10 @@ export function useRollover(settle: Settler): Rollover {
             void [_i, _c, _u, _p];
             // BT-170: a copy keeps which bets it was made from
             const start = plan.kind === 'start' ? { stake, ladder: { ...plan.patch.ladder!, ...goal, ...(plan.keep ? { from: plan.gone.map((b) => b.id) } : {}) } } : {};
+            // BT-180: the next rung takes the money that waited for it
+            const next = plan.kind === 'next' ? { ladder: withAdded(plan.patch.ladder!, addsFor(plan.chain!)) } : {};
             const copied = plan.keep ? { placedDate: todayISO(), labelLink: '', labelWhy: '' } : {};
-            await create({ ...bet, ...plan.patch, ...copied, ...start, unitSize: units.unitSizes[plan.money], rolloverId: id, banked: false, wouldHave: null, source: plan.chain ? ladderSource(plan.chain) : null } as BetInput, {});
+            await create({ ...bet, ...plan.patch, ...copied, ...start, ...next, unitSize: units.unitSizes[plan.money], rolloverId: id, banked: false, wouldHave: null, source: plan.chain ? ladderSource(plan.chain) : null } as BetInput, {});
           }
         } catch (e) {
           // nothing was put together: the bets stay
@@ -224,7 +231,7 @@ export function useRollover(settle: Settler): Rollover {
       const last = s.bets.at(-1)!;
       const before = last.ladder;
       save(last.id, { ladder: { ...ladderOf(chain), taken: true } });
-      settle.record(`rollover:${last.rolloverId}`, `Taken: ${formatMoney(s.banked, s.bankedMoney)}`, () => save(last.id, { ladder: before }));
+      settle.record(`rollover:${last.rolloverId}`, `Taken: ${formatMoney(s.banked - s.waits, s.bankedMoney)}${s.waits ? ` · the ${formatMoney(s.waits, s.bankedMoney)} added since waits on its own again` : ''}`, () => save(last.id, { ladder: before }));
     },
     detach(b) {
       const chain = chainOf(b);
