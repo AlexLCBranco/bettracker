@@ -18,14 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-175 — "Show total swing" on every day's header too
-**In short:** Each day's header gets its own small "swing" switch; the one at the top stays and still turns it on everywhere.
-**Batch:** B
-**Why (owner, 2026-12-23):** "the show total swing button should be available on every days header" and "keep that original total swing button there to show the total swing everywhere".
-**What:** A small "Swing" switch at the end of each day's header line shows the swing figures (BT-97) for that day's rows and that day's net only. The switch at the top is unchanged: on, every day shows its swing and the per-day switches read as on; off, each day goes back to its own switch. Like the top one, a day's switch is not remembered after a reload.
-**Tests:** e2e: one day's switch shows swing on that day only; the top switch shows it on all; turning the top one off leaves a day turned on by hand still on.
-**Estimate:** build ~20 min · suite ~5 min
-
 ### BT-174 — A Settings page, starting with "bank every win under 1.80 by itself"
 **In short:** A new Settings tab where you tick once that every bet under shot odds is banked when it wins, plus the app's other switches in one place.
 **Batch:** C

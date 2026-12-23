@@ -41,7 +41,7 @@ import { headline } from '@/lib/headline';
 import { periodRange, type Period } from '@/lib/period';
 import { PeriodSwitch, usePeriod } from '@/components/Period';
 import { Headline } from '@/components/Headline';
-import { SwingContext, SwingTotal } from '@/components/Swing';
+import { SwingContext, SwingTotal, type SwingControl } from '@/components/Swing';
 import { RESULT_LABEL, RESULTS, type Bet } from '@/lib/types';
 import { parseTab, settleCount, moveKey, nextKey, rowKeys, tabBets, tabDays, TAB_LABEL, TAB_TITLE, TABS, type Tab } from '@/lib/view';
 
@@ -339,6 +339,9 @@ function Bets() {
   const folds = useFolds(true);
   // BT-97: off by default and not remembered
   const [swingOn, setSwingOn] = useState(false);
+  // BT-175: each day's own switch, kept while the one for every day is on
+  const [swingDays, setSwingDays] = useView<string[]>('swing-days', NO_DAYS);
+  const swing = useMemo<SwingControl>(() => ({ all: swingOn, days: new Set(swingDays), toggle: (d) => setSwingDays((s) => [...toggleKey(new Set(s), d)]) }), [swingOn, swingDays, setSwingDays]);
 
   // a click on empty space (outside the table rows and the bar) clears the selection
   useEffect(() => {
@@ -593,12 +596,12 @@ function Bets() {
 
       <section ref={tableBox} className="card px-2 pb-2" onClickCapture={onTableClick} onContextMenu={onTableMenu}>
         {loaded ? (
-          <SwingContext.Provider value={swingOn}>
           <BetTable
             multi={multi}
             desc={desc}
             whatIf={whatIf}
             games={games}
+            swing={swing}
             top={planned.rows}
             days={tableDays}
             hideLegs
@@ -611,7 +614,6 @@ function Bets() {
             rollover={rollover}
             empty={tab === 'today' ? 'No bets placed or finishing today.' : tab === 'open' ? 'Nothing open: every bet is settled.' : tab === 'planned' ? (planned.any ? '' : plannedBets.length ? 'No planned bets match this search.' : 'Nothing planned: write a bet down in the line above.') : tab === 'settled' ? 'Nothing settled yet.' : tab === 'banked' ? 'Nothing banked: Bank a won or cashed-out bet to roll its payout on.' : all.length ? 'No bets match these filters.' : undefined}
           />
-          </SwingContext.Provider>
         ) : (
           <p className="py-10 text-center text-sm text-zinc-500">Loading…</p>
         )}

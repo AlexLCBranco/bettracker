@@ -70,7 +70,7 @@ import type { Rollover } from './useRollover';
 import { CopyCardsButton, useCopyCards } from './CardsCopy';
 import { partTag, type GamePart } from '@/lib/part';
 import { PartTag } from './PartChips';
-import { SwingLine, SwingTotal } from './Swing';
+import { SwingContext, SwingLine, SwingSwitch, SwingTotal, type SwingControl } from './Swing';
 import { rambleBetUrl, rambleGameUrl } from '@/lib/ramble';
 import { ppLegsOf } from '@/lib/ppBets';
 import { startedFrom } from '@/lib/ladderFrom';
@@ -402,6 +402,8 @@ interface TableProps {
   whatIf?: WhatIfControl;
   /** BT-50: the days showing their games instead of their bets, and what a click on a game does. */
   games?: GamesControl;
+  /** BT-175: the days showing their swing; without it no day has the switch. */
+  swing?: SwingControl;
   /** What it says with no rows; '' = nothing (the rows of `top` are all there is). */
   empty?: string;
   /** BT-58: a subtotal row after each week (the All tab). */
@@ -426,7 +428,7 @@ export interface GamesControl {
  * two lines: the bet text (wraps, never cut) and a muted line with game, sport, market, book and tags. A dutch is a
  * summary row with one such block per split under it. A click selects a row (keyboard settling), a double click edits.
  */
-export function BetTable({ days, selected, select, settle, annotating, annotate, rollover, multi = NO_KEYS, desc = NO_DESC, whatIf = NO_WHATIF, games = NO_GAMES, empty = 'No bets yet. Type one in the quick-add line above.', weekly = false, ladderLog, hideLegs = false, top }: TableProps) {
+export function BetTable({ days, selected, select, settle, annotating, annotate, rollover, multi = NO_KEYS, desc = NO_DESC, whatIf = NO_WHATIF, games = NO_GAMES, swing, empty = 'No bets yet. Type one in the quick-add line above.', weekly = false, ladderLog, hideLegs = false, top }: TableProps) {
   const folds = useFolds(hideLegs);
   const [unitsView] = useUnitsView();
   const { names, gameLinks, bets: allBets, dutchNotes } = useApp();
@@ -478,7 +480,7 @@ export function BetTable({ days, selected, select, settle, annotating, annotate,
             </tr>
           )}
           {days.map((d, di) => (
-            <Fragment key={`${d.date}-${d.rows[0] ? rowKey(d.rows[0]) : `skipped-${d.section ?? ''}`}`}>
+            <SwingContext.Provider key={`${d.date}-${d.rows[0] ? rowKey(d.rows[0]) : `skipped-${d.section ?? ''}`}`} value={!!swing && (swing.all || swing.days.has(d.date))}>
               {/* BT-151: a gap before each day but the first */}
               {!d.flat && di > 0 && (
                 <tr aria-hidden data-testid="day-gap">
@@ -514,7 +516,7 @@ export function BetTable({ days, selected, select, settle, annotating, annotate,
                       )}
                       {/* BT-93: the day's note, the same one the Calendar shows */}
                       <DayNoteChip date={d.date} open={noteDay === `${d.section ?? ''}${d.date}`} onOpen={(o) => setNoteDay(o ? `${d.section ?? ''}${d.date}` : null)} />
-                      <DayMenu date={d.date} rows={d.rows} games={games} openNote={() => setNoteDay(`${d.section ?? ''}${d.date}`)} />
+                      <DayMenu date={d.date} rows={d.rows} games={games} swing={swing} openNote={() => setNoteDay(`${d.section ?? ''}${d.date}`)} />
                     </span>
                     <span className="flex flex-col items-end tabular-nums text-zinc-400" data-testid="day-totals">
                       {d.nets.length > 0 && (
@@ -544,6 +546,7 @@ export function BetTable({ days, selected, select, settle, annotating, annotate,
                         </span>
                         {/* BT-97 */}
                         <SwingTotal bets={d.rows.flatMap(rowBets)} testId="day-swing" className="ml-2" />
+                        {swing && <SwingSwitch date={d.date} control={swing} />}
                       </span>
                     </span>
                   </div>
@@ -615,7 +618,7 @@ export function BetTable({ days, selected, select, settle, annotating, annotate,
                   </tr>
                 );
               })()}
-            </Fragment>
+            </SwingContext.Provider>
           ))}
         </tbody>
       </table>
@@ -645,7 +648,7 @@ function DayLinks({ date }: { date: string }) {
 }
 
 /** BT-154: a right-click on a day's heading: what the heading's own links and buttons do. */
-function DayMenu({ date, rows, games, openNote }: { date: string; rows: DayGroup['rows']; games: GamesControl; openNote(): void }) {
+function DayMenu({ date, rows, games, swing, openNote }: { date: string; rows: DayGroup['rows']; games: GamesControl; swing?: SwingControl; openNote(): void }) {
   const { copy } = useCopyCards();
   const { dayNotes } = useApp();
   const link = (label: string, url: string): MenuItem => ({ label, icon: '↗', onClick: () => window.open(url, '_blank', 'noopener,noreferrer') });
@@ -662,6 +665,7 @@ function DayMenu({ date, rows, games, openNote }: { date: string; rows: DayGroup
             ]
           : []),
         { label: dayNotes[date] ? 'Edit note' : '+ note', icon: '✎', onClick: openNote },
+        ...(swing && !swing.all ? [{ label: swing.days.has(date) ? 'Hide swing' : 'Show swing', icon: '±', onClick: () => swing.toggle(date) }] : []),
         link('NBA', nbaSlateUrl(date)),
         link('Football', footballDayUrl(date)),
       ]}

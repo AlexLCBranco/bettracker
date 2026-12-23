@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-23
+- BT-175 — A "Swing" switch on every day (v0.232.0)
+  Each day's header ends with a small "Swing" switch for that day's bets and total only; "Show total swing" at the top still shows every day, and turning it off leaves each day as you had it.
 - BT-177 — A bet's line says when its game starts or started (v0.231.0)
   The small line under a bet, a dutch and each bet inside a rollover or dutch shows "21:00" before the game and "started 14:15" once it is on or over; NBA games only, nothing when the time is not known.
 - BT-176 — No "Bank" on a rollover that is a shot already (v0.230.2)

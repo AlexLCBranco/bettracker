@@ -7,9 +7,38 @@ import { formatMoney } from '@/lib/money';
 import { swingOf, swingTotals, unmarkedText } from '@/lib/swing';
 import type { Bet } from '@/lib/types';
 
-/** On while the Bets page's "Show total swing" switch is on (off by default, not remembered). */
+/** On for what is under it: the period's figure, or one day of the table (its own switch, or the page's "Show total swing"). */
 export const SwingContext = createContext(false);
 export const useSwing = () => useContext(SwingContext);
+
+/** BT-175: which days show their swing: `all` is the page's "Show total swing", over the days' own switches. */
+export interface SwingControl {
+  all: boolean;
+  days: ReadonlySet<string>;
+  toggle(date: string): void;
+}
+
+/** BT-175: a day's own switch, at the end of its header. While the page's is on it reads as on and waits. */
+export function SwingSwitch({ date, control }: { date: string; control: SwingControl }) {
+  const on = control.all || control.days.has(date);
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      disabled={control.all}
+      className={`ml-2 rounded px-1 text-[10px] font-semibold leading-4 ${on ? 'bg-sky-500/25 text-sky-100' : 'text-zinc-500 hover:bg-zinc-800 hover:text-white'}`}
+      title={control.all ? 'On for every day: "Show total swing" above is on' : `${on ? 'Hide' : 'Show'} this day's swing: profit if it wins + stake if it loses`}
+      onClick={(e) => {
+        e.stopPropagation();
+        control.toggle(date);
+      }}
+      data-testid="day-swing-switch"
+    >
+      Swing
+    </button>
+  );
+}
 
 const tone = (n: number) => (n > 0 ? 'text-emerald-400/80' : n < 0 ? 'text-red-400/80' : 'text-zinc-400');
 const TITLE = 'Swing: the full distance between winning and losing (profit if it wins + stake if it loses)';
