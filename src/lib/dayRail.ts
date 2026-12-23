@@ -1,7 +1,7 @@
 // BT-169: what the rail at the right of the bets table says: the app's day in money, its games with the bets on each, and
 // one bet's row in full. Pure; src/components/DayRail.tsx draws it, from what the page already loaded.
 
-import { findNbaGame, markGameKey, type NbaGame, type NbaSchedule } from './boxScore';
+import { findNbaGame, markGameKey, teamOf, type NbaGame, type NbaSchedule } from './boxScore';
 import { countBets, type BetRow } from './dutch';
 import { gameMatchKey } from './gamesInvolved';
 import { ownProfit, ownStake, profit } from './money';
@@ -9,6 +9,7 @@ import { rambleDay } from './ramble';
 import { chainAsBet, chainsOf, chainSummary } from './rollover';
 import { onlyBet } from './shotRow';
 import { displayGame } from './table';
+import { teamNights, slateTv, type TeamNights } from './teamNights';
 import { gameTeams, splitGames, type NameCasing } from './tidy';
 import { MONEY, type Bet, type Money } from './types';
 import { asUnitBets } from './units';
@@ -76,6 +77,17 @@ export function dayMoney(bets: Bet[]): DayMoney[] {
   });
 }
 
+export interface RailSide extends TeamNights {
+  name: string;
+  tricode: string;
+}
+
+/** BT-179: an NBA game's two teams as its name has them, each with its nights, and its national TV ('' = none). */
+export interface RailNba {
+  sides: [RailSide, RailSide];
+  tv: string;
+}
+
 export interface RailGame {
   key: string;
   name: string;
@@ -83,20 +95,36 @@ export interface RailGame {
   start: string;
   /** Bets on it, a dutch or a rollover counted once. */
   bets: number;
+  /** Null for a game that is not in the NBA schedule. */
+  nba: RailNba | null;
 }
 
 const startOf = (g: NbaGame | null, schedule: NbaSchedule) => (g && schedule.games.find((x) => x[0] === g.id)?.[4]) || '';
+
+function nbaOf(g: NbaGame | null, name: string, schedule: NbaSchedule, index: Map<string, string>): RailNba | null {
+  if (!g) return null;
+  const side = (team: string): RailSide => {
+    const tricode = teamOf(index, team)!;
+    return { name: team, tricode, ...teamNights(schedule, g.id, tricode) };
+  };
+  const [a, b] = gameTeams(name) as [string, string];
+  return { sides: [side(a), side(b)], tv: slateTv(schedule.games.find((x) => x[0] === g.id)?.[5]) };
+}
 
 /** Every game of a day: the ones with a bet and the rest of the NBA's, by start time; a start not known goes last. */
 export function railGames(date: string, bets: Bet[], schedule: NbaSchedule, index: Map<string, string>, names?: NameCasing): RailGame[] {
   const mine = bets.filter((b) => (b.gameDate || b.placedDate) === date);
   return rambleDay(date, { bets: mine, schedule, names })
-    .games.map((g) => ({
-      key: g.key,
-      name: g.name,
-      start: startOf(findNbaGame(schedule, index, g.key, date), schedule),
-      bets: g.hasBet ? countBets(mine.filter((b) => b.legs.some((l) => gameMatchKey(l.game) === g.key))).count : 0,
-    }))
+    .games.map((g) => {
+      const nba = findNbaGame(schedule, index, g.name, date);
+      return {
+        key: g.key,
+        name: g.name,
+        start: startOf(nba, schedule),
+        bets: g.hasBet ? countBets(mine.filter((b) => b.legs.some((l) => gameMatchKey(l.game) === g.key))).count : 0,
+        nba: nbaOf(nba, g.name, schedule, index),
+      };
+    })
     .sort((a, b) => (a.start && b.start ? a.start.localeCompare(b.start) : a.start ? -1 : b.start ? 1 : 0));
 }
 

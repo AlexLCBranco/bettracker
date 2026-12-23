@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-23
+- BT-179 — "Tonight" panel: B2B, 3in4 and TV on each game (v0.237.0)
+  Each NBA game in the panel has the slate's marks: a yellow "B2B" (its dot on the left for the 1st night, on the right for the 2nd) and a purple "3in4" next to the team, and a green "TV" at the end; when a line is too full, the teams are written short (POR @ MIN).
 - BT-178 — Your record on that market, under a bet's notes (v0.236.0)
   Click a bet and, under Pre and Post, the right-hand panel says how you have done on its market so far (bets, won–lost, win rate, net, the last five as green and red squares you can click), then the same for the player or team when you bet on it before; a first time says "First bet on this market".
 - BT-173 — Analytics: "Banked wins" (v0.235.0)

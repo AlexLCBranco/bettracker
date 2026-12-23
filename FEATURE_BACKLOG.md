@@ -18,15 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-179 — "Tonight" panel: back-to-back, 3 in 4 and TV on each game
-**In short:** Each game in the Tonight panel shows the usual marks: a team on a back-to-back, on 3 games in 4 nights, and a national TV game.
-**Batch:** D
-**Why (owner, 2026-12-23, on the Tonight panel):** "put the usual slate information here too like b2b and 3in 4 and tv".
-**Read in the code (Claude chat):** the app already knows national TV from the NBA schedule it reads (`nationalTv` in `src/lib/boxScore.ts`, `/api/nba-schedule`). It has no back-to-back or 3-in-4 figure today.
-**What:** On each NBA game's line, small chips in calendarkit's colours and words: "B2B" (yellow) and "3in4" next to the team they belong to, "TV" at the end. Work them out from the schedule the app already loads; if that schedule does not hold the days before and after, say so in the report instead of adding a new download on every page load. The line keeps one height; chips never push the bet count out of line. Football games: nothing new.
-**Tests:** unit: B2B and 3in4 from a fixture schedule, both legs, both teams. e2e: a TV game with a B2B team shows both chips.
-**Estimate:** build ~35 min · suite ~5 min
-
 ### BT-180 — Ladders: join waiting amounts, and add money to a ladder that is running
 **In short:** Two waiting ladder amounts can be joined into one, and a waiting or typed amount can be put into a ladder that already exists.
 **Batch:** E

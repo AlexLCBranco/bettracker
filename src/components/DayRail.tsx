@@ -28,6 +28,7 @@ import { useApp } from './AppProvider';
 import { ProfitText } from './BetTable';
 import { GameLinkMarks } from './GameLinkMarks';
 import { MarketRecords } from './MarketRecord';
+import { RailGameName } from './RailGameName';
 import { ConfidenceMark } from './Confidence';
 import { DayNoteBlock } from './DayNote';
 import { plannedOdds } from './LadderPlan';
@@ -159,7 +160,7 @@ function Day({ bets, game, onGame }: { bets: Bet[]; game: string | null; onGame(
               <li key={g.key}>
                 <button
                   type="button"
-                  className={`flex w-full items-baseline gap-2 rounded px-1.5 py-1 text-left ${on ? 'bg-sky-500/25 text-sky-100' : 'hover:bg-zinc-800'}`}
+                  className={`flex w-full items-baseline gap-2 rounded px-1.5 py-1 text-left has-data-short:items-center ${on ? 'bg-sky-500/25 text-sky-100' : 'hover:bg-zinc-800'}`}
                   aria-pressed={on}
                   title={on ? 'Show every bet again' : `Show only the bets on ${g.name}`}
                   onClick={() => onGame(on ? null : { key: g.key, game: g.name })}
@@ -167,7 +168,11 @@ function Day({ bets, game, onGame }: { bets: Bet[]; game: string | null; onGame(
                   data-game={g.key}
                 >
                   <span className="w-10 shrink-0 text-xs tabular-nums text-zinc-500">{startTime(g.start)}</span>
-                  <span className={`min-w-0 flex-1 [overflow-wrap:anywhere] ${g.bets ? 'text-zinc-100' : 'text-zinc-400'}`}>{g.name}</span>
+                  {g.nba ? (
+                    <RailGameName key={JSON.stringify(g.nba)} nba={g.nba} className={g.bets ? 'text-zinc-100' : 'text-zinc-400'} />
+                  ) : (
+                    <span className={`min-w-0 flex-1 [overflow-wrap:anywhere] ${g.bets ? 'text-zinc-100' : 'text-zinc-400'}`}>{g.name}</span>
+                  )}
                   {g.bets > 0 && (
                     <span className="shrink-0 rounded-full bg-emerald-500/20 px-1.5 text-xs font-semibold text-emerald-200" data-testid="rail-game-bets">
                       {g.bets} {g.bets === 1 ? 'bet' : 'bets'}
