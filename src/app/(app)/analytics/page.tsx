@@ -6,10 +6,12 @@ import { useApp } from '@/components/AppProvider';
 import { ProfitText } from '@/components/BetTable';
 import { FixOldBets } from '@/components/FixOldBets';
 import { LineHits } from '@/components/LineHits';
+import { BankedWins } from '@/components/BankedWins';
+import { SMALL_TITLE, SmallMark } from '@/components/SmallSample';
 import { SkippedBox } from '@/components/Skipped';
 import { skipsShown } from '@/lib/skippedBets';
 import { overtimeSummary } from '@/lib/overtimeSummary';
-import { breakdown, vsNeeds, comboReport, DIMENSION_LABEL, DIMENSIONS, isSmallSample, partBySport, SMALL_SAMPLE, sortRows, type Dimension, type Row, type SortKey } from '@/lib/analytics';
+import { breakdown, vsNeeds, comboReport, DIMENSION_LABEL, DIMENSIONS, isSmallSample, partBySport, sortRows, type Dimension, type Row, type SortKey } from '@/lib/analytics';
 import { formatDate } from '@/lib/dates';
 import { dutchHitReport } from '@/lib/hits';
 import { dutchStats, dutchTypeRows, onlyDutchType, type TypeRow } from '@/lib/dutchStats';
@@ -51,9 +53,9 @@ const COLUMNS: { key: SortKey; label: string; title?: string }[] = [
 const tone = (n: number | null) => (n == null || n === 0 ? 'text-zinc-400' : n > 0 ? 'text-emerald-400' : 'text-red-400');
 
 // BT-67: the page's sections as tabs; the chosen one is in the address (/analytics?tab=dutches)
-const TABS = ['overview', 'calendar', 'dutches', 'combinations', 'cashouts'] as const;
+const TABS = ['overview', 'calendar', 'dutches', 'combinations', 'cashouts', 'banked'] as const;
 type Tab = (typeof TABS)[number];
-const TAB_LABEL: Record<Tab, string> = { overview: 'Overview', calendar: 'Calendar', dutches: 'Dutches', combinations: 'Combinations', cashouts: 'Cash-outs' };
+const TAB_LABEL: Record<Tab, string> = { overview: 'Overview', calendar: 'Calendar', dutches: 'Dutches', combinations: 'Combinations', cashouts: 'Cash-outs', banked: 'Banked wins' };
 const parseTab = (v: string | null): Tab => (TABS.includes(v as Tab) ? (v as Tab) : 'overview');
 
 export default function AnalyticsPage() {
@@ -484,6 +486,8 @@ function Analytics() {
           </section>
         </>
       )}
+      {/* BT-173 */}
+      {tab === 'banked' && <BankedWins bets={bets} fmt={(n, signed) => fmt(n, signed, profitScope)} />}
       {tab === 'cashouts' && (
         <>
           {/* BT-37: what cashing out did, by the would-haves set on cash-outs (W / L on a cashed-out bet) */}
@@ -510,16 +514,6 @@ function Analytics() {
       )}
 
     </div>
-  );
-}
-
-/** BT-65: the hover text of a faded row. */
-const SMALL_TITLE = `Small sample: fewer than ${SMALL_SAMPLE} settled bets, too few to read as a finding`;
-
-function SmallMark() {
-  return (
-    // drawn by CSS, so the cell's text stays the number alone
-    <span className="ml-1 cursor-help text-[10px] text-amber-300/70 after:content-['◔']" title={SMALL_TITLE} aria-label="small sample" data-testid="small-sample" />
   );
 }
 

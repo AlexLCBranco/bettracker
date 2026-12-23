@@ -18,17 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-173 — Analytics: what banking did, to judge the 1.80 line
-**In short:** A new Analytics section shows how banked wins ended up and what the result would have been with the line at 1.70 or 2.00.
-**Batch:** C
-**Why (owner, 2026-12-23):** "banked shot conversion should appear somehow in analytics cause i gotta figure out if 1,8 is a line i should have or if i should lower it to 1,7 or increase it to 2 theres a lot of branches here".
-**What:** Section "Banked wins", split by sport like the rest, counting only chains that are over:
-- One row per range of the first bet's odds: 1.10–1.32 (Mini), 1.33–1.50 (Semi), then 1.51–1.59, 1.60–1.69, 1.70–1.79. Columns: banked, became a shot that won, lost on a later bet, conversion %, net as it happened, net if each had been kept as a plain win, and the difference (green when banking paid).
-- A second small table, "Where the line sits": for 1.70, 1.80 (now) and 2.00, the net of the same bets if that had been the line: wins at or over it kept as wins, wins under it rolled as they really were. For the 2.00 row the wins between 1.80 and 1.99 were never rolled, so that row says "not known: 12 wins at 1.80–1.99 were not rolled" with their count and win rate instead of a made-up number.
-- Banked wins still waiting are counted apart ("4 still waiting") and are in no percentage.
-**Tests:** unit on a fixture with chains in every range, won and lost, and waiting ones; the 2.00 row never invents a figure. e2e: the section shows per sport.
-**Estimate:** build ~60 min · suite ~5 min
-
 ### BT-178 — Bet detail: your record on that market in the empty space
 **In short:** Under a bet's notes in the right-hand panel, a small block shows how you have done on that market so far.
 **Batch:** D

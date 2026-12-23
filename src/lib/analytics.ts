@@ -113,7 +113,7 @@ export const SMALL_SAMPLE = 10;
 export const isSmallSample = (r: Pick<Row, 'wins' | 'losses'>) => r.wins + r.losses < SMALL_SAMPLE;
 
 /** A bet's sport or market: its legs' single value, "Mixed" when they differ, "Not set" when none is entered. */
-function legValue(b: Bet, k: 'sport' | 'market'): { key: string; label: string } {
+export function legValue(b: Bet, k: 'sport' | 'market'): { key: string; label: string } {
   const seen = new Map<string, string>();
   for (const l of b.legs) {
     const v = l[k].trim();

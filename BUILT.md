@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-23
+- BT-173 — Analytics: "Banked wins" (v0.235.0)
+  A new tab shows, per sport, how the wins you banked ended up by their odds, the net against keeping each as a plain win, and the same bets with the line at 1.70 or 2.00 (2.00 says "not known" while wins at 1.80–1.99 were never rolled).
 - BT-172 — Net box: "Banked as wins" (v0.234.0)
   While a banked win waits for its next bet, a line under the net says what the net would be if every one of them simply counted as won, per kind of money, following the period and the filters.
 - BT-174 — A Settings page (v0.233.0)
