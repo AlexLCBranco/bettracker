@@ -98,6 +98,8 @@ the whole website, but a redesign wider than a backlog item asks for is talked t
 - The day rail (BT-169, `src/lib/dayRail.ts`, `src/components/DayRail.tsx`): only from 1815px wide (`useRailRoom`), so the table keeps its 1416px; narrower, nothing of it exists. It fetches nothing. `detail` (the row shown in it) is set by a click on the row itself,
   never by its buttons, and is `quiet` in the view history like the selected row. A rollover counts its first stake there, and money kinds are never added together.
   the actions cell; never widen a column for one row. The no brainer tint is `NB_TINT` on the `<tr>`.
+- His record in the rail (BT-178, `src/lib/marketRecord.ts`, `src/components/MarketRecord.tsx`): a bet is on a market (or a player, `subjectOf`) when EVERY leg is, same sport, as in Analytics. The bets the money switch shows, settled only, the open row left out
+  with its whole dutch, chain or split shot; one net per kind of money. "First bet on this market" is said only when no bet of any kind has it.
 - A ladder on bonus money: what a rung puts on the next one, and in which money, is `ridesOn` (`src/lib/rollover.ts`): a won bonus rung rides its winnings only, as REAL money
   (`bankedMoney` on the chain, never the first bet's `money`); lost, it costs no real money. The Bonus filter keeps such a ladder whole (`byMoney`).
 - Starting a ladder ("New ladder", `src/components/NewLadder.tsx`): a won or cashed-out-in-profit bet becomes rung 1 (`canStartLadder`); a won rollover or one-sided dutch (`src/lib/ladderWins.ts`,

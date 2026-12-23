@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-23
+- BT-178 — Your record on that market, under a bet's notes (v0.236.0)
+  Click a bet and, under Pre and Post, the right-hand panel says how you have done on its market so far (bets, won–lost, win rate, net, the last five as green and red squares you can click), then the same for the player or team when you bet on it before; a first time says "First bet on this market".
 - BT-173 — Analytics: "Banked wins" (v0.235.0)
   A new tab shows, per sport, how the wins you banked ended up by their odds, the net against keeping each as a plain win, and the same bets with the line at 1.70 or 2.00 (2.00 says "not known" while wins at 1.80–1.99 were never rolled).
 - BT-172 — Net box: "Banked as wins" (v0.234.0)

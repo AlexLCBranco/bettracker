@@ -621,7 +621,7 @@ function Bets() {
         )}
       </section>
       </div>
-      {wide && loaded && <DayRail bets={scoped} open={detail} onClose={() => setDetail(null)} game={gameFilter?.key ?? null} onGame={setGameFilter} />}
+      {wide && loaded && <DayRail bets={scoped} open={detail} onClose={() => setDetail(null)} onOpen={setDetail} game={gameFilter?.key ?? null} onGame={setGameFilter} />}
       </div>
       {marquee && <div aria-hidden className="pointer-events-none fixed z-40 rounded-sm border border-sky-400/70 bg-sky-400/10" style={marquee} data-testid="marquee" />}
       {multiActive && <BulkBar rows={multiRows} rollover={rollover} clear={() => setMulti(new Set())} fmt={(n, signed) => formatMoney(n, scope, signed)} />}

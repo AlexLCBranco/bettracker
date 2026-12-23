@@ -18,15 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-178 — Bet detail: your record on that market in the empty space
-**In short:** Under a bet's notes in the right-hand panel, a small block shows how you have done on that market so far.
-**Batch:** D
-**Why (owner, 2026-12-23, on the empty space under a bet's detail):** "stats for the market selected is a candidate for that dead space under the bet thing really cool idea there".
-**Claude chat's reading, not confirmed by the owner:** "the market" is the bet's Market field (ML, MORE ASS, Shots 1h …) and the stats are his own past bets on it, not the player's numbers. If that is wrong, the report says so and the item goes back.
-**What:** In the detail panel (BT-169's rail), under Pre and Post: "MORE ASS · NBA": bets, won–lost, win rate, net in units, and the last 5 as small green and red squares, newest first, each a click to that bet. A dutch or combination shows one such line per different market in it. Then the same line for the same player or team when the bet names one already seen before. Settled bets only, the open bet itself left out. Nothing to show (first bet on that market): one grey line "First bet on this market". It asks the server for nothing: the bets are on the page.
-**Tests:** unit: the figures for a market with wins, losses, voids and a cash-out; a dutch with two markets. e2e: click a bet, the block shows; first-time market shows the grey line.
-**Estimate:** build ~40 min · suite ~5 min
-
 ### BT-179 — "Tonight" panel: back-to-back, 3 in 4 and TV on each game
 **In short:** Each game in the Tonight panel shows the usual marks: a team on a back-to-back, on 3 games in 4 nights, and a national TV game.
 **Batch:** D

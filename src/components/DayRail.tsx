@@ -27,6 +27,7 @@ import { LabelChip } from './Annotator';
 import { useApp } from './AppProvider';
 import { ProfitText } from './BetTable';
 import { GameLinkMarks } from './GameLinkMarks';
+import { MarketRecords } from './MarketRecord';
 import { ConfidenceMark } from './Confidence';
 import { DayNoteBlock } from './DayNote';
 import { plannedOdds } from './LadderPlan';
@@ -65,7 +66,7 @@ const NOT_EMPTY = 'tr:not([aria-hidden]), header, a, button, input, textarea, se
 type GamePick = { key: string; game: string };
 
 /** `bets`: the ones the money switch shows. `open`: the row clicked in the table, by its key. */
-export function DayRail({ bets, open, onClose, game, onGame }: { bets: Bet[]; open: string | null; onClose(): void; game: string | null; onGame(g: GamePick | null): void }) {
+export function DayRail({ bets, open, onClose, onOpen, game, onGame }: { bets: Bet[]; open: string | null; onClose(): void; onOpen(key: string): void; game: string | null; onGame(g: GamePick | null): void }) {
   const { bets: all } = useApp();
   const row = useMemo(() => rowOfKey(open, all), [open, all]);
   const box = useRef<HTMLElement>(null);
@@ -99,7 +100,7 @@ export function DayRail({ bets, open, onClose, game, onGame }: { bets: Bet[]; op
   }, [showing]);
   return (
     <aside ref={box} className="card sticky top-16 min-w-0 flex-1 self-start overflow-y-auto p-4 text-sm" aria-label={row ? 'Bet' : 'Today'} data-testid="day-rail">
-      {row ? <BetDetail key={open} row={row} onClose={onClose} /> : <Day bets={bets} game={game} onGame={onGame} />}
+      {row ? <BetDetail key={open} row={row} bets={bets} onClose={onClose} onOpen={onOpen} /> : <Day bets={bets} game={game} onGame={onGame} />}
     </aside>
   );
 }
@@ -220,7 +221,7 @@ function Line({ label, title, testId, children }: { label: string; title: string
   );
 }
 
-function BetDetail({ row, onClose }: { row: BetRow; onClose(): void }) {
+function BetDetail({ row, bets: shown, onClose, onOpen }: { row: BetRow; bets: Bet[]; onClose(): void; onOpen(key: string): void }) {
   const { bets: all, names, dutchNotes, gameLinks, nba, update, saveDutchNote, undoGroup } = useApp();
   const [unitsView] = useUnitsView();
   const bets = rowBets(row);
@@ -320,6 +321,8 @@ function BetDetail({ row, onClose }: { row: BetRow; onClose(): void }) {
           </section>
         );
       })}
+
+      <MarketRecords row={row} bets={shown} onOpen={onOpen} />
     </div>
   );
 }
