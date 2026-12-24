@@ -36,19 +36,6 @@ Blocked: waits for gauntlet GT-111
 **Tests:** unit: the split on a fixture with every choice, both answers and no answer, wins and losses; "Both" as two bets. e2e: the section appears with one Angle bet.
 **Estimate:** build ~35 min · suite ~5 min
 
-### BT-189 — Ladders: the "Join…" list says what it is
-**In short:** The list that opens under a waiting line after "Join…" reads as a choice, not as a stray duplicate line.
-**Batch:** H
-**Why (owner, 2026-12-23, on the list opened under "Waiting for its first bet: H$ 1.747,52 from Jenkins 20 pts or 6 ass"):** "its phrased weirdly".
-**What:**
-- The list gets a visible heading above its rows: "Join with:" (today "Join it with" is only an aria-label). The "Add to a ladder…" list gets "Add to:".
-- Each row in the Join list ends with what the join makes: "→ makes H$ 3.495,04".
-- When two waiting amounts come from the same dutch, their "from" text tells them apart by the side that won ("from Jenkins 20 pts" / "from Jenkins 6 ass"), on the waiting lines and in the list. If the stored source cannot tell which split an amount came from, say so in the build notes instead of inventing it.
-- While a list is open, its button looks pressed, so it is clear which line the list belongs to.
-- Keep the alignment; no "…" truncation.
-**Tests:** unit: the two sides of one dutch get different "from" texts. e2e: open "Join…" on one of two equal waiting lines; "Join with:" is visible and the row shows "→ makes H$ 3.495,04"; clicking it leaves one line of H$ 3.495,04.
-**Estimate:** build ~20 min · suite ~5 min
-
 ### BT-190 — Units totals add up like the cards
 **In short:** A day's total in units is the same number you get by adding its cards.
 **Batch:** I

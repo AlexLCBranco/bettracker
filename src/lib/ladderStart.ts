@@ -12,8 +12,9 @@ import { betsOfWin, betWin } from './ladderWins';
 import { formatMoney, MONEY_SYMBOL, profitMoney } from './money';
 import { ticketView, type PPBatch, type TicketResult, type TicketView } from './pp';
 import { winLadders } from './ladderSeed';
-import { chainOrder, chainPending, chainSummary } from './rollover';
-import type { NameCasing } from './tidy';
+import { bankableResult, chainOrder, chainPending, chainSummary } from './rollover';
+import { betLabel } from './dutch';
+import { tidyText, type NameCasing } from './tidy';
 import type { Bet, Money } from './types';
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -154,10 +155,39 @@ export function winName(source: WinSource | null, o: NameInput): string {
   return ppOf(source, o.batches)?.name ?? betWinName(source, o.bets, o.notes, o.names) ?? 'a win deleted since';
 }
 
+/** The dutch a win's money came from; none for any other source. */
+const dutchOf = (s: WinSource, bets: Bet[]): Bet[] => {
+  const id = s.kind === 'dutch-win' ? s.dutch : s.kind === 'bet-win' && s.of === 'dutch' ? s.id : null;
+  return id ? chainOrder(bets.filter((b) => b.dutchId === id)) : [];
+};
+const splitText = (b: Bet, names?: NameCasing) => tidyText(b.betText || betLabel(b), names);
+
+/**
+ * BT-189: the side of a dutch whose payout is the ladder's money: "Jenkins 20 pts". Read from the dutch as it is: a double
+ * win rides every winning side but the smallest (`dutchExtra`). Null when the source is no dutch, or its win is gone.
+ */
+export function winSide(source: WinSource, o: NameInput): string | null {
+  const dutch = dutchOf(source, o.bets);
+  const sides = source.kind === 'dutch-win' ? (dutchExtra(dutch)?.riding ?? []).map((r) => r.bet) : dutch.filter(bankableResult);
+  return sides.map((b) => splitText(b, o.names)).filter(Boolean).join(' and ') || null;
+}
+
+/** Several waiting amounts, each named from its pieces; pieces from dutches that say the same are named by the side that won, when that tells them apart. */
+export function winNamesApart(lists: { source: WinSource | null }[][], o: NameInput): string[] {
+  // the name alone would not do: "20 pts or 6 ass" and "6 ass or 20 pts" are the same dutch logged twice
+  const like = (s: WinSource) => {
+    const dutch = dutchOf(s, o.bets);
+    return !dutch.length || o.notes[dutch[0]!.dutchId!]?.name?.trim() ? winName(s, o) : dutch.map((b) => splitText(b, o.names).toLowerCase()).sort().join('\n');
+  };
+  const sides = new Map<string, Set<string | null>>();
+  for (const { source: s } of lists.flat()) if (s) sides.set(like(s), (sides.get(like(s)) ?? new Set()).add(winSide(s, o)));
+  return lists.map((parts) => winNames(parts, o, (s) => (sides.get(like(s))!.size > 1 && winSide(s, o)) || winName(s, o)));
+}
+
 /** The same for several pieces: "AD or Trae and PP 7, Batch 18/12"; the typed ones are said once. */
-export function winNames(parts: { source: WinSource | null }[], o: NameInput): string {
+export function winNames(parts: { source: WinSource | null }[], o: NameInput, nameOf = (s: WinSource) => winName(s, o)): string {
   const typed = parts.filter((p) => !p.source).length;
-  return [...parts.flatMap((p) => (p.source ? [winName(p.source, o)] : [])), ...(typed ? [typed > 1 ? `${typed} typed amounts` : 'a typed amount'] : [])].join(' and ');
+  return [...parts.flatMap((p) => (p.source ? [nameOf(p.source)] : [])), ...(typed ? [typed > 1 ? `${typed} typed amounts` : 'a typed amount'] : [])].join(' and ');
 }
 
 export interface WinInfo {

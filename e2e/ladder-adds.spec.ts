@@ -29,7 +29,12 @@ test('the two lines of H$ 1.747,52 become one of H$ 3.495,04, go into a running 
   // joined, undone, joined again
   const join = async () => {
     await lines.filter({ hasText: /jenkins/i }).getByRole('button', { name: 'Join…' }).click();
-    await page.getByRole('group', { name: 'Join it with' }).getByRole('button', { name: /butler/i }).filter({ hasText: tag }).click();
+    const list = page.getByRole('group', { name: 'Join with:' });
+    await expect(list.getByText('Join with:', { exact: true })).toBeVisible();
+    const other = list.getByRole('button', { name: /butler/i }).filter({ hasText: tag });
+    await expect(other).toHaveText(/→ makes H\$\s3\.495,04$/);
+    if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-189.png` });
+    await other.click();
     await expect(lines).toHaveCount(1);
   };
   await join();
@@ -49,7 +54,7 @@ test('the two lines of H$ 1.747,52 become one of H$ 3.495,04, go into a running 
 
   // into the ladder: its rung is being played, so it waits for the next one
   await lines.getByRole('button', { name: 'Add to a ladder…' }).click();
-  await page.getByRole('group', { name: 'Add it to' }).getByRole('button', { name: new RegExp(`${tag} rung one`, 'i') }).click();
+  await page.getByRole('group', { name: 'Add to:' }).getByRole('button', { name: new RegExp(`${tag} rung one`, 'i') }).click();
   await expect(lines).toHaveCount(0);
   const row = page.locator(`[data-rollover-id="lad-${tag}"]`);
   const added = page.getByTestId('ladder-added').filter({ hasText: tag });

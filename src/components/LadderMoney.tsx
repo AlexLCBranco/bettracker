@@ -5,7 +5,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { LadderSeed } from '@/lib/ladderSeed';
-import { winNames } from '@/lib/ladderStart';
+import { winNames, winNamesApart } from '@/lib/ladderStart';
 import { formatMoney, MONEY_SYMBOL } from '@/lib/money';
 import { newRolloverId } from '@/lib/rollover';
 import type { LadderAdd, Money } from '@/lib/types';
@@ -17,6 +17,12 @@ import { MONEY_TEXT } from './moneyStyle';
 export function useWinNames() {
   const { bets, batches, dutchNotes, names } = useApp();
   return (parts: Pick<LadderAdd, 'source'>[]) => winNames(parts, { bets, batches, notes: dutchNotes, names });
+}
+
+/** BT-189: the same for the waiting amounts of one list, told apart when two came from dutches of one name. */
+export function useNamesApart() {
+  const { bets, batches, dutchNotes, names } = useApp();
+  return (lists: Pick<LadderAdd, 'source'>[][]) => winNamesApart(lists, { bets, batches, notes: dutchNotes, names });
 }
 
 /** A typed amount for a running ladder; it is out of the bankroll at once, like a new ladder's start. */

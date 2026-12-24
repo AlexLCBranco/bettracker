@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-24
+- BT-189 — Ladders: the "Join…" list says what it is (v0.241.1)
+  The lists under a waiting line are headed "Join with:" and "Add to:", each amount to join says what it makes ("→ makes H$ 3.495,04"), the open list's button looks pressed, and two amounts from dutches of one name say which side won.
 - BT-188 — Ladder goal starts at 20 units (v0.241.0)
   Every new ladder starts with a goal of 20u of its own money (H$ 20.000,00 at H$ 1.000,00 per unit), to change or clear; goal boxes take "20u" or an amount and show the other, and Settings has "Default ladder goal (units)".
 - BT-187 — Ladder bets: start from a pending or planned bet (v0.240.0)

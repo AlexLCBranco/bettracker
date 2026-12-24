@@ -19,7 +19,7 @@ import type { Bet, Money } from '@/lib/types';
 import { readStake } from '@/lib/units';
 import { useApp } from './AppProvider';
 import { GoalBox } from './GoalBox';
-import { useWinNames } from './LadderMoney';
+import { useNamesApart } from './LadderMoney';
 import { MoneySelect } from './Money';
 import { MONEY_TEXT } from './moneyStyle';
 import { dutchLadderPath } from './useOpenLadder';
@@ -277,7 +277,7 @@ export function WaitingLadders({ sel }: { sel: string | null }) {
   const { waitingLadders, removeLadderSeed, changeLadderSeeds, loaded, bets, names } = useApp();
   const firstBet = useFirstBet();
   const router = useRouter();
-  const from = useWinNames();
+  const namesOf = useNamesApart();
   // BT-180: money put into a running ladder is a line of that ladder
   const seeds = useMemo(() => startingSeeds(waitingLadders, bets), [waitingLadders, bets]);
   const running = useMemo(() => ladderItems(bets).filter(isPlaying), [bets]);
@@ -288,6 +288,8 @@ export function WaitingLadders({ sel }: { sel: string | null }) {
     if (picked) document.querySelector(`[data-key="${picked}"]`)?.scrollIntoView({ block: 'nearest' });
   }, [picked]);
   if (!loaded || !seeds.length) return null;
+  const nameOf = new Map(namesOf(seeds.map(seedParts)).map((name, i) => [seeds[i]!.id, name]));
+  const from = (s: LadderSeed) => nameOf.get(s.id);
   const amountOf = (s: LadderSeed) => <b className={MONEY_TEXT[s.money] || 'text-white'}>{formatMoney(s.amount, s.money)}</b>;
   const join = (s: LadderSeed, other: LadderSeed) => {
     const one = joinSeeds(s, other, newRolloverId());
@@ -299,6 +301,8 @@ export function WaitingLadders({ sel }: { sel: string | null }) {
     setPicking(null);
   };
   const more = 'rounded border border-zinc-700 px-2 py-0.5 text-xs text-zinc-200 hover:border-zinc-500 hover:text-white';
+  // the button whose list is open looks pressed
+  const pressed = 'rounded border border-indigo-400 bg-indigo-600/40 px-2 py-0.5 text-xs text-white';
   const choice = 'flex w-full flex-wrap items-baseline gap-x-3 px-3 py-1.5 text-left text-sm hover:bg-zinc-900';
   const line = (s: LadderSeed) => {
     const others = seeds.filter((x) => x.id !== s.id && x.money === s.money);
@@ -309,24 +313,27 @@ export function WaitingLadders({ sel }: { sel: string | null }) {
       buttons: (
         <>
           {others.length > 0 && (
-            <button type="button" className={more} aria-expanded={open === 'join'} title="Make this and another waiting amount one" onClick={() => toggle('join')}>
+            <button type="button" className={open === 'join' ? pressed : more} aria-expanded={open === 'join'} title="Make this and another waiting amount one" onClick={() => toggle('join')}>
               Join…
             </button>
           )}
           {ladders.length > 0 && (
-            <button type="button" className={more} aria-expanded={open === 'ladder'} title="Put it into a ladder that is running: it goes on that ladder's next rung" onClick={() => toggle('ladder')}>
+            <button type="button" className={open === 'ladder' ? pressed : more} aria-expanded={open === 'ladder'} title="Put it into a ladder that is running: it goes on that ladder's next rung" onClick={() => toggle('ladder')}>
               Add to a ladder…
             </button>
           )}
         </>
       ),
       list: open && (open === 'join' ? others : ladders).length > 0 && (
-        <div role="group" aria-label={open === 'join' ? 'Join it with' : 'Add it to'} className="max-h-64 w-full divide-y divide-zinc-800 overflow-y-auto rounded-md border border-zinc-800" onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), setPicking(null))}>
+        <div role="group" aria-label={open === 'join' ? 'Join with:' : 'Add to:'} className="w-full space-y-1 pb-1" onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), setPicking(null))}>
+          <p className="px-3 text-xs font-semibold text-zinc-400">{open === 'join' ? 'Join with:' : 'Add to:'}</p>
+          <div className="max-h-64 divide-y divide-zinc-800 overflow-y-auto rounded-md border border-zinc-800">
           {open === 'join'
             ? others.map((x) => (
                 <button key={x.id} type="button" className={choice} onClick={() => join(s, x)}>
                   {amountOf(x)}
-                  <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">from {from(seedParts(x))}</span>
+                  <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">from {from(x)}</span>
+                  <span className="shrink-0 text-xs text-zinc-400">→ makes {formatMoney(joinSeeds(s, x, s.id)!.amount, s.money)}</span>
                 </button>
               ))
             : ladders.map((x) => (
@@ -335,6 +342,7 @@ export function WaitingLadders({ sel }: { sel: string | null }) {
                   <span className="shrink-0 text-xs text-zinc-400">{ladderNext(x.bets, formatMoney)}</span>
                 </button>
               ))}
+          </div>
         </div>
       ),
     };
@@ -346,7 +354,7 @@ export function WaitingLadders({ sel }: { sel: string | null }) {
         return (
         <div key={s.id} className={`flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1.5 text-sm text-zinc-200 ${picked === `rollover:${s.id}` ? 'bg-indigo-500/20' : ''}`} data-testid="ladder-waiting" data-seed={s.id} data-key={`rollover:${s.id}`} data-selected={picked === `rollover:${s.id}` || undefined}>
           <span className="min-w-0 [overflow-wrap:anywhere]">
-            <span className="font-semibold text-indigo-200">Waiting for its first bet:</span> {amountOf(s)} from {from(seedParts(s))}
+            <span className="font-semibold text-indigo-200">Waiting for its first bet:</span> {amountOf(s)} from {from(s)}
             {s.goalRungs != null && <span className="text-zinc-400"> · goal {s.goalRungs} rungs</span>}
             {s.goalRungs == null && s.goalAmount != null && <span className="text-zinc-400"> · goal {formatMoney(s.goalAmount, profitMoney(s.money))}</span>}
           </span>
