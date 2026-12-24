@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-24
+- BT-192 — "Tonight" panel: each team on its own line (v0.243.0)
+  Every game takes two lines, one per team, each with that team's own marks (TV on the home team's line); the start time and the bet count are written once, across both.
 - BT-191 — "Tonight" panel: football from My Slate, and hide a sport (v0.242.0)
   The games list has the football matches you starred on footykit's My Slate, plus any football game with a bet; "NBA" and "Football" next to "Games" hide that sport's games with no bet and say how many ("Football · 3 hidden"), also after a reload.
 - BT-190 — Units totals add up like the cards (v0.241.2)

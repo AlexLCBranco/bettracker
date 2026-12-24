@@ -11,7 +11,7 @@ import { chainAsBet, chainLegs, chainsOf, chainSummary, isLadder } from './rollo
 import { onlyBet } from './shotRow';
 import { displayGame } from './table';
 import { teamNights, slateTv, type TeamNights } from './teamNights';
-import { gameTeams, isFootball, splitGames, type NameCasing } from './tidy';
+import { gameSeparator, gameTeams, isFootball, splitGames, type NameCasing } from './tidy';
 import { MONEY, type Bet, type Money } from './types';
 import { asUnitBets, perUnit } from './units';
 import { tabBets, tabDays } from './view';
@@ -150,6 +150,20 @@ export function railGames(date: string, bets: Bet[], schedule: NbaSchedule, inde
   });
   const rest = slate.filter((m) => !listed.has(m)).map((m): RailGame => ({ key: m.key, name: m.name, start: m.start, sport: 'Football', bets: 0, nba: null }));
   return [...games, ...rest].sort((a, b) => (a.start && b.start ? a.start.localeCompare(b.start) : a.start ? -1 : b.start ? 1 : 0));
+}
+
+/** BT-192: a team's line in the list, with that team's own marks. */
+export interface RailLine extends RailSide {
+  /** What stands before the name: "@" ("x" in football) on the second line. */
+  before: string;
+  /** The game's national TV, on the home team's line ('' = none). */
+  tv: string;
+}
+
+/** BT-192: a game's two lines, in the order of its name; none when it does not name two teams. */
+export function railLines(g: Pick<RailGame, 'name' | 'sport' | 'nba'>): RailLine[] {
+  const sides = g.nba?.sides ?? gameTeams(g.name).map((name): RailSide => ({ name, tricode: '', b2b: [], threeInFour: null }));
+  return sides.map((s, i) => ({ ...s, before: i ? gameSeparator(g.sport ?? '').trim() : '', tv: (i && g.nba?.tv) || '' }));
 }
 
 export interface RailChip {

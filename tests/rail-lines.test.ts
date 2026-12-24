@@ -1,0 +1,26 @@
+// BT-192: a game in the "Tonight" list is two lines, each with its own team's marks.
+import { describe, expect, it } from 'vitest';
+import { bet, leg } from './helpers';
+import { teamIndex } from '@/lib/boxScore';
+import { railGames, railLines } from '@/lib/dayRail';
+
+const DAY = '2026-12-13';
+// the Sixers played yesterday; the Magic play tomorrow, and it is their 3rd game in 4 days
+const games = [['1', '2026-12-12', 'PHI', 'BOS'], ['2', DAY, 'PHI', 'ORL', `${DAY}T23:30:00Z`, 'ESPN'], ['3', '2026-12-11', 'ORL', 'MIA'], ['4', '2026-12-14', 'ORL', 'ATL']];
+const list = (game?: string, sport = 'Football') => railGames(DAY, game ? [bet({ gameDate: DAY, legs: [leg({ game, sport })] })] : [], { teams: [], games: games as never }, teamIndex());
+
+describe('the lines of a game', () => {
+  it('NBA: away, then "@" home with the TV; each its own marks', () => {
+    expect(railLines(list()[0]!)).toEqual([
+      { before: '', name: '76ers', tricode: 'PHI', b2b: [2], threeInFour: null, tv: '' },
+      { before: '@', name: 'Magic', tricode: 'ORL', b2b: [1], threeInFour: ['2026-12-11', DAY, '2026-12-14'], tv: 'ESPN' },
+    ]);
+  });
+  it('football: home, then "x" away, no marks', () => {
+    const g = list('Flamengo vs Palmeiras').find((x) => x.sport === 'Football')!;
+    expect(railLines(g).map((l) => [l.before, l.name, l.b2b.length, l.tv])).toEqual([['', 'Flamengo', 0, ''], ['x', 'Palmeiras', 0, '']]);
+  });
+  it('a game that names no two teams has none: its text is shown', () => {
+    expect(railLines(list('Wimbledon final', 'Tennis').find((x) => x.sport === null)!)).toEqual([]);
+  });
+});

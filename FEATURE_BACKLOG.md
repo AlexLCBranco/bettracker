@@ -36,23 +36,6 @@ Blocked: waits for gauntlet GT-111
 **Tests:** unit: the split on a fixture with every choice, both answers and no answer, wins and losses; "Both" as two bets. e2e: the section appears with one Angle bet.
 **Estimate:** build ~35 min · suite ~5 min
 
-### BT-192 — Tonight: each team on its own line
-**In short:** Every game in the Tonight list takes two lines, one per team, each with that team's own marks.
-**Batch:** I
-**Why (owner, 2026-12-23, on the Tonight list):** "ok here we gonna need to do the system for games: team a - information @ team b - information maybe 2 collumns here makes sense i dont know yet" · on the two layouts drawn in chat: "3a i think but it will take several attempts until we get this right".
-**Read in the code (Claude chat):** one line per game today (`src/components/DayRail.tsx`, `RailGameName`): time, away name and chips, "@", home name and chips, the bet count. BT-179's rule: an NBA line is always one height.
-**What:**
-- A game is two lines: the away team with its marks (B2B, 3in4), then "@" and the home team with its marks. The TV mark sits on the home line.
-- The time (left) and the bet count (right) are written once and sit across both lines.
-- Every game is the same height (two lines); names go short before a mark is cut, as today.
-- A football game ("Home x Away", BT-78) is two lines too.
-- A game with a bet keeps its brighter look; a click still shows only that game's bets.
-- The list gets about twice as tall: on a big night it scrolls inside the rail. The owner knows.
-- This is a first version: the owner expects to change it after using it. A team's line is where more information will go later; add nothing now that he did not ask for.
-- No "…" truncation.
-**Tests:** unit: a game gives two lines, each with its own team's marks. e2e: a night with an NBA game where both teams have marks shows them on separate lines, and the bet count once.
-**Estimate:** build ~30–40 min · suite ~5 min
-
 ### BT-193 — Net header: four boxes, one meaning each
 **In short:** The numbers at the top (net, banked, ladders) become four boxes with plain labels.
 **Batch:** J

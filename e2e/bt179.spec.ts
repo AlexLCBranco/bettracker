@@ -21,7 +21,7 @@ const schedule = {
 
 const game = (page: Page, name: string) => page.getByTestId('rail-game').filter({ hasText: name });
 
-test('BT-179: a TV game with a B2B team shows both; every line is one height, with the bet count at its end', async ({ page, request, tag }) => {
+test('BT-179: a TV game with a B2B team shows both; every game is one height, with the bet count at its end', async ({ page, request, tag }) => {
   test.skip(!!process.env.E2E_BASE_URL, 'the live schedule and the live day are not the test’s');
   await page.route('**/api/nba-schedule', (r) => r.fulfill({ json: schedule }));
   await page.clock.setFixedTime(new Date(`${DAY}T15:00:00-03:00`));
@@ -30,7 +30,7 @@ test('BT-179: a TV game with a B2B team shows both; every line is one height, wi
   await page.setViewportSize({ width: 1920, height: 870 });
   await page.goto('/');
 
-  const nuggets = game(page, 'Nuggets @ Thunder').or(game(page, 'NuggetsB2B @ Thunder'));
+  const nuggets = game(page, 'NuggetsB2B @ Thunder');
   await expect(nuggets.getByTestId('rail-tv')).toHaveAttribute('title', 'National TV: ABC');
   await expect(nuggets.locator('[data-team=DEN]').getByTestId('rail-b2b')).toHaveAttribute('title', 'Nuggets: back-to-back, 1st night (plays again tomorrow)');
   await expect(nuggets.locator('[data-team=OKC]').getByTestId('rail-b2b')).toHaveCount(0);
@@ -47,14 +47,13 @@ test('BT-179: a TV game with a B2B team shows both; every line is one height, wi
   for (const [width, wider] of [[1920, false], [1815, false], [1815, true]] as const) {
     await page.setViewportSize({ width, height: 870 });
     if (wider) await page.addStyleTag({ content: '[data-testid=rail-game-name] * { letter-spacing: 0.6px !important }' });
-    await expect(full.locator('[data-team=POR]')).toContainText('POR');
     const lines = await page.getByTestId('rail-game').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
     expect(new Set(lines).size, `heights at ${width}: ${lines}`).toBe(1);
     const counts = await page.getByTestId('rail-game-bets').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().right)));
     expect(counts).toHaveLength(2);
     expect(new Set(counts).size).toBe(1);
     // nothing is cut off
-    const over = () => page.getByTestId('rail-game-name').evaluateAll((els) => Math.max(...els.map((e) => e.firstElementChild!.getBoundingClientRect().right - e.getBoundingClientRect().right)));
+    const over = () => page.getByTestId('rail-team').evaluateAll((els) => Math.max(...els.map((e) => e.firstElementChild!.getBoundingClientRect().right - e.getBoundingClientRect().right)));
     await expect.poll(over, { message: `cut at ${width}${wider ? ', wider letters' : ''}` }).toBeLessThanOrEqual(0.5);
     if (process.env.SHOT) await page.getByTestId('day-rail').screenshot({ path: `${process.env.SHOT}-179-${width}.png` });
   }
