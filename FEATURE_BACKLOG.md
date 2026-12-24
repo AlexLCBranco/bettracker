@@ -228,4 +228,17 @@ Nothing is estimated: where a number cannot be known the cell says so (CLAUDE.md
 **Tests:** unit: the pair made from one form, the undo, "the same" breaking on any change to one; the totals equal two hand-typed bets. e2e: mark No brainer, save, one row "×2" and the day's count says 2 bets; settle it once, both are won; roll on one, two rows; a dutch from the Betting Tool the same.
 **Estimate:** build ~70 min · suite ~10 min
 
+### BT-213 — Ladders page: the empty right side shows the climb and your record
+**In short:** On a wide screen the Ladders page gets a right column: a chart of the selected ladder's climb toward its goal, and your ladder record under it.
+**Batch:** P
+**From I-9**
+**Why (owner, 2026-12-24, on the Ladders page with nothing right of the table):** "the ladder tab has some dead space lets figure out what should be placed in there". He agreed to Claude chat's pick: the climb chart on top and the record under it; the next rung's game was left out because the Bets page's rail already shows it.
+**Read in the code (Claude chat):** the page's lists are `BetTable` rows that stop at 1416px (BT-150), so on his 1900px screen about 450px at the right is empty. The record already exists lower on the page (`data-testid="ladder-record"` in `src/components/LadderLog.tsx`, figures from `ladderRecord` in `src/lib/ladderLog.ts`: tiles and the table "By where they came from"). The Bets page does the same with its day rail from 1815px (`useRailRoom`, BT-169).
+**What:** From the width at which the Bets page shows its rail, the Ladders page has a right column that stays in view while the lists scroll. Narrower, nothing changes from today.
+1. "The climb": for the ladder whose row is selected (with none selected, the open ladder played most recently; with none open, the last one finished): one step per rung, the money riding after each rung as a rising line of steps, the goal as a line across with its amount, lost as a drop to 0 in red, the rung being played as a dotted step to what it would pay. Under it one sentence in words ("Rung 2 of a ladder to H$ 20.000,00: H$ 6.407,56 riding, 32% of the way."). Money added on the way (BT-180) is marked on its step. A ladder with no goal shows no goal line.
+2. "Your ladders": the record block that exists today moves here unchanged (its tiles and "By where they came from"), per kind of money as now; it is no longer drawn under the lists at this width, so it is never on the page twice.
+The column fetches nothing and adds no figure of its own: every number is one the page already works out. The selected row is `quiet` in the view history, like the rail's.
+**Tests:** unit: the chart's steps for a ladder won to its goal, one lost at rung 3, one being played, one with money added, one with no goal. e2e at 1920: the column shows, selecting another ladder changes the chart, the record is on the page once; at 1280 the page is as before.
+**Estimate:** build ~70 min · suite ~5 min
+
 ## Held (needs the owner's "go"; never built from "build the backlog")
