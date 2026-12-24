@@ -37,9 +37,10 @@ test('no brainer: toggle from the row, tinted row and chip, kept after a reload,
   expect((await betsTagged(request, tag))[0]!.noBrainer).toBe(false);
 });
 
-test('no brainer: "#nb" on the quick-add line', async ({ page, request, tag }) => {
+test('no brainer: "#nb" on the quick-add line, logged twice (BT-212)', async ({ page, request, tag }) => {
   await page.goto('/');
   await page.getByTestId('quick-add').fill(`R$10 @2 ${tag} lakers ml #nb`);
   await page.getByTestId('quick-add').press('Enter');
-  await expect.poll(async () => (await betsTagged(request, tag)).map((b) => [b.betText, b.noBrainer])).toEqual([[`${tag} lakers ml`, true]]);
+  const one = [`${tag} lakers ml`, true];
+  await expect.poll(async () => (await betsTagged(request, tag)).map((b) => [b.betText, b.noBrainer])).toEqual([one, one]);
 });
