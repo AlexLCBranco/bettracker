@@ -90,13 +90,12 @@ const LINKS = [
   { href: '/pp', label: 'PP' },
   // BT-76
   { href: '/missions', label: 'Missions' },
-  // BT-174
-  { href: '/settings', label: 'Settings' },
 ];
 
 function Frame({ children }: { children: ReactNode }) {
   const { bets, missions, openNew, form, dutchForm, toast, loadError, moneyForm, openMoney, undo, lastUndo } = useApp();
   const path = usePathname();
+  const onPage = (href: string) => path === href || (href !== '/' && path.startsWith(`${href}/`));
   const due = useMemo(() => settleCount(bets, todayISO()), [bets]);
   const pending = useMemo(() => countBets(bets).pending, [bets]);
   // BT-76: missions close to their end with work left
@@ -143,7 +142,7 @@ function Frame({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col">
       <header className="sticky top-0 z-30 border-b border-zinc-800 bg-black/90 backdrop-blur">
-        {/* BT-174: closer together on a narrower window: "Settings" takes no room from the quick-add box */}
+        {/* BT-174: closer together on a narrower window, so the quick-add box keeps its room */}
         <div className="flex h-14 items-center gap-5 px-4 max-[1700px]:gap-3">
           <Link href="/" className="flex items-center gap-2 font-bold">
             <span className="grid h-8 w-8 place-items-center rounded-lg bg-white text-black">↗</span>
@@ -165,7 +164,7 @@ function Frame({ children }: { children: ReactNode }) {
           <nav className="flex items-center gap-4 text-sm max-[1700px]:gap-3">
             {LINKS.map((l) => (
               <span key={l.href} className="inline-flex items-center">
-                <Link href={l.href} className={path === l.href || (l.href !== '/' && path.startsWith(`${l.href}/`)) ? 'font-semibold text-white' : 'text-zinc-400 hover:text-white'}>
+                <Link href={l.href} className={onPage(l.href) ? 'font-semibold text-white' : 'text-zinc-400 hover:text-white'}>
                   {l.label}
                 </Link>
                 {l.href === '/' && due > 0 && (
@@ -187,6 +186,7 @@ function Frame({ children }: { children: ReactNode }) {
               </span>
             ))}
           </nav>
+          <SettingsGear active={onPage('/settings')} />
         </div>
       </header>
       <main className="w-full flex-1 px-4 pb-8 pt-3">
@@ -214,6 +214,18 @@ function Frame({ children }: { children: ReactNode }) {
       <ResultOffer />
       <SiteVersion />
     </div>
+  );
+}
+
+/** BT-194: the Settings page (BT-174), a gear at the far right of the top bar; white on its page, as a page link is. */
+function SettingsGear({ active }: { active: boolean }) {
+  return (
+    <Link href="/settings" className={`flex-none ${active ? 'text-white' : 'text-zinc-400 hover:text-white'}`} aria-label="Settings" aria-current={active ? 'page' : undefined} title="Settings" data-testid="settings-gear">
+      <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={active ? 2.4 : 1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <circle cx="12" cy="12" r="3" />
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-2.8 1.17V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-2.9-1.08l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 3.2 14H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.27 7.2l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 10 3.09V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 2.9 1.18l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 20.91 10H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+      </svg>
+    </Link>
   );
 }
 

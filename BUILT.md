@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-24
+- BT-194 — Settings is a gear at the right of the top bar (v0.245.0)
+  "Settings" left the row of pages; the gear at the far right opens the same page and is white while you are on it.
 - BT-193 — Net header: four boxes, one meaning each (v0.244.0)
   The top of the Bets and Analytics pages shows "Settled", "Banked, still riding", "If banked count as wins" and "In ladders now" as boxes of one size, in units the money is under each number; an empty box is not drawn.
 - BT-192 — "Tonight" panel: each team on its own line (v0.243.0)

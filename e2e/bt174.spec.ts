@@ -4,7 +4,7 @@ import type { Page } from '@playwright/test';
 import { betsTagged, createBet, expect, saved, test } from './helpers';
 
 const openSettings = async (page: Page) => {
-  await page.getByRole('navigation').getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('banner').getByRole('link', { name: 'Settings' }).click();
   await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
 };
 const toBets = (page: Page) => page.getByRole('navigation').getByRole('link', { name: 'Bets', exact: true }).click();

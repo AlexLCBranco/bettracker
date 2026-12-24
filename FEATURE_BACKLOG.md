@@ -36,19 +36,6 @@ Blocked: waits for gauntlet GT-111
 **Tests:** unit: the split on a fixture with every choice, both answers and no answer, wins and losses; "Both" as two bets. e2e: the section appears with one Angle bet.
 **Estimate:** build ~35 min · suite ~5 min
 
-### BT-194 — Settings is a gear at the right of the top bar
-**In short:** "Settings" leaves the row of pages and becomes a gear icon at the far right.
-**Batch:** J
-**Why (owner, 2026-12-23, on the row of pages):** "setting shouldnt be placed in here like this man gimme some other options" · on the options: "7a is fine".
-**Read in the code (Claude chat):** `LINKS` in `src/components/Shell.tsx` has Settings as the seventh page link (BT-174).
-**What:**
-- The word "Settings" is taken out of the row of pages.
-- A gear icon sits at the far right of the top bar. Pointing at it says "Settings"; a click opens the same page.
-- On the Settings page the gear looks active, as a page link does.
-- Nothing on the Settings page changes.
-**Tests:** e2e: the row of pages has no "Settings"; the gear opens /settings and is marked active there.
-**Estimate:** build ~10–15 min · suite ~5 min
-
 ### BT-195 — Calendar: a day's banked wins stay on that day, with their odds
 **In short:** Every day says how many wins were banked on it and at what odds, for good, next to its record.
 **Batch:** K
