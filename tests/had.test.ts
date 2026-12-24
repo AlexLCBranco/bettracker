@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { knownLegResults, planActuals, soloSettle } from '@/lib/actuals';
 import { copyLegs, copyOf } from '@/lib/copyBet';
 import { draftToBets, planDutchEdit, type DutchDraft } from '@/lib/dutch';
-import { formFromBet, formToBet, newForm } from '@/lib/form';
+import { formFromBet, formToBet, newForm, onePick } from '@/lib/form';
 import { applyGames, gameFields } from '@/lib/games';
 import { countsOf, gameLine, hadText, otherCount } from '@/lib/had';
 import { lineReport } from '@/lib/lineHits';
@@ -116,6 +116,12 @@ describe('where it is kept', () => {
     expect(formToBet({ ...f, part: '4q', had: 'lots' }).ok).toBe(false);
     expect(formToBet({ ...f, part: 'full', had: 'lots' })).toMatchObject({ ok: true, value: { had: null } });
     expect(formToBet({ ...f, part: '4q', had: '' })).toMatchObject({ ok: true, value: { had: null } });
+  });
+  it('a "combination" with no legs is saved as a solo, so it has the box too', () => {
+    const f = { ...newForm({ book: 'X', sport: 'NBA', situation: 'live', type: 'combination' }), stake: '10', odds: '2', betText: 'Acuff 4 4q pts', part: '4q', had: '26' } as const;
+    expect(onePick(f)).toBe(true);
+    expect(formToBet(f)).toMatchObject({ ok: true, value: { type: 'solo', had: 26 } });
+    expect(onePick({ ...f, betText: 'a + b' })).toBe(false);
   });
   it('the copy carries it, as a form and as legs', () => {
     expect(copyOf({ kind: 'pending', bet: solo })).toMatchObject({ part: '4q', had: '26' });

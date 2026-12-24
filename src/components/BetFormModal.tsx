@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import { autoBankable, tickStarts } from '@/lib/autoBank';
 import { BankOnWinTick } from './BankOnWin';
 import { formatDate, parseDateInput, todayISO } from '@/lib/dates';
-import { defaultStake, editPatch, emptyLeg, formFromBet, formToBet, legsOdds, newForm, nextForm, withMoney, withSizes, overridesLegs, withLegs, withNoBrainer, withPartEnding, type BetForm, type LegForm } from '@/lib/form';
+import { defaultStake, editPatch, emptyLeg, formFromBet, formToBet, legsOdds, newForm, onePick, nextForm, withMoney, withSizes, overridesLegs, withLegs, withNoBrainer, withPartEnding, type BetForm, type LegForm } from '@/lib/form';
 import { ActualHint, PartChips } from './PartChips';
 import { pickText, readHad } from '@/lib/had';
 import { formatMoney, formatOdds, MONEY_SYMBOL, oddsFromText, parseNumber, profitMoney, winReturn } from '@/lib/money';
@@ -747,7 +747,7 @@ function FormBody() {
         {/* not a <label>: a click on its caption would press the first chip */}
         <div className="flex min-w-0 flex-col gap-1">
           <span className="text-xs text-zinc-400">Part of game</span>
-          <PartChips part={f.part} timeLeft={f.timeLeft} onChange={(part, timeLeft) => setF((x) => ({ ...x, part, timeLeft }))} had={f.had} onHad={f.type === 'solo' ? (had) => set('had', had) : undefined} />
+          <PartChips part={f.part} timeLeft={f.timeLeft} onChange={(part, timeLeft) => setF((x) => ({ ...x, part, timeLeft }))} had={f.had} onHad={onePick(f) ? (had) => set('had', had) : undefined} />
         </div>
 
         {/* BT-27: a label chip and what actually happened (a combination's actuals are on its legs) */}

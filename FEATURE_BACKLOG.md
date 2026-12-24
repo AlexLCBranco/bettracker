@@ -123,27 +123,6 @@ Nothing is estimated: where a number cannot be known the cell says so (CLAUDE.md
 **Tests:** unit on a fixture of shots with known odds: the verdict's sentence (cost, paid, no stand-out row); next-bet odds and Needed, three-bet shots included; the 1u comparison; the lines sentences; the waiting money. e2e: the verdict shows; a row opens and lists its shots, lost first; a shot's name opens the Bets page on it.
 **Estimate:** build ~75 min · suite ~5 min
 
-### BT-208 — Analytics: the biggest swings, by player and game
-**In short:** A new Analytics list ranks the nights where the most money hung on one player's number, with every bet that depended on it.
-**Batch:** L
-**From I-6**
-**Why (owner, 2026-12-24):** "there should be a ranking of swings inside analytics for bets historically with the highest swings ranked ... this acuff 30 points bet that was involved in ladders and 4q bets and dutch bets where he finished with 28 has to be displayed somewhere". Worked through in chat on that night (Mavericks @ Kings, 23 Dec) and approved ("yeah sure fine").
-**The worked example (checked in chat against his rows; the unit test must give these numbers):** Acuff needed 30 pts and finished with 28.
-- Two dutches "Acuff 30 pts or 10 ass", 1u each: the 30 pts split (H$ 476,19 at 3.85) lost. Had it won it paid H$ 1.833,33 each: 3,67u.
-- A ladder's rung 1, the same dutch: the 30 pts split (H$ 1.664,31 at 3.85) lost. Had it won it paid H$ 6.407,59: 6,41u, and the ladder is still going.
-- Two rollovers whose second bet was "Acuff 4 4q pts" at 1.37 (H$ 1.550 and H$ 1.580; he had 26 coming in): lost. Had they won: H$ 2.123,50 + H$ 2.164,60 = 4,29u.
-- The night: 14,36u on two points.
-**Read in the code (Claude chat):** a bet's swing exists (`src/lib/swing.ts`, BT-97); a rollover's header nets its legs' swings (+1.550 − 2.123,50 = −573,50 on his row), which is NOT the figure wanted here. The final number per leg is `actual`; near misses are `src/lib/lineHits.ts`; the player of a pick is `subjectOf` (`src/lib/marketRecord.ts`). Nothing links the same pick across separate bets.
-**What:** A section "Biggest swings" in Analytics, split by sport like the rest.
-1. One row per player per game ("Acuff · Mavericks @ Kings · 23 Dec"): the row's money is the sum of its picks' swings; rows ranked by its size, biggest first, lost and won nights both (a switch: All · Cost me · Paid me).
-2. The row opens into the player's picks that night, and each pick into the bets that had it. Picks that need the same game total are one pick: "30 pts" on a dutch split, on a ladder's split, and "4 4q pts · had 26" (BT-207). A part bet with no "Had coming in" stays its own pick under the same player.
-3. A pick's money in a bet = what that bet would have made had this pick gone the other way, minus what it made, with everything else as it happened: flip the pick and re-add the bet with the app's own money rules (a dutch as a whole: a lost split that wins makes a double win; a combination: only when every other leg won, else 0). Never the header's netted swing.
-4. A ladder or a rollover counts at that rung or bet only: what the flipped rung would have paid, not what later bets might have become. While it is still going the line says "still riding"; once it is over the line gives what it really came to (the extra times every later rung's odds if they all won, 0 if a later one lost) beside the figure at the rung.
-5. Each pick shows the final number and the distance when `actual` is there ("needed 30 · had 28 · missed by 2"); without it only won or lost. A switch "Near misses only": missed by 1 or 2, or won on the exact number.
-6. Units and money as elsewhere in Analytics (never different kinds of money added together); void and pending bets have no swing; bonus bets by BT-97's rule. PPs are not in it.
-**Tests:** unit: the worked example to the cent (3,67u, 6,41u "still riding", 4,29u, 14,36u), from a fixture of those seven bets; the same ladder once it ends won and once lost; a combination whose other leg lost gives 0; a part bet without "Had coming in" is its own pick. e2e: the section lists the night first, opens to three groups of bets, "Near misses only" keeps it.
-**Estimate:** build ~110 min · suite ~10 min
-
 ### BT-209 — Analytics: a page for every player and every team
 **In short:** A new Analytics tab lists every player and team you have bet on, and each one opens a page with all those bets, the record and the plus-minus.
 **Batch:** M

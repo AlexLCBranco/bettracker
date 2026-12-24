@@ -169,6 +169,8 @@ the whole website, but a redesign wider than a backlog item asks for is talked t
   (`src/lib/ramble.ts`). It lists the games with a bet plus every other NBA game of that app day from BT-74's server-side schedule (BT-113; schedule unreadable: `nbaSchedule: "missing"`, never an error). Links: `SELFCHAT_URL?ramble=bet:<id>` (a dutch: its dutch id) and `?ramble=game:<date>:<game key>`.
 - "Had coming in" (BT-207, `had` on a leg, and on a solo bet; `src/lib/had.ts`): what the player had when a bet on part of a game was placed; never on Full game, never asked for, read by no total or money figure. The game total a pick needs is `gameLine`. `actual` on such a leg is the PART's number
   unless it says "total": read it with `countsOf` / `inferLeg`, never the number alone. A leg copied by hand carries it with `hadMark`.
+- "Biggest swings" (BT-208, `src/lib/bigSwings.ts`, `src/components/BigSwings.tsx`): a pick's money in a bet is what the bet made minus what it would have made with that pick alone gone the other way (`ownProfit` on the flipped bet), at its own rung or bet, never a chain's netted swing. Players' number lines only. One kind of money at a time.
+  What a night's lost picks cost and its won picks paid are never netted: the row shows and ranks by the bigger one.
 - Profit per result: `src/lib/money.ts`. Win rate = won / (won + lost). ROI = net profit / settled stake.
 - A dutch (bets sharing a `dutchId`, `src/lib/dutch.ts`) counts as ONE bet in bet count, pending count, wins, losses
   and win rate: a win when its net profit is above 0, a loss below 0, neither at exactly 0, pending while any of its

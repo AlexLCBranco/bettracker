@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-24
+- BT-208 — Analytics: the biggest swings, by player and game (v0.252.0)
+  Analytics (Overview, under "On the line") ranks the nights where the most money hung on one player's number; a night opens into its picks ("30 pts · needed 30 · had 28 · missed by 2") and each pick into its dutches, ladders and rollovers, with switches for All, Cost me, Paid me and near misses only.
 - BT-207 — A bet on part of a game says what the player had coming in (v0.251.0)
   Next to the part of the game there is a "Had coming in" box (also "@4q had 26" at the end of a typed line, and "Had coming in…" in a row's menu): the row then reads "Acuff 4 4q pts · had 26 → needs 30", and the number you type for what happened shows the other one too ("2 (28 in the game)").
 - BT-197 — A ladder rung can hold one dutch plus single legs (v0.250.0)

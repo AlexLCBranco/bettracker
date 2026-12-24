@@ -12,10 +12,13 @@ test('BT-207: a 4Q bet with 26 coming in shows what it needed; it can be filled 
   await dialog.getByLabel('Stake').fill('10');
   await dialog.getByLabel('Odds').fill('1.37');
   await dialog.getByLabel('Bet text').fill(`${tag} Acuff 4 4q pts`);
+  // the last type used is what a new bet starts as: with no legs it is saved as a Solo, box and all
+  await dialog.getByLabel('Type', { exact: true }).selectOption('combination');
   const had = dialog.getByLabel('Part of game: had coming in');
   await expect(had).toHaveCount(0);
   await dialog.getByRole('group', { name: 'Part of game', exact: true }).getByRole('button', { name: '4Q', exact: true }).click();
   await had.fill('26');
+  await dialog.getByLabel('Type', { exact: true }).selectOption('solo');
   // the box says which number it wants, and works the other one out
   await dialog.getByLabel('What happened').fill('2');
   await expect(dialog.getByTestId('actual-hint')).toContainText('in the 4Q');

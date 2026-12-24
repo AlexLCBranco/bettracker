@@ -7,6 +7,7 @@ import type { Bet, BetInput, BetType, Money, Result, Situation } from './types';
 import { validateBet, type Validated } from './validate';
 import { NO_UNITS, readStake, type UnitSizes } from './units';
 import { cutPartEnding, readPart, type GamePart } from './part';
+import { isReallySolo } from './quickadd';
 import { everyLeg, nbMark, settleMarks } from './noBrainer';
 import { legMark, type OvertimeMark } from './overtime';
 import { readHad } from './had';
@@ -81,6 +82,9 @@ export interface BetForm {
 
 const hadBox = (had: number | null | undefined) => (had == null ? '' : String(had));
 const hadOf = (x: { had?: string }) => (x.had?.trim() ? parseNumber(x.had) : null);
+
+/** The bet is one pick, so "Had coming in" is on it: a solo, or a "combination" that will be saved as one (no legs, its text not "a + b"). */
+export const onePick = (f: Pick<BetForm, 'type' | 'legs' | 'betText'>) => f.type === 'solo' || isReallySolo(f.type, f.legs, f.betText);
 
 export const emptyLeg = (sport = ''): LegForm => ({ sport, game: '', market: '', selection: '', odds: '', result: 'pending', actual: '' });
 
@@ -282,7 +286,7 @@ export function formToBet(f: BetForm, today = todayISO(), sizes: UnitSizes = NO_
     if (cashout == null) return { ok: false, error: 'Cash-out amount is required' };
   }
   // the box is there on part of a game only, and a combination's are on its legs
-  const counts = f.type === 'solo' ? [f] : f.legs;
+  const counts = [...(onePick(f) ? [f] : []), ...(f.type === 'solo' ? [] : f.legs)];
   if (counts.some((x) => readPart(x.part) !== 'full' && x.had?.trim() && readHad(parseNumber(x.had)) == null)) return { ok: false, error: 'Had coming in must be a number (0 or more)' };
   const legs =
     f.type === 'solo'
@@ -315,7 +319,7 @@ export function formToBet(f: BetForm, today = todayISO(), sizes: UnitSizes = NO_
     special: f.special ?? null,
     part: f.part ?? 'full',
     timeLeft: f.timeLeft ?? '',
-    had: f.type === 'solo' ? hadOf(f) : null,
+    had: onePick(f) ? hadOf(f) : null,
     overtime: f.overtime ?? null,
   });
 }

@@ -6,6 +6,7 @@ import { useApp } from '@/components/AppProvider';
 import { ProfitText } from '@/components/BetTable';
 import { FixOldBets } from '@/components/FixOldBets';
 import { LineHits } from '@/components/LineHits';
+import { BigSwings } from '@/components/BigSwings';
 import { AngleBets } from '@/components/AngleBets';
 import { BankedWins } from '@/components/BankedWins';
 import { SMALL_TITLE, SmallMark } from '@/components/SmallSample';
@@ -192,6 +193,8 @@ function Analytics() {
           </section>
           {/* BT-96 */}
           <LineHits bets={money} />
+          {/* BT-208 */}
+          <BigSwings bets={money} units={unitsView} />
           {/* BT-104: one line on bets whose game went to overtime */}
           <p className="card px-5 py-3 text-sm text-zinc-400" data-testid="ot-line">
             <span className="font-semibold text-zinc-200">Overtime</span>{' '}
