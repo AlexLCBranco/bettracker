@@ -8,7 +8,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { gameMarks } from '@/lib/boxScore';
 import { rowCard } from '@/lib/cards';
 import { formatDayHeader, todayISO } from '@/lib/dates';
-import { gameBoardUrl } from '@/lib/dayLinks';
+import { gameBoardUrl, nightlyUrl } from '@/lib/dayLinks';
 import { betGames, betsOfDay, dayMoney, railGames, railLines, rowOfKey, shownGames, startTime, toWin, type MoneyAmounts } from '@/lib/dayRail';
 import { notesOf, SLOT_FIELD, SLOT_LABEL, type Texts } from '@/lib/descriptions';
 import { betLabel, rowBets, type BetRow } from '@/lib/dutch';
@@ -93,6 +93,9 @@ function Day({ bets, game, onGame }: { bets: Bet[]; game: string | null; onGame(
       <section data-testid="rail-money">
         <div className="flex items-baseline gap-2">
           <h2 className="text-base font-semibold text-zinc-100">Tonight</h2>
+          <a className="shrink-0 rounded px-1 text-[11px] font-semibold text-zinc-500 hover:bg-zinc-800 hover:text-white" href={nightlyUrl(today) ?? undefined} target="_blank" rel="noopener noreferrer" title="NBA Nightly: tonight's games" data-testid="rail-nightly">
+            Nightly
+          </a>
           <span className="ml-auto shrink-0 text-xs text-zinc-500">{formatDayHeader(today)}</span>
           <BigDayChip date={today} />
         </div>

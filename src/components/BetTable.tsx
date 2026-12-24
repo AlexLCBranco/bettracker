@@ -9,7 +9,7 @@ import { betLabel, duplicateDutchDraft, dutchSummary, dutchWithShots, editDutchD
 import { DescriptionMark, DescriptionRow, type DescriptionControl } from './Description';
 import { WhatIfPanel, type WhatIfControl } from './WhatIf';
 import { dutchIfs } from '@/lib/dutchIfs';
-import { footballDayUrl, nbaSlateUrl, whiteboardDayUrl } from '@/lib/dayLinks';
+import { footballDayUrl, nbaSlateUrl, nightlyUrl, whiteboardDayUrl } from '@/lib/dayLinks';
 import { BigDayChip } from './BigDay';
 import { DayOrderButton, type OrderControl } from './DayOrder';
 import { DayNoteChip } from './DayNote';
@@ -709,6 +709,7 @@ export function BetTable({ days, selected, select, settle, annotating, annotate,
 /** BT-48: this day in calendarkit (NBA Slate) and footykit, and BT-46: on the gauntlet whiteboard, each in a new tab.
  * Shown on every day. */
 function DayLinks({ date }: { date: string }) {
+  const nightly = nightlyUrl(date);
   const dm = formatDate(date).slice(0, 5);
   const cls = 'rounded px-1 text-[10px] font-semibold leading-4 text-zinc-500 hover:bg-zinc-800 hover:text-white';
   return (
@@ -716,6 +717,11 @@ function DayLinks({ date }: { date: string }) {
       <a className={cls} href={nbaSlateUrl(date)} target="_blank" rel="noopener noreferrer" title={`NBA Slate, ${dm}`} data-testid="day-link-nba" onClick={(e) => e.stopPropagation()}>
         NBA
       </a>
+      {nightly && (
+        <a className={cls} href={nightly} target="_blank" rel="noopener noreferrer" title="NBA Nightly: tonight's games" data-testid="day-link-nightly" onClick={(e) => e.stopPropagation()}>
+          Nightly
+        </a>
+      )}
       <a className={cls} href={footballDayUrl(date)} target="_blank" rel="noopener noreferrer" title={`Football, ${dm}`} data-testid="day-link-football" onClick={(e) => e.stopPropagation()}>
         Football
       </a>
@@ -731,6 +737,7 @@ function DayLinks({ date }: { date: string }) {
 function DayMenu({ date, rows, games, swing, openNote }: { date: string; rows: DayGroup['rows']; games: GamesControl; swing?: SwingControl; openNote(): void }) {
   const { copy } = useCopyCards();
   const { dayNotes } = useApp();
+  const nightly = nightlyUrl(date);
   const link = (label: string, url: string): MenuItem => ({ label, icon: '↗', onClick: () => window.open(url, '_blank', 'noopener,noreferrer') });
   return (
     <RowMenu
@@ -747,6 +754,7 @@ function DayMenu({ date, rows, games, swing, openNote }: { date: string; rows: D
         { label: dayNotes[date] ? 'Edit note' : '+ note', icon: '✎', onClick: openNote },
         ...(swing && !swing.all ? [{ label: swing.days.has(date) ? 'Hide swing' : 'Show swing', icon: '±', onClick: () => swing.toggle(date) }] : []),
         link('NBA', nbaSlateUrl(date)),
+        ...(nightly ? [link('Nightly', nightly)] : []),
         link('Football', footballDayUrl(date)),
       ]}
     />

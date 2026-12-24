@@ -18,15 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-210 — Today's band: a link to NBA Nightly
-**In short:** Today's day in the Bets table gets a "Nightly" link that opens NBA Nightly, the site he uses to follow the night's games.
-**Batch:** I
-**Why (owner, 2026-12-24):** "nba nightly is more for rounds so probably goes well with slates and bettracker when it shows the todays games". The site: https://nba-nightly.vercel.app/ (Games, Standings, Top Performances, Rookies).
-**Read (Claude chat, 2026-12-24):** every link seen on that site opens its front page ("Tonight") with a view switch; no address for another day was seen. The band's links are `src/lib/dayLinks.ts` (NBA, Football, Board, Games).
-**What:** On the band of today's app day only (the day that ends at 5h, BT-43), after "NBA": a link "Nightly" that opens https://nba-nightly.vercel.app/ in a new tab; the same link at the top of the rail's "Tonight" panel. No other day shows it: the site has no address for a past or coming day, and a link that lands on the wrong night is worse than none. The address lives in `dayLinks.ts` only. The band keeps its one height.
-**Tests:** unit: the link exists for today's app day and for no other (also at 03:00, still yesterday's day). e2e: today's band has "Nightly" with that address and target new tab; yesterday's has none.
-**Estimate:** build ~15 min · suite ~5 min
-
 ### BT-200 — Inside a ladder, hide a rung's splits or legs
 **In short:** Each rung with lines under it gets its own arrow, and one tick hides every rung's splits while the rungs stay in view.
 **Batch:** J

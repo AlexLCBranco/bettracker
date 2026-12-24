@@ -1,6 +1,8 @@
 // BT-48: a day of the Bets table opened in the owner's other apps, both served under gauntlet-home (their vercel.json
 // rewrites): calendarkit's NBA Slate and footykit's games of that day. The two base addresses live here only.
 
+import { todayISO } from './dates';
+
 export const CALENDARKIT_URL = 'https://gauntlet-home.vercel.app/calendar';
 export const FOOTYKIT_URL = 'https://gauntlet-home.vercel.app/football';
 export const GAUNTLET_URL = 'https://gauntlet-home.vercel.app/';
@@ -17,3 +19,7 @@ export const whiteboardDayUrl = (iso: string) => `${GAUNTLET_URL}?date=${iso}`;
 
 /** BT-169, BT-170: the gauntlet's own board of one NBA game (gauntlet GT-60, its `src/games/gameBoards.ts`), by the NBA's game id. */
 export const gameBoardUrl = (id: string) => `${GAUNTLET_URL}?game=${encodeURIComponent(id)}`;
+
+/** BT-210: NBA Nightly, the night's games. It has no address for another day, so only the app's today (it ends at 5h) has the link. */
+const NIGHTLY_URL = 'https://nba-nightly.vercel.app/';
+export const nightlyUrl = (iso: string, now?: Date): string | null => (iso === todayISO(now) ? NIGHTLY_URL : null);

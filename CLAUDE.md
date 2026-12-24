@@ -184,6 +184,7 @@ the whole website, but a redesign wider than a backlog item asks for is talked t
   a click on a day the period hides puts the period back on All.
 - Big days (BT-199, `src/lib/bigDay.ts`, chip `src/components/BigDay.tsx`): the NBA's days and words are calendarkit's (`src/data/holidays.ts` there), copied: change them there first. The season's dates are worked out on the server from the raw feed (`seasonDays`, sent as `days` of the schedule). Football: only "Final" and "Derby" from a bet's Special game marks.
 - The order of a day's bets (BT-203, `src/lib/dayOrder.ts`, `src/components/DayOrder.tsx`): one choice for the page, drawing only. `orderDays` runs before the row keys, so the arrows follow it; whole blocks move (`blockAt`, split parts). `asAdded` keeps the day's own order, for Copy cards and Games. The Today tab's list has no band, so it is never reordered.
+- NBA Nightly (BT-210): `nightlyUrl` (`src/lib/dayLinks.ts`) gives its address for the app's today only, null for any other day: the site has no address for one.
 - Profit per result: `src/lib/money.ts`. Win rate = won / (won + lost). ROI = net profit / settled stake.
 - A dutch (bets sharing a `dutchId`, `src/lib/dutch.ts`) counts as ONE bet in bet count, pending count, wins, losses
   and win rate: a win when its net profit is above 0, a loss below 0, neither at exactly 0, pending while any of its

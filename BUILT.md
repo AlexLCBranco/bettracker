@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-24
+- BT-210 — Today's band: a link to NBA Nightly (v0.260.0)
+  Today's day in the table and the top of the "Tonight" panel have a "Nightly" link that opens NBA Nightly in a new tab; no other day has it, because that site only shows tonight.
 - BT-203 — Choose the order of a day's bets (v0.259.0)
   Each day has an "Order" menu left of "Swing": as added, newest or oldest first, by game, by start time, wins, losses, pending or no brainers first; one choice for every day, kept after a reload, and ← goes back.
 - BT-199 — The day's band says when it is a big day (v0.258.0)
