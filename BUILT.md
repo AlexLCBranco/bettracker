@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-24
+- BT-198 — Start a ladder rung from an existing bet or dutch (v0.257.0)
+  "Copy from a bet…" on a ladder also lists settled bets and whole dutches: a dutch opens in the Betting Tool ("Copy from a dutch…" is there too) with its odds, games, labels, notes and results, split over what the ladder holds, all yours to change, and "Delete the original on save" keeps the same bet from counting twice.
 - BT-213 — Ladders page: the empty right side shows the climb and your record (v0.256.0)
   On a wide screen a column at the right draws the selected ladder's money rung by rung toward its goal, with one sentence on where it is, and your ladder record stands under it; narrower screens are as before.
 - BT-212 — A no brainer is logged twice with one click (v0.255.0)

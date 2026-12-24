@@ -1,9 +1,10 @@
 // BT-187: a pending or planned bet copied into the bet form of a ladder, or as legs of the rung being played.
 import { describe, expect, it } from 'vitest';
-import { copyLegs, copyOf, copyRows, searchRows, withCopy } from '@/lib/copyBet';
+import { cashRate, cashText, copyLegs, copyOf, copyRows, copyState, searchRows, topRows, withCopy } from '@/lib/copyBet';
 import { newForm, type BetForm } from '@/lib/form';
+import { withNewLegs } from '@/lib/ladderLegs';
 import type { PlannedBet } from '@/lib/types';
-import { bet, leg } from './helpers';
+import { bet, dutchBets, leg } from './helpers';
 
 const blank = newForm({ book: 'Mine', sport: 'NBA', situation: 'pregame', type: 'solo' }, '2026-12-24');
 /** "Add first bet" on a waiting ladder: its stake and money. */
@@ -64,11 +65,54 @@ describe('what a copy fills', () => {
 describe('the list', () => {
   it('has the pending and planned bets, newest game day first, without the ladder’s own and with a split shot once', () => {
     const part = (n: number) => bet({ betText: 'half', gameDate: '2026-12-20', splitFrom: { id: 's', n, bet: 'was', odds: 2 } });
-    const rows = copyRows([solo, combo, bet({ result: 'won' }), bet({ rolloverId: 'lad' }), part(1), part(2)], [plan(), plan({ id: 'p2', date: '' })], undefined, 'lad');
+    const rows = copyRows([solo, combo, bet({ rolloverId: 'lad' }), part(1), part(2)], [plan(), plan({ id: 'p2', date: '' })], undefined, 'lad');
     expect(rows.map((r) => [r.from.kind, r.date])).toEqual([['planned', '2026-12-27'], ['pending', '2026-12-26'], ['pending', '2026-12-25'], ['pending', '2026-12-20'], ['planned', '']]);
     expect(rows[1]!.game).toBe('Pelicans vs Magic · Hawks vs Heat');
     expect(searchRows(rows, ' suns  jokic').map((r) => r.date)).toEqual(['2026-12-25']);
     expect(searchRows(rows, 'planned')).toHaveLength(2);
     expect(searchRows(rows, '')).toHaveLength(5);
+  });
+  it('BT-198: settled bets come after a day’s others, a dutch is one row, and a pick with no day is never pushed out', () => {
+    const day = { gameDate: '2026-12-25' };
+    const won = bet({ ...day, result: 'won', betText: 'won one', createdAt: '2026-12-24T23:00:00.000Z' });
+    const dutch = dutchBets('d1', [{ ...day, odds: 4, result: 'lost' }, { ...day, odds: 4, result: 'won' }]);
+    const onLadder = dutchBets('d2', [{ rolloverId: 'lad' }, { rolloverId: 'lad' }]);
+    const note = { d1: { dutchId: 'd1', label: null, name: 'My dutch', preAnalysis: '', liveAnalysis: '', postAnalysis: '' } };
+    const rows = copyRows([won, ...dutch, ...onLadder, solo], [plan({ id: 'p2', date: '' })], undefined, 'lad', note);
+    expect(rows.map((r) => [copyState(r), r.from.kind, r.text, r.odds])).toEqual([['Pending', 'pending', 'Jokic 10 reb', 1.9], ['Settled', 'settled', 'won one', 2], ['Settled', 'dutch', 'My dutch', 2], ['Planned', 'planned', 'Pacers ML', 1.75]]);
+    expect(topRows(rows, 1).map((r) => r.text)).toEqual(['Jokic 10 reb', 'won one']);
+    expect(topRows(rows, 2)).toHaveLength(4);
+    expect(searchRows(rows, 'settled dutch').map((r) => r.text)).toEqual(['My dutch']);
+  });
+});
+
+describe('BT-198: a settled bet', () => {
+  it('brings its result, what happened, its label and the day it was placed; never the stake or notes', () => {
+    const won = { ...solo, result: 'won' as const, label: 'easy', labelWhy: 'by half', overtime: 'decided' as const, legs: [{ ...solo.legs[0]!, result: 'won' as const, actual: '14' }] };
+    const copy = copyOf({ kind: 'settled', bet: won });
+    expect(copy).toMatchObject({ result: 'won', actual: '14', label: 'easy', labelWhy: 'by half', overtime: 'decided', placedDate: '20/11/2026', odds: '1.90' });
+    for (const k of ['stake', 'money', 'preAnalysis', 'confidence']) expect(copy).not.toHaveProperty(k);
+    // another pick, still to play, takes the result away again
+    const first = withCopy(opened, copy, opened, blank).form;
+    expect(withCopy(first, copyOf(from), first, blank).form).toMatchObject({ result: 'pending', actual: '', label: '', placedDate: blank.placedDate });
+  });
+  it('cashed out: what it gave back follows the new stake', () => {
+    const out = bet({ stake: 100, result: 'cash-out', cashout: 150 });
+    const rate = cashRate({ kind: 'settled', bet: out })!;
+    expect([cashText(rate, 40), cashText(rate, 33.33), cashText(rate, null)]).toEqual(['60', '50', '']);
+    expect(cashRate(from)).toBeNull();
+  });
+  it('as legs of the rung being played: won, lost and void stay, a cash-out is still to settle', () => {
+    const lost = { ...combo, result: 'lost' as const, legs: [combo.legs[0]!, { ...combo.legs[1]!, result: 'lost' as const }] };
+    expect(copyLegs({ kind: 'settled', bet: lost }).map((l) => [l.result, l.actual])).toEqual([['won', '24'], ['lost', '']]);
+    expect(copyLegs({ kind: 'settled', bet: bet({ result: 'cash-out', cashout: 1 }) })[0]).toMatchObject({ result: 'pending' });
+    expect(copyLegs({ kind: 'pending', bet: combo })[0]).not.toHaveProperty('result');
+  });
+  it('such a leg on the rung: a lost one loses it, a void one is off the price', () => {
+    const rung = bet({ odds: 2, legs: [leg({ odds: 2 })] });
+    expect(withNewLegs(rung, [{ selection: 'A', odds: 3, result: 'won' }])).toMatchObject({ odds: 6, fullOdds: null, legs: [{}, { result: 'won' }] });
+    expect(withNewLegs(rung, [{ selection: 'A', odds: 3, result: 'won' }])).not.toHaveProperty('result');
+    expect(withNewLegs(rung, [{ selection: 'A', odds: 3, result: 'lost' }])).toMatchObject({ odds: 6, result: 'lost' });
+    expect(withNewLegs(rung, [{ selection: 'A', odds: 3, result: 'void' }])).toMatchObject({ odds: 2, fullOdds: 6 });
   });
 });

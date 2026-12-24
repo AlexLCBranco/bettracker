@@ -37,6 +37,18 @@ function guessFull(b: PricedBet): number {
   return reduced ? round2(b.odds * off) : b.odds;
 }
 
+/** The odds it was placed at, every leg in. */
+export const placedOdds = (b: PricedBet): number => b.fullOdds ?? (b.type === 'combination' && b.legs.some(isVoid) ? guessFull(b) : b.odds);
+
+/** The full odds of a new bet typed at `odds` with these legs, some void already; null = none is, or a void one has no price. */
+export function fullFrom(odds: number, legs: Priced[]): number | null {
+  const voids = legs.filter(isVoid);
+  if (!voids.length) return null;
+  if (voids.length === legs.length) return odds;
+  const off = product(voids);
+  return off == null ? null : round2(odds * off);
+}
+
 /**
  * What a bet's odds become when its legs do; {} = they stay, null = a void leg's price is not known, so neither is the
  * total: the owner types it.

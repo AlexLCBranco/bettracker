@@ -10,6 +10,7 @@ import { legKey } from './actuals';
 import { asRung, canBeRungOne, chainLegs, chainSummary, isLadder, dutchRungOf, ladderOf } from './rollover';
 import { rungLegs } from './rungParts';
 import type { Bet, BetInput, Leg, Money, Result } from './types';
+import { legMark, readOvertime, type OvertimeMark } from './overtime';
 import { isVoid } from './voidLegs';
 
 type LegInput = Omit<Leg, 'id'>;
@@ -93,7 +94,7 @@ function onDutch(splits: Bet[], add: Added): RungPatches {
   }
   const patches = splits.map((b) => {
     const legs = [...asLegs(b), ...add.legs];
-    const result: Result = b.result === 'lost' ? 'lost' : legs.every((l) => l.result === 'won' || isVoid(l)) ? 'won' : 'pending';
+    const result: Result = b.result === 'lost' || add.legs.some((l) => l.result === 'lost') ? 'lost' : legs.every((l) => l.result === 'won' || isVoid(l)) ? 'won' : 'pending';
     const patch: Partial<BetInput> = {
       type: 'combination',
       legs,
@@ -124,17 +125,24 @@ export interface NewLeg {
   had?: number | null;
   noBrainer?: boolean;
   date?: string;
+  /** BT-198: a leg copied from a settled bet: how it went (won, lost or void); missing = pending. */
+  result?: Result;
+  actual?: string;
+  overtime?: OvertimeMark | null;
 }
+
+/** What a new leg does to the price: a void one pays nothing, its odds are in the full price only. */
+const priceOf = (l: NewLeg): { odds: number; fullOdds?: number } => (l.result === 'void' ? { odds: 1, fullOdds: l.odds } : l);
 
 /** The rung with one more leg: the odds multiply, the stake stays. */
 export const withLeg = (rung: Bet, leg: NewLeg) => withNewLegs(rung, [leg]);
 
-const typedLeg = (leg: NewLeg): LegInput => ({ sport: leg.sport ?? '', game: leg.game ?? '', market: leg.market ?? '', selection: leg.selection.trim(), odds: leg.odds, result: 'pending', actual: '', part: leg.part ?? 'full', timeLeft: leg.timeLeft ?? '', ...hadMark(leg.had), ...nbMark(leg.noBrainer) });
+const typedLeg = (leg: NewLeg): LegInput => ({ sport: leg.sport ?? '', game: leg.game ?? '', market: leg.market ?? '', selection: leg.selection.trim(), odds: leg.odds, result: leg.result ?? 'pending', actual: leg.actual ?? '', part: leg.part ?? 'full', timeLeft: leg.timeLeft ?? '', ...hadMark(leg.had), ...legMark(readOvertime(leg.overtime, leg.result ?? 'pending')), ...nbMark(leg.noBrainer) });
 
 /** These legs on the rung being played, whether it is one bet or a dutch (BT-197): what each of its bets becomes. */
 export function legsOnRung(chain: Bet[], added: NewLeg[]): RungPatches {
   const splits = playingDutch(chain);
-  if (splits) return onDutch(splits, { legs: added.map(typedLeg), odds: joinedOdds(added), full: null, text: added.map((l) => l.selection.trim()).join(' + '), gameDate: added.map((l) => l.date ?? '').sort().at(-1) ?? '' });
+  if (splits) return onDutch(splits, { legs: added.map(typedLeg), odds: joinedOdds(added.map(priceOf)), full: joinedFull(added.map(priceOf)), text: added.map((l) => l.selection.trim()).join(' + '), gameDate: added.map((l) => l.date ?? '').sort().at(-1) ?? '' });
   const rung = playingRung(chain);
   return rung ? { ok: true, patches: [{ id: rung.id, patch: withNewLegs(rung, added) }] } : { ok: false, error: 'That ladder has no rung being played' };
 }
@@ -148,7 +156,7 @@ export function rungAfter(chain: Bet[], patches: { id: string; patch: Partial<Be
 }
 
 /** The rung with these legs on it too (BT-141: a whole plan at once). */
-export function withNewLegs(rung: Bet, added: NewLeg[]): Pick<BetInput, 'type' | 'legs' | 'noBrainer' | 'odds' | 'fullOdds' | 'betText' | 'part' | 'timeLeft' | 'overtime' | 'gameDate'> {
+export function withNewLegs(rung: Bet, added: NewLeg[]): Pick<BetInput, 'type' | 'legs' | 'noBrainer' | 'odds' | 'fullOdds' | 'betText' | 'part' | 'timeLeft' | 'overtime' | 'gameDate'> & { result?: Result } {
   const legs: LegInput[] = [
     ...asLegs(rung),
     ...added.map(typedLeg),
@@ -157,8 +165,9 @@ export function withNewLegs(rung: Bet, added: NewLeg[]): Pick<BetInput, 'type' |
     type: 'combination',
     legs,
     noBrainer: everyLeg(legs),
-    odds: joinedOdds([rung, ...added]),
-    fullOdds: joinedFull([rung, ...added]),
+    odds: joinedOdds([rung, ...added.map(priceOf)]),
+    fullOdds: joinedFull([rung, ...added.map(priceOf)]),
+    ...(added.some((l) => l.result === 'lost') ? { result: 'lost' as const } : {}),
     betText: [textOf(rung), ...added.map((l) => l.selection.trim())].filter(Boolean).join(' + '),
     part: 'full',
     timeLeft: '',

@@ -15,7 +15,9 @@ import { BET_TYPES, RESULT_LABEL, RESULTS, SITUATIONS, type Bet } from '@/lib/ty
 import { clashText, teamClashes } from '@/lib/clash';
 import { goalStart, readGoal } from '@/lib/ladderGoal';
 import { quickAddLegs } from '@/lib/quickadd';
-import { copyOf, withCopy, type CopySource } from '@/lib/copyBet';
+import { cashRate, cashText, copyOf, typedOver, withCopy, type CopySource, type DutchSource } from '@/lib/copyBet';
+import { loadTool, saveTool, toolWithDutch } from '@/lib/dutchCopy';
+import { fullFrom } from '@/lib/voidLegs';
 import { offPlanText } from '@/lib/plannedBets';
 import { sumAdds, withAdded } from '@/lib/ladderAdds';
 import { withPlanned } from '@/lib/ladderPlan';
@@ -51,6 +53,7 @@ import { useRouter } from 'next/navigation';
 import { dutchLadderPath, useHiddenLadder } from './useOpenLadder';
 import { GoalBox } from './GoalBox';
 import { CopyFromBet, replaceTyped } from './CopyFromBet';
+import { useDropOriginal } from './DropOriginal';
 import { useOffPlan, useTakeOff } from './OffPlan';
 import { FORM_WINDOW, FormBar } from './FormBar';
 import { TwiceLine, TwiceTick } from './TwiceTick';
@@ -194,8 +197,15 @@ function FormBody() {
     oddsRef.current?.focus();
     oddsRef.current?.select();
   }, [copies]);
+  // BT-198: the logged bet copied, and what it gave back per unit staked when it was cashed out: that follows the stake
+  const [copiedBet, setCopiedBet] = useState<Bet | null>(null);
+  const original = useDropOriginal(copiedBet ? [copiedBet.id] : [], copiedBet ? copiedBet.betText || betLabel(copiedBet) : '');
+  const [cashed, setCashed] = useState<{ rate: number; text: string } | null>(null);
   const copyFrom = (from: CopySource): boolean => {
+    if (from.kind === 'dutch') return (!typedOver(f, copyBase) || replaceTyped()) && toDutch(from);
     const copy = copyOf(from);
+    const rate = cashRate(from);
+    if (rate != null) copy.cashout = cashText(rate, stake);
     const { form, typed } = withCopy(f, copy, copyBase, { ...newForm(defaults), book: (req?.mode === 'new' ? req.prefill?.book : undefined) ?? defaults.book });
     if (typed && !replaceTyped()) return false;
     setF(form);
@@ -205,6 +215,8 @@ function FormBody() {
     if ('tvGame' in copy) setTvTouched(true);
     else if (!!f.tvGame === !!copyBase.tvGame) setTvTouched(false);
     setPlanned(from.kind === 'planned' ? from.pick : undefined);
+    setCopiedBet(from.kind === 'planned' ? null : from.bet);
+    setCashed(rate == null ? null : { rate, text: copy.cashout! });
     setError('');
     setCopies((n) => n + 1);
     return true;
@@ -214,6 +226,7 @@ function FormBody() {
   const setLeg = (i: number, patch: Partial<LegForm>) => setLegs((legs) => legs.map((l, j) => (j === i ? { ...l, ...patch } : l)));
 
   // BT-137, BT-138: the win this ladder starts from: its first stake is read against what that paid
+  const startWin = isWinSource(from?.source) ? from.source : null;
   const win = from ? winInfo(from.source, { bets, batches, notes: dutchNotes, names }) : null;
 
   const canSkip = !editing && !rollover && !ladderStart && !win;
@@ -262,6 +275,8 @@ function FormBody() {
       setError(`This ${win.what} already has a ladder`);
       return;
     }
+    const drop = await original.ask();
+    if (drop === false) return;
     setSaving(true);
     setError('');
     // BT-137: a win's link is the ladder's: unticked, this is a plain bet
@@ -273,7 +288,19 @@ function FormBody() {
     const said = offPlan.said(what);
     // BT-183: what the pick said stays on the bet (its game and confidence are in the form already)
     const angle = planned && angleOf(planned);
-    const value = planned ? { ...v.value, ...(angle ? { angle } : {}) } : offPlan.mark([v.value])[0]!;
+    // BT-198: a settled bet copied with a void leg keeps the total it was placed at
+    const placedAt = copiedBet && copiedBet.result !== 'pending' ? fullFrom(v.value.odds, v.value.legs) : null;
+    const typedBet = placedAt != null ? { ...v.value, fullOdds: placedAt } : v.value;
+    const value = planned ? { ...typedBet, ...(angle ? { angle } : {}) } : offPlan.mark([typedBet])[0]!;
+    /** Saves, and deletes the original in the same undo step. */
+    const replacing = (fn: () => Promise<Bet>, key?: string) =>
+      !drop
+        ? fn()
+        : undoGroup(`${what}, the original deleted`, key, async () => {
+            const bet = await fn();
+            await drop();
+            return bet;
+          });
     const placing = (fn: () => Promise<Bet>) =>
       !planned
         ? offPlan.take(what, fn)
@@ -307,7 +334,7 @@ function FormBody() {
           return made[0]!;
         };
         const key = `rollover:${rollover.rolloverId}`;
-        saved = planned ? await takeOff([planned], `${what} · ${offPlanText([planned])}`, add, key) : await offPlan.take(what, add, key);
+        saved = planned ? await takeOff([planned], `${what} · ${offPlanText([planned])}`, add, key) : await replacing(() => offPlan.take(what, add, key), key);
       }
       else if (ladderOn) {
         const goal = readGoal(goalText, v.value.money, units.unitSizes);
@@ -323,18 +350,22 @@ function FormBody() {
                 return bet;
               }),
             )
-          : await placing(start);
+          : await replacing(() => placing(start), `rollover:${id}`);
         setHanded(undefined);
       } else {
         const input = { ...value, ...made, bankOnWin: bankOn && autoBankable(v.value) };
-        saved = await placing(async () => {
-          if (!twiceOn) return create(input);
-          const [one, two] = await createMany(pairInputs([input]));
-          second = two;
-          return one!;
-        });
+        saved = await replacing(() =>
+          placing(async () => {
+            if (!twiceOn) return create(input);
+            const [one, two] = await createMany(pairInputs([input]));
+            second = two;
+            return one!;
+          }),
+        );
       }
       setPlanned(undefined);
+      setCopiedBet(null);
+      setCashed(null);
       if (ladderOn) setStartId(undefined);
       from?.onSaved?.(saved);
       setFrom(undefined);
@@ -364,23 +395,27 @@ function FormBody() {
   };
 
   // BT-186: this rung as a dutch, in the Betting Tool. A ladder not started yet starts now, waiting, with the money typed here
-  const toDutch = () => {
+  // BT-198: `from`: with a copy of this dutch in it. False = not opened: the error says why
+  const toDutch = (from?: DutchSource): boolean => {
     let id = rollover?.rolloverId ?? startId;
     if (!rollover && !waitingLadders.some((s) => s.id === id)) {
-      if (win?.ladder) return setError(`This ${win.what} already has a ladder`);
+      const no = (why: string) => (setError(why), false);
+      if (win?.ladder) return no(`This ${win.what} already has a ladder`);
       const v = readStake(f.stake, f.money, units.unitSizes);
-      if (!v?.ok || !(v.amount > 0)) return setError(v && !v.ok ? v.error : 'Type the stake first: it is what the dutch splits');
+      if (!v?.ok || !(v.amount > 0)) return no(v && !v.ok ? v.error : 'Type the stake first: it is what the dutch splits');
       const goal = readGoal(goalText, v.money, units.unitSizes);
-      if (!goal.ok) return setError(goal.error);
+      if (!goal.ok) return no(goal.error);
       const ga = goal.amount;
       id ??= newRolloverId();
-      saveLadderSeed({ id, amount: v.amount, money: v.money, book: f.book, source: isWinSource(from?.source) ? from.source : null, goalRungs: ga == null ? (ladderStart?.goalRungs ?? null) : null, goalAmount: ga, createdAt: new Date().toISOString(), ...(joined.length ? { added: joined } : {}) });
+      saveLadderSeed({ id, amount: v.amount, money: v.money, book: f.book, source: startWin, goalRungs: ga == null ? (ladderStart?.goalRungs ?? null) : null, goalAmount: ga, createdAt: new Date().toISOString(), ...(joined.length ? { added: joined } : {}) });
     }
+    if (from) saveTool(toolWithDutch(loadTool(), from, dutchNotes[from.dutch], id!));
     closeForm();
     router.push(dutchLadderPath(id!));
+    return true;
   };
   const dutchButton = (
-    <button type="button" className="rounded border border-indigo-700 px-2 py-0.5 text-xs font-semibold text-indigo-200 hover:bg-indigo-600/30" title="Split the stake across several selections instead (opens the Betting Tool)" onClick={toDutch} data-testid="make-dutch">
+    <button type="button" className="rounded border border-indigo-700 px-2 py-0.5 text-xs font-semibold text-indigo-200 hover:bg-indigo-600/30" title="Split the stake across several selections instead (opens the Betting Tool)" onClick={() => toDutch()} data-testid="make-dutch">
       Make it a dutch
     </button>
   );
@@ -403,6 +438,11 @@ function FormBody() {
   // 2026-11-28: a hypothetical stake typed as money shows what it is in units: "H$ 150,00 = 1,5u"
   const hypoSize = typed?.ok && typed.units == null && typed.money === 'hypothetical' ? units.unitSizes.hypothetical : null;
   const unitHint = typed && (!typed.ok ? { ok: false, text: typed.error } : typed.units != null ? { ok: true, text: previewText(typed.units, typed.amount, typed.money, formatMoney) } : hypoSize && typed.amount > 0 ? { ok: true, text: moneyPreview(typed.amount, hypoSize, typed.money, formatMoney) } : null);
+  if (cashed && f.cashout === cashed.text && cashText(cashed.rate, stake) !== cashed.text) {
+    const text = cashText(cashed.rate, stake);
+    setCashed({ ...cashed, text });
+    setF((x) => ({ ...x, cashout: text }));
+  }
   const odds = oddsFromText(f.odds);
   // BT-101: the tick on a new bet and on a pending bet's Edit bet form (a settled bet has nothing left to bank)
   // BT-116: a dutch split's tick is the dutch's (Edit dutch)
@@ -448,7 +488,7 @@ function FormBody() {
           <span className="text-xs text-zinc-500">Enter saves · Ctrl+Shift+Enter saves and adds another · Esc closes</span>
         </div>
 
-        {(canSkip || canCopy) && (
+        {(canSkip || canCopy || copiedBet) && (
         <div className="flex flex-wrap items-center gap-3 text-sm">
         {canSkip && (
           <div className={`flex flex-wrap items-center gap-3 ${skipOn ? 'flex-1' : ''}`} data-testid="skip-option">
@@ -475,6 +515,7 @@ function FormBody() {
           </div>
         )}
         {canCopy && <CopyFromBet ladder={rollover?.rolloverId} onPick={copyFrom} />}
+        {!skipOn && original.line}
         </div>
         )}
 

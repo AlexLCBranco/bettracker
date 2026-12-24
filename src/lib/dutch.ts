@@ -2,14 +2,17 @@
 // (bets, pending, wins, losses, win rate) treat a whole dutch as ONE bet.
 
 import { formatDate, parseDateInput, todayISO } from './dates';
-import { ownProfit, profit } from './money';
+import { ownProfit, parseNumber, profit } from './money';
 import { chainAsBet, chainPending, chainsOf, chainSummary } from './rollover';
 import type { Bet, BetInput, Ladder, Leg, Money, Result, Situation } from './types';
 import type { BetSource } from './betSource';
 import { NO_UNITS, type UnitSizes } from './units';
 import { validateBet } from './validate';
-import { legMark } from './overtime';
+import { legMark, type OvertimeMark } from './overtime';
 import { cutPartEnding, readPart } from './part';
+import { nbMark } from './noBrainer';
+import type { DutchNotePatch } from './dutchNotes';
+import { isVoid, reducedOdds } from './voidLegs';
 
 export type BetRow = { kind: 'bet'; bet: Bet } | { kind: 'dutch'; dutchId: string; bets: Bet[] } | { kind: 'rollover'; rolloverId: string; bets: Bet[] };
 
@@ -240,6 +243,12 @@ export interface DraftLeg {
   /** Picked game / market; '' or missing = nothing picked (see resolvedPicks). */
   game?: string;
   market?: string;
+  /** BT-198, on a leg copied from a logged one (missing = a new leg): its sport when it is not the dutch's, and how it went. */
+  sport?: string;
+  result?: Result;
+  actual?: string;
+  overtime?: OvertimeMark | null;
+  noBrainer?: boolean;
 }
 
 export interface DutchDraftRow {
@@ -254,6 +263,11 @@ export interface DutchDraftRow {
   book: string | null;
   /** Editing a logged dutch (BT-12): the bet this row saves over; none = a split added in the edit. */
   betId?: string;
+  /** BT-198, on a split copied from a logged one: how it went (`cashout` as typed) and its own label. Missing = pending, none. */
+  result?: Result;
+  cashout?: string;
+  label?: string;
+  labelWhy?: string;
 }
 
 export interface DutchDraft {
@@ -286,6 +300,9 @@ export interface DutchDraft {
   /** BT-115: the total stake as it stands in the box ("1u", "100"): read again with the money chosen. Missing = the
    *  rows' stakes added up. */
   stakeText?: string;
+  /** BT-198: the logged dutch this is a copy of (`results`: it brings some), and the name, label and notes the new one gets. */
+  copied?: { dutch: string; name: string; results: boolean };
+  note?: DutchNotePatch;
 }
 
 type DraftRowIn = { selection: string; odds: number; stake: number; legs?: DraftLeg[] };
@@ -408,13 +425,17 @@ export function draftToBets(d: DutchDraft, lastBook: string, dutchId: string, to
   const books = resolvedBooks(d.rows, lastBook);
   const out: BetInput[] = [];
   for (const [i, r] of d.rows.entries()) {
-    const result: Result = 'pending';
+    const result: Result = r.result ?? 'pending';
     const legs = [
       ...r.legs.map((l, k) => ({ l, game: games.rows[i]![k]!.value!, market: markets.rows[i]![k]!.value! })),
       ...d.shared.map((l, k) => ({ l, game: games.shared[k]!.value!, market: markets.shared[k]!.value! })),
     ];
     const combo = legs.length >= 2;
-    const leg = (x: (typeof legs)[number], selection: string, odds: number | null) => ({ sport: d.sport, game: x.game, market: x.market, selection, odds, result, actual: '' });
+    // BT-198: a leg of a copied split has its own result; one nobody marked follows a split that won or came back whole
+    const legResult = (l: DraftLeg): Result => (!combo ? result : (l.result ?? 'pending') === 'pending' && (result === 'won' || result === 'void') ? result : (l.result ?? 'pending'));
+    const leg = (x: (typeof legs)[number], selection: string, odds: number | null) => ({ sport: x.l.sport || d.sport, game: x.game, market: x.market, selection, odds, result: legResult(x.l), actual: x.l.actual ?? '', ...(combo ? { ...legMark(x.l.overtime), ...(d.noBrainer ? {} : nbMark(x.l.noBrainer)) } : {}) });
+    const made = combo ? legs.map((x) => leg(x, x.l.selection, x.l.odds)) : [leg(legs[0]!, legs[0]!.l.selection || r.selection, r.odds)];
+    const voided = combo && made.some(isVoid);
     const v = validateBet({
       book: books[i],
       placedDate,
@@ -422,9 +443,13 @@ export function draftToBets(d: DutchDraft, lastBook: string, dutchId: string, to
       type: combo ? 'combination' : 'solo',
       situation: d.situation,
       stake: r.stake,
-      odds: r.odds,
+      odds: voided ? (reducedOdds(r.odds, made) ?? r.odds) : r.odds,
+      ...(voided ? { fullOdds: r.odds } : {}),
       result,
-      cashout: null,
+      cashout: result === 'cash-out' ? parseNumber(r.cashout ?? '') : null,
+      label: r.label ?? '',
+      labelWhy: r.labelWhy ?? '',
+      overtime: combo ? null : (legs[0]!.l.overtime ?? null),
       preAnalysis: '',
       liveAnalysis: '',
       postAnalysis: '',
@@ -438,7 +463,7 @@ export function draftToBets(d: DutchDraft, lastBook: string, dutchId: string, to
       tvGame: !!d.tvGame,
       special: d.special ?? null,
       bankOnWin: !!d.bankOnWin,
-      legs: combo ? legs.map((x) => leg(x, x.l.selection, x.l.odds)) : [leg(legs[0]!, legs[0]!.l.selection || r.selection, r.odds)],
+      legs: made,
     });
     if (!v.ok)
       return {

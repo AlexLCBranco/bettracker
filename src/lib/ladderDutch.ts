@@ -9,7 +9,9 @@ import { addsFor, type LadderSeed } from './ladderSeed';
 import { ladderSource } from './ladderStart';
 import { everyLeg } from './noBrainer';
 import { chainSummary, isLadder, ladderOf } from './rollover';
-import type { Bet, BetInput, Ladder, Money } from './types';
+import { legMark } from './overtime';
+import type { Bet, BetInput, Ladder, Money, Result } from './types';
+import { isVoid, reducedOdds } from './voidLegs';
 import type { WinSource } from './betSource';
 
 export interface DutchRung {
@@ -39,19 +41,27 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /**
  * The splits with the legs of the rung being played on each. A split's odds are already the whole price (the rung's times
- * its own); `own`: each split's odds without the rung's.
+ * its own); `own`: each split's odds without the rung's. BT-198: a copied split can be lost already, or won on its own part
+ * (it then waits for the rung's legs); a void part of it is off its price.
  */
 export function dutchOnRung(rung: Bet, splits: BetInput[], own: (number | null)[]): BetInput[] {
   const text = rung.betText || betLabel(rung);
   return splits.map((x, i) => {
-    const mine = x.type === 'solo' ? x.legs.map((l) => ({ ...l, odds: own[i] ?? round2(x.odds / rung.odds), ...(x.noBrainer ? { noBrainer: true } : {}) })) : x.legs;
+    const mine = x.type === 'solo' ? x.legs.map((l) => ({ ...l, ...legMark(x.overtime), odds: own[i] ?? round2(x.odds / rung.odds), ...(x.noBrainer ? { noBrainer: true } : {}) })) : x.legs;
     const legs = [...asLegs(rung), ...mine];
+    const result: Result = x.result === 'lost' || mine.some((l) => l.result === 'lost') ? 'lost' : 'pending';
+    const back = mine.some(isVoid);
+    const full = round2((x.fullOdds ?? x.odds) / rung.odds);
     return {
       ...x,
       type: 'combination',
       legs,
       noBrainer: everyLeg(legs),
-      fullOdds: rung.fullOdds != null ? round2((x.odds / rung.odds) * rung.fullOdds) : null,
+      ...(back ? { odds: mine.every(isVoid) ? rung.odds : round2(rung.odds * (reducedOdds(full, mine) ?? full)) } : {}),
+      fullOdds: back ? round2(full * (rung.fullOdds ?? rung.odds)) : rung.fullOdds != null ? round2((x.odds / rung.odds) * rung.fullOdds) : null,
+      result,
+      cashout: null,
+      overtime: null,
       betText: [text, x.betText || mine.map((l) => l.selection).join(' + ')].filter(Boolean).join(' + '),
       gameDate: [rung.gameDate, x.gameDate].sort().at(-1)!,
       unitSize: rung.unitSize ?? null,
@@ -60,4 +70,4 @@ export function dutchOnRung(rung: Bet, splits: BetInput[], own: (number | null)[
 }
 
 /** What the rung's own bet becomes: the first split, with its notes, pictures, label and place in the ladder kept. */
-export const firstSplitPatch = ({ type, legs, noBrainer, odds, fullOdds, betText, gameDate, stake, book, dutchId }: BetInput): Partial<BetInput> => ({ type, legs, noBrainer, odds, fullOdds, betText, gameDate, stake, book, dutchId, part: 'full', timeLeft: '', overtime: null });
+export const firstSplitPatch = ({ type, legs, noBrainer, odds, fullOdds, betText, gameDate, stake, book, dutchId, result }: BetInput): Partial<BetInput> => ({ ...(result === 'pending' ? {} : { result }), type, legs, noBrainer, odds, fullOdds, betText, gameDate, stake, book, dutchId, part: 'full', timeLeft: '', overtime: null });

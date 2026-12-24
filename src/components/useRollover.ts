@@ -35,8 +35,8 @@ export interface Rollover {
   closeLeg(): void;
   /** The planned pick in that box; null when the leg is typed from nothing. */
   legPick: PlannedPick | null;
-  /** One more leg on the rung being played (BT-187: or the legs of a combination copied): same stake, the odds multiply. With `legPick`, it leaves the plan. */
-  putLeg(chain: Bet[], legs: NewLeg[]): Promise<void> | void;
+  /** One more leg on the rung being played (BT-187: or the legs of a combination copied): same stake, the odds multiply. False: nothing was added. With `legPick`, it leaves the plan. */
+  putLeg(chain: Bet[], legs: NewLeg[]): Promise<boolean>;
   /** The ladder's planned picks; one undo step. */
   setPlanned(chain: Bet[], planned: PlannedPick[], label: string): void;
   /** A planned pick goes on the ladder, its odds still his to confirm: a leg of the rung being played, else the next rung. */
@@ -209,9 +209,9 @@ export function useRollover(settle: Settler): Rollover {
     },
     async putLeg(chain, legs) {
       const on = legsOnRung(chain, legs);
-      if (!on.ok) return notify(on.error, 'error');
+      if (!on.ok) return (notify(on.error, 'error'), false);
       const to = await twice.ask('Add a leg', chain);
-      if (!to) return;
+      if (!to) return false;
       const patchOf = (b: Bet) => on.patches.find((p) => p.id === b.id)?.patch;
       const added = legs.length > 1 ? 'Legs added' : 'Leg added';
       const label = `${added}: ${legs.map((l) => `${l.selection} @ ${formatOdds(l.odds, 2)}`).join(', ')}`;
@@ -229,6 +229,7 @@ export function useRollover(settle: Settler): Rollover {
       } else if (on.patches.length === 1 && !to.one) void update(on.patches[0]!.id, on.patches[0]!.patch, { label, key }).catch(() => undefined);
       else void undoGroup(label, key, () => Promise.all([first(), ...on.patches.map((p) => update(p.id, p.patch, {}).catch(() => undefined))]));
       notify(`${added}: ${legs.map((l) => l.selection).join(', ')} · now @ ${formatOdds(rungAfter(chain, on.patches).odds, 2)}`);
+      return true;
     },
     async join(plan, stake = plan.stake, goal = startGoal(plan.money)) {
       const id = plan.chain?.[0]!.rolloverId ?? newRolloverId();

@@ -4,43 +4,52 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { asLegs, DUTCH_PLAYING, joinedOdds, legsOnRung, playingDutch, rungAfter, type NewLeg } from '@/lib/ladderLegs';
 import { copyLegs, type CopySource } from '@/lib/copyBet';
+import { betLabel } from '@/lib/dutch';
+import { loadTool, saveTool, toolWithDutch } from '@/lib/dutchCopy';
 import { formatMoney, formatOdds, oddsFromText, profitMoney } from '@/lib/money';
 import { ridesOn } from '@/lib/rollover';
 import { formatDate, parseDateInput } from '@/lib/dates';
 import { offPlanText } from '@/lib/plannedBets';
-import type { Bet, PlannedBet, PlannedPick } from '@/lib/types';
+import { RESULT_LABEL, type Bet, type PlannedBet, type PlannedPick, type Result } from '@/lib/types';
 import { useApp } from './AppProvider';
 import { Autocomplete } from './Autocomplete';
 import { CopyFromBet, replaceTyped } from './CopyFromBet';
+import { useDropOriginal } from './DropOriginal';
 import { DayInput } from './LadderPlan';
 import { OddsInput } from './OddsInput';
 import { useOffPlan, useTakeOff } from './OffPlan';
 import { dutchLadderPath } from './useOpenLadder';
 
+const LEG_RESULTS: Result[] = ['pending', 'won', 'lost', 'void'];
 /** A leg being typed; `rest`: what else the bet it was copied from says of it (BT-187). */
 interface Draft {
   text: string;
   price: string;
   nb: boolean;
+  /** Copied from a settled bet (BT-198): how the leg went, his to change; missing = a leg still to play. */
+  result?: Result;
   rest?: Partial<NewLeg>;
 }
 const EMPTY: Draft = { text: '', price: '', nb: false };
 const oddsOf = (d: Draft) => (d.price.trim() ? oddsFromText(d.price) : null);
-const typedOf = (rows: Draft[], day: string) => JSON.stringify([rows.map((d) => [d.text.trim(), oddsOf(d), d.nb]), day.trim()]);
+const typedOf = (rows: Draft[], day: string) => JSON.stringify([rows.map((d) => [d.text.trim(), oddsOf(d), d.nb, d.result]), day.trim()]);
 
 /**
  * One more leg on a ladder still playing: what it is and its odds. Stays open for the next one; Esc closes it. `pick`: the
  * planned one being placed. A combination copied into it (BT-187) is a line per leg. `rung`: a dutch as the one bet it is
  * (`asRung`): the leg goes next to it (BT-197).
  */
-export function AddLeg({ chain, rung, pick, onAdd, onClose }: { chain: Bet[]; rung: Bet; pick?: PlannedPick | null; onAdd(legs: NewLeg[]): void; onClose(): void }) {
-  const { suggestFor, notify } = useApp();
+export function AddLeg({ chain, rung, pick, onAdd, onClose }: { chain: Bet[]; rung: Bet; pick?: PlannedPick | null; onAdd(legs: NewLeg[]): Promise<boolean>; onClose(): void }) {
+  const { suggestFor, notify, undoGroup, dutchNotes } = useApp();
   const router = useRouter();
   const [rows, setRows] = useState<Draft[]>([{ ...EMPTY, text: pick?.selection ?? '', price: pick?.odds == null ? '' : formatOdds(pick.odds) }]);
   const setRow = (i: number, patch: Partial<Draft>) => setRows((all) => all.map((d, j) => (j === i ? { ...d, ...patch } : d)));
   const [day, setDay] = useState(pick?.date ? formatDate(pick.date) : '');
   // the planned bet copied: adding the leg takes it off the plan
   const [planned, setPlanned] = useState<PlannedBet | null>(null);
+  // BT-198: the logged bet copied
+  const [copied, setCopied] = useState<Bet | null>(null);
+  const original = useDropOriginal(copied ? [copied.id] : [], copied ? copied.betText || betLabel(copied) : '');
   // what the box held as it opened or as the last copy left it: anything else was typed
   const [base, setBase] = useState(() => typedOf(rows, day));
   const [copies, setCopies] = useState(0);
@@ -52,15 +61,23 @@ export function AddLeg({ chain, rung, pick, onAdd, onClose }: { chain: Bet[]; ru
     priceRef.current?.focus();
     priceRef.current?.select();
   }, [copies]);
+  const dutch = !!playingDutch(chain);
   const copyFrom = (from: CopySource): boolean => {
     if (typedOf(rows, day) !== base && !replaceTyped()) return false;
-    const next = copyLegs(from).map(({ selection, odds, noBrainer, ...rest }): Draft => ({ text: selection, price: odds == null ? '' : formatOdds(odds), nb: !!noBrainer, rest }));
-    const date = from.kind === 'pending' ? from.bet.gameDate : from.pick.date;
+    if (from.kind === 'dutch') {
+      if (dutch) return (notify(DUTCH_PLAYING, 'error'), false);
+      saveTool(toolWithDutch(loadTool(), from, dutchNotes[from.dutch], rung.rolloverId!));
+      router.push(dutchLadderPath(rung.rolloverId!));
+      return true;
+    }
+    const next = copyLegs(from).map(({ selection, odds, noBrainer, result, ...rest }): Draft => ({ text: selection, price: odds == null ? '' : formatOdds(odds), nb: !!noBrainer, result, rest }));
+    const date = from.kind === 'planned' ? from.pick.date : from.bet.gameDate;
     const at = date ? formatDate(date) : '';
     setRows(next);
     setDay(at);
     setBase(typedOf(next, at));
     setPlanned(from.kind === 'planned' ? from.pick : null);
+    setCopied(from.kind === 'planned' ? null : from.bet);
     setCopies((n) => n + 1);
     return true;
   };
@@ -69,16 +86,15 @@ export function AddLeg({ chain, rung, pick, onAdd, onClose }: { chain: Bet[]; ru
   const date = day.trim() ? parseDateInput(day) : '';
   const priced = legs.every((l) => l.odds != null && l.odds > 1);
   const named = rows.every((d) => d.text.trim());
-  const typed = legs.map(({ d, odds }, i): NewLeg => ({ ...d.rest, selection: d.text.trim() || `leg ${i + 1}`, odds: odds ?? 0, sport: d.rest?.sport || sport, noBrainer: d.nb, date: date ?? '' }));
-  // BT-197: next to a dutch, what it becomes, or why it takes no such leg
-  const dutch = !!playingDutch(chain);
-  const on = dutch && priced ? legsOnRung(chain, typed) : null;
+  const typed = legs.map(({ d, odds }, i): NewLeg => ({ ...d.rest, selection: d.text.trim() || `leg ${i + 1}`, odds: odds ?? 0, sport: d.rest?.sport || sport, noBrainer: d.nb, ...(d.result ? { result: d.result } : {}), date: date ?? '' }));
+  // BT-197: next to a dutch, what it becomes, or why it takes no such leg; BT-198: or with a leg that is settled already
+  const on = priced && (dutch || rows.some((d) => d.result && d.result !== 'pending')) ? legsOnRung(chain, typed) : null;
   const refused = on && !on.ok ? on.error : '';
   const after = on?.ok ? rungAfter(chain, on.patches) : null;
   const ready = priced && named && date != null && !refused;
   // BT-165: a leg with no day of its own is played on the rung's
   const offPlan = useOffPlan([{ legs: rows.map((d) => ({ selection: d.text })), betText: '' }], date || rung.gameDate, !planned);
-  const total = after ? after.odds : priced && !dutch ? joinedOdds([rung, ...legs.map((l) => ({ odds: l.odds! }))]) : null;
+  const total = after ? after.odds : priced && !on ? joinedOdds([rung, ...legs.map((l) => ({ odds: l.odds! }))]) : null;
   const pays = after ? ridesOn(after).amount : total == null ? 0 : Math.round(rung.stake * (total - (rung.money === 'bonus' ? 1 : 0)) * 100) / 100;
   return (
     <form
@@ -97,13 +113,23 @@ export function AddLeg({ chain, rung, pick, onAdd, onClose }: { chain: Bet[]; ru
         if (!ready) return;
         const what = `${rows.length > 1 ? 'Legs' : 'Leg'} added: ${rows.map((d) => d.text.trim()).join(', ')}`;
         const key = `rollover:${rung.rolloverId}`;
-        const add = async () => (onAdd(typed), rung);
-        void (planned ? takeOff([planned], `${what} · ${offPlanText([planned])}`, add, key) : offPlan.take(what, add, key));
-        setRows([EMPTY]);
-        setDay('');
-        setBase(typedOf([EMPTY], ''));
-        setPlanned(null);
-        box.current?.querySelector('input')?.focus();
+        const empty = () => {
+          setRows([EMPTY]);
+          setDay('');
+          setBase(typedOf([EMPTY], ''));
+          setPlanned(null);
+          setCopied(null);
+          box.current?.querySelector('input')?.focus();
+        };
+        const add = async () => (void onAdd(typed), rung);
+        void original.ask().then((drop) => {
+          if (drop === false) return;
+          if (drop)
+            // the original goes only once the leg is on
+            void undoGroup(`${what}, the original deleted`, key, () => offPlan.take(what, async () => ((await onAdd(typed)) && (await drop()), rung), key));
+          else void (planned ? takeOff([planned], `${what} · ${offPlanText([planned])}`, add, key) : offPlan.take(what, add, key));
+          empty();
+        });
       }}
     >
       {rows.map((d, i) => {
@@ -120,6 +146,15 @@ export function AddLeg({ chain, rung, pick, onAdd, onClose }: { chain: Bet[]; ru
               <input type="checkbox" checked={d.nb} onChange={(e) => setRow(i, { nb: e.target.checked })} />
               No brainer
             </label>
+            {d.result && (
+              <select className="field w-24 py-0.5 text-xs" value={d.result} onChange={(e) => setRow(i, { result: e.target.value as Result })} aria-label={`${name} result`}>
+                {LEG_RESULTS.map((r) => (
+                  <option key={r} value={r}>
+                    {RESULT_LABEL[r]}
+                  </option>
+                ))}
+              </select>
+            )}
             {rows.length > 1 && (
               <button type="button" className="px-1 py-0.5 text-zinc-400 hover:text-white" aria-label={`Leave out ${d.text}`} title="Leave this leg out" onClick={() => setRows((all) => all.filter((_, j) => j !== i))}>
                 ✕
@@ -138,9 +173,10 @@ export function AddLeg({ chain, rung, pick, onAdd, onClose }: { chain: Bet[]; ru
         Close
       </button>
       {!pick && <CopyFromBet ladder={rung.rolloverId} onPick={copyFrom} />}
+      {original.line}
       {total != null && (
         <span className="basis-full text-zinc-400" data-testid="add-leg-preview">
-          {formatOdds(rung.odds, 2)} → <b className="text-zinc-200">{formatOdds(total, 2)}</b>, pays {formatMoney(pays, profitMoney(rung.money))}
+          {formatOdds(rung.odds, 2)} → <b className="text-zinc-200">{formatOdds(total, 2)}</b>, {after?.result === 'lost' ? 'the rung is lost' : <>pays {formatMoney(pays, profitMoney(rung.money))}</>}
         </span>
       )}
       {refused && (

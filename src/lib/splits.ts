@@ -4,6 +4,31 @@
 // the one place legs are ever multiplied, and only as an editable prefill.
 
 import { parseOdds, type OddsFormat } from './money';
+import type { OvertimeMark } from './overtime';
+import type { Result } from './types';
+
+/** BT-198: what else the leg a line was copied from says (src/lib/dutchCopy.ts). */
+export interface LegCopy {
+  sport: string;
+  game: string;
+  market: string;
+  result: Result;
+  actual: string;
+  overtime: OvertimeMark | null;
+  noBrainer: boolean;
+}
+
+/** And the split a row was copied from. */
+export interface SplitCopy {
+  book: string;
+  result: Result;
+  /** How many legs it had, the shared ones too. */
+  legs: number;
+  /** Cashed out: what it gave back per unit staked. */
+  paid: number | null;
+  label: string;
+  labelWhy: string;
+}
 
 export interface LegText {
   id: number;
@@ -11,6 +36,7 @@ export interface LegText {
   odds: string;
   /** How to read the odds text; "auto" guesses. Missing in calculations saved before formats existed. */
   format?: OddsFormat;
+  copy?: LegCopy;
 }
 
 export interface SplitText extends LegText {
@@ -18,12 +44,14 @@ export interface SplitText extends LegText {
   legs?: LegText[];
   /** The total odds box as typed; undefined or blank = use the estimate. Read in any format. */
   total?: string;
+  split?: SplitCopy;
 }
 
 export interface SplitLeg {
   name: string;
   /** Unrounded decimal odds; null when left blank (allowed only when the total is typed). */
   odds: number | null;
+  copy?: LegCopy;
 }
 
 export interface SplitCalc {
@@ -41,6 +69,7 @@ export interface SplitCalc {
   odds: number;
 }
 
+const copyOn = (l: LegText) => (l.copy ? { copy: l.copy } : {});
 const typed = (l: LegText) => l.name.trim() !== '' || l.odds.trim() !== '';
 
 /** Shared legs that count: anything typed in them. */
@@ -60,7 +89,7 @@ export function splitCalc(row: SplitText, shared: LegText[] | undefined): SplitC
     return {
       used: row.odds.trim() !== '',
       combo,
-      legs: [{ name: row.name.trim(), odds: p?.decimal ?? null }],
+      legs: [{ name: row.name.trim(), odds: p?.decimal ?? null, ...copyOn(row) }],
       estimate: p?.decimal ?? null,
       estimated: false,
       odds: p?.decimal ?? NaN,
@@ -69,10 +98,10 @@ export function splitCalc(row: SplitText, shared: LegText[] | undefined): SplitC
 
   let bad = false;
   const legs = all.map((l): SplitLeg => {
-    if (!l.odds.trim()) return { name: l.name.trim(), odds: null };
+    if (!l.odds.trim()) return { name: l.name.trim(), odds: null, ...copyOn(l) };
     const p = parseOdds(l.odds, l.format ?? 'auto');
     if (!p) bad = true;
-    return { name: l.name.trim(), odds: p?.decimal ?? null };
+    return { name: l.name.trim(), odds: p?.decimal ?? null, ...copyOn(l) };
   });
   const estimate = bad || legs.some((l) => l.odds == null) ? null : legs.reduce((s, l) => s * l.odds!, 1);
   const used = row.odds.trim() !== '' || totalText !== '' || own.slice(1).some((l) => l.odds.trim() !== '');

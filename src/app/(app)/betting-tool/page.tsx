@@ -4,11 +4,13 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react';
 import { useApp } from '@/components/AppProvider';
+import { CopyFromBet } from '@/components/CopyFromBet';
 import { OutcomeTable } from '@/components/OutcomeTable';
 import { copyPng } from '@/components/copyAsImage';
 import { drawPng, PICTURE_COPIED } from '@/components/picture';
 import { useHiddenLadder, useOpenLadder } from '@/components/useOpenLadder';
 import { betLabel, newDutchDraft } from '@/lib/dutch';
+import { copiedText, editLine, INITIAL_TOOL, loadTool, saveTool, toolWithDutch, withCopied, type ToolState } from '@/lib/dutchCopy';
 import { dutchForLadder } from '@/lib/ladderDutch';
 import { DUTCH_PLAYING, playingDutch } from '@/lib/ladderLegs';
 import { startingSeeds } from '@/lib/ladderSeed';
@@ -19,25 +21,9 @@ import { previewText, readStake, startStakeText } from '@/lib/units';
 import { sharedUsed, showsLegs, splitCalc, type LegText, type SplitText } from '@/lib/splits';
 import { formatPercent } from '@/lib/stats';
 import { lineNav, type NavBox } from '@/lib/lineNav';
+import { RESULT_LABEL } from '@/lib/types';
 import { chainSummary, isLadder, tierOf } from '@/lib/rollover';
 
-interface ToolState {
-  /** As typed. Missing = untouched: one unit of the dutch's money (BT-115), or BT-90's 1000 without a unit size. */
-  stake?: string;
-  step: 0.01 | 1;
-  rows: SplitText[];
-  /** Legs that are part of every split, typed once. Missing in calculations saved before BT-5. */
-  shared?: LegText[];
-  /** BT-40: "target" solves the one split left with empty odds for a wanted combined odds. Missing = "dutch". */
-  mode?: 'dutch' | 'target';
-  /** The combined odds wanted, as typed, and how to read it. */
-  target?: string;
-  targetFormat?: OddsFormat;
-  /** The odds the book really offers on the solved split ("What I found"), any format. */
-  found?: string;
-}
-
-const STORAGE_KEY = 'bettracker.dutching';
 const blank = (id: number, format: OddsFormat = 'auto'): SplitText => ({
   id,
   name: '',
@@ -51,29 +37,12 @@ const blankLeg = (id: number): LegText => ({
   format: 'auto',
 });
 const nextId = (xs: { id: number }[] | undefined) => Math.max(0, ...(xs ?? []).map((x) => x.id)) + 1;
-const INITIAL: ToolState = {
-  step: 0.01,
-  rows: [blank(1), blank(2), blank(3)],
-  shared: [],
-};
 
 const ERROR_TEXT: Record<DutchError, string> = {
   stake: 'Enter a total stake above zero.',
   'too-few': 'Enter odds for at least two selections.',
   odds: 'Every odds value must be readable and above 1.00 as decimal odds.',
 };
-
-/** The last calculation, kept across visits in this browser. */
-function loadSaved(): ToolState {
-  try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null') as ToolState | null;
-    // BT-115: a stake left at BT-90's old start (1000) was never typed: it now starts at 1u like a new dutch
-    if (saved?.rows?.length) return saved.stake === DUTCH_START_STAKE ? { ...saved, stake: undefined } : saved;
-  } catch {
-    // ignore a corrupt entry
-  }
-  return INITIAL;
-}
 
 const noSubscribe = () => () => {};
 
@@ -86,18 +55,23 @@ export default function BettingToolPage() {
   );
   return inBrowser ? (
     <Suspense fallback={null}>
-      <Tool />
+      <ToolFor />
     </Suspense>
   ) : null;
+}
+
+/** Opened for another ladder it starts from what was saved, which a copy may just have written (BT-198). */
+function ToolFor() {
+  return <Tool key={useSearchParams().get('rollover') ?? ''} />;
 }
 
 const ROW_GRID = 'grid grid-cols-[minmax(0,1fr)_7rem_7.5rem_2rem] gap-2';
 
 /** What "Clear all" leaves: no selections or shared legs; the total stake and rounding are kept. */
-const cleared = (s: ToolState): ToolState => ({ ...INITIAL, stake: s.stake, step: s.step, mode: s.mode, target: s.target, targetFormat: s.targetFormat });
+const cleared = (s: ToolState): ToolState => ({ ...INITIAL_TOOL, stake: s.stake, step: s.step, mode: s.mode, target: s.target, targetFormat: s.targetFormat });
 
 function Tool() {
-  const { defaults, openDutch, units, bets, loaded, notify, names, waitingLadders, ladderAdds } = useApp();
+  const { defaults, openDutch, units, bets, loaded, notify, names, waitingLadders, ladderAdds, dutchNotes } = useApp();
   const openLadder = useOpenLadder();
   const hiddenLadder = useHiddenLadder();
   const router = useRouter();
@@ -115,8 +89,10 @@ function Tool() {
         ? { id: rolloverId, banked: shotNow.banked, odds: shotNow.odds, money: chain[0]!.money }
         : null;
   const rung = onLadder?.rung;
-  const [s, setS] = useState<ToolState>(loadSaved);
-  useEffect(() => localStorage.setItem(STORAGE_KEY, JSON.stringify(s)), [s]);
+  const [s, setS] = useState<ToolState>(loadTool);
+  useEffect(() => saveTool(s), [s]);
+  // BT-198: what was copied counts for the ladder it was copied for only
+  const copied = onLadder && s.copied?.ladder === rolloverId ? s.copied : undefined;
   // BT-9: after a dutch is logged the tool clears; this keeps what it held, for "Undo clear". Shown while the tool is
   // still exactly as it was cleared (any edit hides it) and for 8 s at most.
   const [logged, setLogged] = useState<{ count: number; stake: number; before: ToolState; after: ToolState } | null>(null);
@@ -130,7 +106,7 @@ function Tool() {
   const setRow = (id: number, patch: Partial<SplitText>) =>
     setS((x) => ({
       ...x,
-      rows: x.rows.map((r) => (r.id === id ? { ...r, ...patch } : r)),
+      rows: x.rows.map((r) => (r.id === id ? editLine(r, patch) : r)),
     }));
   const addRow = () => setS((x) => ({ ...x, rows: [...x.rows, blank(nextId(x.rows))] }));
   const removeRow = (id: number) =>
@@ -232,9 +208,14 @@ function Tool() {
         undefined,
         sharedLegs,
       );
+    const own = used.map((r) => {
+      const c = calcs.get(r.id)!;
+      return { split: r.split, legs: c.combo ? c.legs.slice(0, c.legs.length - sharedCount) : c.legs };
+    });
+    const filled = copied ? withCopied(draft, copied, own, first?.combo ? first.legs.slice(first.legs.length - sharedCount) : [], !!rung) : draft;
     openDutch(
       ro && onLadder
-        ? { ...draft, rolloverId: ro.id, ladder: onLadder.ladder, source: onLadder.source, rung, rows: draft.rows.map((r, i) => (i === 0 && onLadder.book ? { ...r, book: onLadder.book } : r)) }
+        ? { ...filled, rolloverId: ro.id, ladder: onLadder.ladder, source: onLadder.source, rung, rows: filled.rows.map((r, i) => (i === 0 && !r.book && onLadder.book ? { ...r, book: onLadder.book } : r)) }
         : ro ? { ...draft, rolloverId: ro.id } : { ...draft, stakeText },
       (made) => {
         // BT-115: the next dutch starts at 1u again (Clear all keeps a typed stake, BT-9)
@@ -445,6 +426,29 @@ function Tool() {
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <section className="card space-y-4 p-5">
+          {onLadder && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+              <CopyFromBet
+                ladder={rolloverId}
+                dutches
+                onPick={(from) => {
+                  if (from.kind !== 'dutch') return false;
+                  setS((x) => toolWithDutch(x, from, dutchNotes[from.dutch], rolloverId!));
+                  return true;
+                }}
+              />
+              {copied && (
+                <span className="min-w-0 flex-1 text-xs text-zinc-400 [overflow-wrap:anywhere]" data-testid="tool-copied">
+                  Copied from <b className="text-zinc-200">{copied.name}</b>. Its games, labels and notes{copied.results ? ', and its results,' : ''} come with it: the next window shows them, to change as you like.{' '}
+                  {copied.before && (
+                    <button type="button" className="underline hover:text-white" title="Put back what was here before" onClick={() => setS(copied.before!)}>
+                      Undo copy
+                    </button>
+                  )}
+                </span>
+              )}
+            </div>
+          )}
           <div className="flex gap-1 rounded-md border border-zinc-800 p-1 text-sm" role="group" aria-label="Betting Tool mode">
             {(['dutch', 'target'] as const).map((m) => (
               <button
@@ -529,7 +533,8 @@ function Tool() {
                   leg={l}
                   label={`Shared leg ${k + 1}`}
                   placeholder={`Shared leg ${k + 1}`}
-                  onChange={(patch) => setShared((ls) => ls.map((x) => (x.id === l.id ? { ...x, ...patch } : x)))}
+                  onChange={(patch) => setShared((ls) => ls.map((x) => (x.id === l.id ? editLine(x, patch) : x)))}
+                  copied={!!copied}
                   onRemove={() => setShared((ls) => ls.filter((x) => x.id !== l.id))}
                 />
               ))}
@@ -554,6 +559,7 @@ function Tool() {
                       label={`Selection ${n + 1}`}
                       placeholder={`Selection ${n + 1}`}
                       onChange={(patch) => setRow(r.id, patch)}
+                      copied={!!copied}
                       onRemove={() => removeRow(r.id)}
                       removeTitle={s.rows.length > 2 ? 'Remove' : 'Clear'}
                       removeLabel={`Remove selection ${n + 1}`}
@@ -564,7 +570,8 @@ function Tool() {
                           leg={l}
                           label={`Selection ${n + 1} leg ${k + 2}`}
                           placeholder={`Leg ${k + 2}`}
-                          onChange={(patch) => setLegs(r.id, (ls) => ls.map((x) => (x.id === l.id ? { ...x, ...patch } : x)))}
+                          onChange={(patch) => setLegs(r.id, (ls) => ls.map((x) => (x.id === l.id ? editLine(x, patch) : x)))}
+                          copied={!!copied}
                           onRemove={() => setLegs(r.id, (ls) => ls.filter((x) => x.id !== l.id))}
                         />
                       </div>
@@ -840,10 +847,11 @@ function LineGroup({ add, className, children }: { add(): void; className: strin
 }
 
 /** One name + odds + format line (a selection, one of its legs, or a shared leg), with the converted odds under it. */
-function LegLine(props: { leg: LegText; label: string; placeholder: string; onChange(patch: Partial<LegText>): void; onRemove(): void; removeTitle?: string; removeLabel?: string }) {
+function LegLine(props: { copied?: boolean; leg: LegText; label: string; placeholder: string; onChange(patch: Partial<LegText>): void; onRemove(): void; removeTitle?: string; removeLabel?: string }) {
   const { leg: r, label } = props;
   const p = parseOdds(r.odds, r.format ?? 'auto');
   const typed = r.odds.trim() !== '';
+  const from = props.copied ? copiedText(r.copy, (x) => RESULT_LABEL[x]) : '';
   return (
     <div data-nav-line>
       <div className={ROW_GRID}>
@@ -877,6 +885,11 @@ function LegLine(props: { leg: LegText; label: string; placeholder: string; onCh
           ) : (
             'Cannot read these odds'
           )}
+        </p>
+      )}
+      {from && (
+        <p className="mt-0.5 pl-1 text-xs text-zinc-500" data-testid="copied-line">
+          {from}
         </p>
       )}
     </div>
