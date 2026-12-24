@@ -23,9 +23,10 @@ export const CardTag = ({ text }: { text: string }) => (
   <span className="inline-block whitespace-nowrap rounded border border-sky-400/40 bg-sky-400/10 px-1 align-[1px] text-[10px] font-bold uppercase leading-4 tracking-wide text-sky-300" data-testid="card-tag">{text}</span>
 );
 
-/** The bet's marks: no brainer, TV and special games (BT-120), its label. */
-export const Marks = ({ card, tones }: { card: Pick<BetCard, 'noBrainer' | 'tags' | 'label'>; tones: LabelTones }) => (
+/** The bet's marks: two of the same (BT-212), no brainer, TV and special games (BT-120), its label. */
+export const Marks = ({ card, tones }: { card: Pick<BetCard, 'noBrainer' | 'tags' | 'label' | 'times'>; tones: LabelTones }) => (
   <>
+    {card.times && <span className="whitespace-nowrap rounded bg-yellow-400/25 px-1 text-[10px] font-bold uppercase leading-4 tracking-wide text-yellow-200" title="2 identical bets: the amounts are one bet's" data-testid="card-times">×{card.times}</span>}
     {card.noBrainer && <span className="whitespace-nowrap rounded bg-yellow-400/25 px-1 text-[10px] font-bold uppercase leading-4 tracking-wide text-yellow-200">No brainer</span>}
     {card.tags?.map((t) => <span key={t} className="whitespace-nowrap rounded bg-sky-400/20 px-1 text-[10px] font-bold uppercase leading-4 tracking-wide text-sky-200" data-testid="card-occasion">{t}</span>)}
     {card.label && <span className={`rounded px-1 text-[10px] font-bold uppercase leading-4 tracking-wide ${TONE_CHIP[toneOf(tones, card.label)]}`}>{card.label}</span>}

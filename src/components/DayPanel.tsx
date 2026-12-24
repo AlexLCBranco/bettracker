@@ -15,7 +15,7 @@ import { DayNoteBlock } from './DayNote';
 import { useUnitsView } from './Money';
 import { Card } from '@/betkit/Cards';
 import type { CalendarDay } from '@/lib/calendar';
-import { CARD_GAP, CARD_WIDTH, betCards } from '@/lib/cards';
+import { CARD_GAP, CARD_WIDTH, drawnCards } from '@/lib/cards';
 import { tallFirst } from '@/lib/cardLayout';
 import { cardAmounts, cardHref, panelColumns, panelRows, panelWidth, PANEL_PAD } from '@/lib/dayPanel';
 import { footballDayUrl, nbaSlateUrl, whiteboardDayUrl } from '@/lib/dayLinks';
@@ -44,8 +44,8 @@ export function DayPanel({ date, day, bets, fmt, close, step, canStep, open }: P
   const [unitsView] = useUnitsView();
   const cards = useMemo(() => {
     const rows = panelRows(bets, date, all);
-    const drawn = betCards(rows.map((r) => r.row), { unitsView, names, dutchNotes, all });
-    return tallFirst(rows.map((row, i) => ({ row, card: drawn[i]! })), (x) => x.card);
+    const drawn = drawnCards(rows.map((r) => r.row), { unitsView, names, dutchNotes, all });
+    return tallFirst(drawn.map((x) => ({ row: rows.find((r) => r.row === x.row)!, card: x.card })), (x) => x.card);
   }, [bets, date, all, unitsView, names, dutchNotes]);
   // as many columns as the window fits (2 or 3)
   const [winWidth, setWinWidth] = useState(1920);
@@ -135,7 +135,7 @@ export function DayPanel({ date, day, bets, fmt, close, step, canStep, open }: P
                 data-testid="panel-card"
                 data-key={c.key}
               >
-                <Card card={c} tones={labelTones} {...cardAmounts(row, all, unitsView)} />
+                <Card card={c} tones={labelTones} {...cardAmounts(row, all, unitsView, c.times)} />
               </button>
             ))}
           </div>

@@ -9,6 +9,7 @@ import { onlyBet } from '@/lib/shotRow';
 import { RESULT_LABEL, type Bet, type Result, type WouldHave } from '@/lib/types';
 import { nextWouldHave } from '@/lib/woulda';
 import { useApp } from './AppProvider';
+import { useTwice } from './useTwice';
 
 export interface Settler {
   /** Settles a plain bet (or one split of a dutch); cash-out without an amount opens the amount box. */
@@ -60,7 +61,8 @@ const ACTION_LABEL = (a: DutchRowAction, bets: Bet[]) =>
  * `restored(key)` after an undo (to select that row again).
  */
 export function useSettle({ settled, restored }: { settled(key: string): void; restored(key: string): void }): Settler {
-  const { bets: allBets, update, notify, recordUndo, undo: undoLast, lastUndo } = useApp();
+  const { bets: allBets, update, notify, recordUndo, undoGroup, undo: undoLast, lastUndo } = useApp();
+  const twice = useTwice();
   // BT-197: the splits of the ladder's dutch a bet is in, as they are saved
   const rungOf = (b: Bet) => (b.rolloverId && b.dutchId && b.ladder ? (dutchRungOf(allBets.filter((x) => x.rolloverId === b.rolloverId), b.id) ?? []) : []);
   const [undoShown, setUndoShown] = useState<string | null>(null);
@@ -99,7 +101,18 @@ export function useSettle({ settled, restored }: { settled(key: string): void; r
       const splits = rungOf(b);
       const own = splits.length ? rungSettleChanges(splits, [{ bet: splits.find((x) => x.id === b.id)!, result: r }]) : null;
       const changes = own ?? betResultChanges(group, b, r, cashout);
-      if (changes.length) pushChanges(own ? splits : group, changes, `bet:${b.id}`, `${RESULT_LABEL[r]}: ${b.betText || betLabel(b) || 'bet'}`);
+      const save = () => pushChanges(own ? splits : group, changes, `bet:${b.id}`, `${RESULT_LABEL[r]}: ${b.betText || betLabel(b) || 'bet'}`);
+      if (!changes.length) return;
+      // BT-212: only one of the two may have been cashed out; both: the edit reaches the twin by itself
+      if (r !== 'cash-out') return save();
+      void twice.ask('Cash out', [b]).then((to) => {
+        if (!to) return;
+        if (!to.one) return save();
+        void undoGroup('Cashed out one of two', `bet:${b.id}`, async () => {
+          void twice.apart([b]);
+          save();
+        });
+      });
     },
     settleLeg(group, b, index, r) {
       const changes = legResultChanges(group, b.id, index, r);

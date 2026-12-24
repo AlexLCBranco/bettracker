@@ -71,6 +71,8 @@ export interface BetForm {
   special?: string[] | null;
   /** BT-87: "Bank it if it wins", as a prefill (quick add sending a line on to the form). */
   bankOnWin?: boolean;
+  /** BT-212: "×2: log it twice" as it stood in quick add; missing = not clicked. */
+  twice?: boolean;
   /** BT-94: the part of the game (missing = Full game) and, on More, the time left. */
   part?: GamePart;
   timeLeft?: string;

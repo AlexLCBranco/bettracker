@@ -6,6 +6,7 @@ import { comboHits, dutchHits } from './hits';
 import { profit, profitMoney } from './money';
 import type { DutchNotes } from './dutchNotes';
 import { sameHalves, togetherParts } from './splitShot';
+import { twinRow } from './twice';
 import { collapseRollovers } from './rollover';
 import { showGame, tidyGame, tidyNames, type NameCasing } from './tidy';
 import type { Bet, Leg, Money } from './types';
@@ -108,7 +109,7 @@ export function blockAt(rows: BetRow[], i: number): { lead: DutchRow; shots: Sho
   return i <= j + shots.length ? { lead, shots, last: i === j + shots.length } : null;
 }
 
-/** A row as drawn; `twin`: the same row of the other half of a split shot, drawn in this one. */
+/** A row as drawn; `twin`: the same row of the other half of a split shot, or of the bet's twin (BT-212), drawn in this one. */
 export interface DrawnRow {
   row: BetRow;
   twin?: BetRow;
@@ -132,9 +133,33 @@ export function mergeHalves(rows: BetRow[], all: Bet[], notes: DutchNotes = {}):
     // a half that is not all on this day is drawn on its own
     if (one.length === two.length && pairs.every(([, t]) => t)) for (const [r, t] of pairs) twins.set(r, t!);
   }
+  // BT-212: and two identical bets logged with one save
+  for (const [r, t] of twinPairs(rows, all, notes)) twins.set(r, t);
+  return drawn(rows, twins);
+}
+
+function drawn(rows: BetRow[], twins: Map<BetRow, BetRow>): DrawnRow[] {
   const gone = new Set(twins.values());
   return rows.filter((r) => !gone.has(r)).map((row) => ({ row, ...(twins.has(row) ? { twin: twins.get(row)! } : {}) }));
 }
+
+/** BT-212: the rows that are two identical bets while they are the same: the first one's row, and its twin's. */
+function twinPairs(rows: BetRow[], all: Bet[], notes: DutchNotes): Map<BetRow, BetRow> {
+  const out = new Map<BetRow, BetRow>();
+  const byIds = (bets: Bet[]) => bets.map((b) => b.id).sort().join();
+  const tied = rows.filter((r) => rowBets(r).some((b) => b.pair));
+  const place = new Map(tied.map((r) => [byIds(rowBets(r)), r]));
+  for (const r of tied) {
+    if (rowBets(r)[0]!.pair?.n !== 1) continue;
+    const two = twinRow(rowBets(r), all, notes);
+    const t = two && place.get(byIds(two));
+    if (t && t.kind === r.kind) out.set(r, t);
+  }
+  return out;
+}
+
+/** BT-212: rows with each one's twin in it (one card says both); the halves of a split shot stay rows of their own. */
+export const mergeTwins = (rows: BetRow[], all: Bet[], notes: DutchNotes = {}): DrawnRow[] => drawn(rows, twinPairs(rows, all, notes));
 
 /** Rows cut into runs of one day, in the order given (a new header whenever the date changes); by bet date unless told. */
 export function dayGroups(rows: BetRow[], dateOf: (r: BetRow) => string = rowDate): DayGroup[] {

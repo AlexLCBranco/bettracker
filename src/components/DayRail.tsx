@@ -24,6 +24,8 @@ import { tidyText } from '@/lib/tidy';
 import type { Bet } from '@/lib/types';
 import { formatUnits } from '@/lib/units';
 import { LabelChip } from './Annotator';
+import { twinRow } from '@/lib/twice';
+import { TwiceChip } from './SplitShot';
 import { useApp } from './AppProvider';
 import { ProfitText } from './BetTable';
 import { GameLinkMarks } from './GameLinkMarks';
@@ -276,6 +278,7 @@ function BetDetail({ row, bets: shown, onClose, onOpen }: { row: BetRow; bets: B
         <div className="flex items-start gap-2">
           <h2 className="min-w-0 flex-1 text-base font-semibold text-zinc-100 [overflow-wrap:anywhere]" data-testid="rail-name">
             {card.title} {card.count && <span className="text-xs font-normal text-zinc-500">{card.count}</span>}
+            {twinRow(bets, all, dutchNotes) && <TwiceChip />}
           </h2>
           <button type="button" className="rounded px-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-white" title="Back to the day (Esc)" aria-label="Back to the day" onClick={onClose}>
             ✕

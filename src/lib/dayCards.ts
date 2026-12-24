@@ -4,7 +4,7 @@
 
 import { DAY_CARDS_API } from '../betkit/api';
 import { withNotes, type WithNotes } from './cardNotes';
-import { betCards, gameOf, isBankedWin, type BetCard } from './cards';
+import { drawnCards, gameOf, isBankedWin, type BetCard } from './cards';
 import { chainDutchIds, dutchSummary, dutchWithShots, type BetRow } from './dutch';
 import type { DutchNotes } from './dutchNotes';
 import { tonesFor, type LabelTones } from './labelTone';
@@ -34,6 +34,7 @@ export interface DayCard extends WithNotes {
    * What it won (+) or lost (−), in the card's `money`, as the Bets table's profit; 0 while not settled. A bonus card's
    * net is its real winnings (BT-33: a loss costs no real money). A dutch whose splits started rollover shots carries
    * the whole block (dutch + shots, the table's "one bet" row); those shots' own cards carry 0, so the day adds up once.
+   * BT-212: a card of two identical bets (`times`) carries what both made.
    */
   net: number;
   /**
@@ -121,9 +122,12 @@ export function dayCards(date: string, input: DayCardsInput): DayCards {
   const rows = dayRows(shown, date);
   const bankedChains = new Set(bankedItems(o.bets).map((it) => it.rolloverId));
   const options = { unitsView, names: o.names, dutchNotes: o.dutchNotes, all: o.bets, bankedChains };
-  const cards: DayCard[] = betCards(rows, options).map((c, i) => ({ ...withNotes(c, rows[i]!, o.bets, o.dutchNotes), ...rowResult(rows[i]!, o.bets), banked: rowBanked(rows[i]!, bankedChains) }));
+  const cards: DayCard[] = drawnCards(rows, options).map(({ card, row, twin }) => {
+    const r = rowResult(row, o.bets);
+    return { ...withNotes(card, row, o.bets, o.dutchNotes), ...r, ...(twin ? { net: Math.round((r.net + rowResult(twin, o.bets).net) * 100) / 100 } : {}), banked: rowBanked(row, bankedChains) };
+  });
   const moved = movedRows(shown, date);
-  const movedOn: MovedCard[] = betCards(moved, options).map((c, i) => ({ ...c, game: gameOf(onDay(moved[i]!, date), o.names), settled: rowResult(moved[i]!, o.bets).settled, banked: rowBanked(moved[i]!, bankedChains) }));
+  const movedOn: MovedCard[] = drawnCards(moved, options).map(({ card, row }) => ({ ...card, game: gameOf(onDay(row, date), o.names), settled: rowResult(row, o.bets).settled, banked: rowBanked(row, bankedChains) }));
   const labelTones = tonesFor(cards.map((c) => c.label), o.labelTones);
   const body = { api: DAY_CARDS_API, date, unitsView, money, cards, movedOn, labelTones };
   return { ...body, stamp: stampOf(JSON.stringify(body)) };

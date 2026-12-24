@@ -8,6 +8,7 @@ import { countBets } from '@/lib/dutch';
 import { settleCount } from '@/lib/view';
 import { BUILD_INFO } from '@/lib/build-info';
 import { AppProvider, useApp } from './AppProvider';
+import { BothOrOne } from './useTwice';
 import { useCopyCards } from './CardsCopy';
 import { PICTURE_COPIED } from './picture';
 import type { Bet } from '@/lib/types';
@@ -195,6 +196,7 @@ function Frame({ children }: { children: ReactNode }) {
       <BetFormModal />
       <DutchFormModal />
       <MoneyFormModal />
+      <BothOrOne />
       {toast && (
         <div role="status" className={`fixed bottom-6 left-6 z-50 rounded-md border px-4 py-2 text-sm shadow-lg ${toast.kind === 'error' ? 'border-red-700 bg-red-950 text-red-200' : 'border-zinc-700 bg-zinc-900 text-zinc-100'}`}>
           {toast.text}

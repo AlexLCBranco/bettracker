@@ -22,6 +22,10 @@ import { nationalTv } from '@/lib/boxScore';
 import { OccasionTicks, SpecialList } from './Occasion';
 import { useOffPlan } from './OffPlan';
 import { FORM_WINDOW, FormBar } from './FormBar';
+import { TwiceLine, TwiceTick } from './TwiceTick';
+import { useTwice } from './useTwice';
+import { pairInputs, tied } from '@/lib/twice';
+import { ladderSource } from '@/lib/ladderStart';
 import { dutchOnRung, firstSplitPatch } from '@/lib/ladderDutch';
 import { betLabel } from '@/lib/dutch';
 
@@ -58,6 +62,11 @@ function Body() {
   const [resplit, setResplit] = useState(false);
   // BT-120: the TV box follows the schedule's national TV until it is ticked or unticked by hand (an edit: never)
   const [tvTouched, setTvTouched] = useState(!!edit);
+  // BT-212: "×2: log it twice", on by itself for a no brainer until it is clicked; not for a shot's or a ladder's dutch
+  const twice = useTwice();
+  const [twicePick, setTwicePick] = useState<boolean>();
+  const canTwice = !edit && !d.rolloverId && !!d.noBrainer;
+  const twiceOn = canTwice && (twicePick ?? true);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const first = useRef<HTMLInputElement>(null);
@@ -127,11 +136,14 @@ function Body() {
       return;
     }
     setSaving(true);
+    // BT-212: its twin gets the same splits added and removed (an edit of one reaches it by itself)
+    const twins = twice.twins(e.bets);
+    const twinOf = (id: string) => twins?.[e.bets.findIndex((b) => b.id === id)]?.id;
     try {
       await undoGroup('Dutch edited', `dutch:${e.dutchId}`, async () => {
         for (const u of v.plan.updates) await update(u.id, u.patch, {});
-        if (v.plan.creates.length) await createMany(v.plan.creates);
-        for (const id of v.plan.deletes) await remove(id);
+        if (v.plan.creates.length) await createMany(twins ? v.plan.creates.flatMap((c) => tied(c, { ...c, dutchId: twins[0]!.dutchId, rolloverId: c.rolloverId && twins[0]!.rolloverId })) : v.plan.creates);
+        for (const id of v.plan.deletes) await Promise.all([remove(id), ...(twinOf(id) ? [remove(twinOf(id)!)] : [])]);
       });
       const parts = [`${v.plan.updates.length} updated`, v.plan.creates.length && `${v.plan.creates.length} added`, v.plan.deletes.length && `${v.plan.deletes.length} removed`].filter(Boolean);
       notify(`Dutch saved: ${parts.join(', ')}`);
@@ -146,6 +158,9 @@ function Body() {
   const save = async () => {
     if (saving) return;
     if (edit) return saveEdit(edit);
+    // BT-212: the shot or ladder it goes on is one of two
+    const to = await twice.ask(d.ladder ? 'Next rung' : 'Next leg', d.rolloverId ? bets.filter((b) => b.rolloverId === d.rolloverId) : []);
+    if (!to) return;
     setSaving(true);
     // BT-123: "2 bets saved." with "Copy card"; the Betting Tool also clears itself (BT-9)
     const after = dutchForm!.onSaved;
@@ -156,13 +171,28 @@ function Body() {
     };
     const rung = d.rung;
     // BT-186: on the rung being played, its own bet becomes the first split
-    const make = (inputs: BetInput[]) => {
-      if (!rung) return createMany(inputs);
-      const [first, ...rest] = dutchOnRung(rung, inputs, d.rows.map((x) => (x.legs.length === 1 ? x.legs[0]!.odds : null)));
+    const make = async (inputs: BetInput[]): Promise<Bet[]> => {
+      if (to.one)
+        return undoGroup(rung ? 'Dutch on the rung being played' : 'Dutch added', `rollover:${d.rolloverId}`, async () => {
+          void twice.apart(bets.filter((b) => b.rolloverId === d.rolloverId));
+          return put(inputs);
+        });
+      return put(inputs);
+    };
+    const put = (inputs: BetInput[]): Promise<Bet[]> => {
+      const on = (r: Bet, mine: BetInput[]) => dutchOnRung(r, mine, d.rows.map((x) => (x.legs.length === 1 ? x.legs[0]!.odds : null)));
+      const twins = to.twins;
+      const otherDutch = crypto.randomUUID();
+      const theirs = twins ? inputs.map((i): BetInput => ({ ...i, dutchId: otherDutch, rolloverId: twins[0]!.rolloverId, ladder: i.ladder && { ...i.ladder, from: twins.find((b) => b.ladder)?.ladder?.from }, source: ladderSource(twins) })) : null;
+      if (!rung) return createMany(theirs ? inputs.flatMap((i, k) => tied(i, theirs[k]!)) : twiceOn ? pairInputs(inputs) : inputs);
+      const [first, ...rest] = on(rung, inputs);
+      const rungTwin = twins?.find((b) => b.pair?.id === rung.pair?.id);
+      const [firstToo, ...restToo] = rungTwin ? on(rungTwin, theirs!) : [];
       return undoGroup('Dutch on the rung being played', `rollover:${rung.rolloverId}`, async () => {
         // the new splits first: refused, the rung stays as it was
-        const made = await createMany(rest);
-        return [await update(rung.id, firstSplitPatch(first!), {}), ...made];
+        const made = await createMany(rungTwin ? rest.flatMap((i, k) => tied(i, restToo[k]!)) : rest);
+        const mine = await update(rung.id, firstSplitPatch(first!), {});
+        return [mine, ...(rungTwin ? [await update(rungTwin.id, firstSplitPatch(firstToo!), {})] : []), ...made];
       });
     };
     const r = await logDraft({ ...toSave, tvGame: tvShown }, defaults.book, crypto.randomUUID(), (inputs) => offPlan.take('Dutch added', () => make(offPlan.mark(inputs))), onSaved);
@@ -263,6 +293,8 @@ function Body() {
             <input type="checkbox" checked={!!d.noBrainer} onChange={(e) => set('noBrainer', e.target.checked)} aria-label="No brainer" />
             No brainer
           </label>
+          {canTwice && <TwiceTick on={twiceOn} onChange={setTwicePick} />}
+          {twiceOn && <TwiceLine stake={numbersOk ? Math.round(total * 100) / 100 : null} money={d.money} what="dutches" />}
           {bankShown && (
             <label className="flex w-fit items-center gap-1.5 text-sm text-zinc-300" title="When exactly one selection wins and the rest lose, the dutch's return goes to Banked by itself, ready for its next leg">
               <input type="checkbox" checked={bankOn} onChange={(e) => set('bankOnWin', e.target.checked)} aria-label="Bank it if only one wins" />
@@ -470,7 +502,7 @@ function Body() {
               Cancel
             </button>
             <button type="submit" className="btn btn-primary" disabled={saving}>
-              {edit ? 'Save changes' : d.rung ? `Log ${d.rows.length} bets on this rung` : d.ladder ? `Log ${d.rows.length} bets as the next rung` : d.rolloverId ? `Log ${d.rows.length} bets as the next leg` : `Log ${d.rows.length} bets`}
+              {edit ? 'Save changes' : d.rung ? `Log ${d.rows.length} bets on this rung` : d.ladder ? `Log ${d.rows.length} bets as the next rung` : d.rolloverId ? `Log ${d.rows.length} bets as the next leg` : `Log ${d.rows.length} bets${twiceOn ? ' twice' : ''}`}
             </button>
           </div>
         </FormBar>

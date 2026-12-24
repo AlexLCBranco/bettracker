@@ -10,7 +10,8 @@ import { formatMoney, profitMoney, type MoneyScope } from '@/lib/money';
 import { MONEY_SCOPE_LABEL } from '@/lib/scope';
 import { SETTLE_KEYS } from '@/lib/settle';
 import { formatPercent } from '@/lib/stats';
-import type { DayGroup } from '@/lib/table';
+import { rowKey } from '@/lib/dutch';
+import { mergeHalves, type DayGroup } from '@/lib/table';
 import { asUnitBets, formatUnits } from '@/lib/units';
 import { moveKey } from '@/lib/view';
 import { useApp } from './AppProvider';
@@ -36,12 +37,14 @@ const asDays = (items: LadderItem[]): DayGroup[] =>
   items.length ? [{ date: '', flat: true, rows: items.map((x) => ({ kind: 'rollover', rolloverId: x.id, bets: x.bets })), count: 0, nets: [], record: { wins: 0, losses: 0, pending: 0 } }] : [];
 
 export function LadderLog({ openSim }: { openSim(): void }) {
-  const { bets, loaded, form, dutchForm, moneyForm, notify } = useApp();
+  const { bets, dutchNotes, loaded, form, dutchForm, moneyForm, notify } = useApp();
   const [scope] = useMoneyScope();
   const items = useMemo(() => ladderItems(bets, scope), [bets, scope]);
   const anywhere = useMemo(() => items.length > 0 || ladderItems(bets).length > 0, [items, bets]);
   const playing = useMemo(() => items.filter(isPlaying), [items]);
   const finished = useMemo(() => items.filter((x) => !isPlaying(x)), [items]);
+  // BT-212: a ladder drawn in its twin's row is not one the arrows stop on
+  const drawnIn = useMemo(() => new Map(mergeHalves([...asDays(playing), ...asDays(finished)].flatMap((d) => d.rows), bets, dutchNotes).flatMap((x) => (x.twin ? [[rowKey(x.twin), rowKey(x.row)] as const] : []))), [playing, finished, bets, dutchNotes]);
 
   // "View ladder" on a dutch and the mark on a PP open one here: /ladders?sel=rollover:<id>
   const sel = useSearchParams().get('sel');
@@ -50,8 +53,9 @@ export function LadderLog({ openSim }: { openSim(): void }) {
   const picked = pick && (pick.sel === sel || !sel) ? pick.key : sel;
   const setPicked = (key: string | null) => setPick({ sel, key }, 'quiet');
   const find = (key: string | null) => (key ? items.find((x) => keyOf(x) === key || x.bets.some((b) => `bet:${b.id}` === key)) : undefined);
-  const current = find(picked);
-  const selected = current ? picked : null;
+  const at = find(picked);
+  const current = find((at && drawnIn.get(keyOf(at))) ?? picked);
+  const selected = !current ? null : current === at ? picked : keyOf(current);
   // BT-154: a row picked by a right-click is under the mouse: scrolling to it would close its menu
   const stay = useRef<string | null>(null);
   const select = (k: string, here = false) => {
@@ -87,7 +91,7 @@ export function LadderLog({ openSim }: { openSim(): void }) {
         fn();
       };
       if (k === 'z') return act(settle.undo);
-      if (k === 'ArrowDown' || k === 'ArrowUp') return act(() => setPicked(moveKey([...playing, ...shown].map(keyOf), current ? keyOf(current) : null, k === 'ArrowDown' ? 1 : -1)));
+      if (k === 'ArrowDown' || k === 'ArrowUp') return act(() => setPicked(moveKey([...playing, ...shown].map(keyOf).filter((x) => !drawnIn.has(x)), current ? keyOf(current) : null, k === 'ArrowDown' ? 1 : -1)));
       if (k === 'Escape') return setPicked(null);
       if (!current || !selected) return;
       const rung = current.bets.find((b) => `bet:${b.id}` === selected);

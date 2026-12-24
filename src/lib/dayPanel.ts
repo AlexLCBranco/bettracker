@@ -66,7 +66,12 @@ const bankedText = (items: BankedItem[], unitsView: boolean) =>
  * the net of the splits that did not roll, as the day's net counts them, and what the shot has banked. A bet, dutch or shot
  * still to settle, and a ladder between two rungs: nothing.
  */
-export function cardAmounts({ row, settled, net }: PanelRow, all: Bet[], unitsView: boolean): CardAmounts {
+export function cardAmounts(of: PanelRow, all: Bet[], unitsView: boolean, times?: number): CardAmounts {
+  const a = amountsOf(of, all, unitsView);
+  // BT-212: two identical bets: one's amount, "+1u ×2", never added up
+  return times ? { ...(a.net ? { net: { ...a.net, text: `${a.net.text} ×${times}` } } : {}), ...(a.banked ? { banked: `${a.banked} ×${times}` } : {}) } : a;
+}
+function amountsOf({ row, settled, net }: PanelRow, all: Bet[], unitsView: boolean): CardAmounts {
   if (settled) {
     const inDutch = row.kind === 'rollover' && row.bets.some((b) => b.dutchId && !chainDutchIds(all).has(b.dutchId));
     return { net: { value: net, text: inDutch ? 'in its dutch' : netText(row, net, unitsView) } };

@@ -20,10 +20,12 @@ import { withPicks } from '@/lib/angle';
 import { goalDefault } from '@/lib/ladderGoal';
 import { offPlanText, planMatches } from '@/lib/plannedBets';
 import { useTakeOff } from './OffPlan';
+import { TwiceLine, TwiceTick } from './TwiceTick';
+import { pairInputs } from '@/lib/twice';
 
 /** One line, e.g. "150 @2.10 lakers ml" + Enter: saved as pending with the last-used defaults. */
 export function QuickAdd() {
-  const { bets, suggestFor, defaults, create, openNew, notify, notifySaved, undo, units, appSettings, setPlanOpen, plannedBets } = useApp();
+  const { bets, suggestFor, defaults, create, createMany, openNew, notify, notifySaved, undo, units, appSettings, setPlanOpen, plannedBets } = useApp();
   const path = usePathname();
   const hiddenLadder = useHiddenLadder();
   const takeOff = useTakeOff();
@@ -37,6 +39,12 @@ export function QuickAdd() {
   const [tvOn, setTvOn] = useState(false);
   const [special, setSpecial] = useState<string[] | null>(null);
   const typed = parseQuickAdd(line);
+  // BT-212: a no brainer is logged twice, unless this is unticked
+  const [twicePick, setTwicePick] = useState<boolean>();
+  const canTwice = !!typed.noBrainer && !typed.ladder;
+  const twiceOn = canTwice && (twicePick ?? true);
+  const typedMoney = typed.money ?? defaults.money;
+  const typedSize = typed.units ? units.unitSizes[typedMoney] : 1;
   const bankAllowed = (typed.odds == null || typed.odds < SHOT_TARGET) && (typed.money ?? defaults.money) !== 'bonus' && !typed.ladder;
   const ref = useRef<HTMLInputElement>(null);
 
@@ -69,6 +77,7 @@ export function QuickAdd() {
   const clearMarks = () => {
     setTvOn(false);
     setSpecial(null);
+    setTwicePick(undefined);
   };
 
   const submit = async () => {
@@ -101,7 +110,7 @@ export function QuickAdd() {
       legs: legs ? legs.map((selection) => ({ ...emptyLeg(defaults.sport), selection })) : [],
     };
     if (!p.ok) {
-      openNew({ type: base.type, legs: base.legs, stake: p.stake != null ? String(p.stake) : '', odds: p.odds != null ? String(p.odds) : '', betText: p.betText, noBrainer: base.noBrainer, tvGame, special: specialSet, part: base.part, timeLeft: base.timeLeft, had: base.had, bankOnWin, ...(p.money ? { money: p.money } : {}) });
+      openNew({ type: base.type, legs: base.legs, stake: p.stake != null ? String(p.stake) : '', odds: p.odds != null ? String(p.odds) : '', betText: p.betText, noBrainer: base.noBrainer, tvGame, special: specialSet, part: base.part, timeLeft: base.timeLeft, had: base.had, bankOnWin, twice: twicePick, ...(p.money ? { money: p.money } : {}) });
       setBankPick(null);
       clearMarks();
       notify(`${p.reason}: finish the bet in the form`);
@@ -110,7 +119,7 @@ export function QuickAdd() {
     }
     const v = formToBet({ ...base, stake: String(p.stake), odds: String(p.odds), betText: p.betText });
     if (!v.ok) {
-      openNew({ type: base.type, legs: base.legs, stake: String(p.stake), odds: String(p.odds), betText: p.betText, money: base.money, noBrainer: base.noBrainer, part: base.part, timeLeft: base.timeLeft, had: base.had, bankOnWin });
+      openNew({ type: base.type, legs: base.legs, stake: String(p.stake), odds: String(p.odds), betText: p.betText, money: base.money, noBrainer: base.noBrainer, part: base.part, timeLeft: base.timeLeft, had: base.had, bankOnWin, twice: twicePick });
       notify(v.error, 'error');
       return;
     }
@@ -121,11 +130,13 @@ export function QuickAdd() {
       const off = planMatches(plannedBets, [v.value], v.value.gameDate);
       const said = off.length ? `Bet added · ${offPlanText(off)}` : undefined;
       const input = withPicks([v.value], off)[0]!;
-      const made = await takeOff(off, said ?? '', () => create(p.ladder ? { ...input, rolloverId: newRolloverId(), ladder: { ...p.ladder, goalAmount: p.ladder.goalAmount ?? goalDefault(appSettings.goalUnits, input.money, units.unitSizes), taken: false } } : { ...input, bankOnWin: bankOnWin && autoBankable(v.value) }));
+      const both = canTwice && (twicePick ?? true) ? pairInputs([{ ...input, bankOnWin: bankOnWin && autoBankable(v.value) }]) : null;
+      const saved = await takeOff(off, said ?? '', async () => (both ? createMany(both) : [await create(p.ladder ? { ...input, rolloverId: newRolloverId(), ladder: { ...p.ladder, goalAmount: p.ladder.goalAmount ?? goalDefault(appSettings.goalUnits, input.money, units.unitSizes), taken: false } } : { ...input, bankOnWin: bankOnWin && autoBankable(v.value) })]));
+      const made = saved[0]!;
       setLine('');
       setBankPick(null);
       clearMarks();
-      if (!hiddenLadder(made, said)) notifySaved([made], `${formatMoney(p.stake, v.value.money)} @${formatOdds(p.odds)} ${p.betText}`.trim(), said);
+      if (!hiddenLadder(made, said)) notifySaved(saved, `${formatMoney(p.stake, v.value.money)} @${formatOdds(p.odds)} ${p.betText}`.trim(), said);
     } catch (e) {
       notify((e as Error).message, 'error');
     } finally {
@@ -176,6 +187,8 @@ export function QuickAdd() {
             </span>
           )}
         </div>
+        {canTwice && <TwiceTick compact on={twiceOn} onChange={setTwicePick} />}
+        {twiceOn && typed.stake != null && typedSize && <TwiceLine stake={typed.stake * typedSize} money={typedMoney} />}
         <BankOnWinTick compact on={bankOn} allowed={bankAllowed} onChange={setBankPick} />
         <OccasionTicks compact tv={tvOn} onTv={setTvOn} special={special} onSpecial={setSpecial} />
         <button type="submit" className="btn btn-primary" disabled={busy}>

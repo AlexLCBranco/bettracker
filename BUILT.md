@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-24
+- BT-212 — A no brainer is logged twice with one click (v0.255.0)
+  Marking a new bet or dutch "No brainer" adds a "×2" tick: saving makes the two identical bets, shown as one row until they go different ways.
 - BT-211 — Open tab: a line that says when your bets settle (v0.254.0)
   Over the Open tab's table you read "0 settling today · 4 on Fri 25 Dec · 3 later" (and "2 to settle from before" when older bets are open); a click on a part goes to that day, ladders and banked shots are not in it, and the period never changes it.
 - BT-209 — Analytics: a page for every player and every team (v0.253.0)

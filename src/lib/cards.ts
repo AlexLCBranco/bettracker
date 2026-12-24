@@ -1,14 +1,14 @@
 // BT-75: a day's bets (or the selected rows) as small cards, copied as one picture for the gauntlet whiteboard.
 // Which bets become which cards, and every text on them, is decided here (pure); CardsCopy.tsx only draws them.
 
-import { betLabel, dutchSummary, type BetRow, type GroupOutcome } from './dutch';
+import { betLabel, dutchSummary, rowBets, type BetRow, type GroupOutcome } from './dutch';
 import { dutchLabel, rolloverLabel, type DutchNotes } from './dutchNotes';
 import { dutchName, dutchTag, dutchType, dutchWord, isDutchIsh, rolloverName } from './dutchName';
 import { betResultLabel, cashoutPercent, formatPct } from './cashout';
 import { formatMoney, formatOdds, ownProfit, profitMoney, winReturn } from './money';
 import { ownText, singlesOf, splitView, voidedOdds } from './rungParts';
 import { asRung, bankableResult, chainLegs, chainPending, chainSummary, chainTotalOdds, chainWouldPay, dutchRungOf, isLadder, type ChainOutcome } from './rollover';
-import { legGames } from './table';
+import { legGames, mergeTwins, type DrawnRow } from './table';
 import { tidyText, type NameCasing } from './tidy';
 import { betTone, groupTone, resultTone, type Tone } from './tone';
 import { RESULT_LABEL, type Bet, type Leg, type Money, type Result, type Situation } from './types';
@@ -102,6 +102,8 @@ export interface BetCard {
   /** BT-117: a single cashed-out bet's cash-out; absent otherwise (a dutch or rollover carries it per line). */
   cashout?: CardCashout;
   lines: CardLine[];
+  /** BT-212: the card is two identical bets: 2, drawn as "×2" (its stake is one bet's); absent on every other card. */
+  times?: 2;
 }
 
 export interface CardOptions {
@@ -277,8 +279,10 @@ export function rowCard(r: BetRow, o: CardOptions = {}): BetCard {
   };
 }
 
-/** The cards of these rows, in their order. */
-export const betCards = (rows: BetRow[], o: CardOptions = {}): BetCard[] => rows.map((r) => rowCard(r, o));
+/** The cards of these rows, in their order, each with the row it says (and its twin's, BT-212). */
+export const drawnCards = (rows: BetRow[], o: CardOptions = {}): (DrawnRow & { card: BetCard })[] =>
+  mergeTwins(rows, o.all ?? rows.flatMap(rowBets), o.dutchNotes).map((x) => ({ ...x, card: { ...rowCard(x.row, o), ...(x.twin ? { times: 2 as const } : {}) } }));
+export const betCards = (rows: BetRow[], o: CardOptions = {}): BetCard[] => drawnCards(rows, o).map((x) => x.card);
 
 export { cardColumns, sheetWidth, CARD_GAP, CARD_WIDTH, MAX_COLUMNS } from './cardLayout';
 

@@ -53,6 +53,9 @@ import { GoalBox } from './GoalBox';
 import { CopyFromBet, replaceTyped } from './CopyFromBet';
 import { useOffPlan, useTakeOff } from './OffPlan';
 import { FORM_WINDOW, FormBar } from './FormBar';
+import { TwiceLine, TwiceTick } from './TwiceTick';
+import { useTwice } from './useTwice';
+import { pairInputs, tied } from '@/lib/twice';
 import { angleOf } from '@/lib/angle';
 import { legsText, openBetsFrom, settleSource, sharesGame } from '@/lib/ppBets';
 import { betLabel } from '@/lib/dutch';
@@ -68,7 +71,7 @@ export function BetFormModal() {
 const markedForm = (f: BetForm): BetForm => ({ ...f, ...settleMarks(f.type, f.noBrainer, f.legs) });
 
 function FormBody() {
-  const { form: req, bets, batches, defaults, presets, suggestFor, create, update, closeForm, undoGroup, notify, notifySaved, units, appSettings, labelTones, setLabelTone, pictures, loadPictures, addPictures, removePicture, nba, dutchNotes, names, removePlannedBet, saveSkippedBet, waitingLadders, saveLadderSeed } = useApp();
+  const { form: req, bets, batches, defaults, presets, suggestFor, create, createMany, update, closeForm, undoGroup, notify, notifySaved, units, appSettings, labelTones, setLabelTone, pictures, loadPictures, addPictures, removePicture, nba, dutchNotes, names, removePlannedBet, saveSkippedBet, waitingLadders, saveLadderSeed } = useApp();
   const router = useRouter();
   // the label's tone, once picked here (null: the label's own)
   const [tonePick, setTonePick] = useState<LabelTone | null>(null);
@@ -119,6 +122,9 @@ function FormBody() {
   // BT-174: a new bet's starts as the setting says until it is clicked (or quick add brought its own)
   const [bankPick, setBankPick] = useState<boolean | null>(() => (editing ? !!editing.bankOnWin : ((req?.mode === 'new' ? req.prefill?.bankOnWin : undefined) ?? null)));
   const bankOn = tickStarts(bankPick, appSettings.bankWins);
+  // BT-212: "×2: log it twice", on by itself for a no brainer until it is clicked
+  const twice = useTwice();
+  const [twicePick, setTwicePick] = useState(req?.mode === 'new' ? req.prefill?.twice : undefined);
   // BT-120: the TV box follows the schedule's national TV until it is ticked or unticked by hand
   const [tvTouched, setTvTouched] = useState(!!editing || !!skipWas || !!(req?.mode === 'new' && req.prefill?.tvGame));
   // BT-136: what the bet is made from (legs of a PP batch); "Save and add another" starts a bet from nothing
@@ -238,6 +244,10 @@ function FormBody() {
     stakeRef.current?.focus();
   };
 
+  // BT-212: not for a rung, a shot's next bet or a bet picked from a PP
+  const canTwice = !editing && !rollover && !ladderOn && !skipOn && from?.source.kind !== 'pp-legs' && f.noBrainer;
+  const twiceOn = canTwice && (twicePick ?? true);
+
   const save = async (another: boolean) => {
     if (saving) return;
     if (skipOn) return saveSkip(another);
@@ -275,14 +285,26 @@ function FormBody() {
     try {
       // the form has no dutch, rollover or ladder field: the edited bet keeps them (editPatch)
       let saved: Bet;
-      if (editing) saved = await update(editing.id, editPatch(editing, v.value, units.unitSizes, bankTick ? bankOn : undefined), {});
-      else if (rollover) {
+      // BT-212: the other of two identical bets, made by the same save
+      let second: Bet | undefined;
+      if (editing) {
+        const patch = editPatch(editing, v.value, units.unitSizes, bankTick ? bankOn : undefined);
+        // only one of the two may have been cashed out
+        const to = patch.result === 'cash-out' && (editing.result !== 'cash-out' || patch.cashout !== editing.cashout) ? await twice.ask('Cash out', [editing]) : { one: false };
+        if (!to) return;
+        saved = to.one
+          ? await undoGroup('Cashed out one of two', `bet:${editing.id}`, async () => {
+              void twice.apart([editing]);
+              return update(editing.id, patch, {});
+            })
+          : await update(editing.id, patch, {});
+      } else if (rollover) {
         const input = { ...value, stake: rollover.stake, money: rollover.money, rolloverId: rollover.rolloverId, banked: false, ladder: rollover.ladder ?? null, ...(rollover.source ? { source: rollover.source } : {}) };
         // the rollover records its own undo step ("Rung added")
         const add = async () => {
-          const bet = await create(input, false);
-          rollover.onSaved?.(bet);
-          return bet;
+          const made = rollover.twin ? await createMany(tied(input, { ...input, rolloverId: rollover.twin.rolloverId, ladder: rollover.twin.ladder ?? null, ...(rollover.twin.source ? { source: rollover.twin.source } : {}) }), false) : [await create(input, false)];
+          rollover.onSaved?.(made[0]!, made[1]);
+          return made[0]!;
         };
         const key = `rollover:${rollover.rolloverId}`;
         saved = planned ? await takeOff([planned], `${what} · ${offPlanText([planned])}`, add, key) : await offPlan.take(what, add, key);
@@ -303,7 +325,15 @@ function FormBody() {
             )
           : await placing(start);
         setHanded(undefined);
-      } else saved = await placing(() => create({ ...value, ...made, bankOnWin: bankOn && autoBankable(v.value) }));
+      } else {
+        const input = { ...value, ...made, bankOnWin: bankOn && autoBankable(v.value) };
+        saved = await placing(async () => {
+          if (!twiceOn) return create(input);
+          const [one, two] = await createMany(pairInputs([input]));
+          second = two;
+          return one!;
+        });
+      }
       setPlanned(undefined);
       if (ladderOn) setStartId(undefined);
       from?.onSaved?.(saved);
@@ -313,7 +343,7 @@ function FormBody() {
       setTonePick(null);
       if (editing) notify('Bet updated');
       // BT-123: a new bet's notice offers "Copy card"
-      else if (!rollover && !hiddenLadder(saved, said)) notifySaved([saved], handed?.note, said);
+      else if (!rollover && !hiddenLadder(saved, said)) notifySaved(second ? [saved, second] : [saved], handed?.note, said);
       if (another && !editing && !rollover) {
         const next = nextForm(f, units.unitSizes);
         setF(next);
@@ -321,6 +351,7 @@ function FormBody() {
         setOddsOverride(false);
         setTvTouched(false);
         if (appSettings.bankWins) setBankPick(null);
+        setTwicePick(undefined);
         // BT-137: the next bet is not a ladder of that win too
         if (fromWin) setLadderOn(false);
         stakeRef.current?.focus();
@@ -535,7 +566,8 @@ function FormBody() {
         </div>
 
         {/* BT-33: the balance of this money + book, and what the stake leaves (a warning, never a block) */}
-        {!editing && !skipOn && <BalanceHint money={f.money} book={f.book} stake={rollover ? 0 : (stake ?? 0)} ladder={ladderOn ? startId : undefined} />}
+        {twiceOn && <TwiceLine stake={stake} money={f.money} />}
+        {!editing && !skipOn && <BalanceHint money={f.money} book={f.book} stake={rollover ? 0 : (stake ?? 0) * (twiceOn ? 2 : 1)} ladder={ladderOn ? startId : undefined} />}
 
         {rollover && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-sky-500/40 bg-sky-500/10 px-3 py-2 text-sm text-sky-200">
@@ -583,6 +615,7 @@ function FormBody() {
             <input type="checkbox" checked={f.noBrainer} onChange={(e) => setF((x) => withNoBrainer(x, e.target.checked))} aria-label="No brainer" />
             No brainer{f.type === 'combination' && f.legs.length > 1 && <span className="text-xs text-zinc-500">(all legs)</span>}
           </label>
+          {canTwice && <TwiceTick on={twiceOn} onChange={setTwicePick} />}
           {/* BT-120 */}
           <OccasionTicks
             tv={tvShown}

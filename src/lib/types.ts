@@ -122,6 +122,8 @@ export interface Bet {
   angle?: BetAngle | null;
   /** One part of a banked shot that was split (src/lib/splitShot.ts); missing / null = never split. */
   splitFrom?: SplitFrom | null;
+  /** BT-212: one of two identical bets logged with one save, and which (src/lib/twice.ts); missing / null = a bet by itself. */
+  pair?: Pair | null;
   /**
    * BT-138: worked out from all the bets, never saved (src/lib/ladderMoney.ts). `toLadder`: on a won dutch split, how much
    * of its payout went to a ladder; `fromWin`: on that ladder's first rung (BT-180: or the rung it was added to), how much of its stake came from there.
@@ -136,6 +138,13 @@ export interface Bet {
   /** ISO timestamps, used for "most recent" ordering. */
   createdAt: string;
   updatedAt: string;
+}
+
+/** BT-212: the tie between a bet and its twin: the same `id` on both. Every split of a dutch has its own. */
+export interface Pair {
+  id: string;
+  /** 1 is the one drawn. */
+  n: 1 | 2;
 }
 
 /** What a bet of a split shot was part of. The first part keeps its ids; every mark names the originals. */

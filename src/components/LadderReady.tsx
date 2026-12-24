@@ -8,13 +8,27 @@ import { formatMoney } from '@/lib/money';
 import { goalDefault } from '@/lib/ladderGoal';
 import type { LadderFrom } from '@/lib/ladderStart';
 import { newRolloverId } from '@/lib/rollover';
+import { winKey } from '@/lib/betSource';
+import { twinGroup } from '@/lib/twice';
 import { useApp } from './AppProvider';
+import { useTwice } from './useTwice';
 
 /** Starts a ladder with what a win paid: the money is in it at once, its first bet comes whenever he adds it (Ladders page). */
 export function useStartLadder() {
-  const { saveLadderSeed, appSettings, units } = useApp();
-  return ({ prefill, source }: LadderFrom) =>
+  const { bets, dutchNotes, ladderWins, saveLadderSeed, appSettings, units } = useApp();
+  const twice = useTwice();
+  const start = ({ prefill, source }: LadderFrom) =>
     saveLadderSeed({ id: newRolloverId(), amount: Number(prefill.stake), money: prefill.money!, book: prefill.book ?? '', source, goalRungs: null, goalAmount: goalDefault(appSettings.goalUnits, prefill.money!, units.unitSizes), createdAt: new Date().toISOString() });
+  return (from: LadderFrom) => {
+    // BT-212: won by one of two identical dutches or shots
+    const s = from.source;
+    const id = s.kind === 'dutch-win' ? s.dutch : s.kind === 'bet-win' ? s.id : null;
+    const other = id && twinGroup(id, bets, dutchNotes);
+    const twin = other ? ladderWins.get(winKey(s.kind === 'dutch-win' ? { ...s, dutch: other } : { ...s, id: other } as typeof s))?.from : undefined;
+    const won = bets.filter((b) => (s.kind === 'bet-win' && s.of === 'rollover' ? b.rolloverId : b.dutchId) === id);
+    if (!twin) return start(from);
+    void twice.each('Start a ladder', won, (own) => start(own === won ? from : twin));
+  };
 }
 
 export function LadderReady() {

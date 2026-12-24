@@ -64,7 +64,9 @@ import { groupNoBrainer, markLeg } from '@/lib/noBrainer';
 import { ConfidenceMark } from './Confidence';
 import { halfTexts, inHalf, partOf as splitPart, splitOffered } from '@/lib/splitShot';
 import { AddLeg } from './AddLeg';
-import { HalvesChip, PartChip, SplitLine, useSplitWas } from './SplitShot';
+import { HalvesChip, PartChip, SplitLine, TwiceChip, useSplitWas } from './SplitShot';
+import { findTwin } from '@/lib/twice';
+import { useTwice } from './useTwice';
 import { halvesLine, shotLine, shotRows } from '@/lib/shotRow';
 import { dutchWaiting, ownIndexes, ownText, singlesOdds, singlesOf, splitView, voidedOdds } from '@/lib/rungParts';
 import { asRung, canBeRungOne, chainLegs, chainPending, chainSummary, chainTotalOdds, chainWouldPay, firstFactor, goalText, isLadder, ladderOf, ladderProgress, ladderStrip, tierOf, type ChainOutcome } from '@/lib/rollover';
@@ -129,7 +131,7 @@ function Halves({ one, two, money, signed }: { one: Half; two: Half; money: Mone
     </span>
   );
   return (
-    <span title="Each of the 2 halves" data-testid="halves">
+    <span title="Each of the 2" data-testid="halves">
       {lines.map((t) => line(t, ''))}
       {under.map((t) => line(t, 'text-[11px] font-normal leading-4 text-zinc-500'))}
     </span>
@@ -632,7 +634,7 @@ export function BetTable({ days, selected, select, settle, annotating, annotate,
                 const block = blockAt(rows, i);
                 const other = twin && rowBets(twin);
                 // what the split shot was goes on its rollover's row, else (closed since) on the first row of the half
-                const was = twin && (r.kind === 'rollover' || !drawn.some((x) => x.twin && x.row.kind === 'rollover' && splitOf(x.row) === splitOf(r))) ? splitWas(splitOf(r)!) : '';
+                const was = twin && splitOf(r) && (r.kind === 'rollover' || !drawn.some((x) => x.twin && x.row.kind === 'rollover' && splitOf(x.row) === splitOf(r))) ? splitWas(splitOf(r)!) : '';
                 return (
                 <Fragment key={rowKey(r)}>
                   {/* a gap between top-level bets (a solo, a dutch, a rollover), never inside a group */}
@@ -847,6 +849,26 @@ function SplitWas({ text }: { text: string }) {
 
 const halfGoes = (twin: unknown) => (twin ? ' Only the first of its 2 halves goes.' : '');
 
+/** BT-212: "Show with its twin as ×2", on a no brainer typed by hand twice. */
+function useTwinItem(): (bets: Bet[], key: string) => MenuItem[] {
+  const { bets: all, dutchNotes, update, undoGroup, notify } = useApp();
+  return (bets, key) => {
+    const ties = findTwin(bets[0]!, all, dutchNotes);
+    if (!ties) return [];
+    const label = 'Shown with its twin as ×2';
+    return [
+      {
+        label: 'Show with its twin as ×2',
+        icon: '×',
+        onClick: () => {
+          void undoGroup(label, key, () => Promise.all(ties.map((t) => update(t.id, { pair: t.pair }, {}).catch(() => undefined))));
+          notify(label);
+        },
+      },
+    ];
+  };
+}
+
 /** `day`: the date of the day header the row is under (a game date): a bet shows its game date only when it is another day. */
 type RowProps = { day?: string; folds: FoldControl; selected: string | null; multi: ReadonlySet<string>; desc: DescriptionControl; whatIf?: WhatIfControl; select(key: string, stay?: boolean): void; settle: Settler; annotating: string | null; annotate(key: string | null): void; rollover: Rollover; ladderLog?: boolean };
 
@@ -961,6 +983,8 @@ function DutchGroup({ bets, dutchId, twin, was, day, folds, selected, multi, des
   const openLadder = useOpenLadder();
   const start = useGameStart(bets);
   const s = dutchSummary(bets);
+  const twice = useTwice();
+  const twinItem = useTwinItem();
   // BT-38: the units view, when every split has a unit size
   const [unitsView] = useUnitsView();
   const ub = unitsView || bets[0]!.money === 'hypothetical' ? asUnitBets(bets) : null;
@@ -1067,7 +1091,7 @@ function DutchGroup({ bets, dutchId, twin, was, day, folds, selected, multi, des
             {pending.length > 0 && bets.some((b) => b.bankOnWin) && !bets.some((b) => b.rolloverId) && <BankOnWinMark bets={bets} />}
             <MissionMark bets={bets} />
             {label && <LabelChip label={label} bets={bets} link={groupLink(dutchNotes[dutchId])} />}
-            {twin ? <HalvesChip /> : <PartChip bets={bets} />}
+            {twin ? bets[0]!.pair ? <TwiceChip /> : <HalvesChip /> : <PartChip bets={bets} />}
             <DescriptionMark rowKey={key} bets={bets} control={desc} own={dutchTexts(dutchNotes[dutchId])} />
             {isSituation(situation) && <SituationTag bets={bets} situation={situation} />}
           </div>
@@ -1167,12 +1191,14 @@ function DutchGroup({ bets, dutchId, twin, was, day, folds, selected, multi, des
                   ...(win ? [{ label: 'Start ladder', icon: '⇈', onClick: () => startLadder(win.from) }] : []),
                   ...(ladderId ? [{ label: 'View ladder', icon: '⇈', onClick: () => openLadder(ladderId) }] : []),
                   { label: 'Duplicate dutch', icon: '⧉', onClick: () => openDutch(duplicateDutchDraft(bets)) },
+                  ...twinItem(bets, key),
                   { label: 'Ungroup dutch', icon: '⤫', onClick: () => void ungroupDutch(bets) },
                   {
                     label: 'Delete dutch',
                     icon: '🗑',
                     danger: true,
                     onClick: () => {
+                      if (twin && bets[0]!.pair) return void twice.remove('Delete the dutch', bets, (own) => removeDutch(own[0]!.dutchId!));
                       if (window.confirm(`Delete this dutch and its ${bets.length} bets (${formatMoney(s.stake, money)} in all: ${names})?${halfGoes(twin)} Ctrl+Z undoes it.`)) void removeDutch(dutchId);
                     },
                   },
@@ -1234,6 +1260,8 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, folds, selected,
   // BT-39: a shot banked from a dutch split counts the whole dutch's stake in its odds
   const s = chainSummary(raw, allBets);
   const bets = s.bets;
+  const twice = useTwice();
+  const twinItem = useTwinItem();
   // BT-38: the units view, when every bet of the chain has a unit size
   const [unitsView] = useUnitsView();
   const ub = unitsView || raw[0]!.money === 'hypothetical' ? asUnitBets(raw) : null;
@@ -1351,6 +1379,7 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, folds, selected,
     ...(isOpen && !ladder && splitOffered(rolloverId, allBets, units.unitSizes[money]) ? [{ label: 'Split in half', icon: '½', onClick: () => void splitShot(rolloverId) }] : []),
     ...(isOpen && part ? [{ label: 'Join back', icon: '∪', onClick: () => void joinShot(part.group) }] : []),
     ...(isOpen && !ladder ? [{ label: 'Close shot', icon: '■', onClick: () => rollover.close(bets) }] : []),
+    ...twinItem(bets, key),
     ...waitingAdds.map((x) => ({ label: `Remove + ${formatMoney(x.amount, x.money)}`, icon: '−', onClick: () => removeLadderSeed(x) })),
     ...(ladder ? [{ label: hasGoal ? 'Change goal' : 'Set goal', icon: '◎', onClick: () => setGoalOpen(true) }] : []),
     ...(ladderLog ? [{ label: 'Show in Bets', icon: '↗', onClick: () => openRow(key, raw) }] : []),
@@ -1361,11 +1390,14 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, folds, selected,
       icon: '🗑',
       danger: true,
       onClick: () => {
+        const gone = async (own: Bet[]) => {
+          dropLadderSeed(own[0]!.rolloverId!);
+          for (const b of own) await remove(b.id);
+        };
+        const said = `Deleted a ${ladder ? 'ladder' : 'rollover'} (${bets.length} bets)`;
+        if (twin && raw[0]!.pair) return void twice.remove(`Delete the ${ladder ? 'ladder' : 'rollover'}`, bets, (own) => undoGroup(said, undefined, () => gone(own)));
         if (window.confirm(`Delete this ${ladder ? 'ladder' : 'rollover'} and its ${bets.length} ${bets.length === 1 ? 'bet' : 'bets'} (${names})?${halfGoes(twin)} Ctrl+Z undoes it.`))
-          void undoGroup(`Deleted a ${ladder ? 'ladder' : 'rollover'} (${bets.length} bets)`, undefined, async () => {
-            dropLadderSeed(rolloverId);
-            for (const b of bets) await remove(b.id);
-          });
+          void undoGroup(said, undefined, () => gone(bets));
       },
     },
   ];
@@ -1434,6 +1466,7 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, folds, selected,
                     {ladderLegCount(bets)} legs
                   </span>
                 )}
+                {twin && raw[0]!.pair && <TwiceChip />}
                 <button
                   type="button"
                   className={`whitespace-nowrap rounded px-1 text-[10px] font-bold uppercase leading-4 tracking-wide ${progress!.reached ? 'bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/30' : 'bg-indigo-500/15 text-indigo-200 hover:bg-indigo-500/30'}`}
@@ -1460,7 +1493,7 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, folds, selected,
                   </span>
                 </span>
                 <TierChip odds={s.odds} banked={isOpen} />
-                {twin ? <HalvesChip /> : <PartChip bets={raw} />}
+                {twin ? raw[0]!.pair ? <TwiceChip /> : <HalvesChip /> : <PartChip bets={raw} />}
                 {whatIfButton}
               </>
             )}
@@ -1938,6 +1971,8 @@ interface Split {
 function BetRow({ b, twin, was, day, folds, selected, multi, desc, select, settle, split, link, shot, annotating, annotate, rollover }: { b: Bet; twin?: Bet; was?: string; split?: Split; link?: ChainLink; shot?: OnlyBet } & RowProps) {
   const { update, undoGroup, remove, openEdit, openNew, names, bets: allBets, gameLinks, units, nba, batches } = useApp();
   const start = useGameStart([b]);
+  const twice = useTwice();
+  const twinItem = useTwinItem();
   const router = useRouter();
   const toggleLegNB = useToggleLegNoBrainer();
   // BT-136: the PP batch it was logged from, while that has the leg still
@@ -2081,6 +2116,7 @@ function BetRow({ b, twin, was, day, folds, selected, multi, desc, select, settl
               {soloLeg && <HadNote leg={soloLeg} />}
               {soloLeg && <Actual leg={soloLeg} />}
               {!indent && b.splitFrom && (twin ? <HalvesChip /> : <PartChip bets={[b]} />)}
+              {!indent && b.pair && twin && <TwiceChip />}
               {b.noBrainer && !nested && <NoBrainerChip />}
               <ConfidenceMark bet={b} />
               {!nested && <OccasionChips tags={occasionTags(b)} />}
@@ -2274,12 +2310,14 @@ function BetRow({ b, twin, was, day, folds, selected, multi, desc, select, settl
                       ...(solo ? hadItem(b, () => setHadOpen(0)) : []),
                       ...(ppBatch ? [{ label: 'Open the PP batch', icon: '↗', onClick: openBatch }] : []),
                       { label: 'Duplicate', icon: '⧉', onClick: () => openNew(duplicateForm(b)) },
+                      ...(!indent && !shot ? twinItem([b], rowId) : []),
                       ...(!nested && !link && canBeRungOne(b) ? [{ label: 'Start ladder', icon: '⇈', onClick: () => rollover.startLadder(b) }] : []),
                       {
                         label: 'Delete',
                         icon: '🗑',
                         danger: true,
                         onClick: () => {
+                          if (twin && b.pair) return void twice.remove('Delete', [b], ([x]) => remove(x!.id));
                           if (window.confirm(`Delete this bet (${formatMoney(b.stake, b.money)} @${formatOdds(b.odds)} ${text})?${halfGoes(twin)} Ctrl+Z undoes it.`)) void remove(b.id);
                         },
                       },

@@ -25,6 +25,9 @@ export async function POST(request: Request) {
     // BT-87: a bet logged already won, with the tick, is banked at once
     inputs.push({ ...v.value, ...autoBankPatch(null, v.value) });
   }
+  // BT-212: a tie is only kept when both of its bets are made here (a bet copied from one has none)
+  const ties = inputs.map((i) => i.pair);
+  for (const i of inputs) if (i.pair && ties.filter((p) => p?.id === i.pair!.id).map((p) => p!.n).sort().join() !== '1,2') delete i.pair;
   // BT-38: a new bet keeps the unit size of its money type in force now
   const { unitSizes } = await getUnitSettings();
   for (const i of inputs) if (i.unitSize == null) i.unitSize = unitSizes[i.money];

@@ -5,6 +5,7 @@ import { useApp } from './AppProvider';
 import { Autocomplete } from './Autocomplete';
 import { useCopyCards } from './CardsCopy';
 import type { Rollover } from './useRollover';
+import { useTwice } from './useTwice';
 import { joinPlan } from '@/lib/ladderLegs';
 import { dutchJoinPlan } from '@/lib/dutchJoin';
 import { markBet } from '@/lib/noBrainer';
@@ -30,6 +31,10 @@ export function BulkBar({ rows, rollover, clear, fmt }: { rows: BetRow[]; rollov
   const [note, setNote] = useState('');
   // the ladder copies the picks and the ticked bets stay
   const [keep, setKeep] = useState(true);
+  // BT-212: a row that is two identical bets is ticked as both; a ladder or a dutch is made of one of each
+  const twice = useTwice();
+  const picked = new Set(rows.flatMap(rowBets).map((b) => b.id));
+  const singles = rows.filter((r) => rowBets(r)[0]!.pair?.n !== 2 || !twice.twins(rowBets(r))?.every((x) => picked.has(x.id)));
   const t = selectionTotals(rows);
   const bets = rows.flatMap(rowBets);
   const settleable = bulkSettleable(rows);
@@ -37,11 +42,11 @@ export function BulkBar({ rows, rollover, clear, fmt }: { rows: BetRow[]; rollov
   const cards = useCopyCards();
 
   // the ticked bets as one ladder, or as legs of the ladder ticked with them
-  const plan = mode === 'ladder' ? joinPlan(rows, keep) : null;
+  const plan = mode === 'ladder' ? joinPlan(singles, keep) : null;
   const typedStake = plan?.ok && plan.stakeFree ? readStake(text, plan.money, units.unitSizes) : null;
   const ladderStake = plan?.ok ? (plan.stakeFree ? (typedStake?.ok && typedStake.amount > 0 && typedStake.money === plan.money ? typedStake.amount : null) : plan.stake) : null;
   const openLadder = () => {
-    const p = joinPlan(rows, true);
+    const p = joinPlan(singles, true);
     if (!p.ok) return notify(p.error, 'error');
     setText('');
     setKeep(true);
@@ -100,12 +105,17 @@ export function BulkBar({ rows, rollover, clear, fmt }: { rows: BetRow[]; rollov
 
   // a dutch made on the fly: the ticked bets (logged one by one) become one dutch, or join the dutch ticked with them
   const makeDutch = async () => {
-    const p = dutchJoinPlan(rows);
+    const p = dutchJoinPlan(singles);
     if (!p.ok) return notify(p.error, 'error');
     const id = p.dutchId ?? crypto.randomUUID();
+    // BT-212: when every pick is two bets, they make two dutches the same
+    const on = p.dutchId ? twice.twins(singles.flatMap(rowBets).filter((b) => b.dutchId === p.dutchId)) : null;
+    const others = p.join.map((b) => twice.twins([b])?.[0]);
+    const id2 = p.dutchId ? on?.[0]!.dutchId : crypto.randomUUID();
+    const too = id2 && others.every((b) => b) ? (others as Bet[]) : [];
     clear();
     await run(p.dutchId ? `Added ${p.join.length} ${p.join.length === 1 ? 'bet' : 'bets'} to the dutch` : `Made a dutch of ${p.size} bets`, () =>
-      Promise.all(p.join.map((b) => update(b.id, { dutchId: id }, {}).catch(() => undefined))),
+      Promise.all([...p.join.map((b) => ({ id: b.id, dutchId: id })), ...too.map((b) => ({ id: b.id, dutchId: id2! }))].map((x) => update(x.id, { dutchId: x.dutchId }, {}).catch(() => undefined))),
     );
   };
 

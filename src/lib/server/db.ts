@@ -28,6 +28,7 @@ import { isOvertimeMark, legMark } from '../overtime';
 import { readPlanned, withPlanned } from '../ladderPlan';
 import { readSpecial, specialJSON } from '../occasion';
 import { isWinSource, readFrom, readSource, sourceJSON } from '../betSource';
+import { pairJSON, readPair } from '../pair';
 import { readSplitFrom, splitFromJSON, type Swap, type SwapPlan } from '../splitShot';
 import { pastWins } from '../ladderReady';
 import { readAdded, withAdded } from '../ladderAdds';
@@ -90,7 +91,8 @@ const SCHEMA = [
     source TEXT,
     confidence INTEGER,
     confidence_at TEXT,
-    angle TEXT
+    angle TEXT,
+    pair TEXT
   )`,
   `CREATE TABLE IF NOT EXISTS legs (
     id TEXT PRIMARY KEY,
@@ -336,6 +338,8 @@ export async function migrate(c: Client): Promise<void> {
   if (!cols.has('confidence')) await addColumn(c, 'ALTER TABLE bets ADD COLUMN confidence INTEGER');
   if (!cols.has('confidence_at')) await addColumn(c, 'ALTER TABLE bets ADD COLUMN confidence_at TEXT');
   if (!cols.has('angle')) await addColumn(c, 'ALTER TABLE bets ADD COLUMN angle TEXT');
+  // BT-212: the tie to its twin, as JSON (NULL = a bet by itself)
+  if (!cols.has('pair')) await addColumn(c, 'ALTER TABLE bets ADD COLUMN pair TEXT');
   const legCols = new Set((await c.execute('PRAGMA table_info(legs)')).rows.map((r) => String(r.name)));
   if (!legCols.has('actual')) await addColumn(c, "ALTER TABLE legs ADD COLUMN actual TEXT NOT NULL DEFAULT ''");
   if (!legCols.has('part')) await addColumn(c, "ALTER TABLE legs ADD COLUMN part TEXT NOT NULL DEFAULT 'full'");
@@ -590,6 +594,7 @@ function rowToBet(r: Row, legs: Leg[]): Bet {
   const source = r.source == null ? null : readSource(r.source);
   const splitFrom = r.split_from == null ? null : readSplitFrom(r.split_from);
   const angle = r.angle == null ? null : readAngle(r.angle);
+  const pair = r.pair == null ? null : readPair(r.pair);
   return asSolo({
     id: s(r.id),
     book: s(r.book),
@@ -632,6 +637,7 @@ function rowToBet(r: Row, legs: Leg[]): Bet {
     ...(angle ? { angle } : {}),
     ...(r.full_odds == null ? {} : { fullOdds: Number(r.full_odds) }),
     ...(splitFrom ? { splitFrom } : {}),
+    ...(pair ? { pair } : {}),
   });
 }
 
@@ -830,9 +836,9 @@ function writeStatements(bet: Bet): InStatement[] {
   return [
     {
       sql: `INSERT OR REPLACE INTO bets (id, book, placed_date, game_date, type, situation, stake, odds, result, cashout,
-            pre_analysis, live_analysis, post_analysis, bet_text, dutch_id, money, label, rollover_id, banked, ladder, would_have, unit_size, no_brainer, created_at, updated_at, label_link, bank_on_win, part, time_left, had, overtime, label_why, tv_game, special, source, full_odds, split_from, confidence, confidence_at, angle) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+            pre_analysis, live_analysis, post_analysis, bet_text, dutch_id, money, label, rollover_id, banked, ladder, would_have, unit_size, no_brainer, created_at, updated_at, label_link, bank_on_win, part, time_left, had, overtime, label_why, tv_game, special, source, full_odds, split_from, confidence, confidence_at, angle, pair) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       args: [bet.id, bet.book, bet.placedDate, bet.gameDate, bet.type, bet.situation, bet.stake, bet.odds, bet.result, bet.cashout,
-        bet.preAnalysis, bet.liveAnalysis ?? '', bet.postAnalysis, bet.betText, bet.dutchId, bet.money, bet.label, bet.rolloverId, bet.banked ? 1 : 0, bet.ladder ? JSON.stringify(bet.ladder) : null, bet.wouldHave ?? null, bet.unitSize ?? null, bet.noBrainer ? 1 : 0, bet.createdAt, bet.updatedAt, bet.labelLink ?? '', bet.bankOnWin ? 1 : 0, readPart(bet.part), bet.timeLeft ?? '', bet.had ?? null, bet.overtime ?? null, bet.labelWhy ?? '', bet.tvGame ? 1 : 0, specialJSON(bet.special), sourceJSON(bet.source), bet.fullOdds ?? null, splitFromJSON(bet.splitFrom), bet.confidence ?? null, bet.confidenceAt ?? null, angleJSON(bet.angle)],
+        bet.preAnalysis, bet.liveAnalysis ?? '', bet.postAnalysis, bet.betText, bet.dutchId, bet.money, bet.label, bet.rolloverId, bet.banked ? 1 : 0, bet.ladder ? JSON.stringify(bet.ladder) : null, bet.wouldHave ?? null, bet.unitSize ?? null, bet.noBrainer ? 1 : 0, bet.createdAt, bet.updatedAt, bet.labelLink ?? '', bet.bankOnWin ? 1 : 0, readPart(bet.part), bet.timeLeft ?? '', bet.had ?? null, bet.overtime ?? null, bet.labelWhy ?? '', bet.tvGame ? 1 : 0, specialJSON(bet.special), sourceJSON(bet.source), bet.fullOdds ?? null, splitFromJSON(bet.splitFrom), bet.confidence ?? null, bet.confidenceAt ?? null, angleJSON(bet.angle), pairJSON(bet.pair)],
     },
     { sql: 'DELETE FROM legs WHERE bet_id = ?', args: [bet.id] },
     ...bet.legs.map((l, i) => ({
@@ -890,6 +896,11 @@ export async function updateBet(existing: Bet, given: BetInput): Promise<Bet> {
   if (angleJSON(input.angle) !== angleJSON(existing.angle)) {
     sets.push('angle = ?');
     args.push(angleJSON(input.angle));
+  }
+  // BT-212: taken off when only one of the two moves on, put back by an undo
+  if (pairJSON(input.pair) !== pairJSON(existing.pair)) {
+    sets.push('pair = ?');
+    args.push(pairJSON(input.pair));
   }
   const legsChanged = !sameLegs(input.legs, existing.legs);
   if (sets.length || legsChanged) {

@@ -36,6 +36,7 @@ import type { Swap } from '@/lib/splitShot';
 import { betChanges, legFromBet, legsTouched, undoChanges } from '@/lib/ppBets';
 import { applyChange, settlePatch, type SettleChange } from '@/lib/settle';
 import { dutchLadders as laddersOfDutches, withLadderWins } from '@/lib/ladderMoney';
+import { mirrorPatch, twinGroup, twinRow, twinsOf } from '@/lib/twice';
 import { betWins, dutchWins, ppWins, readyWins, type ReadyWin } from '@/lib/ladderReady';
 import { addsWaiting, seedWins, waitingSeeds, waitingWins, type LadderSeed } from '@/lib/ladderSeed';
 import { laddersByWin } from '@/lib/ladderStart';
@@ -71,7 +72,9 @@ export interface RolloverAdd {
   shot?: { odds: number; banked: number; stake: number; unitSize: number | null };
   /** BT-137: the win its ladder started from: every rung keeps it. */
   source?: BetSource | null;
-  onSaved?(bet: Bet): void;
+  /** BT-212: the same shot or ladder of its twin: the bet is made on both (the second of `onSaved`'s bets). */
+  twin?: Pick<RolloverAdd, 'rolloverId' | 'ladder' | 'source'>;
+  onSaved?(bet: Bet, twin?: Bet): void;
 }
 
 /** BT-36: a new bet that starts a ladder (from the Ladder sim), with its goal. `id`: the ladder's, when it was waiting for this bet. */
@@ -110,7 +113,17 @@ export type SkipRequest = { was: SkippedBet };
 
 export type FormRequest = { mode: 'new'; prefill?: Partial<BetForm>; rollover?: RolloverAdd; ladder?: LadderStart; from?: BetFrom; planned?: PlannedBet; skip?: SkipRequest; key: number } | { mode: 'edit'; bet: Bet; key: number };
 
+/** BT-212: "Both or one?", asked before something that can be done to one of two identical bets alone. */
+export type BothAnswer = 'both' | 'one' | null;
+export interface BothAsk {
+  title: string;
+  answer(a: BothAnswer): void;
+}
+
 interface AppCtx {
+  /** BT-212: the question open now, and asking it (null = cancelled); `useTwice` is the way to use it. */
+  bothAsk: BothAsk | null;
+  askBoth(title: string): Promise<BothAnswer>;
   bets: Bet[];
   loaded: boolean;
   /** Writes not yet answered by the server (sent or waiting their turn). */
@@ -400,11 +413,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const names = useMemo(() => betNames(bets), [bets]);
   const namesRef = useRef(names);
   const [updates] = useState(latestGate);
+  const waitingRef = useRef(waitingLadders);
   useEffect(() => {
+    waitingRef.current = waitingLadders;
     betsRef.current = bets;
     namesRef.current = names;
     hypoUnitRef.current = hypoUnit;
-  }, [bets, names, hypoUnit]);
+  }, [bets, names, hypoUnit, waitingLadders]);
+  /** BT-212: the bets as they are this moment, marked like the ones shown, to tell which are still the same as their twin. */
+  const nowMarked = useCallback(() => withLadderWins(betsRef.current, waitingRef.current), []);
+  const [bothAsk, setBothAsk] = useState<BothAsk | null>(null);
+  const askBoth = useCallback((title: string) => new Promise<BothAnswer>((answer) => setBothAsk({ title, answer: (a) => (setBothAsk(null), answer(a)) })), []);
   const formKey = useRef(0);
 
   // Every write goes through the gate, so a reload never puts back (or wipes out) what this page just changed.
@@ -634,38 +653,64 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const shownPatch = tidyPatch(raw, namesRef.current);
       const before = betsRef.current.find((b) => b.id === id);
       const patch = before ? toStoredPatch(shownPatch, before, hypoUnitRef.current) : shownPatch;
+      // BT-212: while its twin is the same bet, the edit is the twin's too
+      const twinId = before?.pair ? twinsOf(before, nowMarked(), dutchNotesRef.current)?.get(id)?.id : undefined;
+      const twin = betsRef.current.find((b) => b.id === twinId);
+      const twinShown = before && twin ? mirrorPatch(atCurrentUnit(before, hypoUnitRef.current), twin, shownPatch) : null;
+      const edits = [{ id, was: before, patch, shown: shownPatch }, ...(twin && twinShown ? [{ id: twin.id, was: twin, patch: toStoredPatch(twinShown, twin, hypoUnitRef.current), shown: twinShown }] : [])];
       // optimistic: show the change at once, put it back if the server refuses
       // (legs patched from the settle queue get the bet's existing leg ids until the server answers)
       // (updatedAt too, so the row reads as just changed until the server answers)
-      if (before) setBets((bs) => bs.map((b) => (b.id === id ? ({ ...b, ...patch, updatedAt: new Date().toISOString(), legs: patch.legs ? patch.legs.map((l, i) => ({ ...l, id: b.legs[i]?.id ?? `new-${i}` })) : b.legs } as Bet) : b)));
+      const at = new Date().toISOString();
+      const patched = (bs: Bet[]) =>
+        bs.map((b) => {
+          const p = edits.find((e) => e.id === b.id)?.patch;
+          return p ? ({ ...b, ...p, updatedAt: at, legs: p.legs ? p.legs.map((l, i) => ({ ...l, id: b.legs[i]?.id ?? `new-${i}` })) : b.legs } as Bet) : b;
+        });
+      if (before) {
+        setBets(patched);
+        // the next edit of the same click must see what this one changed (whether the two are still the same)
+        betsRef.current = patched(betsRef.current);
+      }
       const from = before?.source;
       if (before && from?.kind === 'pp-legs' && (patch.result || patch.legs)) offerResult('batch', legsTouched(before, patch).map((leg) => ({ batch: from.batch, leg, bet: id })));
-      const token = updates.begin(id);
+      const tokens = edits.map((e) => updates.begin(e.id));
       // the undo step is there at once (Z right after works); writes go in order, so its revert follows this edit
       let failed = false;
       if (undo && before) {
-        const back = revertPatch(atCurrentUnit(before, hypoUnitRef.current), shownPatch);
-        history.record({ label: undo.label ?? `Edited: ${describe(before)}`, key: undo.key ?? keyOf(before, betsRef.current), revert: () => (failed ? undefined : updateRef.current?.(id, back).catch(() => undefined)) });
+        const back = edits.map((e) => ({ id: e.id, patch: revertPatch(atCurrentUnit(e.was!, hypoUnitRef.current), e.shown) }));
+        history.record({ label: undo.label ?? `Edited: ${describe(before)}`, key: undo.key ?? keyOf(before, betsRef.current), revert: () => (failed ? undefined : Promise.all(back.map((e) => updateRef.current?.(e.id, e.patch).catch(() => undefined)))) });
       }
       try {
-        const { also = [], ...bet } = await write<Bet & { also?: Bet[] }>(`/api/bets/${id}`, { method: 'PATCH', body: JSON.stringify(patch) });
-        // a newer edit of this bet is in flight or done: its response (read after both writes) is the one to show
-        if (updates.isLatest(id, token)) setBets((bs) => bs.map((b) => (b.id === id ? bet : b)));
+        // both answers are shown at once: one bet banked by the server a moment before its twin would draw two rows
+        const answers = await Promise.allSettled(edits.map((e) => write<Bet & { also?: Bet[] }>(`/api/bets/${e.id}`, { method: 'PATCH', body: JSON.stringify(e.patch) })));
+        const refused = edits.filter((e, i) => answers[i]!.status === 'rejected' && e.was && updates.isLatest(e.id, tokens[i]!));
+        if (refused.length) setBets((bs) => bs.map((b) => refused.find((e) => e.id === b.id)?.was ?? b));
+        const saved = answers.map((a) => {
+          if (a.status === 'rejected') return null;
+          const { also = [], ...bet } = a.value;
+          return { bet, also };
+        });
+        const { bet, also } = saved[0] ?? { bet: null, also: [] as Bet[] };
         // BT-116: other splits of its dutch the save banked or unbanked
         const newlyBanked = also.filter((x) => x.bankOnWin && x.banked && !betsRef.current.find((b) => b.id === x.id)?.banked);
-        if (also.length) setBets((bs) => bs.map((b) => also.find((x) => x.id === b.id) ?? b));
+        // a newer edit of this bet is in flight or done: its response (read after both writes) is the one to show
+        const fresh = new Map(saved.flatMap((x, i) => (x ? [...(updates.isLatest(edits[i]!.id, tokens[i]!) ? [x.bet] : []), ...x.also] : [])).map((b) => [b.id, b]));
+        setBets((bs) => bs.map((b) => fresh.get(b.id) ?? b));
+        const no = answers.find((a) => a.status === 'rejected');
+        if (no) throw no.reason;
+        if (!bet) throw new Error('Not saved');
         // BT-87: the server banked it on its win ("Bank it if it wins"); BT-116: a dutch's won split
         if (before && bet.bankOnWin && bet.banked && !before.banked) notify(`Banked: ${describe(bet)}, ready for its next leg`);
         for (const x of newlyBanked) notify(`Banked: ${describe(x)}, ready for its next leg`);
         return bet;
       } catch (e) {
         failed = true;
-        if (before && updates.isLatest(id, token)) setBets((bs) => bs.map((b) => (b.id === id ? before : b)));
         notify((e as Error).message, 'error');
         throw e;
       }
     },
-    [notify, updates, write, history, offerResult],
+    [notify, updates, write, history, offerResult, nowMarked],
   );
   useEffect(() => {
     updateRef.current = update;
@@ -701,10 +746,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const ungroupDutch = useCallback(
     async (bets: Bet[]) => {
       const label = `Ungrouped a dutch (${bets.length} bets)`;
-      await history.group(label, undefined, () => Promise.all(bets.map((b) => update(b.id, { dutchId: null }, {}).catch(() => undefined))));
+      // BT-212: its twin with it
+      const twins = twinRow(bets, nowMarked(), dutchNotesRef.current) ?? [];
+      await history.group(label, undefined, () => Promise.all([...bets, ...twins].map((b) => update(b.id, { dutchId: null }, {}).catch(() => undefined))));
       notify(label);
     },
-    [history, update, notify],
+    [history, update, notify, nowMarked],
   );
   // the server halves the bets as they are stored, so nothing is shown until it answers
   const showSwap = useCallback((w: Swap) => {
@@ -1242,22 +1289,25 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const saveDutchNote = useCallback(
     async (dutchId: string, patch: DutchNotePatch, kind: 'dutch' | 'rollover' = 'dutch', undoable = true) => {
       const before = dutchNotesRef.current;
+      // BT-212: its twin's too, while they are the same
+      const twin = twinGroup(dutchId, nowMarked(), before);
+      const ids = [dutchId, ...(twin ? [twin] : [])];
       const back = revertDutchPatch(before[dutchId], dutchId, patch);
-      const next = { ...before, [dutchId]: applyDutchPatch(before[dutchId], dutchId, patch) };
+      const next = { ...before, ...Object.fromEntries(ids.map((id) => [id, applyDutchPatch(before[id], id, patch)])) };
       dutchNotesRef.current = next;
       setDutchNotes(next);
       let failed = false;
       if (undoable) history.record({ label: kind === 'rollover' ? 'Rollover label / notes edited' : 'Dutch label / notes edited', key: `${kind}:${dutchId}`, revert: () => (failed ? undefined : saveDutchNoteRef.current?.(dutchId, back, kind, false)) });
       try {
-        await write<DutchNote>('/api/dutch-notes', { method: 'PUT', body: JSON.stringify({ dutchId, ...patch }) });
+        await Promise.all(ids.map((id) => write<DutchNote>('/api/dutch-notes', { method: 'PUT', body: JSON.stringify({ dutchId: id, ...patch }) })));
       } catch (e) {
         failed = true;
-        dutchNotesRef.current = { ...dutchNotesRef.current, [dutchId]: applyDutchPatch(dutchNotesRef.current[dutchId], dutchId, back) };
+        dutchNotesRef.current = { ...dutchNotesRef.current, ...Object.fromEntries(ids.map((id) => [id, applyDutchPatch(dutchNotesRef.current[id], id, back)])) };
         setDutchNotes(dutchNotesRef.current);
         notify((e as Error).message, 'error');
       }
     },
-    [write, notify, history],
+    [write, notify, history, nowMarked],
   );
   useEffect(() => {
     saveDutchNoteRef.current = saveDutchNote;
@@ -1415,6 +1465,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value: AppCtx = {
+    bothAsk,
+    askBoth,
     pictures,
     loadPictures,
     addPictures,

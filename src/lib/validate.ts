@@ -8,6 +8,7 @@ import { cleanLink } from './labelLink';
 import { readSpecial } from './occasion';
 import { readFrom, readSource } from './betSource';
 import { readSplitFrom } from './splitShot';
+import { readPair } from './pair';
 import { readAdded, withAdded } from './ladderAdds';
 import { readPlanned, withPlanned } from './ladderPlan';
 import { hadMark, readHad } from './had';
@@ -134,6 +135,7 @@ export function validateBet(raw: unknown): Validated {
   // BT-136: left out when there is none, so a patch that does not name it never clears it
   const source = readSource(r.source);
   const splitFrom = readSplitFrom(r.splitFrom);
+  const pair = readPair(r.pair);
   const angle = readAngle(r.angle);
   const fullOdds = type === 'combination' && legs.some((l) => l.result === 'void') ? num(r.fullOdds) : null;
   return {
@@ -185,6 +187,7 @@ export function validateBet(raw: unknown): Validated {
       ...(source ? { source } : {}),
       ...(angle ? { angle } : {}),
       ...(splitFrom ? { splitFrom } : {}),
+      ...(pair ? { pair } : {}),
       ...(fullOdds != null && fullOdds > 1 ? { fullOdds } : {}),
     },
   };
