@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-24
+- BT-185 — Analytics: Angle bets, by choice and by whether the reason held (v0.249.0)
+  Analytics (Overview, at the bottom) has an "Angle bets" table per sport: ML, Edge and Both, each split by reason held, not held and not answered, with bets, won–lost, win rate and net; "Both" also shows its ML bet and its edge bet apart.
 - BT-184 — Angle bets remember whether the reason held (v0.248.0)
   A bet placed from an Angle card shows "Reason held: Yes No" in its detail; one click answers for every bet of that card, a second click clears it, and the whiteboard can send the answer too.
 - BT-196 — Day cards: two sizes, in even rows (v0.247.0)

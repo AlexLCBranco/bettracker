@@ -2,12 +2,13 @@
 // Pending bets count towards "bets" and "wagered"; profit, ROI and win rate use settled bets only (as on the Dashboard).
 // Money is bet by bet; counts (bets, pending, wins, losses) take a dutch as one bet (src/lib/dutch.ts).
 import type { DutchNotes } from './dutchNotes';
+import { angleSide } from './angle';
 import { normalize } from './autocomplete';
 import { countBets } from './dutch';
 import { profit, realStake } from './money';
 import { groupNoBrainer } from './noBrainer';
-import { collapseRollovers, TIERS, tierOf } from './rollover';
-import type { Bet, Leg, Result } from './types';
+import { chainOrder, collapseRollovers, TIERS, tierOf } from './rollover';
+import { CHOICES, type Bet, type BetAngle, type Leg, type Result } from './types';
 import { PART_LABEL, PARTS, readPart, type GamePart } from './part';
 
 export const DIMENSIONS = ['sport', 'book', 'market', 'odds', 'type', 'situation', 'part', 'noBrainer', 'label'] as const;
@@ -276,6 +277,55 @@ export function partBySport(bets: Bet[]): SportBlock[] {
       'part',
     ),
   }));
+}
+
+/** BT-185: a line of the "Angle bets" section; `depth` is how far in it is drawn. */
+export interface AngleRow extends Row {
+  depth: 0 | 1 | 2;
+}
+
+export interface AngleBlock {
+  /** The sport, as in the Sport breakdown ("Mixed" and "Not set" included). */
+  key: string;
+  label: string;
+  rows: AngleRow[];
+}
+
+const HELD = [
+  { key: 'yes', label: 'Reason held', is: true },
+  { key: 'no', label: "Reason didn't hold", is: false },
+  { key: 'none', label: 'Not answered', is: undefined },
+];
+
+/**
+ * BT-185: the bets placed from an Angle card, per sport: a line per choice, under it one per answer to "Did the reason
+ * hold?". The two bets of a "Both" are two bets with a line each; the line above them has the pair's net. Counted as
+ * everywhere here: a dutch once, a rollover or ladder once, by how it ended, with the first angle in it. Lines with no
+ * bet are left out.
+ */
+export function angleBlocks(bets: Bet[]): AngleBlock[] {
+  const idOf = (b: Bet) => (b.rolloverId ? `rollover:${b.rolloverId}` : b.id);
+  const angles = new Map<string, { angle: BetAngle; side: 'ML' | 'Edge' }>();
+  for (const b of chainOrder(bets)) if (b.angle && !angles.has(idOf(b))) angles.set(idOf(b), { angle: b.angle, side: angleSide(b, b.angle) });
+  if (!angles.size) return [];
+  const of = (b: Bet) => angles.get(idOf(b));
+  const on = collapseRollovers(bets).filter(of);
+  const lines = (part: Bet[], key: string, label: string, depth: AngleRow['depth'], pair: boolean): AngleRow[] => {
+    if (!part.length) return [];
+    const one = (list: Bet[], k: string, l: string, d: AngleRow['depth']): AngleRow[] => aggregate(list, () => ({ key: k, label: l })).map((r) => ({ ...r, depth: d }));
+    const sides = pair ? (['ML', 'Edge'] as const).flatMap((s) => one(part.filter((b) => of(b)!.side === s), `${key}:${s}`, `${s} bet`, (depth + 1) as AngleRow['depth'])) : [];
+    return [...one(part, key, label, depth), ...sides];
+  };
+  return breakdown(on, 'sport').map(({ key, label }) => {
+    const here = on.filter((b) => legValue(b, 'sport').key === key);
+    const rows = [...CHOICES, undefined].flatMap((choice) => {
+      const part = here.filter((b) => of(b)!.angle.choice === choice);
+      const pair = choice === 'Both';
+      const name = choice ?? NOT_SET;
+      return [...lines(part, name, name, 0, pair), ...HELD.flatMap((h) => lines(part.filter((b) => of(b)!.angle.held === h.is), `${name}:${h.key}`, h.label, 1, pair))];
+    });
+    return { key, label, rows };
+  });
 }
 
 /**

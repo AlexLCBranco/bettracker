@@ -6,6 +6,7 @@ import { useApp } from '@/components/AppProvider';
 import { ProfitText } from '@/components/BetTable';
 import { FixOldBets } from '@/components/FixOldBets';
 import { LineHits } from '@/components/LineHits';
+import { AngleBets } from '@/components/AngleBets';
 import { BankedWins } from '@/components/BankedWins';
 import { SMALL_TITLE, SmallMark } from '@/components/SmallSample';
 import { SkippedBox } from '@/components/Skipped';
@@ -276,6 +277,8 @@ function Analytics() {
             {/* BT-94: old bets whose text names a half, a quarter or "more (…)" */}
             {dim === 'part' && <FixOldBets />}
           </section>
+          {/* BT-185 */}
+          <AngleBets bets={bets} fmt={(n, signed) => fmt(n, signed, profitScope)} />
         </>
       )}
       {tab === 'calendar' && (
