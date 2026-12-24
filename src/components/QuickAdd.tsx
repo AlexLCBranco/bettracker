@@ -17,6 +17,7 @@ import { useApp } from './AppProvider';
 import { useHiddenLadder } from './useOpenLadder';
 import { Autocomplete } from './Autocomplete';
 import { withPicks } from '@/lib/angle';
+import { goalDefault } from '@/lib/ladderGoal';
 import { offPlanText, planMatches } from '@/lib/plannedBets';
 import { useTakeOff } from './OffPlan';
 
@@ -119,7 +120,7 @@ export function QuickAdd() {
       const off = planMatches(plannedBets, [v.value], v.value.gameDate);
       const said = off.length ? `Bet added · ${offPlanText(off)}` : undefined;
       const input = withPicks([v.value], off)[0]!;
-      const made = await takeOff(off, said ?? '', () => create(p.ladder ? { ...input, rolloverId: newRolloverId(), ladder: { ...p.ladder, taken: false } } : { ...input, bankOnWin: bankOnWin && autoBankable(v.value) }));
+      const made = await takeOff(off, said ?? '', () => create(p.ladder ? { ...input, rolloverId: newRolloverId(), ladder: { ...p.ladder, goalAmount: p.ladder.goalAmount ?? goalDefault(appSettings.goalUnits, input.money, units.unitSizes), taken: false } } : { ...input, bankOnWin: bankOnWin && autoBankable(v.value) }));
       setLine('');
       setBankPick(null);
       clearMarks();

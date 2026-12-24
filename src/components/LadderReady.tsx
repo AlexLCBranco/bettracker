@@ -5,15 +5,16 @@
 
 import { MONEY_TEXT } from './moneyStyle';
 import { formatMoney } from '@/lib/money';
+import { goalDefault } from '@/lib/ladderGoal';
 import type { LadderFrom } from '@/lib/ladderStart';
 import { newRolloverId } from '@/lib/rollover';
 import { useApp } from './AppProvider';
 
 /** Starts a ladder with what a win paid: the money is in it at once, its first bet comes whenever he adds it (Ladders page). */
 export function useStartLadder() {
-  const { saveLadderSeed } = useApp();
+  const { saveLadderSeed, appSettings, units } = useApp();
   return ({ prefill, source }: LadderFrom) =>
-    saveLadderSeed({ id: newRolloverId(), amount: Number(prefill.stake), money: prefill.money!, book: prefill.book ?? '', source, goalRungs: null, goalAmount: null, createdAt: new Date().toISOString() });
+    saveLadderSeed({ id: newRolloverId(), amount: Number(prefill.stake), money: prefill.money!, book: prefill.book ?? '', source, goalRungs: null, goalAmount: goalDefault(appSettings.goalUnits, prefill.money!, units.unitSizes), createdAt: new Date().toISOString() });
 }
 
 export function LadderReady() {

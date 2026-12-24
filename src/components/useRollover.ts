@@ -9,11 +9,12 @@ import { asLegs, DUTCH_PLAYING, playingDutch, playingRung, withNewLegs, type Joi
 import { formatMoney, formatOdds } from '@/lib/money';
 import { withAdded } from '@/lib/ladderAdds';
 import { addsFor as addsOf } from '@/lib/ladderSeed';
+import { goalDefault } from '@/lib/ladderGoal';
 import { ladderSource } from '@/lib/ladderStart';
 import { canBank, canBeRungOne, payoutOf, canStartLadder, chainLegs, chainOrder, chainSummary, detachPlan, isLadder, ladderOf, newRolloverId, ridesOn } from '@/lib/rollover';
 import { pickForm } from '@/lib/planForm';
 import { placedText, plannedOf, splitPlan, toPlay, withPlanned } from '@/lib/ladderPlan';
-import type { Bet, BetInput, Ladder, PlannedPick } from '@/lib/types';
+import type { Bet, BetInput, Ladder, Money, PlannedPick } from '@/lib/types';
 import { useApp } from './AppProvider';
 import { useHiddenLadder } from './useOpenLadder';
 import type { Settler } from './useSettle';
@@ -54,10 +55,12 @@ export interface Rollover {
 }
 
 export function useRollover(settle: Settler): Rollover {
-  const { bets, create, update, remove, openNew, notify, undoGroup, units, defaults, ladderAdds } = useApp();
+  const { bets, create, update, remove, openNew, notify, undoGroup, units, appSettings, defaults, ladderAdds } = useApp();
   const hidden = useHiddenLadder();
   const [legFor, setLegFor] = useState<string | null>(null);
   const [legPick, setLegPick] = useState<PlannedPick | null>(null);
+  // BT-188: a ladder started with one click, no box to type a goal in
+  const startGoal = (money: Money) => ({ goalRungs: null, goalAmount: goalDefault(appSettings.goalUnits, money, units.unitSizes) });
   const save = (id: string, patch: Partial<Bet>) => void update(id, patch).catch(() => undefined);
   const chainOf = (b: Bet) => (b.rolloverId ? bets.filter((x) => x.rolloverId === b.rolloverId) : [b]);
   // BT-180: what the next rung of a ladder carries of the money put into it: what is in it, and what waited for this rung
@@ -188,7 +191,7 @@ export function useRollover(settle: Settler): Rollover {
       } else void update(rung.id, patch, { label, key }).catch(() => undefined);
       notify(`${added}: ${legs.map((l) => l.selection).join(', ')} · now @ ${formatOdds(patch.odds, 2)}`);
     },
-    async join(plan, stake = plan.stake, goal) {
+    async join(plan, stake = plan.stake, goal = startGoal(plan.money)) {
       const id = plan.chain?.[0]!.rolloverId ?? newRolloverId();
       const key = `rollover:${id}`;
       const n = plan.gone.length;
@@ -217,7 +220,7 @@ export function useRollover(settle: Settler): Rollover {
         if (plan.kind === 'start') hidden({ ...plan.gone[0]!, ...plan.into, money: plan.money, rolloverId: id, ladder: plan.patch.ladder ?? null });
       });
     },
-    startLadder(b, goal = { goalRungs: null, goalAmount: null }, next = false) {
+    startLadder(b, goal = startGoal(b.money), next = false) {
       if (!canBeRungOne(b)) return notify('A ladder starts from a bet pending, won or cashed out in profit (not in a dutch or a rollover)', 'error');
       const pending = b.result === 'pending';
       const id = newRolloverId();

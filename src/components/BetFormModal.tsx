@@ -6,12 +6,13 @@ import { BankOnWinTick } from './BankOnWin';
 import { formatDate, parseDateInput, todayISO } from '@/lib/dates';
 import { defaultStake, editPatch, emptyLeg, formFromBet, formToBet, legsOdds, newForm, nextForm, withMoney, withSizes, overridesLegs, withLegs, withNoBrainer, withPartEnding, type BetForm, type LegForm } from '@/lib/form';
 import { PartChips } from './PartChips';
-import { formatMoney, formatOdds, MONEY_SYMBOL, oddsFromText, parseNumber, profitMoney, winReturn } from '@/lib/money';
+import { formatMoney, formatOdds, MONEY_SYMBOL, oddsFromText, profitMoney, winReturn } from '@/lib/money';
 import { MONEY_OPTION_LABEL, MONEY_TEXT } from './moneyStyle';
 import { BalanceHint } from './Bankroll';
 import { soloSettle } from '@/lib/actuals';
 import { BET_TYPES, RESULT_LABEL, RESULTS, SITUATIONS, type Bet } from '@/lib/types';
 import { clashText, teamClashes } from '@/lib/clash';
+import { goalStart, readGoal } from '@/lib/ladderGoal';
 import { quickAddLegs } from '@/lib/quickadd';
 import { copyOf, withCopy, type CopySource } from '@/lib/copyBet';
 import { offPlanText } from '@/lib/plannedBets';
@@ -47,6 +48,7 @@ import { isWinSource } from '@/lib/betSource';
 import { useWinNames } from './LadderMoney';
 import { useRouter } from 'next/navigation';
 import { dutchLadderPath, useHiddenLadder } from './useOpenLadder';
+import { GoalBox } from './GoalBox';
 import { CopyFromBet, replaceTyped } from './CopyFromBet';
 import { useOffPlan, useTakeOff } from './OffPlan';
 import { FORM_WINDOW, FormBar } from './FormBar';
@@ -109,7 +111,9 @@ function FormBody() {
   // the same for the picks planned for it
   const [handed, setHanded] = useState(ladderStart?.planned ? ladderStart : undefined);
   const hiddenLadder = useHiddenLadder();
-  const [goalAmount, setGoalAmount] = useState(ladderStart?.goalAmount != null ? String(ladderStart.goalAmount) : '');
+  // BT-188: null until typed: the default goal, in units of the money picked now; a goal the ladder has already is never replaced
+  const [goalPick, setGoalPick] = useState<string | null>(ladderStart?.goalAmount != null ? String(ladderStart.goalAmount) : ladderStart?.goalRungs != null ? '' : null);
+  const goalText = goalPick ?? goalStart(appSettings.goalUnits, f.money, units.unitSizes);
   // BT-87: "Bank it if it wins" (a new bet under shot odds only); BT-101: on Edit bet too, from the bet's own
   // BT-174: a new bet's starts as the setting says until it is clicked (or quick add brought its own)
   const [bankPick, setBankPick] = useState<boolean | null>(() => (editing ? !!editing.bankOnWin : ((req?.mode === 'new' ? req.prefill?.bankOnWin : undefined) ?? null)));
@@ -283,8 +287,9 @@ function FormBody() {
         saved = planned ? await takeOff([planned], `${what} · ${offPlanText([planned])}`, add, key) : await offPlan.take(what, add, key);
       }
       else if (ladderOn) {
-        const ga = goalAmount.trim() ? parseNumber(goalAmount) : null;
-        if (goalAmount.trim() && !(ga != null && ga > 0)) throw new Error('The ladder goal must be an amount above 0');
+        const goal = readGoal(goalText, v.value.money, units.unitSizes);
+        if (!goal.ok) throw new Error(goal.error);
+        const ga = goal.amount;
         const id = startId ?? newRolloverId();
         const start = () => create({ ...value, ...made, rolloverId: id, banked: false, ladder: withAdded(withPlanned({ goalRungs: ga == null ? (ladderStart?.goalRungs ?? null) : null, goalAmount: ga, taken: false }, handed?.planned ?? []), joined) });
         saved = handed
@@ -333,8 +338,9 @@ function FormBody() {
       if (win?.ladder) return setError(`This ${win.what} already has a ladder`);
       const v = readStake(f.stake, f.money, units.unitSizes);
       if (!v?.ok || !(v.amount > 0)) return setError(v && !v.ok ? v.error : 'Type the stake first: it is what the dutch splits');
-      const ga = goalAmount.trim() ? parseNumber(goalAmount) : null;
-      if (goalAmount.trim() && !(ga != null && ga > 0)) return setError('The ladder goal must be an amount above 0');
+      const goal = readGoal(goalText, v.money, units.unitSizes);
+      if (!goal.ok) return setError(goal.error);
+      const ga = goal.amount;
       id ??= newRolloverId();
       saveLadderSeed({ id, amount: v.amount, money: v.money, book: f.book, source: isWinSource(from?.source) ? from.source : null, goalRungs: ga == null ? (ladderStart?.goalRungs ?? null) : null, goalAmount: ga, createdAt: new Date().toISOString(), ...(joined.length ? { added: joined } : {}) });
     }
@@ -562,7 +568,7 @@ function FormBody() {
                   </span>
                 )}
                 <span className="text-xs text-zinc-500">goal (optional):</span>
-                <input className="field w-28 py-0.5 text-xs" inputMode="decimal" placeholder={`${MONEY_SYMBOL[profitMoney(f.money)]} amount`} value={goalAmount} onChange={(e) => setGoalAmount(e.target.value)} aria-label="Goal amount" />
+                <GoalBox className="field py-0.5 text-xs" money={f.money} value={goalText} onChange={setGoalPick} />
                 {/* picks handed over from another ladder are the first bet: no dutch */}
                 {!handed && dutchButton}
               </>

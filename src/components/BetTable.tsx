@@ -19,12 +19,12 @@ import { LadderPlan } from './LadderPlan';
 import { AddedRow, useWinNames } from './LadderMoney';
 import { SkippedRow } from './Skipped';
 import { skipsByRung, type SkipDay } from '@/lib/skippedBets';
-import { formatMoney, formatOdds, MONEY_SYMBOL, oddsFromText, ownProfit, parseNumber, profitMoney, winReturn, type MoneyScope } from '@/lib/money';
+import { formatMoney, formatOdds, MONEY_SYMBOL, oddsFromText, ownProfit, profitMoney, winReturn, type MoneyScope } from '@/lib/money';
 import { MONEY_TEXT, MONEY_TITLE } from './moneyStyle';
 import { SITUATION_TAG, SITUATION_TEXT, SITUATION_TONE } from './situationStyle';
 import { betResultLabel, cashoutLabel, cashoutLine, readCashout, type CashoutMode } from '@/lib/cashout';
 import { useCashoutMode } from './useCashoutMode';
-import { RESULT_LABEL, RESULTS, SITUATIONS, type Bet, type BetInput, type Leg, type Result, type Situation, type WouldHave } from '@/lib/types';
+import { RESULT_LABEL, RESULTS, SITUATIONS, type Bet, type BetInput, type Leg, type Result, type Situation, type WouldHave, type Money } from '@/lib/types';
 import { WouldaChip } from './Woulda';
 import { useUnitsView } from './Money';
 import { asUnitBets, formatUnits, readStake, toUnits } from '@/lib/units';
@@ -82,6 +82,8 @@ import { movedText } from '@/lib/ladderMoney';
 import { seedParts } from '@/lib/ladderSeed';
 import { winKey } from '@/lib/betSource';
 import { useStartLadder } from './LadderReady';
+import { GoalBox } from './GoalBox';
+import { readGoal } from '@/lib/ladderGoal';
 import { dutchLadderPath, useOpenLadder, useOpenRow } from './useOpenLadder';
 import { useGameStart } from './useGameStart';
 import { dutchQueue, sharedLegOf, type DutchRowAction } from '@/lib/settle';
@@ -1466,7 +1468,7 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, folds, selected,
           {goalOpen && ladder && (
             <GoalEditor
               goal={ladderOf(bets)}
-              money={profitMoney(money)}
+              money={money}
               onSave={(g) => {
                 rollover.setGoal(bets, g);
                 setGoalOpen(false);
@@ -2222,7 +2224,8 @@ function BetRow({ b, twin, was, day, folds, selected, multi, desc, select, settl
 }
 
 /** BT-35: a ladder's goal: a number of rungs or a target amount (either can be empty). Enter saves, Esc closes. */
-function GoalEditor({ goal, money, onSave, onClose }: { goal: { goalRungs: number | null; goalAmount: number | null }; money: MoneyScope; onSave(g: { goalRungs: number | null; goalAmount: number | null }): void; onClose(): void }) {
+function GoalEditor({ goal, money, onSave, onClose }: { goal: { goalRungs: number | null; goalAmount: number | null }; money: Money; onSave(g: { goalRungs: number | null; goalAmount: number | null }): void; onClose(): void }) {
+  const { units } = useApp();
   const [amount, setAmount] = useState(goal.goalAmount == null ? '' : String(goal.goalAmount));
   return (
     <form
@@ -2238,13 +2241,13 @@ function GoalEditor({ goal, money, onSave, onClose }: { goal: { goalRungs: numbe
       }}
       onSubmit={(e) => {
         e.preventDefault();
-        const a = amount.trim() ? parseNumber(amount) : null;
-        if (amount.trim() ? !(a != null && a > 0) : goal.goalAmount == null) return;
-        onSave({ goalRungs: null, goalAmount: a });
+        const g = readGoal(amount, money, units.unitSizes);
+        if (!g.ok || (g.amount == null && goal.goalAmount == null)) return;
+        onSave({ goalRungs: null, goalAmount: g.amount });
       }}
     >
       <span className="text-zinc-400">Goal:</span>
-      <input autoFocus className="field w-28 py-0.5 text-xs" inputMode="decimal" placeholder={`${MONEY_SYMBOL[money]} amount`} value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="Goal amount" />
+      <GoalBox autoFocus className="field py-0.5 text-xs" money={money} value={amount} onChange={setAmount} />
       <button type="submit" className="btn py-0.5 text-xs">
         Save goal
       </button>

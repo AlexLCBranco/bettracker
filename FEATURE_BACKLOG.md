@@ -36,20 +36,6 @@ Blocked: waits for gauntlet GT-111
 **Tests:** unit: the split on a fixture with every choice, both answers and no answer, wins and losses; "Both" as two bets. e2e: the section appears with one Angle bet.
 **Estimate:** build ~35 min · suite ~5 min
 
-### BT-188 — Ladder goal defaults to 20 units
-**In short:** A new ladder's goal starts filled with 20u of its own money, whatever the starting amount.
-**Batch:** H
-**Why (owner, 2026-12-23, on the "goal (optional)" box):** "i think the default number to start a ladder should be 20u or 20x i may type 20x but that would be changed depending on the starting amount of the ladder i dont want that its supposed to be 20u whatever the unit or hypothetical unit is".
-**What:**
-- Every place a ladder is started (the Ladder tick in the bet form, New ladder, "Start ladder" on a win, a waiting ladder's first bet when it has no goal yet) prefills the goal with 20 units of that ladder's money: real, bonus or hypothetical, each with its own unit size. With H$ 1.000,00 per unit that is H$ 20.000,00.
-- It is a fixed amount: it does not move with the starting amount.
-- The box stays editable and can be cleared for no goal; a goal already set is never overwritten.
-- Every goal box accepts units typed ("20u") as well as an amount, and shows both like the stake box does ("H$ 20.000,00 = 20u").
-- Changing the money type while the goal is still the untouched default recalculates it for the new money's unit.
-- The "20" lives in Settings as "Default ladder goal (units)".
-**Tests:** unit: default per money type; "20u" parses; untouched default follows a money change, a typed goal does not. e2e: a new H$ ladder shows H$ 20.000,00 as its goal; clearing it saves a ladder with no goal.
-**Estimate:** build ~25–35 min · suite ~5 min
-
 ### BT-189 — Ladders: the "Join…" list says what it is
 **In short:** The list that opens under a waiting line after "Join…" reads as a choice, not as a stray duplicate line.
 **Batch:** H

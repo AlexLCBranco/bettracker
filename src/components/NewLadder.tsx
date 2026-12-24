@@ -9,14 +9,16 @@ import { joinSeeds, seedParts, seedWins, startingSeeds, takesMoney, type LadderS
 import { isPlaying, ladderItems } from '@/lib/ladderLog';
 import { formatDate } from '@/lib/dates';
 import { pickWins, readyWins, type PickWin } from '@/lib/ladderReady';
-import { formatMoney, formatOdds, MONEY_SYMBOL, parseNumber, profitMoney } from '@/lib/money';
+import { formatMoney, formatOdds, MONEY_SYMBOL, profitMoney } from '@/lib/money';
 import { ladderNext, newRolloverId } from '@/lib/rollover';
 import { betLabel } from '@/lib/dutch';
+import { goalStart, readGoal } from '@/lib/ladderGoal';
 import { joinPlan, pendingStarts } from '@/lib/ladderLegs';
 import { tidyText } from '@/lib/tidy';
 import type { Bet, Money } from '@/lib/types';
 import { readStake } from '@/lib/units';
 import { useApp } from './AppProvider';
+import { GoalBox } from './GoalBox';
 import { useWinNames } from './LadderMoney';
 import { MoneySelect } from './Money';
 import { MONEY_TEXT } from './moneyStyle';
@@ -34,7 +36,7 @@ function useFirstBet() {
 }
 
 export function NewLadder({ rollover, onClose }: { rollover: Rollover; onClose(): void }) {
-  const { bets, ladderWins, waitingLadders, names, units, saveLadderSeed } = useApp();
+  const { bets, ladderWins, waitingLadders, names, units, appSettings, saveLadderSeed } = useApp();
   const firstBet = useFirstBet();
   const wins = useMemo(
     () => pickWins(readyWins([...ladderWins.values()], bets, waitingLadders.flatMap(seedWins)), bets, names),
@@ -49,7 +51,8 @@ export function NewLadder({ rollover, onClose }: { rollover: Rollover; onClose()
   const [key, setKey] = useState<string | null>(null);
   const [amount, setAmount] = useState('');
   const [money, setMoney] = useState<Money>('real');
-  const [goal, setGoal] = useState('');
+  // null until typed: the default goal, in units of the ladder's money (BT-188)
+  const [goalPick, setGoal] = useState<string | null>(null);
   const [error, setError] = useState('');
   const amountRef = useRef<HTMLInputElement>(null);
   const box = useRef<HTMLFormElement>(null);
@@ -74,6 +77,7 @@ export function NewLadder({ rollover, onClose }: { rollover: Rollover; onClose()
   // a won bet is rung 1 itself: all it paid rides
   const bet = picked?.bet;
   const moneyNow = picked ? picked.money : (chosen[0]?.money ?? (how === 'pending' ? 'real' : money));
+  const goal = goalPick ?? goalStart(appSettings.goalUnits, moneyNow, units.unitSizes);
   const read = plan?.ok ? readStake(amount, plan.money, units.unitSizes) : null;
   const pick = (w: PickWin) => {
     setKey(w.key);
@@ -83,9 +87,11 @@ export function NewLadder({ rollover, onClose }: { rollover: Rollover; onClose()
   const go = (now: boolean) => {
     if (how === 'pending' && !chosen.length) return setError('Pick the pending bet it starts from');
     if (how === 'win' && !picked) return setError('Pick the win it starts from');
-    const ga = goal.trim() ? parseNumber(goal) : null;
-    if (goal.trim() && !(ga != null && ga > 0)) return setError('The goal is an amount above 0');
-    const goals = { goalRungs: null, goalAmount: ga };
+    // an amount typed as "H$2u" picks the money: the goal is in units of that one
+    const typedMoney = how === 'amount' ? (readStake(amount, moneyNow, units.unitSizes)?.money ?? moneyNow) : moneyNow;
+    const g = readGoal(goalPick ?? goalStart(appSettings.goalUnits, typedMoney, units.unitSizes), typedMoney, units.unitSizes);
+    if (!g.ok) return setError(g.error);
+    const goals = { goalRungs: null, goalAmount: g.amount };
     if (how === 'pending') {
       if (!plan?.ok) return setError(plan?.error ?? '');
       if (!read?.ok || !(read.amount > 0) || read.money !== plan.money) return setError('Type what the ladder starts with');
@@ -219,7 +225,7 @@ export function NewLadder({ rollover, onClose }: { rollover: Rollover; onClose()
               </Label>
             )}
             <Label text="Goal (optional)">
-              <input className="field w-28" inputMode="decimal" placeholder={`${MONEY_SYMBOL[profitMoney(moneyNow)]} amount`} value={goal} onChange={(e) => setGoal(e.target.value)} aria-label="Goal amount" />
+              <GoalBox money={moneyNow} value={goal} onChange={setGoal} />
             </Label>
           </div>
         )}

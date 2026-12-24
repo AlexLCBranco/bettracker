@@ -12,6 +12,8 @@ import { PeriodSwitch, SWING_START, usePeriod, useStoredFlag } from '@/component
 import { parseCeiling } from '@/components/pp/Ceiling';
 import { useCashoutMode } from '@/components/useCashoutMode';
 import { useHideLegs } from '@/components/useFolds';
+import { isGoalUnits } from '@/lib/appSettings';
+import { parseNumber } from '@/lib/money';
 import { bookKey, lowestAt } from '@/lib/ppSize';
 import { labelKey, toneOf } from '@/lib/labelTone';
 
@@ -27,9 +29,14 @@ export default function SettingsPage() {
     <div className="mx-auto max-w-3xl space-y-4">
       <h1 className="text-2xl font-bold">Settings</h1>
       <Card title="Banking">
-        <Tick label="Bank a win under 1.80 by itself" on={appSettings.bankWins} onChange={(bankWins) => void saveAppSettings({ bankWins })}>
+        <Tick label="Bank a win under 1.80 by itself" on={appSettings.bankWins} onChange={(bankWins) => void saveAppSettings({ ...appSettings, bankWins })}>
           Every new bet under 1.80 starts with “Bank it if it wins” ticked, and a dutch under 1.80 with “Bank it if only one wins”. You can still untick it on one bet. Not for bonus bets or ladders; bets already made stay as they are.
         </Tick>
+      </Card>
+      <Card title="Ladders">
+        <Row label="Default ladder goal (units)" note="Of its own money, whatever it starts with. 0 means no goal. Ladders already made stay as they are.">
+          <GoalUnitsBox key={appSettings.goalUnits} units={appSettings.goalUnits} onSave={(goalUnits) => void saveAppSettings({ ...appSettings, goalUnits })} />
+        </Row>
       </Card>
       <Card title="Bets page starts with" note="Kept in this browser.">
         <Row label="Period of the Net box" note="The last one picked there or on Analytics.">
@@ -132,6 +139,19 @@ function LowestBox({ name, amount, onSave }: { name: string; amount: number; onS
     else if (n !== amount) onSave(n);
   };
   return <input className="field w-24 tabular-nums" inputMode="decimal" value={text} aria-label={`Lowest bet at ${name}`} onChange={(e) => setText(e.target.value)} onBlur={save} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />;
+}
+
+/** BT-188: "20" or "20u"; empty is 0, no goal. */
+function GoalUnitsBox({ units, onSave }: { units: number; onSave(n: number): void }) {
+  const was = String(units).replace('.', ',');
+  const [text, setText] = useState(was);
+  const save = () => {
+    const n = text.trim() ? parseNumber(text.replace(/u\s*$/i, '')) : 0;
+    if (!isGoalUnits(n)) return setText(was);
+    setText(String(n).replace('.', ','));
+    if (n !== units) onSave(n);
+  };
+  return <input className="field w-24 tabular-nums" inputMode="decimal" value={text} aria-label="Default ladder goal (units)" onChange={(e) => setText(e.target.value)} onBlur={save} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />;
 }
 
 /** The colour of every label in use: the label's own, on every bet with it. */

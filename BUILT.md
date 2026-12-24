@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-24
+- BT-188 — Ladder goal starts at 20 units (v0.241.0)
+  Every new ladder starts with a goal of 20u of its own money (H$ 20.000,00 at H$ 1.000,00 per unit), to change or clear; goal boxes take "20u" or an amount and show the other, and Settings has "Default ladder goal (units)".
 - BT-187 — Ladder bets: start from a pending or planned bet (v0.240.0)
   "Copy from a bet…" in the bet form of a ladder (first bet or next rung) and in its "+ Leg" box lists your pending and planned bets; picking one fills everything but the stake, the money and the goal, with the odds ready to type over.
 

@@ -52,17 +52,20 @@ describe('a new bet’s tick', () => {
 
 describe('the setting', () => {
   it('is off until set, and nonsense reads as off', () => {
-    for (const x of [null, 'yes', [], {}, { bankWins: 1 }]) expect(readAppSettings(x)).toEqual(NO_SETTINGS);
+    for (const x of [null, 'yes', [], {}, { bankWins: 1 }, { goalUnits: -1 }, { goalUnits: '20' }]) expect(readAppSettings(x)).toEqual(NO_SETTINGS);
   });
   it('is saved, and comes with /api/units', async () => {
     const { PUT } = await import('@/app/api/settings/route');
     const units = await import('@/app/api/units/route');
     const put = (body: unknown) => PUT(new Request('http://x/api/settings', { method: 'PUT', body: JSON.stringify(body) }));
     const read = async () => ((await (await units.GET()).json()) as { appSettings: unknown }).appSettings;
-    expect(await read()).toEqual({ bankWins: false });
-    expect(await (await put({ bankWins: true })).json()).toEqual({ bankWins: true });
-    expect(await read()).toEqual({ bankWins: true });
+    expect(await read()).toEqual({ bankWins: false, goalUnits: 20 });
+    expect(await (await put({ bankWins: true })).json()).toEqual({ bankWins: true, goalUnits: 20 });
+    expect(await read()).toEqual({ bankWins: true, goalUnits: 20 });
     expect((await put({ bankWins: 'no' })).status).toBe(400);
-    expect(await read()).toEqual({ bankWins: true });
+    // BT-188: each one on its own; 0 is no default goal
+    for (const goalUnits of [12.5, 0]) expect(await (await put({ goalUnits })).json()).toEqual({ bankWins: true, goalUnits });
+    for (const bad of [{ goalUnits: -1 }, { goalUnits: '20' }, {}]) expect((await put(bad)).status).toBe(400);
+    expect(await read()).toEqual({ bankWins: true, goalUnits: 0 });
   });
 });
