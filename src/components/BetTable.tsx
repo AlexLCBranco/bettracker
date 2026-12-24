@@ -569,7 +569,7 @@ export function BetTable({ days, selected, select, settle, annotating, annotate,
               )}
               {/* BT-108: the Today tab has no day heading */}
               {!d.flat && (
-              <tr className="border-b border-zinc-800" data-testid="day-header" data-date={d.date}>
+              <tr className="scroll-mt-[89px] border-b border-zinc-800" data-testid="day-header" data-date={d.date}>
                 {/* BT-151: the band sticks under the column heading until the next day's slides over it. So all bands are opaque and
                     one height, above the rows' own layers (z-10) and under the heading; the one with its note open is on top. The strip before it covers the rows' coloured edge, which is drawn outside the cell. */}
                 <td colSpan={COLS} className="sticky top-[89px] z-[11] bg-zinc-900 px-2 py-0 shadow-[inset_0_-2px_0_rgb(82_82_91)] before:absolute before:inset-y-0 before:-left-[3px] before:w-[3px] before:bg-zinc-900 has-[textarea]:z-[13]" data-testid="day-band">

@@ -21,6 +21,7 @@ import { RestoreRescale } from '@/components/RestoreRescale';
 import { betsOfKey, SELECT_ROW, useWiden } from '@/components/useOpenLadder';
 import { useMoneyScope, useUnitsView } from '@/components/Money';
 import { isTyping, isUndoKey } from '@/components/Shell';
+import { SettleWhen } from '@/components/SettleWhen';
 import { useSettle } from '@/components/useSettle';
 import { useRollover } from '@/components/useRollover';
 import { useView } from '@/components/useView';
@@ -42,6 +43,7 @@ import { periodRange, type Period } from '@/lib/period';
 import { PeriodSwitch, SWING_START, usePeriod, useStoredFlag } from '@/components/Period';
 import { Headline } from '@/components/Headline';
 import { SwingContext, SwingTotal, type SwingControl } from '@/components/Swing';
+import { settleParts } from '@/lib/settleWhen';
 import { RESULT_LABEL, RESULTS, type Bet } from '@/lib/types';
 import { parseTab, settleCount, moveKey, nextKey, rowKeys, tabBets, tabDays, TAB_LABEL, TAB_TITLE, TABS, type Tab } from '@/lib/view';
 
@@ -71,6 +73,13 @@ const HELP: [string, string][] = [
 ];
 
 const NO_DAYS: string[] = [];
+
+/** BT-211: the page goes to a day's band; false when the table does not have that day. */
+const scrollToDay = (date: string) => {
+  const band = document.querySelector(`[data-testid=day-header][data-date="${date}"]`);
+  band?.scrollIntoView({ block: 'start' });
+  return !!band;
+};
 
 /**
  * BT-26: the home page. Headline tiles (BT-55), one row of filters, All / Open / Planned / Settled / Banked tabs (BT-95, BT-164) and the bet table. Settling
@@ -368,6 +377,24 @@ function Bets() {
     [days, gameFilter, groups, skippedBets, all, scope, f, range, tab, today],
   );
 
+  // BT-211: when the open bets settle, under every filter but the dates: a period never leaves a bet out of this line
+  const openLine = useMemo(() => {
+    if (tab !== 'open') return [];
+    const open = filterBets(applyGroups(scoped, groups.filter((g) => g.kind !== 'day' && g.kind !== 'week'), dutchNotes), { ...f, money: '', from: '', to: '' });
+    const d = tabDays(open, 'open', today);
+    return settleParts(gameFilter ? daysWithGame(d, gameFilter.key) : d, open, today);
+  }, [tab, scoped, groups, dutchNotes, f, today, gameFilter]);
+  // a day the period hides: the period goes back to All, and the page goes to the day once it is drawn
+  const wantDay = useRef<string | null>(null);
+  const goToDay = (date: string) => {
+    if (scrollToDay(date)) return;
+    wantDay.current = date;
+    pickPeriod('all');
+  };
+  useEffect(() => {
+    if (wantDay.current && (tab !== 'open' || scrollToDay(wantDay.current))) wantDay.current = null;
+  }, [tableDays, tab]);
+
   const [help, setHelp] = useState(false);
   // BT-27: the row whose label / actual editor is open; it never opens on its own (settling never opens it)
   const [annotating, setAnnotating] = useState<string | null>(null);
@@ -595,6 +622,8 @@ function Bets() {
           </button>
         )}
       </div>
+
+      {tab === 'open' && loaded && <SettleWhen parts={openLine} onDay={goToDay} />}
 
       <section ref={tableBox} className="card px-2 pb-2" onClickCapture={onTableClick} onContextMenu={onTableMenu}>
         {loaded ? (

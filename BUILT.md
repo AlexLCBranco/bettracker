@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-24
+- BT-211 — Open tab: a line that says when your bets settle (v0.254.0)
+  Over the Open tab's table you read "0 settling today · 4 on Fri 25 Dec · 3 later" (and "2 to settle from before" when older bets are open); a click on a part goes to that day, ladders and banked shots are not in it, and the period never changes it.
 - BT-209 — Analytics: a page for every player and every team (v0.253.0)
   Analytics has a "Players & teams" tab with a search box and two lists per sport; a click (or the name in the "Tonight" panel's record) opens that player's or team's page with the record, net, ROI, small tables, biggest swings and every bet, and its ⋯ menu joins two names of the same player ("Same player as…").
 - BT-208 — Analytics: the biggest swings, by player and game (v0.252.0)

@@ -123,16 +123,6 @@ Nothing is estimated: where a number cannot be known the cell says so (CLAUDE.md
 **Tests:** unit on a fixture of shots with known odds: the verdict's sentence (cost, paid, no stand-out row); next-bet odds and Needed, three-bet shots included; the 1u comparison; the lines sentences; the waiting money. e2e: the verdict shows; a row opens and lists its shots, lost first; a shot's name opens the Bets page on it.
 **Estimate:** build ~75 min · suite ~5 min
 
-### BT-211 — Open tab: a line that says when your bets settle
-**In short:** The top of the Open tab says how many bets settle today and on which day the next ones do: "0 settling today · 4 on Fri 25 Dec".
-**Batch:** N
-**From I-7**
-**Why (owner, 2026-12-24, on the Open tab on a day with no game):** "on the open tab there should be saying like 0 settling today but x settling on monday uc theres a lot of branches here lets talk it through". Decided in chat the same day: banked shots waiting for a bet are not in it ("their own thing"), and ladders are not in it ("the ladder is its own thing really man ill probably have the same bet as a single or a dutch rolling normally outside of ladder every single time a ladder is happening").
-**Read in the code (Claude chat):** the Open tab already puts its days in two groups, "Ready to settle" and "Later" (BT-95, `src/lib/table.ts`, drawn in `BetTable.tsx`); the Today tab has "Finishing today" (BT-114). No count says when anything settles, and the Open tab has no badge.
-**What:** One line above the table on the Open tab, always there while a bet is open: "<n> settling today · <n> on <weekday> <day> <month>" naming the next app day that has open bets after today (the day that ends at 5h, BT-43); a third part "· <n> later" when more days follow. When bets of an earlier day are still open it starts with "<n> to settle from before". Clicking a part scrolls to that day. Counted: bets with their own game day, as the page counts them elsewhere (a dutch is one, a rollover being played is one, by the bet being played). Not counted, by the owner's word: ladders (any rung) and banked shots waiting for a next bet; the line says nothing about them. With nothing counted: "Nothing to settle." The money and sport filters apply; the period switch does not (open bets are never hidden by it).
-**Tests:** unit on a fixed clock: today 0 and Friday 4 gives the owner's sentence; a ladder rung today and a banked shot waiting change nothing; a dutch is one; 03:00 still counts as yesterday's day; an old open bet gives "to settle from before". e2e: the line shows on Open, and a click on "4 on Fri 25 Dec" brings that day's band into view.
-**Estimate:** build ~35 min · suite ~5 min
-
 ### BT-212 — A no brainer is logged twice with one click
 **In short:** Marking a new bet or dutch "No brainer" adds a "×2" tick: saving makes the two identical bets at once, shown as one row until they go different ways.
 **Batch:** O
