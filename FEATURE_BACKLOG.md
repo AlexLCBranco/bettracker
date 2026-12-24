@@ -123,15 +123,6 @@ Nothing is estimated: where a number cannot be known the cell says so (CLAUDE.md
 **Tests:** unit on a fixture of shots with known odds: the verdict's sentence (cost, paid, no stand-out row); next-bet odds and Needed, three-bet shots included; the 1u comparison; the lines sentences; the waiting money. e2e: the verdict shows; a row opens and lists its shots, lost first; a shot's name opens the Bets page on it.
 **Estimate:** build ~75 min · suite ~5 min
 
-### BT-207 — A bet on part of a game says what the player had coming in
-**In short:** A quarter, half or "more" bet gets a small box for what the player already had when you placed it, so the app knows the game total it really needed.
-**Batch:** L
-**Why (owner, 2026-12-24):** "currently i put acuff 4 4Q PTS and i think there should be a line of 'how many points or assists or whatever did this player have when u placed this bet'". Acuff had 26 entering the 4th, so "4 pts in the 4Q" was the same thing as his "Acuff 30 pts" bets, and the app could not tell.
-**Read in the code (Claude chat):** a leg has `part` (1H, 2H, 1Q–4Q, OT, More; `src/lib/part.ts`) and, for More, the time left as typed. Nothing stores the count the player had. The line itself is read from the selection text (`src/lib/lineHits.ts`).
-**What:** On every leg whose part is not Full game, one more box beside the part: "Had coming in" (a number, empty allowed, in the stat of the leg: points, assists, whatever the line is). In New bet, Edit bet, quick add, Log dutch and the Betting Tool, wherever the part is set; never asked, never a must. Stored on the leg (and on the bet for a single), copied by "Copy from a bet…", kept in the JSON backup and the CSV. With it filled the row shows the game total in grey after the pick: "Acuff 4 4q pts · had 26 → needs 30". The final number typed on such a bet may be the part's ("2") or the game's ("28"): say which the box wants in its hint, and work the other out when "Had coming in" is there. No total, record or money figure reads it. Old bets stay empty; the row's menu has "Had coming in…" to fill one afterwards.
-**Tests:** unit: the game total from part line + had (4 + 26 = 30; "8 more" + 14 = 22); empty gives none; the copy carries it. e2e: add a 4Q bet with 26, the row shows "had 26 → needs 30"; fill it afterwards from the menu.
-**Estimate:** build ~40 min · suite ~5 min
-
 ### BT-208 — Analytics: the biggest swings, by player and game
 **In short:** A new Analytics list ranks the nights where the most money hung on one player's number, with every bet that depended on it.
 **Batch:** L

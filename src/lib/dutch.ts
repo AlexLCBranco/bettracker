@@ -9,6 +9,7 @@ import type { BetSource } from './betSource';
 import { NO_UNITS, type UnitSizes } from './units';
 import { validateBet } from './validate';
 import { legMark } from './overtime';
+import { cutPartEnding, readPart } from './part';
 
 export type BetRow = { kind: 'bet'; bet: Bet } | { kind: 'dutch'; dutchId: string; bets: Bet[] } | { kind: 'rollover'; rolloverId: string; bets: Bet[] };
 
@@ -427,7 +428,7 @@ export function draftToBets(d: DutchDraft, lastBook: string, dutchId: string, to
       preAnalysis: '',
       liveAnalysis: '',
       postAnalysis: '',
-      betText: combo ? legs.map((x) => x.l.selection.trim()).join(' + ') : '',
+      betText: combo ? legs.map((x, k) => (k < legs.length - 1 ? (cutPartEnding(x.l.selection)?.text ?? x.l.selection.trim()) : x.l.selection.trim())).join(' + ') : '',
       dutchId,
       rolloverId: d.rolloverId ?? null,
       ladder: d.ladder ?? null,
@@ -481,6 +482,9 @@ export interface DutchEditPlan {
   deletes: string[];
 }
 
+/** The dutch form has no part of game (only an "@4q" ending typed in it): the same pick keeps its own, with the count it had coming in. */
+const partKept = (now: Pick<Leg, 'part'>, old: Pick<Leg, 'part' | 'timeLeft' | 'had'>) => (readPart(now.part) === 'full' ? { part: readPart(old.part), timeLeft: old.timeLeft ?? '', had: old.had ?? null } : {});
+
 /**
  * What saving an edited dutch does (BT-12): each row with a bet updates that bet in place (same dutch id; its result,
  * cash-out, analysis and the results of legs that are still there are kept), a new row adds a pending bet, a removed
@@ -501,14 +505,14 @@ export function planDutchEdit(d: DutchDraft, original: Bet[], lastBook: string, 
       if (input.type === 'solo') return { ...l, result: old.result, actual: old.legs[0]?.actual ?? '' };
       // BT-104: a leg's overtime mark stays with it
       const same = old.legs.find((o) => isLeg(o.selection, l.selection)) ?? (old.legs.length === input.legs.length ? old.legs[k] : undefined);
-      return { ...l, result: same?.result ?? 'pending', actual: same?.actual ?? '', ...legMark(same?.overtime) };
+      return { ...l, result: same?.result ?? 'pending', actual: same?.actual ?? '', ...(same && isLeg(same.selection, l.selection) ? partKept(l, same) : {}), ...legMark(same?.overtime) };
     });
     // units: the same money keeps the bet's own unit size (left out, so it isn't cleared); a new money type takes
     // that type's unit size now, like the bet form
     const { unitSize: _drop, ...rest } = input;
     void _drop;
     const unit = old.money === input.money ? {} : { unitSize: sizes[input.money] };
-    plan.updates.push({ id: old.id, patch: { ...rest, ...unit, result: old.result, cashout: old.cashout, preAnalysis: old.preAnalysis, liveAnalysis: old.liveAnalysis, postAnalysis: old.postAnalysis, label: old.label, labelLink: old.labelLink ?? '', labelWhy: old.labelWhy ?? '', overtime: old.overtime ?? null, confidence: old.confidence ?? null, confidenceAt: old.confidenceAt ?? null, fullOdds: old.fullOdds ?? null, legs } });
+    plan.updates.push({ id: old.id, patch: { ...rest, ...unit, result: old.result, cashout: old.cashout, preAnalysis: old.preAnalysis, liveAnalysis: old.liveAnalysis, postAnalysis: old.postAnalysis, label: old.label, labelLink: old.labelLink ?? '', labelWhy: old.labelWhy ?? '', overtime: old.overtime ?? null, confidence: old.confidence ?? null, confidenceAt: old.confidenceAt ?? null, fullOdds: old.fullOdds ?? null, legs, ...(input.type === old.type && (old.type === 'combination' || isLeg(old.legs[0]?.selection ?? '', input.legs[0]!.selection)) ? partKept(input, old) : {}) } });
   }
   const kept = new Set(d.rows.map((r) => r.betId).filter(Boolean));
   plan.deletes = original.filter((b) => !kept.has(b.id)).map((b) => b.id);

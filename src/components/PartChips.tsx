@@ -2,9 +2,11 @@
 
 // BT-94: "Part of game", picked with one click: Full game · 1H · 2H · 1Q · 2Q · 3Q · 4Q · OT · More. More opens one
 // small optional "Time left" box, free text as written ("5 min left in 3Q").
+import { actualHint, otherCount } from '@/lib/had';
+import type { Leg } from '@/lib/types';
 import { PART_LABEL, PARTS, readPart, type GamePart } from '@/lib/part';
 
-export function PartChips({ part, timeLeft, onChange, label = 'Part of game', small }: { part: GamePart | undefined; timeLeft: string | undefined; onChange(part: GamePart, timeLeft: string): void; label?: string; small?: boolean }) {
+export function PartChips({ part, timeLeft, onChange, had, onHad, label = 'Part of game', small }: { had?: string; onHad?(had: string): void; part: GamePart | undefined; timeLeft: string | undefined; onChange(part: GamePart, timeLeft: string): void; label?: string; small?: boolean }) {
   const p = readPart(part);
   const size = small ? 'px-1.5 py-0 text-[11px]' : 'px-2 py-0.5 text-xs';
   return (
@@ -30,7 +32,27 @@ export function PartChips({ part, timeLeft, onChange, label = 'Part of game', sm
           maxLength={60}
         />
       )}
+      {/* BT-207: never on a full game bet, and never a must */}
+      {p !== 'full' && onHad && (
+        <label className={`ml-1 flex items-center gap-1 text-zinc-400 ${small ? 'text-[11px]' : 'text-xs'}`} title="What the player already had when you placed it, in the stat of the bet (points, assists…). It gives the game total the bet needs.">
+          Had coming in
+          <input className={`field w-14 ${small ? 'py-0 text-[11px]' : 'py-0.5 text-xs'}`} inputMode="decimal" value={had ?? ''} onChange={(e) => onHad(e.target.value)} placeholder="26" aria-label={`${label}: had coming in`} maxLength={6} />
+        </label>
+      )}
     </div>
+  );
+}
+
+/** BT-207: which number a "what happened" box wants on part of a game, and the other one once it can be told. */
+export function ActualHint({ leg }: { leg: Pick<Leg, 'selection' | 'actual' | 'part' | 'had'> & Partial<Pick<Leg, 'result'>> }) {
+  const hint = actualHint(leg.part);
+  if (!hint) return null;
+  const other = otherCount(leg);
+  return (
+    <span className="text-[11px] text-zinc-500" data-testid="actual-hint">
+      {hint}
+      {other && <span className="text-zinc-300"> = {other}</span>}
+    </span>
   );
 }
 

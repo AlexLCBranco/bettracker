@@ -9,7 +9,7 @@ import { dutchLabel, groupLink, planDutchLabel, planRolloverLabel, rolloverLabel
 import { withRungResults } from '@/lib/settle';
 import { joinLabelLink, splitLabelLink } from '@/lib/labelLink';
 import { labelContext, normalize } from '@/lib/autocomplete';
-import { RESULT_LABEL, type Bet, type Result } from '@/lib/types';
+import { RESULT_LABEL, type Bet, type Leg, type Result } from '@/lib/types';
 import { COACHING_LABEL } from '@/lib/labelStarters';
 import { INJURY_LABEL, injuryTally, injuryTitle, isInjuryLabel } from '@/lib/injury';
 import { formatMoney } from '@/lib/money';
@@ -17,6 +17,8 @@ import { nextTone, TONE_CHIP, TONE_COLOUR, toneOf, type LabelTone } from '@/lib/
 import { useApp } from './AppProvider';
 import { Autocomplete } from './Autocomplete';
 import { OvertimePicker } from './OvertimePicker';
+import { pickText } from '@/lib/had';
+import { ActualHint } from './PartChips';
 
 /** Small uppercase chip on the bet text's line; inline-block, so it wraps whole and never adds height to the line.
  *  Red for a negative label, green for a positive one, grey for a neutral one; clicking it moves the label (every bet
@@ -154,6 +156,7 @@ interface LegField {
   /** Combination legs only: the result toggle (✓ / ✗ / ·), and whether it was clicked. */
   result: Result | null;
   touched: boolean;
+  leg: Leg;
 }
 
 const NEXT: Partial<Record<Result, Result>> = { pending: 'won', won: 'lost', lost: 'pending' };
@@ -177,7 +180,7 @@ export function Annotator(props: Props) {
   const typed = splitLabelLink(soloBet ? parseSoloLine(line).label : label);
   const currentLabel = typed.label;
   // 2026-12-05: a pending solo bet whose selection is a line can also be settled from what happened (opt-in)
-  const settleAs = soloBet ? soloSettle(soloBet.legs[0]?.selection ?? '', parseSoloLine(line).actual, soloBet.result) : null;
+  const settleAs = soloBet ? soloSettle(soloBet.legs[0]?.selection ?? '', parseSoloLine(line).actual, soloBet.result, soloBet) : null;
   const [settle, setSettle] = useState(false);
   // BT-104: a bet's (a split's, a combination's) overtime mark
   const otBet = props.kind === 'bet' ? props.bet : null;
@@ -204,6 +207,7 @@ export function Annotator(props: Props) {
         actual: leg.actual,
         result: b.type === 'combination' ? knownLegResults(b, group)[index]! : null,
         touched: false,
+        leg,
       };
     });
   });
@@ -277,6 +281,7 @@ export function Annotator(props: Props) {
         <label className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="text-[11px] text-zinc-500">What happened, then #label, then a link if any (e.g. 24 pts #lost by one)</span>
           <Autocomplete autoFocus className="field py-0.5 text-xs" value={line} onChange={setLine} getSuggestions={lineSuggestions} onAccept={(v) => picked(parseSoloLine(v).label)} aria-label="Actual result and label" placeholder="24 pts #lost by one" />
+          {soloBet.legs[0] && <ActualHint leg={{ ...soloBet.legs[0], part: soloBet.part, had: soloBet.had, selection: pickText(soloBet.legs[0].selection, soloBet.betText), actual: parseSoloLine(line).actual, result: soloBet.result }} />}
         </label>
       ) : (
         <>
@@ -310,6 +315,7 @@ export function Annotator(props: Props) {
                 placeholder="what happened"
                 onChange={(e) => setLegs((ls) => ls.map((x, j) => (j === i ? { ...x, actual: e.target.value } : x)))}
               />
+              <ActualHint leg={{ ...l.leg, actual: l.actual, result: l.result ?? l.leg.result }} />
             </label>
           ))}
           <label className="flex w-40 flex-col gap-0.5">

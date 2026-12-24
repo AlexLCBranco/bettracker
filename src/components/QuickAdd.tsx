@@ -95,12 +95,13 @@ export function QuickAdd() {
       // BT-94: an "@2h" ending
       part: p.part ?? ('full' as const),
       timeLeft: p.timeLeft ?? '',
+      had: p.had == null ? '' : String(p.had),
       // BT-17: a solo, or a combination with its legs; never a combination without legs (the last-used type)
       type: legs ? ('combination' as const) : ('solo' as const),
       legs: legs ? legs.map((selection) => ({ ...emptyLeg(defaults.sport), selection })) : [],
     };
     if (!p.ok) {
-      openNew({ type: base.type, legs: base.legs, stake: p.stake != null ? String(p.stake) : '', odds: p.odds != null ? String(p.odds) : '', betText: p.betText, noBrainer: base.noBrainer, tvGame, special: specialSet, part: base.part, timeLeft: base.timeLeft, bankOnWin, ...(p.money ? { money: p.money } : {}) });
+      openNew({ type: base.type, legs: base.legs, stake: p.stake != null ? String(p.stake) : '', odds: p.odds != null ? String(p.odds) : '', betText: p.betText, noBrainer: base.noBrainer, tvGame, special: specialSet, part: base.part, timeLeft: base.timeLeft, had: base.had, bankOnWin, ...(p.money ? { money: p.money } : {}) });
       setBankPick(null);
       clearMarks();
       notify(`${p.reason}: finish the bet in the form`);
@@ -109,7 +110,7 @@ export function QuickAdd() {
     }
     const v = formToBet({ ...base, stake: String(p.stake), odds: String(p.odds), betText: p.betText });
     if (!v.ok) {
-      openNew({ type: base.type, legs: base.legs, stake: String(p.stake), odds: String(p.odds), betText: p.betText, money: base.money, noBrainer: base.noBrainer, part: base.part, timeLeft: base.timeLeft, bankOnWin });
+      openNew({ type: base.type, legs: base.legs, stake: String(p.stake), odds: String(p.odds), betText: p.betText, money: base.money, noBrainer: base.noBrainer, part: base.part, timeLeft: base.timeLeft, had: base.had, bankOnWin });
       notify(v.error, 'error');
       return;
     }

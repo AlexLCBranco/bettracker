@@ -10,6 +10,7 @@ import { readFrom, readSource } from './betSource';
 import { readSplitFrom } from './splitShot';
 import { readAdded, withAdded } from './ladderAdds';
 import { readPlanned, withPlanned } from './ladderPlan';
+import { hadMark, readHad } from './had';
 import { cleanWhy } from './labelWhy';
 import { autoBankable, dutchSplitBankable } from './autoBank';
 import { isReallySolo } from './quickadd';
@@ -21,13 +22,13 @@ import { legMark, readOvertime } from './overtime';
 export type Validated = { ok: true; value: BetInput } | { ok: false; error: string };
 
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
-/** BT-94: a part of the game and its time left (kept only on More); a text ending "@2h" sets it and is cut. */
-function readGamePart(rawPart: unknown, rawTime: unknown, text: string): { part: GamePart; timeLeft: string; text: string; cut?: true } | string {
+/** BT-94: a part of the game, its time left (kept only on More) and BT-207's count coming in (never on Full game); a text ending "@2h" sets it and is cut. */
+function readGamePart(rawPart: unknown, rawTime: unknown, text: string, rawHad?: unknown): { part: GamePart; timeLeft: string; had: number | null; text: string; cut?: true } | string {
   if (rawPart != null && rawPart !== '' && !isPart(rawPart)) return 'Part of game is not valid';
   const cut = cutPartEnding(text);
-  if (cut) return { part: cut.part, timeLeft: cut.part === 'more' ? cut.timeLeft || tidyTimeLeft(str(rawTime)) : '', text: cut.text, cut: true };
+  if (cut) return { part: cut.part, timeLeft: cut.part === 'more' ? cut.timeLeft || tidyTimeLeft(str(rawTime)) : '', had: cut.part === 'full' ? null : (cut.had ?? readHad(rawHad)), text: cut.text, cut: true };
   const part = readPart(rawPart);
-  return { part, timeLeft: part === 'more' ? tidyTimeLeft(str(rawTime)) : '', text };
+  return { part, timeLeft: part === 'more' ? tidyTimeLeft(str(rawTime)) : '', had: part === 'full' ? null : readHad(rawHad), text };
 }
 
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
@@ -92,7 +93,7 @@ export function validateBet(raw: unknown): Validated {
 
   const rawLegs = Array.isArray(r.legs) ? r.legs : [];
   let legs: Omit<Leg, 'id'>[] = [];
-  let legCut: { part: GamePart; timeLeft: string } | null = null;
+  let legCut: { part: GamePart; timeLeft: string; had: number | null } | null = null;
   for (const l of rawLegs) {
     if (!l || typeof l !== 'object') return { ok: false, error: 'Each leg must be an object' };
     const lr = l as Record<string, unknown>;
@@ -100,13 +101,13 @@ export function validateBet(raw: unknown): Validated {
     if (!RESULTS.includes(legResult)) return { ok: false, error: 'Leg result is not valid' };
     const legOdds = lr.odds == null || lr.odds === '' ? null : num(lr.odds);
     if (lr.odds != null && lr.odds !== '' && (legOdds == null || legOdds <= 1)) return { ok: false, error: 'Leg odds must be above 1' };
-    const lp = readGamePart(lr.part, lr.timeLeft, str(lr.selection));
+    const lp = readGamePart(lr.part, lr.timeLeft, str(lr.selection), lr.had);
     if (typeof lp === 'string') return { ok: false, error: lp };
-    if (lp.cut && !legCut) legCut = { part: lp.part, timeLeft: lp.timeLeft };
-    legs.push({ sport: str(lr.sport), game: str(lr.game), market: str(lr.market), selection: lp.text, odds: legOdds, result: legResult, actual: str(lr.actual).slice(0, 200), part: lp.part, timeLeft: lp.timeLeft, ...legMark(readOvertime(lr.overtime, legResult)), ...nbMark(lr.noBrainer) });
+    if (lp.cut && !legCut) legCut = { part: lp.part, timeLeft: lp.timeLeft, had: lp.had };
+    legs.push({ sport: str(lr.sport), game: str(lr.game), market: str(lr.market), selection: lp.text, odds: legOdds, result: legResult, actual: str(lr.actual).slice(0, 200), part: lp.part, timeLeft: lp.timeLeft, ...hadMark(lp.had), ...legMark(readOvertime(lr.overtime, legResult)), ...nbMark(lr.noBrainer) });
   }
 
-  const gp = readGamePart(r.part, r.timeLeft, str(r.betText));
+  const gp = readGamePart(r.part, r.timeLeft, str(r.betText), r.had);
   if (typeof gp === 'string') return { ok: false, error: gp };
 
   if (type === 'combination') {
@@ -122,6 +123,8 @@ export function validateBet(raw: unknown): Validated {
     // BT-104: a solo bet's overtime mark is the bet's own
     legs = [{ ...l, odds, result, part: gp.part, timeLeft: gp.timeLeft }];
     delete legs[0]!.overtime;
+    if (gp.had == null) delete legs[0]!.had;
+    else legs[0]!.had = gp.had;
   }
 
   // BT-20: one game format, stat units in one form (name casing is applied by the client, which knows the names)
@@ -174,6 +177,7 @@ export function validateBet(raw: unknown): Validated {
       // BT-94
       part: gp.part,
       timeLeft: gp.timeLeft,
+      had: type === 'solo' ? gp.had : null,
       // BT-104: a mark that does not fit the result is dropped ("won it" on a loss)
       overtime: readOvertime(r.overtime, result),
       // BT-116: a dutch split keeps the dutch's tick (the dutch is judged as a whole when it settles)

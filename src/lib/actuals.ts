@@ -8,7 +8,12 @@ import { normalize } from './autocomplete';
 import { joinLabelLink } from './labelLink';
 import { cleanWhy } from './labelWhy';
 import type { Bet, BetInput, Leg, Result } from './types';
+import { countsOf, hadMark } from './had';
+import { bareLine, meets, partLine } from './line';
 import { legMark } from './overtime';
+import { readPart } from './part';
+
+export { bareLine };
 
 type PlainLeg = Omit<Leg, 'id'>;
 
@@ -51,28 +56,21 @@ export function inferLegResult(selection: string, actual: string): Result | null
   return null;
 }
 
-/** Stat words a bare line ends with ("25 pts", "8 assists"). */
-const STAT = /^(?:pts?|points?|reb|rebs|rebounds?|ast|asts|ass|assists?|stl|stls|steals?|blk|blks|blocks?|tov|turnovers?|pra|3pm|threes|sog|goals?)$/i;
-
-/**
- * Owner, 2026-12-11: a line with no "+", "over" or "under" is a "+" line: "Morant 25 pts" = 25+. The line is the
- * first number standing on its own (not "+8,5" or "-5", not a period like "4Q" / "2H") with a stat word after it.
- * Never a live "more" bet ("Curry 5 more pts" counts from when it was placed, not the whole game). Null otherwise.
- */
-export function bareLine(selection: string): number | null {
-  const words = selection.trim().split(/\s+/);
-  if (words.some((w) => /^more$/i.test(w))) return null;
-  const i = words.findIndex((w) => /^\d+(?:[.,]\d+)?$/.test(w));
-  if (i < 0 || !words.slice(i + 1).some((w) => STAT.test(w))) return null;
-  return num(words[i]!);
+/** The same on a leg: on part of a game (BT-207) the number is read as the part's, which is what its line is about. */
+export function inferLeg(leg: Pick<Leg, 'selection' | 'part' | 'had'>, actual: string): Result | null {
+  if (readPart(leg.part) === 'full') return inferLegResult(leg.selection, actual);
+  const got = countsOf({ ...leg, actual, result: 'pending' })?.part;
+  if (got == null) return null;
+  const line = leg.had == null ? null : partLine(leg.selection);
+  return inferLegResult(leg.selection, String(got)) ?? (line ? (meets(line, got) ? 'won' : 'lost') : null);
 }
 
 /**
  * 2026-12-05: a pending solo bet whose selection is a line ("Shai 30+", "over 24.5") can be settled from what
  * happened, as an option the owner clicks (never on its own). The result it would get, or null.
  */
-export function soloSettle(selection: string, actual: string, result: Result): Result | null {
-  return result === 'pending' && actual.trim() ? inferLegResult(selection, actual) : null;
+export function soloSettle(selection: string, actual: string, result: Result, on: Pick<Leg, 'part' | 'had'> = {}): Result | null {
+  return result === 'pending' && actual.trim() ? inferLeg({ selection, ...on }, actual) : null;
 }
 
 /**
@@ -93,7 +91,7 @@ export function knownLegResults(b: Bet, siblings: Bet[] = []): Result[] {
       const r = s.type === 'solo' ? s.result : s.legs[j]!.result !== 'pending' ? s.legs[j]!.result : s.result === 'won' ? 'won' : 'pending';
       if (r === 'won' || r === 'lost' || r === 'half-won' || r === 'half-lost' || r === 'void') return void (out[i] = r);
     }
-    const inferred = l.actual ? inferLegResult(l.selection, l.actual) : null;
+    const inferred = l.actual ? inferLeg(l, l.actual) : null;
     if (inferred) out[i] = inferred;
   });
   // a lost combination with every leg but one won (or void): that one lost
@@ -104,8 +102,8 @@ export function knownLegResults(b: Bet, siblings: Bet[] = []): Result[] {
   return out;
 }
 
-// keeps every field of a leg but its id (BT-94's part / time left, BT-104's overtime mark)
-const plain = (l: Leg | PlainLeg): PlainLeg => ({ sport: l.sport, game: l.game, market: l.market, selection: l.selection, odds: l.odds, result: l.result, actual: l.actual ?? '', part: l.part, timeLeft: l.timeLeft, ...legMark(l.overtime) });
+// keeps every field of a leg but its id (BT-94's part / time left, BT-207's count, BT-104's overtime mark)
+const plain = (l: Leg | PlainLeg): PlainLeg => ({ sport: l.sport, game: l.game, market: l.market, selection: l.selection, odds: l.odds, result: l.result, actual: l.actual ?? '', part: l.part, timeLeft: l.timeLeft, ...hadMark(l.had), ...legMark(l.overtime) });
 
 /** The bet's legs with the results knownLegResults works out; null when nothing changes. */
 export function withKnownLegs(b: Bet, siblings: Bet[] = []): PlainLeg[] | null {
@@ -176,7 +174,7 @@ export function planActuals(group: Bet[], edit: ActualsEdit): { id: string; patc
         next.actual = e.actual.trim();
         if (b.type !== 'combination') return; // a solo leg's result is the bet's
         if (e.result) next.result = e.result;
-        else if (next.result === 'pending' && next.actual) next.result = inferLegResult(next.selection, next.actual) ?? 'pending';
+        else if (next.result === 'pending' && next.actual) next.result = inferLeg(next, next.actual) ?? 'pending';
       });
     }
   }

@@ -445,7 +445,7 @@ function Body() {
           {totalEditable && 'Set the total stake (money, or units like 10u): each split gets the share that makes every selection return the same. '}
           {edit && 'Saving updates the bets in place: results already set stay. A removed split deletes its bet; an added split is a new pending bet. '}
           Each selection is saved as its own pending bet (a selection with legs as a combination bet at its total odds), linked as one dutch. A book, game or market you pick is copied to the rows below
-          it until you change those.
+          it until you change those. A selection ending in {'"@4q"'} is on that part of the game; {'"@4q had 26"'} also says what the player had coming in.
         </p>
 
         <div className="rounded-md border border-zinc-800 p-3">

@@ -538,7 +538,7 @@ function Tool() {
 
           <div>
             <div className={`mb-1 ${ROW_GRID} text-xs text-zinc-400`}>
-              <span>Selection</span>
+              <span title={'Ends in "@4q": on that part of the game. "@4q had 26" also says what the player had coming in.'}>Selection</span>
               <span>Odds</span>
               <span>Format</span>
             </div>

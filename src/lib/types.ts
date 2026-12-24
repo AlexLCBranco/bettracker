@@ -38,6 +38,8 @@ export interface Leg {
   part?: GamePart;
   /** BT-94: with part More, the time that was left, as typed; empty = not given. */
   timeLeft?: string;
+  /** BT-207: what the player had when a bet on part of a game was placed, in the line's stat (src/lib/had.ts); missing / null = not given. */
+  had?: number | null;
   /** BT-104: the game went to overtime: what it did to this leg (src/lib/overtime.ts); missing / null = no mark. */
   overtime?: OvertimeMark | null;
   /** The leg is a no brainer; missing = no. The bet's own mark follows its legs (src/lib/noBrainer.ts). */
@@ -110,6 +112,8 @@ export interface Bet {
   part?: GamePart;
   /** BT-94: with part More, the time that was left when it was placed, as typed; empty = not given. */
   timeLeft?: string;
+  /** BT-207: a solo's leg's `had`; a combination has it on its legs only. */
+  had?: number | null;
   /** BT-104: the game went to overtime: whether that won the bet, lost it, or it was already decided; missing / null = no mark. */
   overtime?: OvertimeMark | null;
   /** BT-136: what in the app the bet was made from (a PP batch's legs; BT-137: a ladder's rungs, the win it started from); missing / null = nothing. */

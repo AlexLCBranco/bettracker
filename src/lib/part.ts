@@ -41,14 +41,15 @@ export function partTag(part: GamePart | undefined, timeLeft?: string): string |
 
 /**
  * The `@` ending of a typed text: "Shai 12 pts @2h" → "Shai 12 pts" + 2H; "Jokic 5 pts @more 5 min left in 3q" →
- * "Jokic 5 pts" + More, "5 min left in 3Q". Only at the end of the text; null when there is none.
+ * "Jokic 5 pts" + More, "5 min left in 3Q". BT-207: "@4q had 26" also says what he had coming in. Only at the end of the text; null when there is none.
  */
-export function cutPartEnding(text: string): { text: string; part: GamePart; timeLeft: string } | null {
-  const m = /(^|\s)@(?:(1h|2h|1q|2q|3q|4q|ot|full)|more(?:\s+(.*?))?)\s*$/i.exec(text);
+export function cutPartEnding(text: string): { text: string; part: GamePart; timeLeft: string; had?: number } | null {
+  const m = /(^|\s)@(?:(1h|2h|1q|2q|3q|4q|ot|full)|more(?:\s+(?!had\s+\d)(.*?))?)(?:,?\s+had\s+(\d{1,4}(?:[.,]\d+)?))?\s*$/i.exec(text);
   if (!m) return null;
   const rest = text.slice(0, m.index).trim();
-  if (m[2]) return { text: rest, part: m[2].toLowerCase() as GamePart, timeLeft: '' };
-  return { text: rest, part: 'more', timeLeft: tidyTimeLeft(m[3] ?? '') };
+  const had = m[4] ? { had: Number(m[4].replace(',', '.')) } : {};
+  if (m[2]) return { text: rest, part: m[2].toLowerCase() as GamePart, timeLeft: '', ...had };
+  return { text: rest, part: 'more', timeLeft: tidyTimeLeft(m[3] ?? ''), ...had };
 }
 
 /**

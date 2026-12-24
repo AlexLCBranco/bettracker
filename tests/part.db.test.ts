@@ -43,6 +43,13 @@ describe('part of game in the database', () => {
     // a leg's part alone changing is written
     const edited = await db.updateBet(read, input({ type: 'combination', betText: 'a + b', legs: [{ selection: 'a', part: '4q' }, { selection: 'b', part: 'more', timeLeft: '2 min left' }] }));
     expect(edited.legs[0]!.part).toBe('4q');
+    // BT-207: the count coming in, stored, changed on its own and gone with the part
+    const had = await db.updateBet(back, input({ part: '4q', had: 26 }));
+    expect(had).toMatchObject({ had: 26, legs: [{ had: 26 }] });
+    expect((await db.updateBet(had, input({ part: '4q', had: 0 }))).had).toBe(0);
+    expect((await db.updateBet((await db.getBet(made.id))!, input({}))).had).toBeNull();
+    const legHad = await db.updateBet(edited, input({ type: 'combination', betText: 'a + b', legs: [{ selection: 'a', part: '4q', had: 7 }, { selection: 'b', part: 'more', timeLeft: '2 min left' }] }));
+    expect(legHad.legs.map((l) => l.had ?? null)).toEqual([7, null]);
     await db.deleteBet(made.id);
     await db.deleteBet(combo.id);
   });

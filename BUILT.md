@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-24
+- BT-207 — A bet on part of a game says what the player had coming in (v0.251.0)
+  Next to the part of the game there is a "Had coming in" box (also "@4q had 26" at the end of a typed line, and "Had coming in…" in a row's menu): the row then reads "Acuff 4 4q pts · had 26 → needs 30", and the number you type for what happened shows the other one too ("2 (28 in the game)").
 - BT-197 — A ladder rung can hold one dutch plus single legs (v0.250.0)
   "+ Leg", a planned pick or ticked bets now go next to a dutch being played, and a dutch goes on a rung that has single legs: each single has its own row under the splits and multiplies what the dutch pays, and all of them plus at least one split must win to climb.
 - BT-185 — Analytics: Angle bets, by choice and by whether the reason held (v0.249.0)

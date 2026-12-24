@@ -167,6 +167,8 @@ the whole website, but a redesign wider than a backlog item asks for is talked t
   header `X-Ramble-Key` = env `RAMBLE_KEY` (24+ characters, never the app password; `src/lib/rambleKey.ts`, checked in
   `src/proxy.ts` and again in the route), read by SelfChat's server only. No money, stake, book or notes in it
   (`src/lib/ramble.ts`). It lists the games with a bet plus every other NBA game of that app day from BT-74's server-side schedule (BT-113; schedule unreadable: `nbaSchedule: "missing"`, never an error). Links: `SELFCHAT_URL?ramble=bet:<id>` (a dutch: its dutch id) and `?ramble=game:<date>:<game key>`.
+- "Had coming in" (BT-207, `had` on a leg, and on a solo bet; `src/lib/had.ts`): what the player had when a bet on part of a game was placed; never on Full game, never asked for, read by no total or money figure. The game total a pick needs is `gameLine`. `actual` on such a leg is the PART's number
+  unless it says "total": read it with `countsOf` / `inferLeg`, never the number alone. A leg copied by hand carries it with `hadMark`.
 - Profit per result: `src/lib/money.ts`. Win rate = won / (won + lost). ROI = net profit / settled stake.
 - A dutch (bets sharing a `dutchId`, `src/lib/dutch.ts`) counts as ONE bet in bet count, pending count, wins, losses
   and win rate: a win when its net profit is above 0, a loss below 0, neither at exactly 0, pending while any of its

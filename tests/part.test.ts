@@ -34,7 +34,7 @@ describe('@ endings', () => {
     expect(parseQuickAdd('150 @2.10 Shai 12 pts')).not.toHaveProperty('part');
   });
   it('bet form: an ending moves into the chips; on save it is cut too', () => {
-    expect(withPartEnding('Shai 12 pts @2h')).toEqual({ text: 'Shai 12 pts', part: '2h', timeLeft: '' });
+    expect(withPartEnding('Shai 12 pts @2h')).toEqual({ text: 'Shai 12 pts', part: '2h', timeLeft: '', had: '' });
     expect(withPartEnding('Shai 12 pts')).toBeNull();
     const v = formToBet({ ...newForm({ book: 'B', sport: 'Basketball', situation: 'live', type: 'solo' }, '2026-12-10'), stake: '10', odds: '2', betText: 'Shai 12 pts @4q' }, '2026-12-10');
     expect(v.ok && v.value).toMatchObject({ betText: 'Shai 12 pts', part: '4q', timeLeft: '' });

@@ -93,8 +93,8 @@ describe('BT-110: a label why', () => {
     if (!back.ok) throw new Error(back.error);
     expect(back.bets[0]!.input.labelWhy).toBe('no timeout, 10-0 run');
     const csv = toCSV([b]).split('\r\n');
-    expect(csv[0]!.endsWith(',overtime,label_why,tv_game,special,confidence,confidence_at')).toBe(true);
-    expect(csv[1]!.endsWith(',"no timeout, 10-0 run",0,,,')).toBe(true);
+    expect(csv[0]!.endsWith(',overtime,label_why,tv_game,special,confidence,confidence_at,had')).toBe(true);
+    expect(csv[1]!.endsWith(',"no timeout, 10-0 run",0,,,,')).toBe(true);
   });
 
   it('is kept through backup → restore', async () => {

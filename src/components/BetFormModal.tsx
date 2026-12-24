@@ -5,8 +5,9 @@ import { autoBankable, tickStarts } from '@/lib/autoBank';
 import { BankOnWinTick } from './BankOnWin';
 import { formatDate, parseDateInput, todayISO } from '@/lib/dates';
 import { defaultStake, editPatch, emptyLeg, formFromBet, formToBet, legsOdds, newForm, nextForm, withMoney, withSizes, overridesLegs, withLegs, withNoBrainer, withPartEnding, type BetForm, type LegForm } from '@/lib/form';
-import { PartChips } from './PartChips';
-import { formatMoney, formatOdds, MONEY_SYMBOL, oddsFromText, profitMoney, winReturn } from '@/lib/money';
+import { ActualHint, PartChips } from './PartChips';
+import { pickText, readHad } from '@/lib/had';
+import { formatMoney, formatOdds, MONEY_SYMBOL, oddsFromText, parseNumber, profitMoney, winReturn } from '@/lib/money';
 import { MONEY_OPTION_LABEL, MONEY_TEXT } from './moneyStyle';
 import { BalanceHint } from './Bankroll';
 import { soloSettle } from '@/lib/actuals';
@@ -364,7 +365,8 @@ function FormBody() {
   };
 
   // BT-38: "1,5u" is units: the money it makes is shown over the field's right end, never moving the form
-  const settleAs = f.type === 'solo' ? soloSettle(f.selection, f.actual, f.result) : null;
+  const soloHad = readHad(parseNumber(f.had ?? ''));
+  const settleAs = f.type === 'solo' ? soloSettle(f.selection, f.actual, f.result, { part: f.part, had: soloHad }) : null;
   const typed = readStake(f.stake, f.money, units.unitSizes);
   const stake = typed?.ok ? typed.amount : null;
   // 2026-11-28: a hypothetical stake typed as money shows what it is in units: "H$ 150,00 = 1,5u"
@@ -684,8 +686,8 @@ function FormBody() {
                 </L>
                 <L label="Selection">
                   <Autocomplete value={l.selection} onChange={(v) => setLeg(i, { selection: v })} getSuggestions={(q) => suggestFor('selection', q, l.sport, l.game)} aria-label={`Leg ${i + 1} selection`} onBlur={() => {
-                    const cut = withPartEnding(l.selection, l.timeLeft);
-                    if (cut) setLeg(i, { selection: cut.text, part: cut.part, timeLeft: cut.timeLeft });
+                    const cut = withPartEnding(l.selection, l.timeLeft, l.had);
+                    if (cut) setLeg(i, { selection: cut.text, part: cut.part, timeLeft: cut.timeLeft, had: cut.had });
                   }} />
                 </L>
                 <L label="Odds">
@@ -705,7 +707,8 @@ function FormBody() {
                 </L>
                 {/* BT-94: the leg's part of the game */}
                 <div className="col-span-full -mt-1 flex flex-wrap items-center gap-2">
-                  <PartChips small part={l.part} timeLeft={l.timeLeft} label={`Leg ${i + 1} part of game`} onChange={(part, timeLeft) => setLeg(i, { part, timeLeft })} />
+                  <PartChips small part={l.part} timeLeft={l.timeLeft} label={`Leg ${i + 1} part of game`} onChange={(part, timeLeft) => setLeg(i, { part, timeLeft })} had={l.had} onHad={(had) => setLeg(i, { had })} />
+                  <ActualHint leg={{ ...l, had: readHad(parseNumber(l.had ?? '')) }} />
                   {/* BT-104 */}
                   <OvertimePicker value={l.overtime ?? null} result={l.result} name={`leg ${i + 1}`} onChange={(overtime) => setLeg(i, { overtime })} />
                   <label className="flex items-center gap-1 text-xs text-zinc-300">
@@ -737,14 +740,14 @@ function FormBody() {
         <L label="Bet text">
           <Autocomplete value={f.betText} onChange={(v) => set('betText', v)} getSuggestions={(q) => suggestFor('betText', q)} aria-label="Bet text" placeholder='ends with "@2h", "@4q", "@more 5 min left in 3q"? it sets Part of game' onBlur={() => {
             // BT-94: an "@2h" ending moves into the chips below
-            const cut = withPartEnding(f.betText, f.timeLeft);
-            if (cut) setF((x) => ({ ...x, betText: cut.text, part: cut.part, timeLeft: cut.timeLeft }));
+            const cut = withPartEnding(f.betText, f.timeLeft, f.had);
+            if (cut) setF((x) => ({ ...x, betText: cut.text, part: cut.part, timeLeft: cut.timeLeft, had: cut.had }));
           }} />
         </L>
         {/* not a <label>: a click on its caption would press the first chip */}
         <div className="flex min-w-0 flex-col gap-1">
           <span className="text-xs text-zinc-400">Part of game</span>
-          <PartChips part={f.part} timeLeft={f.timeLeft} onChange={(part, timeLeft) => setF((x) => ({ ...x, part, timeLeft }))} />
+          <PartChips part={f.part} timeLeft={f.timeLeft} onChange={(part, timeLeft) => setF((x) => ({ ...x, part, timeLeft }))} had={f.had} onHad={f.type === 'solo' ? (had) => set('had', had) : undefined} />
         </div>
 
         {/* BT-27: a label chip and what actually happened (a combination's actuals are on its legs) */}
@@ -772,6 +775,7 @@ function FormBody() {
                   </button>
                 )}
               </span>
+              <ActualHint leg={{ selection: pickText(f.selection, f.betText), actual: f.actual, part: f.part, had: soloHad, result: f.result }} />
             </L>
           )}
         </div>

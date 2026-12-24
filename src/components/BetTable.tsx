@@ -19,7 +19,7 @@ import { LadderPlan } from './LadderPlan';
 import { AddedRow, useWinNames } from './LadderMoney';
 import { SkippedRow } from './Skipped';
 import { skipsByRung, type SkipDay } from '@/lib/skippedBets';
-import { formatMoney, formatOdds, MONEY_SYMBOL, oddsFromText, ownProfit, profitMoney, winReturn, type MoneyScope } from '@/lib/money';
+import { formatMoney, formatOdds, MONEY_SYMBOL, oddsFromText, parseNumber, ownProfit, profitMoney, winReturn, type MoneyScope } from '@/lib/money';
 import { MONEY_TEXT, MONEY_TITLE } from './moneyStyle';
 import { SITUATION_TAG, SITUATION_TEXT, SITUATION_TONE } from './situationStyle';
 import { betResultLabel, cashoutLabel, cashoutLine, readCashout, type CashoutMode } from '@/lib/cashout';
@@ -71,6 +71,7 @@ import { asRung, canBeRungOne, chainLegs, chainPending, chainSummary, chainTotal
 import type { Rollover } from './useRollover';
 import { CopyCardsButton, useCopyCards } from './CardsCopy';
 import { partTag, type GamePart } from '@/lib/part';
+import { hadText, otherCount, pickText, readHad } from '@/lib/had';
 import { PartTag } from './PartChips';
 import { SwingContext, SwingLine, SwingSwitch, SwingTotal, type SwingControl } from './Swing';
 import { rambleBetUrl, rambleGameUrl } from '@/lib/ramble';
@@ -241,6 +242,69 @@ function partOf(x: { part?: GamePart; timeLeft?: string }): Part {
   const t = partTag(x.part, x.timeLeft);
   return t ? { text: t, node: <PartTag text={t} /> } : null;
 }
+
+/** BT-207: grey after a pick on part of a game: "· had 26 → needs 30". */
+function HadNote({ leg }: { leg: Leg }) {
+  const text = hadText(leg.selection, leg);
+  return text ? (
+    <span className="text-zinc-500" data-testid="had">
+      {' · '}
+      {text}
+    </span>
+  ) : null;
+}
+
+/** What happened on a leg, with the number that was not typed when it can be told (BT-207). */
+function Actual({ leg }: { leg: Leg }) {
+  if (!leg.actual) return null;
+  const other = otherCount(leg);
+  return (
+    <span className="text-zinc-400" data-testid="actual">
+      {' → '}
+      {leg.actual}
+      {other && <span className="text-zinc-500"> ({other})</span>}
+    </span>
+  );
+}
+
+/** BT-207: "Had coming in…" from a row's menu. Enter saves, Esc closes; an empty box takes the count off. */
+function HadEditor({ leg, onSave, onClose }: { leg: Leg; onSave(had: number | null): void; onClose(): void }) {
+  const [text, setText] = useState(leg.had == null ? '' : String(leg.had));
+  const had = readHad(parseNumber(text));
+  const bad = !!text.trim() && had == null;
+  return (
+    <form
+      className="mt-1 flex flex-wrap items-center gap-2 text-xs"
+      data-testid="had-editor"
+      onClick={(e) => e.stopPropagation()}
+      onDoubleClick={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        e.stopPropagation();
+        if (e.key !== 'Escape') return;
+        e.preventDefault();
+        onClose();
+      }}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (bad) return;
+        onClose();
+        if (had !== (leg.had ?? null)) onSave(had);
+      }}
+    >
+      <label className="flex items-center gap-2 text-zinc-400">
+        Had coming in
+        <input autoFocus className="field w-16 py-0.5 text-xs" inputMode="decimal" value={text} maxLength={6} placeholder="26" onChange={(e) => setText(e.target.value)} />
+      </label>
+      <button type="submit" className="btn py-0.5 text-xs">
+        Save
+      </button>
+      <span className={bad ? 'text-amber-300' : 'text-zinc-500'}>{bad ? 'A number, 0 or more' : hadText(leg.selection, { ...leg, had })}</span>
+    </form>
+  );
+}
+
+/** The menu's way in, on a pick that is on part of a game. */
+const hadItem = (on: { part?: GamePart }, open: () => void): MenuItem[] => (partTag(on.part) ? [{ label: 'Had coming in…', icon: '+', onClick: open }] : []);
 
 /**
  * BT-26: the Bet cell's second line, "game · sport · market · book" plus tags and the result sub-line.
@@ -1760,6 +1824,7 @@ function DutchRungRow({ splits, n, groupTone: rail, current, selected, onSelect,
 /** BT-197: a single leg next to a ladder's dutch: it is on every split, so what is changed here is changed on all of them. */
 function SingleLegRow({ leg: l, n, splits, groupTone: rail, last, selected, onSelect, settle }: { leg: Leg; n: number; splits: Bet[]; groupTone: Tone; last: boolean; selected: boolean; onSelect(quiet?: boolean): void; settle: Settler }) {
   const { names, nba, update, undoGroup } = useApp();
+  const [hadOpen, setHadOpen] = useState(false);
   const at = (b: Bet) => b.legs.findIndex((x) => legKey(x) === legKey(l));
   const first = splits[0]!;
   const save = (patch: Partial<Leg>) => undoGroup('Leg changed', `rollover:${first.rolloverId}`, () => Promise.all(splits.map((b) => update(b.id, { legs: b.legs.map((x, j) => (j === at(b) ? { ...x, ...patch } : x)) }, {}).catch(() => undefined))));
@@ -1781,16 +1846,13 @@ function SingleLegRow({ leg: l, n, splits, groupTone: rail, last, selected, onSe
           </span>
           <div className="min-w-0 flex-1 [overflow-wrap:anywhere]" data-testid="bet-text">
             <Cell bare flow kind="text" field="selection" sport={l.sport} game={l.game} value={l.selection} display={tidyText(l.selection, names)} label={`Single leg ${n} selection`} extraClass={TEXT} onSave={(v) => v.trim() && save({ selection: v })} />
-            {l.actual && (
-              <span className="text-zinc-400" data-testid="actual">
-                {' → '}
-                {l.actual}
-              </span>
-            )}
+            <HadNote leg={l} />
+            <Actual leg={l} />
             {board && <GameLinkMarks links={[board]} />}
             {l.noBrainer && <NoBrainerChip />}
           </div>
         </div>
+        {hadOpen && <HadEditor leg={l} onSave={(had) => void save({ had })} onClose={() => setHadOpen(false)} />}
         <SubLine
           parts={[
             { text: displayGame(l.game, l.sport, names), node: <Cell bare inline kind="text" field="game" sport={l.sport} value={l.game} display={displayGame(l.game, l.sport, names)} empty="no game" label={`Single leg ${n} game`} onSave={(v) => save({ game: v })} /> },
@@ -1808,7 +1870,7 @@ function SingleLegRow({ leg: l, n, splits, groupTone: rail, last, selected, onSe
         {l.overtime && <OvertimeChip mark={l.overtime} className="ml-1 align-middle" />}
       </td>
       <td className={ACTIONS}>
-        <RowMenu bare label={`Single leg ${n} actions`} onPoint={() => onSelect(true)} items={[...legItems(l, over, onPick), { label: l.noBrainer ? 'Remove no brainer' : 'Mark no brainer', icon: '★', onClick: () => void toggleNB() }]} />
+        <RowMenu bare label={`Single leg ${n} actions`} onPoint={() => onSelect(true)} items={[...legItems(l, over, onPick), ...hadItem(l, () => setHadOpen(true)), { label: l.noBrainer ? 'Remove no brainer' : 'Mark no brainer', icon: '★', onClick: () => void toggleNB() }]} />
       </td>
     </tr>
   );
@@ -1874,7 +1936,7 @@ interface Split {
 }
 
 function BetRow({ b, twin, was, day, folds, selected, multi, desc, select, settle, split, link, shot, annotating, annotate, rollover }: { b: Bet; twin?: Bet; was?: string; split?: Split; link?: ChainLink; shot?: OnlyBet } & RowProps) {
-  const { update, remove, openEdit, openNew, names, bets: allBets, gameLinks, units, nba, batches } = useApp();
+  const { update, undoGroup, remove, openEdit, openNew, names, bets: allBets, gameLinks, units, nba, batches } = useApp();
   const start = useGameStart([b]);
   const router = useRouter();
   const toggleLegNB = useToggleLegNoBrainer();
@@ -1934,7 +1996,17 @@ function BetRow({ b, twin, was, day, folds, selected, multi, desc, select, settl
   const returns = pending ? `Returns ${formatMoney(winReturn(b), profitMoney(b.money))} if it wins` : undefined;
   // BT-27: the label chip (a split shows its own only when it differs from the dutch's), a solo's actual, losing legs
   const chip = b.label && !(nested && normalize(b.label) === normalize(split.sharedLabel) && !b.labelLink && !b.labelWhy) ? b.label : '';
-  const soloActual = solo ? (leg0?.actual ?? '') : '';
+  // BT-207: a solo's pick as a leg: its text may be the bet's only
+  const soloLeg: Leg | null = solo && leg0 ? { ...leg0, selection: pickText(leg0.selection, b.betText), part: b.part, had: b.had, result: b.result } : null;
+  // the pick whose "Had coming in" box is open, by its place
+  const [hadOpen, setHadOpen] = useState<number | null>(null);
+  // the same pick on the other splits of its dutch is the same count
+  const saveHad = (i: number, had: number | null) => {
+    if (solo) return void save({ had });
+    const same = legKey(b.legs[i]!);
+    const on = (group.some((x) => x.id === b.id) ? group : [b]).filter((x) => x.type === 'combination' && x.legs.some((l) => legKey(l) === same && partTag(l.part)));
+    void undoGroup('Had coming in saved', undefined, () => Promise.all(on.map((x) => update(x.id, { legs: x.legs.map((l) => (legKey(l) === same ? { ...l, had } : l)) }, {}).catch(() => undefined))));
+  };
   // BT-186: the splits of a ladder's dutch settle a leg they share together
   const group = split?.group ?? (link?.ladder ? link.leg.bets : [b]);
   const losses = losingLegs(b, split?.group ?? (link?.ladder && link.leg.dutch ? link.leg.bets : [])).filter((x) => !singles.some((l) => normalize(l.selection) === normalize(x.name)));
@@ -2006,12 +2078,8 @@ function BetRow({ b, twin, was, day, folds, selected, multi, desc, select, settl
               ) : (
                 <Cell bare flow={flow} kind="text" field="betText" value={b.betText} display={text} label="Bet" extraClass={TEXT} empty="(no text)" onSave={(v) => save({ betText: v })} />
               )}
-              {soloActual && (
-                <span className="text-zinc-400" data-testid="actual">
-                  {' → '}
-                  {soloActual}
-                </span>
-              )}
+              {soloLeg && <HadNote leg={soloLeg} />}
+              {soloLeg && <Actual leg={soloLeg} />}
               {!indent && b.splitFrom && (twin ? <HalvesChip /> : <PartChip bets={[b]} />)}
               {b.noBrainer && !nested && <NoBrainerChip />}
               <ConfidenceMark bet={b} />
@@ -2030,6 +2098,7 @@ function BetRow({ b, twin, was, day, folds, selected, multi, desc, select, settl
               {!shot && (link || b.banked) && !b.ladder && <TierChip odds={b.dutchId && (!link || link.index === 0) ? firstFactor(b, allBets) : b.odds} banked={b.banked && (link ? link.index === link.chain.length - 1 : rollover.chainOf(b).length === 1)} />}
             </div>
           </div>
+          {hadOpen != null && soloLeg && <HadEditor leg={soloLeg} onSave={(had) => saveHad(0, had)} onClose={() => setHadOpen(null)} />}
           <SubLine
             parts={[
               gamePart([b], names, split ? [] : gameMarks(linksForBets(gameLinks, [b]), [b], nba.schedule, nba.teams)),
@@ -2129,6 +2198,7 @@ function BetRow({ b, twin, was, day, folds, selected, multi, desc, select, settl
                   ...settleItems(b, settle, group),
                   ...(bankable ? [{ label: 'Bank for rollover', icon: '⤴', onClick: () => rollover.bank(b) }] : []),
                   { label: 'Label / result', icon: '#', onClick: annotateHere },
+                  ...(solo ? hadItem(b, () => setHadOpen(0)) : []),
                   ...(ppBatch ? [{ label: 'Open the PP batch', icon: '↗', onClick: openBatch }] : []),
                   { label: 'Edit', icon: '✎', onClick: () => openEdit(b) },
                 ]}
@@ -2201,6 +2271,7 @@ function BetRow({ b, twin, was, day, folds, selected, multi, desc, select, settl
                       ...(shot?.menu.filter((m) => !m.danger) ?? []),
                       ...(bankable && !shot ? [{ label: 'Bank for rollover', icon: '⤴', onClick: () => rollover.bank(b) }] : []),
                       ...(b.rolloverId && !nested ? [{ label: `Remove from ${link?.ladder ? 'ladder' : 'rollover'}`, icon: '⤓', onClick: () => rollover.detach(b) }] : []),
+                      ...(solo ? hadItem(b, () => setHadOpen(0)) : []),
                       ...(ppBatch ? [{ label: 'Open the PP batch', icon: '↗', onClick: openBatch }] : []),
                       { label: 'Duplicate', icon: '⧉', onClick: () => openNew(duplicateForm(b)) },
                       ...(!nested && !link && canBeRungOne(b) ? [{ label: 'Start ladder', icon: '⇈', onClick: () => rollover.startLadder(b) }] : []),
@@ -2249,17 +2320,14 @@ function BetRow({ b, twin, was, day, folds, selected, multi, desc, select, settl
                 <div className="flex items-start gap-1.5">
                   <span className="mt-px shrink-0 text-[10px] leading-4 text-zinc-500">Leg {i + 1}</span>
                   <div className="min-w-0 flex-1 [overflow-wrap:anywhere]" data-testid="bet-text">
-                    <Cell bare flow={!!l.actual || !!board} kind="text" field="selection" sport={l.sport} game={l.game} value={l.selection} display={tidyText(l.selection, names)} label={`Leg ${i + 1} selection`} extraClass="text-zinc-200" onSave={(v) => saveLeg(i, { selection: v })} />
-                    {l.actual && (
-                      <span className="text-zinc-400" data-testid="actual">
-                        {' → '}
-                        {l.actual}
-                      </span>
-                    )}
+                    <Cell bare flow={!!l.actual || l.had != null || !!board} kind="text" field="selection" sport={l.sport} game={l.game} value={l.selection} display={tidyText(l.selection, names)} label={`Leg ${i + 1} selection`} extraClass="text-zinc-200" onSave={(v) => saveLeg(i, { selection: v })} />
+                    <HadNote leg={l} />
+                    <Actual leg={l} />
                     {board && <GameLinkMarks links={[board]} />}
                     {combo && l.noBrainer && !nested && <NoBrainerChip />}
                   </div>
                 </div>
+                {hadOpen === i && <HadEditor leg={l} onSave={(had) => saveHad(i, had)} onClose={() => setHadOpen(null)} />}
                 <SubLine
                   parts={[
                     { text: displayGame(l.game, l.sport, names), node: <Cell bare inline kind="text" field="game" sport={l.sport} value={l.game} display={displayGame(l.game, l.sport, names)} empty="no game" label={`Leg ${i + 1} game`} onSave={(v) => saveLeg(i, { game: v })} /> },
@@ -2289,6 +2357,7 @@ function BetRow({ b, twin, was, day, folds, selected, multi, desc, select, settl
                   onPoint={() => select(rowId, true)}
                   items={[
                     ...legItems(l, b, (r) => settle.settleLeg(group, b, i, r)),
+                    ...hadItem(l, () => setHadOpen(i)),
                     ...(combo && !nested ? [{ label: l.noBrainer ? 'Remove no brainer' : 'Mark no brainer', icon: '★', onClick: () => toggleLegNB(b, i) }] : []),
                     { label: 'Edit bet', icon: '✎', onClick: () => openEdit(b) },
                   ]}

@@ -9,6 +9,7 @@ import { NO_UNITS, readStake, type UnitSizes } from './units';
 import { cutPartEnding, readPart, type GamePart } from './part';
 import { everyLeg, nbMark, settleMarks } from './noBrainer';
 import { legMark, type OvertimeMark } from './overtime';
+import { readHad } from './had';
 import { editedFullOdds } from './voidLegs';
 
 export interface LegForm {
@@ -23,6 +24,8 @@ export interface LegForm {
   /** BT-94: the part of the game (missing = Full game) and, on More, the time left. */
   part?: GamePart;
   timeLeft?: string;
+  /** BT-207: "Had coming in", as typed; empty = not given. */
+  had?: string;
   /** BT-104: the overtime mark; missing / null = none. */
   overtime?: OvertimeMark | null;
   /** The leg is a no brainer. */
@@ -70,9 +73,14 @@ export interface BetForm {
   /** BT-94: the part of the game (missing = Full game) and, on More, the time left. */
   part?: GamePart;
   timeLeft?: string;
+  /** BT-207: "Had coming in", as typed; empty = not given. */
+  had?: string;
   /** BT-104: the overtime mark; missing / null = none. */
   overtime?: OvertimeMark | null;
 }
+
+const hadBox = (had: number | null | undefined) => (had == null ? '' : String(had));
+const hadOf = (x: { had?: string }) => (x.had?.trim() ? parseNumber(x.had) : null);
 
 export const emptyLeg = (sport = ''): LegForm => ({ sport, game: '', market: '', selection: '', odds: '', result: 'pending', actual: '' });
 
@@ -175,7 +183,7 @@ export function formFromBet(b: Bet): BetForm {
     preAnalysis: b.preAnalysis,
     liveAnalysis: b.liveAnalysis,
     postAnalysis: b.postAnalysis,
-    legs: b.type === 'combination' ? b.legs.map((l) => ({ sport: l.sport, game: l.game, market: l.market, selection: l.selection, odds: formatOdds(l.odds), result: l.result, actual: l.actual, part: readPart(l.part), timeLeft: l.timeLeft ?? '', overtime: l.overtime ?? null, ...nbMark(l.noBrainer) })) : [],
+    legs: b.type === 'combination' ? b.legs.map((l) => ({ sport: l.sport, game: l.game, market: l.market, selection: l.selection, odds: formatOdds(l.odds), result: l.result, actual: l.actual, part: readPart(l.part), timeLeft: l.timeLeft ?? '', had: hadBox(l.had), overtime: l.overtime ?? null, ...nbMark(l.noBrainer) })) : [],
     money: b.money,
     label: b.label,
     labelWhy: b.labelWhy ?? '',
@@ -186,6 +194,7 @@ export function formFromBet(b: Bet): BetForm {
     special: b.special ?? null,
     part: readPart(b.part),
     timeLeft: b.timeLeft ?? '',
+    had: hadBox(b.had),
     overtime: b.overtime ?? null,
   };
 }
@@ -248,6 +257,7 @@ export function nextForm(f: BetForm, sizes: UnitSizes = NO_UNITS): BetForm {
     special: null,
     part: 'full',
     timeLeft: '',
+    had: '',
     overtime: null,
     legs: f.type === 'combination' ? [] : [],
   };
@@ -271,12 +281,15 @@ export function formToBet(f: BetForm, today = todayISO(), sizes: UnitSizes = NO_
     cashout = parseNumber(f.cashout);
     if (cashout == null) return { ok: false, error: 'Cash-out amount is required' };
   }
+  // the box is there on part of a game only, and a combination's are on its legs
+  const counts = f.type === 'solo' ? [f] : f.legs;
+  if (counts.some((x) => readPart(x.part) !== 'full' && x.had?.trim() && readHad(parseNumber(x.had)) == null)) return { ok: false, error: 'Had coming in must be a number (0 or more)' };
   const legs =
     f.type === 'solo'
       ? [{ sport: f.sport, game: f.game, market: f.market, selection: f.selection, odds, result: f.result, actual: f.actual }]
       : f.legs.map((l) => {
           const lo = l.odds.trim() ? oddsFromText(l.odds) : null;
-          return { sport: l.sport, game: l.game, market: l.market, selection: l.selection, odds: l.odds.trim() && lo == null ? NaN : lo, result: l.result, actual: l.actual, part: l.part ?? 'full', timeLeft: l.timeLeft ?? '', ...legMark(l.overtime), ...nbMark(l.noBrainer) };
+          return { sport: l.sport, game: l.game, market: l.market, selection: l.selection, odds: l.odds.trim() && lo == null ? NaN : lo, result: l.result, actual: l.actual, part: l.part ?? 'full', timeLeft: l.timeLeft ?? '', had: hadOf(l), ...legMark(l.overtime), ...nbMark(l.noBrainer) };
         });
   return validateBet({
     book: f.book,
@@ -302,6 +315,7 @@ export function formToBet(f: BetForm, today = todayISO(), sizes: UnitSizes = NO_
     special: f.special ?? null,
     part: f.part ?? 'full',
     timeLeft: f.timeLeft ?? '',
+    had: f.type === 'solo' ? hadOf(f) : null,
     overtime: f.overtime ?? null,
   });
 }
@@ -335,8 +349,8 @@ export function editPatch(editing: Bet, value: BetInput, sizes: UnitSizes = NO_U
  * BT-94: a text ending "@2h" / "@more 5 min left in 3q" moves into the part chips (the bet form does this when the bet
  * text or a leg's selection is left); null when the text has no such ending.
  */
-export function withPartEnding(text: string, timeLeft = ''): { text: string; part: GamePart; timeLeft: string } | null {
+export function withPartEnding(text: string, timeLeft = '', had = ''): { text: string; part: GamePart; timeLeft: string; had: string } | null {
   const cut = cutPartEnding(text);
   if (!cut) return null;
-  return { text: cut.text, part: cut.part, timeLeft: cut.part === 'more' ? cut.timeLeft || timeLeft : '' };
+  return { text: cut.text, part: cut.part, timeLeft: cut.part === 'more' ? cut.timeLeft || timeLeft : '', had: cut.had == null ? had : String(cut.had) };
 }

@@ -13,7 +13,7 @@ import { tidyText, type NameCasing } from './tidy';
 import type { Bet, PlannedBet } from './types';
 
 /** What a copy fills. `confidence` comes from a planned pick only (BT-183), as with "Place". */
-const COPIED = ['odds', 'type', 'legs', 'sport', 'game', 'market', 'selection', 'betText', 'part', 'timeLeft', 'book', 'situation', 'gameDate', 'tvGame', 'special', 'noBrainer', 'confidence'] as const;
+const COPIED = ['odds', 'type', 'legs', 'sport', 'game', 'market', 'selection', 'betText', 'part', 'timeLeft', 'had', 'book', 'situation', 'gameDate', 'tvGame', 'special', 'noBrainer', 'confidence'] as const;
 export type Copied = Partial<Pick<BetForm, (typeof COPIED)[number]>>;
 
 export type CopySource = { kind: 'pending'; bet: Bet } | { kind: 'planned'; pick: PlannedBet };
@@ -60,12 +60,12 @@ export function searchRows(rows: CopyRow[], text: string): CopyRow[] {
 /** What a source says of a bet; a field it does not say is missing. Every leg is pending again: it is a new bet. */
 export function copyOf(from: CopySource): Copied {
   if (from.kind === 'planned') return { ...pickForm([from.pick]), legs: [] };
-  const { odds, type, legs, sport, game, market, selection, betText, part, timeLeft, book, situation, tvGame, special, noBrainer } = duplicateForm(from.bet);
-  return { odds, type, legs, ...(type === 'solo' ? { sport, game, market, selection } : {}), betText, part, timeLeft, book, situation, gameDate: formatDate(from.bet.gameDate), tvGame, special, noBrainer };
+  const { odds, type, legs, sport, game, market, selection, betText, part, timeLeft, had, book, situation, tvGame, special, noBrainer } = duplicateForm(from.bet);
+  return { odds, type, legs, ...(type === 'solo' ? { sport, game, market, selection } : {}), betText, part, timeLeft, had, book, situation, gameDate: formatDate(from.bet.gameDate), tvGame, special, noBrainer };
 }
 
 /** A field left out is one at its default. */
-const DEFAULTS: Partial<Record<(typeof COPIED)[number], unknown>> = { part: 'full', timeLeft: '', tvGame: false, special: null, confidence: null };
+const DEFAULTS: Partial<Record<(typeof COPIED)[number], unknown>> = { part: 'full', timeLeft: '', had: '', tvGame: false, special: null, confidence: null };
 /** As compared: an odds box writes "4.40" as "4.4" when it is left, which is not typing. */
 const read = (k: (typeof COPIED)[number], v: unknown): unknown => {
   if (k === 'odds') return oddsFromText(v as string) ?? v;
@@ -95,5 +95,5 @@ export function withCopy(f: BetForm, copy: Copied, base: BetForm, blank: BetForm
 /** The same source as legs for the rung being played: a combination gives each of its own; one with no odds has null. */
 export function copyLegs(from: CopySource): (Omit<NewLeg, 'odds'> & { odds: number | null })[] {
   if (from.kind === 'planned') return [{ selection: from.pick.selection, odds: from.pick.odds, game: from.pick.game }];
-  return asLegs(from.bet).map((l) => ({ selection: l.selection, odds: l.odds, sport: l.sport, game: l.game, market: l.market, part: l.part, timeLeft: l.timeLeft, noBrainer: l.noBrainer }));
+  return asLegs(from.bet).map((l) => ({ selection: l.selection, odds: l.odds, sport: l.sport, game: l.game, market: l.market, part: l.part, timeLeft: l.timeLeft, had: l.had, noBrainer: l.noBrainer }));
 }
