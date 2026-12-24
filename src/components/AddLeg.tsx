@@ -1,34 +1,75 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useRef, useState } from 'react';
-import { asLegs, joinedOdds } from '@/lib/ladderLegs';
+import { useEffect, useRef, useState } from 'react';
+import { asLegs, joinedOdds, type NewLeg } from '@/lib/ladderLegs';
+import { copyLegs, type CopySource } from '@/lib/copyBet';
 import { formatMoney, formatOdds, oddsFromText, profitMoney } from '@/lib/money';
 import { formatDate, parseDateInput } from '@/lib/dates';
-import type { Bet, PlannedPick } from '@/lib/types';
+import { offPlanText } from '@/lib/plannedBets';
+import type { Bet, PlannedBet, PlannedPick } from '@/lib/types';
 import { useApp } from './AppProvider';
 import { Autocomplete } from './Autocomplete';
+import { CopyFromBet, replaceTyped } from './CopyFromBet';
 import { DayInput } from './LadderPlan';
 import { OddsInput } from './OddsInput';
-import { useOffPlan } from './OffPlan';
+import { useOffPlan, useTakeOff } from './OffPlan';
 import { dutchLadderPath } from './useOpenLadder';
 
-/** One more leg on a ladder still playing: what it is and its odds. Stays open for the next one; Esc closes it. `pick`: the planned one being placed. */
-export function AddLeg({ rung, pick, onAdd, onClose }: { rung: Bet; pick?: PlannedPick | null; onAdd(leg: { selection: string; odds: number; sport?: string; noBrainer?: boolean; date?: string }): void; onClose(): void }) {
+/** A leg being typed; `rest`: what else the bet it was copied from says of it (BT-187). */
+interface Draft {
+  text: string;
+  price: string;
+  nb: boolean;
+  rest?: Partial<NewLeg>;
+}
+const EMPTY: Draft = { text: '', price: '', nb: false };
+const oddsOf = (d: Draft) => (d.price.trim() ? oddsFromText(d.price) : null);
+const typedOf = (rows: Draft[], day: string) => JSON.stringify([rows.map((d) => [d.text.trim(), oddsOf(d), d.nb]), day.trim()]);
+
+/**
+ * One more leg on a ladder still playing: what it is and its odds. Stays open for the next one; Esc closes it. `pick`: the
+ * planned one being placed. A combination copied into it (BT-187) is a line per leg.
+ */
+export function AddLeg({ rung, pick, onAdd, onClose }: { rung: Bet; pick?: PlannedPick | null; onAdd(legs: NewLeg[]): void; onClose(): void }) {
   const { suggestFor } = useApp();
   const router = useRouter();
-  const [text, setText] = useState(pick?.selection ?? '');
-  const [price, setPrice] = useState(pick?.odds == null ? '' : formatOdds(pick.odds));
+  const [rows, setRows] = useState<Draft[]>([{ ...EMPTY, text: pick?.selection ?? '', price: pick?.odds == null ? '' : formatOdds(pick.odds) }]);
+  const setRow = (i: number, patch: Partial<Draft>) => setRows((all) => all.map((d, j) => (j === i ? { ...d, ...patch } : d)));
   const [day, setDay] = useState(pick?.date ? formatDate(pick.date) : '');
-  const [nb, setNb] = useState(false);
+  // the planned bet copied: adding the leg takes it off the plan
+  const [planned, setPlanned] = useState<PlannedBet | null>(null);
+  // what the box held as it opened or as the last copy left it: anything else was typed
+  const [base, setBase] = useState(() => typedOf(rows, day));
+  const [copies, setCopies] = useState(0);
+  const takeOff = useTakeOff();
   const box = useRef<HTMLFormElement>(null);
-  const odds = price.trim() ? oddsFromText(price) : null;
+  const priceRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!copies) return;
+    priceRef.current?.focus();
+    priceRef.current?.select();
+  }, [copies]);
+  const copyFrom = (from: CopySource): boolean => {
+    if (typedOf(rows, day) !== base && !replaceTyped()) return false;
+    const next = copyLegs(from).map(({ selection, odds, noBrainer, ...rest }): Draft => ({ text: selection, price: odds == null ? '' : formatOdds(odds), nb: !!noBrainer, rest }));
+    const date = from.kind === 'pending' ? from.bet.gameDate : from.pick.date;
+    const at = date ? formatDate(date) : '';
+    setRows(next);
+    setDay(at);
+    setBase(typedOf(next, at));
+    setPlanned(from.kind === 'planned' ? from.pick : null);
+    setCopies((n) => n + 1);
+    return true;
+  };
+  const legs = rows.map((d) => ({ d, odds: oddsOf(d) }));
   const sport = asLegs(rung).at(-1)!.sport;
   const date = day.trim() ? parseDateInput(day) : '';
-  const ready = !!text.trim() && odds != null && odds > 1 && date != null;
+  const priced = legs.every((l) => l.odds != null && l.odds > 1);
+  const ready = priced && rows.every((d) => d.text.trim()) && date != null;
   // BT-165: a leg with no day of its own is played on the rung's
-  const offPlan = useOffPlan([{ legs: [{ selection: text }], betText: '' }], date || rung.gameDate);
-  const total = odds != null && odds > 1 ? joinedOdds([rung, { odds }]) : null;
+  const offPlan = useOffPlan([{ legs: rows.map((d) => ({ selection: d.text })), betText: '' }], date || rung.gameDate, !planned);
+  const total = priced ? joinedOdds([rung, ...legs.map((l) => ({ odds: l.odds! }))]) : null;
   return (
     <form
       ref={box}
@@ -44,25 +85,41 @@ export function AddLeg({ rung, pick, onAdd, onClose }: { rung: Bet; pick?: Plann
       onSubmit={(e) => {
         e.preventDefault();
         if (!ready) return;
-        void offPlan.take(`Leg added: ${text.trim()}`, async () => (onAdd({ selection: text.trim(), odds: odds!, sport, noBrainer: nb, date: date ?? '' }), rung), `rollover:${rung.rolloverId}`);
-        setNb(false);
-        setText('');
-        setPrice('');
+        const what = `${rows.length > 1 ? 'Legs' : 'Leg'} added: ${rows.map((d) => d.text.trim()).join(', ')}`;
+        const key = `rollover:${rung.rolloverId}`;
+        const add = async () => (onAdd(legs.map(({ d, odds }) => ({ ...d.rest, selection: d.text.trim(), odds: odds!, sport: d.rest?.sport || sport, noBrainer: d.nb, date: date ?? '' }))), rung);
+        void (planned ? takeOff([planned], `${what} · ${offPlanText([planned])}`, add, key) : offPlan.take(what, add, key));
+        setRows([EMPTY]);
         setDay('');
+        setBase(typedOf([EMPTY], ''));
+        setPlanned(null);
         box.current?.querySelector('input')?.focus();
       }}
     >
-      <Autocomplete autoFocus className="field w-48 py-0.5 text-xs" value={text} onChange={setText} getSuggestions={(q) => (q ? suggestFor('selection', q, sport) : [])} placeholder="Jokic 8+ ast" aria-label="New leg" />
-      <span className="w-28">
-        <OddsInput className="field py-0.5 text-xs" value={price} onChange={setPrice} placeholder="1.64, -156" aria-label="New leg odds" />
-      </span>
-      <DayInput value={day} onChange={setDay} label="New leg game day" />
-      <label className="flex items-center gap-1 py-0.5 text-zinc-300">
-        <input type="checkbox" checked={nb} onChange={(e) => setNb(e.target.checked)} />
-        No brainer
-      </label>
+      {rows.map((d, i) => {
+        // the first line has the day, which is the bet's; the others stand under it
+        const name = i ? `New leg ${i + 1}` : 'New leg';
+        return (
+          <div key={i} className={`flex flex-wrap items-start gap-2 ${rows.length > 1 ? 'basis-full' : ''}`}>
+            <Autocomplete autoFocus={!i} className="field w-48 py-0.5 text-xs" value={d.text} onChange={(text) => setRow(i, { text })} getSuggestions={(q) => (q ? suggestFor('selection', q, d.rest?.sport || sport) : [])} placeholder="Jokic 8+ ast" aria-label={name} />
+            <span className="w-28">
+              <OddsInput inputRef={i ? undefined : priceRef} className="field py-0.5 text-xs" value={d.price} onChange={(price) => setRow(i, { price })} placeholder="1.64, -156" aria-label={`${name} odds`} />
+            </span>
+            {!i && <DayInput value={day} onChange={setDay} label="New leg game day" />}
+            <label className="flex items-center gap-1 py-0.5 text-zinc-300">
+              <input type="checkbox" checked={d.nb} onChange={(e) => setRow(i, { nb: e.target.checked })} />
+              No brainer
+            </label>
+            {rows.length > 1 && (
+              <button type="button" className="px-1 py-0.5 text-zinc-400 hover:text-white" aria-label={`Leave out ${d.text}`} title="Leave this leg out" onClick={() => setRows((all) => all.filter((_, j) => j !== i))}>
+                ✕
+              </button>
+            )}
+          </div>
+        );
+      })}
       <button type="submit" className="btn py-0.5 text-xs" disabled={!ready}>
-        Add leg
+        {rows.length > 1 ? `Add ${rows.length} legs` : 'Add leg'}
       </button>
       <button type="button" className="py-0.5 text-indigo-200 hover:underline" title="Split this rung's stake across several selections, each one with the legs already on it" onClick={() => router.push(dutchLadderPath(rung.rolloverId!))} data-testid="dutch-on-rung">
         Dutch instead
@@ -70,6 +127,7 @@ export function AddLeg({ rung, pick, onAdd, onClose }: { rung: Bet; pick?: Plann
       <button type="button" className="py-0.5 text-zinc-400 hover:text-white" onClick={onClose}>
         Close
       </button>
+      {!pick && <CopyFromBet ladder={rung.rolloverId} onPick={copyFrom} />}
       {total != null && (
         <span className="basis-full text-zinc-400" data-testid="add-leg-preview">
           {formatOdds(rung.odds, 2)} → <b className="text-zinc-200">{formatOdds(total, 2)}</b>, pays {formatMoney(Math.round(rung.stake * (total - (rung.money === 'bonus' ? 1 : 0)) * 100) / 100, profitMoney(rung.money))}

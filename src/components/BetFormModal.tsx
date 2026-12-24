@@ -13,6 +13,8 @@ import { soloSettle } from '@/lib/actuals';
 import { BET_TYPES, RESULT_LABEL, RESULTS, SITUATIONS, type Bet } from '@/lib/types';
 import { clashText, teamClashes } from '@/lib/clash';
 import { quickAddLegs } from '@/lib/quickadd';
+import { copyOf, withCopy, type CopySource } from '@/lib/copyBet';
+import { offPlanText } from '@/lib/plannedBets';
 import { sumAdds, withAdded } from '@/lib/ladderAdds';
 import { withPlanned } from '@/lib/ladderPlan';
 import { newRolloverId } from '@/lib/rollover';
@@ -45,7 +47,8 @@ import { isWinSource } from '@/lib/betSource';
 import { useWinNames } from './LadderMoney';
 import { useRouter } from 'next/navigation';
 import { dutchLadderPath, useHiddenLadder } from './useOpenLadder';
-import { useOffPlan } from './OffPlan';
+import { CopyFromBet, replaceTyped } from './CopyFromBet';
+import { useOffPlan, useTakeOff } from './OffPlan';
 import { FORM_WINDOW, FormBar } from './FormBar';
 import { angleOf } from '@/lib/angle';
 import { legsText, openBetsFrom, settleSource, sharesGame } from '@/lib/ppBets';
@@ -150,6 +153,8 @@ function FormBody() {
     setDropped([]);
   };
   const stakeRef = useRef<HTMLInputElement>(null);
+  const oddsRef = useRef<HTMLInputElement>(null);
+  const takeOff = useTakeOff();
 
   useEffect(() => {
     stakeRef.current?.focus();
@@ -169,6 +174,29 @@ function FormBody() {
   const setTotalOdds = (v: string) => {
     setOddsOverride(overridesLegs(v, f.legs));
     set('odds', v);
+  };
+  // BT-187: the form as it opened, or as the last copy left it: what differs from it was typed
+  const [copyBase, setCopyBase] = useState(f);
+  const [copies, setCopies] = useState(0);
+  useEffect(() => {
+    if (!copies) return;
+    oddsRef.current?.focus();
+    oddsRef.current?.select();
+  }, [copies]);
+  const copyFrom = (from: CopySource): boolean => {
+    const copy = copyOf(from);
+    const { form, typed } = withCopy(f, copy, copyBase, { ...newForm(defaults), book: (req?.mode === 'new' ? req.prefill?.book : undefined) ?? defaults.book });
+    if (typed && !replaceTyped()) return false;
+    setF(form);
+    setCopyBase(form);
+    setOddsOverride(overridesLegs(form.odds, form.legs));
+    // a pending bet says whether its game is on TV; for a planned one the schedule does, as before any copy
+    if ('tvGame' in copy) setTvTouched(true);
+    else if (!!f.tvGame === !!copyBase.tvGame) setTvTouched(false);
+    setPlanned(from.kind === 'planned' ? from.pick : undefined);
+    setError('');
+    setCopies((n) => n + 1);
+    return true;
   };
   // BT-183: a planned pick placed as a combination is its first leg, game and all
   const setType = (type: BetForm['type']) => setF((x) => ({ ...x, type, ...(planned && type === 'combination' && !x.legs.length ? { legs: [{ ...emptyLeg(x.sport), game: x.game, market: x.market, selection: x.selection, odds: x.odds, ...nbMark(x.noBrainer) }] } : {}) }));
@@ -197,7 +225,9 @@ function FormBody() {
     setSkipOn(false);
     setSkipWhy('');
     setError('');
-    setF(nextForm(f, units.unitSizes));
+    const next = nextForm(f, units.unitSizes);
+    setF(next);
+    setCopyBase(next);
     setOddsOverride(false);
     setTvTouched(false);
     stakeRef.current?.focus();
@@ -244,15 +274,13 @@ function FormBody() {
       else if (rollover) {
         const input = { ...value, stake: rollover.stake, money: rollover.money, rolloverId: rollover.rolloverId, banked: false, ladder: rollover.ladder ?? null, ...(rollover.source ? { source: rollover.source } : {}) };
         // the rollover records its own undo step ("Rung added")
-        saved = await offPlan.take(
-          what,
-          async () => {
-            const bet = await create(input, false);
-            rollover.onSaved?.(bet);
-            return bet;
-          },
-          `rollover:${rollover.rolloverId}`,
-        );
+        const add = async () => {
+          const bet = await create(input, false);
+          rollover.onSaved?.(bet);
+          return bet;
+        };
+        const key = `rollover:${rollover.rolloverId}`;
+        saved = planned ? await takeOff([planned], `${what} · ${offPlanText([planned])}`, add, key) : await offPlan.take(what, add, key);
       }
       else if (ladderOn) {
         const ga = goalAmount.trim() ? parseNumber(goalAmount) : null;
@@ -281,7 +309,9 @@ function FormBody() {
       // BT-123: a new bet's notice offers "Copy card"
       else if (!rollover && !hiddenLadder(saved, said)) notifySaved([saved], handed?.note, said);
       if (another && !editing && !rollover) {
-        setF(nextForm(f, units.unitSizes));
+        const next = nextForm(f, units.unitSizes);
+        setF(next);
+        setCopyBase(next);
         setOddsOverride(false);
         setTvTouched(false);
         if (appSettings.bankWins) setBankPick(null);
@@ -355,6 +385,8 @@ function FormBody() {
   const offPlan = useOffPlan([{ legs: formLegs, betText: f.betText }], gameDateISO ?? todayISO(), !editing && !skipOn && !planned);
   const legsFrom = from?.source.kind === 'pp-legs' ? from.source : null;
   const already = legsFrom ? openBetsFrom(bets, legsFrom, formLegs) : [];
+  // BT-187: not over picks planned for this ladder, or handed over from another: they leave their plan with this bet
+  const canCopy = !editing && !skipOn && !legsFrom && (rollover ? !!rollover.ladder && !rollover.picked : ladderOn && !handed);
   const winNote = win && stakeNote(stake, typed?.ok ? typed.money : f.money, win.paid + sumAdds(joined), win.money, win.kept);
   const guessed = !!legsFrom && f.type === 'combination' && legsEstimate != null && !oddsOverride && sharesGame(formLegs.map((l) => l.game));
   const lastSport = f.type === 'solo' ? f.sport : (f.legs.at(-1)?.sport ?? defaults.sport);
@@ -377,8 +409,10 @@ function FormBody() {
           <span className="text-xs text-zinc-500">Enter saves · Ctrl+Shift+Enter saves and adds another · Esc closes</span>
         </div>
 
+        {(canSkip || canCopy) && (
+        <div className="flex flex-wrap items-center gap-3 text-sm">
         {canSkip && (
-          <div className="flex flex-wrap items-center gap-3 text-sm" data-testid="skip-option">
+          <div className={`flex flex-wrap items-center gap-3 ${skipOn ? 'flex-1' : ''}`} data-testid="skip-option">
             <label className="flex items-center gap-1.5 text-zinc-300" title="A bet you did not place: it is kept with the reason and counts in no total">
               <input
                 type="checkbox"
@@ -400,6 +434,9 @@ function FormBody() {
               </label>
             )}
           </div>
+        )}
+        {canCopy && <CopyFromBet ladder={rollover?.rolloverId} onPick={copyFrom} />}
+        </div>
         )}
 
         {win && (
@@ -452,7 +489,7 @@ function FormBody() {
           </L>
           <L label={skipOn ? 'Total odds' : 'Total odds *'}>
             <span className="relative flex flex-col">
-              <OddsInput value={f.odds} onChange={setTotalOdds} placeholder="2.10, -114, 5/2" aria-label="Odds" />
+              <OddsInput inputRef={oddsRef} value={f.odds} onChange={setTotalOdds} placeholder="2.10, -114, 5/2" aria-label="Odds" />
               {legsEstimate != null &&
                 (!oddsOverride && oddsFromText(f.odds) === legsEstimate ? (
                   <span className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 rounded bg-zinc-900 px-1 text-[11px] text-amber-300" title="The legs' odds multiplied. Type the book's real price over it." data-testid="total-odds-estimated">

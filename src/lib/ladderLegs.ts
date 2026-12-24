@@ -69,6 +69,9 @@ export interface NewLeg {
   odds: number;
   sport?: string;
   game?: string;
+  market?: string;
+  part?: Leg['part'];
+  timeLeft?: string;
   noBrainer?: boolean;
   date?: string;
 }
@@ -80,7 +83,7 @@ export const withLeg = (rung: Bet, leg: NewLeg) => withNewLegs(rung, [leg]);
 export function withNewLegs(rung: Bet, added: NewLeg[]): Pick<BetInput, 'type' | 'legs' | 'noBrainer' | 'odds' | 'fullOdds' | 'betText' | 'part' | 'timeLeft' | 'overtime' | 'gameDate'> {
   const legs: LegInput[] = [
     ...asLegs(rung),
-    ...added.map((leg): LegInput => ({ sport: leg.sport ?? '', game: leg.game ?? '', market: '', selection: leg.selection.trim(), odds: leg.odds, result: 'pending', actual: '', part: 'full', timeLeft: '', ...nbMark(leg.noBrainer) })),
+    ...added.map((leg): LegInput => ({ sport: leg.sport ?? '', game: leg.game ?? '', market: leg.market ?? '', selection: leg.selection.trim(), odds: leg.odds, result: 'pending', actual: '', part: leg.part ?? 'full', timeLeft: leg.timeLeft ?? '', ...nbMark(leg.noBrainer) })),
   ];
   return {
     type: 'combination',

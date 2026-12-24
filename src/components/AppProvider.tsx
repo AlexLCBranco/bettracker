@@ -64,6 +64,8 @@ export interface RolloverAdd {
   ladder?: Ladder;
   /** BT-180: how much of the stake is money added to the ladder since its last rung. */
   more?: number;
+  /** It places picks planned for this ladder: no other bet is copied over them. */
+  picked?: boolean;
   /** BT-49: a shot (not a ladder): what it is now, for the form's "if it wins" preview, and its unit size. */
   shot?: { odds: number; banked: number; stake: number; unitSize: number | null };
   /** BT-137: the win its ladder started from: every rung keeps it. */

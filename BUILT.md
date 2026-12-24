@@ -2,6 +2,10 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
+## 2026-12-24
+- BT-187 — Ladder bets: start from a pending or planned bet (v0.240.0)
+  "Copy from a bet…" in the bet form of a ladder (first bet or next rung) and in its "+ Leg" box lists your pending and planned bets; picking one fills everything but the stake, the money and the goal, with the odds ready to type over.
+
 ## 2026-12-23
 - "Tonight" panel: a game line with every mark is never cut (v0.239.1)
   In the "Tonight" panel, where a browser draws letters wider and even the short names do not fit, the line is drawn a little smaller.

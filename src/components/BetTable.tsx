@@ -1460,7 +1460,7 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, folds, selected,
               {{ dutch: 'from a double dutch deleted since', pp: 'from a PP deleted since', win: 'from a rollover or dutch deleted since', bet: '' }[ladderFromKind(bets)]}
             </div>
           )}
-          {rung && rollover.legFor === rolloverId && <AddLeg key={`${rung.id}:${rollover.legPick?.id ?? ''}`} rung={rung} pick={rollover.legPick} onAdd={(leg) => rollover.putLeg(bets, leg)} onClose={rollover.closeLeg} />}
+          {rung && rollover.legFor === rolloverId && <AddLeg key={`${rung.id}:${rollover.legPick?.id ?? ''}`} rung={rung} pick={rollover.legPick} onAdd={(legs) => rollover.putLeg(bets, legs)} onClose={rollover.closeLeg} />}
           {ladder && chainPending(s.outcome) && <LadderPlan chain={bets} state={isOpen ? 'open' : 'playing'} rollover={rollover} onGoal={goalOpen || hasGoal ? null : () => setGoalOpen(true)} />}
           {ladder && !chainPending(s.outcome) && <LadderAfter chain={bets} rollover={rollover} />}
           {goalOpen && ladder && (

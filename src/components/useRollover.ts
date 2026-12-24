@@ -5,7 +5,7 @@
 import { useState } from 'react';
 import { todayISO } from '@/lib/dates';
 import { betLabel } from '@/lib/dutch';
-import { asLegs, DUTCH_PLAYING, playingDutch, playingRung, withLeg, withNewLegs, type JoinPlan } from '@/lib/ladderLegs';
+import { asLegs, DUTCH_PLAYING, playingDutch, playingRung, withNewLegs, type JoinPlan, type NewLeg } from '@/lib/ladderLegs';
 import { formatMoney, formatOdds } from '@/lib/money';
 import { withAdded } from '@/lib/ladderAdds';
 import { addsFor as addsOf } from '@/lib/ladderSeed';
@@ -32,8 +32,8 @@ export interface Rollover {
   closeLeg(): void;
   /** The planned pick in that box; null when the leg is typed from nothing. */
   legPick: PlannedPick | null;
-  /** One more leg on the rung being played: same stake, the odds multiply. With `legPick`, it leaves the plan. */
-  putLeg(chain: Bet[], leg: { selection: string; odds: number; sport?: string; noBrainer?: boolean; date?: string }): void;
+  /** One more leg on the rung being played (BT-187: or the legs of a combination copied): same stake, the odds multiply. With `legPick`, it leaves the plan. */
+  putLeg(chain: Bet[], legs: NewLeg[]): void;
   /** The ladder's planned picks; one undo step. */
   setPlanned(chain: Bet[], planned: PlannedPick[], label: string): void;
   /** A planned pick goes on the ladder, its odds still his to confirm: a leg of the rung being played, else the next rung. */
@@ -94,6 +94,7 @@ export function useRollover(settle: Settler): Rollover {
           money: s.bankedMoney,
           ladder: ladder ? withAdded(withPlanned({ ...ladderOf(chain), taken: false }, rest), addsFor(chain)) : undefined,
           more: s.waits,
+          picked: picks.length > 0,
           source: ladderSource(chain),
           shot: ladder ? undefined : { odds: s.odds, banked: s.banked, stake: s.stake, unitSize: first.unitSize ?? units.unitSizes[first.money] },
           onSaved: (bet) => {
@@ -170,11 +171,12 @@ export function useRollover(settle: Settler): Rollover {
       }
       notify(placedText(ready.length, waiting));
     },
-    putLeg(chain, leg) {
+    putLeg(chain, legs) {
       const rung = playingRung(chain);
       if (!rung) return notify('That ladder has no rung being played', 'error');
-      const patch = withLeg(rung, leg);
-      const label = `Leg added: ${leg.selection} @ ${formatOdds(leg.odds, 2)}`;
+      const patch = withNewLegs(rung, legs);
+      const added = legs.length > 1 ? 'Legs added' : 'Leg added';
+      const label = `${added}: ${legs.map((l) => `${l.selection} @ ${formatOdds(l.odds, 2)}`).join(', ')}`;
       const key = `rollover:${rung.rolloverId}`;
       if (legPick) {
         const rest = plannedOf(chain).filter((p) => p.id !== legPick.id);
@@ -184,7 +186,7 @@ export function useRollover(settle: Settler): Rollover {
         setLegPick(null);
         setLegFor(null);
       } else void update(rung.id, patch, { label, key }).catch(() => undefined);
-      notify(`Leg added: ${leg.selection} · now @ ${formatOdds(patch.odds, 2)}`);
+      notify(`${added}: ${legs.map((l) => l.selection).join(', ')} · now @ ${formatOdds(patch.odds, 2)}`);
     },
     async join(plan, stake = plan.stake, goal) {
       const id = plan.chain?.[0]!.rolloverId ?? newRolloverId();

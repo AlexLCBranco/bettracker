@@ -1,6 +1,6 @@
 'use client';
 
-import type { FocusEvent, KeyboardEvent } from 'react';
+import type { FocusEvent, KeyboardEvent, Ref } from 'react';
 import { normalizeOddsText, oddsFromText, oddsHint } from '@/lib/money';
 
 /**
@@ -13,6 +13,7 @@ export function OddsInput({
   className = 'field',
   hintClassName = '',
   onBlur,
+  inputRef,
   ...rest
 }: {
   value: string;
@@ -21,6 +22,7 @@ export function OddsInput({
   className?: string;
   hintClassName?: string;
   autoFocus?: boolean;
+  inputRef?: Ref<HTMLInputElement>;
   placeholder?: string;
   onBlur?(e: FocusEvent<HTMLInputElement>, normalized: string): void;
   onKeyDown?(e: KeyboardEvent<HTMLInputElement>): void;
@@ -32,6 +34,7 @@ export function OddsInput({
     <span className="relative flex min-w-0 flex-col">
       <input
         {...rest}
+        ref={inputRef}
         className={`${className} tabular-nums ${bad ? 'border-red-500' : ''}`}
         inputMode="decimal"
         value={value}

@@ -36,23 +36,6 @@ Blocked: waits for gauntlet GT-111
 **Tests:** unit: the split on a fixture with every choice, both answers and no answer, wins and losses; "Both" as two bets. e2e: the section appears with one Angle bet.
 **Estimate:** build ~35 min · suite ~5 min
 
-### BT-187 — Ladder bets: start from a pending or planned bet, as an editable copy
-**In short:** When putting a bet into a ladder, you can pick one of your pending or planned bets and the form fills with a copy you can change before saving.
-**Batch:** H
-**Why (owner, 2026-12-23):** "to start the ladder i should be able to pick one of the current bets i have pending or planned but with editable odds and stuff like that its just a preset changeable copy cause odds change lines change" · "should be applicable to when i wanna add any level or rung or bet into the ladder not just to start one".
-**What:**
-- The bet form opened for a ladder ("Add first bet", "+ Next rung", adding a bet or leg onto a rung) gets "Copy from a bet…" near the top: a searchable list of pending bets and planned bets, each row with bet text, odds, game and date, and a "Pending" or "Planned" mark.
-- Picking one fills: odds, type and legs (a combination's legs too), sport, game, market, selection, bet text, part of game, book, situation, game date, TV / special game, no brainer.
-- It never changes: the stake (stays what the ladder rides), the money type, the Ladder tick and goal.
-- Every filled field stays editable; after the pick, the odds box has focus with its text selected.
-- Copying from a pending bet leaves that bet exactly as it is: a copy, not a move.
-- Copying from a planned bet follows today's rule for planned bets (BT-142 / BT-165): saving takes it off the plan.
-- Picking another bet replaces what the first pick filled; if the owner typed over a filled field, ask once ("Replace what you typed?").
-- New ladder → "pending" keeps working as it does today.
-- Keep the form's alignment; no "…" truncation in the list.
-**Tests:** unit: the copy takes the listed fields and never stake, money or goal; a combination's legs come across. e2e: waiting ladder → "Add first bet" → "Copy from a bet…" → pick a pending bet → change the odds → Save: rung 1 has the new odds and the ladder's stake, the pending bet is unchanged. Same from "+ Next rung" with a planned bet: it leaves the Planned tab.
-**Estimate:** build ~45–60 min · suite ~5 min
-
 ### BT-188 — Ladder goal defaults to 20 units
 **In short:** A new ladder's goal starts filled with 20u of its own money, whatever the starting amount.
 **Batch:** H
