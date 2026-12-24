@@ -30,8 +30,6 @@ export function panelColumns(windowWidth: number, cards: number): number {
   return cards === 0 ? 2 : Math.max(1, Math.min(fit, cards));
 }
 
-const placedAt = (r: BetRow) => (r.kind === 'bet' ? r.bet.createdAt : r.bets.reduce((m, b) => (b.createdAt < m ? b.createdAt : m), r.bets[0]!.createdAt));
-
 export interface PanelRow {
   row: BetRow;
   settled: boolean;
@@ -39,11 +37,9 @@ export interface PanelRow {
   net: number;
 }
 
-/** The day's rows for the panel: open ones first, then in the order they were placed. `all` finds the rest of their groups. */
+/** The day's rows for the panel, in the Bets page's order. `all` finds the rest of their groups. */
 export function panelRows(bets: Bet[], date: string, all: Bet[]): PanelRow[] {
-  return dayRows(bets, date)
-    .map((row) => ({ row, ...rowResult(row, all) }))
-    .sort((a, b) => Number(a.settled) - Number(b.settled) || (placedAt(a.row) < placedAt(b.row) ? -1 : placedAt(a.row) > placedAt(b.row) ? 1 : 0));
+  return dayRows(bets, date).map((row) => ({ row, ...rowResult(row, all) }));
 }
 
 /** A settled card's net: "+H$ 560,00" / "-R$ 1.000,00" (a bonus card's winnings are real), units in the units view. */

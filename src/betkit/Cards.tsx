@@ -5,7 +5,7 @@
 import { MONEY_TEXT } from '@/components/moneyStyle';
 import { OvertimeChip } from '@/components/OvertimeChip';
 import { TONE_BADGE, TONE_EDGE } from '@/components/tone';
-import { cardColumns, CARD_GAP, CARD_WIDTH } from '@/lib/cardLayout';
+import { cardColumns, CARD_GAP, CARD_WIDTH, tallFirst } from '@/lib/cardLayout';
 import type { BetCard, CardCashout, CardLine, CardPill } from '@/lib/cards';
 import { toneOf, TONE_CHIP, type LabelTones } from '@/lib/labelTone';
 
@@ -19,8 +19,8 @@ export const signTone = (n: number) => (n > 0 ? 'text-emerald-400' : n < 0 ? 'te
 export const NoBrainer = () => <span className="ml-1 whitespace-nowrap rounded bg-yellow-400/25 px-1 text-[10px] font-bold uppercase leading-4 tracking-wide text-yellow-200">No brainer</span>;
 
 /** BT-88: "Rollover", "Dutch · Single player". */
-export const CardTag = ({ text, className = '' }: { text: string; className?: string }) => (
-  <span className={`${className} inline-block whitespace-nowrap rounded border border-sky-400/40 bg-sky-400/10 px-1 align-[1px] text-[10px] font-bold uppercase leading-4 tracking-wide text-sky-300`} data-testid="card-tag">{text}</span>
+export const CardTag = ({ text }: { text: string }) => (
+  <span className="inline-block whitespace-nowrap rounded border border-sky-400/40 bg-sky-400/10 px-1 align-[1px] text-[10px] font-bold uppercase leading-4 tracking-wide text-sky-300" data-testid="card-tag">{text}</span>
 );
 
 /** The bet's marks: no brainer, TV and special games (BT-120), its label. */
@@ -33,9 +33,9 @@ export const Marks = ({ card, tones }: { card: Pick<BetCard, 'noBrainer' | 'tags
 );
 
 /** BT-117: "Cashed out H$ 850,00 · -H$ 150,00 · woulda lost", wrapping rather than cut. */
-function CashoutLine({ c, small }: { c: CardCashout; small?: boolean }) {
+function CashoutLine({ c }: { c: CardCashout }) {
   return (
-    <div className={`${small ? 'text-[11px] leading-4' : 'mt-1 text-xs'} tabular-nums text-zinc-400 [overflow-wrap:anywhere]`} data-testid="card-cashout">
+    <div className="text-[11px] leading-4 tabular-nums text-zinc-400 [overflow-wrap:anywhere]" data-testid="card-cashout">
       <span title={c.title}>{c.text}</span>
       {' · '}
       <span className={`font-semibold ${signTone(c.net)}`} data-testid="card-cashout-net">
@@ -53,75 +53,77 @@ function CashoutLine({ c, small }: { c: CardCashout; small?: boolean }) {
 /** BT-186: a card's lines as drawn: a ladder's dutch rung above its splits. */
 export const drawnLines = (card: BetCard) => card.lines.flatMap((l) => (l.rung ? [l.rung, l] : [l]));
 
+/** One line under a card: its name on the whole width, then its odds, stake and actual with its result, so every line is as high. */
 function Line({ line }: { line: CardLine }) {
   return (
     <li className={`border-t border-zinc-800 py-1 ${line.split ? 'pl-3' : ''}`} data-testid="card-line">
+      <div className="text-xs font-medium text-zinc-200 [overflow-wrap:anywhere]">
+        {line.text}
+        {line.noBrainer && <NoBrainer />}
+      </div>
       <div className="flex items-start justify-between gap-2">
-        <span className="text-xs font-medium text-zinc-200 [overflow-wrap:anywhere]">
-          {line.text}
-          {line.noBrainer && <NoBrainer />}
+        <span className="text-[11px] leading-4 tabular-nums text-zinc-500 [overflow-wrap:anywhere]">
+          {[line.odds && `@ ${line.odds}`, line.stake].filter(Boolean).join(' · ')}
+          {line.actual && <span className="text-zinc-400">{line.odds || line.stake ? ' · ' : ''}{line.actual}</span>}
         </span>
         <span className="flex shrink-0 items-center gap-1">
           {line.overtime && <OvertimeChip mark={line.overtime} />}
           <Pill pill={line.pill} small />
         </span>
       </div>
-      {(line.odds || line.stake || line.actual) && (
-        <div className="text-[11px] leading-4 tabular-nums text-zinc-500">
-          {[line.odds && `@ ${line.odds}`, line.stake].filter(Boolean).join(' · ')}
-          {line.actual && <span className="text-zinc-400">{line.odds || line.stake ? ' · ' : ''}{line.actual}</span>}
-        </div>
-      )}
-      {line.cashout && <CashoutLine c={line.cashout} small />}
+      {line.cashout && <CashoutLine c={line.cashout} />}
     </li>
   );
 }
 
-/** `net`: BT-119, what a settled card made or lost, at the right of its stake line; `banked`: "3,4u banked", under it (the day panel passes both). */
+/**
+ * `net`: BT-119, what a settled card made or lost, at the right of its stake line; `banked`: "3,4u banked", under it, at
+ * the right of the tags (the day panel passes both).
+ * BT-196: two heights. The name always has room for two lines, the row of tags always has its place (what happened and a
+ * cash-out sit in it), and a card with lines has room for two. A card with more to say grows; the cards of its row grow with
+ * it (a grid stretches them).
+ */
 export function Card({ card, tones, net, banked }: { card: BetCard; tones: LabelTones; net?: { value: number; text: string }; banked?: string }) {
   return (
     <div className={`rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2.5 font-sans text-zinc-100 ${TONE_EDGE[card.pill.tone]}`} style={{ width: CARD_WIDTH }} data-testid="bet-card" data-kind={card.kind}>
-      <div className="flex items-start justify-between gap-2">
-        <span className="text-sm font-semibold leading-5 [overflow-wrap:anywhere]">
-          {card.tag && <CardTag text={card.tag} className="mr-1.5" />}
-          {card.title}
-          {card.count && <span className="ml-1 whitespace-nowrap text-[11px] font-normal text-zinc-500">{card.count}</span>}
-        </span>
-        <span className="flex shrink-0 items-center gap-1">
-          {card.overtime && <OvertimeChip mark={card.overtime} />}
-          <Pill pill={card.pill} />
-        </span>
+      <div className="min-h-[58px]">
+        <div className="flex items-start justify-between gap-2">
+          <span className="text-sm font-semibold leading-5 [overflow-wrap:anywhere]">
+            {card.title}
+            {card.count && <span className="ml-1 whitespace-nowrap text-[11px] font-normal text-zinc-500">{card.count}</span>}
+          </span>
+          <span className="flex shrink-0 items-center gap-1">
+            {card.overtime && <OvertimeChip mark={card.overtime} />}
+            <Pill pill={card.pill} />
+          </span>
+        </div>
+        {card.game && <div className="mt-0.5 text-[11px] leading-4 text-zinc-400 [overflow-wrap:anywhere]">{card.game}</div>}
       </div>
-      {card.game && <div className="mt-0.5 text-[11px] leading-4 text-zinc-400 [overflow-wrap:anywhere]">{card.game}</div>}
       <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 tabular-nums">
         <span className="whitespace-nowrap text-base font-bold" title={card.oddsTitle} data-testid="card-odds">
           @ {card.odds}
         </span>
         <span className={`whitespace-nowrap text-sm font-semibold ${MONEY_TEXT[card.money] || 'text-zinc-300'}`}>{card.stake}</span>
-        {(net || banked) && (
-          <span className="ml-auto flex flex-col items-end whitespace-nowrap text-sm font-semibold">
-            {net && <span className={signTone(net.value)} data-testid="card-net">{net.text}</span>}
-            {banked && <span className="text-sky-300" data-testid="card-banked">{banked}</span>}
-          </span>
-        )}
+        {net && <span className={`ml-auto whitespace-nowrap text-sm font-semibold ${signTone(net.value)}`} data-testid="card-net">{net.text}</span>}
       </div>
-      {card.cashout && <CashoutLine c={card.cashout} />}
-      {(card.noBrainer || card.label || card.tags?.length) && (
-        <div className="mt-1.5 flex flex-wrap gap-1">
-          <Marks card={card} tones={tones} />
-        </div>
-      )}
-      {card.actual && <div className="mt-1.5 text-xs text-zinc-300 [overflow-wrap:anywhere]">→ {card.actual}</div>}
-      {card.lines.length > 0 && <ul className="mt-2">{drawnLines(card).map((l, i) => <Line key={i} line={l} />)}</ul>}
+      <div className="mt-1.5 flex min-h-[18px] flex-wrap items-center gap-1" data-testid="card-tags">
+        {/* not before the name, where it took half of one of its two lines */}
+        {card.tag && <CardTag text={card.tag} />}
+        <Marks card={card} tones={tones} />
+        {card.cashout && <CashoutLine c={card.cashout} />}
+        {card.actual && <span className="text-xs leading-4 text-zinc-300 [overflow-wrap:anywhere]">→ {card.actual}</span>}
+        {banked && <span className="ml-auto whitespace-nowrap text-xs font-semibold leading-4 text-sky-300" data-testid="card-banked">{banked}</span>}
+      </div>
+      {card.lines.length > 0 && <ul className="mt-2 min-h-[82px]">{drawnLines(card).map((l, i) => <Line key={i} line={l} />)}</ul>}
     </div>
   );
 }
 
-/** The cards side by side: equal-width columns, transparent between and around the cards. */
+/** The cards side by side in rows, tall ones first (BT-196): equal-width columns, a row's cards as high as each other, transparent between and around them. */
 export function CardSheet({ cards, tones }: { cards: BetCard[]; tones: LabelTones }) {
   return (
-    <div className="grid items-start" style={{ gridTemplateColumns: `repeat(${cardColumns(cards.length)}, ${CARD_WIDTH}px)`, gap: CARD_GAP, width: 'max-content', background: 'transparent' }} data-testid="card-sheet">
-      {cards.map((c) => (
+    <div className="grid" style={{ gridTemplateColumns: `repeat(${cardColumns(cards.length)}, ${CARD_WIDTH}px)`, gap: CARD_GAP, width: 'max-content', background: 'transparent' }} data-testid="card-sheet">
+      {tallFirst(cards, (c) => c).map((c) => (
         <Card key={c.key} card={c} tones={tones} />
       ))}
     </div>

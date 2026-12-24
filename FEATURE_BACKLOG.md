@@ -36,20 +36,4 @@ Blocked: waits for gauntlet GT-111
 **Tests:** unit: the split on a fixture with every choice, both answers and no answer, wins and losses; "Both" as two bets. e2e: the section appears with one Angle bet.
 **Estimate:** build ~35 min · suite ~5 min
 
-### BT-196 — Day cards: two sizes, in even rows
-**In short:** A day's cards come in two heights only, and line up in rows you read left to right.
-**Batch:** K
-**Why (owner, 2026-12-23, on a day's cards):** "i still think that the cards could be displayed in a better way where like the cards stay consistent in size most of the time" · on the two layouts drawn in chat: "2 sizes i guess the dead space defeats the point of cards cause cards are supposed to be a prettier display of the bets".
-**Read in the code (Claude chat):** the day panel fills 2 or 3 newspaper columns top to bottom (`columnCount` in `src/components/DayPanel.tsx`), every card as tall as its text; a long name or a tags row makes one card taller than its neighbour.
-**What:**
-- Two heights: a short card (a bet with nothing under it) and a tall card (a dutch, a rollover, a ladder or a combination: room for two lines under it).
-- The name always has room for two lines and the tags row always has its place, so neither changes a card's height.
-- Rows, read left to right, in place of columns read top to bottom. Tall cards first, then short ones; inside each size, the order of the Bets page.
-- A card with more than two lines under it (three legs, three splits) grows, and its row with it. Never hide a line behind "+1 more".
-- Width (280px), the room between cards and the number of columns stay as they are.
-- "Copy cards" uses the same look. The cards the whiteboard draws keep their kit names; if this would change their size there, say so in the build notes.
-- No "…" truncation.
-**Tests:** unit: the order (tall first, then short, Bets page order inside). e2e: a day with three dutches and three plain bets shows two rows of three, every card in a row the same height.
-**Estimate:** build ~45–60 min · suite ~5 min
-
 ## Held (needs the owner's "go"; never built from "build the backlog")

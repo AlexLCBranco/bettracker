@@ -1,5 +1,4 @@
-// BT-119: a day's panel is a tall drawer: no sideways scroll at 1366 or 1920 px, no card cut, open bets first then in
-// the order placed, each settled card with its net, the header pinned while the cards scroll; a click outside closes.
+// BT-119: a day's panel is a tall drawer: no sideways scroll at 1366 or 1920 px, no card cut, each settled card with its net, the header pinned while the cards scroll; a click outside closes.
 import { createBet, expect, test, viewMenu } from './helpers';
 
 test('BT-119: the day panel lays out 13 bets with nothing hidden', async ({ page, request, tag }) => {
@@ -26,7 +25,8 @@ test('BT-119: the day panel lays out 13 bets with nothing hidden', async ({ page
   const co = await createBet(request, { ...day, betText: `${tag} cashed`, stake: 100, odds: 2, result: 'cash-out', cashout: 80 });
   keys.push({ key: `bet:${co.id}`, open: false });
   expect(keys).toHaveLength(13);
-  const expected = [...keys.filter((k) => k.open), ...keys.filter((k) => !k.open)].map((k) => k.key);
+  // BT-196: the dutch and the rollover first, then the rest, inside each the Bets page's order
+  const tall = (k: string) => !k.startsWith('bet:');
 
   await page.goto('/analytics');
   await (await viewMenu(page)).getByRole('radio', { name: 'Real R$' }).click();
@@ -58,11 +58,15 @@ test('BT-119: the day panel lays out 13 bets with nothing hidden', async ({ page
       expect(c.left).toBeGreaterThanOrEqual(edge.left);
       expect(c.right).toBeLessThanOrEqual(edge.right + 0.5);
     }
-    // placed order, open first, reading down then across
-    expect(cards.map((c) => c.key)).toEqual(expected);
-    const xs = cards.map((c) => Math.round(c.left));
-    expect(new Set(xs).size).toBe(3);
-    for (let i = 1; i < cards.length; i++) expect(xs[i]!).toBeGreaterThanOrEqual(xs[i - 1]!);
+    // tall cards first, in rows of three read left to right, a row's cards as high as each other
+    expect(cards.map((c) => tall(c.key!))).toEqual(cards.map((_, i) => i < 2));
+    expect(cards.map((c) => c.key).sort()).toEqual(keys.map((k) => k.key).sort());
+    for (let i = 0; i < cards.length; i++) {
+      const start = cards[i - (i % 3)]!;
+      expect(cards[i]!.top).toBeCloseTo(start.top, 0);
+      expect(cards[i]!.height).toBeCloseTo(start.height, 0);
+      expect(cards[i]!.left - start.left).toBeCloseTo((i % 3) * 312, 0);
+    }
     // each settled card shows a net, an open one none
     for (const k of keys) await expect(panel.locator(`[data-key="${k.key}"]`).getByTestId('card-net')).toHaveCount(k.open ? 0 : 1);
     await expect(panel.locator(`[data-key="bet:${co.id}"]`).getByTestId('card-net')).toHaveText('-R$ 20,00');

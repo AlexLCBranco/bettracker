@@ -5,6 +5,13 @@ export const CARD_WIDTH = 280;
 export const CARD_GAP = 32;
 export const MAX_COLUMNS = 4;
 
+/**
+ * BT-196: cards come in two heights: short (nothing under the bet) and tall (a dutch, a rollover, a ladder or a
+ * combination: lines under it). Tall ones first, the order given kept inside each size; read in rows, left to right.
+ */
+export const isTall = (card: { lines: unknown[] }) => card.lines.length > 0;
+export const tallFirst = <T>(items: T[], cardOf: (item: T) => { lines: unknown[] }): T[] => [...items.filter((x) => isTall(cardOf(x))), ...items.filter((x) => !isTall(cardOf(x)))];
+
 /** Equal-width columns: one per card up to MAX_COLUMNS. */
 export const cardColumns = (count: number) => Math.max(1, Math.min(MAX_COLUMNS, count));
 

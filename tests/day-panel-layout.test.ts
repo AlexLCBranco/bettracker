@@ -1,8 +1,10 @@
 // BT-119: the day panel's columns, width, card order and nets.
 import { describe, expect, it } from 'vitest';
-import { CARD_GAP, CARD_WIDTH } from '@/lib/cardLayout';
-import { cardAmounts, netText, panelColumns, panelRows, panelWidth } from '@/lib/dayPanel';
-import { bet } from './helpers';
+import { CARD_GAP, CARD_WIDTH, tallFirst } from '@/lib/cardLayout';
+import { rowCard } from '@/lib/cards';
+import type { BetRow } from '@/lib/dutch';
+import { cardAmounts, dayRows, netText, panelColumns, panelRows, panelWidth } from '@/lib/dayPanel';
+import { bet, leg } from './helpers';
 
 const at = (n: number) => `2026-12-14T12:00:${String(n).padStart(2, '0')}.000Z`;
 const day = { placedDate: '2026-12-14', gameDate: '2026-12-14' };
@@ -20,7 +22,7 @@ describe('the day panel layout', () => {
     expect(panelWidth(3)).toBeLessThan(1366);
   });
 
-  it('open bets first, then in the order placed; settled ones carry their net', () => {
+  it('the Bets page order, tall cards first and then the short ones (BT-196); settled ones carry their net', () => {
     const won = bet({ ...day, betText: 'won', result: 'won', odds: 1.56, stake: 1000, createdAt: at(1) });
     const open1 = bet({ ...day, betText: 'open 1', createdAt: at(2) });
     const lost = bet({ ...day, betText: 'lost', result: 'lost', createdAt: at(3) });
@@ -28,13 +30,17 @@ describe('the day panel layout', () => {
     const d2 = bet({ ...day, dutchId: 'd', betText: 'split 2', createdAt: at(5) });
     const all = [lost, d2, won, open1, d1];
     const rows = panelRows(all, '2026-12-14', all);
-    expect(rows.map((r) => (r.row.kind === 'bet' ? r.row.bet.betText : 'dutch'))).toEqual(['open 1', 'dutch', 'won', 'lost']);
-    expect(rows.map((r) => [r.settled, r.net])).toEqual([
-      [false, 0],
-      [false, 0],
-      [true, 560],
-      [true, -100],
+    const name = (r: BetRow) => (r.kind === 'bet' ? r.bet.betText : 'dutch');
+    expect(rows.map((r) => [name(r.row), r.settled, r.net])).toEqual([
+      ['lost', true, -100],
+      ['dutch', false, 0],
+      ['won', true, 560],
+      ['open 1', false, 0],
     ]);
+    expect(rows.map((r) => r.row)).toEqual(dayRows(all, '2026-12-14'));
+    const combo = bet({ ...day, betText: 'combo', type: 'combination', legs: [leg(), leg()], createdAt: at(6) });
+    const more = panelRows([...all, combo], '2026-12-14', [...all, combo]).map((r) => r.row);
+    expect(tallFirst(more, (r) => rowCard(r)).map(name)).toEqual(['dutch', 'combo', 'lost', 'won', 'open 1']);
     expect(netText(rows[2]!.row, 560, false)).toBe('+R$ 560,00');
     expect(netText({ kind: 'bet', bet: bet({ money: 'hypothetical' }) }, -1000, false)).toBe('-H$ 1.000,00');
     expect(netText({ kind: 'bet', bet: bet({ unitSize: 100 }) }, 50, true)).toBe('+0,5u');

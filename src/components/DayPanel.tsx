@@ -1,8 +1,8 @@
 'use client';
 
 // BT-119: a tall drawer on the right of the window (never a small box, never a sideways scroll): the header pinned,
-// the cards in 2 or 3 equal columns filled top to bottom (CSS columns, balanced, so no column holds a hole bigger than
-// a card), open bets first then in the order placed, each card with what it made, lost or has banked. Esc or a click outside closes it.
+// the cards in 2 or 3 equal columns, in even rows read left to right (BT-196: tall cards first, then short ones, inside each
+// size the Bets page's order), each card with what it made, lost or has banked. Esc or a click outside closes it.
 // BT-91: the Calendar's day panel: the day's figures and links on top, then its bets as the very cards the gauntlet
 // whiteboard draws (src/betkit/Cards.tsx, same width and gap, no second style). One component, so the first design is
 // easy to change. Which bets: src/lib/dayPanel.ts. BT-93: the day's note sits under its figures.
@@ -16,6 +16,7 @@ import { useUnitsView } from './Money';
 import { Card } from '@/betkit/Cards';
 import type { CalendarDay } from '@/lib/calendar';
 import { CARD_GAP, CARD_WIDTH, betCards } from '@/lib/cards';
+import { tallFirst } from '@/lib/cardLayout';
 import { cardAmounts, cardHref, panelColumns, panelRows, panelWidth, PANEL_PAD } from '@/lib/dayPanel';
 import { footballDayUrl, nbaSlateUrl, whiteboardDayUrl } from '@/lib/dayLinks';
 import { formatDayHeader } from '@/lib/dates';
@@ -41,8 +42,11 @@ interface Props {
 export function DayPanel({ date, day, bets, fmt, close, step, canStep, open }: Props) {
   const { names, dutchNotes, labelTones, bets: all } = useApp();
   const [unitsView] = useUnitsView();
-  const rows = useMemo(() => panelRows(bets, date, all), [bets, date, all]);
-  const cards = useMemo(() => betCards(rows.map((r) => r.row), { unitsView, names, dutchNotes, all }), [rows, unitsView, names, dutchNotes, all]);
+  const cards = useMemo(() => {
+    const rows = panelRows(bets, date, all);
+    const drawn = betCards(rows.map((r) => r.row), { unitsView, names, dutchNotes, all });
+    return tallFirst(rows.map((row, i) => ({ row, card: drawn[i]! })), (x) => x.card);
+  }, [bets, date, all, unitsView, names, dutchNotes]);
   // as many columns as the window fits (2 or 3)
   const [winWidth, setWinWidth] = useState(1920);
   useEffect(() => {
@@ -120,19 +124,18 @@ export function DayPanel({ date, day, bets, fmt, close, step, canStep, open }: P
             {day?.banked.length ? 'What was banked this day is listed on the day of its newest bet' : `No bets on ${label}`}
           </p>
         ) : (
-          <div style={{ columnCount: columns, columnGap: CARD_GAP, width: columns * CARD_WIDTH + (columns - 1) * CARD_GAP }} data-testid="panel-cards">
-            {cards.map((c, i) => (
+          <div className="grid" style={{ gridTemplateColumns: `repeat(${columns}, ${CARD_WIDTH}px)`, columnGap: CARD_GAP, rowGap: CARD_GAP / 2 }} data-testid="panel-cards">
+            {cards.map(({ row, card: c }) => (
               <button
                 key={c.key}
                 type="button"
-                className="block break-inside-avoid rounded-lg text-left outline-offset-2 hover:brightness-125"
-                style={{ marginBottom: CARD_GAP / 2 }}
+                className="flex rounded-lg text-left outline-offset-2 hover:brightness-125"
                 onClick={() => open(cardHref(date, c.key))}
                 title="Open this bet on the Bets page"
                 data-testid="panel-card"
                 data-key={c.key}
               >
-                <Card card={c} tones={labelTones} {...cardAmounts(rows[i]!, all, unitsView)} />
+                <Card card={c} tones={labelTones} {...cardAmounts(row, all, unitsView)} />
               </button>
             ))}
           </div>
