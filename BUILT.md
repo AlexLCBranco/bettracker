@@ -31,6 +31,7 @@ Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never 
   Nothing changes on screen here: when a ladder goes on to a later day, the whiteboard can still show its bets on the earlier day's games (gauntlet GT-106).
 
 ### Internal
+- Full checks that wait stand in line, first come first served; a session the build runner started goes first (`scripts/full-check.mjs`, backlogkit BL-77)
 - Only one full check runs on the PC at a time: a second one waits its turn (`scripts/full-check.mjs`, backlogkit BL-76)
 
 ## 2026-12-22
