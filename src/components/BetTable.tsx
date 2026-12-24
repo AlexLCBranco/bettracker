@@ -11,6 +11,7 @@ import { WhatIfPanel, type WhatIfControl } from './WhatIf';
 import { dutchIfs } from '@/lib/dutchIfs';
 import { footballDayUrl, nbaSlateUrl, whiteboardDayUrl } from '@/lib/dayLinks';
 import { BigDayChip } from './BigDay';
+import { DayOrderButton, type OrderControl } from './DayOrder';
 import { DayNoteChip } from './DayNote';
 import { duplicateForm } from '@/lib/form';
 import { isEstimated } from '@/lib/voidLegs';
@@ -479,6 +480,8 @@ interface TableProps {
   games?: GamesControl;
   /** BT-175: the days showing their swing; without it no day has the switch. */
   swing?: SwingControl;
+  /** BT-203: the order of each day's bets (`days` comes in it already); without it no band has the menu. */
+  order?: OrderControl;
   /** What it says with no rows; '' = nothing (the rows of `top` are all there is). */
   empty?: string;
   /** BT-58: a subtotal row after each week (the All tab). */
@@ -503,7 +506,7 @@ export interface GamesControl {
  * two lines: the bet text (wraps, never cut) and a muted line with game, sport, market, book and tags. A dutch is a
  * summary row with one such block per split under it. A click selects a row (keyboard settling), a double click edits.
  */
-export function BetTable({ days, selected, select, settle, annotating, annotate, rollover, multi = NO_KEYS, desc = NO_DESC, whatIf = NO_WHATIF, games = NO_GAMES, swing, empty = 'No bets yet. Type one in the quick-add line above.', weekly = false, ladderLog, hideLegs = false, top }: TableProps) {
+export function BetTable({ days, selected, select, settle, annotating, annotate, rollover, multi = NO_KEYS, desc = NO_DESC, whatIf = NO_WHATIF, games = NO_GAMES, swing, order, empty = 'No bets yet. Type one in the quick-add line above.', weekly = false, ladderLog, hideLegs = false, top }: TableProps) {
   const folds = useFolds(hideLegs);
   const [unitsView] = useUnitsView();
   const { names, gameLinks, bets: allBets, dutchNotes } = useApp();
@@ -555,7 +558,7 @@ export function BetTable({ days, selected, select, settle, annotating, annotate,
             </tr>
           )}
           {days.map((d, di) => (
-            <SwingContext.Provider key={`${d.date}-${d.rows[0] ? rowKey(d.rows[0]) : `skipped-${d.section ?? ''}`}`} value={!!swing && (swing.all || swing.days.has(d.date))}>
+            <SwingContext.Provider key={`${d.date}-${d.rows[0] ? rowKey((d.asAdded ?? d.rows)[0]!) : `skipped-${d.section ?? ''}`}`} value={!!swing && (swing.all || swing.days.has(d.date))}>
               {/* BT-151: a gap before each day but the first */}
               {!d.flat && di > 0 && (
                 <tr aria-hidden data-testid="day-gap">
@@ -587,12 +590,12 @@ export function BetTable({ days, selected, select, settle, annotating, annotate,
                         <>
                           <GamesToggle on={games.days.has(d.date)} date={d.date} onClick={() => games.toggle(d.date)} />
                           {/* BT-75: the day as a picture of cards */}
-                          <CopyCardsButton rows={d.rows} date={formatDate(d.date).slice(0, 5)} />
+                          <CopyCardsButton rows={d.asAdded ?? d.rows} date={formatDate(d.date).slice(0, 5)} />
                         </>
                       )}
                       {/* BT-93: the day's note, the same one the Calendar shows */}
                       <DayNoteChip date={d.date} open={noteDay === `${d.section ?? ''}${d.date}`} onOpen={(o) => setNoteDay(o ? `${d.section ?? ''}${d.date}` : null)} />
-                      <DayMenu date={d.date} rows={d.rows} games={games} swing={swing} openNote={() => setNoteDay(`${d.section ?? ''}${d.date}`)} />
+                      <DayMenu date={d.date} rows={d.asAdded ?? d.rows} games={games} swing={swing} openNote={() => setNoteDay(`${d.section ?? ''}${d.date}`)} />
                     </span>
                     <span className="flex flex-col items-end tabular-nums text-zinc-400" data-testid="day-totals">
                       {d.nets.length > 0 && (
@@ -622,6 +625,7 @@ export function BetTable({ days, selected, select, settle, annotating, annotate,
                         </span>
                         {/* BT-97 */}
                         <SwingTotal bets={d.rows.flatMap(rowBets)} testId="day-swing" className="ml-2" />
+                        {order && <DayOrderButton control={order} />}
                         {swing && <SwingSwitch date={d.date} control={swing} />}
                       </span>
                     </span>
@@ -630,7 +634,7 @@ export function BetTable({ days, selected, select, settle, annotating, annotate,
               </tr>
               )}
               {games.days.has(d.date) ? (
-                <DayGameRows date={d.date} games={dayGames(d.rows, names, gameLinks)} onPick={games.pick} />
+                <DayGameRows date={d.date} games={dayGames(d.asAdded ?? d.rows, names, gameLinks)} onPick={games.pick} />
               ) : mergeHalves(d.rows, allBets, dutchNotes).map(({ row: r, twin }, i, drawn) => {
                 const rows = drawn.map((x) => x.row);
                 const block = blockAt(rows, i);

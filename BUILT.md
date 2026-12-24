@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-24
+- BT-203 — Choose the order of a day's bets (v0.259.0)
+  Each day has an "Order" menu left of "Swing": as added, newest or oldest first, by game, by start time, wins, losses, pending or no brainers first; one choice for every day, kept after a reload, and ← goes back.
 - BT-199 — The day's band says when it is a big day (v0.258.0)
   A small mark with the name ("Christmas Day", "Opening night", "Cup final", "Derby") stands next to the date on the day's band, in the "Tonight" panel and on the Calendar; pointing at it says why the day matters.
 - BT-198 — Start a ladder rung from an existing bet or dutch (v0.257.0)

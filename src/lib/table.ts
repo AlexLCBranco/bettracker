@@ -36,6 +36,8 @@ export interface DayGroup {
   record: DayRecord;
   /** BT-95: on the Open tab, which group the day is in ("Ready to settle" or "Later"); BT-114: "Finishing today" on Today. */
   section?: 'ready' | 'later' | 'finishing';
+  /** BT-203: the rows before the order picked for the table: what the day's cards and games are made from. */
+  asAdded?: BetRow[];
   /** BT-108: drawn without its day heading (the Today tab). */
   flat?: boolean;
 }

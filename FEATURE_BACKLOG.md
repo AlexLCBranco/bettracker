@@ -18,14 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-203 — Choose the order of a day's bets
-**In short:** A menu on the day's band puts that day's bets in the order you pick: by game, wins first, losses first, no brainers first and more.
-**Batch:** I
-**Why (owner, 2026-12-24):** "there should be a filter/better worded button here where i get to choose the order of how i wanna display the bets of a day like per game or wins first or losses first or by date starting from latest or oldest". And: "show no brainers first but only that day no brainers like if its a rollover where one of the splits is a no brainer from a different day that doesnt count".
-**What:** A button "Order" on the band, left of "Swing", with the current choice in words ("Order: by game"). The list: As added (today's order, the default) · Newest first · Oldest first · By game (bets on the same game together, games by start time) · By start time · Wins first · Losses first · Pending first · No brainers first. "No brainers first" counts a row only when its no brainer pick is played that day: a rollover or ladder whose marked bet belongs to another day is not one that day. Inside any choice the rest keep today's order. One choice for the whole page, shown on every band, kept after a reload, and a step of ← → (`useView`). Drawing only: no count, total, card or key order changes meaning; arrows follow the order drawn. The whiteboard's Bets widget keeps its own order. Claude chat's choice, not the owner's words: one choice for every day instead of one per day; say so in the report.
-**Tests:** unit: each order on a day with a win, a loss, a pending, two games, a no brainer and a rollover whose no brainer is from another day. e2e: pick "Wins first", reload, still that; ← goes back.
-**Estimate:** build ~45 min · suite ~5 min
-
 ### BT-210 — Today's band: a link to NBA Nightly
 **In short:** Today's day in the Bets table gets a "Nightly" link that opens NBA Nightly, the site he uses to follow the night's games.
 **Batch:** I

@@ -9,6 +9,7 @@ import { rangeKeys, selectedRows, toggleKey, topKey } from '@/lib/selection';
 import { mergeHalves } from '@/lib/table';
 import { Autocomplete } from '@/components/Autocomplete';
 import { BetTable, COLS } from '@/components/BetTable';
+import { useDayOrder } from '@/components/DayOrder';
 import { usePlannedRows } from '@/components/PlannedBets';
 import { notPlaced } from '@/lib/plannedBets';
 import { pickForm } from '@/lib/planForm';
@@ -36,6 +37,7 @@ import { filterChips, withoutChip, type FilterChip } from '@/lib/filterChips';
 import { applyGroups, GROUP_LABEL, groupHref, hasDateGroup, matchGroup, parseGroups, withoutGroup, withoutGroups } from '@/lib/groupFilter';
 import { daysWithGame } from '@/lib/gamesInvolved';
 import { betStart } from '@/lib/boxScore';
+import { orderDays } from '@/lib/dayOrder';
 import type { GamesControl } from '@/components/BetTable';
 import { formatMoney } from '@/lib/money';
 import { byMoney } from '@/lib/scope';
@@ -177,10 +179,12 @@ function Bets() {
     setToText('');
     setGameFilter(null);
   };
+  // BT-203: the order of each day's bets, before the keys, so the arrows follow what is drawn
+  const order = useDayOrder();
   const days = useMemo(() => {
     const d = tabDays(filtered, tab, today, startOf);
-    return gameFilter ? daysWithGame(d, gameFilter.key) : d;
-  }, [filtered, tab, today, gameFilter, startOf]);
+    return orderDays(gameFilter ? daysWithGame(d, gameFilter.key) : d, order.order, nba);
+  }, [filtered, tab, today, gameFilter, startOf, order.order, nba]);
   const shown = useMemo(() => tabBets(days), [days]);
   const allKeys = useMemo(() => rowKeys(days), [days]);
   // BT-149: the half of a split shot drawn in the other half's row: the arrows skip it, and picking that row picks both
@@ -634,6 +638,7 @@ function Bets() {
             whatIf={whatIf}
             games={games}
             swing={swing}
+            order={order}
             top={planned.rows}
             days={tableDays}
             hideLegs
