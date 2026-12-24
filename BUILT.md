@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-24
+- BT-209 — Analytics: a page for every player and every team (v0.253.0)
+  Analytics has a "Players & teams" tab with a search box and two lists per sport; a click (or the name in the "Tonight" panel's record) opens that player's or team's page with the record, net, ROI, small tables, biggest swings and every bet, and its ⋯ menu joins two names of the same player ("Same player as…").
 - BT-208 — Analytics: the biggest swings, by player and game (v0.252.0)
   Analytics (Overview, under "On the line") ranks the nights where the most money hung on one player's number; a night opens into its picks ("30 pts · needed 30 · had 28 · missed by 2") and each pick into its dutches, ladders and rollovers, with switches for All, Cost me, Paid me and near misses only.
 - BT-207 — A bet on part of a game says what the player had coming in (v0.251.0)

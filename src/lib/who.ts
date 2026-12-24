@@ -1,0 +1,304 @@
+// BT-209: Analytics' "Players & teams": every player and team he has bet on, and the page of each. Pure;
+// src/components/WhoTab.tsx draws it.
+//
+// Counting is the rail's (src/lib/marketRecord.ts): a bet is on someone when EVERY leg of it is, same sport; a dutch counts
+// once by its splits on them, a rollover or ladder once. Where they are only one of the legs the bet is "Also in": listed,
+// in no figure. A team also has the bets "in its games": every leg on one of its games, whoever the pick is on. The app has
+// no rosters, so nothing here says which team a player is on. Kinds of money are never added together.
+
+import { groupKeyFn, type Dimension } from './analytics';
+import { ONE_ON_ONE } from './bigSwings';
+import { nbaTeamName, teamOf } from './boxScore';
+import { countBets } from './dutch';
+import { isOver, netsOf, newestOf, pastBet, rowsOf, whoId, whoOf, type PastBet, type RecordNet } from './marketRecord';
+import { realStake } from './money';
+import { normalize } from './normalize';
+import { PARTS, type GamePart } from './part';
+import { collapseRollovers } from './rollover';
+import type { SameNames } from './sameNames';
+import { displayGame } from './table';
+import { gameTeams, isFootball, splitGames, tidyText, type NameCasing } from './tidy';
+import { MONEY, type Bet, type Leg, type Money } from './types';
+import { asUnitBets } from './units';
+
+export interface WhoContext {
+  /** The NBA team names (`teamIndex`). */
+  teams: Map<string, string>;
+  same: SameNames;
+  names: NameCasing;
+}
+
+export interface Who {
+  id: string;
+  kind: 'player' | 'team';
+  name: string;
+  sport: string;
+  /** The names joined to this one, by their own ids. */
+  aka: { id: string; name: string }[];
+}
+
+export const whoHref = (id: string) => `/analytics?tab=who&id=${encodeURIComponent(id)}`;
+const sportIn = (id: string) => id.slice(0, id.indexOf('|'));
+const keyIn = (id: string) => id.slice(id.indexOf('|') + 1);
+
+/** The teams playing in a leg's game, by id. None in a sport of one against one: those two are players. */
+function sidesOf(l: Pick<Leg, 'game' | 'sport'>, { teams }: WhoContext): { typed: string; name: string }[] {
+  if (ONE_ON_ONE.test(l.sport)) return [];
+  return splitGames(l.game)
+    .flatMap(gameTeams)
+    .map((side) => ({ typed: whoId(l.sport, (isFootball(l.sport) ? null : teamOf(teams, side)) ?? normalize(side)), name: side }));
+}
+
+/** Everyone the bets name. `all`: every bet, so that a period or a kind of money changes nobody's name or kind. */
+export function whoDirectory(all: Bet[], ctx: WhoContext): Map<string, Who> {
+  const spelt = new Map<string, Map<string, number>>();
+  const sport = new Map<string, string>();
+  const sides = new Set<string>();
+  const said = (typed: string, name: string, l: Leg) => {
+    const by = spelt.get(typed) ?? new Map<string, number>();
+    const text = tidyText(name, ctx.names);
+    spelt.set(typed, by.set(text, (by.get(text) ?? 0) + 1));
+    if (!sport.has(typed)) sport.set(typed, l.sport.trim());
+  };
+  for (const l of all.flatMap((b) => b.legs)) {
+    const who = whoOf(l, ctx.teams, ctx.same);
+    if (who) said(who.typed, who.name, l);
+    for (const s of sidesOf(l, ctx)) {
+      said(s.typed, s.name, l);
+      sides.add(s.typed);
+    }
+  }
+  const nba = (id: string) => sportIn(id) !== '' && !isFootball(sportIn(id)) && teamOf(ctx.teams, keyIn(id)) === keyIn(id);
+  // an NBA team by its name; anyone else as most often typed
+  const nameOf = (id: string) => (nba(id) && /\bnba\b|basket/.test(sportIn(id)) ? nbaTeamName(keyIn(id)) : ([...(spelt.get(id) ?? [])].sort((a, b) => b[1] - a[1])[0]?.[0] ?? keyIn(id)));
+  const out = new Map<string, Who>();
+  for (const typed of spelt.keys()) {
+    const id = ctx.same[typed] ?? typed;
+    const was = out.get(id);
+    const team = nba(typed) || sides.has(typed);
+    const w: Who = was ?? { id, kind: 'player', name: nameOf(id), sport: sport.get(typed)!, aka: [] };
+    if (team) w.kind = 'team';
+    if (typed !== id) w.aka.push({ id: typed, name: nameOf(typed) });
+    out.set(id, w);
+  }
+  return out;
+}
+
+/** The bets of one player or team, each rollover and ladder as one bet. */
+interface Mine {
+  on: Bet[];
+  /** They are one of the legs only. */
+  also: Bet[];
+  /** A team's: every leg in its games. */
+  games: Bet[];
+  /** A team's: some legs in its games only. */
+  gamesAlso: Bet[];
+}
+
+export function whoBets(bets: Bet[], ctx: WhoContext): Map<string, Mine> {
+  const out = new Map<string, Mine>();
+  const of = (id: string) => {
+    if (!out.has(id)) out.set(id, { on: [], also: [], games: [], gamesAlso: [] });
+    return out.get(id)!;
+  };
+  for (const b of collapseRollovers(bets)) {
+    if (!b.legs.length) continue;
+    const picks = b.legs.map((l) => whoOf(l, ctx.teams, ctx.same)?.id ?? null);
+    const only = picks.every((p) => p === picks[0]);
+    for (const id of new Set(picks)) if (id) of(id)[only ? 'on' : 'also'].push(b);
+    const games = b.legs.map((l, i) => new Set([...sidesOf(l, ctx).map((s) => ctx.same[s.typed] ?? s.typed), ...(picks[i] ? [picks[i]] : [])]));
+    for (const id of new Set(games.flatMap((g) => [...g]))) of(id)[games.every((g) => g.has(id)) ? 'games' : 'gamesAlso'].push(b);
+  }
+  return out;
+}
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+export interface Amount {
+  amount: number;
+  /** When every bet it adds up has a unit size. */
+  units: number | null;
+}
+
+/** One kind of money's figures; a bonus bet's profit is real money, its stake is bonus. */
+export interface WhoMoney extends RecordNet {
+  /** Every stake, pending ones too; a rollover or ladder's first. */
+  wagered: Amount;
+  /** The stakes still to be settled. */
+  open: Amount;
+  /** Net / settled stake; null with nothing settled, and for bonus money. */
+  roi: number | null;
+}
+
+export interface Figures {
+  bets: number;
+  pending: number;
+  wins: number;
+  losses: number;
+  winRate: number | null;
+  /** In the order real, bonus, hypothetical; only the kinds there are. */
+  money: WhoMoney[];
+  /** The newest bet's game day; '' with none. */
+  last: string;
+}
+
+function added(bets: Bet[], of: (b: Bet) => number): Amount {
+  const sum = (g: Bet[]) => g.reduce((s, b) => s + of(b), 0);
+  const u = asUnitBets(bets);
+  return { amount: round2(sum(bets)), units: bets.length ? u && sum(u.bets) / u.per : 0 };
+}
+
+/** What the rail's record counts, with the pending bets next to it. `raw`: every bet of the page, for whole dutches. */
+export function figures(on: Bet[], raw: Bet[]): Figures {
+  const rows = rowsOf(on, raw);
+  const over = rows.filter(isOver);
+  const settled = over.flatMap(([, g]) => g);
+  const c = countBets(settled);
+  const nets = netsOf(settled);
+  return {
+    bets: rows.length,
+    pending: rows.length - over.length,
+    wins: c.wins,
+    losses: c.losses,
+    winRate: c.wins + c.losses ? c.wins / (c.wins + c.losses) : null,
+    money: MONEY.flatMap((money): WhoMoney[] => {
+      const mine = on.filter((b) => b.money === money);
+      if (!mine.length) return [];
+      const net = nets.find((n) => n.money === money) ?? { money, paid: money === 'bonus' ? 'real' : money, profit: 0, units: 0 };
+      const stake = settled.filter((b) => b.money === money).reduce((s, b) => s + realStake(b), 0);
+      return [{ ...net, wagered: added(mine, (b) => b.stake), open: added(mine.filter((b) => b.result === 'pending'), (b) => b.stake), roi: stake > 0 ? net.profit / stake : null }];
+    }),
+    last: on.length ? newestOf(on).slice(0, 10) : '',
+  };
+}
+
+export interface WhoLine extends Who, Figures {
+  /** Bets they are only one of the legs of. */
+  also: number;
+  /** A team's: bets in its games. */
+  games: number;
+}
+
+export const WHO_SORTS = ['name', 'bets', 'record', 'winRate', 'net', 'last'] as const;
+export type WhoSort = (typeof WHO_SORTS)[number];
+
+/** What "Net" sorts by: units when every line has them, else money; the first kind of money a line has. */
+function netValue(lines: WhoLine[]): (l: WhoLine) => number | null {
+  const units = lines.every((l) => !l.money[0] || l.money[0].units != null);
+  return (l) => (l.bets > l.pending && l.money[0] ? (units ? l.money[0].units : l.money[0].profit) : null);
+}
+
+/** Sorted by a column, its natural way round (names A to Z, figures high to low) unless `flip`. A line without the figure is always last. */
+export function sortWho(lines: WhoLine[], by: WhoSort, flip = false): WhoLine[] {
+  const net = netValue(lines);
+  const name = (a: WhoLine, b: WhoLine) => a.name.localeCompare(b.name);
+  const dir = flip ? -1 : 1;
+  if (by === 'name') return [...lines].sort((a, b) => dir * name(a, b));
+  const value = (l: WhoLine): number | string | null => (by === 'bets' ? l.bets : by === 'record' ? (l.wins + l.losses ? l.wins - l.losses : null) : by === 'winRate' ? l.winRate : by === 'net' ? net(l) : l.last || null);
+  const compare = (x: number | string, y: number | string) => (x === y ? 0 : x < y ? 1 : -1);
+  return [...lines].sort((a, b) => {
+    const [x, y] = [value(a), value(b)];
+    if (x === null || y === null) return x === y ? name(a, b) : x === null ? 1 : -1;
+    return dir * compare(x, y) || b.bets - a.bets || b.also + b.games - (a.also + a.games) || name(a, b);
+  });
+}
+
+/** The two lists, per sport, the sport with the most bets first. `bets`: the ones the period and money switches show. */
+export function whoLists(bets: Bet[], people: Map<string, Who>, ctx: WhoContext): { key: string; label: string; players: WhoLine[]; teams: WhoLine[] }[] {
+  const sports = new Map<string, WhoLine[]>();
+  for (const [id, m] of whoBets(bets, ctx)) {
+    const who = people.get(id);
+    if (!who) continue;
+    const count = (list: Bet[]) => rowsOf(list, bets).length;
+    const line: WhoLine = { ...who, ...figures(m.on, bets), also: count(m.also), games: who.kind === 'team' ? count(m.games) : 0 };
+    // a team with nothing but one leg of a combination in one of its games: nothing to say of it
+    if (!line.bets && !line.also && !line.games) continue;
+    sports.set(sportIn(id), [...(sports.get(sportIn(id)) ?? []), line]);
+  }
+  const size = (ls: WhoLine[]) => ls.reduce((n, l) => n + l.bets, 0);
+  return [...sports]
+    .sort(([, a], [, b]) => size(b) - size(a))
+    .map(([key, ls]) => ({ key, label: ls[0]!.sport || 'No sport', players: ls.filter((l) => l.kind === 'player'), teams: ls.filter((l) => l.kind === 'team') }));
+}
+
+/** Every word typed starts a word of the name, or of a name joined to it; case and accents do not matter. */
+export function whoMatches(w: Who, typed: string): boolean {
+  const words = normalize(typed).split(/\s+/).filter(Boolean);
+  return [w.name, ...w.aka.map((a) => a.name)].some((n) => {
+    const own = normalize(n).split(/[\s.-]+/);
+    return words.every((x) => own.some((o) => o.startsWith(x)));
+  });
+}
+
+export interface WhoRow extends PastBet {
+  game: string;
+  odds: number;
+  /** What it made; empty while it is pending. */
+  net: RecordNet[];
+}
+
+/** The bets as lines, newest first, by the row each opens on the Bets page. */
+function whoRows(list: Bet[], raw: Bet[], { names }: WhoContext, not: ReadonlySet<string> = new Set()): WhoRow[] {
+  return rowsOf(list, raw)
+    .filter(([key]) => !not.has(key))
+    .sort(([, a], [, b]) => newestOf(b).localeCompare(newestOf(a)))
+    .map((r) => {
+      const legs = r[1].flatMap((b) => b.legs);
+      const games = [...new Set(legs.filter((l) => l.game.trim()).map((l) => displayGame(l.game, l.sport, names)))];
+      return { ...pastBet(r, names), game: games.join(' · '), odds: 1 / r[1].reduce((s, b) => s + 1 / b.odds, 0), net: isOver(r) ? netsOf(r[1]) : [] };
+    });
+}
+
+export interface WhoTable {
+  by: Dimension;
+  rows: (Figures & { key: string; label: string })[];
+}
+
+const TABLES: Dimension[] = ['market', 'situation', 'part', 'type'];
+
+/** The small tables. A dutch still open is pending in every row it is in, as it is in the total. */
+function whoTables(on: Bet[], raw: Bet[]): WhoTable[] {
+  const open = new Set(rowsOf(on, raw).filter((r) => !isOver(r)).flatMap(([, g]) => g.map((b) => b.id)));
+  const whole = on.map((b): Bet => (open.has(b.id) ? { ...b, result: 'pending' } : b));
+  return TABLES.map((by) => {
+    const keyOf = groupKeyFn(raw, by);
+    const groups = new Map<string, { label: string; bets: Bet[] }>();
+    for (const b of whole) {
+      const g = keyOf(b);
+      groups.set(g.key, { label: groups.get(g.key)?.label ?? g.label, bets: [...(groups.get(g.key)?.bets ?? []), b] });
+    }
+    const rows = [...groups].map(([key, g]) => ({ key, label: g.label, ...figures(g.bets, raw) }));
+    return { by, rows: rows.sort((a, b) => (by === 'part' ? PARTS.indexOf(a.key as GamePart) - PARTS.indexOf(b.key as GamePart) : b.bets - a.bets || a.label.localeCompare(b.label))) };
+  });
+}
+
+export interface WhoPage {
+  on: Figures;
+  tables: WhoTable[];
+  rows: WhoRow[];
+  /** The bets on them as they are saved, for "On the line" and "Biggest swings". */
+  saved: Bet[];
+  /** A team's: every bet in its games. */
+  games: { all: Figures; rows: WhoRow[] } | null;
+  also: WhoRow[];
+}
+
+/** One player's or team's page, from the bets the period and money switches show. */
+export function whoPage(who: Who, bets: Bet[], ctx: WhoContext): WhoPage {
+  const m = whoBets(bets, ctx).get(who.id) ?? { on: [], also: [], games: [], gamesAlso: [] };
+  const team = who.kind === 'team';
+  const rows = whoRows(m.on, bets, ctx);
+  const games = team ? whoRows(m.games, bets, ctx) : [];
+  const ids = new Set(m.on.map((b) => b.id));
+  const chains = new Set(m.on.flatMap((b) => (b.rolloverId ? [b.rolloverId] : [])));
+  return {
+    on: figures(m.on, bets),
+    tables: whoTables(m.on, bets),
+    rows,
+    saved: bets.filter((b) => ids.has(b.id) || (!!b.rolloverId && chains.has(b.rolloverId))),
+    games: team ? { all: figures(m.games, bets), rows: games } : null,
+    also: whoRows(team ? m.gamesAlso : m.also, bets, ctx, new Set([...rows, ...games].map((r) => r.key))),
+  };
+}
+
+export const MONEY_NAME: Record<Money, string> = { real: 'Real money', bonus: 'Bonus', hypothetical: 'Hypothetical' };

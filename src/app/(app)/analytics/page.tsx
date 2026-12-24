@@ -9,6 +9,7 @@ import { LineHits } from '@/components/LineHits';
 import { BigSwings } from '@/components/BigSwings';
 import { AngleBets } from '@/components/AngleBets';
 import { BankedWins } from '@/components/BankedWins';
+import { WhoTab } from '@/components/WhoTab';
 import { SMALL_TITLE, SmallMark } from '@/components/SmallSample';
 import { SkippedBox } from '@/components/Skipped';
 import { skipsShown } from '@/lib/skippedBets';
@@ -55,9 +56,9 @@ const COLUMNS: { key: SortKey; label: string; title?: string }[] = [
 const tone = (n: number | null) => (n == null || n === 0 ? 'text-zinc-400' : n > 0 ? 'text-emerald-400' : 'text-red-400');
 
 // BT-67: the page's sections as tabs; the chosen one is in the address (/analytics?tab=dutches)
-const TABS = ['overview', 'calendar', 'dutches', 'combinations', 'cashouts', 'banked'] as const;
+const TABS = ['overview', 'calendar', 'dutches', 'combinations', 'cashouts', 'banked', 'who'] as const;
 type Tab = (typeof TABS)[number];
-const TAB_LABEL: Record<Tab, string> = { overview: 'Overview', calendar: 'Calendar', dutches: 'Dutches', combinations: 'Combinations', cashouts: 'Cash-outs', banked: 'Banked wins' };
+const TAB_LABEL: Record<Tab, string> = { overview: 'Overview', calendar: 'Calendar', dutches: 'Dutches', combinations: 'Combinations', cashouts: 'Cash-outs', banked: 'Banked wins', who: 'Players & teams' };
 const parseTab = (v: string | null): Tab => (TABS.includes(v as Tab) ? (v as Tab) : 'overview');
 
 export default function AnalyticsPage() {
@@ -82,6 +83,8 @@ function Analytics() {
   // BT-163: each tab, month and opened day is a step of ← →
   const [, setDay] = useView<string | null>(OPEN_DAY, null);
   const setTab = (x: Tab) => {
+    // BT-209: from someone's page, back to the lists
+    if (x === 'who' && params.get('id')) return views.go('/analytics?tab=who');
     if (x === tab) return setDay(null);
     views.go(x === 'overview' ? '/analytics' : `/analytics?tab=${x}`);
     setDay(null, 'quiet');
@@ -296,6 +299,8 @@ function Analytics() {
           openWeek={(w) => router.push(groupHref([{ kind: 'week', key: w }]))}
         />
       )}
+      {/* BT-209 */}
+      {tab === 'who' && <WhoTab id={params.get('id')} bets={money} everyPeriod={scoped} units={unitsView} showAll={() => setPeriod('all')} />}
       {tab === 'dutches' && (
         <>
           {/* BT-41: dutches as a whole and which of their splits hit; the BT-6 hit tiles live here */}

@@ -14,12 +14,13 @@ import { knownLegResults } from './actuals';
 import { markGameKey, teamOf } from './boxScore';
 import { betLabel } from './dutch';
 import { countsOf, gameLine, pickText } from './had';
-import { subjectOf } from './marketRecord';
+import { subjectOf, whoId } from './marketRecord';
 import { ownProfit } from './money';
 import { normalize } from './normalize';
 import { partTag } from './part';
 import { partLine, type Line } from './line';
 import { asRung, chainLegs, chainPending, chainsOf, chainSummary, isLadder, ridesOn } from './rollover';
+import type { SameNames } from './sameNames';
 import { gameTeams, splitGames, tidyText, type NameCasing } from './tidy';
 import type { Bet, Leg, Result } from './types';
 
@@ -106,7 +107,7 @@ function statIn(text: string): { key: string; words: string } | null {
 }
 
 /** Sports whose game is two players, not two teams. */
-const ONE_ON_ONE = /tennis|t[eê]nis|mma|ufc|box|darts|snooker|golf/i;
+export const ONE_ON_ONE = /tennis|t[eê]nis|mma|ufc|box|darts|snooker|golf/i;
 
 /** A pick as one leg says it. */
 interface Said {
@@ -188,7 +189,7 @@ interface Found {
  * The nights, biggest first. `bets`: the ones to count, of ONE kind of money, on one scale (`asUnitBets` for units);
  * `all`: every bet, to read whole dutches and chains with. `teams`: the NBA team names (`teamIndex`).
  */
-export function biggestSwings(bets: Bet[], all: Bet[], teams: Map<string, string>, names: NameCasing = new Map()): SwingNight[] {
+export function biggestSwings(bets: Bet[], all: Bet[], teams: Map<string, string>, names: NameCasing = new Map(), same: SameNames = {}): SwingNight[] {
   const dutches = new Map<string, Bet[]>();
   for (const b of all) if (b.dutchId) dutches.set(b.dutchId, [...(dutches.get(b.dutchId) ?? []), b]);
   const chains = chainsOf(all);
@@ -204,6 +205,9 @@ export function biggestSwings(bets: Bet[], all: Bet[], teams: Map<string, string
       if (!results[i] || !OTHER[results[i]]) return;
       const said = readLeg(b, l, results[i], teams, sides, names);
       if (!said) return;
+      // BT-209: two names he joined are one player
+      const id = whoId(l.sport, said.who.key);
+      if (same[id]) said.who = { ...said.who, key: same[id].slice(same[id].indexOf('|') + 1) };
       const k = `${said.who.key}|${said.pick}|${isWon(results[i])}`;
       at.set(k, { said, legs: [...(at.get(k)?.legs ?? []), i] });
     });

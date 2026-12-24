@@ -123,21 +123,6 @@ Nothing is estimated: where a number cannot be known the cell says so (CLAUDE.md
 **Tests:** unit on a fixture of shots with known odds: the verdict's sentence (cost, paid, no stand-out row); next-bet odds and Needed, three-bet shots included; the 1u comparison; the lines sentences; the waiting money. e2e: the verdict shows; a row opens and lists its shots, lost first; a shot's name opens the Bets page on it.
 **Estimate:** build ~75 min · suite ~5 min
 
-### BT-209 — Analytics: a page for every player and every team
-**In short:** A new Analytics tab lists every player and team you have bet on, and each one opens a page with all those bets, the record and the plus-minus.
-**Batch:** M
-**Why (owner, 2026-12-24):** "i should be able to see somewhere all my acuff bets and the pplus minus and everything like that in analytics and that should work with teams too its a whole new feature".
-**Read in the code (Claude chat):** the app already tells who a pick is on: `subjectOf` (`src/lib/marketRecord.ts`) gives the player or the team of a leg, and the day rail shows "his record" on that player for the selected row (last 5, BT-178). A bet is on a player when EVERY leg is. Analytics has no player or team anywhere (`DIMENSIONS` in `src/lib/analytics.ts`). The app has no rosters: it cannot know which team a player is on.
-**What:**
-1. A tab "Players & teams" in Analytics (`?tab=who`), per sport: a search box and two lists, Players and Teams, each line with bets, won–lost, win rate, net in units and the last bet's day; sortable by any of them, most bets first. The page's money and period switches apply.
-2. A click opens that player's or team's page (`?tab=who&id=…`, a step of ← →): tiles (bets, won–lost, win rate, net, ROI, wagered, pending); then small tables by market (pts, ass, reb …), Pregame / Live, part of game, and kind of bet (single, dutch, combination, ladder rung, rollover); how his lines ended (missed by 1, won on the number: `src/lib/lineHits.ts`); his biggest swing nights once BT-208 is built; then every bet, newest first, as rows that open on the Bets page.
-3. Counting is the rail's rule, so the two never disagree: a bet counts for him when every leg is on him (a dutch "Acuff 30 pts or 10 ass" is one bet of his). Bets where he is only one of the legs are listed under "Also in", with no money and in no record.
-4. A team's page has two parts, kept apart: "Bets on the team" (moneyline, spread, team totals: the pick is the team) with the full figures, and "Bets in its games" (every bet, players of both sides included) as a list with its own net. Never "bets on its players": the app has no rosters and must not guess.
-5. Names are matched as typed today ("Wemby" and "Wembanyama" are two players). The page's menu has "Same player as…" to join two names by hand, kept in the database, undoable; nothing is joined by itself.
-6. A player's or team's name anywhere in the day rail's record opens this page. PPs, planned picks and skipped bets are not in it.
-**Tests:** unit on a fixture: a player with a single, a one-player dutch, a ladder rung and a mixed combination (the last only under "Also in"); a team's two parts; the join of two names and its undo; figures equal to the rail's record for the same player. e2e: search "acuff", open the page, the tiles and the list show; a row opens the Bets page on that bet; ← goes back to the list.
-**Estimate:** build ~120 min · suite ~10 min
-
 ### BT-211 — Open tab: a line that says when your bets settle
 **In short:** The top of the Open tab says how many bets settle today and on which day the next ones do: "0 settling today · 4 on Fri 25 Dec".
 **Batch:** N

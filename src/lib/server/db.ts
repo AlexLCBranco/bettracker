@@ -7,6 +7,7 @@ import { readUnitSizes, type UnitSettings } from '../units';
 import { readAppSettings, type AppSettings } from '../appSettings';
 import type { RestoreItem } from '../repairRescale';
 import { readLabelTones, type LabelTones } from '../labelTone';
+import { readSameNames, withChanges, type SameNames } from '../sameNames';
 import type { ImportBet } from '../transfer';
 import type { EntryInput, MoneyEntry } from '../bankroll';
 import type { BatchInput, PPBatch, PPLeg, PPTicket } from '../pp';
@@ -1251,6 +1252,18 @@ export async function saveAppSettings(s: AppSettings): Promise<AppSettings> {
   const clean = readAppSettings(s);
   await (await db()).execute({ sql: 'INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)', args: ['app-settings', JSON.stringify(clean)] });
   return clean;
+}
+
+// ---- BT-209: the names he said are the same player or team ----
+
+export async function getSameNames(): Promise<SameNames> {
+  return readSameNames(await metaJSON(await db(), 'same-names'));
+}
+
+export async function changeSameNames(changes: Record<string, string | null>): Promise<SameNames> {
+  const next = readSameNames(withChanges(await getSameNames(), changes));
+  await (await db()).execute({ sql: 'INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)', args: ['same-names', JSON.stringify(next)] });
+  return next;
 }
 
 // ---- BT-133: the lowest bet of each book he set one for ----

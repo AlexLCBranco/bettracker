@@ -171,6 +171,8 @@ the whole website, but a redesign wider than a backlog item asks for is talked t
   unless it says "total": read it with `countsOf` / `inferLeg`, never the number alone. A leg copied by hand carries it with `hadMark`.
 - "Biggest swings" (BT-208, `src/lib/bigSwings.ts`, `src/components/BigSwings.tsx`): a pick's money in a bet is what the bet made minus what it would have made with that pick alone gone the other way (`ownProfit` on the flipped bet), at its own rung or bet, never a chain's netted swing. Players' number lines only. One kind of money at a time.
   What a night's lost picks cost and its won picks paid are never netted: the row shows and ranks by the bigger one.
+- "Players & teams" (BT-209, `src/lib/who.ts`, `src/components/WhoTab.tsx`, `/analytics?tab=who&id=<sport>|<name>`): counted by the rail's own functions (`rowsOf`, `netsOf`, `whoOf` in `src/lib/marketRecord.ts`), never a second rule. One leg of a mixed bet is "Also in": in no figure. A team's bets
+  and the bets in its games stay apart, never "bets on its players" (no rosters). Two names are one only when he joined them (`src/lib/sameNames.ts`, meta key `same-names`, sent with `/api/units`): no bet is changed, and whatever groups by player reads `whoOf` or the joined id, never `subjectOf` alone.
 - Profit per result: `src/lib/money.ts`. Win rate = won / (won + lost). ROI = net profit / settled stake.
 - A dutch (bets sharing a `dutchId`, `src/lib/dutch.ts`) counts as ONE bet in bet count, pending count, wins, losses
   and win rate: a win when its net profit is above 0, a loss below 0, neither at exactly 0, pending while any of its

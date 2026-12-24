@@ -11,6 +11,7 @@ import { playerOf } from './dutchName';
 import { profit, profitMoney } from './money';
 import { normalize } from './normalize';
 import { collapseRollovers } from './rollover';
+import type { SameNames } from './sameNames';
 import { gameTeams, isFootball, splitGames, tidyText, type NameCasing } from './tidy';
 import { betTone, groupTone, type Tone } from './tone';
 import { MONEY, type Bet, type Leg, type Money } from './types';
@@ -41,6 +42,8 @@ export interface RecordNet {
 export interface MarketRecord {
   key: string;
   kind: 'market' | 'subject';
+  /** BT-209: a player's or team's own page (src/lib/who.ts). */
+  who?: string;
   /** "MORE ASS · NBA". */
   label: string;
   /** Settled bets, a dutch or a rollover counted once. */
@@ -85,21 +88,53 @@ export function subjectOf(leg: Pick<Leg, 'selection' | 'game' | 'sport'>, index:
 }
 
 const sportOf = (l: Pick<Leg, 'sport'>) => normalize(l.sport);
+export const whoId = (sport: string, key: string) => `${normalize(sport)}|${key}`;
+
+/** BT-209: the player or team a leg is about, with the names joined by hand as one: its id, and its name as typed. */
+export function whoOf(leg: Pick<Leg, 'selection' | 'game' | 'sport'>, index: Map<string, string>, same: SameNames): { id: string; typed: string; name: string } | null {
+  const who = subjectOf(leg, index);
+  if (!who) return null;
+  const typed = whoId(leg.sport, who.key);
+  return { id: same[typed] ?? typed, typed, name: who.name };
+}
 const withSport = (name: string, l: Pick<Leg, 'sport'>) => [name, l.sport.trim()].filter(Boolean).join(' · ');
 
-function record(kind: MarketRecord['kind'], key: string, label: string, on: Bet[], first: boolean, raw: Bet[], names: NameCasing): MarketRecord {
+/** Bets as money sees them (`collapseRollovers`), by the row each is in: a dutch's, a chain's, or its own. `raw`: all the bets counted. */
+export function rowsOf(on: Bet[], raw: Bet[]): [string, Bet[]][] {
   const inChain = chainDutchIds(raw);
   const groups = new Map<string, Bet[]>();
   for (const b of on) {
     const k = b.dutchId && !inChain.has(b.dutchId) ? `dutch:${b.dutchId}` : b.rolloverId ? `rollover:${b.rolloverId}` : `bet:${b.id}`;
     groups.set(k, [...(groups.get(k) ?? []), b]);
   }
-  const settled = [...groups].filter(([, bets]) => bets.every((b) => b.result !== 'pending'));
+  return [...groups];
+}
+
+export const isOver = ([, bets]: [string, Bet[]]) => bets.every((b) => b.result !== 'pending');
+const when = (b: Bet) => `${b.gameDate || b.placedDate}|${b.createdAt}`;
+export const newestOf = (g: Bet[]) => g.map(when).sort().at(-1)!;
+
+/** One net per kind of money. */
+export const netsOf = (bets: Bet[]): RecordNet[] =>
+  MONEY.flatMap((money) => {
+    const mine = bets.filter((b) => b.money === money);
+    const units = asUnitBets(mine);
+    const sum = (g: Bet[]) => round2(g.reduce((s, b) => s + profit(b), 0));
+    return mine.length ? [{ money, paid: profitMoney(money), profit: sum(mine), units: units && sum(units.bets) / units.per }] : [];
+  });
+
+/** A row as one line. */
+export const pastBet = ([key, g]: [string, Bet[]], names: NameCasing): PastBet => ({
+  key,
+  tone: key.startsWith('dutch:') ? groupTone(groupOutcome(g)) : betTone(g[0]!),
+  name: [...new Set(g.flatMap((b) => b.legs.map((l) => tidyText(l.selection, names))).filter(Boolean))].join(key.startsWith('dutch:') ? ' / ' : ' + ') || g[0]!.betText,
+  date: newestOf(g).slice(0, 10),
+});
+
+function record(kind: MarketRecord['kind'], key: string, label: string, on: Bet[], first: boolean, raw: Bet[], names: NameCasing): MarketRecord {
+  const settled = rowsOf(on, raw).filter(isOver);
   const bets = settled.flatMap(([, g]) => g);
   const c = countBets(bets);
-  const when = (b: Bet) => `${b.gameDate || b.placedDate}|${b.createdAt}`;
-  const newest = (g: Bet[]) => g.map(when).sort().at(-1)!;
-  const sum = (g: Bet[]) => round2(g.reduce((s, b) => s + profit(b), 0));
   return {
     key,
     kind,
@@ -108,20 +143,11 @@ function record(kind: MarketRecord['kind'], key: string, label: string, on: Bet[
     wins: c.wins,
     losses: c.losses,
     winRate: c.wins + c.losses ? c.wins / (c.wins + c.losses) : null,
-    net: MONEY.flatMap((money) => {
-      const mine = bets.filter((b) => b.money === money);
-      const units = asUnitBets(mine);
-      return mine.length ? [{ money, paid: profitMoney(money), profit: sum(mine), units: units && sum(units.bets) / units.per }] : [];
-    }),
+    net: netsOf(bets),
     last: settled
-      .sort(([, a], [, b]) => newest(b).localeCompare(newest(a)))
+      .sort(([, a], [, b]) => newestOf(b).localeCompare(newestOf(a)))
       .slice(0, LAST)
-      .map(([k, g]) => ({
-        key: k,
-        tone: k.startsWith('dutch:') ? groupTone(groupOutcome(g)) : betTone(g[0]!),
-        name: [...new Set(g.flatMap((b) => b.legs.map((l) => tidyText(l.selection, names))).filter(Boolean))].join(k.startsWith('dutch:') ? ' / ' : ' + ') || g[0]!.betText,
-        date: newest(g).slice(0, 10),
-      })),
+      .map((r) => pastBet(r, names)),
     first,
   };
 }
@@ -130,7 +156,7 @@ function record(kind: MarketRecord['kind'], key: string, label: string, on: Bet[
  * The lines under an open row: one per market in it, then one per player or team in it that has a settled bet already.
  * `shown`: the bets the money switch shows; `all`: every bet, to say "first" only when it is.
  */
-export function marketRecords(row: BetRow, shown: Bet[], all: Bet[], index: Map<string, string>, names: NameCasing = new Map()): MarketRecord[] {
+export function marketRecords(row: BetRow, shown: Bet[], all: Bet[], index: Map<string, string>, names: NameCasing = new Map(), same: SameNames = {}): MarketRecord[] {
   const open = rowBets(row);
   const ids = <T>(of: (b: Bet) => T | null | undefined) => new Set(open.map(of).filter((x) => x != null));
   const [own, dutches, chains, splits] = [ids((b) => b.id), ids((b) => b.dutchId), ids((b) => b.rolloverId), ids((b) => b.splitFrom?.id)];
@@ -149,12 +175,12 @@ export function marketRecords(row: BetRow, shown: Bet[], all: Bet[], index: Map<
     out.set(key, record('market', key, withSport(tidyText(l.market.trim(), names), l), on, !others.some((x) => normalize(x.market) === market && sportOf(x) === sportOf(l)), raw, names));
   }
   for (const l of legs) {
-    const who = subjectOf(l, index);
-    const key = `subject|${who?.key}|${sportOf(l)}`;
+    const who = whoOf(l, index, same);
+    const key = `subject|${who?.id}`;
     if (!who || out.has(key)) continue;
-    const on = past.filter((b) => b.legs.length > 0 && b.legs.every((x) => sportOf(x) === sportOf(l) && subjectOf(x, index)?.key === who.key));
+    const on = past.filter((b) => b.legs.length > 0 && b.legs.every((x) => whoOf(x, index, same)?.id === who.id));
     const r = record('subject', key, withSport(tidyText(who.name, names), l), on, false, raw, names);
-    if (r.bets) out.set(key, r);
+    if (r.bets) out.set(key, { ...r, who: who.id });
   }
   return [...out.values()];
 }

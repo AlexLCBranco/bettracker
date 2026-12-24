@@ -15,6 +15,7 @@ import type { Bet, BetInput, Ladder, LadderAdd, Money, PlannedBet, PlannedPick }
 import { bankroll as computeBankroll, type Bankroll, type EntryInput, type MoneyEntry } from '@/lib/bankroll';
 import { todayISO } from '@/lib/dates';
 import { withTone, type LabelTone, type LabelTones } from '@/lib/labelTone';
+import { changesBack, withChanges, type SameNames } from '@/lib/sameNames';
 import { NO_SETTINGS, type AppSettings } from '@/lib/appSettings';
 import { withLowest, type LowestBets } from '@/lib/ppSize';
 import { ticketMoney, type BatchInput, type PPBatch, type PPLeg } from '@/lib/pp';
@@ -200,6 +201,9 @@ interface AppCtx {
   saveAppSettings(s: AppSettings): Promise<void>;
   /** Which labels are positive (green) or neutral (grey); every other label is negative (red). */
   labelTones: LabelTones;
+  /** BT-209: the names he said are the same player or team; `changeSameNames` joins or separates some, as one undo step. */
+  sameNames: SameNames;
+  changeSameNames(changes: Record<string, string | null>, label: string): void;
   setLabelTone(label: string, tone: LabelTone): Promise<void>;
   /** Gives the older bets of a money type (no unit size) its current unit size; returns how many changed. */
   applyUnits(money: Money): Promise<number>;
@@ -378,6 +382,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
   const [dutchNotes, setDutchNotes] = useState<DutchNotes>({});
   const dutchNotesRef = useRef(dutchNotes);
+  const [sameNames, setSameNames] = useState<SameNames>({});
   const [labelTones, setLabelTones] = useState<LabelTones>({});
   const labelTonesRef = useRef(labelTones);
   const [dayNotes, setDayNotes] = useState<DayNotes>({});
@@ -406,9 +411,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [writes] = useState(refreshGate);
   useEffect(() => {
     // the quick-add box works before the bets have loaded: a bet saved meanwhile must not be wiped out by the first load
-    loadWhenQuiet(writes, () => Promise.all([api<Bet[]>('/api/bets'), api<MoneyEntry[]>('/api/money'), api<PPBatch[]>('/api/pp'), api<UnitSettings & { lowestBets: LowestBets; ladderDismissed: string[]; ladderSeeds: LadderSeed[]; plannedBets: PlannedBet[]; skippedBets: SkippedBet[]; appSettings: AppSettings }>('/api/units'), api<GameLink[]>('/api/game-links'), api<LabelTones>('/api/label-tones'), api<DutchNote[]>('/api/dutch-notes'), api<Mission[]>('/api/missions'), api<DayNote[]>('/api/day-notes')]))
-      .then(([b, e, p, { lowestBets: lows, ladderDismissed: gone, ladderSeeds: seeds, plannedBets: plan, skippedBets: skips, appSettings: own, ...u }, g, t, dn, ms, days]) => {
+    loadWhenQuiet(writes, () => Promise.all([api<Bet[]>('/api/bets'), api<MoneyEntry[]>('/api/money'), api<PPBatch[]>('/api/pp'), api<UnitSettings & { lowestBets: LowestBets; ladderDismissed: string[]; ladderSeeds: LadderSeed[]; plannedBets: PlannedBet[]; skippedBets: SkippedBet[]; appSettings: AppSettings; sameNames: SameNames }>('/api/units'), api<GameLink[]>('/api/game-links'), api<LabelTones>('/api/label-tones'), api<DutchNote[]>('/api/dutch-notes'), api<Mission[]>('/api/missions'), api<DayNote[]>('/api/day-notes')]))
+      .then(([b, e, p, { lowestBets: lows, ladderDismissed: gone, ladderSeeds: seeds, plannedBets: plan, skippedBets: skips, appSettings: own, sameNames: joined, ...u }, g, t, dn, ms, days]) => {
         setAppSettings(own);
+        setSameNames(joined);
         setLowestBets(lows);
         setDismissed(gone);
         setSeeds(seeds);
@@ -1170,6 +1176,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
     },
     [appSettings, write, notify],
   );
+  const changeSameNames = useCallback(
+    (changes: Record<string, string | null>, label: string) => {
+      const back = changesBack(sameNames, changes);
+      const put = async (now: Record<string, string | null>, was: Record<string, string | null>) => {
+        setSameNames((all) => withChanges(all, now));
+        try {
+          await write('/api/same-names', { method: 'PUT', body: JSON.stringify(now) });
+        } catch (e) {
+          setSameNames((all) => withChanges(all, was));
+          notify((e as Error).message, 'error');
+        }
+      };
+      history.record({ label, revert: () => put(back, changes) });
+      void put(changes, back);
+      notify(label);
+    },
+    [sameNames, write, notify, history],
+  );
   const setLabelTone = useCallback(
     async (label: string, tone: LabelTone) => {
       const before = labelTonesRef.current;
@@ -1409,6 +1433,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     appSettings,
     saveAppSettings,
     labelTones,
+    sameNames,
+    changeSameNames,
     setLabelTone,
     lowestBets,
     setLowestBet,

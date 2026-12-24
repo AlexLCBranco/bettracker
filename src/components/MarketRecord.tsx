@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useMemo } from 'react';
 import { formatDate } from '@/lib/dates';
 import type { BetRow } from '@/lib/dutch';
@@ -11,6 +12,7 @@ import type { Tone } from '@/lib/tone';
 import type { Bet } from '@/lib/types';
 import { formatUnits } from '@/lib/units';
 import { useApp } from './AppProvider';
+import { whoHref } from '@/lib/who';
 import { useMoneyScope } from './Money';
 import { MONEY_TEXT } from './moneyStyle';
 import { betsOfKey, useOpenRow } from './useOpenLadder';
@@ -23,17 +25,23 @@ const SAID: Record<Tone, string> = { win: 'won', loss: 'lost', partial: 'half wo
  * `onOpen`: a square was clicked, its row is shown in the rail.
  */
 export function MarketRecords({ row, bets, onOpen }: { row: BetRow; bets: Bet[]; onOpen(key: string): void }) {
-  const { bets: all, names, nba } = useApp();
+  const { bets: all, names, nba, sameNames } = useApp();
   const [scope] = useMoneyScope();
   const openRow = useOpenRow();
-  const lines = useMemo(() => marketRecords(row, bets, all, nba.teams, names), [row, bets, all, nba.teams, names]);
+  const lines = useMemo(() => marketRecords(row, bets, all, nba.teams, names, sameNames), [row, bets, all, nba.teams, names, sameNames]);
   if (!lines.length) return null;
   return (
     <section className="space-y-2.5 border-t border-zinc-800 pt-3" aria-label="Your record" data-testid="rail-records">
       {lines.map((r) => (
         <div key={r.key} data-testid="rail-record" data-kind={r.kind}>
           <h3 className="text-xs font-semibold text-zinc-300 [overflow-wrap:anywhere]" title={r.kind === 'market' ? 'Your other bets with every leg on this market, as Analytics counts them' : 'Your other bets with every leg on this player or team'}>
-            {r.label}
+            {r.who ? (
+              <Link href={whoHref(r.who)} className="hover:text-white hover:underline" title="All your bets on this player or team" data-testid="rail-record-who">
+                {r.label}
+              </Link>
+            ) : (
+              r.label
+            )}
           </h3>
           {r.bets === 0 ? (
             <p className="text-xs text-zinc-500">{r.first ? 'First bet on this market' : `No settled${scope === 'both' ? '' : ` ${MONEY_SCOPE_LABEL[scope]}`} bet on just this market yet`}</p>

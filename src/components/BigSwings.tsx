@@ -25,7 +25,7 @@ const MONEY_NAME: Record<Money, string> = { real: 'Real money', bonus: 'Bonus', 
 const FIRST = 5;
 
 export function BigSwings({ bets, units }: { bets: Bet[]; units: boolean }) {
-  const { bets: all, nba, names } = useApp();
+  const { bets: all, nba, names, sameNames } = useApp();
   const [side, setSide] = useView<SwingSide>('swing-side', 'all');
   const [near, setNear] = useView('swing-near', false);
   const [open, setOpen] = useView<string[]>('swing-open', []);
@@ -36,11 +36,11 @@ export function BigSwings({ bets, units }: { bets: Bet[]; units: boolean }) {
       MONEY.flatMap((money) => {
         const mine = bets.filter((b) => b.money === money);
         const u = units ? asUnitBets(mine) : null;
-        const nights = biggestSwings(u?.bets ?? mine, all, nba.teams, names);
+        const nights = biggestSwings(u?.bets ?? mine, all, nba.teams, names, sameNames);
         const fmt: Fmt = (n, signed = true) => (u ? formatUnits(n / u.per, signed) : formatMoney(n, money, signed));
         return nights.length ? [{ money, nights, fmt }] : [];
       }),
-    [bets, all, units, nba.teams, names],
+    [bets, all, units, nba.teams, names, sameNames],
   );
   const shown = kinds.map((k) => ({ ...k, sports: swingsBySport(filterSwings(k.nights, side, near)) }));
   const toggle = (keys: string[], on: boolean) => setOpen((was) => (on ? [...was.filter((k) => !keys.includes(k)), ...keys] : was.filter((k) => !keys.includes(k))));
