@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-23
+- "Tonight" panel: a game line with every mark is never cut (v0.239.1)
+  In the "Tonight" panel, where a browser draws letters wider and even the short names do not fit, the line is drawn a little smaller.
 - BT-186 — A dutch as a ladder rung (v0.239.0)
   "Add dutch" on a waiting ladder, "+ Dutch rung" next to "+ Next rung", "Dutch instead" on the rung being played and "Make it a dutch" in the bet form split all the ladder's money across the selections; whatever the dutch pays, the extra of a double win too, rides on to the next rung.
 - BT-180 — Ladders: join waiting amounts, and add money to a running ladder (v0.238.0)

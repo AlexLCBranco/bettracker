@@ -43,9 +43,10 @@ test('BT-179: a TV game with a B2B team shows both; every line is one height, wi
     await expect(full.locator(`[data-team=${team}]`).getByTestId('rail-b2b')).toHaveAttribute('data-leg', '2');
     await expect(full.locator(`[data-team=${team}]`).getByTestId('rail-3in4')).toHaveAttribute('title', /19\/10, 21\/10, 22\/10/);
   }
-  // 1920 wide, and the narrowest window that has the rail
-  for (const width of [1920, 1815]) {
+  // 1920 wide, and the narrowest window that has the rail; then with wider letters, as GitHub's Linux browser draws them
+  for (const [width, wider] of [[1920, false], [1815, false], [1815, true]] as const) {
     await page.setViewportSize({ width, height: 870 });
+    if (wider) await page.addStyleTag({ content: '[data-testid=rail-game-name] * { letter-spacing: 0.6px !important }' });
     await expect(full.locator('[data-team=POR]')).toContainText('POR');
     const lines = await page.getByTestId('rail-game').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
     expect(new Set(lines).size, `heights at ${width}: ${lines}`).toBe(1);
@@ -53,8 +54,8 @@ test('BT-179: a TV game with a B2B team shows both; every line is one height, wi
     expect(counts).toHaveLength(2);
     expect(new Set(counts).size).toBe(1);
     // nothing is cut off
-    const over = await page.getByTestId('rail-game-name').evaluateAll((els) => els.map((e) => (e.firstElementChild as HTMLElement).offsetWidth - e.clientWidth));
-    expect(Math.max(...over), `at ${width}: ${over}`).toBeLessThanOrEqual(0);
+    const over = () => page.getByTestId('rail-game-name').evaluateAll((els) => Math.max(...els.map((e) => e.firstElementChild!.getBoundingClientRect().right - e.getBoundingClientRect().right)));
+    await expect.poll(over, { message: `cut at ${width}${wider ? ', wider letters' : ''}` }).toBeLessThanOrEqual(0.5);
     if (process.env.SHOT) await page.getByTestId('day-rail').screenshot({ path: `${process.env.SHOT}-179-${width}.png` });
   }
 });
