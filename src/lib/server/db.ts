@@ -494,6 +494,21 @@ export async function readPick(id: string): Promise<{ planned: PlannedBet | null
   return { planned, left, bets: (await Promise.all(ids.map(getBet))).filter((b): b is Bet => !!b) };
 }
 
+/** BT-184: the answer (null = none) on every bet placed from these picks, in one write that touches nothing else of them; their ids. */
+export async function setHeld(picks: string[], held: boolean | null): Promise<string[]> {
+  const c = await db();
+  const of = `json_extract(angle, '$.pick') IN (${marks(picks.length)})`;
+  const now = held == null ? "json_remove(angle, '$.held')" : `json_set(angle, '$.held', json('${held}'))`;
+  const [, found] = await c.batch(
+    [
+      { sql: `UPDATE bets SET angle = ${now}, updated_at = ? WHERE ${of} AND angle IS NOT ${now}`, args: [new Date().toISOString(), ...picks] },
+      { sql: `SELECT id FROM bets WHERE ${of} ORDER BY created_at, id`, args: picks },
+    ],
+    'write',
+  );
+  return found!.rows.map((r) => s(r.id));
+}
+
 /** Import: only the ones not here yet. */
 export async function importPlannedBets(all: PlannedBet[]): Promise<void> {
   if (all.length) await (await db()).batch(all.map((x) => ({ sql: 'INSERT OR IGNORE INTO planned_bets (id, data) VALUES (?, ?)', args: [x.id, JSON.stringify(x)] })), 'write');
@@ -861,6 +876,11 @@ export async function updateBet(existing: Bet, given: BetInput): Promise<Bet> {
       sets.push(`${col} = ?`);
       args.push(typeof a === 'boolean' ? (a ? 1 : 0) : (a as string | number | null));
     }
+  }
+  // BT-184: an edit changes it when the reason's answer does
+  if (angleJSON(input.angle) !== angleJSON(existing.angle)) {
+    sets.push('angle = ?');
+    args.push(angleJSON(input.angle));
   }
   const legsChanged = !sameLegs(input.legs, existing.legs);
   if (sets.length || legsChanged) {

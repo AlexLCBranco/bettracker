@@ -198,6 +198,10 @@ export interface PickAngle {
 /** BT-183: what of it a bet keeps, and the id of the pick. */
 export interface BetAngle extends Pick<PickAngle, 'reason' | 'choice' | 'board'> {
   pick: string;
+  /** BT-185: which of the two bets of a "Both" it is; missing on one placed before BT-185 (src/lib/angle.ts works it out). */
+  side?: 'ML' | 'Edge';
+  /** BT-184: after the game, did the reason hold; missing = not answered. */
+  held?: boolean;
 }
 
 export interface PlannedPick {

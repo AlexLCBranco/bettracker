@@ -90,6 +90,8 @@ export interface PickBet {
   profit: number | null;
   /** The bet on the Bets page (a path on this site). */
   url: string;
+  /** BT-184: did the reason hold; null = not answered. */
+  held: boolean | null;
 }
 
 /** BT-183: GET /bets/api/planned?pick=<id>: what became of one pick. */
@@ -108,7 +110,7 @@ export function pickAnswer(id: string, today: string, o: { planned: PlannedBet |
       api: PLANNED_API,
       id,
       state,
-      bets: o.bets.map((b) => ({ id: b.id, text: betLabel(b), odds: b.odds, stake: b.stake, money: b.money, result: b.result, profit: b.result === 'pending' ? null : ownProfit(b), url: withBase(rowPath(`bet:${b.id}`)) })),
+      bets: o.bets.map((b) => ({ id: b.id, text: betLabel(b), odds: b.odds, stake: b.stake, money: b.money, result: b.result, profit: b.result === 'pending' ? null : ownProfit(b), url: withBase(rowPath(`bet:${b.id}`)), held: b.angle?.held ?? null })),
     }
   );
 }

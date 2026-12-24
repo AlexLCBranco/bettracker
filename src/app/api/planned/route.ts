@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
 import { isValidISODate } from '@/lib/dates';
-import { readNewPick } from '@/lib/angle';
+import { readHeldSave, readNewPick } from '@/lib/angle';
 import { pickAnswer, plannedDay } from '@/lib/plannedDay';
 import { nbaGameDay } from '@/lib/ramble';
-import { listSkippedBets, readPick, readPlannedDay, savePlannedBet } from '@/lib/server/db';
+import { listSkippedBets, readPick, readPlannedDay, savePlannedBet, setHeld } from '@/lib/server/db';
 
 export const dynamic = 'force-dynamic';
 
@@ -43,4 +43,16 @@ export async function POST(request: Request) {
   const id = crypto.randomUUID();
   await savePlannedBet({ ...v.value, id, createdAt: new Date().toISOString() });
   return NextResponse.json({ id }, { status: 201 });
+}
+
+/**
+ * BT-184: PUT /api/planned { picks: [id, …], held: true | false | null }: the answer to "Did the reason hold?" on every
+ * bet that carries the angle of one of these picks, all of them at once; null clears it. Answers { held, bets: [id, …] },
+ * the bets that have it now (none when no pick was placed).
+ */
+export async function PUT(request: Request) {
+  const v = readHeldSave(await request.json().catch(() => null));
+  if (!v.ok) return NextResponse.json({ error: v.error }, { status: 400 });
+  const { picks, held } = v.value;
+  return NextResponse.json({ held, bets: await setHeld(picks, held) });
 }

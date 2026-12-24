@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-24
+- BT-184 — Angle bets remember whether the reason held (v0.248.0)
+  A bet placed from an Angle card shows "Reason held: Yes No" in its detail; one click answers for every bet of that card, a second click clears it, and the whiteboard can send the answer too.
 - BT-196 — Day cards: two sizes, in even rows (v0.247.0)
   A day's cards (and "Copy cards") are tall or short, tall ones first, in rows read left to right with every card of a row as high as the others; the Dutch / Rollover tag, what happened, a cash-out and the banked money share the row under the odds.
 - BT-195 — Calendar: a day's banked wins stay on that day, with their odds (v0.246.0)

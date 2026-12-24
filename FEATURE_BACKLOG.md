@@ -18,15 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-184 — Angle bets remember whether the reason held
-**In short:** A bet that came from an Angle card stores the yes or no you give after the game: did the reason hold.
-**Batch:** F
-Blocked: waits for gauntlet GT-111
-**Why (owner, 2026-12-23):** "Store the 'reason held' answer on those bets."
-**What:** One more field on bets placed from an Angle pick (BT-183): reason held, yes / no / not answered. The whiteboard sets it (gauntlet GT-113) for every bet of that card at once; in bettracker the bet's detail shows "Reason held: yes" and lets it be changed there too. Bets with no Angle never show it.
-**Tests:** unit and API: set, change and clear; a card with two bets ("Both") sets both. e2e: the detail shows it.
-**Estimate:** build ~20 min · suite ~5 min
-
 ### BT-185 — Analytics: Angle bets, by choice and by whether the reason held
 **In short:** A new Analytics section tells you whether the moneyline, the edge bet or both paid, and whether you lose when the reason was right.
 **Batch:** F
