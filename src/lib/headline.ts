@@ -9,6 +9,34 @@ import { formatMoney } from './money';
 import type { Bet } from './types';
 import type { OtherCounts, OtherKind } from './dutch';
 
+/** One figure of the Net header: `value` in units when they are shown, then `money` is the same in money (null in the money view). */
+export interface NetFigure {
+  value: number;
+  money: number | null;
+}
+
+/** BT-193: the Net header's boxes that count bets (the fourth, the money in ladders, is `inLadders`). */
+export interface NetBoxes {
+  /** The net: settled bets only. */
+  settled: NetFigure;
+  /** What the banked wins still waiting for their next bet have made, on their own (`bankedMade`); null with none waiting. */
+  banked: (NetFigure & { count: number }) | null;
+  /** The two added up: the net if those wins simply counted as won (BT-172). */
+  asWins: NetFigure | null;
+}
+
+/** The boxes of one money type's bets; `units` only when every one of them has a unit size (`asUnitBets`). */
+export function netBoxes(bets: Bet[], units: boolean): NetBoxes {
+  const inMoney = { net: summarize(bets).netProfit, ...bankedMade(bets) };
+  const shown = units ? { net: summarizeUnits(bets)?.netProfit ?? 0, ...bankedMade(bets, true) } : inMoney;
+  const figure = (of: (x: typeof inMoney) => number): NetFigure => ({ value: of(shown), money: units ? of(inMoney) : null });
+  return {
+    settled: figure((x) => x.net),
+    banked: shown.count ? { ...figure((x) => x.made), count: shown.count } : null,
+    asWins: shown.count ? figure((x) => x.net + x.made) : null,
+  };
+}
+
 export interface HeadlineGroup {
   /** The money its figures are in: "real" (real + bonus bets, as the Real scope counts), "bonus" or "hypothetical". */
   money: Exclude<MoneyScope, 'both'>;
@@ -19,8 +47,7 @@ export interface HeadlineGroup {
   units: boolean;
   /** 2026-11-28: hypothetical money counted in units also keeps its money figures, shown beside the units. */
   moneySummary?: Summary | null;
-  /** BT-172: the net with every banked win still waiting counted as won (`money`: beside units, as the net has it); absent with none waiting. */
-  bankedAsWins?: { net: number; money: number | null; count: number } | null;
+  boxes: NetBoxes;
 }
 
 /** The bets of a scope split by money type: one group, or real and hypothetical side by side for "All". */
@@ -39,9 +66,7 @@ export function headline(bets: Bet[], scope: MoneyScope, unitsView: boolean): He
     const u = unitsView || hypo ? asUnitBets(g) : null;
     const summary = (u && summarizeUnits(g)) ?? summarize(g);
     const moneySummary = hypo && u ? summarize(g) : null;
-    const waiting = bankedMade(g, !!u);
-    const bankedAsWins = waiting.count ? { net: summary.netProfit + waiting.made, money: moneySummary && moneySummary.netProfit + bankedMade(g).made, count: waiting.count } : null;
-    return { money, summary, curve: cumulativeProfit(u?.bets ?? g).map((p) => p.cumulative), units: !!u, moneySummary, bankedAsWins };
+    return { money, summary, curve: cumulativeProfit(u?.bets ?? g).map((p) => p.cumulative), units: !!u, moneySummary, boxes: netBoxes(g, !!u) };
   });
 }
 

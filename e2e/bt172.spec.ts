@@ -1,4 +1,4 @@
-// BT-172: "Banked as wins" under the net: only while a banked win waits for its next bet.
+// BT-172: the net with the banked wins counted (a box since BT-193): only while a banked win waits for its next bet.
 import { createBet, expect, saved, test } from './helpers';
 
 test('BT-172: the line shows with a banked win and is gone without one', async ({ page, request, tag }) => {
@@ -15,7 +15,7 @@ test('BT-172: the line shows with a banked win and is gone without one', async (
 
   await page.getByTestId('bet-row').filter({ hasText: `${tag} safe` }).getByRole('button', { name: 'Bank', exact: true }).click();
   await expect(net).toHaveText('+R$ 100,00');
-  await expect(line).toHaveText('Banked as wins: +R$ 150,00');
+  await expect(line).toHaveText('If banked count as wins+R$ 150,00');
   await expect(line).toHaveAttribute('title', /the banked win still waiting/);
   if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-172.png` });
   // the filters and the period move it with the net

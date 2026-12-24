@@ -25,9 +25,9 @@ import { Tile } from '@/components/Tile';
 import { formatPercent } from '@/lib/stats';
 import { cashoutVerdict } from '@/lib/woulda';
 import { AnalyticsHeadline, type AnalyticsGroup } from '@/components/Headline';
-import { moneyGroups } from '@/lib/headline';
+import { moneyGroups, netBoxes } from '@/lib/headline';
 import { bestWorst } from '@/lib/bestWorst';
-import { summarize, summarizeUnits } from '@/lib/stats';
+import { cumulativeProfit, summarize, summarizeUnits } from '@/lib/stats';
 import { filterBets, NO_FILTERS } from '@/lib/filters';
 import { periodRange, previousRange } from '@/lib/period';
 import { todayISO } from '@/lib/dates';
@@ -138,7 +138,7 @@ function Analytics() {
         const prevBets = previous ? moneyGroups(previous, scope).find((p) => p.money === g.money)?.bets ?? [] : [];
         const prevUnits = unitsView ? summarizeUnits(prevBets) : null;
         const comparable = prevBets.some((b) => b.result !== 'pending') && !!prevUnits === !!u;
-        return { money: g.money, units: !!u, summary: (u && summarizeUnits(g.bets)) ?? summarize(g.bets), best: inUnits(best), worst: inUnits(worst), previous: comparable ? (prevUnits ?? summarize(prevBets)) : null };
+        return { money: g.money, units: !!u, summary: (u && summarizeUnits(g.bets)) ?? summarize(g.bets), curve: cumulativeProfit(u?.bets ?? g.bets).map((p) => p.cumulative), boxes: netBoxes(g.bets, !!u), best: inUnits(best), worst: inUnits(worst), previous: comparable ? (prevUnits ?? summarize(prevBets)) : null };
       }),
     [money, previous, scope, unitsView, dutchNotes],
   );

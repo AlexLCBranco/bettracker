@@ -36,25 +36,6 @@ Blocked: waits for gauntlet GT-111
 **Tests:** unit: the split on a fixture with every choice, both answers and no answer, wins and losses; "Both" as two bets. e2e: the section appears with one Angle bet.
 **Estimate:** build ~35 min · suite ~5 min
 
-### BT-193 — Net header: four boxes, one meaning each
-**In short:** The numbers at the top (net, banked, ladders) become four boxes with plain labels.
-**Batch:** J
-**Why (owner, 2026-12-23, on the Net header):** "this thing has to be clearer now that has more information" · on the two layouts drawn in chat: "6a same situation as the previous item it will take several attempts until we get this right".
-**Read in the code (Claude chat):** `src/components/Headline.tsx` / `src/lib/headline.ts`. "Banked as wins" shows net + `bankedMade` (what the net would be), not what banking made, and that amount alone is nowhere in the header. "In ladders" (`inLadders`) has no period and no filter, and nothing says so.
-**What:**
-- Four boxes in one row, same size, each a small label, the big number in units, the money under it:
-  1. "Settled": the net of the period, as today, with the small curve inside it.
-  2. "Banked, still riding": what the waiting shots made (`bankedMade`), on its own.
-  3. "If banked count as wins": box 1 plus box 2 (today's "Banked as wins" number).
-  4. "In ladders now": as today, with "all time" under it, because it does not follow the period switch.
-- With no banked shot waiting, boxes 2 and 3 are not drawn; with nothing in ladders, box 4 is not.
-- The line under them (ROI, Win, record, pending count, Wagered, "192 of 192 bets") stays as it is. Pending stays a count.
-- No number changes: only where it is and what it is called. Same on the Bets and the Analytics pages.
-- This is a first version: the owner expects to change it after using it.
-- No "…" truncation; the boxes wrap to a second row on a narrow window.
-**Tests:** unit: box 3 = box 1 + box 2; boxes hide when empty. e2e: with a banked shot waiting and a ladder open, the four labels show with their numbers.
-**Estimate:** build ~40–50 min · suite ~5 min
-
 ### BT-194 — Settings is a gear at the right of the top bar
 **In short:** "Settings" leaves the row of pages and becomes a gear icon at the far right.
 **Batch:** J

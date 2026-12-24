@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-24
+- BT-193 — Net header: four boxes, one meaning each (v0.244.0)
+  The top of the Bets and Analytics pages shows "Settled", "Banked, still riding", "If banked count as wins" and "In ladders now" as boxes of one size, in units the money is under each number; an empty box is not drawn.
 - BT-192 — "Tonight" panel: each team on its own line (v0.243.0)
   Every game takes two lines, one per team, each with that team's own marks (TV on the home team's line); the start time and the bet count are written once, across both.
 - BT-191 — "Tonight" panel: football from My Slate, and hide a sport (v0.242.0)
