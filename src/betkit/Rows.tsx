@@ -10,7 +10,7 @@ import { TONE_RAIL } from '@/components/tone';
 import type { BetCard, CardCashout, CardLine } from '@/lib/cards';
 import type { LabelTones } from '@/lib/labelTone';
 import type { Situation } from '@/lib/types';
-import { CardTag, Marks, NoBrainer, Pill, signTone } from './Cards';
+import { CardTag, drawnLines, Marks, NoBrainer, Pill, signTone } from './Cards';
 
 /** The columns' widths and a row's least height (two lines of text), in CSS px. */
 const COLUMNS = '36px 330px 200px 60px 108px 164px';
@@ -48,7 +48,7 @@ function Row({ of, card, tones }: { of: BetCard | CardLine; card: BetCard; tones
       <span className="flex flex-col" data-col="when">
         <When situation={of.situation} />
       </span>
-      <span className={whole ? 'text-[13px] font-semibold' : 'ml-2 border-l border-zinc-600 pl-3 text-zinc-300'} data-col="bet">
+      <span className={whole ? 'text-[13px] font-semibold' : `${(of as CardLine).split ? 'ml-6' : 'ml-2'} border-l border-zinc-600 pl-3 text-zinc-300`} data-col="bet">
         {whole ? card.title : (of as CardLine).text}
         {whole && card.count && <span className="ml-1 whitespace-nowrap text-[11px] font-normal text-zinc-500">{card.count}</span>}
         {of.actual && <span className="font-normal text-zinc-400">{` → ${of.actual}`}</span>}
@@ -76,7 +76,7 @@ function Row({ of, card, tones }: { of: BetCard | CardLine; card: BetCard; tones
 export function BetRows({ cards, tones }: { cards: BetCard[]; tones: LabelTones }) {
   return (
     <div className="overflow-hidden rounded-lg border border-zinc-700 bg-zinc-900 font-sans text-zinc-100" style={{ width: 'max-content' }} data-testid="bet-rows">
-      {cards.flatMap((c) => [c, ...c.lines].map((of, i) => <Row key={`${c.key}:${i}`} of={of} card={c} tones={tones} />))}
+      {cards.flatMap((c) => [c, ...drawnLines(c)].map((of, i) => <Row key={`${c.key}:${i}`} of={of} card={c} tones={tones} />))}
     </div>
   );
 }

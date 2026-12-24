@@ -140,6 +140,60 @@ export function chainLegs(bets: Bet[]): Bet[][] {
   return legs;
 }
 
+/**
+ * BT-186: a ladder's rung as ONE bet, which is how every ladder rule reads it: a bet is itself; a dutch placed as a rung is
+ * a bet of its whole stake that pays what its splits pay together (one side, or both with the extra). Lost only when it
+ * paid nothing. Never saved, and never a row: its splits are the real bets (`chainLegs`).
+ */
+export function asRung(leg: Bet[]): Bet {
+  const first = leg[0]!;
+  if (leg.length === 1) return first;
+  const clean = (n: number) => Math.round(n * 1e8) / 1e8;
+  const bonus = first.money === 'bonus';
+  const stake = clean(leg.reduce((s, b) => s + b.stake, 0));
+  // what a split pays, in the money it pays: a bonus one its winnings only
+  const pays = (b: Bet) => (b.result === 'pending' ? b.stake * (b.odds - (bonus ? 1 : 0)) : bonus ? ownProfit(b) : returned(b));
+  const oddsOf = (paid: number) => (stake > 0 ? paid / stake : 0) + (bonus ? 1 : 0);
+  const live = leg.filter((b) => b.result !== 'void' && b.odds > 0);
+  const combined = live.length ? 1 / live.reduce((s, b) => s + 1 / b.odds, 0) : 1;
+  const from = leg.reduce((s, b) => s + (b.fromWin ?? 0), 0);
+  const waits = leg.reduce((s, b) => s + (b.waits ?? 0), 0);
+  const { fromWin: _f, waits: _w, ...rest } = first;
+  void [_f, _w];
+  const rung: Bet = {
+    ...rest,
+    dutchId: null,
+    type: 'solo',
+    banked: false,
+    stake,
+    odds: combined,
+    fullOdds: null,
+    cashout: null,
+    wouldHave: null,
+    betText: leg.map((b) => b.betText || b.legs.map((l) => l.selection).join(' + ')).join(' or '),
+    legs: leg.flatMap((b) => b.legs),
+    gameDate: leg.map((b) => b.gameDate).sort().at(-1)!,
+    noBrainer: leg.every((b) => b.noBrainer),
+    ladder: leg.find((b) => b.ladder?.taken)?.ladder ?? leg.find((b) => b.ladder)?.ladder ?? null,
+    ...(from ? { fromWin: round2(from) } : {}),
+    ...(waits ? { waits: round2(waits) } : {}),
+  };
+  const waiting = leg.filter((b) => b.result === 'pending');
+  const paid = leg.reduce((s, b) => (b.result === 'pending' ? s : s + pays(b)), 0);
+  // one side can still win: the best of them, with what is already paid
+  if (waiting.length) return { ...rung, result: 'pending', odds: waiting.length === leg.length ? combined : oddsOf(paid + Math.max(...waiting.map(pays))) };
+  if (leg.every((b) => b.result === 'void')) return { ...rung, result: 'void' };
+  if (Math.round(paid * 100) <= 0) return { ...rung, result: 'lost' };
+  if (bonus || (leg.some((b) => b.result === 'won') && Math.round((paid - stake) * 100) > 0)) return { ...rung, result: 'won', odds: oddsOf(paid) };
+  return { ...rung, result: 'cash-out', cashout: round2(paid) };
+}
+
+/** BT-186: a ladder's rungs in the order they were placed, each as one bet. */
+export const rungsOf = (chain: Bet[]): Bet[] => chainLegs(chain).map(asRung);
+
+/** BT-186: a chain's rung that is a dutch, by one of its bets: its splits; null for any other bet. */
+export const dutchRungOf = (chain: Bet[], id: string): Bet[] | null => chainLegs(chain).find((l) => l.length > 1 && l.some((b) => b.id === id)) ?? null;
+
 /** What a leg put in: its bets' stakes. */
 export const legStake = (leg: Bet[]) => round2(leg.reduce((s, b) => s + b.stake, 0));
 
@@ -207,13 +261,17 @@ export interface ChainSummary {
   waits: number;
   /** Every bet in the order placed. */
   bets: Bet[];
+  /** BT-186: a ladder's rungs, a dutch as one bet (`asRung`); any other chain: its bets. */
+  rungs: Bet[];
 }
 
 /** `all`: the bets to find a dutch split's sibling splits in (BT-39); defaults to the chain itself. */
 export function chainSummary(raw: Bet[], all: Bet[] = raw): ChainSummary {
   const bets = chainOrder(raw);
-  const first = bets[0]!;
-  const last = bets.at(-1)!;
+  // BT-186: a ladder is read rung by rung, a dutch as one of them
+  const rungs = isLadder(bets) ? rungsOf(bets) : bets;
+  const first = rungs[0]!;
+  const last = rungs.at(-1)!;
   const stake = first.stake;
   const baseStake = baseStakeOf(first, all);
   const f = (b: Bet, i: number) => (i === 0 ? firstFactor(b, all) : factor(b));
@@ -221,18 +279,18 @@ export function chainSummary(raw: Bet[], all: Bet[] = raw): ChainSummary {
   // what it returned as the next stake
   if (isLadder(bets)) {
     // BT-180: money added on the way is money put in, as the first stake is
-    const added = sumAdds(joinedAdds(bets).map((x) => x.add));
+    const added = sumAdds(joinedAdds(rungs).map((x) => x.add));
     const whole = added ? round2(stake + added) : stake;
-    const odds = added ? addedOdds(bets, whole) : first.money === 'bonus' ? bonusLadderOdds(bets, factor) : bets.reduce((p, b, i) => p * f(b, i), 1);
-    const given = round2(bets.reduce((t, b) => t + (b.fromWin ?? 0), 0));
+    const odds = added ? addedOdds(rungs, whole) : first.money === 'bonus' ? bonusLadderOdds(rungs, factor) : rungs.reduce((p, b, i) => p * f(b, i), 1);
+    const given = round2(rungs.reduce((t, b) => t + (b.fromWin ?? 0), 0));
     // a bonus stake was never real money put in: lost, it costs nothing
     const putIn = realStake({ stake: whole, money: first.money });
     const end = ridesOn(last);
     const waits = last.waits ?? 0;
-    const base = { stake: whole, baseStake: added ? round2(baseStake + added) : baseStake, odds, profit: 0, given, banked: 0, bankedMoney: end.money, needs: null, waits: 0, bets };
+    const base = { stake: whole, baseStake: added ? round2(baseStake + added) : baseStake, odds, profit: 0, given, banked: 0, bankedMoney: end.money, needs: null, waits: 0, bets, rungs };
     // it lost, even when only the dutch's extra was on it and its money reads 0
-    if (bets.some((b) => b.result === 'lost')) return { ...base, outcome: 'lost', profit: round2(given - putIn) };
-    if (bets.some((b) => b.result === 'pending')) return { ...base, outcome: 'pending', waits };
+    if (rungs.some((b) => b.result === 'lost')) return { ...base, outcome: 'lost', profit: round2(given - putIn) };
+    if (rungs.some((b) => b.result === 'pending')) return { ...base, outcome: 'pending', waits };
     if (!bets.some((b) => b.ladder?.taken)) return { ...base, outcome: 'open', banked: waits ? round2(end.amount + waits) : end.amount, waits };
     // bonus that only came back (every rung void) made nothing
     const net = end.money === 'bonus' ? 0 : round2(end.amount - putIn + given);
@@ -245,7 +303,7 @@ export function chainSummary(raw: Bet[], all: Bet[] = raw): ChainSummary {
   const upto = legs.findIndex((l) => l.length === 1 && l[0]!.result === 'cash-out' && !l[0]!.banked);
   const counted = upto >= 0 ? legs.slice(0, upto + 1) : legs;
   const odds = counted.reduce((p, l, i) => p * (i === 0 && l.length === 1 ? firstFactor(l[0]!, all) : legFactor(l)), 1);
-  const base = { stake, baseStake, odds, profit: 0, given: 0, banked: 0, bankedMoney: first.money, needs: null as number | null, waits: 0, bets };
+  const base = { stake, baseStake, odds, profit: 0, given: 0, banked: 0, bankedMoney: first.money, needs: null as number | null, waits: 0, bets, rungs };
   if (legs.some(legLost)) return { ...base, outcome: 'lost', profit: round2(-stake) };
   if (bets.some((b) => b.result === 'pending')) return { ...base, outcome: 'pending' };
   const end = counted.at(-1)!;
@@ -267,7 +325,7 @@ export function chainSummary(raw: Bet[], all: Bet[] = raw): ChainSummary {
 export function chainTotalOdds(raw: Bet[], all: Bet[] = raw): number {
   const nominal = (b: Bet) => (b.result === 'void' ? 1 : b.odds);
   const ordered = chainOrder(raw);
-  if (isLadder(ordered) && ordered[0]!.money === 'bonus') return bonusLadderOdds(ordered, nominal);
+  if (isLadder(ordered) && ordered[0]!.money === 'bonus') return bonusLadderOdds(rungsOf(ordered), nominal);
   return chainLegs(raw).reduce((p, l, i) => {
     if (l.length > 1) {
       const live = l.filter((b) => b.result !== 'void' && b.odds > 0);
@@ -284,10 +342,12 @@ export function chainTotalOdds(raw: Bet[], all: Bet[] = raw): number {
 
 /** What a lost chain would have paid had every leg won: the stake it started from × its total odds (a bonus stake is not paid back). */
 export const chainWouldPay = (raw: Bet[], all: Bet[] = raw) => {
-  const ordered = chainOrder(raw);
-  const first = ordered[0]!;
-  // BT-180: with money added on the way, what its last rung would have
-  if (joinedAdds(ordered).length) return ridesOn({ ...ordered.at(-1)!, result: 'pending' }).amount;
+  const first = chainOrder(raw)[0]!;
+  // BT-180: with money added on the way, what its last rung would have; BT-186: or with a dutch as a rung
+  if (isLadder(raw)) {
+    const rungs = rungsOf(raw);
+    if (rungs.length < raw.length || joinedAdds(rungs).length) return ridesOn({ ...rungs.at(-1)!, result: 'pending' }).amount;
+  }
   return round2(baseStakeOf(first, all) * (chainTotalOdds(raw, all) - (first.money === 'bonus' ? 1 : 0)));
 };
 
@@ -325,8 +385,8 @@ export function collapseRollovers(bets: Bet[]): Bet[] {
 export function chainAsBet(raw: Bet[], all: Bet[] = raw): Bet {
   const s = chainSummary(raw, all);
   if (raw.length === 1 && !chainPending(s.outcome) && !s.given) return { ...raw[0]!, banked: false };
-  const first = s.bets[0]!;
-  const last = s.bets.at(-1)!;
+  const first = s.rungs[0]!;
+  const last = s.rungs.at(-1)!;
   const shown = { ...first, id: `rollover:${first.rolloverId}`, odds: s.odds, legs: s.bets.flatMap((b) => b.legs), placedDate: last.placedDate, gameDate: last.gameDate, banked: false, cashout: null };
   // the mark is on the last rung: without it here, whoever counts this one bet reads a taken ladder as still open
   if (isLadder(s.bets)) shown.ladder = ladderOf(s.bets);
@@ -334,7 +394,7 @@ export function chainAsBet(raw: Bet[], all: Bet[] = raw): Bet {
   if (s.given) delete shown.fromWin;
   shown.stake = s.stake - s.given;
   if (chainPending(s.outcome)) return { ...shown, result: 'pending' };
-  if (s.outcome === 'lost' && chainLegs(s.bets).some(legLost)) return { ...shown, result: 'lost' };
+  if (s.outcome === 'lost' && (isLadder(s.bets) ? s.rungs.some((b) => b.result === 'lost') : chainLegs(s.bets).some(legLost))) return { ...shown, result: 'lost' };
   // a bonus that only came back was never spent
   if (isLadder(s.bets) && first.money === 'bonus' && s.bankedMoney === 'bonus') return { ...shown, result: 'void' };
   // won at exactly its odds: a plain win; anything else (void, cash-out, half results inside) as the amount returned
@@ -439,11 +499,11 @@ export interface LadderProgress {
 export function ladderProgress(raw: Bet[]): LadderProgress {
   const s = chainSummary(raw);
   const goal = ladderOf(raw);
-  const pending = s.bets.find((b) => b.result === 'pending');
-  const climbed = s.bets.filter((b) => b.result !== 'pending' && b.result !== 'lost').length;
-  const rung = s.outcome === 'open' ? s.bets.length + 1 : s.bets.length;
+  const pending = s.rungs.find((b) => b.result === 'pending');
+  const climbed = s.rungs.filter((b) => b.result !== 'pending' && b.result !== 'lost').length;
+  const rung = s.outcome === 'open' ? s.rungs.length + 1 : s.rungs.length;
   // what is secured so far: the stake riding on the pending rung, the payout banked, or the final payout
-  const end = ridesOn(s.bets.at(-1)!);
+  const end = ridesOn(s.rungs.at(-1)!);
   const amount = s.outcome === 'lost' ? 0 : pending ? round2(pending.stake) : s.outcome === 'open' ? s.banked : end.amount;
   const money = pending && s.outcome !== 'lost' ? pending.money : end.money;
   // a goal amount is money won: a bonus stake still riding is not
@@ -462,7 +522,7 @@ export function goalText(p: LadderProgress, money: (n: number, m: Money) => stri
 export function ladderNext(raw: Bet[], money: (n: number, m: Money) => string): string {
   const s = chainSummary(raw);
   if (s.outcome === 'open') return `next rung: ${money(s.banked, s.bankedMoney)}`;
-  const b = s.outcome === 'pending' ? s.bets.find((x) => x.result === 'pending')! : null;
+  const b = s.outcome === 'pending' ? s.rungs.find((x) => x.result === 'pending')! : null;
   if (!b) return '';
   const { amount, money: m } = ridesOn(b);
   return `next: ${money(amount, m)} @ ${b.odds.toFixed(2)}${s.waits ? ` + ${money(s.waits, m)}` : ''}`;
@@ -471,12 +531,12 @@ export function ladderNext(raw: Bet[], money: (n: number, m: Money) => string): 
 /** The rung strip: "100 → 200 → 400 → next: 800 @ 2.00" (amounts as `money` writes them). */
 export function ladderStrip(raw: Bet[], money: (n: number, m: Money) => string): string {
   const s = chainSummary(raw);
-  const parts = [money(s.bets[0]!.stake, s.bets[0]!.money)];
-  for (const [i, b] of s.bets.entries()) {
+  const parts = [money(s.rungs[0]!.stake, s.rungs[0]!.money)];
+  for (const [i, b] of s.rungs.entries()) {
     if (b.result === 'pending') break;
     const { amount, money: m } = ridesOn(b);
     // BT-180: what was added before the next rung
-    const more = i < s.bets.length - 1 ? addedAt(s.bets, i + 1) : s.waits;
+    const more = i < s.rungs.length - 1 ? addedAt(s.rungs, i + 1) : s.waits;
     parts.push(b.result === 'lost' ? '✕' : `${money(amount, m)}${more ? ` + ${money(more, m)}` : ''}`);
   }
   const next = ladderNext(raw, money);
@@ -522,14 +582,15 @@ export function ladderReport(bets: Bet[]): LadderReport {
 
 /**
  * Taking a bet out of its ladder or rollover (added there by mistake): the bet stays, as a plain bet with its own stake,
- * odds, money and result; the chain closes up behind it. The win a ladder started from (BT-137, BT-138) stays the ladder's. A ladder's "taken" mark moves to the rung now last.
+ * odds, money and result; the chain closes up behind it. BT-186: a ladder's dutch goes out whole, one of its splits is no rung. The win a ladder started from (BT-137, BT-138) stays the ladder's. A ladder's "taken" mark moves to the rung now last.
  */
 export function detachPlan(chain: Bet[], b: Bet): { id: string; patch: Partial<Bet> }[] {
   if (!b.rolloverId) return [];
-  const out: { id: string; patch: Partial<Bet> }[] = [{ id: b.id, patch: { rolloverId: null, banked: false, ladder: null, ...(isWinSource(b.source) ? { source: null } : {}) } }];
-  const rest = chainOrder(chain.filter((x) => x.id !== b.id && x.rolloverId === b.rolloverId));
+  const gone = (isLadder(chain) && dutchRungOf(chain, b.id)) || [b];
+  const out = gone.map((x): { id: string; patch: Partial<Bet> } => ({ id: x.id, patch: { rolloverId: null, banked: false, ladder: null, ...(isWinSource(x.source) ? { source: null } : {}) } }));
+  const rest = chainOrder(chain.filter((x) => !gone.some((g) => g.id === x.id) && x.rolloverId === b.rolloverId));
   const last = rest.at(-1);
-  if (b.ladder?.taken && last && !rest.some((x) => x.ladder?.taken)) out.push({ id: last.id, patch: { ladder: { ...(last.ladder ?? ladderOf(chain)), taken: true } } });
+  if (gone.some((x) => x.ladder?.taken) && last && !rest.some((x) => x.ladder?.taken)) out.push({ id: last.id, patch: { ladder: { ...(last.ladder ?? ladderOf(chain)), taken: true } } });
   return out;
 }
 

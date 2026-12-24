@@ -1,5 +1,6 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { asLegs, joinedOdds } from '@/lib/ladderLegs';
 import { formatMoney, formatOdds, oddsFromText, profitMoney } from '@/lib/money';
@@ -10,10 +11,12 @@ import { Autocomplete } from './Autocomplete';
 import { DayInput } from './LadderPlan';
 import { OddsInput } from './OddsInput';
 import { useOffPlan } from './OffPlan';
+import { dutchLadderPath } from './useOpenLadder';
 
 /** One more leg on a ladder still playing: what it is and its odds. Stays open for the next one; Esc closes it. `pick`: the planned one being placed. */
 export function AddLeg({ rung, pick, onAdd, onClose }: { rung: Bet; pick?: PlannedPick | null; onAdd(leg: { selection: string; odds: number; sport?: string; noBrainer?: boolean; date?: string }): void; onClose(): void }) {
   const { suggestFor } = useApp();
+  const router = useRouter();
   const [text, setText] = useState(pick?.selection ?? '');
   const [price, setPrice] = useState(pick?.odds == null ? '' : formatOdds(pick.odds));
   const [day, setDay] = useState(pick?.date ? formatDate(pick.date) : '');
@@ -60,6 +63,9 @@ export function AddLeg({ rung, pick, onAdd, onClose }: { rung: Bet; pick?: Plann
       </label>
       <button type="submit" className="btn py-0.5 text-xs" disabled={!ready}>
         Add leg
+      </button>
+      <button type="button" className="py-0.5 text-indigo-200 hover:underline" title="Split this rung's stake across several selections, each one with the legs already on it" onClick={() => router.push(dutchLadderPath(rung.rolloverId!))} data-testid="dutch-on-rung">
+        Dutch instead
       </button>
       <button type="button" className="py-0.5 text-zinc-400 hover:text-white" onClick={onClose}>
         Close

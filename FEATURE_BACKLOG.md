@@ -36,23 +36,6 @@ Blocked: waits for gauntlet GT-111
 **Tests:** unit: the split on a fixture with every choice, both answers and no answer, wins and losses; "Both" as two bets. e2e: the section appears with one Angle bet.
 **Estimate:** build ~35 min · suite ~5 min
 
-### BT-186 — A dutch as a ladder rung
-**In short:** A ladder rung can be a dutch: the ladder's riding amount is split across the dutch's selections.
-**Batch:** G
-**Why (owner, 2026-12-23, on the New bet form of a waiting ladder of H$ 3.495,04):** "what i wanted to add a dutch bet here how does that work" · "the extra side just stays in ladder and of course i want dutch bets inside ladders" · "i cant continue without inserting a dutch bet".
-**Today:** "+ Dutch leg" exists only on rollovers (BetTable hides it when the chain is a ladder), and the bet form's Type offers only Solo or Combination.
-**What:**
-- Everywhere a bet goes into a ladder ("Add first bet" on a waiting ladder, "+ Next rung", and adding a bet onto a rung) there is a way to make it a dutch. It opens the dutch form with the ladder's riding amount as the total stake (not editable, like a rollover's dutch leg), split across the selections.
-- The dutch form shows a ladder note like the rollover one ("Ladder rung: these bets are the ladder's next rung, staking all that rides").
-- One side wins: its payout rides to the next rung.
-- Both sides win: the whole payout, extra win included, stays in the same ladder and rides on. No "Ladder ready" line and no second ladder is offered for a dutch that is itself a rung.
-- All sides lose: the ladder is lost, as with any rung.
-- The rung shows as a dutch inside the ladder (its name, its splits, which one won) on the Bets page, the Ladders page, the ladder card for the whiteboard and the day cards; W / L / V / cash-out work on its splits.
-- Dutch stats in Analytics count it as a dutch; ladder stats count it as one rung; its money is never counted twice.
-- Keep the table alignment; no "…" truncation.
-**Tests:** unit: riding amount after one side wins, after both win (extra included), after all lose; no ladder offer from a dutch rung. e2e: waiting ladder of H$ 3.495,04 → first bet as a two-split dutch → one side won → "+ Next rung" stakes that payout; repeat with both sides won.
-**Estimate:** build ~90–120 min · suite ~5 min
-
 ### BT-187 — Ladder bets: start from a pending or planned bet, as an editable copy
 **In short:** When putting a bet into a ladder, you can pick one of your pending or planned bets and the form fills with a copy you can change before saving.
 **Batch:** H

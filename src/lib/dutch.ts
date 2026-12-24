@@ -4,7 +4,8 @@
 import { formatDate, parseDateInput, todayISO } from './dates';
 import { ownProfit, profit } from './money';
 import { chainAsBet, chainPending, chainsOf, chainSummary } from './rollover';
-import type { Bet, BetInput, Leg, Money, Result, Situation } from './types';
+import type { Bet, BetInput, Ladder, Leg, Money, Result, Situation } from './types';
+import type { BetSource } from './betSource';
 import { NO_UNITS, type UnitSizes } from './units';
 import { validateBet } from './validate';
 import { legMark } from './overtime';
@@ -48,14 +49,15 @@ export function groupRows(bets: Bet[]): BetRow[] {
 
 /**
  * BT-54: the dutches placed as a leg of a rollover shot: every bet of the dutch (two or more) is in the same chain.
- * (A shot banked from a dutch split, BT-39, has only that split in its chain: that dutch is not one of these.)
+ * (A shot banked from a dutch split, BT-39, has only that split in its chain: that dutch is not one of these.) BT-186: a
+ * ladder's dutch rung is one, also with one split left: a ladder never starts from a split.
  */
 export function chainDutchIds(bets: Bet[]): Set<string> {
   const chainOf = new Map<string, string | null>();
   const size = new Map<string, number>();
   for (const b of bets) {
     if (!b.dutchId) continue;
-    size.set(b.dutchId, (size.get(b.dutchId) ?? 0) + 1);
+    size.set(b.dutchId, (size.get(b.dutchId) ?? 0) + (b.ladder && b.rolloverId ? 2 : 1));
     const prev = chainOf.get(b.dutchId);
     chainOf.set(b.dutchId, prev === undefined ? b.rolloverId : prev === b.rolloverId ? prev : null);
   }
@@ -276,6 +278,10 @@ export interface DutchDraft {
   bankOnWin?: boolean;
   /** BT-54: a dutch placed as the next leg of this open rollover shot (its stakes add up to the banked payout). */
   rolloverId?: string;
+  /** BT-186: that rollover is a ladder: what each split carries, and the rung being played when the selections go on it. */
+  ladder?: Ladder;
+  source?: BetSource | null;
+  rung?: Bet;
   /** BT-115: the total stake as it stands in the box ("1u", "100"): read again with the money chosen. Missing = the
    *  rows' stakes added up. */
   stakeText?: string;
@@ -424,6 +430,8 @@ export function draftToBets(d: DutchDraft, lastBook: string, dutchId: string, to
       betText: combo ? legs.map((x) => x.l.selection.trim()).join(' + ') : '',
       dutchId,
       rolloverId: d.rolloverId ?? null,
+      ladder: d.ladder ?? null,
+      source: d.source ?? null,
       money: d.money,
       noBrainer: !!d.noBrainer,
       tvGame: !!d.tvGame,

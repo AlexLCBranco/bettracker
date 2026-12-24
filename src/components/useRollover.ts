@@ -5,10 +5,10 @@
 import { useState } from 'react';
 import { todayISO } from '@/lib/dates';
 import { betLabel } from '@/lib/dutch';
-import { asLegs, playingRung, withLeg, withNewLegs, type JoinPlan } from '@/lib/ladderLegs';
+import { asLegs, DUTCH_PLAYING, playingDutch, playingRung, withLeg, withNewLegs, type JoinPlan } from '@/lib/ladderLegs';
 import { formatMoney, formatOdds } from '@/lib/money';
-import { allAdds, withAdded } from '@/lib/ladderAdds';
-import { seedParts } from '@/lib/ladderSeed';
+import { withAdded } from '@/lib/ladderAdds';
+import { addsFor as addsOf } from '@/lib/ladderSeed';
 import { ladderSource } from '@/lib/ladderStart';
 import { canBank, canBeRungOne, payoutOf, canStartLadder, chainLegs, chainOrder, chainSummary, detachPlan, isLadder, ladderOf, newRolloverId, ridesOn } from '@/lib/rollover';
 import { pickForm } from '@/lib/planForm';
@@ -61,7 +61,7 @@ export function useRollover(settle: Settler): Rollover {
   const save = (id: string, patch: Partial<Bet>) => void update(id, patch).catch(() => undefined);
   const chainOf = (b: Bet) => (b.rolloverId ? bets.filter((x) => x.rolloverId === b.rolloverId) : [b]);
   // BT-180: what the next rung of a ladder carries of the money put into it: what is in it, and what waited for this rung
-  const addsFor = (chain: Bet[]) => [...allAdds(chainOrder(chain)), ...(ladderAdds.get(chain[0]!.rolloverId ?? '') ?? []).flatMap(seedParts)];
+  const addsFor = (chain: Bet[]) => addsOf(chain, ladderAdds.get(chain[0]!.rolloverId ?? '') ?? []);
   const self: Rollover = {
     chainOf,
     canBank: (b) => canBank(b, chainOf(b), bets),
@@ -79,6 +79,7 @@ export function useRollover(settle: Settler): Rollover {
         setLegPick(picks[0] ?? null);
         return setLegFor(chain[0]!.rolloverId);
       }
+      if (playingDutch(chain)) return notify(DUTCH_PLAYING, 'error');
       if (s.outcome !== 'open') return notify(ladder ? 'The next rung comes once this one has won' : 'Add a leg to an open shot: bank a won bet first', 'error');
       const first = s.bets[0]!;
       const id = first.rolloverId!;
@@ -154,6 +155,7 @@ export function useRollover(settle: Settler): Rollover {
       const picks = plannedOf(chain);
       const { ready, waiting } = splitPlan(outcome === 'pending' || outcome === 'open' ? picks : toPlay(picks));
       if (!ready.length) return notify('Nothing placed: no planned pick has odds yet', 'error');
+      if (playingDutch(chain)) return notify(DUTCH_PLAYING, 'error');
       const rung = playingRung(chain);
       if (!rung) return outcome === 'open' ? self.addLeg(chain, undefined, ready) : self.startFromPlan(chain, ready);
       const sport = asLegs(rung).at(-1)!.sport;

@@ -64,7 +64,7 @@ export function inLadders(bets: Bet[], seeds: LadderSeed[], scope: Exclude<Money
   for (const { summary: s } of playing) {
     // what was added and waits for its next rung is in `waiting` already
     if (s.outcome === 'open') add(s.bankedMoney, s.banked - s.waits);
-    else for (const b of s.bets) if (b.result === 'pending') add(b.money, b.stake);
+    else for (const b of s.rungs) if (b.result === 'pending') add(b.money, b.stake);
   }
   return { ladders: playing.length + startingSeeds(waiting, bets).length, amounts: MONEY.flatMap((money) => (sum.get(money) ? [{ money, amount: sum.get(money)! }] : [])) };
 }

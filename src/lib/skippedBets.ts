@@ -94,12 +94,13 @@ export function skipsShown(all: SkippedBet[], scope: MoneyScope, f: Filters): Sk
   return all.filter((s) => kept.has(s.id) && (said.has(s.id) || normalize(s.why).includes(q)));
 }
 
-/** The skips of a ladder, by the rung they come after (index in `chain`, in ladder order; the last one when that rung is gone and none is older). */
-export function skipsByRung(all: SkippedBet[], ladder: string, chain: Pick<Bet, 'id' | 'createdAt'>[]): Map<number, SkippedBet[]> {
+/** The skips of a ladder, by the bet they come after (index in `chain`, in ladder order; the last one when that rung is gone and none is older; a dutch rung's last split, BT-186). */
+export function skipsByRung(all: SkippedBet[], ladder: string, chain: (Pick<Bet, 'id' | 'createdAt'> & Partial<Pick<Bet, 'dutchId'>>)[]): Map<number, SkippedBet[]> {
   const out = new Map<number, SkippedBet[]>();
   for (const s of all.filter((x) => x.ladder === ladder).sort((a, b) => a.createdAt.localeCompare(b.createdAt))) {
     let i = chain.findIndex((b) => b.id === s.after);
     if (i < 0) i = Math.max(0, chain.filter((b) => b.createdAt <= s.createdAt).length - 1);
+    while (chain[i]?.dutchId && chain[i + 1]?.dutchId === chain[i]!.dutchId) i++;
     out.set(i, [...(out.get(i) ?? []), s]);
   }
   return out;

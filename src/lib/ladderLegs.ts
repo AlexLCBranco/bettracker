@@ -5,7 +5,7 @@
 
 import { betLabel, type BetRow } from './dutch';
 import { everyLeg, nbMark } from './noBrainer';
-import { canBeRungOne, chainSummary, isLadder, ladderOf } from './rollover';
+import { canBeRungOne, chainSummary, isLadder, dutchRungOf, ladderOf, rungsOf } from './rollover';
 import type { Bet, BetInput, Leg, Money } from './types';
 
 type LegInput = Omit<Leg, 'id'>;
@@ -37,8 +37,8 @@ export function asLegs(b: Bet): LegInput[] {
   ];
 }
 
-/** How many legs a ladder has over all its rungs. */
-export const ladderLegCount = (chain: Bet[]) => chain.reduce((n, b) => n + Math.max(1, b.type === 'combination' ? b.legs.length : 1), 0);
+/** How many legs a ladder has over all its rungs (a dutch: one, whichever side wins). */
+export const ladderLegCount = (chain: Bet[]) => rungsOf(chain).reduce((n, b) => n + Math.max(1, b.type === 'combination' ? b.legs.length : 1), 0);
 
 /** The price of everything together: each bet's own odds (the book's price of a combination kept), at 2 decimals. */
 export const joinedOdds = (bets: Pick<Bet, 'odds'>[]) => round2(bets.reduce((p, b) => p * b.odds, 1));
@@ -47,8 +47,22 @@ export const joinedOdds = (bets: Pick<Bet, 'odds'>[]) => round2(bets.reduce((p, 
 const joinedFull = (bets: (Pick<Bet, 'odds'> & Partial<Pick<Bet, 'fullOdds'>>)[]) => (bets.some((b) => b.fullOdds != null) ? joinedOdds(bets.map((b) => ({ odds: b.fullOdds ?? b.odds }))) : null);
 
 const textOf = (b: Bet) => b.betText || betLabel(b);
-/** The rung being played: where a new leg goes; null when the ladder waits for its next rung or is over. */
-export const playingRung = (chain: Bet[]): Bet | null => (isLadder(chain) && chainSummary(chain).outcome === 'pending' ? (chainSummary(chain).bets.findLast((b) => b.result === 'pending') ?? null) : null);
+/** The rung being played: where a new leg goes; null when the ladder waits for its next rung or is over, or plays a dutch (`playingDutch`). */
+export function playingRung(chain: Bet[]): Bet | null {
+  const rung = playing(chain);
+  return rung && (chain.find((b) => b.id === rung.id && !playingDutch(chain)) ?? null);
+}
+const playing = (chain: Bet[]): Bet | null => {
+  if (!isLadder(chain)) return null;
+  const s = chainSummary(chain);
+  return s.outcome === 'pending' ? (s.rungs.findLast((b) => b.result === 'pending') ?? null) : null;
+};
+/** BT-186: the rung being played is a dutch, its splits: it takes no more legs. */
+export function playingDutch(chain: Bet[]): Bet[] | null {
+  const rung = playing(chain);
+  return rung && dutchRungOf(chain, rung.id);
+}
+export const DUTCH_PLAYING = 'The rung being played is a dutch: it takes no more legs';
 
 export interface NewLeg {
   selection: string;
@@ -127,6 +141,7 @@ export function joinPlan(rows: BetRow[], keep = false): JoinPlan {
   const chain = ladders[0] ?? null;
   const s = chain && chainSummary(chain);
   if (s && s.outcome !== 'pending' && s.outcome !== 'open') return { ok: false, error: 'That ladder is over' };
+  if (chain && playingDutch(chain)) return { ok: false, error: DUTCH_PLAYING };
   const rung = chain && playingRung(chain);
   const kind = !chain ? 'start' : rung ? 'rung' : 'next';
   const placed = [...bets].sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0));

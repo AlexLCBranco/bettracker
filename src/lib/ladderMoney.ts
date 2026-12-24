@@ -15,7 +15,7 @@ import { profitMoney, winReturn } from './money';
 import { winKey } from './betSource';
 import { joinedAdds } from './ladderAdds';
 import { seedParts, waitingSeeds, waitingWins, winLadders, withWaits, type LadderSeed } from './ladderSeed';
-import { chainOrder } from './rollover';
+import { asRung, chainLegs, chainOrder } from './rollover';
 import type { Bet, LadderAdd, Money } from './types';
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -65,13 +65,13 @@ export function dutchExtra(dutch: Bet[]): DutchExtra | null {
 /** The same, when the dutch can start a ladder: none of it is in a rollover or a ladder already, or banked for one. */
 export const dutchWin = (dutch: Bet[]): DutchExtra | null => (dutch.some((b) => b.rolloverId) ? null : dutchExtra(dutch));
 
-/** A dutch's win on a ladder: how much of that ladder's money it is, and the rung it went on (null: it still waits for one). */
+/** A dutch's win on a ladder: how much of that ladder's money it is, and the rung it went on, all its splits when that is a dutch (null: it still waits for one). */
 interface Claim {
   dutch: string;
   ladder: string;
   amount: number;
   money: Money;
-  rung: string | null;
+  rung: Bet[] | null;
 }
 
 /** What the ladders' rungs have of dutches' wins: their first stake, and what was joined or added to it (BT-180); oldest ladder first. */
@@ -86,23 +86,25 @@ function dutchClaims(bets: Bet[]): Claim[] {
   if (!from.size) return [];
   const rungs = new Map<string, Bet[]>();
   for (const b of chainOrder(bets)) if (b.rolloverId && from.has(b.rolloverId)) rungs.set(b.rolloverId, [...(rungs.get(b.rolloverId) ?? []), b]);
-  return [...rungs].flatMap(([ladder, r]): Claim[] => {
+  return [...rungs].flatMap(([ladder, bets]): Claim[] => {
+    const legs = chainLegs(bets);
+    const r = legs.map(asRung);
     const first = r[0]!;
     const start = from.get(ladder);
     const joined = first.ladder?.added ?? [];
-    const claim = (add: LadderAdd, amount: number, rung: Bet): Claim[] =>
-      add.source?.kind === 'dutch-win' && amount > 0 ? [{ dutch: add.source.dutch, ladder, amount, money: rung.money, rung: rung.id }] : [];
+    const claim = (add: LadderAdd, amount: number, at: number): Claim[] =>
+      add.source?.kind === 'dutch-win' && amount > 0 ? [{ dutch: add.source.dutch, ladder, amount, money: r[at]!.money, rung: legs[at]! }] : [];
     // a first stake typed smaller than what was joined holds only that much
     let left = first.stake;
     const joinedIn = joined.flatMap((a) => {
       const amount = Math.min(left, a.amount);
       left = round2(left - amount);
-      return claim(a, amount, first);
+      return claim(a, amount, 0);
     });
     return [
-      ...(start ? [{ dutch: start, ladder, amount: left, money: first.money, rung: first.id }] : []),
+      ...(start ? [{ dutch: start, ladder, amount: left, money: first.money, rung: legs[0]! }] : []),
       ...joinedIn,
-      ...joinedAdds(r).flatMap((x) => claim(x.add, x.add.amount, r[x.at]!)),
+      ...joinedAdds(r).flatMap((x) => claim(x.add, x.add.amount, x.at)),
     ];
   });
 }
@@ -133,6 +135,17 @@ export function unmarked<T extends Pick<Bet, 'toLadder' | 'fromWin' | 'waits'>>(
  */
 export const withLadderWins = (raw: Bet[], seeds: LadderSeed[] = []): Bet[] => withWaits(withDutchWins(unmarked(raw), seeds), seeds);
 
+/** BT-186: a dutch rung's part of the win, over its splits by their stakes, to the cent. */
+function shareOut(rung: Bet[], amount: number): [string, number][] {
+  const stake = rung.reduce((s, b) => s + b.stake, 0);
+  let left = amount;
+  return rung.map((b, i) => {
+    const part = i === rung.length - 1 || !(stake > 0) ? left : Math.min(left, round2((amount * b.stake) / stake));
+    left = round2(left - part);
+    return [b.id, part];
+  });
+}
+
 function withDutchWins(bets: Bet[], seeds: LadderSeed[]): Bet[] {
   const waiting = waitingSeeds(seeds, bets, winLadders(bets));
   const goesTo = new Map(waitingWins(waiting, bets));
@@ -150,7 +163,7 @@ function withDutchWins(bets: Bet[], seeds: LadderSeed[]): Bet[] {
     dutches.set(of, parts.set(b.dutchId!, [...(parts.get(b.dutchId!) ?? []), b]));
   }
   const out = new Map<string, { amount: number; ladder: string }>();
-  const into = new Map<string, number>();
+  const onRung = new Map<string, { rung: Bet[]; amount: number }>();
   for (const { dutch, ladder, amount: start, money, rung } of all) {
     const extras = [...(dutches.get(dutch)?.values() ?? [])].flatMap((d) => dutchExtra(d) ?? []);
     const extra = extras[0] && { money: extras[0].money, riding: extras.flatMap((e) => e.riding) };
@@ -165,9 +178,13 @@ function withDutchWins(bets: Bet[], seeds: LadderSeed[]): Bet[] {
       left = round2(left - take);
       moved = round2(moved + take);
     }
-    if (rung && moved > 0) into.set(rung, round2((into.get(rung) ?? 0) + moved));
+    if (rung && moved > 0) {
+      const id = rung[0]!.id;
+      onRung.set(id, { rung, amount: round2((onRung.get(id)?.amount ?? 0) + moved) });
+    }
   }
   if (!out.size) return bets;
+  const into = new Map([...onRung.values()].flatMap((x) => shareOut(x.rung, x.amount)));
   return bets.map((b) => {
     const t = out.get(b.id);
     const f = into.get(b.id);

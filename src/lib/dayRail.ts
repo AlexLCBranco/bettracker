@@ -4,9 +4,9 @@
 import { findNbaGame, markGameKey, teamOf, type NbaGame, type NbaSchedule } from './boxScore';
 import { countBets, type BetRow } from './dutch';
 import { gameMatchKey } from './gamesInvolved';
-import { ownProfit, ownStake, profit } from './money';
+import { ownProfit, ownStake, profit, winReturn } from './money';
 import { rambleDay } from './ramble';
-import { chainAsBet, chainsOf, chainSummary } from './rollover';
+import { chainAsBet, chainLegs, chainsOf, chainSummary, isLadder } from './rollover';
 import { onlyBet } from './shotRow';
 import { displayGame } from './table';
 import { teamNights, slateTv, type TeamNights } from './teamNights';
@@ -17,9 +17,18 @@ import { tabBets, tabDays } from './view';
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
-/** What a chain with a bet in play makes if that bet wins and the money is taken: its payout less the money put in. */
+/**
+ * What a chain with a bet in play makes if that bet wins and the money is taken: its payout less the money put in. BT-186:
+ * of a ladder's dutch one side wins, the one that pays most.
+ */
 export function chainIfWon(raw: Bet[], all: Bet[] = raw): number {
-  const won = raw.map((b): Bet => (b.result === 'pending' ? { ...b, result: 'won', banked: false, ...(b.ladder ? { ladder: { ...b.ladder, taken: true } } : {}) } : b));
+  const misses = new Set<string>();
+  if (isLadder(raw))
+    for (const leg of chainLegs(raw)) {
+      const waiting = leg.filter((b) => b.result === 'pending').sort((a, b) => winReturn(b) - winReturn(a));
+      for (const b of waiting.slice(1)) misses.add(b.id);
+    }
+  const won = raw.map((b): Bet => (misses.has(b.id) ? { ...b, result: 'lost' } : b.result === 'pending' ? { ...b, result: 'won', banked: false, ...(b.ladder ? { ladder: { ...b.ladder, taken: true } } : {}) } : b));
   return chainSummary(won, all).profit;
 }
 

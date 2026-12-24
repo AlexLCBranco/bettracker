@@ -50,9 +50,12 @@ function CashoutLine({ c, small }: { c: CardCashout; small?: boolean }) {
   );
 }
 
+/** BT-186: a card's lines as drawn: a ladder's dutch rung above its splits. */
+export const drawnLines = (card: BetCard) => card.lines.flatMap((l) => (l.rung ? [l.rung, l] : [l]));
+
 function Line({ line }: { line: CardLine }) {
   return (
-    <li className="border-t border-zinc-800 py-1" data-testid="card-line">
+    <li className={`border-t border-zinc-800 py-1 ${line.split ? 'pl-3' : ''}`} data-testid="card-line">
       <div className="flex items-start justify-between gap-2">
         <span className="text-xs font-medium text-zinc-200 [overflow-wrap:anywhere]">
           {line.text}
@@ -109,7 +112,7 @@ export function Card({ card, tones, net, banked }: { card: BetCard; tones: Label
         </div>
       )}
       {card.actual && <div className="mt-1.5 text-xs text-zinc-300 [overflow-wrap:anywhere]">→ {card.actual}</div>}
-      {card.lines.length > 0 && <ul className="mt-2">{card.lines.map((l, i) => <Line key={i} line={l} />)}</ul>}
+      {card.lines.length > 0 && <ul className="mt-2">{drawnLines(card).map((l, i) => <Line key={i} line={l} />)}</ul>}
     </div>
   );
 }

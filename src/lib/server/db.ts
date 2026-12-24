@@ -705,7 +705,7 @@ export async function readDay(date: string): Promise<{ bets: Bet[]; ladderSeeds:
 }
 
 /**
- * BT-147: what the ladders' answers need: every ladder's rungs (a rung is never in a dutch), the ladders waiting for a
+ * BT-147: what the ladders' answers need: every ladder's rungs (BT-186: a dutch rung's splits are all in it), the ladders waiting for a
  * first bet and the bets skipped, with the same texts as a day. BT-170: and what started them: those bets, dutches,
  * rollovers and PP batches.
  */

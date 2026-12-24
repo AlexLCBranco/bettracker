@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { betLabel } from '@/lib/dutch';
 import { beforeOf, betResultChanges, legResultChanges, SETTLE_KEYS, settleDutchRow, settlePatch, type DutchRowAction, type SettleChange, type SettleStep } from '@/lib/settle';
+import { dutchRungOf, isLadder } from '@/lib/rollover';
 import { onlyBet } from '@/lib/shotRow';
 import { RESULT_LABEL, type Bet, type Result, type WouldHave } from '@/lib/types';
 import { nextWouldHave } from '@/lib/woulda';
@@ -44,6 +45,8 @@ export function settleChainKey(settle: Settler, notify: Notify, chain: Bet[], ke
   // BT-148: a rollover's only bet has no row of its own, so its row takes the bet's keys (a cash-out's W / L)
   const p = chain.find((b) => b.result === 'pending') ?? onlyBet(chain);
   if (!p) return notify('Nothing pending in this shot: settle its bets on their own rows', 'error');
+  // BT-186: which split won is for him to say
+  if (isLadder(chain) && dutchRungOf(chain, p.id)) return notify('The rung being played is a dutch: settle its splits on their own rows', 'error');
   settleBetKey(settle, notify, p, key);
 }
 

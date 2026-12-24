@@ -5,7 +5,7 @@ import type { Field } from '@/lib/autocomplete';
 import { logDraft, planDutchEdit, resolvedBooks, resolvedPicks, type DraftLeg, type DutchDraft, type DutchDraftRow, type PickField, type ResolvedPick } from '@/lib/dutch';
 import { outcomeTable, splitTotal } from '@/lib/dutching';
 import { formatMoney, formatOdds, oddsFromText } from '@/lib/money';
-import { SITUATIONS, type Bet, type Money } from '@/lib/types';
+import { SITUATIONS, type Bet, type BetInput, type Money } from '@/lib/types';
 import { moneyPreview, parseStakeText, previewText, readStake } from '@/lib/units';
 import { clashText, teamClashes } from '@/lib/clash';
 import { dutchBankable, tickStarts } from '@/lib/autoBank';
@@ -22,6 +22,8 @@ import { nationalTv } from '@/lib/boxScore';
 import { OccasionTicks, SpecialList } from './Occasion';
 import { useOffPlan } from './OffPlan';
 import { FORM_WINDOW, FormBar } from './FormBar';
+import { dutchOnRung, firstSplitPatch } from '@/lib/ladderDutch';
+import { betLabel } from '@/lib/dutch';
 
 /** Logs a dutch as linked bets in one go: shared fields once, a book per selection, a game and market per leg. */
 export function DutchFormModal() {
@@ -87,6 +89,7 @@ function Body() {
     setD((x) => ({ ...x, rows: x.rows.filter((_, j) => j !== i) }));
   };
   const totalEditable = !d.rolloverId;
+  const rides = formatMoney(d.rows.reduce((t, r) => t + r.stake, 0), d.money);
   // the stakes the splits get from the total (NaN while it or an odds can't be used)
   const split = totalEditable && resplit ? splitTotal(editTotal, d.rows.map((r) => r.odds)) : null;
   const stakes = totalEditable && resplit ? d.rows.map((_, i) => split?.[i] ?? NaN) : d.rows.map((r) => r.stake);
@@ -103,7 +106,7 @@ function Body() {
     Math.round(total * 100) / 100,
     stakes,
     d.rows.map((r) => r.odds),
-    d.shared.length > 0,
+    d.shared.length > 0 || !!d.rung,
   );
   // BT-22: a team in two games on the game date (this dutch's games and every other bet's)
   const gameDateISO = (d.gameDate.trim() ? parseDateInput(d.gameDate) : null) ?? (d.placedDate.trim() ? parseDateInput(d.placedDate) : null);
@@ -115,7 +118,7 @@ function Body() {
   const tvShown = tvTouched ? !!d.tvGame : !!tvOn;
   // BT-165: the planned picks one of its splits looks like
   const offPlan = useOffPlan(d.rows.map((r) => ({ legs: [...r.legs, ...d.shared], betText: r.selection })), gameDateISO ?? todayISO(), !edit);
-  const isCombo = (i: number) => d.rows[i]!.legs.length + d.shared.length >= 2;
+  const isCombo = (i: number) => d.rows[i]!.legs.length + d.shared.length >= 2 || !!d.rung;
 
   const saveEdit = async (e: NonNullable<typeof edit>) => {
     const v = planDutchEdit({ ...toSave, tvGame: tvShown }, e.bets, defaults.book, e.dutchId, undefined, units.unitSizes);
@@ -151,7 +154,18 @@ function Body() {
       notifySaved(made, undefined, said);
       after?.(made);
     };
-    const r = await logDraft({ ...toSave, tvGame: tvShown }, defaults.book, crypto.randomUUID(), (inputs) => offPlan.take('Dutch added', () => createMany(offPlan.mark(inputs))), onSaved);
+    const rung = d.rung;
+    // BT-186: on the rung being played, its own bet becomes the first split
+    const make = (inputs: BetInput[]) => {
+      if (!rung) return createMany(inputs);
+      const [first, ...rest] = dutchOnRung(rung, inputs, d.rows.map((x) => (x.legs.length === 1 ? x.legs[0]!.odds : null)));
+      return undoGroup('Dutch on the rung being played', `rollover:${rung.rolloverId}`, async () => {
+        // the new splits first: refused, the rung stays as it was
+        const made = await createMany(rest);
+        return [await update(rung.id, firstSplitPatch(first!), {}), ...made];
+      });
+    };
+    const r = await logDraft({ ...toSave, tvGame: tvShown }, defaults.book, crypto.randomUUID(), (inputs) => offPlan.take('Dutch added', () => make(offPlan.mark(inputs))), onSaved);
     setSaving(false);
     if (r.ok) closeDutch();
     else setError(r.error);
@@ -202,7 +216,15 @@ function Body() {
 
         {d.rolloverId && (
           <p className="rounded-md border border-sky-800 bg-sky-950/60 px-3 py-2 text-sm text-sky-200" data-testid="dutch-rollover-note">
-            Rollover leg: these bets are the shot&apos;s next leg, staking its whole banked payout ({formatMoney(d.rows.reduce((t, r) => t + r.stake, 0), d.money)}).
+            {d.rung ? (
+              <>
+                Ladder rung: these bets go on the rung being played, {d.rung.betText || betLabel(d.rung)} @ {formatOdds(d.rung.odds, 2)}, which is then on every one of them. They split its stake ({rides}).
+              </>
+            ) : d.ladder ? (
+              <>Ladder rung: these bets are the ladder&apos;s next rung, staking all that rides ({rides}).</>
+            ) : (
+              <>Rollover leg: these bets are the shot&apos;s next leg, staking its whole banked payout ({rides}).</>
+            )}
           </p>
         )}
 
@@ -448,7 +470,7 @@ function Body() {
               Cancel
             </button>
             <button type="submit" className="btn btn-primary" disabled={saving}>
-              {edit ? 'Save changes' : d.rolloverId ? `Log ${d.rows.length} bets as the next leg` : `Log ${d.rows.length} bets`}
+              {edit ? 'Save changes' : d.rung ? `Log ${d.rows.length} bets on this rung` : d.ladder ? `Log ${d.rows.length} bets as the next rung` : d.rolloverId ? `Log ${d.rows.length} bets as the next leg` : `Log ${d.rows.length} bets`}
             </button>
           </div>
         </FormBar>

@@ -48,7 +48,7 @@ export function planOutlook(chain: Bet[], all: Bet[] = chain): { odds: number; a
   if (!isLadder(chain) || !picks.length || picks.some((p) => p.odds == null)) return null;
   const s = chainSummary(chain, all);
   if (s.outcome !== 'pending' && s.outcome !== 'open') return null;
-  const end = ridesOn(s.bets.at(-1)!);
+  const end = ridesOn(s.rungs.at(-1)!);
   // a bonus stake given back is not a payout to multiply
   if (end.money === 'bonus') return null;
   const times = picks.reduce((p, x) => p * x.odds!, 1);

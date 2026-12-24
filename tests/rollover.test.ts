@@ -223,13 +223,13 @@ describe('bank rules, validation, export', () => {
     expect(bankedItems(chain('r', [{ odds: 2, result: 'cash-out', cashout: 140, banked: true }]))[0]).toMatchObject({ amount: 140 });
   });
 
-  it('validation keeps rollover id and banked; banked needs a chain; a dutch split can start one, not a ladder', () => {
+  it('validation keeps rollover id and banked; banked needs a chain; a dutch split can start one, and be on a ladder (BT-186)', () => {
     const base = { stake: 10, odds: 2, result: 'won', placedDate: '2026-11-20', legs: [] };
     expect(validateBet({ ...base, rolloverId: 'ro-1', banked: true })).toMatchObject({ ok: true, value: { rolloverId: 'ro-1', banked: true } });
     expect(validateBet({ ...base, banked: true })).toMatchObject({ ok: true, value: { rolloverId: null, banked: false } });
     expect(validateBet({ ...base, rolloverId: 'bad id!' }).ok).toBe(false);
     expect(validateBet({ ...base, rolloverId: 'ro-1', dutchId: 'd1', banked: true })).toMatchObject({ ok: true, value: { rolloverId: 'ro-1', dutchId: 'd1', banked: true } });
-    expect(validateBet({ ...base, rolloverId: 'ro-1', dutchId: 'd1', ladder: { taken: false } }).ok).toBe(false);
+    expect(validateBet({ ...base, rolloverId: 'ro-1', dutchId: 'd1', ladder: { taken: false } })).toMatchObject({ ok: true, value: { dutchId: 'd1', rolloverId: 'ro-1' } });
   });
 
   it('export / import carry rolloverId and banked', () => {

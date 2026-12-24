@@ -42,8 +42,8 @@ export function ladderAfter(chain: Bet[], all: Bet[] = chain): LadderAfter | nul
   if (!isLadder(chain)) return null;
   const s = chainSummary(chain, all);
   if (s.outcome === 'pending' || s.outcome === 'open') return null;
-  const dead = s.bets.find((b) => b.result === 'lost');
-  const from = ridesOn(dead ? { ...dead, result: 'won' } : s.bets.at(-1)!);
+  const dead = s.rungs.find((b) => b.result === 'lost');
+  const from = ridesOn(dead ? { ...dead, result: 'won' } : s.rungs.at(-1)!);
   const picks = plannedOf(chain);
   const goalAmount = ladderOf(chain).goalAmount;
   // a bonus that only came back pays its winnings only on the next win
@@ -56,7 +56,7 @@ export function ladderAfter(chain: Bet[], all: Bet[] = chain): LadderAfter | nul
   let died: LadderAfter['died'] = null;
   let goal: LadderAfter['goal'] = null;
   const steps = picks.map((pick, i): AfterStep => {
-    const rung = s.bets.length + i + 1;
+    const rung = s.rungs.length + i + 1;
     if (died) return { pick, rung, amount: null, state: 'after' };
     if (pick.result === 'lost') {
       died = { pick, amount: held && cents(held.amount) };

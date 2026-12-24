@@ -120,7 +120,9 @@ export const dutchTag = (type: DutchType | null | undefined, ish = false): strin
 export function rolloverName(note: DutchNote | undefined, bets: Bet[], dutchNotes: DutchNotes = {}, names: NameCasing = new Map()): string {
   const typed = note?.name?.trim();
   if (typed) return typed;
-  return chainLegs(bets)
-    .map((leg) => (leg.length > 1 && leg[0]!.dutchId ? dutchName(dutchNotes[leg[0]!.dutchId], leg, names) : tidyText(leg[0]!.betText || betLabel(leg[0]!), names)))
-    .join(' + ');
+  return rungNames(bets, dutchNotes, names).join(' + ');
 }
+
+/** A chain's legs (a ladder's rungs) by name: a dutch by its own, a bet by its text. */
+export const rungNames = (bets: Bet[], dutchNotes: DutchNotes = {}, names: NameCasing = new Map()): string[] =>
+  chainLegs(bets).map((leg) => (leg.length > 1 && leg[0]!.dutchId ? dutchName(dutchNotes[leg[0]!.dutchId], leg, names) : tidyText(leg[0]!.betText || betLabel(leg[0]!), names)));

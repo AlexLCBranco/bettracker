@@ -5,9 +5,10 @@
 import { LADDER_API } from '../betkit/api';
 import { withBase } from './base';
 import { boardMark, NO_SCHEDULE, teamIndex, type NbaSchedule } from './boxScore';
-import { betLine, legLines, nameOf, rowCard, type CardCashout, type CardLine, type CardPill } from './cards';
+import { betLine, dutchLine, legLines, nameOf, rowCard, type CardCashout, type CardLine, type CardPill } from './cards';
 import { formatDate } from './dates';
 import type { DutchNotes } from './dutchNotes';
+import { rungNames } from './dutchName';
 import { goalBars, goalBarText, seedBars, type GoalBar } from './ladderBars';
 import { isPlaying, ladderItems, ladderLine } from './ladderLog';
 import { rowPath, startedFrom } from './ladderFrom';
@@ -19,7 +20,7 @@ import { tonesFor, type LabelTones } from './labelTone';
 import { formatMoney, formatOdds } from './money';
 import type { OvertimeMark } from './overtime';
 import type { PPBatch } from './pp';
-import { chainsOf, chainSummary, isLadder, ladderNext, ladderProgress, type ChainOutcome } from './rollover';
+import { asRung, chainLegs, chainsOf, chainSummary, isLadder, ladderNext, ladderProgress, type ChainOutcome } from './rollover';
 import { asBet, SKIP_RESULT_LABEL, skipsByRung, type SkippedBet } from './skippedBets';
 import { stampOf } from './stamp';
 import { tidyText, type NameCasing } from './tidy';
@@ -30,7 +31,7 @@ import type { Bet, Money, Situation } from './types';
 export type LadderState = 'waiting' | ChainOutcome;
 
 export interface LadderRow {
-  /** A rung, a leg of the combination rung above it, a bet skipped after the rung above, or a pick only planned. */
+  /** A rung, a leg of the combination rung above it or a split of the dutch one (BT-186), a bet skipped after the rung above, or a pick only planned. */
   kind: 'rung' | 'leg' | 'skipped' | 'planned';
   /** The rung's number; '' on every other row. */
   number: string;
@@ -153,19 +154,34 @@ function rowsOf(id: string, bets: Bet[], o: LaddersInput): LadderRow[] {
   const skips = skipsByRung(o.skippedBets ?? [], id, bets);
   const schedule = o.schedule ?? NO_SCHEDULE;
   const teams = teamIndex(schedule.teams);
+  const rungs = chainLegs(bets);
   return [
     ...bets.flatMap((b, i): LadderRow[] => {
       const legs = legLines(b, o.names);
       const line = betLine(b, { names: o.names });
-      const more = i ? addedAt(bets, i) : 0;
+      const at = rungs.findIndex((leg) => leg.includes(b));
+      const splits = rungs[at]!;
+      const more = at ? addedAt(rungs.map(asRung), at) : 0;
+      const skipped = (skips.get(i) ?? []).map((s) => skipRow(s, o.names));
+      // BT-186: a dutch rung: a row for the whole of it, then its splits
+      if (splits.length > 1) {
+        const whole = asRung(splits);
+        return [
+          ...(splits[0] === b
+            ? [{ ...lineRow('rung', String(at + 1), dutchLine(splits, o), whole.money, rowUrl(`bet:${b.id}`)), ...(more ? { note: `+ ${formatMoney(more, whole.money)} added` } : {}) }]
+            : []),
+          lineRow('leg', '', { ...line, ...(b.noBrainer ? { noBrainer: true } : {}) }, undefined, rowUrl(`bet:${b.id}`)),
+          ...skipped,
+        ];
+      }
       return [
         // a combination's legs say what happened on their own rows
         {
-          ...lineRow('rung', String(i + 1), { ...line, ...(legs.length ? { actual: '' } : {}), ...(b.noBrainer ? { noBrainer: true } : {}) }, b.money, rowUrl(`bet:${b.id}`)),
+          ...lineRow('rung', String(at + 1), { ...line, ...(legs.length ? { actual: '' } : {}), ...(b.noBrainer ? { noBrainer: true } : {}) }, b.money, rowUrl(`bet:${b.id}`)),
           ...(more ? { note: `+ ${formatMoney(more, b.money)} added` } : {}),
         },
         ...legs.map((l, j) => lineRow('leg', '', l, undefined, boardMark(b.legs[j]!, b.gameDate, schedule, teams)?.url)),
-        ...(skips.get(i) ?? []).map((s) => skipRow(s, o.names)),
+        ...skipped,
       ];
     }),
     ...plannedOf(bets).map(
@@ -180,7 +196,7 @@ function chainCard(id: string, chain: Bet[], o: LaddersInput): LadderCardData {
   return {
     id,
     title: typedName(id, o) || card.title,
-    picks: s.bets.map((b) => nameOf(b, o.names)).join(' → '),
+    picks: rungNames(s.bets, o.dutchNotes, o.names).join(' → '),
     state: s.outcome,
     money: card.money,
     line: ladderNext(chain, formatMoney) || ladderLine(s, ladderProgress(chain), formatMoney),

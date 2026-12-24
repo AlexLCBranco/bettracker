@@ -43,7 +43,8 @@ import { OccasionTicks, SpecialList } from './Occasion';
 import { stakeNote, winInfo } from '@/lib/ladderStart';
 import { isWinSource } from '@/lib/betSource';
 import { useWinNames } from './LadderMoney';
-import { useHiddenLadder } from './useOpenLadder';
+import { useRouter } from 'next/navigation';
+import { dutchLadderPath, useHiddenLadder } from './useOpenLadder';
 import { useOffPlan } from './OffPlan';
 import { FORM_WINDOW, FormBar } from './FormBar';
 import { angleOf } from '@/lib/angle';
@@ -61,7 +62,8 @@ export function BetFormModal() {
 const markedForm = (f: BetForm): BetForm => ({ ...f, ...settleMarks(f.type, f.noBrainer, f.legs) });
 
 function FormBody() {
-  const { form: req, bets, batches, defaults, presets, suggestFor, create, update, closeForm, undoGroup, notify, notifySaved, units, appSettings, labelTones, setLabelTone, pictures, loadPictures, addPictures, removePicture, nba, dutchNotes, names, removePlannedBet, saveSkippedBet } = useApp();
+  const { form: req, bets, batches, defaults, presets, suggestFor, create, update, closeForm, undoGroup, notify, notifySaved, units, appSettings, labelTones, setLabelTone, pictures, loadPictures, addPictures, removePicture, nba, dutchNotes, names, removePlannedBet, saveSkippedBet, waitingLadders, saveLadderSeed } = useApp();
+  const router = useRouter();
   // the label's tone, once picked here (null: the label's own)
   const [tonePick, setTonePick] = useState<LabelTone | null>(null);
   // BT-110: picking the coaching label puts the cursor in its why box
@@ -294,6 +296,27 @@ function FormBody() {
     }
   };
 
+  // BT-186: this rung as a dutch, in the Betting Tool. A ladder not started yet starts now, waiting, with the money typed here
+  const toDutch = () => {
+    let id = rollover?.rolloverId ?? startId;
+    if (!rollover && !waitingLadders.some((s) => s.id === id)) {
+      if (win?.ladder) return setError(`This ${win.what} already has a ladder`);
+      const v = readStake(f.stake, f.money, units.unitSizes);
+      if (!v?.ok || !(v.amount > 0)) return setError(v && !v.ok ? v.error : 'Type the stake first: it is what the dutch splits');
+      const ga = goalAmount.trim() ? parseNumber(goalAmount) : null;
+      if (goalAmount.trim() && !(ga != null && ga > 0)) return setError('The ladder goal must be an amount above 0');
+      id ??= newRolloverId();
+      saveLadderSeed({ id, amount: v.amount, money: v.money, book: f.book, source: isWinSource(from?.source) ? from.source : null, goalRungs: ga == null ? (ladderStart?.goalRungs ?? null) : null, goalAmount: ga, createdAt: new Date().toISOString(), ...(joined.length ? { added: joined } : {}) });
+    }
+    closeForm();
+    router.push(dutchLadderPath(id!));
+  };
+  const dutchButton = (
+    <button type="button" className="rounded border border-indigo-700 px-2 py-0.5 text-xs font-semibold text-indigo-200 hover:bg-indigo-600/30" title="Split the stake across several selections instead (opens the Betting Tool)" onClick={toDutch} data-testid="make-dutch">
+      Make it a dutch
+    </button>
+  );
+
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === 'Escape') {
       e.preventDefault();
@@ -470,7 +493,8 @@ function FormBody() {
         {!editing && !skipOn && <BalanceHint money={f.money} book={f.book} stake={rollover ? 0 : (stake ?? 0)} ladder={ladderOn ? startId : undefined} />}
 
         {rollover && (
-          <p className="rounded-md border border-sky-500/40 bg-sky-500/10 px-3 py-2 text-sm text-sky-200" data-testid="rollover-note">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-sky-500/40 bg-sky-500/10 px-3 py-2 text-sm text-sky-200">
+          <p data-testid="rollover-note">
             {rollover.ladder ? (
               rollover.more ? (
                 <>
@@ -483,6 +507,8 @@ function FormBody() {
               <>Rollover: the whole banked payout, {formatMoney(rollover.stake, rollover.money)}, goes on this bet. Its odds multiply the shot&apos;s.</>
             )}
           </p>
+          {rollover.ladder && dutchButton}
+          </div>
         )}
 
         {!editing && !rollover && !skipOn && (
@@ -500,6 +526,8 @@ function FormBody() {
                 )}
                 <span className="text-xs text-zinc-500">goal (optional):</span>
                 <input className="field w-28 py-0.5 text-xs" inputMode="decimal" placeholder={`${MONEY_SYMBOL[profitMoney(f.money)]} amount`} value={goalAmount} onChange={(e) => setGoalAmount(e.target.value)} aria-label="Goal amount" />
+                {/* picks handed over from another ladder are the first bet: no dutch */}
+                {!handed && dutchButton}
               </>
             )}
           </div>

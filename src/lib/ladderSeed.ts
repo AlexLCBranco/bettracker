@@ -8,7 +8,7 @@
 
 import { isWinSource, readSource, winKey, type WinSource } from './betSource';
 import { readAdded, sumAdds } from './ladderAdds';
-import { chainOrder, chainsOf, chainSummary, isLadder, ridesOn } from './rollover';
+import { chainOrder, chainsOf, chainSummary, isLadder, ladderOf, ridesOn } from './rollover';
 import { MONEY, type Bet, type LadderAdd, type Money } from './types';
 
 export interface LadderSeed {
@@ -110,8 +110,8 @@ export function takesMoney(chain: Bet[]): Money | null {
   if (!chain.length || !isLadder(chain)) return null;
   const s = chainSummary(chain);
   if (s.outcome !== 'pending' && s.outcome !== 'open') return null;
-  const { money } = ridesOn(s.bets.at(-1)!);
-  return money === s.bets[0]!.money ? money : null;
+  const { money } = ridesOn(s.rungs.at(-1)!);
+  return money === s.rungs[0]!.money ? money : null;
 }
 
 /** The money waiting for the next rung of each running ladder, by ladder id, oldest first. `waiting`: `waitingSeeds`. */
@@ -133,6 +133,11 @@ export function startingSeeds(waiting: LadderSeed[], bets: Bet[]): LadderSeed[] 
 export function waitingWins(waiting: LadderSeed[], bets: Bet[]): [string, string][] {
   const put = addsWaiting(waiting, bets);
   return waiting.flatMap((s) => seedWins(s).map((k): [string, string] => [k, s.into && put.get(s.into)?.includes(s) ? s.into : s.id]));
+}
+
+/** The pieces the ladder's next rung carries: every one it has, and what waits for this rung. `seeds`: every waiting amount. */
+export function addsFor(chain: Bet[], seeds: LadderSeed[]): LadderAdd[] {
+  return [...(ladderOf(chain).added ?? []), ...seeds.flatMap(seedParts)];
 }
 
 /** Every bet, with what waits for a running ladder's next rung marked on its last one (`Bet.waits`). */

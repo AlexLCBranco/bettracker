@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-23
+- BT-186 — A dutch as a ladder rung (v0.239.0)
+  "Add dutch" on a waiting ladder, "+ Dutch rung" next to "+ Next rung", "Dutch instead" on the rung being played and "Make it a dutch" in the bet form split all the ladder's money across the selections; whatever the dutch pays, the extra of a double win too, rides on to the next rung.
 - BT-180 — Ladders: join waiting amounts, and add money to a running ladder (v0.238.0)
   A waiting line has "Join…" (two become one, with both names) and "Add to a ladder…", and a running ladder has "Add money…"; added money goes on the next rung, shows as its own "+ H$ …" line and counts as money put in, never as profit.
 - BT-179 — "Tonight" panel: B2B, 3in4 and TV on each game (v0.237.0)

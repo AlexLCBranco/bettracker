@@ -66,9 +66,9 @@ describe('ladderAfter', () => {
 
   it('counts nowhere, keeps its results when read back, and a settled pick starts no ladder', () => {
     const picks = [pick('a', 2, 'won'), pick('b', 2)];
-    const { bets: _a, ...withPicks } = chainSummary(chain(picks));
-    const { bets: _b, ...plain } = chainSummary(chain([]));
-    void [_a, _b];
+    const { bets: _a, rungs: _c, ...withPicks } = chainSummary(chain(picks));
+    const { bets: _b, rungs: _d, ...plain } = chainSummary(chain([]));
+    void [_a, _b, _c, _d];
     expect(withPicks).toEqual(plain);
     expect(readPlanned(picks)).toEqual(picks);
     expect(readPlanned([{ ...picks[1], result: 'maybe' }])).toEqual([picks[1]]);

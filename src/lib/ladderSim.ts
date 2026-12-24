@@ -2,7 +2,7 @@
 // over), what the money becomes, the total odds, and the chance of getting there if every bet is fair at its odds.
 
 import { addedAt } from './ladderAdds';
-import { chainOrder, ridesOn } from './rollover';
+import { ridesOn, rungsOf } from './rollover';
 import type { Bet, Result } from './types';
 
 export interface SimPlan {
@@ -159,7 +159,7 @@ const addedAfter = (bets: Bet[], i: number) => (i < bets.length - 1 ? addedAt(be
 
 /** "Open in sim": a real ladder's rungs, placed ones locked, the plan's rung count / target from its goal. */
 export function planFromLadder(chain: Bet[], current: SimPlan): SimPlan {
-  const bets = chainOrder(chain);
+  const bets = rungsOf(chain);
   const first = bets[0]!;
   const goal = bets.find((b) => b.ladder)?.ladder;
   const placed = bets.length;

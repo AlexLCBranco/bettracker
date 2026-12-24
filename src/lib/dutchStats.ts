@@ -1,12 +1,14 @@
 // Dutch split stats (BT-41): how dutches do as a whole and which of their splits hit. A dutch is ONE bet in counts
 // (win when its net profit is above 0, loss below 0); money stays bet by bet. A split banked into a rollover shot
 // counts with the shot's result in money (as everywhere else), but by its own odds and hit in the split figures.
+// BT-186: a dutch that is a ladder's rung is a dutch here too, by what its own splits made. Every other total counts the
+// ladder, once: these figures are never added to them.
 
 import { ODDS_RANGES, oddsRange, type Row } from './analytics';
 import { groupOutcome, groupRows } from './dutch';
 import { splitMark } from './hits';
 import { profit, realStake } from './money';
-import { chainAsBet, chainsOf } from './rollover';
+import { chainAsBet, chainLegs, chainsOf, isLadder } from './rollover';
 import { dutchTypes } from './dutchName';
 import { DUTCH_LEVEL_LABEL, DUTCH_LEVELS, dutchLevel } from './dutchLevel';
 import { DUTCH_TYPE_LABEL, DUTCH_TYPES, type DutchNotes, type DutchType } from './dutchNotes';
@@ -114,12 +116,20 @@ function finish(r: Row): Row {
   };
 }
 
+/** Every dutch among the bets: the ones with a row of their own, and the ladders' rungs. */
+function dutchGroups(bets: Bet[]): { dutchId: string; bets: Bet[]; rung: boolean }[] {
+  return groupRows(bets).flatMap((row): { dutchId: string; bets: Bet[]; rung: boolean }[] => {
+    if (row.kind === 'dutch') return [{ dutchId: row.dutchId, bets: row.bets, rung: false }];
+    if (row.kind !== 'rollover' || !isLadder(row.bets)) return [];
+    return chainLegs(row.bets).flatMap((leg) => (leg.length > 1 ? [{ dutchId: leg[0]!.dutchId!, bets: leg, rung: true }] : []));
+  });
+}
+
 /** BT-66: each dutch's row in the "By number of splits" and "By combined odds" tables, by dutchId. */
 type GroupKey = { key: string; label: string };
 export function dutchGroupKeys(bets: Bet[]): Map<string, { splits: GroupKey; odds: GroupKey; level: GroupKey }> {
   const out = new Map<string, { splits: GroupKey; odds: GroupKey; level: GroupKey }>();
-  for (const row of groupRows(bets)) {
-    if (row.kind !== 'dutch') continue;
+  for (const row of dutchGroups(bets)) {
     const n = row.bets.length;
     const sk = n >= 4 ? '4+' : String(n);
     const combined = dutchCombinedOdds(row.bets);
@@ -134,9 +144,9 @@ export function dutchGroupKeys(bets: Bet[]): Map<string, { splits: GroupKey; odd
 function dutchesOf(bets: Bet[]): Dutch[] {
   const chains = chainsOf(bets);
   const dutches: Dutch[] = [];
-  for (const row of groupRows(bets)) {
-    if (row.kind !== 'dutch') continue;
-    const money = row.bets.map((b) => (b.rolloverId && chains.get(b.rolloverId) ? chainAsBet(chains.get(b.rolloverId)!, bets) : b));
+  for (const row of dutchGroups(bets)) {
+    // a rung's splits on their own: the win a ladder started from is the ladder's, not theirs
+    const money = row.rung ? row.bets.map((b) => (b.fromWin ? { ...b, fromWin: undefined } : b)) : row.bets.map((b) => (b.rolloverId && chains.get(b.rolloverId) ? chainAsBet(chains.get(b.rolloverId)!, bets) : b));
     dutches.push({ dutchId: row.dutchId, splits: row.bets, money, outcome: groupOutcome(money), odds: dutchCombinedOdds(row.bets) });
   }
   return dutches;

@@ -49,9 +49,9 @@ export function seedBars(s: LadderSeed): GoalBar[] {
 export function goalBars(chain: Bet[]): GoalBar[] {
   const s = chainSummary(chain);
   const p = ladderProgress(chain);
-  const last = s.bets.at(-1)!;
-  const pending = s.bets.find((b) => b.result === 'pending');
-  const lost = s.outcome === 'lost' ? s.bets.find((b) => b.result === 'lost') : undefined;
+  const last = s.rungs.at(-1)!;
+  const pending = s.rungs.find((b) => b.result === 'pending');
+  const lost = s.outcome === 'lost' ? s.rungs.find((b) => b.result === 'lost') : undefined;
   const playing = s.outcome === 'pending' || s.outcome === 'open';
   const money = profitMoney(last.money);
   const bar = (kind: GoalBar['kind'], value: number, after: number, goal: number) => makeBar(kind, value, after, goal, money, lost ? 'lost' : playing ? 'playing' : 'ended');

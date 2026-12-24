@@ -3,6 +3,7 @@
 // "New ladder" on the Ladders page: pick a win, pick pending bets (their picks are copied as its legs, or the bets themselves become it), or type any amount in R$, B$ or H$; "Start ladder" puts the money in it and
 // its first bet comes later (src/lib/ladderSeed.ts), or now with "Add first bet". And the lines of the ladders waiting.
 
+import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { joinSeeds, seedParts, seedWins, startingSeeds, takesMoney, type LadderSeed } from '@/lib/ladderSeed';
 import { isPlaying, ladderItems } from '@/lib/ladderLog';
@@ -19,6 +20,7 @@ import { useApp } from './AppProvider';
 import { useWinNames } from './LadderMoney';
 import { MoneySelect } from './Money';
 import { MONEY_TEXT } from './moneyStyle';
+import { dutchLadderPath } from './useOpenLadder';
 import type { Rollover } from './useRollover';
 
 /** Wins listed before typing in the search box narrows them. */
@@ -268,6 +270,7 @@ const Label = ({ text, children }: { text: string; children: ReactNode }) => (
 export function WaitingLadders({ sel }: { sel: string | null }) {
   const { waitingLadders, removeLadderSeed, changeLadderSeeds, loaded, bets, names } = useApp();
   const firstBet = useFirstBet();
+  const router = useRouter();
   const from = useWinNames();
   // BT-180: money put into a running ladder is a line of that ladder
   const seeds = useMemo(() => startingSeeds(waitingLadders, bets), [waitingLadders, bets]);
@@ -344,6 +347,9 @@ export function WaitingLadders({ sel }: { sel: string | null }) {
           <span className="ml-auto flex shrink-0 items-center gap-2">
             <button type="button" className="rounded border border-indigo-700 px-2 py-0.5 text-xs font-semibold text-indigo-200 hover:bg-indigo-600/30" onClick={() => firstBet(s)}>
               Add first bet
+            </button>
+            <button type="button" className={more} title="Make its first bet a dutch: the whole amount is split across several selections" onClick={() => router.push(dutchLadderPath(s.id))} data-testid="first-dutch">
+              Add dutch
             </button>
             {buttons}
             <button type="button" className="rounded px-1.5 py-0.5 text-xs text-zinc-400 hover:bg-zinc-800 hover:text-white" title="The money goes back where it came from" onClick={() => removeLadderSeed(s)}>

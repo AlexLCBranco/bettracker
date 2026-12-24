@@ -19,9 +19,9 @@ describe('planned picks', () => {
     const plain = chain([], { result: 'won' }, { stake: 200 });
     const planned = chain([pick('Pacers ML')], { result: 'won' }, { stake: 200 });
     const figures = (c: Bet[]) => {
-      const { bets: _b, ...s } = chainSummary(c);
+      const { bets: _b, rungs: _r, ...s } = chainSummary(c);
       const { goal: _g, ...p } = ladderProgress(c);
-      void [_b, _g];
+      void [_b, _r, _g];
       return { s, p, bars: goalBars(c) };
     };
     expect(figures(planned)).toEqual(figures(plain));

@@ -49,6 +49,9 @@ export function useOpenRow() {
   };
 }
 
+/** BT-186: the Betting Tool with this ladder's money as the total stake: the dutch goes on it (src/lib/ladderDutch.ts). */
+export const dutchLadderPath = (id: string) => `/betting-tool?rollover=${encodeURIComponent(id)}`;
+
 /** Opens a ladder on the Ladders page, selected. */
 export function useOpenLadder() {
   const { bets, waitingLadders } = useApp();
