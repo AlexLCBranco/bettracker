@@ -8,6 +8,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useApp } from './AppProvider';
 import { BankedLine, BankedList } from './BankedDay';
+import { BigDayChip } from './BigDay';
 import { DayPanel } from './DayPanel';
 import { useView } from './useView';
 import { useFillHeight } from './useFillHeight';
@@ -257,6 +258,10 @@ function DayCell({ d, fmt, open, show, note, isOpen, tipUp, listUp, first }: Cel
         data-open={isOpen ? 'true' : undefined}
       >
         <span className="absolute left-1.5 top-1 text-xs tabular-nums text-zinc-500">{d.day}</span>
+        {/* BT-199: between the day's number and its pending dot */}
+        <span className="absolute left-6 right-4 top-0.5 flex">
+          <BigDayChip date={d.date} />
+        </span>
         {/* a day with pending bets (no button says so: kept, BT-92) */}
         {d.pending > 0 && <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-zinc-400" title={`${d.pending} pending`} data-testid="cal-pending" />}
         {settled && (

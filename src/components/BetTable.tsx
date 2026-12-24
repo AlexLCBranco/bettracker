@@ -10,6 +10,7 @@ import { DescriptionMark, DescriptionRow, type DescriptionControl } from './Desc
 import { WhatIfPanel, type WhatIfControl } from './WhatIf';
 import { dutchIfs } from '@/lib/dutchIfs';
 import { footballDayUrl, nbaSlateUrl, whiteboardDayUrl } from '@/lib/dayLinks';
+import { BigDayChip } from './BigDay';
 import { DayNoteChip } from './DayNote';
 import { duplicateForm } from '@/lib/form';
 import { isEstimated } from '@/lib/voidLegs';
@@ -580,6 +581,7 @@ export function BetTable({ days, selected, select, settle, annotating, annotate,
                       <span className="mr-1 text-xl font-semibold text-zinc-100" data-testid="day-label">
                         {formatDayHeader(d.date)}
                       </span>
+                      <BigDayChip date={d.date} />
                       <DayLinks date={d.date} />
                       {d.rows.length > 0 && (
                         <>

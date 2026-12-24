@@ -20,6 +20,7 @@ import { tallFirst } from '@/lib/cardLayout';
 import { cardAmounts, cardHref, panelColumns, panelRows, panelWidth, PANEL_PAD } from '@/lib/dayPanel';
 import { footballDayUrl, nbaSlateUrl, whiteboardDayUrl } from '@/lib/dayLinks';
 import { formatDayHeader } from '@/lib/dates';
+import { BigDayChip } from './BigDay';
 import { groupHref } from '@/lib/groupFilter';
 import type { Bet } from '@/lib/types';
 
@@ -77,9 +78,12 @@ export function DayPanel({ date, day, bets, fmt, close, step, canStep, open }: P
           <button className="btn px-2 py-0.5" onClick={() => step(-1)} disabled={!canStep.prev} aria-label="Previous day with bets" title="Previous day with bets (←)" data-testid="panel-prev">
             ‹
           </button>
-          <h3 className="flex-1 truncate text-center font-semibold" data-testid="panel-date">
-            {label}
-          </h3>
+          <div className="flex min-w-0 flex-1 items-center justify-center gap-2">
+            <h3 className="truncate font-semibold" data-testid="panel-date">
+              {label}
+            </h3>
+            <BigDayChip date={date} />
+          </div>
           <button className="btn px-2 py-0.5" onClick={() => step(1)} disabled={!canStep.next} aria-label="Next day with bets" title="Next day with bets (→)" data-testid="panel-next">
             ›
           </button>

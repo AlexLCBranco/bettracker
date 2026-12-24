@@ -18,15 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-199 — The day's band says when it is a big day
-**In short:** A day like Christmas shows a small mark with its name on that day's band in the Bets table.
-**Batch:** I
-**Why (owner, 2026-12-24, on the band of Fri 25 Dec):** "if its a holiday or a meaningful day either on the nba or soccer world like christmas it should appear on this thing somehow".
-**Read in the code (Claude chat):** the band shows the date, the links (NBA, Football, Board, Games, Copy cards, + note), the counts and "Swing". The only trace of the occasion is the "Christmas Day" mark typed on each bet (`src/lib/occasion.ts`). calendarkit already names big NBA days on its Slate (`src/slate/bigDay.tsx` in that repo).
-**What:** One chip right after the date on the band ("Christmas Day"), same in the day rail and on the Calendar's day. NBA: the same days and words calendarkit's `bigDay` uses (copy the list and its rule, with a test that names where it came from; do not invent days). Football: only what the app can know without typing: a day on which a bet's game carries "Final" or "Derby" in its Special game marks shows that word. Two reasons on one day: both, shortest first; the band never wraps or grows (BT-151), so the chip is cut before the links are. Claude chat's reading, not the owner's words: which football days count beyond those two is open; say so in the report.
-**Tests:** unit: 25 Dec gives "Christmas Day"; a plain day gives nothing; a day with a "Final" bet gives "Final". e2e: the band of a 25 Dec with a bet shows the chip and keeps its height.
-**Estimate:** build ~30 min · suite ~5 min
-
 ### BT-203 — Choose the order of a day's bets
 **In short:** A menu on the day's band puts that day's bets in the order you pick: by game, wins first, losses first, no brainers first and more.
 **Batch:** I

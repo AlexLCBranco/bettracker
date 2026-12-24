@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-24
+- BT-199 — The day's band says when it is a big day (v0.258.0)
+  A small mark with the name ("Christmas Day", "Opening night", "Cup final", "Derby") stands next to the date on the day's band, in the "Tonight" panel and on the Calendar; pointing at it says why the day matters.
 - BT-198 — Start a ladder rung from an existing bet or dutch (v0.257.0)
   "Copy from a bet…" on a ladder also lists settled bets and whole dutches: a dutch opens in the Betting Tool ("Copy from a dutch…" is there too) with its odds, games, labels, notes and results, split over what the ladder holds, all yours to change, and "Delete the original on save" keeps the same bet from counting twice.
 - BT-213 — Ladders page: the empty right side shows the climb and your record (v0.256.0)

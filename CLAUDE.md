@@ -182,6 +182,7 @@ the whole website, but a redesign wider than a backlog item asks for is talked t
   and the bets in its games stay apart, never "bets on its players" (no rosters). Two names are one only when he joined them (`src/lib/sameNames.ts`, meta key `same-names`, sent with `/api/units`): no bet is changed, and whatever groups by player reads `whoOf` or the joined id, never `subjectOf` alone.
 - The line over the Open tab (BT-211, `settleParts` in `src/lib/settleWhen.ts`): when the open bets settle, counted as `countBets` does (a dutch and its shots are one, on their first day). No ladder, no shot waiting for a bet. Every filter applies but the dates;
   a click on a day the period hides puts the period back on All.
+- Big days (BT-199, `src/lib/bigDay.ts`, chip `src/components/BigDay.tsx`): the NBA's days and words are calendarkit's (`src/data/holidays.ts` there), copied: change them there first. The season's dates are worked out on the server from the raw feed (`seasonDays`, sent as `days` of the schedule). Football: only "Final" and "Derby" from a bet's Special game marks.
 - Profit per result: `src/lib/money.ts`. Win rate = won / (won + lost). ROI = net profit / settled stake.
 - A dutch (bets sharing a `dutchId`, `src/lib/dutch.ts`) counts as ONE bet in bet count, pending count, wins, losses
   and win rate: a win when its net profit is above 0, a loss below 0, neither at exactly 0, pending while any of its

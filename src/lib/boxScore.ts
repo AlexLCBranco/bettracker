@@ -5,6 +5,7 @@
 // player links): their match ids are not known here, so it can land on an earlier meeting of the same teams. A link pasted by hand (BT-42) stays first.
 
 import { normalize } from './autocomplete';
+import { seasonDays, type FeedGame, type SeasonDay } from './bigDay';
 import { gameBoardUrl } from './dayLinks';
 import { siteMark, siteName, type GameLink } from './gameLinks';
 import { gameTeams, isFootball, splitGames, tidyGame } from './tidy';
@@ -18,6 +19,8 @@ export interface NbaSchedule {
    * TBD, BT-113), US national TV ("ESPN, ABC"; '' = none, BT-120)]
    */
   games: [string, string, string, string, string?, string?][];
+  /** BT-199: the season's big dates (src/lib/bigDay.ts). */
+  days?: SeasonDay[];
 }
 
 export interface NbaTeam {
@@ -224,7 +227,8 @@ export function slimSchedule(raw: unknown): NbaSchedule {
   type T = { teamId?: number; teamName?: string; teamCity?: string; teamTricode?: string; teamSlug?: string };
   type B = { nationalBroadcasters?: { broadcasterDisplay?: string }[] };
   type G = { broadcasters?: B; gameId?: string; gameDateEst?: string; gameDateTimeUTC?: string; gameStatus?: number; gameStatusText?: string; homeTeam?: T; awayTeam?: T };
-  const dates = (raw as { leagueSchedule?: { gameDates?: { games?: G[] }[] } })?.leagueSchedule?.gameDates;
+  const season = (raw as { leagueSchedule?: { seasonYear?: string; gameDates?: { games?: (G & FeedGame)[] }[] } })?.leagueSchedule;
+  const dates = season?.gameDates;
   if (!Array.isArray(dates)) return NO_SCHEDULE;
   const teams = new Map<string, NbaTeam>();
   const games: NbaSchedule['games'] = [];
@@ -241,5 +245,5 @@ export function slimSchedule(raw: unknown): NbaSchedule {
       const tv = (g.broadcasters?.nationalBroadcasters ?? []).map((x) => String(x?.broadcasterDisplay ?? '').trim()).filter(Boolean).join(', ');
       games.push(tv ? [String(g.gameId), date, a.teamTricode, h.teamTricode, start, tv] : [String(g.gameId), date, a.teamTricode, h.teamTricode, start]);
     }
-  return { teams: [...teams.values()], games };
+  return { teams: [...teams.values()], games, days: seasonDays(dates.flatMap((d) => d.games ?? []), season?.seasonYear) };
 }

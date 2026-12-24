@@ -36,6 +36,7 @@ import { ConfidenceMark } from './Confidence';
 import { DayNoteBlock } from './DayNote';
 import { plannedOdds } from './LadderPlan';
 import { AngleLines } from './AngleLines';
+import { BigDayChip } from './BigDay';
 import { useUnitsView } from './Money';
 import { useHiddenSports } from './useHiddenSports';
 import { useMySlate } from './useMySlate';
@@ -90,10 +91,11 @@ function Day({ bets, game, onGame }: { bets: Bet[]; game: string | null; onGame(
   return (
     <div className="space-y-5" data-testid="rail-day">
       <section data-testid="rail-money">
-        <h2 className="flex items-baseline justify-between">
-          <span className="text-base font-semibold text-zinc-100">Tonight</span>
-          <span className="text-xs text-zinc-500">{formatDayHeader(today)}</span>
-        </h2>
+        <div className="flex items-baseline gap-2">
+          <h2 className="text-base font-semibold text-zinc-100">Tonight</h2>
+          <span className="ml-auto shrink-0 text-xs text-zinc-500">{formatDayHeader(today)}</span>
+          <BigDayChip date={today} />
+        </div>
         {money.length === 0 && <p className="mt-1 text-xs text-zinc-500">No bets on today&apos;s games.</p>}
         {money.map((m) => {
           const amount = (k: keyof MoneyAmounts, signed = false) => (
