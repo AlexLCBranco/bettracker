@@ -213,4 +213,19 @@ Nothing is estimated: where a number cannot be known the cell says so (CLAUDE.md
 **Tests:** unit on a fixed clock: today 0 and Friday 4 gives the owner's sentence; a ladder rung today and a banked shot waiting change nothing; a dutch is one; 03:00 still counts as yesterday's day; an old open bet gives "to settle from before". e2e: the line shows on Open, and a click on "4 on Fri 25 Dec" brings that day's band into view.
 **Estimate:** build ~35 min · suite ~5 min
 
+### BT-212 — A no brainer is logged twice with one click
+**In short:** Marking a new bet or dutch "No brainer" adds a "×2" tick: saving makes the two identical bets at once, shown as one row until they go different ways.
+**Batch:** O
+**From I-8**
+**Why (owner, 2026-12-24):** "the website is good enough to realize at this point that im making 2 of the same bets when its a no brainer right something should happen here to make it more efficient somehow". Decided in chat: "creating 2 works for me cause its a shot system ... no brainers count as 2 individual ones". Seen that day: two identical "Wemby 30 pts" at 1u and two identical "Acuff 30 pts or 10 ass" dutches at 1u, each typed by hand.
+**Read in the code (Claude chat):** the no brainer mark is per pick (`src/lib/noBrainer.ts`; a dutch is marked as a whole). Two halves of a split banked shot are already drawn as one row while they are the same (`mergeHalves` / `sameHalves`, `src/lib/table.ts`, BT-149), tied by `splitFrom`, which also carries "Join back" and the 1/2 marks.
+**What:**
+1. In New bet, quick add, Log dutch and the Betting Tool: when the bet (every leg) or the dutch is marked No brainer, a tick "×2: log it twice" appears beside the mark, on by default, off with one click; it is not shown for a ladder's rung, a rollover's next bet, a PP or an edit of an existing bet. The stake box keeps meaning ONE bet's stake, and a line under it says "2 bets of 1u = 2u".
+2. Saving makes two bets (two dutches) that are the same in everything, each its own bet in every count, total, record and mission, exactly as two typed by hand are today. One undo step takes both away. The bankroll check is on both stakes together.
+3. They are drawn as one row marked "×2" while they stay the same, the way two halves are (reuse the drawing of BT-149; counts, totals, cards and `days` keep both rows, amounts are never added up in the row except its own "×2" line). An action on the row applies to both: settle, label, note, the real number. "Bank", "Roll on", "Add to a ladder", cash-out and delete ask "Both or one?"; choosing one makes the rows two from then on.
+4. A mark of their own ties the two (not `splitFrom`: they were never one bet, so no "Join back", no 1/2 marks, no halving rule). Two identical no brainers typed by hand before this stay two rows; the row's menu on one of them offers "Show with its twin as ×2" when another bet of that day is the same in everything.
+5. The whiteboard's Bets widget and "Copy cards" show one card with "×2".
+**Tests:** unit: the pair made from one form, the undo, "the same" breaking on any change to one; the totals equal two hand-typed bets. e2e: mark No brainer, save, one row "×2" and the day's count says 2 bets; settle it once, both are won; roll on one, two rows; a dutch from the Betting Tool the same.
+**Estimate:** build ~70 min · suite ~10 min
+
 ## Held (needs the owner's "go"; never built from "build the backlog")
