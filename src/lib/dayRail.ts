@@ -5,12 +5,13 @@ import { findNbaGame, markGameKey, teamOf, type NbaGame, type NbaSchedule } from
 import { countBets, type BetRow } from './dutch';
 import { gameMatchKey } from './gamesInvolved';
 import { ownProfit, ownStake, profit, winReturn } from './money';
+import { matchOf, type SlateMatch } from './mySlate';
 import { rambleDay } from './ramble';
 import { chainAsBet, chainLegs, chainsOf, chainSummary, isLadder } from './rollover';
 import { onlyBet } from './shotRow';
 import { displayGame } from './table';
 import { teamNights, slateTv, type TeamNights } from './teamNights';
-import { gameTeams, splitGames, type NameCasing } from './tidy';
+import { gameTeams, isFootball, splitGames, type NameCasing } from './tidy';
 import { MONEY, type Bet, type Money } from './types';
 import { asUnitBets, perUnit } from './units';
 import { tabBets, tabDays } from './view';
@@ -97,6 +98,10 @@ export interface RailNba {
   tv: string;
 }
 
+/** BT-191: the sports the list has games of with no bet on them, each hidden with its chip. */
+export const RAIL_SPORTS = ['NBA', 'Football'] as const;
+export type RailSport = (typeof RAIL_SPORTS)[number];
+
 export interface RailGame {
   key: string;
   name: string;
@@ -104,6 +109,8 @@ export interface RailGame {
   start: string;
   /** Bets on it, a dutch or a rollover counted once. */
   bets: number;
+  /** Null for another sport: its games are listed only with a bet. */
+  sport: RailSport | null;
   /** Null for a game that is not in the NBA schedule. */
   nba: RailNba | null;
 }
@@ -120,21 +127,45 @@ function nbaOf(g: NbaGame | null, name: string, schedule: NbaSchedule, index: Ma
   return { sides: [side(a), side(b)], tv: slateTv(schedule.games.find((x) => x[0] === g.id)?.[5]) };
 }
 
-/** Every game of a day: the ones with a bet and the rest of the NBA's, by start time; a start not known goes last. */
-export function railGames(date: string, bets: Bet[], schedule: NbaSchedule, index: Map<string, string>, names?: NameCasing): RailGame[] {
+/**
+ * Every game of a day: the ones with a bet, the rest of the NBA's, and the rest of footykit's My Slate (BT-191: never the
+ * whole football day), by start time; a start not known goes last.
+ */
+export function railGames(date: string, bets: Bet[], schedule: NbaSchedule, index: Map<string, string>, names?: NameCasing, slate: SlateMatch[] = []): RailGame[] {
   const mine = bets.filter((b) => (b.gameDate || b.placedDate) === date);
-  return rambleDay(date, { bets: mine, schedule, names })
-    .games.map((g) => {
-      const nba = findNbaGame(schedule, index, g.name, date);
-      return {
-        key: g.key,
-        name: g.name,
-        start: startOf(nba, schedule),
-        bets: g.hasBet ? countBets(mine.filter((b) => b.legs.some((l) => gameMatchKey(l.game) === g.key))).count : 0,
-        nba: nbaOf(nba, g.name, schedule, index),
-      };
-    })
-    .sort((a, b) => (a.start && b.start ? a.start.localeCompare(b.start) : a.start ? -1 : b.start ? 1 : 0));
+  const listed = new Set<SlateMatch>();
+  const games = rambleDay(date, { bets: mine, schedule, names }).games.map((g): RailGame => {
+    const football = isFootball(g.sport);
+    const nba = football ? null : findNbaGame(schedule, index, g.name, date);
+    const match = football || (!nba && !g.sport) ? matchOf(g.name, slate) : undefined;
+    if (match) listed.add(match);
+    return {
+      key: g.key,
+      name: g.name,
+      start: match?.start ?? startOf(nba, schedule),
+      sport: football || match ? 'Football' : nba ? 'NBA' : null,
+      bets: g.hasBet ? countBets(mine.filter((b) => b.legs.some((l) => gameMatchKey(l.game) === g.key))).count : 0,
+      nba: nbaOf(nba, g.name, schedule, index),
+    };
+  });
+  const rest = slate.filter((m) => !listed.has(m)).map((m): RailGame => ({ key: m.key, name: m.name, start: m.start, sport: 'Football', bets: 0, nba: null }));
+  return [...games, ...rest].sort((a, b) => (a.start && b.start ? a.start.localeCompare(b.start) : a.start ? -1 : b.start ? 1 : 0));
+}
+
+export interface RailChip {
+  sport: RailSport;
+  on: boolean;
+  /** The games it takes away now. */
+  hidden: number;
+}
+
+/** BT-191: the list without the hidden sports, and a chip per sport in it. A game with a bet is never hidden. */
+export function shownGames(games: RailGame[], hidden: RailSport[]): { games: RailGame[]; chips: RailChip[] } {
+  const gone = (g: RailGame) => !g.bets && !!g.sport && hidden.includes(g.sport);
+  return {
+    games: games.filter((g) => !gone(g)),
+    chips: RAIL_SPORTS.filter((s) => games.some((g) => g.sport === s)).map((sport) => ({ sport, on: !hidden.includes(sport), hidden: games.filter((g) => g.sport === sport && gone(g)).length })),
+  };
 }
 
 export interface BetGame {

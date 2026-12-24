@@ -9,7 +9,7 @@ import { gameMarks } from '@/lib/boxScore';
 import { rowCard } from '@/lib/cards';
 import { formatDayHeader, todayISO } from '@/lib/dates';
 import { gameBoardUrl } from '@/lib/dayLinks';
-import { betGames, betsOfDay, dayMoney, railGames, rowOfKey, startTime, toWin, type MoneyAmounts } from '@/lib/dayRail';
+import { betGames, betsOfDay, dayMoney, railGames, rowOfKey, shownGames, startTime, toWin, type MoneyAmounts } from '@/lib/dayRail';
 import { notesOf, SLOT_FIELD, SLOT_LABEL, type Texts } from '@/lib/descriptions';
 import { betLabel, rowBets, type BetRow } from '@/lib/dutch';
 import { dutchIfs } from '@/lib/dutchIfs';
@@ -34,6 +34,8 @@ import { DayNoteBlock } from './DayNote';
 import { plannedOdds } from './LadderPlan';
 import { AngleLines } from './AngleLines';
 import { useUnitsView } from './Money';
+import { useHiddenSports } from './useHiddenSports';
+import { useMySlate } from './useMySlate';
 import { MONEY_OPTION_LABEL, MONEY_TEXT } from './moneyStyle';
 import { NoBrainerChip } from './NoBrainer';
 import { OccasionChips } from './Occasion';
@@ -110,7 +112,10 @@ function Day({ bets, game, onGame }: { bets: Bet[]; game: string | null; onGame(
   const { nba, names, plannedBets, dayNotes, openNew } = useApp();
   const today = todayISO();
   const money = useMemo(() => dayMoney(betsOfDay(bets, today)), [bets, today]);
-  const games = useMemo(() => railGames(today, bets, nba.schedule, nba.teams, names), [today, bets, nba, names]);
+  const slate = useMySlate(today);
+  const [hidden, flip] = useHiddenSports();
+  const every = useMemo(() => railGames(today, bets, nba.schedule, nba.teams, names, slate.matches), [today, bets, nba, names, slate.matches]);
+  const { games, chips } = useMemo(() => shownGames(every, hidden), [every, hidden]);
   const planned = plannedBets.filter((p) => p.date === today).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   return (
     <div className="space-y-5" data-testid="rail-day">
@@ -151,8 +156,25 @@ function Day({ bets, game, onGame }: { bets: Bet[]; game: string | null; onGame(
       </section>
 
       <section data-testid="rail-games">
-        <h2 className={H}>Games</h2>
-        {games.length === 0 && <p className="mt-1 text-xs text-zinc-500">No games today.</p>}
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <h2 className={H}>Games</h2>
+          {chips.map((c) => (
+            <button
+              key={c.sport}
+              type="button"
+              className={`rounded-full border px-2 text-[11px] leading-5 ${c.on ? 'border-zinc-600 text-zinc-200 hover:border-zinc-400' : 'border-dashed border-zinc-700 text-zinc-500 hover:text-zinc-300'}`}
+              aria-pressed={c.on}
+              title={c.on ? `Hide the ${c.sport} games with no bet` : `Show every ${c.sport} game again`}
+              onClick={() => flip(c.sport)}
+              data-testid="rail-sport"
+              data-sport={c.sport}
+            >
+              {c.sport}
+              {!c.on && ` · ${c.hidden} hidden`}
+            </button>
+          ))}
+        </div>
+        {every.length === 0 && <p className="mt-1 text-xs text-zinc-500">No games today.</p>}
         <ul className="-mx-1.5 mt-1">
           {games.map((g) => {
             const on = game === g.key;
@@ -183,7 +205,8 @@ function Day({ bets, game, onGame }: { bets: Bet[]; game: string | null; onGame(
             );
           })}
         </ul>
-        {!nba.schedule.games.length && <p className="mt-1 text-[11px] text-zinc-500">The NBA schedule is not loaded: only games with a bet are listed.</p>}
+        {!nba.schedule.games.length && <p className="mt-1 text-[11px] text-zinc-500">The NBA schedule is not loaded: only NBA games with a bet are listed.</p>}
+        {slate.failed && <p className="mt-1 text-[11px] text-zinc-500">Football&apos;s My Slate did not load: only football games with a bet are listed.</p>}
       </section>
 
       {planned.length > 0 && (

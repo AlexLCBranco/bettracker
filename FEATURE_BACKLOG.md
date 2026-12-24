@@ -36,20 +36,6 @@ Blocked: waits for gauntlet GT-111
 **Tests:** unit: the split on a fixture with every choice, both answers and no answer, wins and losses; "Both" as two bets. e2e: the section appears with one Angle bet.
 **Estimate:** build ~35 min · suite ~5 min
 
-### BT-191 — Tonight: football only from My Slate, and hide a sport
-**In short:** The Tonight games list shows football only for the games picked in footykit's My Slate, and any sport can be hidden with one click.
-**Batch:** I
-**Why (owner, 2026-12-23, on the Tonight list):** "for soccer games only show the my slate games cause some days its just crazy and maybe a button where i can hide a sport shit like that"
-**Read in the code (Claude chat):** `railGames` (src/lib/dayRail.ts) lists the NBA schedule plus any game with a bet; a football game is there only when it has a bet.
-**What:**
-- Football in Tonight = the day's My Slate games of footykit (FK-97), plus any football game with a bet. Never the whole football day.
-- First check how My Slate's picks can be read from bettracker. If they cannot (they live in the browser of another site), build only the hide chips below, and write in the build notes what footykit has to offer for the rest.
-- A small chip per sport beside "Games" ("NBA", "Football"): a click hides that sport's games, a second click shows them. A hidden sport says how many it hides ("Football · 3 hidden"). Remembered between visits.
-- A game with a bet is never hidden: hiding a sport takes away only its games with no bet (owner, 2026-12-23: "if a bet involves a game then the game is always relevant"). The count is of the games hidden.
-- Football reads "Home x Away" (BT-78). Keep the alignment; no "…" truncation.
-**Tests:** unit: a football day with 12 games and 2 in My Slate lists 2; one more with a bet lists 3. e2e: click "Football": its games with no bet go, the one with a bet stays and "2 hidden" shows; reload, still hidden.
-**Estimate:** build ~45–60 min · suite ~5 min
-
 ### BT-192 — Tonight: each team on its own line
 **In short:** Every game in the Tonight list takes two lines, one per team, each with that team's own marks.
 **Batch:** I

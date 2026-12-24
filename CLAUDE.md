@@ -167,6 +167,8 @@ the whole website, but a redesign wider than a backlog item asks for is talked t
   put on a ladder is the ladder's, not the dutch's (BT-138, next line).
   No settled bets → "-", never NaN.
 - A units total (BT-190): never divide bets by their unit size and add those up. `asUnitBets` (`src/lib/units.ts`) gives `{ bets, per }`: run the money function on `bets`, then divide what it gives by `per` once (`perUnit`, `summarizeUnits`).
+- Football in the rail (BT-191, `src/lib/mySlate.ts`, `src/components/useMySlate.ts`): footykit's My Slate stars, read (never written) from `fk:picks:v1` in localStorage, which bettracker shares under gauntlet-home, with the matches from `/football/data/snapshot.json` (one request a page load, none without a star). Never the whole football day.
+  Its sport chips (`shownGames` in `src/lib/dayRail.ts`) hide games with no bet only.
 - No paid services. Quick-add parsing is rule-based (no AI).
 
 ## Testing policy

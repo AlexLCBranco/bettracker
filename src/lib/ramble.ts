@@ -72,13 +72,19 @@ export const APP_TIME_ZONE = 'America/Sao_Paulo';
 
 const dayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: APP_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' });
 
+/** The owner's calendar day of an instant (ms). */
+export const localDay = (t: number) => dayFormat.format(new Date(t));
+
+/** The app's day of an instant (ms): the day before until 05:00 (BT-43). */
+export const appDay = (t: number) => localDay(t - DAY_START_HOUR * 3_600_000);
+
 /**
  * BT-113: the app's day (BT-43: it ends at 05:00) of an NBA game: its start in the owner's time, the day before until
  * 05:00. With no start (time TBD), the NBA (US Eastern) date, which is the same day for every game played in the US.
  */
 export function nbaGameDay(start: string | undefined, etDate: string): string {
   const t = start ? Date.parse(start) : NaN;
-  return Number.isNaN(t) ? etDate : dayFormat.format(new Date(t - DAY_START_HOUR * 3_600_000));
+  return Number.isNaN(t) ? etDate : appDay(t);
 }
 
 /** BT-113: the schedule's games on one app day: [away, home] tricodes, by start time. */
