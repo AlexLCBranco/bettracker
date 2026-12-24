@@ -5,8 +5,11 @@
 
 import { betLabel, type BetRow } from './dutch';
 import { everyLeg, nbMark } from './noBrainer';
-import { canBeRungOne, chainSummary, isLadder, dutchRungOf, ladderOf, rungsOf } from './rollover';
-import type { Bet, BetInput, Leg, Money } from './types';
+import { legKey } from './actuals';
+import { asRung, canBeRungOne, chainLegs, chainSummary, isLadder, dutchRungOf, ladderOf } from './rollover';
+import { rungLegs } from './rungParts';
+import type { Bet, BetInput, Leg, Money, Result } from './types';
+import { isVoid } from './voidLegs';
 
 type LegInput = Omit<Leg, 'id'>;
 
@@ -37,8 +40,8 @@ export function asLegs(b: Bet): LegInput[] {
   ];
 }
 
-/** How many legs a ladder has over all its rungs (a dutch: one, whichever side wins). */
-export const ladderLegCount = (chain: Bet[]) => rungsOf(chain).reduce((n, b) => n + Math.max(1, b.type === 'combination' ? b.legs.length : 1), 0);
+/** How many legs a ladder has over all its rungs (a dutch: one, whichever side wins, and the single legs next to it). */
+export const ladderLegCount = (chain: Bet[]) => chainLegs(chain).reduce((n, l) => n + (l.length > 1 ? rungLegs(l) : Math.max(1, l[0]!.type === 'combination' ? l[0]!.legs.length : 1)), 0);
 
 /** The price of everything together: each bet's own odds (the book's price of a combination kept), at 2 decimals. */
 export const joinedOdds = (bets: Pick<Bet, 'odds'>[]) => round2(bets.reduce((p, b) => p * b.odds, 1));
@@ -47,7 +50,7 @@ export const joinedOdds = (bets: Pick<Bet, 'odds'>[]) => round2(bets.reduce((p, 
 const joinedFull = (bets: (Pick<Bet, 'odds'> & Partial<Pick<Bet, 'fullOdds'>>)[]) => (bets.some((b) => b.fullOdds != null) ? joinedOdds(bets.map((b) => ({ odds: b.fullOdds ?? b.odds }))) : null);
 
 const textOf = (b: Bet) => b.betText || betLabel(b);
-/** The rung being played: where a new leg goes; null when the ladder waits for its next rung or is over, or plays a dutch (`playingDutch`). */
+/** The rung being played, when it is one bet; null when the ladder waits for its next rung or is over, or plays a dutch (`playingDutch`). */
 export function playingRung(chain: Bet[]): Bet | null {
   const rung = playing(chain);
   return rung && (chain.find((b) => b.id === rung.id && !playingDutch(chain)) ?? null);
@@ -57,12 +60,56 @@ const playing = (chain: Bet[]): Bet | null => {
   const s = chainSummary(chain);
   return s.outcome === 'pending' ? (s.rungs.findLast((b) => b.result === 'pending') ?? null) : null;
 };
-/** BT-186: the rung being played is a dutch, its splits: it takes no more legs. */
+/** BT-186: the rung being played is a dutch: its splits. */
 export function playingDutch(chain: Bet[]): Bet[] | null {
   const rung = playing(chain);
   return rung && dutchRungOf(chain, rung.id);
 }
-export const DUTCH_PLAYING = 'The rung being played is a dutch: it takes no more legs';
+/** BT-197: single legs can go next to it, another dutch cannot. */
+export const DUTCH_PLAYING = 'This rung has its dutch already: one dutch per rung';
+
+/** Legs going on a rung together: what they pay (at 2 decimals; `full`: with a void leg's price in), their text and last game day. */
+interface Added {
+  legs: LegInput[];
+  odds: number;
+  full: number | null;
+  text: string;
+  gameDate: string;
+}
+export type RungPatches = { ok: true; patches: { id: string; patch: Partial<BetInput> }[] } | { ok: false; error: string };
+
+/**
+ * BT-197: single legs next to a dutch: they go on every split, so each multiplies whatever the dutch pays and one lost
+ * loses the rung. A split that is won already waits for them; a lost one stays lost.
+ */
+function onDutch(splits: Bet[], add: Added): RungPatches {
+  if (splits.some((b) => !['pending', 'won', 'lost', 'void'].includes(b.result))) return { ok: false, error: 'A split of this dutch is cashed out or half settled: no more legs go on it' };
+  const have = new Set(splits.flatMap(asLegs).map(legKey));
+  for (const l of add.legs) {
+    if (have.has(legKey(l))) return { ok: false, error: `${l.selection} is on this rung already` };
+    have.add(legKey(l));
+  }
+  const patches = splits.map((b) => {
+    const legs = [...asLegs(b), ...add.legs];
+    const result: Result = b.result === 'lost' ? 'lost' : legs.every((l) => l.result === 'won' || isVoid(l)) ? 'won' : 'pending';
+    const patch: Partial<BetInput> = {
+      type: 'combination',
+      legs,
+      noBrainer: everyLeg(legs),
+      // a split that is void whole has its odds as placed: only the new legs pay on it
+      odds: b.result === 'void' ? add.odds : round2(b.odds * add.odds),
+      fullOdds: legs.some(isVoid) ? round2((b.fullOdds ?? b.odds) * (add.full ?? add.odds)) : null,
+      betText: [textOf(b), add.text].filter(Boolean).join(' + '),
+      part: 'full',
+      timeLeft: '',
+      overtime: null,
+      gameDate: [b.gameDate, add.gameDate].sort().at(-1)!,
+      ...(result !== b.result ? { result } : {}),
+    };
+    return { id: b.id, patch };
+  });
+  return { ok: true, patches };
+}
 
 export interface NewLeg {
   selection: string;
@@ -79,11 +126,29 @@ export interface NewLeg {
 /** The rung with one more leg: the odds multiply, the stake stays. */
 export const withLeg = (rung: Bet, leg: NewLeg) => withNewLegs(rung, [leg]);
 
+const typedLeg = (leg: NewLeg): LegInput => ({ sport: leg.sport ?? '', game: leg.game ?? '', market: leg.market ?? '', selection: leg.selection.trim(), odds: leg.odds, result: 'pending', actual: '', part: leg.part ?? 'full', timeLeft: leg.timeLeft ?? '', ...nbMark(leg.noBrainer) });
+
+/** These legs on the rung being played, whether it is one bet or a dutch (BT-197): what each of its bets becomes. */
+export function legsOnRung(chain: Bet[], added: NewLeg[]): RungPatches {
+  const splits = playingDutch(chain);
+  if (splits) return onDutch(splits, { legs: added.map(typedLeg), odds: joinedOdds(added), full: null, text: added.map((l) => l.selection.trim()).join(' + '), gameDate: added.map((l) => l.date ?? '').sort().at(-1) ?? '' });
+  const rung = playingRung(chain);
+  return rung ? { ok: true, patches: [{ id: rung.id, patch: withNewLegs(rung, added) }] } : { ok: false, error: 'That ladder has no rung being played' };
+}
+
+/** A rung as these patches leave it, as one bet. */
+export function rungAfter(chain: Bet[], patches: { id: string; patch: Partial<BetInput> }[]): Bet {
+  return asRung(patches.map(({ id, patch }) => {
+    const b = chain.find((x) => x.id === id)!;
+    return { ...b, ...patch, legs: (patch.legs ?? b.legs).map((l, i) => ({ ...l, id: String(i) })) } as Bet;
+  }));
+}
+
 /** The rung with these legs on it too (BT-141: a whole plan at once). */
 export function withNewLegs(rung: Bet, added: NewLeg[]): Pick<BetInput, 'type' | 'legs' | 'noBrainer' | 'odds' | 'fullOdds' | 'betText' | 'part' | 'timeLeft' | 'overtime' | 'gameDate'> {
   const legs: LegInput[] = [
     ...asLegs(rung),
-    ...added.map((leg): LegInput => ({ sport: leg.sport ?? '', game: leg.game ?? '', market: leg.market ?? '', selection: leg.selection.trim(), odds: leg.odds, result: 'pending', actual: '', part: leg.part ?? 'full', timeLeft: leg.timeLeft ?? '', ...nbMark(leg.noBrainer) })),
+    ...added.map(typedLeg),
   ];
   return {
     type: 'combination',
@@ -121,6 +186,8 @@ export type JoinPlan =
       /** The stake is for him to say (a new ladder); else it is the ladder's. */
       stakeFree: boolean;
       patch: Partial<BetInput>;
+      /** BT-197: the rung is a dutch: what each of its splits becomes, instead of `into` and `patch`. */
+      patches?: { id: string; patch: Partial<BetInput> }[];
     };
 
 /** The pending bets a ladder can start from, newest first. */
@@ -144,8 +211,8 @@ export function joinPlan(rows: BetRow[], keep = false): JoinPlan {
   const chain = ladders[0] ?? null;
   const s = chain && chainSummary(chain);
   if (s && s.outcome !== 'pending' && s.outcome !== 'open') return { ok: false, error: 'That ladder is over' };
-  if (chain && playingDutch(chain)) return { ok: false, error: DUTCH_PLAYING };
-  const rung = chain && playingRung(chain);
+  const splits = chain && playingDutch(chain);
+  const rung = splits ? asRung(splits) : chain && playingRung(chain);
   const kind = !chain ? 'start' : rung ? 'rung' : 'next';
   const placed = [...bets].sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0));
   if (!placed.length) return { ok: false, error: 'Pick the bets to put on it' };
@@ -154,6 +221,13 @@ export function joinPlan(rows: BetRow[], keep = false): JoinPlan {
   // pictures stay with the bet that is kept
   const pictured = keep ? [] : placed.filter(hasPictures);
   if (pictured.length > (kind === 'start' ? 1 : 0)) return { ok: false, error: `${textOf(pictured.at(-1)!)} has pictures, which would be lost: remove them first` };
+  if (splits) {
+    const legs = placed.flatMap(asLegs);
+    const p = onDutch(splits, { legs, odds: joinedOdds(placed), full: joinedFull(placed), text: placed.map(textOf).filter(Boolean).join(' + '), gameDate: placed.map((b) => b.gameDate).sort().at(-1)! });
+    if (!p.ok) return p;
+    const whole = rungAfter(chain!, p.patches);
+    return { ok: true, kind, into: null, chain, keep, gone: placed, legs: rungLegs(splits) + legs.length, odds: whole.odds, stake: whole.stake, money, stakeFree: false, patch: {}, patches: p.patches };
+  }
   const into = kind === 'start' ? (keep ? null : (pictured[0] ?? placed[0]!)) : rung;
   const all = rung ? [rung, ...placed] : placed;
   const first = all[0]!;

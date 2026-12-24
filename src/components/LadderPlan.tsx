@@ -12,7 +12,7 @@ import { AddMoneyForm } from './LadderMoney';
 import { SkipAsk, SkipWhy } from './Skipped';
 import { skipPick } from '@/lib/skipForm';
 import { chainOrder, ridesOn, rungsOf } from '@/lib/rollover';
-import { asLegs, playingDutch } from '@/lib/ladderLegs';
+import { asLegs } from '@/lib/ladderLegs';
 import { takesMoney } from '@/lib/ladderSeed';
 import type { Rollover } from './useRollover';
 
@@ -47,8 +47,6 @@ export function LadderPlan({ chain, state, rollover, onGoal }: { chain: Bet[]; s
     });
   };
   const picks = plannedOf(chain);
-  // BT-186: a dutch being played takes no more legs: the picks wait for the next rung
-  const placeable = !playingDutch(chain);
   const outlook = planOutlook(chain, bets);
   const put = (p: PlannedPick) => rollover.setPlanned(chain, picks.some((x) => x.id === p.id) ? picks.map((x) => (x.id === p.id ? p : x)) : [...picks, p], picks.some((x) => x.id === p.id) ? `Planned pick changed: ${p.selection}` : `Planned: ${p.selection}`);
   const link = 'rounded border border-dashed border-zinc-700 px-1.5 text-[11px] leading-5 text-zinc-300 hover:border-zinc-500 hover:text-white';
@@ -74,11 +72,9 @@ export function LadderPlan({ chain, state, rollover, onGoal }: { chain: Bet[]; s
             <span className="tabular-nums text-zinc-400">{plannedOdds(p)}</span>
             <PlannedDay date={p.date} />
             <span className="ml-auto flex gap-1">
-              {placeable && (
-                <button type="button" className="rounded px-1.5 font-semibold text-indigo-200 hover:bg-indigo-600/30" title={PLACE[state].title} onClick={() => rollover.placePlanned(chain, p)}>
-                  {PLACE[state].label}
-                </button>
-              )}
+              <button type="button" className="rounded px-1.5 font-semibold text-indigo-200 hover:bg-indigo-600/30" title={PLACE[state].title} onClick={() => rollover.placePlanned(chain, p)}>
+                {PLACE[state].label}
+              </button>
               <button type="button" className="rounded px-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-white" title="You are not placing it: write down why" aria-label={`Skip ${p.selection}`} onClick={() => setSkipping(p.id)}>
                 Skip
               </button>
@@ -97,7 +93,7 @@ export function LadderPlan({ chain, state, rollover, onGoal }: { chain: Bet[]; s
               With the planned: {formatOdds(outlook.odds, 2)}, pays {formatMoney(outlook.amount, outlook.money)} if it all wins
             </span>
           )}
-          {picks.length > 1 && placeable && (
+          {picks.length > 1 && (
             <button type="button" className="ml-auto rounded border border-indigo-500/50 px-1.5 font-semibold leading-5 text-indigo-200 hover:bg-indigo-600/30" title={PLACE[state].allTitle} onClick={() => rollover.placeAll(chain)} data-testid="place-all">
               {PLACE[state].all}
             </button>

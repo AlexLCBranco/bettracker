@@ -10,6 +10,7 @@ import { drawPng, PICTURE_COPIED } from '@/components/picture';
 import { useHiddenLadder, useOpenLadder } from '@/components/useOpenLadder';
 import { betLabel, newDutchDraft } from '@/lib/dutch';
 import { dutchForLadder } from '@/lib/ladderDutch';
+import { DUTCH_PLAYING, playingDutch } from '@/lib/ladderLegs';
 import { startingSeeds } from '@/lib/ladderSeed';
 import { tidyText } from '@/lib/tidy';
 import { combinedOdds, dutch, DUTCH_START_STAKE, formatAmerican, outcomeTable, solveTarget, type DutchError } from '@/lib/dutching';
@@ -435,7 +436,7 @@ function Tool() {
           </div>
         ) : (
           <div role="alert" className="flex flex-wrap items-center gap-x-3 rounded-md border border-amber-700 bg-amber-950/60 px-4 py-2 text-sm text-amber-200" data-testid="rollover-mode-closed">
-            <span>{isLadder(chain) ? 'That ladder takes no dutch now (it plays one already, or it is over), so this logs a normal dutch.' : 'That shot is not open (no banked payout waiting), so this logs a normal dutch.'}</span>
+            <span>{playingDutch(chain) ? `${DUTCH_PLAYING}. This logs a normal dutch.` : isLadder(chain) ? 'That ladder is over, so this logs a normal dutch.' : 'That shot is not open (no banked payout waiting), so this logs a normal dutch.'}</span>
             <Link href="/betting-tool" className="underline hover:text-white">
               Dismiss
             </Link>

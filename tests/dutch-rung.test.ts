@@ -143,12 +143,12 @@ describe('a ladder with a bet, a dutch and a bet', () => {
     expect(detachPlan(open, open[2]!).map((x) => x.id)).toEqual(['A1', 'B1']);
   });
 
-  it('a dutch being played takes no more legs', () => {
+  it('a dutch being played is no single rung, but takes single legs (BT-197)', () => {
     const c = rung('pending', 'pending');
     expect(playingRung(c)).toBeNull();
     expect(playingDutch(c)).toHaveLength(2);
     const plan = joinPlan([{ kind: 'rollover', rolloverId: 'ro-1', bets: c }, { kind: 'bet', bet: bet({ money: 'hypothetical' }) }], true);
-    expect(plan).toMatchObject({ ok: false });
+    expect(plan).toMatchObject({ ok: true, kind: 'rung', into: null, legs: 2, stake: RIDING });
     expect(playingRung([bet({ ...H, id: 'one' })])?.id).toBe('one');
   });
 });

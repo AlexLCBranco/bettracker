@@ -8,6 +8,7 @@ import { ownProfit, ownStake, profit, winReturn } from './money';
 import { matchOf, type SlateMatch } from './mySlate';
 import { rambleDay } from './ramble';
 import { chainAsBet, chainLegs, chainsOf, chainSummary, isLadder } from './rollover';
+import { ownResult, singlesOf } from './rungParts';
 import { onlyBet } from './shotRow';
 import { displayGame } from './table';
 import { teamNights, slateTv, type TeamNights } from './teamNights';
@@ -26,7 +27,9 @@ export function chainIfWon(raw: Bet[], all: Bet[] = raw): number {
   const misses = new Set<string>();
   if (isLadder(raw))
     for (const leg of chainLegs(raw)) {
-      const waiting = leg.filter((b) => b.result === 'pending').sort((a, b) => winReturn(b) - winReturn(a));
+      // BT-197: one whose own part is in already waits for the single legs only: it pays too
+      const singles = singlesOf(leg).length > 0;
+      const waiting = leg.filter((b) => b.result === 'pending' && !(singles && ownResult(b, leg) !== 'pending')).sort((a, b) => winReturn(b) - winReturn(a));
       for (const b of waiting.slice(1)) misses.add(b.id);
     }
   const won = raw.map((b): Bet => (misses.has(b.id) ? { ...b, result: 'lost' } : b.result === 'pending' ? { ...b, result: 'won', banked: false, ...(b.ladder ? { ladder: { ...b.ladder, taken: true } } : {}) } : b));

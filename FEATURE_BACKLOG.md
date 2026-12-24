@@ -18,23 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-197 — A ladder rung can hold one dutch plus single legs
-**In short:** One rung can be a dutch and one or more single legs together; all the singles and at least one dutch split must win to climb.
-**Batch:** G
-**Why (owner, 2026-12-24):** "A ladder rung can hold ONE dutch plus one or more single legs."
-**Read in the code (owner's note):** today (BT-186) a rung is either a combination of singles or a dutch that takes all the ladder's money, and a rung playing a dutch refuses more legs (`playingDutch` in `src/lib/ladderLegs.ts`, "placeable" in `LadderPlan.tsx`).
-**What:**
-- A rung with a dutch can take single legs, and a rung with single legs can take one dutch. Both orders, on rung 1 and on any later rung, including a waiting ladder's first bet. Every place that adds a leg or a dutch to a rung today allows it ("+ Leg", "Copy from a bet…", planned picks, "Dutch instead", "+ Dutch rung", "Make it a dutch").
-- Never more than one dutch per rung. A second one is refused with a short reason.
-- The dutch counts as one leg. To advance, every single leg must win AND at least one dutch split must win.
-- Money: the whole ladder amount is still split across the dutch selections as now; each single leg multiplies what the dutch pays. Example: 1000 riding, dutch pays 2.00 on one side, single at 1.20 → 2400 to the next rung. A double dutch win: the extra is multiplied too and rides on, as BT-186 already does.
-- A single leg lost = rung lost = ladder over, even if the dutch won. No dutch split won = same. A void single leg comes off (existing void-leg rule) and the rung is the dutch alone. A fully void dutch leaves the singles as the rung.
-- The rung stays pending until the dutch and every single are settled.
-- Display: one rung, the dutch line with its splits plus the single legs under the same rung, rung odds shown as dutch odds × singles. Keep table alignment. Leg counts, progress bars, the whiteboard ladder card and Analytics count the dutch as one leg plus the singles.
-- A dutch whose splits share a common leg already settles that leg together in a ladder; reuse that if it fits, but the user-facing result must be what is described above.
-**Tests:** unit for the money and every outcome above; e2e for adding a single to a dutch rung and a dutch to a rung with singles.
-**Estimate:** build ~90 min · suite ~10 min
-
 ### BT-198 — Start a ladder rung from an existing bet or dutch
 **In short:** Any bet or dutch already logged, settled ones too, can be copied into a ladder rung without retyping it.
 **Batch:** H

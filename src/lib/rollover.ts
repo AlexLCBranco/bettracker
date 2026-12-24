@@ -6,6 +6,7 @@
 import { ownProfit, profitMoney, realStake, winReturn } from './money';
 import { isWinSource } from './betSource';
 import { addedAt, allAdds, joinedAdds, sumAdds } from './ladderAdds';
+import { ownResult, singlesOf, voidedOdds } from './rungParts';
 import type { Bet, Ladder, Money } from './types';
 
 /** The odds every shot aims at. */
@@ -143,7 +144,7 @@ export function chainLegs(bets: Bet[]): Bet[][] {
 /**
  * BT-186: a ladder's rung as ONE bet, which is how every ladder rule reads it: a bet is itself; a dutch placed as a rung is
  * a bet of its whole stake that pays what its splits pay together (one side, or both with the extra). Lost only when it
- * paid nothing. Never saved, and never a row: its splits are the real bets (`chainLegs`).
+ * paid nothing. BT-197: single legs on the rung are on every split, so their odds are in here already. Never saved, and never a row: its splits are the real bets (`chainLegs`).
  */
 export function asRung(leg: Bet[]): Bet {
   const first = leg[0]!;
@@ -155,7 +156,7 @@ export function asRung(leg: Bet[]): Bet {
   const pays = (b: Bet) => (b.result === 'pending' ? b.stake * (b.odds - (bonus ? 1 : 0)) : bonus ? ownProfit(b) : returned(b));
   const oddsOf = (paid: number) => (stake > 0 ? paid / stake : 0) + (bonus ? 1 : 0);
   const live = leg.filter((b) => b.result !== 'void' && b.odds > 0);
-  const combined = live.length ? 1 / live.reduce((s, b) => s + 1 / b.odds, 0) : 1;
+  const combined = voidedOdds(leg) ?? (live.length ? 1 / live.reduce((s, b) => s + 1 / b.odds, 0) : 1);
   const from = leg.reduce((s, b) => s + (b.fromWin ?? 0), 0);
   const waits = leg.reduce((s, b) => s + (b.waits ?? 0), 0);
   const { fromWin: _f, waits: _w, ...rest } = first;
@@ -180,8 +181,11 @@ export function asRung(leg: Bet[]): Bet {
   };
   const waiting = leg.filter((b) => b.result === 'pending');
   const paid = leg.reduce((s, b) => (b.result === 'pending' ? s : s + pays(b)), 0);
+  // BT-197: splits whose own part is in, waiting for the singles only: each of them pays, whatever the others do
+  const sure = singlesOf(leg).length ? waiting.filter((b) => ownResult(b, leg) !== 'pending') : [];
+  const open = waiting.filter((b) => !sure.includes(b));
   // one side can still win: the best of them, with what is already paid
-  if (waiting.length) return { ...rung, result: 'pending', odds: waiting.length === leg.length ? combined : oddsOf(paid + Math.max(...waiting.map(pays))) };
+  if (waiting.length) return { ...rung, result: 'pending', odds: open.length === leg.length ? combined : oddsOf(paid + sure.reduce((s, b) => s + pays(b), 0) + Math.max(0, ...open.map(pays))) };
   if (leg.every((b) => b.result === 'void')) return { ...rung, result: 'void' };
   if (Math.round(paid * 100) <= 0) return { ...rung, result: 'lost' };
   if (bonus || (leg.some((b) => b.result === 'won') && Math.round((paid - stake) * 100) > 0)) return { ...rung, result: 'won', odds: oddsOf(paid) };
@@ -328,6 +332,8 @@ export function chainTotalOdds(raw: Bet[], all: Bet[] = raw): number {
   if (isLadder(ordered) && ordered[0]!.money === 'bonus') return bonusLadderOdds(rungsOf(ordered), nominal);
   return chainLegs(raw).reduce((p, l, i) => {
     if (l.length > 1) {
+      const back = voidedOdds(l);
+      if (back != null) return p * back;
       const live = l.filter((b) => b.result !== 'void' && b.odds > 0);
       return live.length ? p / live.reduce((s, b) => s + 1 / b.odds, 0) : p;
     }

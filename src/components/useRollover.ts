@@ -5,7 +5,7 @@
 import { useState } from 'react';
 import { todayISO } from '@/lib/dates';
 import { betLabel } from '@/lib/dutch';
-import { asLegs, DUTCH_PLAYING, playingDutch, playingRung, withNewLegs, type JoinPlan, type NewLeg } from '@/lib/ladderLegs';
+import { asLegs, legsOnRung, playingDutch, playingRung, rungAfter, type JoinPlan, type NewLeg } from '@/lib/ladderLegs';
 import { formatMoney, formatOdds } from '@/lib/money';
 import { withAdded } from '@/lib/ladderAdds';
 import { addsFor as addsOf } from '@/lib/ladderSeed';
@@ -78,11 +78,10 @@ export function useRollover(settle: Settler): Rollover {
     addLeg(chain, odds, picks = []) {
       const s = chainSummary(chain, bets);
       const ladder = isLadder(chain);
-      if (playingRung(chain)) {
+      if (playingRung(chain) || playingDutch(chain)) {
         setLegPick(picks[0] ?? null);
         return setLegFor(chain[0]!.rolloverId);
       }
-      if (playingDutch(chain)) return notify(DUTCH_PLAYING, 'error');
       if (s.outcome !== 'open') return notify(ladder ? 'The next rung comes once this one has won' : 'Add a leg to an open shot: bank a won bet first', 'error');
       const first = s.bets[0]!;
       const id = first.rolloverId!;
@@ -159,13 +158,14 @@ export function useRollover(settle: Settler): Rollover {
       const picks = plannedOf(chain);
       const { ready, waiting } = splitPlan(outcome === 'pending' || outcome === 'open' ? picks : toPlay(picks));
       if (!ready.length) return notify('Nothing placed: no planned pick has odds yet', 'error');
-      if (playingDutch(chain)) return notify(DUTCH_PLAYING, 'error');
-      const rung = playingRung(chain);
+      const rung = playingDutch(chain)?.[0] ?? playingRung(chain);
       if (!rung) return outcome === 'open' ? self.addLeg(chain, undefined, ready) : self.startFromPlan(chain, ready);
       const sport = asLegs(rung).at(-1)!.sport;
-      const patch = withNewLegs(rung, ready.map((p) => ({ selection: p.selection, odds: p.odds!, sport, date: p.date })));
+      const on = legsOnRung(chain, ready.map((p) => ({ selection: p.selection, odds: p.odds!, sport, date: p.date })));
+      if (!on.ok) return notify(on.error, 'error');
+      const patchOf = (b: Bet) => on.patches.find((p) => p.id === b.id)?.patch;
       void undoGroup(`Planned picks placed: ${ready.map((p) => p.selection).join(', ')}`, `rollover:${rung.rolloverId}`, async () => {
-        await Promise.all(chain.filter((b) => b.ladder).map((b) => update(b.id, { ...(b.id === rung.id ? patch : {}), ladder: withPlanned(b.ladder!, waiting) }, {}).catch(() => undefined)));
+        await Promise.all(chain.filter((b) => b.ladder).map((b) => update(b.id, { ...patchOf(b), ladder: withPlanned(b.ladder!, waiting) }, {}).catch(() => undefined)));
       });
       // the box was asking for the odds of one of them
       if (legPick) {
@@ -175,21 +175,22 @@ export function useRollover(settle: Settler): Rollover {
       notify(placedText(ready.length, waiting));
     },
     putLeg(chain, legs) {
-      const rung = playingRung(chain);
-      if (!rung) return notify('That ladder has no rung being played', 'error');
-      const patch = withNewLegs(rung, legs);
+      const on = legsOnRung(chain, legs);
+      if (!on.ok) return notify(on.error, 'error');
+      const patchOf = (b: Bet) => on.patches.find((p) => p.id === b.id)?.patch;
       const added = legs.length > 1 ? 'Legs added' : 'Leg added';
       const label = `${added}: ${legs.map((l) => `${l.selection} @ ${formatOdds(l.odds, 2)}`).join(', ')}`;
-      const key = `rollover:${rung.rolloverId}`;
+      const key = `rollover:${chain[0]!.rolloverId}`;
       if (legPick) {
         const rest = plannedOf(chain).filter((p) => p.id !== legPick.id);
         void undoGroup(label, key, async () => {
-          await Promise.all(chain.filter((b) => b.ladder).map((b) => update(b.id, { ...(b.id === rung.id ? patch : {}), ladder: withPlanned(b.ladder!, rest) }, {}).catch(() => undefined)));
+          await Promise.all(chain.filter((b) => b.ladder).map((b) => update(b.id, { ...patchOf(b), ladder: withPlanned(b.ladder!, rest) }, {}).catch(() => undefined)));
         });
         setLegPick(null);
         setLegFor(null);
-      } else void update(rung.id, patch, { label, key }).catch(() => undefined);
-      notify(`${added}: ${legs.map((l) => l.selection).join(', ')} · now @ ${formatOdds(patch.odds, 2)}`);
+      } else if (on.patches.length === 1) void update(on.patches[0]!.id, on.patches[0]!.patch, { label, key }).catch(() => undefined);
+      else void undoGroup(label, key, () => Promise.all(on.patches.map((p) => update(p.id, p.patch, {}).catch(() => undefined))));
+      notify(`${added}: ${legs.map((l) => l.selection).join(', ')} · now @ ${formatOdds(rungAfter(chain, on.patches).odds, 2)}`);
     },
     async join(plan, stake = plan.stake, goal = startGoal(plan.money)) {
       const id = plan.chain?.[0]!.rolloverId ?? newRolloverId();
@@ -198,7 +199,8 @@ export function useRollover(settle: Settler): Rollover {
       const label = plan.kind === 'start' ? `Ladder started: ${plan.legs} ${plan.legs === 1 ? 'leg' : 'legs'} @ ${formatOdds(plan.odds, 2)}` : plan.kind === 'rung' ? `${n} ${n === 1 ? 'bet' : 'bets'} added to the ladder: now @ ${formatOdds(plan.odds, 2)}` : `Rung added: ${formatMoney(plan.stake, plan.money)} @ ${formatOdds(plan.odds, 2)}`;
       await undoGroup(label, key, async () => {
         try {
-          if (plan.into) await update(plan.into.id, { ...plan.patch, ...(plan.kind === 'start' ? { stake, rolloverId: id, ladder: { ...plan.patch.ladder!, ...goal } } : {}) }, {});
+          if (plan.patches) await Promise.all(plan.patches.map((p) => update(p.id, p.patch, {})));
+          else if (plan.into) await update(plan.into.id, { ...plan.patch, ...(plan.kind === 'start' ? { stake, rolloverId: id, ladder: { ...plan.patch.ladder!, ...goal } } : {}) }, {});
           else {
             const { id: _i, createdAt: _c, updatedAt: _u, pictures: _p, ...bet } = plan.gone[0]!;
             void [_i, _c, _u, _p];

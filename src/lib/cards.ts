@@ -6,6 +6,7 @@ import { dutchLabel, rolloverLabel, type DutchNotes } from './dutchNotes';
 import { dutchName, dutchTag, dutchType, dutchWord, isDutchIsh, rolloverName } from './dutchName';
 import { betResultLabel, cashoutPercent, formatPct } from './cashout';
 import { formatMoney, formatOdds, ownProfit, profitMoney, winReturn } from './money';
+import { ownText, singlesOf, splitView, voidedOdds } from './rungParts';
 import { asRung, bankableResult, chainLegs, chainPending, chainSummary, chainTotalOdds, chainWouldPay, dutchRungOf, isLadder, type ChainOutcome } from './rollover';
 import { legGames } from './table';
 import { tidyText, type NameCasing } from './tidy';
@@ -179,7 +180,7 @@ export function dutchLine(splits: Bet[], o: CardOptions): CardLine {
     game: '',
     situation: splits.find((b) => b.situation === 'live')?.situation ?? splits[0]!.situation,
     result,
-    odds: formatOdds(s.combinedOdds, 2),
+    odds: formatOdds(voidedOdds(splits) ?? s.combinedOdds, 2),
     stake: stakeText(splits, !!o.unitsView),
     pill: { label: OUTCOME_LABEL[s.outcome], tone: groupTone(s.outcome) },
     actual: '',
@@ -187,9 +188,13 @@ export function dutchLine(splits: Bet[], o: CardOptions): CardLine {
 }
 const ot = (m: OvertimeMark | null | undefined) => (m ? { overtime: m } : {});
 
+/** A split of a ladder's dutch rung as a line: the rung's single legs (BT-197) are not said again, and its result is its own part's. */
+export const splitLine = (b: Bet, splits: Bet[], o: CardOptions): CardLine => ({ ...betLine(b, o), pill: betPill(splitView(b, splits)), text: tidyText(ownText(b.betText || betLabel(b), singlesOf(splits)), o.names) });
+
 /** A combination's legs as lines; none for a solo or a combination entered without legs. */
 export const legLines = (b: Bet, names?: NameCasing): CardLine[] =>
-  b.type === 'combination' ? b.legs.map((l, i) => ({ text: legName(l, i, names), game: gameOf([{ legs: [l] }], names), situation: b.situation, result: l.result, odds: formatOdds(l.odds), stake: '', pill: { label: RESULT_LABEL[l.result], tone: resultTone(l.result) }, actual: l.actual.trim(), ...ot(l.overtime), ...(b.noBrainer ? {} : nbMark(l.noBrainer)) })) : [];
+  b.type === 'combination' ? b.legs.map((l, i) => legLine(l, i, b, names)) : [];
+export const legLine = (l: Leg, i: number, b: Pick<Bet, 'situation' | 'noBrainer'>, names?: NameCasing): CardLine => ({ text: legName(l, i, names), game: gameOf([{ legs: [l] }], names), situation: b.situation, result: l.result, odds: formatOdds(l.odds), stake: '', pill: { label: RESULT_LABEL[l.result], tone: resultTone(l.result) }, actual: l.actual.trim(), ...ot(l.overtime), ...(b.noBrainer ? {} : nbMark(l.noBrainer)) });
 
 const tagsOf = (bets: Bet[]) => {
   const tags = groupTags(bets);
@@ -267,7 +272,7 @@ export function rowCard(r: BetRow, o: CardOptions = {}): BetCard {
     // one line per bet, always: what a bet's line carries for the whiteboard is matched by place (cardNotes.ts)
     lines: s.bets.map((b) => {
       const splits = ladder ? dutchRungOf(s.bets, b.id) : null;
-      return { ...betLine(b, o), ...(nb ? {} : nbMark(b.noBrainer)), ...(splits ? { split: true, ...(splits[0]!.id === b.id ? { rung: dutchLine(splits, o) } : {}) } : {}) };
+      return { ...(splits ? splitLine(b, splits, o) : betLine(b, o)), ...(nb ? {} : nbMark(b.noBrainer)), ...(splits ? { split: true, ...(splits[0]!.id === b.id ? { rung: dutchLine(splits, o) } : {}) } : {}) };
     }),
   };
 }

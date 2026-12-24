@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import { betLabel } from '@/lib/dutch';
-import { beforeOf, betResultChanges, legResultChanges, SETTLE_KEYS, settleDutchRow, settlePatch, type DutchRowAction, type SettleChange, type SettleStep } from '@/lib/settle';
+import { beforeOf, betResultChanges, legResultChanges, rungSettleChanges, SETTLE_KEYS, settleDutchRow, settlePatch, type DutchRowAction, type SettleChange, type SettleStep } from '@/lib/settle';
 import { dutchRungOf, isLadder } from '@/lib/rollover';
+import { dutchWaiting, singlesOf } from '@/lib/rungParts';
 import { onlyBet } from '@/lib/shotRow';
 import { RESULT_LABEL, type Bet, type Result, type WouldHave } from '@/lib/types';
 import { nextWouldHave } from '@/lib/woulda';
@@ -59,7 +60,9 @@ const ACTION_LABEL = (a: DutchRowAction, bets: Bet[]) =>
  * `restored(key)` after an undo (to select that row again).
  */
 export function useSettle({ settled, restored }: { settled(key: string): void; restored(key: string): void }): Settler {
-  const { update, notify, recordUndo, undo: undoLast, lastUndo } = useApp();
+  const { bets: allBets, update, notify, recordUndo, undo: undoLast, lastUndo } = useApp();
+  // BT-197: the splits of the ladder's dutch a bet is in, as they are saved
+  const rungOf = (b: Bet) => (b.rolloverId && b.dutchId && b.ladder ? (dutchRungOf(allBets.filter((x) => x.rolloverId === b.rolloverId), b.id) ?? []) : []);
   const [undoShown, setUndoShown] = useState<string | null>(null);
   const [cashoutFor, setCashoutFor] = useState<string | null>(null);
 
@@ -93,8 +96,10 @@ export function useSettle({ settled, restored }: { settled(key: string): void; r
     settleBet(b, r, cashout = null, group = [b]) {
       if (r === 'cash-out' && cashout == null) return setCashoutFor(b.id);
       setCashoutFor(null);
-      const changes = betResultChanges(group, b, r, cashout);
-      if (changes.length) pushChanges(group, changes, `bet:${b.id}`, `${RESULT_LABEL[r]}: ${b.betText || betLabel(b) || 'bet'}`);
+      const splits = rungOf(b);
+      const own = splits.length ? rungSettleChanges(splits, [{ bet: splits.find((x) => x.id === b.id)!, result: r }]) : null;
+      const changes = own ?? betResultChanges(group, b, r, cashout);
+      if (changes.length) pushChanges(own ? splits : group, changes, `bet:${b.id}`, `${RESULT_LABEL[r]}: ${b.betText || betLabel(b) || 'bet'}`);
     },
     settleLeg(group, b, index, r) {
       const changes = legResultChanges(group, b.id, index, r);
@@ -107,7 +112,17 @@ export function useSettle({ settled, restored }: { settled(key: string): void; r
       if (unpriced) notify('The void leg has no odds to take off: type what the bet pays now in its odds, then mark it won', 'error');
     },
     settleDutch(dutchId, bets, action) {
-      const step = settleDutchRow(dutchId, bets, action);
+      // BT-197: with single legs next to it, the buttons settle the dutch only, the splits it still waits for
+      const splits = bets[0] ? rungOf(bets[0]) : [];
+      const mixed = singlesOf(splits).length > 0;
+      const waiting = mixed ? dutchWaiting(splits) : [];
+      const own = !mixed || action === 'shared' ? null : rungSettleChanges(splits, waiting.map((w, i) => ({ bet: splits.find((b) => b.id === w.id)!, result: action === 'void' ? 'void' : action === 'all' || (Array.isArray(action) && action.includes(i)) ? 'won' : 'lost' })));
+      if (own) {
+        if (!own.length) return;
+        pushChanges(splits, own, `dutch:${dutchId}`, `${ACTION_LABEL(action, waiting)} · dutch (${splits.length} bets)`);
+        return setUndoShown(dutchId);
+      }
+      const step = settleDutchRow(dutchId, mixed ? splits : bets, action);
       if (!step) return;
       setUndoShown(dutchId);
       push(step, `dutch:${dutchId}`, `${ACTION_LABEL(action, bets)} · dutch (${bets.length} bets)`);

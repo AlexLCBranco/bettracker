@@ -52,7 +52,7 @@ import { dayGames, type DayGame } from '@/lib/gamesInvolved';
 import { betResultLine, betsText, blockAt, displayGame, dutchResultLine, legGames, legMarkets, mergeHalves, recordText, weekTotals, type DayGroup, type DayNet } from '@/lib/table';
 import { SECTION_LABEL } from '@/lib/view';
 import type { Settler } from './useSettle';
-import { losingLegs } from '@/lib/actuals';
+import { legKey, losingLegs } from '@/lib/actuals';
 import { DUTCH_TYPE_LABEL, dutchLabel, dutchTexts, groupLink, rolloverLabel } from '@/lib/dutchNotes';
 import { dutchName, dutchTag, dutchType, dutchWord, isDutchIsh, rolloverName, rungNames, typedDutchName } from '@/lib/dutchName';
 import { DUTCH_LEVEL_LABEL, dutchLevel } from '@/lib/dutchLevel';
@@ -60,13 +60,14 @@ import { normalize } from '@/lib/autocomplete';
 import { Annotator, LabelChip, LossLine } from './Annotator';
 import { BankOnWinMark } from './BankOnWin';
 import { ladderLegCount, playingDutch, playingRung } from '@/lib/ladderLegs';
-import { groupNoBrainer } from '@/lib/noBrainer';
+import { groupNoBrainer, markLeg } from '@/lib/noBrainer';
 import { ConfidenceMark } from './Confidence';
 import { halfTexts, inHalf, partOf as splitPart, splitOffered } from '@/lib/splitShot';
 import { AddLeg } from './AddLeg';
 import { HalvesChip, PartChip, SplitLine, useSplitWas } from './SplitShot';
 import { halvesLine, shotLine, shotRows } from '@/lib/shotRow';
-import { canBeRungOne, chainLegs, chainPending, chainSummary, chainTotalOdds, chainWouldPay, firstFactor, goalText, isLadder, ladderOf, ladderProgress, ladderStrip, tierOf, type ChainOutcome } from '@/lib/rollover';
+import { dutchWaiting, ownIndexes, ownText, singlesOdds, singlesOf, splitView, voidedOdds } from '@/lib/rungParts';
+import { asRung, canBeRungOne, chainLegs, chainPending, chainSummary, chainTotalOdds, chainWouldPay, firstFactor, goalText, isLadder, ladderOf, ladderProgress, ladderStrip, tierOf, type ChainOutcome } from '@/lib/rollover';
 import type { Rollover } from './useRollover';
 import { CopyCardsButton, useCopyCards } from './CardsCopy';
 import { partTag, type GamePart } from '@/lib/part';
@@ -203,8 +204,10 @@ function SituationTag({ bets, situation }: { bets: Bet[]; situation: Situation }
   );
 }
 
-/** Whether a combination shows its legs; closed until clicked, but the rung being played shows them, each settled on its own. */
-const showsLegs = (b: Bet, folds: FoldControl, ladder = false) => {
+/** Whether a combination shows its legs; closed until clicked, but the rung being played shows them, each settled on its own. `splits`: the ladder's dutch it is in: with single legs next to it (BT-197), a split of one pick has none to show. */
+const showsLegs = (b: Bet, folds: FoldControl, ladder = false, splits: Bet[] = []) => {
+  const singles = singlesOf(splits);
+  if (singles.length && ownIndexes(b, singles).length < 2) return false;
   const key = foldKey({ kind: 'bet', bet: b });
   return !!key && folds.isOpen(key, ladder && b.result === 'pending');
 };
@@ -1206,9 +1209,11 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, folds, selected,
   const winNames = useWinNames();
   const progress = ladder ? ladderProgress(bets) : null;
   // a ladder still playing takes more legs: same stake, the odds multiply
-  const rung = ladder ? playingRung(bets) : null;
+  const playing = ladder ? playingDutch(bets) : null;
+  // BT-197: a dutch takes single legs next to it
+  const rung = playing ? asRung(playing) : ladder ? playingRung(bets) : null;
   // BT-186: folded, the dutch being played is settled from here
-  const dutchNow = ladder && !unfolded ? playingDutch(bets) : null;
+  const dutchNow = unfolded ? null : playing;
   const hasGoal = !!progress && (progress.goal.goalRungs != null || progress.goal.goalAmount != null);
   const strip = ladder ? ladderStrip(bets, formatMoney) : '';
   // BT-137: the PP its first stake came from
@@ -1461,7 +1466,7 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, folds, selected,
               {{ dutch: 'from a double dutch deleted since', pp: 'from a PP deleted since', win: 'from a rollover or dutch deleted since', bet: '' }[ladderFromKind(bets)]}
             </div>
           )}
-          {rung && rollover.legFor === rolloverId && <AddLeg key={`${rung.id}:${rollover.legPick?.id ?? ''}`} rung={rung} pick={rollover.legPick} onAdd={(legs) => rollover.putLeg(bets, legs)} onClose={rollover.closeLeg} />}
+          {rung && rollover.legFor === rolloverId && <AddLeg key={`${rung.id}:${rollover.legPick?.id ?? ''}`} chain={bets} rung={rung} pick={rollover.legPick} onAdd={(legs) => rollover.putLeg(bets, legs)} onClose={rollover.closeLeg} />}
           {ladder && chainPending(s.outcome) && <LadderPlan chain={bets} state={isOpen ? 'open' : 'playing'} rollover={rollover} onGoal={goalOpen || hasGoal ? null : () => setGoalOpen(true)} />}
           {ladder && !chainPending(s.outcome) && <LadderAfter chain={bets} rollover={rollover} />}
           {goalOpen && ladder && (
@@ -1612,7 +1617,7 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, folds, selected,
                 </button>
               ))}
             {pendingBet && <CashoutButton onClick={() => settle.startCashout(pendingBet.id)} />}
-            {dutchNow && <DutchSettleButtons dutchId={dutchNow[0]!.dutchId!} bets={dutchNow} onSettle={(a) => settle.settleDutch(dutchNow[0]!.dutchId!, dutchNow, a)} />}
+            {dutchNow && <DutchSettleButtons dutchId={dutchNow[0]!.dutchId!} bets={dutchWaiting(dutchNow)} onSettle={(a) => settle.settleDutch(dutchNow[0]!.dutchId!, dutchNow, a)} />}
             <span className={HOVER_ONLY} data-testid="row-actions">
               {/* BT-53: Bank on the chain's row banks its last bet, the same as the child row's Bank */}
               {bankable && (
@@ -1660,8 +1665,12 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, folds, selected,
           multi={multi}
           desc={desc}
           rollover={rollover}
-          link={{ groupTone: tone, index: i, leg: legOf.get(b.id)!, last: i === bets.length - 1 && !showsLegs(b, folds, ladder) && !skips?.has(i) && !waitingAdds.length, chainKey: key, chain: bets, ladder, ...(ladder && ladderLog ? { open: () => openRow(`bet:${b.id}`, [b]) } : {}), current: ladder && !legOf.get(b.id)!.dutch && (b.result === 'pending' || (isOpen && i === bets.length - 1)) }}
+          link={{ groupTone: tone, index: i, leg: legOf.get(b.id)!, last: i === bets.length - 1 && !showsLegs(b, folds, ladder, legOf.get(b.id)!.bets) && !(ladder && singlesOf(legOf.get(b.id)!.bets).length) && !skips?.has(i) && !waitingAdds.length, chainKey: key, chain: bets, ladder, ...(ladder && ladderLog ? { open: () => openRow(`bet:${b.id}`, [b]) } : {}), current: ladder && !legOf.get(b.id)!.dutch && (b.result === 'pending' || (isOpen && i === bets.length - 1)) }}
         />
+        {/* BT-197: the single legs next to a dutch, once, under its splits */}
+        {ladder && legOf.get(b.id)!.lastInLeg && singlesOf(legOf.get(b.id)!.bets).map((l, j, all) => (
+          <SingleLegRow key={l.id} leg={l} n={j + 1} splits={legOf.get(b.id)!.bets} groupTone={tone} last={i === bets.length - 1 && j === all.length - 1 && !skips?.has(i) && !waitingAdds.length} selected={isSel} onSelect={(quiet) => select(key, quiet)} settle={settle} />
+        ))}
         {skips?.get(i)?.map((x, j, l) => {
           const end = i === bets.length - 1 && j === l.length - 1 && !waitingAdds.length;
           return <SkippedRow key={x.id} s={x} day={day} rail={{ node: <Connector last={end} />, cls: TONE_RAIL[tone], end: end ? GROUP_END : '' }} />;
@@ -1684,6 +1693,9 @@ function DutchRungRow({ splits, n, groupTone: rail, current, selected, onSelect,
   const { dutchNotes, names } = useApp();
   const id = splits[0]!.dutchId!;
   const s = dutchSummary(splits);
+  const mixed = singlesOf(splits).length > 0;
+  // BT-197: its buttons settle the dutch only: the splits whose own part is not in yet
+  const waiting = dutchWaiting(splits);
   const money = splits[0]!.money;
   const ub = unitsView || money === 'hypothetical' ? asUnitBets(splits) : null;
   const us = ub && perUnit(dutchSummary(ub.bets), ub.per, ['stake', 'profit']);
@@ -1711,12 +1723,13 @@ function DutchRungRow({ splits, n, groupTone: rail, current, selected, onSelect,
           </div>
         </div>
         <DutchIfs bets={splits} unitBets={ub} money={money} />
+        {mixed && <RungBar bet={splits[0]!} splits={splits} />}
       </td>
       <td className={NUM} data-testid="dutch-stake" data-col="stake">
         <span className={MONEY_TEXT[money] || 'text-zinc-200'}>{us && money === 'hypothetical' ? <UnitsAndMoney units={us.stake} money={s.stake} type={money} /> : us ? formatUnits(us.stake) : formatMoney(s.stake, money)}</span>
       </td>
-      <td className={`${NUM} text-zinc-200`} data-testid="dutch-odds" data-col="odds" title="Combined odds: 1 / Σ(1/odds)">
-        {formatOdds(s.combinedOdds, 2)}
+      <td className={`${NUM} text-zinc-200`} data-testid="dutch-odds" data-col="odds" title={mixed ? "The dutch's combined odds times the single legs'" : 'Combined odds: 1 / Σ(1/odds)'}>
+        {formatOdds(voidedOdds(splits) ?? s.combinedOdds, 2)}
       </td>
       <td className={NUM} data-testid="profit" data-col="profit">
         <ProfitText value={profitOf(splits)} pending={s.outcome === 'pending'} money={profitMoney(money)} units={ub && profitOf(ub.bets) / ub.per} />
@@ -1733,12 +1746,69 @@ function DutchRungRow({ splits, n, groupTone: rail, current, selected, onSelect,
               Undo
             </button>
           ) : (
-            <DutchSettleButtons dutchId={id} bets={splits} onSettle={(a) => settle.settleDutch(id, splits, a)} />
+            <DutchSettleButtons dutchId={id} bets={waiting} onSettle={(a) => settle.settleDutch(id, waiting, a)} />
           )}
           <span className={HOVER_ONLY} data-testid="row-actions">
-            <RowMenu label="More dutch actions" onPoint={onSelect} items={[...dutchSettleItems(id, splits, settle), { label: 'Remove from ladder', icon: '⤓', onClick: () => rollover.detach(splits[0]!) }]} />
+            <RowMenu label="More dutch actions" onPoint={onSelect} items={[...dutchSettleItems(id, waiting, settle), { label: 'Remove from ladder', icon: '⤓', onClick: () => rollover.detach(splits[0]!) }]} />
           </span>
         </span>
+      </td>
+    </tr>
+  );
+}
+
+/** BT-197: a single leg next to a ladder's dutch: it is on every split, so what is changed here is changed on all of them. */
+function SingleLegRow({ leg: l, n, splits, groupTone: rail, last, selected, onSelect, settle }: { leg: Leg; n: number; splits: Bet[]; groupTone: Tone; last: boolean; selected: boolean; onSelect(quiet?: boolean): void; settle: Settler }) {
+  const { names, nba, update, undoGroup } = useApp();
+  const at = (b: Bet) => b.legs.findIndex((x) => legKey(x) === legKey(l));
+  const first = splits[0]!;
+  const save = (patch: Partial<Leg>) => undoGroup('Leg changed', `rollover:${first.rolloverId}`, () => Promise.all(splits.map((b) => update(b.id, { legs: b.legs.map((x, j) => (j === at(b) ? { ...x, ...patch } : x)) }, {}).catch(() => undefined))));
+  const toggleNB = () => undoGroup(l.noBrainer ? 'No brainer removed from a leg' : 'Leg marked no brainer', `rollover:${first.rolloverId}`, () => Promise.all(splits.map((b) => update(b.id, markLeg(b, at(b), !l.noBrainer), {}).catch(() => undefined))));
+  const onPick = (r: Result) => settle.settleLeg(splits, first, at(first), r);
+  const tone = resultTone(l.result);
+  const board = boardMark(l, first.gameDate, nba.schedule, nba.teams);
+  // lost on another leg, it can still be marked: the "?" is for a bet that is over
+  const over = splits.every((b) => b.result !== 'pending') ? first : { ...first, result: 'pending' as const };
+  return (
+    <tr className={`${ROW} ${last ? GROUP_END : ''} ${l.noBrainer ? NB_TINT : ''}`} data-testid="single-leg-row" data-child data-selected={selected || undefined} data-tone={tone} onClick={() => onSelect()}>
+      <td className={`relative px-1 align-top ${TONE_RAIL[rail]}`}>
+        <Connector last={last} />
+      </td>
+      <td className={`${CELL} relative ${TONE_INNER[tone]} pl-3`}>
+        <div className="flex items-start gap-1.5">
+          <span className="mt-px shrink-0 text-[10px] leading-4 text-zinc-500" data-testid="single-label" title="A single leg next to the dutch: it must win too">
+            + Leg
+          </span>
+          <div className="min-w-0 flex-1 [overflow-wrap:anywhere]" data-testid="bet-text">
+            <Cell bare flow kind="text" field="selection" sport={l.sport} game={l.game} value={l.selection} display={tidyText(l.selection, names)} label={`Single leg ${n} selection`} extraClass={TEXT} onSave={(v) => v.trim() && save({ selection: v })} />
+            {l.actual && (
+              <span className="text-zinc-400" data-testid="actual">
+                {' → '}
+                {l.actual}
+              </span>
+            )}
+            {board && <GameLinkMarks links={[board]} />}
+            {l.noBrainer && <NoBrainerChip />}
+          </div>
+        </div>
+        <SubLine
+          parts={[
+            { text: displayGame(l.game, l.sport, names), node: <Cell bare inline kind="text" field="game" sport={l.sport} value={l.game} display={displayGame(l.game, l.sport, names)} empty="no game" label={`Single leg ${n} game`} onSave={(v) => save({ game: v })} /> },
+            { text: l.sport, node: <Cell bare inline kind="text" field="sport" value={l.sport} empty="sport" label={`Single leg ${n} sport`} onSave={(v) => save({ sport: v })} /> },
+            { text: l.market, node: <Cell bare inline kind="text" field="market" sport={l.sport} game={l.game} value={l.market} empty="market" label={`Single leg ${n} market`} onSave={(v) => save({ market: v })} /> },
+            partOf(l),
+          ]}
+        />
+      </td>
+      <td />
+      <Cell kind="odds" testId="odds" value={formatOdds(l.odds)} label={`Single leg ${n} odds`} onSave={(v) => save({ odds: v.trim() ? (oddsFromText(v) ?? l.odds) : null })} right />
+      <td />
+      <td className={CELL} data-col="result">
+        <LegResult leg={l} bet={over} n={n} onPick={onPick} />
+        {l.overtime && <OvertimeChip mark={l.overtime} className="ml-1 align-middle" />}
+      </td>
+      <td className={ACTIONS}>
+        <RowMenu bare label={`Single leg ${n} actions`} onPoint={() => onSelect(true)} items={[...legItems(l, over, onPick), { label: l.noBrainer ? 'Remove no brainer' : 'Mark no brainer', icon: '★', onClick: () => void toggleNB() }]} />
       </td>
     </tr>
   );
@@ -1828,10 +1898,17 @@ function BetRow({ b, twin, was, day, folds, selected, multi, desc, select, settl
   const saveLeg = (i: number, patch: Partial<Leg>) => save({ legs: b.legs.map((l, j) => (j === i ? { ...l, ...patch } : l)) });
 
   const nested = !!split;
-  const expanded = showsLegs(b, folds, link?.ladder);
+  // BT-197: the single legs next to the ladder's dutch it is a split of: they have rows of their own, and this one says what
+  // the split's own part did
+  const rungSplits = link?.ladder && link.leg.dutch ? link.leg.bets : [];
+  const singles = singlesOf(rungSplits);
+  const ownLegs = new Set(ownIndexes(b, singles));
+  const mine = singles.length ? splitView(b, rungSplits) : b;
+  const times = singles.length ? singlesOdds(singles) : null;
+  const expanded = showsLegs(b, folds, link?.ladder, rungSplits);
   const solo = b.type === 'solo';
   const combo = b.type === 'combination';
-  const tone = betTone(b);
+  const tone = betTone(mine);
   const key = `bet:${b.id}`;
   // the row it is selected as
   const rowId = shot?.key ?? key;
@@ -1850,7 +1927,7 @@ function BetRow({ b, twin, was, day, folds, selected, multi, desc, select, settl
   const fromDutch = nested || !!b.dutchId;
   const textOnLeg = !b.betText && solo && fromDutch;
   const rawText = b.betText || (fromDutch ? betLabel(b) : '');
-  const text = rawText && tidyText(rawText, names);
+  const text = rawText && tidyText(ownText(rawText, singles), names);
   const hits = comboHits(b);
   const leg0 = b.legs[0];
   const pending = b.result === 'pending';
@@ -1860,7 +1937,7 @@ function BetRow({ b, twin, was, day, folds, selected, multi, desc, select, settl
   const soloActual = solo ? (leg0?.actual ?? '') : '';
   // BT-186: the splits of a ladder's dutch settle a leg they share together
   const group = split?.group ?? (link?.ladder ? link.leg.bets : [b]);
-  const losses = losingLegs(b, split?.group ?? (link?.ladder && link.leg.dutch ? link.leg.bets : []));
+  const losses = losingLegs(b, split?.group ?? (link?.ladder && link.leg.dutch ? link.leg.bets : [])).filter((x) => !singles.some((l) => normalize(l.selection) === normalize(x.name)));
   // BT-52: every bet cell has its notes mark, so the text always flows inline with what follows it
   const flow = true;
   const annotateHere = () => {
@@ -1877,7 +1954,7 @@ function BetRow({ b, twin, was, day, folds, selected, multi, desc, select, settl
         <td className={`relative px-1 align-top ${child ? TONE_RAIL[(split ?? link)!.groupTone] : TONE_EDGE[tone]}`}>
           {nested && <Connector last={split.last} />}
           {link && <Connector last={link.last} />}
-          {combo && (
+          {combo && !(singles.length && ownLegs.size < 2) && (
             <span className={`${indent ? 'relative ml-3' : ''} inline-flex pt-1`}>
               <Chevron expanded={expanded} noun="legs" onClick={() => folds.toggle(key)} />
             </span>
@@ -1973,7 +2050,8 @@ function BetRow({ b, twin, was, day, folds, selected, multi, desc, select, settl
                 ),
               },
               startPart(start),
-              combo && indent && {
+              !!times && { text: `${formatOdds(b.odds / times, 2)} × ${formatOdds(times, 2)}`, node: <span title="Its own odds, times the single legs of the rung">{formatOdds(b.odds / times, 2)} × {formatOdds(times, 2)}</span> },
+              combo && indent && !singles.length && {
                 text: `Combo ×${b.legs.length}`,
                 node: (
                   <span data-testid="type">
@@ -1993,9 +2071,9 @@ function BetRow({ b, twin, was, day, folds, selected, multi, desc, select, settl
               {shot.line}
             </div>
           )}
-          {link?.ladder && <RungBar bet={b} />}
+          {link?.ladder && !singles.length && <RungBar bet={b} />}
           {losses.length > 0 && <LossLine entries={losses} />}
-          {annotating === key && <Annotator kind="bet" bet={b} group={split?.group ?? [b]} onClose={() => annotate(null)} />}
+          {annotating === key && <Annotator kind="bet" bet={b} group={group} onClose={() => annotate(null)} />}
           {shot?.editor}
         </td>
         <Cell kind="number" testId="stake" value={String(b.stake)} display={twin ? <Halves one={{ value: b.stake, units: unitsOf(b, b.stake) }} two={{ value: twin.stake, units: unitsOf(twin, twin.stake) }} money={b.money} /> : b.money === 'hypothetical' && b.unitSize ? <UnitsAndMoney units={b.stake / b.unitSize} money={b.stake} type={b.money} /> : inUnits ? inUnits(b.stake) : formatMoney(b.stake, b.money)} extraClass={MONEY_TEXT[b.money] || undefined} title={[b.money !== 'real' ? MONEY_TITLE[b.money] : '', returns].filter(Boolean).join(' · ') || undefined} label="Stake" onSave={(v) => save(stakeFromCell(v, b))} right />
@@ -2005,7 +2083,7 @@ function BetRow({ b, twin, was, day, folds, selected, multi, desc, select, settl
           <SwingLine bets={[b]} twin={twin && [twin]} />
         </td>
         <td className={CELL} data-col="result">
-          <ResultCell bet={b} fmt={inUnits} title={hits ? missesTitle(hits) : undefined} onPick={(r) => settle.settleBet(b, r, null, group)} onWouldHave={(w) => {
+          <ResultCell bet={mine} fmt={inUnits} title={hits ? missesTitle(hits) : undefined} onPick={(r) => settle.settleBet(b, r, null, group)} onWouldHave={(w) => {
             select(rowId);
             settle.wouldHave(b, w);
           }} />
@@ -2060,7 +2138,7 @@ function BetRow({ b, twin, was, day, folds, selected, multi, desc, select, settl
             (
               <span className={BUTTONS}>
                 {/* BT-18 / BT-23: W / L / V always on unsettled bets (a settled one changes from its result pill) */}
-                {pending &&
+                {mine.result === 'pending' &&
                   QUICK_RESULTS.map(({ r, key: k, cls }) => (
                     <button key={r} className={`rounded px-1.5 py-0.5 text-xs font-semibold ${cls}`} title={RESULT_LABEL[r]} aria-label={`Mark ${RESULT_LABEL[r]}`} onClick={() => settle.settleBet(b, r, null, group)}>
                       {k}
@@ -2119,7 +2197,7 @@ function BetRow({ b, twin, was, day, folds, selected, multi, desc, select, settl
                     label={shot ? 'More rollover actions' : 'More actions'}
                     onPoint={() => select(rowId, true)}
                     items={[
-                      ...settleItems(b, settle, group),
+                      ...settleItems(mine, settle, group),
                       ...(shot?.menu.filter((m) => !m.danger) ?? []),
                       ...(bankable && !shot ? [{ label: 'Bank for rollover', icon: '⤴', onClick: () => rollover.bank(b) }] : []),
                       ...(b.rolloverId && !nested ? [{ label: `Remove from ${link?.ladder ? 'ladder' : 'rollover'}`, icon: '⤓', onClick: () => rollover.detach(b) }] : []),
@@ -2157,6 +2235,7 @@ function BetRow({ b, twin, was, day, folds, selected, multi, desc, select, settl
       )}
       {expanded &&
         b.legs.map((l, i) => {
+          if (singles.length && !ownLegs.has(i)) return null;
           const lt = resultTone(l.result);
           const legLost = l.result === 'lost' || l.result === 'half-lost';
           // BT-170: a ladder leg's game, on the whiteboard (its name stays the box that is edited)
@@ -2164,7 +2243,7 @@ function BetRow({ b, twin, was, day, folds, selected, multi, desc, select, settl
           return (
             <tr key={l.id} className={`group ${ROW} text-xs ${combo && l.noBrainer && !nested ? NB_TINT : ''}`} data-no-brainer={(combo && l.noBrainer && !nested) || undefined} data-testid="leg-row" data-leg-of={b.id} data-lost={legLost || undefined} data-tone={lt}>
               <td className={`relative px-1 ${TONE_EDGE[lt]}`}>
-                <Connector last={i === b.legs.length - 1 && (nested ? split.last : link ? link.last : true)} />
+                <Connector last={i === b.legs.length - 1 && !singles.length && (nested ? split.last : link ? link.last : true)} />
               </td>
               <td className={`${CELL} ${indent ? 'pl-9' : 'pl-5'}`}>
                 <div className="flex items-start gap-1.5">

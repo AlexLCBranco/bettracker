@@ -6,6 +6,7 @@
 import { forwardRef, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { distinctLegs, knownLegResults, parseSoloLine, planActuals, soloLine, soloSettle, type LegEdit, type LossEntry } from '@/lib/actuals';
 import { dutchLabel, groupLink, planDutchLabel, planRolloverLabel, rolloverLabel } from '@/lib/dutchNotes';
+import { withRungResults } from '@/lib/settle';
 import { joinLabelLink, splitLabelLink } from '@/lib/labelLink';
 import { labelContext, normalize } from '@/lib/autocomplete';
 import { RESULT_LABEL, type Bet, type Result } from '@/lib/types';
@@ -222,7 +223,7 @@ export function Annotator(props: Props) {
     const dutchPlan = props.kind === 'dutch' ? planDutchLabel(dutchNote, props.bets, newLabel) : props.kind === 'rollover' ? planRolloverLabel(dutchNote, newLabel) : null;
     const labelFor = props.kind === 'bet' ? [props.bet.id] : (dutchPlan?.clear ?? []);
     if (pick && newLabel.trim() && pick !== toneOf(labelTones, newLabel)) void setLabelTone(newLabel, pick);
-    const plan = planActuals(group, { legs: edits, ...(labelChanged ? { label: props.kind === 'bet' ? newLabel : '', labelFor, ...(props.kind === 'bet' ? { labelLink: newLink, labelWhy: why } : {}) } : {}) });
+    const plan = withRungResults(group, planActuals(group, { legs: edits, ...(labelChanged ? { label: props.kind === 'bet' ? newLabel : '', labelFor, ...(props.kind === 'bet' ? { labelLink: newLink, labelWhy: why } : {}) } : {}) }));
     // BT-86: a dutch's (or rollover's) link is saved on it with its label (a legacy shared label becomes its own)
     const notePatch = dutchPlan || (groupId && linkChanged) ? { ...(dutchPlan ? { label: dutchPlan.label } : dutchNote?.label == null ? { label: newLabel } : {}), ...(linkChanged || dutchPlan ? { labelLink: (dutchPlan ? dutchPlan.label : newLabel) ? newLink || null : null } : {}) } : null;
     if (soloBet && settle && settleAs) {

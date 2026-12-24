@@ -4,10 +4,11 @@
 import type { DutchNotes } from './dutchNotes';
 import { angleSide } from './angle';
 import { normalize } from './autocomplete';
-import { countBets } from './dutch';
+import { betLabel, countBets } from './dutch';
 import { profit, realStake } from './money';
 import { groupNoBrainer } from './noBrainer';
-import { chainOrder, collapseRollovers, TIERS, tierOf } from './rollover';
+import { asRung, chainOrder, collapseRollovers, TIERS, tierOf } from './rollover';
+import { dutchPart, ownText, singlesOf } from './rungParts';
 import { CHOICES, type Bet, type BetAngle, type Leg, type Result } from './types';
 import { PART_LABEL, PARTS, readPart, type GamePart } from './part';
 
@@ -384,8 +385,24 @@ export interface ComboReport {
   oneLegAway: { bet: Bet; leg: Leg }[];
 }
 
+/** BT-197: a ladder's dutch with single legs next to it is one combination, not one per split: the dutch is one leg of it. */
+function rungCombos(bets: Bet[]): Bet[] {
+  const dutches = new Map<string, Bet[]>();
+  for (const b of bets) if (b.ladder && b.dutchId) dutches.set(b.dutchId, [...(dutches.get(b.dutchId) ?? []), b]);
+  return bets.flatMap((b) => {
+    const splits = (b.ladder && b.dutchId && dutches.get(b.dutchId)) || [];
+    const singles = singlesOf(splits);
+    if (!singles.length) return [b];
+    if (splits[0] !== b) return [];
+    const whole = asRung(splits);
+    const dutch: Leg = { ...b.legs[0]!, id: `dutch:${b.dutchId}`, game: '', market: 'Dutch', selection: splits.map((x) => ownText(x.betText || betLabel(x), singles)).join(' / '), odds: null, result: dutchPart(splits), actual: '' };
+    return [{ ...whole, type: 'combination', legs: [dutch, ...singles] }];
+  });
+}
+
 /** How combinations with legs ended, and which legs cost them. */
-export function comboReport(bets: Bet[]): ComboReport {
+export function comboReport(raw: Bet[]): ComboReport {
+  const bets = rungCombos(raw);
   const rep: ComboReport = { settled: 0, won: 0, lost: 0, lostByOne: 0, lostByOneStake: 0, lostUnknown: 0, legsByMarket: [], oneLegAway: [] };
   const markets = new Map<string, LegRecord>();
   for (const b of bets) {

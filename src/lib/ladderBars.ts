@@ -4,16 +4,22 @@ import { knownLegResults } from './actuals';
 import type { LadderSeed } from './ladderSeed';
 import { profitMoney } from './money';
 import { chainSummary, ladderProgress, ridesOn } from './rollover';
+import { rungMarks } from './rungParts';
 import type { Bet, Money, Result } from './types';
 
 export type LegMark = 'won' | 'lost' | 'void' | 'open';
 
 const markOf = (r: Result): LegMark => (r === 'pending' ? 'open' : r === 'void' ? 'void' : r === 'lost' || r === 'half-lost' ? 'lost' : 'won');
 
+const barOf = (marks: LegMark[]) => ({ marks, done: marks.filter((m) => m !== 'open').length });
+
+/** BT-197: a dutch rung's: the dutch as one leg, then its singles. */
+export const dutchBar = (splits: Bet[]) => barOf(rungMarks(splits).map(markOf));
+
 /** A rung's legs in order, and how many are settled. A combination entered without legs, or one cashed out, is one piece. */
 export function rungBar(b: Bet): { marks: LegMark[]; done: number } {
   const marks = b.type === 'combination' && b.legs.length && b.result !== 'cash-out' ? knownLegResults(b).map(markOf) : [markOf(b.result)];
-  return { marks, done: marks.filter((m) => m !== 'open').length };
+  return barOf(marks);
 }
 
 export interface GoalBar {

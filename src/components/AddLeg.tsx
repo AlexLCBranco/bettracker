@@ -2,9 +2,10 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { asLegs, joinedOdds, type NewLeg } from '@/lib/ladderLegs';
+import { asLegs, DUTCH_PLAYING, joinedOdds, legsOnRung, playingDutch, rungAfter, type NewLeg } from '@/lib/ladderLegs';
 import { copyLegs, type CopySource } from '@/lib/copyBet';
 import { formatMoney, formatOdds, oddsFromText, profitMoney } from '@/lib/money';
+import { ridesOn } from '@/lib/rollover';
 import { formatDate, parseDateInput } from '@/lib/dates';
 import { offPlanText } from '@/lib/plannedBets';
 import type { Bet, PlannedBet, PlannedPick } from '@/lib/types';
@@ -29,10 +30,11 @@ const typedOf = (rows: Draft[], day: string) => JSON.stringify([rows.map((d) => 
 
 /**
  * One more leg on a ladder still playing: what it is and its odds. Stays open for the next one; Esc closes it. `pick`: the
- * planned one being placed. A combination copied into it (BT-187) is a line per leg.
+ * planned one being placed. A combination copied into it (BT-187) is a line per leg. `rung`: a dutch as the one bet it is
+ * (`asRung`): the leg goes next to it (BT-197).
  */
-export function AddLeg({ rung, pick, onAdd, onClose }: { rung: Bet; pick?: PlannedPick | null; onAdd(legs: NewLeg[]): void; onClose(): void }) {
-  const { suggestFor } = useApp();
+export function AddLeg({ chain, rung, pick, onAdd, onClose }: { chain: Bet[]; rung: Bet; pick?: PlannedPick | null; onAdd(legs: NewLeg[]): void; onClose(): void }) {
+  const { suggestFor, notify } = useApp();
   const router = useRouter();
   const [rows, setRows] = useState<Draft[]>([{ ...EMPTY, text: pick?.selection ?? '', price: pick?.odds == null ? '' : formatOdds(pick.odds) }]);
   const setRow = (i: number, patch: Partial<Draft>) => setRows((all) => all.map((d, j) => (j === i ? { ...d, ...patch } : d)));
@@ -66,10 +68,18 @@ export function AddLeg({ rung, pick, onAdd, onClose }: { rung: Bet; pick?: Plann
   const sport = asLegs(rung).at(-1)!.sport;
   const date = day.trim() ? parseDateInput(day) : '';
   const priced = legs.every((l) => l.odds != null && l.odds > 1);
-  const ready = priced && rows.every((d) => d.text.trim()) && date != null;
+  const named = rows.every((d) => d.text.trim());
+  const typed = legs.map(({ d, odds }, i): NewLeg => ({ ...d.rest, selection: d.text.trim() || `leg ${i + 1}`, odds: odds ?? 0, sport: d.rest?.sport || sport, noBrainer: d.nb, date: date ?? '' }));
+  // BT-197: next to a dutch, what it becomes, or why it takes no such leg
+  const dutch = !!playingDutch(chain);
+  const on = dutch && priced ? legsOnRung(chain, typed) : null;
+  const refused = on && !on.ok ? on.error : '';
+  const after = on?.ok ? rungAfter(chain, on.patches) : null;
+  const ready = priced && named && date != null && !refused;
   // BT-165: a leg with no day of its own is played on the rung's
   const offPlan = useOffPlan([{ legs: rows.map((d) => ({ selection: d.text })), betText: '' }], date || rung.gameDate, !planned);
-  const total = priced ? joinedOdds([rung, ...legs.map((l) => ({ odds: l.odds! }))]) : null;
+  const total = after ? after.odds : priced && !dutch ? joinedOdds([rung, ...legs.map((l) => ({ odds: l.odds! }))]) : null;
+  const pays = after ? ridesOn(after).amount : total == null ? 0 : Math.round(rung.stake * (total - (rung.money === 'bonus' ? 1 : 0)) * 100) / 100;
   return (
     <form
       ref={box}
@@ -87,7 +97,7 @@ export function AddLeg({ rung, pick, onAdd, onClose }: { rung: Bet; pick?: Plann
         if (!ready) return;
         const what = `${rows.length > 1 ? 'Legs' : 'Leg'} added: ${rows.map((d) => d.text.trim()).join(', ')}`;
         const key = `rollover:${rung.rolloverId}`;
-        const add = async () => (onAdd(legs.map(({ d, odds }) => ({ ...d.rest, selection: d.text.trim(), odds: odds!, sport: d.rest?.sport || sport, noBrainer: d.nb, date: date ?? '' }))), rung);
+        const add = async () => (onAdd(typed), rung);
         void (planned ? takeOff([planned], `${what} · ${offPlanText([planned])}`, add, key) : offPlan.take(what, add, key));
         setRows([EMPTY]);
         setDay('');
@@ -121,7 +131,7 @@ export function AddLeg({ rung, pick, onAdd, onClose }: { rung: Bet; pick?: Plann
       <button type="submit" className="btn py-0.5 text-xs" disabled={!ready}>
         {rows.length > 1 ? `Add ${rows.length} legs` : 'Add leg'}
       </button>
-      <button type="button" className="py-0.5 text-indigo-200 hover:underline" title="Split this rung's stake across several selections, each one with the legs already on it" onClick={() => router.push(dutchLadderPath(rung.rolloverId!))} data-testid="dutch-on-rung">
+      <button type="button" className="py-0.5 text-indigo-200 hover:underline" title="Split this rung's stake across several selections, each one with the legs already on it" onClick={() => (dutch ? notify(DUTCH_PLAYING, 'error') : router.push(dutchLadderPath(rung.rolloverId!)))} data-testid="dutch-on-rung">
         Dutch instead
       </button>
       <button type="button" className="py-0.5 text-zinc-400 hover:text-white" onClick={onClose}>
@@ -130,7 +140,12 @@ export function AddLeg({ rung, pick, onAdd, onClose }: { rung: Bet; pick?: Plann
       {!pick && <CopyFromBet ladder={rung.rolloverId} onPick={copyFrom} />}
       {total != null && (
         <span className="basis-full text-zinc-400" data-testid="add-leg-preview">
-          {formatOdds(rung.odds, 2)} → <b className="text-zinc-200">{formatOdds(total, 2)}</b>, pays {formatMoney(Math.round(rung.stake * (total - (rung.money === 'bonus' ? 1 : 0)) * 100) / 100, profitMoney(rung.money))}
+          {formatOdds(rung.odds, 2)} → <b className="text-zinc-200">{formatOdds(total, 2)}</b>, pays {formatMoney(pays, profitMoney(rung.money))}
+        </span>
+      )}
+      {refused && (
+        <span role="alert" className="basis-full text-amber-300" data-testid="add-leg-refused">
+          {refused}
         </span>
       )}
       {offPlan.lines}

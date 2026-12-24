@@ -6,6 +6,7 @@ import { isLost, legKey, withKnownLegs } from './actuals';
 import { groupRows, isLeg, sharedLegNames } from './dutch';
 import type { Bet, Leg, Result, WouldHave } from './types';
 import { nbMark } from './noBrainer';
+import { ownIndexes, singlesOf } from './rungParts';
 import { legMark } from './overtime';
 import { isVoid, voidPricing } from './voidLegs';
 
@@ -323,6 +324,43 @@ export function betResultChanges(group: Bet[], b: Bet, result: Result, cashout: 
   const change: SettleChange = { id: b.id, result, cashout: result === 'cash-out' ? cashout : null, ...(legs ? { legs } : {}) };
   const filled = result === 'pending' ? priced([b], [change]) : fillLegs(group.some((x) => x.id === b.id) ? group : [...group, b], [change]);
   return real(group.concat(b), filled);
+}
+
+/**
+ * BT-197: a split of a ladder's dutch with single legs next to it: its W / L / V say what its own part did, never the
+ * singles, which settle on their own rows; the bet's result follows from both. Null: no such rung, or a result that is
+ * the whole bet's (a cash-out, a half).
+ */
+function ownPartChange(splits: Bet[], b: Bet, result: Result): SettleChange | null {
+  const singles = singlesOf(splits);
+  if (!singles.length || !(['won', 'lost', 'void', 'pending'] as Result[]).includes(result)) return null;
+  const own = ownIndexes(b, singles);
+  const waiting = own.filter((i) => b.legs[i]!.result === 'pending');
+  // lost: which leg did it is known with one candidate only
+  const lost = own.length === 1 || !waiting.length ? own : waiting.length === 1 ? waiting : [];
+  const allVoid = own.every((i) => b.legs[i]!.result === 'void');
+  const known = (i: number) => singles.find((l) => legKey(l) === legKey(b.legs[i]!))?.result ?? b.legs[i]!.result;
+  const legs = plainLegs(b).map((l, i) => ({ ...l, result: !own.includes(i) ? known(i) : result === 'lost' ? (lost.includes(i) ? 'lost' : l.result) : result === 'won' && l.result === 'void' && !allVoid ? 'void' : result }) satisfies Omit<Leg, 'id'>);
+  return { id: b.id, result: result === 'lost' ? 'lost' : resultFromLegs({ ...b, result: 'pending' }, legs, null), cashout: null, legs };
+}
+
+/** Leg results typed with what happened (planActuals): in such a rung the splits' results follow them, as they do from the legs' buttons. */
+export function withRungResults<P extends { id: string; patch: { legs?: Omit<Leg, 'id'>[] } }>(splits: Bet[], plan: P[]): P[] {
+  if (!splits.some((b) => b.ladder) || !singlesOf(splits).length) return plan;
+  return plan.map((p) => {
+    const b = splits.find((x) => x.id === p.id);
+    if (!b || !p.patch.legs || !(['pending', 'won', 'lost'] as Result[]).includes(b.result)) return p;
+    const result = resultFromLegs({ ...b, result: 'pending' }, p.patch.legs, null);
+    return result === b.result || (b.result === 'lost' && result === 'pending') ? p : { ...p, patch: { ...p.patch, result, ...voidPricing(b, p.patch.legs) } };
+  });
+}
+
+/** The same for one split, or for all the pending ones at once (`picks`: each with its result). Null: settled as any other bet. */
+export function rungSettleChanges(splits: Bet[], picks: { bet: Bet; result: Result }[]): SettleChange[] | null {
+  const changes = picks.map(({ bet, result }) => ownPartChange(splits, bet, result));
+  if (!changes.length || changes.some((c) => !c)) return null;
+  const all = changes as SettleChange[];
+  return real(splits, picks.some((p) => p.result === 'pending') ? priced(splits, all) : fillLegs(splits, all));
 }
 
 /**

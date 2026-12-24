@@ -5,7 +5,7 @@
 import { LADDER_API } from '../betkit/api';
 import { withBase } from './base';
 import { boardMark, NO_SCHEDULE, teamIndex, type NbaSchedule } from './boxScore';
-import { betLine, dutchLine, legLines, nameOf, rowCard, type CardCashout, type CardLine, type CardPill } from './cards';
+import { betLine, dutchLine, legLine, legLines, nameOf, rowCard, splitLine, type CardCashout, type CardLine, type CardPill } from './cards';
 import { formatDate } from './dates';
 import type { DutchNotes } from './dutchNotes';
 import { rungNames } from './dutchName';
@@ -21,6 +21,7 @@ import { formatMoney, formatOdds } from './money';
 import type { OvertimeMark } from './overtime';
 import type { PPBatch } from './pp';
 import { asRung, chainLegs, chainsOf, chainSummary, isLadder, ladderNext, ladderProgress, type ChainOutcome } from './rollover';
+import { singlesOf } from './rungParts';
 import { asBet, SKIP_RESULT_LABEL, skipsByRung, type SkippedBet } from './skippedBets';
 import { stampOf } from './stamp';
 import { tidyText, type NameCasing } from './tidy';
@@ -31,7 +32,7 @@ import type { Bet, Money, Situation } from './types';
 export type LadderState = 'waiting' | ChainOutcome;
 
 export interface LadderRow {
-  /** A rung, a leg of the combination rung above it or a split of the dutch one (BT-186), a bet skipped after the rung above, or a pick only planned. */
+  /** A rung, a leg of the combination rung above it, a split of the dutch one (BT-186) or a single leg next to it (BT-197), a bet skipped after the rung above, or a pick only planned. */
   kind: 'rung' | 'leg' | 'skipped' | 'planned';
   /** The rung's number; '' on every other row. */
   number: string;
@@ -163,14 +164,16 @@ function rowsOf(id: string, bets: Bet[], o: LaddersInput): LadderRow[] {
       const splits = rungs[at]!;
       const more = at ? addedAt(rungs.map(asRung), at) : 0;
       const skipped = (skips.get(i) ?? []).map((s) => skipRow(s, o.names));
-      // BT-186: a dutch rung: a row for the whole of it, then its splits
+      // BT-186: a dutch rung: a row for the whole of it, then its splits, then (BT-197) the single legs next to it
       if (splits.length > 1) {
+        const singles = splits.at(-1) === b ? singlesOf(splits) : [];
         const whole = asRung(splits);
         return [
           ...(splits[0] === b
             ? [{ ...lineRow('rung', String(at + 1), dutchLine(splits, o), whole.money, rowUrl(`bet:${b.id}`)), ...(more ? { note: `+ ${formatMoney(more, whole.money)} added` } : {}) }]
             : []),
-          lineRow('leg', '', { ...line, ...(b.noBrainer ? { noBrainer: true } : {}) }, undefined, rowUrl(`bet:${b.id}`)),
+          lineRow('leg', '', { ...splitLine(b, splits, { names: o.names }), ...(b.noBrainer ? { noBrainer: true } : {}) }, undefined, rowUrl(`bet:${b.id}`)),
+          ...singles.map((l, j) => lineRow('leg', '', legLine(l, j, b, o.names), undefined, boardMark(l, b.gameDate, schedule, teams)?.url)),
           ...skipped,
         ];
       }
