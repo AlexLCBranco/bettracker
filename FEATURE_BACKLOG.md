@@ -88,6 +88,15 @@ Blocked: waits for gauntlet GT-111
 **Tests:** unit: each order on a day with a win, a loss, a pending, two games, a no brainer and a rollover whose no brainer is from another day. e2e: pick "Wins first", reload, still that; ← goes back.
 **Estimate:** build ~45 min · suite ~5 min
 
+### BT-210 — Today's band: a link to NBA Nightly
+**In short:** Today's day in the Bets table gets a "Nightly" link that opens NBA Nightly, the site he uses to follow the night's games.
+**Batch:** I
+**Why (owner, 2026-12-24):** "nba nightly is more for rounds so probably goes well with slates and bettracker when it shows the todays games". The site: https://nba-nightly.vercel.app/ (Games, Standings, Top Performances, Rookies).
+**Read (Claude chat, 2026-12-24):** every link seen on that site opens its front page ("Tonight") with a view switch; no address for another day was seen. The band's links are `src/lib/dayLinks.ts` (NBA, Football, Board, Games).
+**What:** On the band of today's app day only (the day that ends at 5h, BT-43), after "NBA": a link "Nightly" that opens https://nba-nightly.vercel.app/ in a new tab; the same link at the top of the rail's "Tonight" panel. No other day shows it: the site has no address for a past or coming day, and a link that lands on the wrong night is worse than none. The address lives in `dayLinks.ts` only. The band keeps its one height.
+**Tests:** unit: the link exists for today's app day and for no other (also at 03:00, still yesterday's day). e2e: today's band has "Nightly" with that address and target new tab; yesterday's has none.
+**Estimate:** build ~15 min · suite ~5 min
+
 ### BT-200 — Inside a ladder, hide a rung's splits or legs
 **In short:** Each rung with lines under it gets its own arrow, and one tick hides every rung's splits while the rungs stay in view.
 **Batch:** J
@@ -186,10 +195,12 @@ Nothing is estimated: where a number cannot be known the cell says so (CLAUDE.md
 **Tests:** unit on a fixture: a player with a single, a one-player dutch, a ladder rung and a mixed combination (the last only under "Also in"); a team's two parts; the join of two names and its undo; figures equal to the rail's record for the same player. e2e: search "acuff", open the page, the tiles and the list show; a row opens the Bets page on that bet; ← goes back to the list.
 **Estimate:** build ~120 min · suite ~10 min
 
-## Held (needs the owner's "go"; never built from "build the backlog")
+### BT-205 — Ladders: a header line for every rung
+**In short:** Each rung of a ladder starts with its own full-width line (rung, what it is, stake, odds, result), with its bets under it and a gap before the next rung.
+**Batch:** J
+**Why (owner, 2026-12-24):** "the rungs have to be more separated inside a ladder gimme some options maybe it deserves a full line like a header for each rung", then "A for the rung thing" after seeing three drawn options (A a header line per rung, B a gap and a thicker rule, C a coloured bar per rung). And: "make sure any ladder design improvements also appear in the ladder cards".
+**What:** In a ladder, every rung begins with a header line across the whole table, on a slightly lighter band than the rows: "Rung 1 · Dutch · Acuff 30 pts or 10 ass" at the left, and in the table's own columns the rung's stake, its odds, its +/- and its result, so they line up with every other row. Under it the rung's bets (a single bet's line, a dutch's splits, a combination's legs, with BT-197 the dutch and the singles), indented as now; then a gap of about half a row before the next rung's header. A rung with one plain bet still gets the header, and the bet's line under it keeps the game, the marks and the settle buttons. The header is the rung's main line for folding (BT-200), the "No brainer" chip and tint (BT-201) and the rung's menu. Same look on the Bets page, the Ladders page and the whiteboard's ladder card (betkit, `src/betkit/Ladder.tsx`). Planned picks and skipped bets keep their own lines, outside any rung's block. Columns stay aligned; nothing is cut with "…".
+**Tests:** e2e: a ladder with a dutch rung and a single rung shows two headers, each with stake, odds and result in the table's columns (same x as the ladder's own); the gap between rungs; the Ladders page the same. Card test: the header row per rung.
+**Estimate:** build ~45 min · suite ~5 min
 
-### BT-205 — Ladders: rungs clearly apart
-**In short:** Each rung of a ladder is set apart from the next one, so a rung and its splits read as one block.
-**Why (owner, 2026-12-24):** "the rungs have to be more separated inside a ladder gimme some options maybe it deserves a full line like a header for each rung". And: "make sure any ladder design improvements also appear in the ladder cards".
-**Held for:** the owner picks one. Options given in chat: (A) a full-width header line per rung: "RUNG 1 · Dutch · 1.83 · H$ 3.495,04 → H$ 6.407,56 · Won", the bets of the rung under it, a gap before the next header (Claude chat's pick); (B) no new line, a gap and a thicker rule between rungs, the rung's tag bigger; (C) a coloured bar down the left of each rung's block (green won, red lost, grey pending), blocks apart by a gap.
-**What (once picked):** the same look on the Bets page, the Ladders page and the whiteboard's ladder card (betkit). Table columns stay aligned.
+## Held (needs the owner's "go"; never built from "build the backlog")
