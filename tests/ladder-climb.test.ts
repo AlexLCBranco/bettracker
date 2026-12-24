@@ -1,0 +1,66 @@
+// BT-213: the Ladders page's climb: its steps and its sentence.
+import { describe, expect, it } from 'vitest';
+import { climbDefault, climbText, ladderClimb } from '@/lib/ladderClimb';
+import { ladderItems } from '@/lib/ladderLog';
+import { withLadderWins } from '@/lib/ladderMoney';
+import type { LadderSeed } from '@/lib/ladderSeed';
+import { formatMoney } from '@/lib/money';
+import type { Bet, Ladder } from '@/lib/types';
+import { bet, dutchBets } from './helpers';
+
+const L = (over: Partial<Ladder> = {}): Ladder => ({ goalRungs: null, goalAmount: null, taken: false, ...over });
+const chain = (rungs: Partial<Bet>[], l: Partial<Ladder> = {}, id = 'lad') => rungs.map((r, i) => bet({ rolloverId: id, ladder: L(l), createdAt: `2026-12-0${i + 1}T10:00:00.000Z`, ...r }));
+const item = (bets: Bet[]) => ladderItems(bets)[0]!;
+const steps = (bets: Bet[]) => ladderClimb(item(bets)).steps.map((s) => [s.kind, s.amount, ...(s.added ? [s.added] : [])]);
+const text = (bets: Bet[]) => climbText(item(bets), (n, m) => formatMoney(n, m)).replace(/\s/g, ' ');
+
+describe('the climb', () => {
+  it('won to its goal', () => {
+    const won = chain([{ stake: 100, result: 'won' }, { stake: 200, result: 'won', ladder: L({ goalAmount: 400, taken: true }) }], { goalAmount: 400 });
+    expect(steps(won)).toEqual([['start', 100], ['done', 200], ['done', 400]]);
+    expect(ladderClimb(item(won))).toMatchObject({ goal: { amount: 400, money: 'real' }, top: 400 });
+    expect(text(won)).toBe('Ended after rung 2 of a ladder to R$ 400,00: R$ 400,00 out, goal reached.');
+  });
+  it('lost at rung 3: down to 0', () => {
+    const lost = chain([{ stake: 100, result: 'won' }, { stake: 200, result: 'won' }, { stake: 400, result: 'lost' }], { goalAmount: 1000 });
+    expect(steps(lost)).toEqual([['start', 100], ['done', 200], ['done', 400], ['lost', 0]]);
+    expect(text(lost)).toBe('Lost on rung 3 of a ladder to R$ 1.000,00: R$ 400,00 was riding, 40% of the way.');
+  });
+  it('being played: the last step is what it would pay', () => {
+    const h = { money: 'hypothetical' } as const;
+    const playing = chain([{ ...h, stake: 3203.78, result: 'won' }, { ...h, stake: 6407.56, odds: 3 }], { goalAmount: 20000 });
+    expect(steps(playing)).toEqual([['start', 3203.78], ['done', 6407.56], ['playing', 19222.68]]);
+    expect(text(playing)).toBe('Rung 2 of a ladder to H$ 20.000,00: H$ 6.407,56 riding, 32% of the way.');
+  });
+  it('money added is on the step of its rung, and on the last one while it waits for the next', () => {
+    const piece = { id: 's1', amount: 50, book: '', source: null, createdAt: '2026-12-01T12:00:00.000Z' };
+    const added = chain([{ stake: 100, result: 'won' }, { stake: 250, result: 'won', ladder: L({ added: [piece] }) }]);
+    expect(steps(added)).toEqual([['start', 100], ['done', 200], ['done', 500, 50]]);
+    const seed: LadderSeed = { ...piece, id: 's2', amount: 30, money: 'real', goalRungs: null, goalAmount: null, into: 'lad' };
+    expect(steps(withLadderWins(added, [seed]))).toEqual([['start', 100], ['done', 200], ['done', 530, 80]]);
+    expect(text(withLadderWins(added, [seed]))).toBe('Waiting for rung 3 of a ladder with no goal: R$ 530,00 riding.');
+    // a rung is being played: it waits outside the step, and the sentence says it
+    const playing = withLadderWins(chain([{ stake: 100 }]), [seed]);
+    expect(steps(playing)).toEqual([['start', 100], ['playing', 200]]);
+    expect(text(playing)).toBe('Rung 1 of a ladder with no goal: R$ 100,00 riding. R$ 30,00 more waits for rung 2.');
+  });
+  it('no goal: no goal line; a goal in rungs is no amount', () => {
+    expect(ladderClimb(item(chain([{ stake: 100 }])))).toMatchObject({ goal: null, top: 200 });
+    const old = chain([{ stake: 100, result: 'won' }, { stake: 200 }], { goalRungs: 4 });
+    expect(ladderClimb(item(old)).goal).toBeNull();
+    expect(text(old)).toBe('Rung 2 of a ladder to 4 rungs: R$ 200,00 riding, 25% of the way.');
+  });
+  it('a bonus start turns into real money, and a dutch is one step', () => {
+    const bonus = chain([{ stake: 100, odds: 3, money: 'bonus', result: 'won' }, { stake: 200 }], { goalAmount: 1000 });
+    expect(ladderClimb(item(bonus)).steps.map((s) => s.money)).toEqual(['bonus', 'real', 'real']);
+    const dutch = dutchBets('d', [{ stake: 50, odds: 3, result: 'won' }, { stake: 50, odds: 3, result: 'lost' }]).map((b) => ({ ...b, rolloverId: 'lad', ladder: L() }));
+    expect(steps(dutch)).toEqual([['start', 100], ['done', 150]]);
+  });
+  it('with none selected: the open ladder played last, else the last finished', () => {
+    const on = (id: string, day: string, result: Bet['result']) => chain([{ gameDate: day, result }], {}, id);
+    const all = [...on('old', '2026-12-01', 'pending'), ...on('new', '2026-12-03', 'pending'), ...on('over', '2026-12-09', 'lost'), ...on('before', '2026-12-08', 'lost')];
+    expect(climbDefault(ladderItems(all))!.id).toBe('new');
+    expect(climbDefault(ladderItems(all.filter((b) => b.result === 'lost')))!.id).toBe('over');
+    expect(climbDefault([])).toBeUndefined();
+  });
+});

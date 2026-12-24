@@ -4,7 +4,7 @@
 // day (at stake, the games, today's planned picks, the day's note), or the bet clicked in the table with its Pre and Post
 // notes to read and write. It asks the server for nothing: everything is already on the page.
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { gameMarks } from '@/lib/boxScore';
 import { rowCard } from '@/lib/cards';
 import { formatDayHeader, todayISO } from '@/lib/dates';
@@ -30,6 +30,7 @@ import { useApp } from './AppProvider';
 import { ProfitText } from './BetTable';
 import { GameLinkMarks } from './GameLinkMarks';
 import { MarketRecords } from './MarketRecord';
+import { useRailHeight } from './railRoom';
 import { RailTeams } from './RailTeams';
 import { ConfidenceMark } from './Confidence';
 import { DayNoteBlock } from './DayNote';
@@ -44,25 +45,6 @@ import { OccasionChips } from './Occasion';
 import { SITUATION_TEXT } from './situationStyle';
 import { TONE_BADGE } from './tone';
 
-/** The table's card at its full width (the table stops at 1416px, BT-150, plus the card's padding and border). */
-export const TABLE_CARD = 'w-[1434px]';
-/** The page's padding 32, the card 1434, a gap 12, the rail 320 or more, a scroll bar up to 17. */
-const WIDE = '(min-width: 1815px)';
-
-const watchRoom = (cb: () => void) => {
-  const m = window.matchMedia(WIDE);
-  m.addEventListener('change', cb);
-  return () => m.removeEventListener('change', cb);
-};
-
-/** Whether the window leaves room for the rail. */
-export const useRailRoom = () =>
-  useSyncExternalStore(
-    watchRoom,
-    () => window.matchMedia(WIDE).matches,
-    () => false,
-  );
-
 const H = 'text-[11px] font-semibold uppercase tracking-wide text-zinc-400';
 
 /** What a click on is not a click on empty space. */
@@ -74,21 +56,7 @@ type GamePick = { key: string; game: string };
 export function DayRail({ bets, open, onClose, onOpen, game, onGame }: { bets: Bet[]; open: string | null; onClose(): void; onOpen(key: string): void; game: string | null; onGame(g: GamePick | null): void }) {
   const { bets: all } = useApp();
   const row = useMemo(() => rowOfKey(open, all), [open, all]);
-  const box = useRef<HTMLElement>(null);
-  // as tall as what is left of the window under its top, above the version in the corner
-  useLayoutEffect(() => {
-    const fit = () => {
-      const el = box.current;
-      if (el) el.style.maxHeight = `${Math.max(160, window.innerHeight - Math.max(64, el.getBoundingClientRect().top) - 28)}px`;
-    };
-    fit();
-    window.addEventListener('scroll', fit, { passive: true });
-    window.addEventListener('resize', fit);
-    return () => {
-      window.removeEventListener('scroll', fit);
-      window.removeEventListener('resize', fit);
-    };
-  });
+  const box = useRailHeight();
   const close = useRef(onClose);
   useEffect(() => {
     close.current = onClose;

@@ -1,10 +1,11 @@
 'use client';
 
 // BT-139: the Ladders page's Log: the wins ready to start a ladder, the ladders playing, the finished ones and their
-// record. The rows, their buttons and the keys are the Bets log's own (BetTable, useSettle, useRollover).
+// record (BT-213: on a wide window at the right, under the climb of the ladder selected). The rows, their buttons and the keys are the Bets log's own (BetTable, useSettle, useRollover).
 
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { climbDefault } from '@/lib/ladderClimb';
 import { ladderGroups, ladderItems, ladderRecord, LADDER_FROM_LABEL, isPlaying, type LadderItem, type LadderTally } from '@/lib/ladderLog';
 import { formatMoney, profitMoney, type MoneyScope } from '@/lib/money';
 import { MONEY_SCOPE_LABEL } from '@/lib/scope';
@@ -17,10 +18,12 @@ import { moveKey } from '@/lib/view';
 import { useApp } from './AppProvider';
 import { BetTable } from './BetTable';
 import { useDescriptionControl } from './Description';
+import { LadderClimb } from './LadderClimb';
 import { LadderReady } from './LadderReady';
 import { NewLadder, WaitingLadders } from './NewLadder';
 import { useMoneyScope, useUnitsView } from './Money';
 import { useToggleNoBrainer } from './NoBrainer';
+import { TABLE_CARD, useRailHeight, useRailRoom } from './railRoom';
 import { isTyping } from './Shell';
 import { Tile } from './Tile';
 import { useRollover } from './useRollover';
@@ -108,6 +111,8 @@ export function LadderLog({ openSim }: { openSim(): void }) {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  const wide = useRailRoom();
+
   if (!loaded) return <p className="py-10 text-center text-sm text-zinc-500">Loading…</p>;
   const table = { selected, select, settle, annotating, annotate: setAnnotating, rollover, desc, ladderLog: true };
 
@@ -129,7 +134,8 @@ export function LadderLog({ openSim }: { openSim(): void }) {
           </button>
         </section>
       ) : (
-        <>
+        <div className={wide ? 'flex items-start gap-3' : ''}>
+        <div className={`space-y-4 ${wide ? `${TABLE_CARD} shrink-0` : ''}`}>
           <section className="card px-2 pb-2" aria-label="Open ladders" data-testid="ladders-open">
             <h2 className="px-2 pt-3 font-semibold">
               Open <span className="text-sm font-normal text-zinc-500">{playing.length}</span>
@@ -147,8 +153,10 @@ export function LadderLog({ openSim }: { openSim(): void }) {
               </button>
             )}
           </section>
-          <Record items={items} scope={scope} />
-        </>
+          {!wide && <Record items={items} scope={scope} />}
+        </div>
+        {wide && <LadderRail item={current ?? climbDefault(items)!} items={items} scope={scope} />}
+        </div>
       )}
     </div>
   );
@@ -156,19 +164,30 @@ export function LadderLog({ openSim }: { openSim(): void }) {
 
 const tone = (n: number) => (n > 0 ? 'text-emerald-400' : n < 0 ? 'text-red-400' : 'text-zinc-400');
 
-/** One block per money shown, never added together. */
-function Record({ items, scope }: { items: LadderItem[]; scope: MoneyScope }) {
+/** BT-213: right of the lists on a wide window, in view while they scroll: one ladder's climb, then the record. */
+function LadderRail({ item, items, scope }: { item: LadderItem; items: LadderItem[]; scope: MoneyScope }) {
+  const box = useRailHeight();
+  return (
+    <aside ref={box} className="sticky top-16 min-w-0 flex-1 space-y-3 self-start overflow-y-auto" aria-label="Ladder" data-testid="ladder-rail">
+      <LadderClimb item={item} />
+      <Record items={items} scope={scope} narrow />
+    </aside>
+  );
+}
+
+/** One block per money shown, never added together. `narrow`: in the column at the right. */
+function Record({ items, scope, narrow = false }: { items: LadderItem[]; scope: MoneyScope; narrow?: boolean }) {
   const groups = ladderGroups(items, scope);
   return (
-    <section className="card space-y-5 p-5" aria-label="Record" data-testid="ladder-report">
+    <section className={`card space-y-5 ${narrow ? 'p-4' : 'p-5'}`} aria-label="Record" data-testid="ladder-report">
       <div>
-        <h2 className="font-semibold">Record</h2>
+        <h2 className="font-semibold">{narrow ? 'Your ladders' : 'Record'}</h2>
         <p className="text-xs text-zinc-500">
           Each ladder is one bet: its first stake in, its final payout out. Won, lost and net profit count finished ladders only; a ladder lost on a dutch&apos;s extra win is a loss at 0. Rungs climbed = rungs that did not lose.
         </p>
       </div>
       {groups.map((g) => (
-        <MoneyRecord key={g.money} {...g} titled={groups.length > 1} />
+        <MoneyRecord key={g.money} {...g} titled={groups.length > 1} narrow={narrow} />
       ))}
     </section>
   );
@@ -176,7 +195,8 @@ function Record({ items, scope }: { items: LadderItem[]; scope: MoneyScope }) {
 
 const counts = (t: LadderTally) => [t.even > 0 && `${t.even} even`, t.playing > 0 && `${t.playing} playing`].filter(Boolean).join(' · ');
 
-function MoneyRecord({ money, items, titled }: { money: Exclude<MoneyScope, 'both'>; items: LadderItem[]; titled: boolean }) {
+function MoneyRecord({ money, items, titled, narrow }: { money: Exclude<MoneyScope, 'both'>; items: LadderItem[]; titled: boolean; narrow: boolean }) {
+  const pad = narrow ? 'px-1' : 'px-3';
   // BT-38: in units when every rung has a unit size
   const [unitsView] = useUnitsView();
   const r = useMemo(() => {
@@ -188,7 +208,7 @@ function MoneyRecord({ money, items, titled }: { money: Exclude<MoneyScope, 'bot
   return (
     <div className="space-y-4" data-testid="ladder-record" data-money={money}>
       {titled && <h3 className={`text-sm font-medium ${money === 'hypothetical' ? 'text-violet-300' : 'text-zinc-300'}`}>{MONEY_SCOPE_LABEL[money]}</h3>}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-6">
+      <div className={narrow ? 'grid grid-cols-2 gap-2 [&>div]:p-3 [&_[data-testid$=-value]]:text-lg' : 'grid gap-4 sm:grid-cols-2 xl:grid-cols-6'}>
         <Tile label="Won / lost" value={`${r.won} / ${r.lost}`} sub={[`${formatPercent(r.winRate)} won`, counts(r)].filter(Boolean).join(' · ')} testId="ladders-record" />
         <Tile label="Net profit" value={<span className={tone(r.netProfit)}>{fmt(r.netProfit)}</span>} sub="finished ladders" testId="ladders-net" />
         <Tile label="Ladders started" value={String(r.started)} sub="each counted as one bet" testId="ladders-started" />
@@ -196,12 +216,12 @@ function MoneyRecord({ money, items, titled }: { money: Exclude<MoneyScope, 'bot
         <Tile label="Best ladder" value={best ? fmt(best.profit) : '-'} sub={best ? `${best.rungs} ${best.rungs === 1 ? 'rung' : 'rungs'}` : 'none finished yet'} testId="ladders-best" />
         <Tile label="Reached their goal" value={String(reachedGoal)} sub={`of ${withGoal} with a goal`} testId="ladders-goal" />
       </div>
-      <table className="w-full max-w-3xl text-sm" aria-label="By where they came from">
+      <table className={`w-full max-w-3xl ${narrow ? 'text-xs' : 'text-sm'}`} aria-label="By where they came from">
         <thead>
           <tr className="border-b border-zinc-800 text-left text-xs text-zinc-400">
             <th className="py-2 pr-3 font-medium">Came from</th>
             {['Started', 'Playing', 'Won', 'Lost', 'Net profit'].map((h) => (
-              <th key={h} className="px-3 py-2 text-right font-medium">
+              <th key={h} className={`${pad} py-2 text-right font-medium`}>
                 {h}
               </th>
             ))}
@@ -212,11 +232,11 @@ function MoneyRecord({ money, items, titled }: { money: Exclude<MoneyScope, 'bot
             <tr key={f.kind} className={`border-b border-zinc-900 tabular-nums ${f.started ? '' : 'text-zinc-600'}`} data-testid="ladders-from" data-from={f.kind}>
               <td className="py-2 pr-3">{LADDER_FROM_LABEL[f.kind]}</td>
               {[f.started, f.playing, f.won, f.lost].map((n, i) => (
-                <td key={i} className="px-3 py-2 text-right">
+                <td key={i} className={`${pad} py-2 text-right`}>
                   {n}
                 </td>
               ))}
-              <td className={`px-3 py-2 text-right ${f.won + f.lost + f.even ? tone(f.netProfit) : ''}`}>{f.won + f.lost + f.even ? fmt(f.netProfit) : '-'}</td>
+              <td className={`${pad} py-2 text-right ${f.won + f.lost + f.even ? tone(f.netProfit) : ''}`}>{f.won + f.lost + f.even ? fmt(f.netProfit) : '-'}</td>
             </tr>
           ))}
         </tbody>

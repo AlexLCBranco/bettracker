@@ -1,0 +1,66 @@
+// BT-213: "The climb" on the Ladders page: one ladder as steps toward its goal, and one sentence saying where it is. No
+// money rule here: every amount is `chainSummary`'s, `ridesOn`'s or the goal bar's (src/lib/rollover.ts, src/lib/ladderBars.ts).
+
+import { addedAt } from './ladderAdds';
+import { goalBars } from './ladderBars';
+import { isPlaying, type LadderItem } from './ladderLog';
+import { profitMoney } from './money';
+import { ladderOf, ladderProgress, ridesOn } from './rollover';
+import type { Money } from './types';
+
+export interface ClimbStep {
+  /** 0 = the start (the first stake), then the rung's place. */
+  rung: number;
+  /** done: what rode after it; playing: what it pays if it wins; lost: 0. */
+  kind: 'start' | 'done' | 'playing' | 'lost';
+  amount: number;
+  money: Money;
+  /** BT-180: the money that joined on this rung; on the last rung of a ladder waiting for its next one, what was added since too. */
+  added: number;
+}
+
+export interface Climb {
+  steps: ClimbStep[];
+  /** The goal amount; null without one (a goal in rungs, from before v0.185.0, is no amount). */
+  goal: { amount: number; money: Money } | null;
+  /** What the drawing goes up to. */
+  top: number;
+}
+
+/** The ladder the climb shows with none selected: the open one played last, else the last one finished. `items`: newest first. */
+export const climbDefault = (items: LadderItem[]): LadderItem | undefined => items.find(isPlaying) ?? items[0];
+
+export function ladderClimb({ bets, summary: s }: LadderItem): Climb {
+  const first = s.rungs[0]!;
+  const steps: ClimbStep[] = [{ rung: 0, kind: 'start', amount: first.stake, money: first.money, added: 0 }];
+  for (const [i, b] of s.rungs.entries()) {
+    const kind = b.result === 'pending' ? 'playing' : b.result === 'lost' ? 'lost' : 'done';
+    const after = ridesOn(b);
+    const added = addedAt(s.rungs, i);
+    // waiting for its next rung: what is in it now, the money added since too
+    const now = s.outcome === 'open' && i === s.rungs.length - 1;
+    steps.push({ rung: i + 1, kind, amount: kind === 'lost' ? 0 : now ? s.banked : after.amount, money: after.money, added: now ? added + s.waits : added });
+    if (kind !== 'done') break;
+  }
+  const { goalAmount } = ladderOf(bets);
+  const goal = goalAmount != null ? { amount: goalAmount, money: profitMoney(s.rungs.at(-1)!.money) } : null;
+  return { steps, goal, top: Math.max(goal?.amount ?? 0, ...steps.map((x) => x.amount)) };
+}
+
+/** "Rung 2 of a ladder to H$ 20.000,00: H$ 6.407,56 riding, 32% of the way." */
+export function climbText({ bets, summary: s }: LadderItem, money: (n: number, m: Money) => string): string {
+  const p = ladderProgress(bets);
+  const bars = goalBars(bets);
+  const bar = bars.find((b) => b.kind === 'amount') ?? bars[0];
+  const ladder = !bar ? 'a ladder with no goal' : `a ladder to ${bar.kind === 'amount' ? money(bar.goal, bar.money) : `${bar.goal} rungs`}`;
+  const way = !bar ? '' : bar.state === 'reached' ? ', goal reached' : `, ${bar.percent}% of the way`;
+  if (s.outcome === 'lost') {
+    const at = s.rungs.findIndex((b) => b.result === 'lost');
+    const b = s.rungs[at]!;
+    return `Lost on rung ${at + 1} of ${ladder}: ${money(b.stake, b.money)} was riding${way}.`;
+  }
+  const amount = money(p.amount, p.money);
+  if (s.outcome === 'pending') return `Rung ${p.rung} of ${ladder}: ${amount} riding${way}.${s.waits ? ` ${money(s.waits, p.money)} more waits for rung ${p.rung + 1}.` : ''}`;
+  if (s.outcome === 'open') return `Waiting for rung ${p.rung} of ${ladder}: ${amount} riding${way}.`;
+  return `Ended after rung ${p.rung} of ${ladder}: ${amount} out${way}.`;
+}

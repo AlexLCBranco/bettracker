@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-24
+- BT-213 — Ladders page: the empty right side shows the climb and your record (v0.256.0)
+  On a wide screen a column at the right draws the selected ladder's money rung by rung toward its goal, with one sentence on where it is, and your ladder record stands under it; narrower screens are as before.
 - BT-212 — A no brainer is logged twice with one click (v0.255.0)
   Marking a new bet or dutch "No brainer" adds a "×2" tick: saving makes the two identical bets, shown as one row until they go different ways.
 - BT-211 — Open tab: a line that says when your bets settle (v0.254.0)
