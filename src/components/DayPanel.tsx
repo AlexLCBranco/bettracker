@@ -10,6 +10,7 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from './AppProvider';
+import { BankedLine } from './BankedDay';
 import { DayNoteBlock } from './DayNote';
 import { useUnitsView } from './Money';
 import { Card } from '@/betkit/Cards';
@@ -82,7 +83,7 @@ export function DayPanel({ date, day, bets, fmt, close, step, canStep, open }: P
             ×
           </button>
         </div>
-        {day && day.bets > 0 && (
+        {day && (day.bets > 0 || day.banked.length > 0) && (
           <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs tabular-nums text-zinc-400" data-testid="panel-figures">
             <span className={`text-base font-bold ${netTone(day.net)}`} data-testid="panel-net">
               {day.net == null ? '-' : fmt(day.net, true)}
@@ -92,8 +93,8 @@ export function DayPanel({ date, day, bets, fmt, close, step, canStep, open }: P
             <span data-testid="panel-count">
               {day.bets} {day.bets === 1 ? 'bet' : 'bets'}
               {day.pending ? ` · ${day.pending} pending` : ''}
-              {day.banked.count ? ` · ${day.banked.count} banked` : ''}
             </span>
+            <BankedLine wins={day.banked} all testId="panel-banked" />
           </div>
         )}
         <div className="mt-1 flex flex-wrap items-center gap-0.5" data-testid="panel-links">
@@ -116,7 +117,7 @@ export function DayPanel({ date, day, bets, fmt, close, step, canStep, open }: P
       <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden" style={{ padding: PANEL_PAD, scrollbarGutter: 'stable' }} data-testid="panel-scroll">
         {cards.length === 0 ? (
           <p className="py-6 text-center text-sm text-zinc-500" data-testid="panel-empty">
-            No bets on {label}
+            {day?.banked.length ? 'What was banked this day is listed on the day of its newest bet' : `No bets on ${label}`}
           </p>
         ) : (
           <div style={{ columnCount: columns, columnGap: CARD_GAP, width: columns * CARD_WIDTH + (columns - 1) * CARD_GAP }} data-testid="panel-cards">

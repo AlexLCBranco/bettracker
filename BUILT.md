@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-24
+- BT-195 — Calendar: a day's banked wins stay on that day, with their odds (v0.246.0)
+  Next to a day's record you read "3 banked · 1.40 1.50 1.60" (from 5 wins: the average, lowest and highest) for good, whatever the shot did later; pointing at it lists each win, what became of it and the money still waiting, and the day panel, the week and the month say it too.
 - BT-194 — Settings is a gear at the right of the top bar (v0.245.0)
   "Settings" left the row of pages; the gear at the far right opens the same page and is white while you are on it.
 - BT-193 — Net header: four boxes, one meaning each (v0.244.0)

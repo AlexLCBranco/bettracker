@@ -36,25 +36,6 @@ Blocked: waits for gauntlet GT-111
 **Tests:** unit: the split on a fixture with every choice, both answers and no answer, wins and losses; "Both" as two bets. e2e: the section appears with one Angle bet.
 **Estimate:** build ~35 min · suite ~5 min
 
-### BT-195 — Calendar: a day's banked wins stay on that day, with their odds
-**In short:** Every day says how many wins were banked on it and at what odds, for good, next to its record.
-**Batch:** K
-**Why (owner, 2026-12-23, on the December calendar):** "banked bets arent showing for earlier days for some reason" · "a banked shot is supposed to indicate the results of the day like so ok 3-4 but 4 banked shots avg 1,63 per banked shot" · "3 banked shots 1,4 1,5 1,6 so the avg is 1,5 on the 3 shots maybe naming them looks better or a toggle for the information as a popup i dont know yet but the banked information is very important i gotta know cause like sometimes i have multiple 1,7s banked in a day and thats way different than a banked 1,3".
-**Read in the code (Claude chat):** a day shows "banked" only for shots still waiting for a bet (`bankedItems` in `src/lib/calendar.ts`), and a whole shot sits under the day of its newest bet (`rowDate`, `src/lib/table.ts`). So once a banked win gets its next bet, its own day says nothing of it. 22 Dec reads "2W-1L" with two banked wins that day.
-**What:**
-- A banked win belongs to the day its game was played, and stays there whatever the shot does later (a next bet, a later day, won, lost).
-- A win counts as banked on its day when, after it, the shot was still open. A dutch is one win, at the dutch's odds; a second banking of the same shot shows the shot's odds at that moment. Check in the data how a shot closed by hand is told apart; if it cannot be told, say so in the build notes instead of guessing.
-- The calendar cell, next to the record:
-  - up to 4 banked wins: the count and each one's odds, "3 banked · 1.40 1.50 1.60";
-  - 5 or more: the count, the plain average of the odds and the lowest and highest, "7 banked · avg 1.55 · 1.30 to 1.72".
-- Pointing at that line opens a list: each banked win with its bet text, its odds and what became of it ("still riding", "won later", "lost later"), and the money still waiting (today's blue "3,24u banked" line moves here).
-- The day panel's header always lists the odds. The week column and the month's line show count, average, lowest and highest.
-- The record (W-L) and every net stay exactly as they are: this is said beside them and counted in neither. Where a shot is listed (its newest bet's day) does not change.
-- First version: the owner is not sure yet between the odds in the cell and a pop-up, and will judge it live.
-- No "…" truncation.
-**Tests:** unit: a win banked on day 1 whose shot lost on day 3 is a banked win of day 1 and changes no net or record; 3 wins give the three odds, 5 give average and range; a ladder is never one. e2e: a day with two banked wins shows "2 banked" and both odds; after the next bet is placed on a later day, the first day still shows them.
-**Estimate:** build ~60–75 min · suite ~5 min
-
 ### BT-196 — Day cards: two sizes, in even rows
 **In short:** A day's cards come in two heights only, and line up in rows you read left to right.
 **Batch:** K

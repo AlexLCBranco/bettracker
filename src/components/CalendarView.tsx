@@ -5,8 +5,9 @@
 // BT-92: the grid fills the window (its weeks share the height) and each day has small buttons at its bottom.
 // BT-91: a click on a day opens its panel on the right (src/components/DayPanel.tsx; BT-119: a drawer over the grid).
 
-import { useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useApp } from './AppProvider';
+import { BankedLine, BankedList } from './BankedDay';
 import { DayPanel } from './DayPanel';
 import { useView } from './useView';
 import { useFillHeight } from './useFillHeight';
@@ -114,6 +115,7 @@ export function CalendarView({ bets, units, month, today, setMonth, fmt, openHre
         <span className="text-sm tabular-nums text-zinc-400" data-testid="cal-month-days">
           <span className="text-emerald-400">{cal.greenDays}</span> green · <span className="text-red-400">{cal.redDays}</span> red
         </span>
+        <BankedLine wins={cal.banked} sum className="text-sm" testId="cal-month-banked" />
         {month !== thisMonth && (
           <button className="btn ml-auto text-sm" onClick={() => setMonth(null)} data-testid="cal-this-month">
             This month
@@ -125,7 +127,7 @@ export function CalendarView({ bets, units, month, today, setMonth, fmt, openHre
         {/* BT-92: the weeks share the height evenly */}
         <div
           className="grid min-w-0 flex-1 gap-1"
-          style={{ gridTemplateColumns: 'repeat(7, minmax(0, 1fr)) 7.5rem', gridTemplateRows: `auto repeat(${cal.weeks.length}, minmax(0, 1fr))` }}
+          style={{ gridTemplateColumns: 'repeat(7, minmax(0, 1fr)) 8.5rem', gridTemplateRows: `auto repeat(${cal.weeks.length}, minmax(0, 1fr))` }}
           role="grid"
           aria-label={`Calendar ${monthTitle(month)}`}
           data-testid="cal-grid"
@@ -137,8 +139,8 @@ export function CalendarView({ bets, units, month, today, setMonth, fmt, openHre
           ))}
           {cal.weeks.map((w, wi) => (
             <div key={w.from} className="contents" role="row">
-              {w.days.map((d) => (
-                <DayCell key={d.date} d={d} fmt={fmt} open={() => toggleDay(d.date)} show={() => setOpen(d.date)} note={dayNotes[d.date] ?? ''} isOpen={d.date === open} tipUp={wi >= cal.weeks.length - 2} />
+              {w.days.map((d, di) => (
+                <DayCell key={d.date} d={d} fmt={fmt} open={() => toggleDay(d.date)} show={() => setOpen(d.date)} note={dayNotes[d.date] ?? ''} isOpen={d.date === open} tipUp={wi >= cal.weeks.length - 2} listUp={wi >= cal.weeks.length / 2} first={di === 0} />
               ))}
               <button
                 className={`ml-1 flex min-h-0 flex-col items-end justify-center rounded-md border border-zinc-800 bg-zinc-950 px-2 text-right ${w.bets ? 'hover:border-zinc-600' : 'cursor-default'}`}
@@ -152,8 +154,11 @@ export function CalendarView({ bets, units, month, today, setMonth, fmt, openHre
                 <span className={`text-lg font-semibold tabular-nums ${netTone(w.net)}`} data-testid="cal-week-net">
                   {w.net == null ? '' : fmt(w.net, true)}
                 </span>
-                <span className="text-xs tabular-nums text-zinc-500">{record(w.wins, w.losses)}</span>
-                {w.bets > 0 && <span className="text-[11px] tabular-nums text-zinc-600">{betCountText(w.bets)}</span>}
+                <span className="flex flex-wrap items-baseline justify-end gap-x-1.5">
+                  <span className="whitespace-nowrap text-xs tabular-nums text-zinc-500">{record(w.wins, w.losses)}</span>
+                  {w.bets > 0 && <span className="whitespace-nowrap text-[11px] tabular-nums text-zinc-600">{betCountText(w.bets)}</span>}
+                </span>
+                <BankedLine wins={w.banked} sum className="text-right text-[11px] leading-[14px]" testId="cal-week-banked" />
               </button>
             </div>
           ))}
@@ -216,13 +221,17 @@ interface CellProps {
   isOpen: boolean;
   /** The bottom weeks show the hover tip above the day, so it never runs past the window. */
   tipUp: boolean;
+  /** The list of banked wins is taller: it opens above from the middle of the month on. */
+  listUp: boolean;
+  /** Monday: the list starts at the day's own edge, or it would run off the page. */
+  first: boolean;
 }
 
-function DayCell({ d, fmt, open, show, note, isOpen, tipUp }: CellProps) {
+function DayCell({ d, fmt, open, show, note, isOpen, tipUp, listUp, first }: CellProps) {
   const fill = d.net == null || d.net === 0 ? '' : (d.net > 0 ? GREEN : RED)[d.strength];
   const settled = d.net != null;
-  const banked = d.banked.totals.map((t) => fmt(t.amount, false, t.money)).join(' + ');
-  const waiting = [d.pending && `${d.pending} pending`, d.banked.count && `${d.banked.count} banked`].filter(Boolean).join(', ');
+  // BT-195: pointing at the banked line shows its list in place of the day's tip
+  const [listing, setListing] = useState(false);
   const label = formatDayHeader(d.date);
   const dm = label.replace(/^\w+, /, '');
   const buttons = dayButtons(d.bets, !!note);
@@ -252,20 +261,20 @@ function DayCell({ d, fmt, open, show, note, isOpen, tipUp }: CellProps) {
         {d.pending > 0 && <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-zinc-400" title={`${d.pending} pending`} data-testid="cal-pending" />}
         {settled && (
           <>
-            <span className={`text-xl font-semibold leading-6 tabular-nums ${netTone(d.net)}`} data-testid="cal-net">
+            <span className={`text-xl font-semibold leading-[22px] tabular-nums ${netTone(d.net)}`} data-testid="cal-net">
               {fmt(d.net!, true)}
-            </span>
-            <span className="text-xs tabular-nums text-zinc-400" data-testid="cal-record">
-              {record(d.wins, d.losses)}
             </span>
           </>
         )}
-        {/* money won and banked, waiting for its next bet: no sign, it is not profit */}
-        {banked && (
-          <span className="max-w-full truncate text-xs tabular-nums text-sky-300" data-testid="cal-banked">
-            {banked} banked
-          </span>
-        )}
+        {/* BT-195: the wins banked that day, beside the record and never in it */}
+        <span className="max-w-full text-center text-[11px] leading-[14px]">
+          {settled && d.wins + d.losses > 0 && (
+            <span className="mr-0.5 whitespace-nowrap text-xs tabular-nums text-zinc-400" data-testid="cal-record">
+              {record(d.wins, d.losses)}
+            </span>
+          )}{' '}
+          <BankedLine wins={d.banked} className="text-[11px]" testId="cal-banked" onPoint={setListing} />
+        </span>
       </button>
       {buttons.length > 0 && (
         <div className="pointer-events-none absolute inset-x-1 bottom-1 flex items-center gap-0.5 overflow-hidden" data-testid="cal-buttons">
@@ -286,7 +295,17 @@ function DayCell({ d, fmt, open, show, note, isOpen, tipUp }: CellProps) {
           )}
         </div>
       )}
-      {d.bets > 0 && (
+      {listing && d.banked.length > 0 && (
+        <div
+          className={`pointer-events-none absolute z-20 w-80 rounded-md border border-zinc-700 bg-zinc-900 p-2 text-xs shadow-lg ${first ? 'left-0' : 'left-1/2 -translate-x-1/2'} ${listUp ? 'bottom-full mb-1' : 'top-full mt-1'}`}
+          role="tooltip"
+          data-testid="cal-banked-list"
+        >
+          <div className="mb-1 font-medium text-zinc-200">Banked on {label}</div>
+          <BankedList wins={d.banked} fmt={fmt} />
+        </div>
+      )}
+      {d.bets > 0 && !listing && (
         <div
           className={`pointer-events-none absolute left-1/2 z-20 hidden w-52 -translate-x-1/2 rounded-md border border-zinc-700 bg-zinc-900 p-2 text-xs shadow-lg peer-hover:block ${tipUp ? 'bottom-full mb-1' : 'top-full mt-1'}`}
           role="tooltip"
@@ -295,9 +314,8 @@ function DayCell({ d, fmt, open, show, note, isOpen, tipUp }: CellProps) {
           <div className="mb-1 font-medium text-zinc-200">{label}</div>
           <Line k="Wagered" v={fmt(d.wagered)} />
           <Line k="Net" v={settled ? fmt(d.net!, true) : '-'} />
-          {banked && <Line k="Banked" v={`${banked} (${d.banked.count} shot${d.banked.count === 1 ? '' : 's'})`} />}
           <Line k="ROI" v={formatPercent(d.roi, true)} />
-          <Line k="Bets" v={`${d.bets}${waiting && ` (${waiting})`}`} />
+          <Line k="Bets" v={`${d.bets}${d.pending ? ` (${d.pending} pending)` : ''}`} />
         </div>
       )}
     </div>
