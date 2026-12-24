@@ -12,7 +12,7 @@ import { displayGame } from './table';
 import { teamNights, slateTv, type TeamNights } from './teamNights';
 import { gameTeams, splitGames, type NameCasing } from './tidy';
 import { MONEY, type Bet, type Money } from './types';
-import { asUnitBets } from './units';
+import { asUnitBets, perUnit } from './units';
 import { tabBets, tabDays } from './view';
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -82,7 +82,7 @@ export function dayMoney(bets: Bet[]): DayMoney[] {
     const a = amounts(mine);
     if (!a.pending && !a.settled) return [];
     const u = asUnitBets(mine);
-    return [{ money, ...a, units: u && amounts(u) }];
+    return [{ money, ...a, units: u && perUnit<MoneyAmounts>(amounts(u.bets), u.per, ['stake', 'ifAllWin', 'soFar']) }];
   });
 }
 

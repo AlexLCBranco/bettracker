@@ -3,7 +3,7 @@
 
 import type { MoneyScope } from './money';
 import { bankedMade } from './rollover';
-import { cumulativeProfit, summarize, type Summary } from './stats';
+import { cumulativeProfit, summarize, summarizeUnits, type Summary } from './stats';
 import { asUnitBets, formatUnits } from './units';
 import { formatMoney } from './money';
 import type { Bet } from './types';
@@ -37,12 +37,11 @@ export function headline(bets: Bet[], scope: MoneyScope, unitsView: boolean): He
     // 2026-11-28: hypothetical money is always counted in units (when every bet has a unit size), money beside it
     const hypo = money === 'hypothetical';
     const u = unitsView || hypo ? asUnitBets(g) : null;
-    const counted = u ?? g;
-    const summary = summarize(counted);
+    const summary = (u && summarizeUnits(g)) ?? summarize(g);
     const moneySummary = hypo && u ? summarize(g) : null;
     const waiting = bankedMade(g, !!u);
     const bankedAsWins = waiting.count ? { net: summary.netProfit + waiting.made, money: moneySummary && moneySummary.netProfit + bankedMade(g).made, count: waiting.count } : null;
-    return { money, summary, curve: cumulativeProfit(counted).map((p) => p.cumulative), units: !!u, moneySummary, bankedAsWins };
+    return { money, summary, curve: cumulativeProfit(u?.bets ?? g).map((p) => p.cumulative), units: !!u, moneySummary, bankedAsWins };
   });
 }
 

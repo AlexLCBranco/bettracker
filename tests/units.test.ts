@@ -4,7 +4,7 @@ import { bet } from './helpers';
 import { readCashout } from '@/lib/cashout';
 import { formToBet, newForm } from '@/lib/form';
 import { parseQuickAdd } from '@/lib/quickadd';
-import { summarize } from '@/lib/stats';
+import { summarize, summarizeUnits } from '@/lib/stats';
 import { dayGroups } from '@/lib/table';
 import { groupRows } from '@/lib/dutch';
 import { asUnitBets, formatUnits, parseStakeText, readStake, readUnitSizes, toUnits, unitsToMoney, type UnitSizes } from '@/lib/units';
@@ -89,15 +89,15 @@ describe('showing units', () => {
 
   it('stake 100 @ 1.88 cashed out at 145 with 1u = 100: 1u, +0,45u, 1,45u, left 0,43u', () => {
     const b = bet({ stake: 100, odds: 1.88, result: 'cash-out', cashout: 145, unitSize: 100, wouldHave: 'won' });
-    const [u] = asUnitBets([b])!;
-    expect(u).toMatchObject({ stake: 1, cashout: 1.45 });
-    expect(wouldaFigure(u!)).toEqual({ kind: 'won', amount: 0.43 });
+    const { bets: [u], per } = asUnitBets([b])!;
+    expect([u!.stake / per, u!.cashout! / per]).toEqual([1, 1.45]);
+    expect(formatUnits(wouldaFigure(u!)!.amount / per)).toBe('0,43u');
   });
 
   it('Analytics / stats in units; ROI and win rate unchanged; null when a bet has no unit size or types mix', () => {
     const bets = [bet({ stake: 100, odds: 2, result: 'won', unitSize: 100 }), bet({ stake: 50, odds: 3, result: 'lost', unitSize: 100 }), bet({ stake: 200, odds: 1.5, result: 'pending', unitSize: 100 })];
     const money = summarize(bets);
-    const units = summarize(asUnitBets(bets)!);
+    const units = summarizeUnits(bets);
     expect(units).toMatchObject({ netProfit: 0.5, totalWagered: 3.5, pendingAmount: 2, roi: money.roi, winRate: money.winRate, betCount: 3 });
     expect(asUnitBets([...bets, bet({ unitSize: null })])).toBeNull();
     expect(asUnitBets([bets[0]!, bet({ unitSize: 50, money: 'hypothetical' })])).toBeNull();

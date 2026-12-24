@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-24
+- BT-190 — Units totals add up like the cards (v0.241.2)
+  In units, a day, week, month, the net and every other total is the money total divided by your unit once, so 22 Dec reads +0,5u and matches its cards.
 - BT-189 — Ladders: the "Join…" list says what it is (v0.241.1)
   The lists under a waiting line are headed "Join with:" and "Add to:", each amount to join says what it makes ("→ makes H$ 3.495,04"), the open list's button looks pressed, and two amounts from dutches of one name say which side won.
 - BT-188 — Ladder goal starts at 20 units (v0.241.0)

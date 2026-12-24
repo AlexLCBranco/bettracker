@@ -19,9 +19,8 @@ import { overtimeSummary } from '@/lib/overtimeSummary';
 import { validateBatch, type PPBatch } from '@/lib/pp';
 import { canBank, chainSummary, ladderProgress, ladderReport } from '@/lib/rollover';
 import { selectionTotals } from '@/lib/selection';
-import { cumulativeProfit, ridingAmount, summarize } from '@/lib/stats';
+import { cumulativeProfit, ridingAmount, summarize, summarizeUnits } from '@/lib/stats';
 import { tableDays } from '@/lib/table';
-import { asUnitBets } from '@/lib/units';
 import { buildExport, toCSV } from '@/lib/transfer';
 import type { Bet } from '@/lib/types';
 import { bet, dutchBets, leg } from './helpers';
@@ -231,7 +230,7 @@ describe('dutch plus ladder is what the bets really made, in every total', () =>
   });
   it('the units view moves the same money', () => {
     const all = withLadderWins([...two(), ...lost()].map((b) => ({ ...b, unitSize: 50 })));
-    expect(summarize(asUnitBets(all)!)).toMatchObject({ netProfit: 1, totalWagered: 2 });
+    expect(summarizeUnits(all)).toMatchObject({ netProfit: 1, totalWagered: 2 });
   });
   it('a mission counts the stake once; the bankroll is the real money, marked or not', () => {
     const raw = [...two(), ...lost()];

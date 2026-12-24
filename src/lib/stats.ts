@@ -2,6 +2,7 @@ import { countBets, type OtherCounts } from './dutch';
 import { bonusSpentOf, ownProfit, profit, realStake } from './money';
 import { chainSummary, chainsOf, collapseRollovers } from './rollover';
 import type { Bet } from './types';
+import { asUnitBets, perUnit } from './units';
 
 export interface Summary {
   netProfit: number;
@@ -88,6 +89,17 @@ export function summarize(bets: Bet[]): Summary {
     bonusConverted: bonusSpent > 0 ? bonusWon / bonusSpent : null,
     bonusPending: round2(bonusPending),
   };
+}
+
+const AMOUNTS = ['netProfit', 'totalWagered', 'pendingAmount', 'settledStake', 'bonusSpent', 'bonusWon', 'bonusPending'] as const;
+
+/** BT-190: the same with its amounts in units; the counts are the money's own. Null when the bets cannot be counted in units. */
+export function summarizeUnits(bets: Bet[]): Summary | null {
+  const u = asUnitBets(bets);
+  if (!u) return null;
+  const s = perUnit(summarize(u.bets), u.per, AMOUNTS);
+  const { betCount, winRate, wins, losses, pendingCount, other } = u.bets === bets ? s : summarize(bets);
+  return { ...s, betCount, winRate, wins, losses, pendingCount, other };
 }
 
 /** "54.5%", or "-" when there is nothing to divide. Never NaN. */

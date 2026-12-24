@@ -27,7 +27,7 @@ import { useCashoutMode } from './useCashoutMode';
 import { RESULT_LABEL, RESULTS, SITUATIONS, type Bet, type BetInput, type Leg, type Result, type Situation, type WouldHave, type Money } from '@/lib/types';
 import { WouldaChip } from './Woulda';
 import { useUnitsView } from './Money';
-import { asUnitBets, formatUnits, readStake, toUnits } from '@/lib/units';
+import { asUnitBets, formatUnits, perUnit, readStake, toUnits, type UnitBets } from '@/lib/units';
 import type { Field } from '@/lib/autocomplete';
 import { useApp } from './AppProvider';
 import { useFolds, type FoldControl } from './useFolds';
@@ -812,15 +812,14 @@ function BlockTotal({ dutch, shots, twin }: { dutch: Bet[]; shots: Bet[][]; twin
   const money = dutch[0]!.money;
   const [unitsView] = useUnitsView();
   const wantUnits = unitsView || money === 'hypothetical';
-  const ud = wantUnits ? asUnitBets(dutch) : null;
-  const ush = wantUnits ? shots.map((x) => asUnitBets(x)) : [];
-  const us = ud && ush.every((x): x is Bet[] => !!x) ? dutchWithShots(ud, ush) : null;
+  const u = wantUnits ? asUnitBets([...dutch, ...shots.flat()]) : null;
+  const inU = (bets: Bet[]) => bets.map((b) => u!.bets.find((x) => x.id === b.id)!);
   // BT-149: the other half's, made of its own bets
   const theirs = (bets: Bet[]) => {
     const mine = (own: Bet[]) => own.flatMap((b) => inHalf(b, bets) ?? []);
     return dutchWithShots(mine(dutch), shots.map(mine)).profit;
   };
-  const twinUnits = twin && us ? asUnitBets(twin) : null;
+  const twinUnits = twin && u ? asUnitBets(twin) : null;
   const tone = groupTone(s.outcome);
   return (
     <tr className={`border-b ${GROUP_END} bg-zinc-900/60`} data-testid="block-total" data-outcome={s.outcome} data-tone={tone}>
@@ -829,7 +828,7 @@ function BlockTotal({ dutch, shots, twin }: { dutch: Bet[]; shots: Bet[][]; twin
         Dutch + rollover: one bet
       </td>
       <td className={NUM} data-testid="profit" data-col="profit">
-        <ProfitText value={s.profit} pending={s.outcome === 'pending'} money={profitMoney(money)} units={us ? us.profit : null} twin={twin && { value: theirs(twin), units: twinUnits && theirs(twinUnits) }} />
+        <ProfitText value={s.profit} pending={s.outcome === 'pending'} money={profitMoney(money)} units={u && dutchWithShots(inU(dutch), shots.map(inU)).profit / u.per} twin={twin && { value: theirs(twin), units: twinUnits && theirs(twinUnits.bets) / twinUnits.per }} />
       </td>
       <td className={CELL} data-col="result">
         <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${TONE_BADGE[tone]}`} data-testid="result">
@@ -860,11 +859,11 @@ function RolloverNotesRow({ rolloverId, bets, control }: { rolloverId: string; b
 }
 
 /** A dutch still playing: what it makes if each pending split wins alone, and if they all win (src/lib/dutchIfs.ts). */
-function DutchIfs({ bets, unitBets, money }: { bets: Bet[]; unitBets: Bet[] | null; money: Bet['money'] }) {
+function DutchIfs({ bets, unitBets, money }: { bets: Bet[]; unitBets: UnitBets | null; money: Bet['money'] }) {
   const { names } = useApp();
   const ifs = dutchIfs(bets);
   if (!ifs.length) return null;
-  const units = unitBets ? dutchIfs(unitBets) : null;
+  const units = unitBets ? dutchIfs(unitBets.bets) : null;
   const name = (id: string) => {
     const b = bets.find((x) => x.id === id);
     return b ? tidyText(betLabel(b), names) : '';
@@ -875,7 +874,7 @@ function DutchIfs({ bets, unitBets, money }: { bets: Bet[]; unitBets: Bet[] | nu
         <span key={x.all ? 'all' : x.wins[0]} className="whitespace-nowrap" data-testid="dutch-if" data-all={x.all || undefined}>
           {i > 0 && <span className="text-zinc-600"> · </span>}
           {x.all ? (x.wins.length === 2 ? 'Both win' : `All ${x.wins.length} win`) : <>If <span className="text-zinc-300">{name(x.wins[0]!)}</span> wins</>}{' '}
-          <ProfitText value={x.profit} money={profitMoney(money)} units={units ? (units[i]?.profit ?? null) : null} />
+          <ProfitText value={x.profit} money={profitMoney(money)} units={units?.[i] ? units[i].profit / unitBets!.per : null} />
         </span>
       ))}
     </div>
@@ -898,11 +897,11 @@ function DutchGroup({ bets, dutchId, twin, was, day, folds, selected, multi, des
   // BT-38: the units view, when every split has a unit size
   const [unitsView] = useUnitsView();
   const ub = unitsView || bets[0]!.money === 'hypothetical' ? asUnitBets(bets) : null;
-  const us = ub ? dutchSummary(ub) : null;
+  const us = ub && perUnit(dutchSummary(ub.bets), ub.per, ['stake', 'profit']);
   // BT-149
   const ts = twin && dutchSummary(twin);
   const twinUnits = twin && us ? asUnitBets(twin) : null;
-  const tus = twinUnits && dutchSummary(twinUnits);
+  const tus = twinUnits && perUnit(dutchSummary(twinUnits.bets), twinUnits.per, ['stake', 'profit']);
   const tone = groupTone(s.outcome);
   const money = bets[0]!.money;
   const names = bets.map((b) => tidyText(betLabel(b), nameCasing)).join(' / ');
@@ -1171,11 +1170,11 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, folds, selected,
   // BT-38: the units view, when every bet of the chain has a unit size
   const [unitsView] = useUnitsView();
   const ub = unitsView || raw[0]!.money === 'hypothetical' ? asUnitBets(raw) : null;
-  const us = ub ? chainSummary(ub) : null;
+  const us = ub && perUnit(chainSummary(ub.bets), ub.per, ['stake', 'profit']);
   // BT-149
   const ts = twin && chainSummary(twin, allBets);
   const twinUnits = twin && us ? asUnitBets(twin) : null;
-  const tus = twinUnits && chainSummary(twinUnits);
+  const tus = twinUnits && perUnit(chainSummary(twinUnits.bets), twinUnits.per, ['stake', 'profit']);
   const tone = groupTone(chainPending(s.outcome) ? 'pending' : (s.outcome as GroupOutcome));
   const money = bets[0]!.money;
   const key = `rollover:${rolloverId}`;
@@ -1687,7 +1686,7 @@ function DutchRungRow({ splits, n, groupTone: rail, current, selected, onSelect,
   const s = dutchSummary(splits);
   const money = splits[0]!.money;
   const ub = unitsView || money === 'hypothetical' ? asUnitBets(splits) : null;
-  const us = ub && dutchSummary(ub);
+  const us = ub && perUnit(dutchSummary(ub.bets), ub.per, ['stake', 'profit']);
   const tone = groupTone(s.outcome);
   const ish = isDutchIsh(splits);
   const profitOf = (bets: Bet[]) => bets.reduce((t, b) => t + ownProfit(b), 0);
@@ -1720,7 +1719,7 @@ function DutchRungRow({ splits, n, groupTone: rail, current, selected, onSelect,
         {formatOdds(s.combinedOdds, 2)}
       </td>
       <td className={NUM} data-testid="profit" data-col="profit">
-        <ProfitText value={profitOf(splits)} pending={s.outcome === 'pending'} money={profitMoney(money)} units={ub ? profitOf(ub) : null} />
+        <ProfitText value={profitOf(splits)} pending={s.outcome === 'pending'} money={profitMoney(money)} units={ub && profitOf(ub.bets) / ub.per} />
       </td>
       <td className={CELL} data-col="result">
         <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${TONE_BADGE[tone]}`} title={missesTitle(dutchHits(splits))} data-testid="result">

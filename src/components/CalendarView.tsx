@@ -30,9 +30,10 @@ const toneName = (n: number | null) => (n == null ? 'none' : n > 0 ? 'green' : n
 const record = (w: number, l: number) => (w + l > 0 ? `${w}W-${l}L` : '');
 
 interface Props {
+  /** The bets of the money shown. */
   bets: Bet[];
-  /** BT-91: the bets of the money shown, not in units, for the day panel's cards. */
-  cardBets: Bet[];
+  /** The figures are in units (`fmt` then writes units). */
+  units: boolean;
   month: string;
   today: string;
   setMonth(month: string | null): void;
@@ -43,8 +44,8 @@ interface Props {
   openWeek(monday: string): void;
 }
 
-export function CalendarView({ bets, cardBets, month, today, setMonth, fmt, openHref, openWeek }: Props) {
-  const cal = useMemo(() => calendarMonth(bets, month, today), [bets, month, today]);
+export function CalendarView({ bets, units, month, today, setMonth, fmt, openHref, openWeek }: Props) {
+  const cal = useMemo(() => calendarMonth(bets, month, today, units), [bets, month, today, units]);
   // BT-91: the day whose panel is open
   const [open, setOpen] = useView<string | null>(OPEN_DAY, null);
   const days = useMemo(() => betDays(bets), [bets]);
@@ -161,7 +162,7 @@ export function CalendarView({ bets, cardBets, month, today, setMonth, fmt, open
           <DayPanel
             date={open}
             day={openDay}
-            bets={cardBets}
+            bets={bets}
             fmt={fmt}
             close={() => setOpen(null)}
             step={stepTo}

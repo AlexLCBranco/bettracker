@@ -6,9 +6,10 @@
 import { addDays } from './dates';
 import { countBets, groupRows, rowBets } from './dutch';
 import { bankedItems, bankedTotals, collapseRollovers } from './rollover';
-import { summarize } from './stats';
+import { summarize, summarizeUnits } from './stats';
 import { rowDate, weekStart } from './table';
 import type { Bet } from './types';
+import { asUnitBets } from './units';
 
 export interface CalendarDay {
   date: string;
@@ -74,20 +75,25 @@ export const monthTitle = (month: string) => `${MONTH_NAMES[Number(month.slice(5
 
 const hasSettled = (bets: Bet[]) => collapseRollovers(bets).some((b) => b.result !== 'pending');
 
-function figures(bets: Bet[]) {
-  const s = summarize(bets);
+function figures(bets: Bet[], units: boolean) {
+  const s = (units && summarizeUnits(bets)) || summarize(bets);
   return { bets: s.betCount, net: hasSettled(bets) ? s.netProfit : null, wins: s.wins, losses: s.losses, pending: s.pendingCount, wagered: s.totalWagered, roi: s.roi };
 }
 
-/** The month's grid: every week that has a day of the month, Monday first. `today` outlines its day. */
-export function calendarMonth(bets: Bet[], month: string, today: string): CalendarMonth {
+/**
+ * The month's grid: every week that has a day of the month, Monday first. `today` outlines its day. `units`: every
+ * amount in units, when the bets can be counted so; each day, week and month is worked out on its own (BT-190).
+ */
+export function calendarMonth(bets: Bet[], month: string, today: string, units = false): CalendarMonth {
   const first = `${month}-01`;
   const last = addDays(`${addMonths(month, 1)}-01`, -1);
   const start = weekStart(first);
   const end = addDays(weekStart(last), 6);
 
   // each table row on its day, whole (a dutch is never split across days)
-  const items = new Map(bankedItems(bets).map((it) => [it.rolloverId, it]));
+  const u = units ? asUnitBets(bets) : null;
+  const per = u?.per ?? 1;
+  const items = new Map(bankedItems(u?.bets ?? bets).map((it) => [it.rolloverId, it]));
   const bankedOn = new Map<string, ReturnType<typeof bankedItems>>();
   const byDay = new Map<string, Bet[]>();
   for (const r of groupRows(bets)) {
@@ -112,13 +118,13 @@ export function calendarMonth(bets: Bet[], month: string, today: string): Calend
         day: Number(date.slice(8)),
         inMonth: date.slice(0, 7) === month,
         isToday: date === today,
-        ...figures(own),
+        ...figures(own, !!u),
         pending: pendingOf(own),
-        banked: { count: its.length, totals: bankedTotals(its) },
+        banked: { count: its.length, totals: bankedTotals(its).map((t) => ({ ...t, amount: t.amount / per })) },
         strength: 0,
       });
     }
-    const w = figures(days.flatMap((d) => byDay.get(d.date) ?? []));
+    const w = figures(days.flatMap((d) => byDay.get(d.date) ?? []), !!u);
     weeks.push({ from: mon, to: addDays(mon, 6), days, net: w.net, wins: w.wins, losses: w.losses, bets: w.bets });
   }
 
@@ -128,7 +134,7 @@ export function calendarMonth(bets: Bet[], month: string, today: string): Calend
     if (!d.net || biggest === 0) continue;
     d.strength = Math.min(4, Math.max(1, Math.ceil((Math.abs(d.net) / biggest) * 4))) as CalendarDay['strength'];
   }
-  const m = figures(inMonth.flatMap((d) => byDay.get(d.date) ?? []));
+  const m = figures(inMonth.flatMap((d) => byDay.get(d.date) ?? []), !!u);
   return {
     month,
     weeks,

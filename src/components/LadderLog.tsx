@@ -177,9 +177,9 @@ function MoneyRecord({ money, items, titled }: { money: Exclude<MoneyScope, 'bot
   const [unitsView] = useUnitsView();
   const r = useMemo(() => {
     const u = unitsView ? asUnitBets(items.flatMap((x) => x.bets)) : null;
-    return { units: !!u, ...ladderRecord(u ? ladderItems(u) : items) };
+    return { per: u?.per, ...ladderRecord(u ? ladderItems(u.bets) : items) };
   }, [items, unitsView]);
-  const fmt = (n: number) => (r.units ? formatUnits(n, true) : formatMoney(n, profitMoney(money), true));
+  const fmt = (n: number) => (r.per ? formatUnits(n / r.per, true) : formatMoney(n, profitMoney(money), true));
   const { best, avgRungs, reachedGoal, withGoal } = r.report;
   return (
     <div className="space-y-4" data-testid="ladder-record" data-money={money}>

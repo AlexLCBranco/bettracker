@@ -12,15 +12,17 @@ const GRID = '#27272a';
 
 /**
  * Cumulative profit by game date. Dates stay strings ("YYYY-MM-DD"), formatted without Date parsing. BT-72: the worst
- * drop from a peak is shaded, with a line under the chart; `units` counts every amount in units (BT-38).
+ * drop from a peak is shaded, with a line under the chart; `per`: every amount in units, this much of it being 1u (BT-38).
  */
-export function ProfitChart({ bets, money = 'real', units = false }: { bets: Bet[]; money?: MoneyScope; units?: boolean }) {
-  const data = cumulativeProfit(bets);
+export function ProfitChart({ bets, money = 'real', per = null }: { bets: Bet[]; money?: MoneyScope; per?: number | null }) {
+  const points = cumulativeProfit(bets);
+  const scale = per ?? 1;
+  const data = points.map((p) => ({ ...p, profit: p.profit / scale, cumulative: p.cumulative / scale }));
   if (data.length === 0) return <p className="grid h-64 place-items-center text-sm text-zinc-500">Settle some bets to see your performance chart.</p>;
-  const fmt = (n: number, signed = false) => (units ? formatUnits(n, signed) : formatMoney(n, money, signed));
+  const fmt = (n: number, signed = false) => (per ? formatUnits(n, signed) : formatMoney(n, money, signed));
   const last = data[data.length - 1]!.cumulative;
   const color = last >= 0 ? '#34d399' : '#f87171';
-  const dd = drawdown(data);
+  const dd = drawdown(points);
   const span = (d: string | null) => (d ? formatShortDate(d) : 'start');
   return (
     <>
@@ -52,12 +54,12 @@ export function ProfitChart({ bets, money = 'real', units = false }: { bets: Bet
       <p className="mt-2 text-xs tabular-nums text-zinc-400" data-testid="drawdown">
         {dd.max ? (
           <>
-            Worst drop: <span className="text-red-400" data-testid="drawdown-max">{fmt(-dd.max.amount, true)}</span> ({span(dd.max.from)} → {span(dd.max.to)}) ·{' '}
+            Worst drop: <span className="text-red-400" data-testid="drawdown-max">{fmt(-dd.max.amount / scale, true)}</span> ({span(dd.max.from)} → {span(dd.max.to)}) ·{' '}
           </>
         ) : (
           'No drop from a peak yet · '
         )}
-        <span data-testid="drawdown-now">{dd.current > 0 ? `Now: ${fmt(dd.current)} under the peak` : 'Now: at a new high'}</span>
+        <span data-testid="drawdown-now">{dd.current > 0 ? `Now: ${fmt(dd.current / scale)} under the peak` : 'Now: at a new high'}</span>
       </p>
     </>
   );

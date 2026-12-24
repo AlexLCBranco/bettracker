@@ -69,19 +69,45 @@ export const toUnits = (amount: number, unitSize: number | null | undefined): nu
 /** The typing preview: "1,5u = H$ 150,00". */
 export const previewText = (units: number, amount: number, money: Money, fmt: (n: number, m: Money) => string) => `${formatUnits(units)} = ${fmt(amount, money)}`;
 
+/** Bets on one scale, for the units view: `per` of their amounts is 1u. */
+export interface UnitBets<T = Bet> {
+  bets: T[];
+  per: number;
+}
+
+/** What 1u is when bets of different unit sizes are counted together: so large that rounding to cents rounds no unit. */
+const MIXED = 1_000_000;
+
 /**
- * The bets as the units view counts them: every amount (stake, cash-out) divided by its bet's unit size, so the usual
- * money functions (profit, summarize, breakdown) give units. Null when any bet has no unit size or the bets mix money
- * types (units of different types are never added together): the caller then shows money.
+ * BT-190: the bets as the units view counts them. The usual money functions (profit, summarize, breakdown) read `bets`,
+ * and what they give is divided by `per` ONCE, at the end (`perUnit`), so a units total is the money total in units.
+ * Bets of one unit size stay in their own money; of different sizes, each is put on one scale. Null when any bet has no
+ * unit size or the bets mix money types (units of different types are never added together): the caller then shows money.
  */
-export function asUnitBets<T extends Pick<Bet, 'stake' | 'cashout' | 'unitSize' | 'money' | 'toLadder' | 'fromWin' | 'waits' | 'ladder'>>(bets: T[]): T[] | null {
+export function asUnitBets<T extends Pick<Bet, 'stake' | 'cashout' | 'unitSize' | 'money' | 'toLadder' | 'fromWin' | 'waits' | 'ladder'>>(bets: T[]): UnitBets<T> | null {
   if (!bets.length) return null;
-  const money = bets[0]!.money;
-  const out: T[] = [];
-  for (const b of bets) {
-    if (!b.unitSize || b.money !== money) return null;
-    out.push({ ...b, stake: b.stake / b.unitSize, cashout: b.cashout == null ? null : b.cashout / b.unitSize, ...(b.toLadder ? { toLadder: { ...b.toLadder, amount: b.toLadder.amount / b.unitSize } } : {}), ...(b.fromWin ? { fromWin: b.fromWin / b.unitSize } : {}), ...(b.waits ? { waits: b.waits / b.unitSize } : {}), ...(b.ladder?.added ? { ladder: scaleAdded(b.ladder, 1 / b.unitSize) } : {}) });
-  }
+  const { money, unitSize: size } = bets[0]!;
+  if (!size || bets.some((b) => !b.unitSize || b.money !== money)) return null;
+  if (bets.every((b) => b.unitSize === size)) return { bets, per: size };
+  const scaled = bets.map((b): T => {
+    const k = MIXED / b.unitSize!;
+    return {
+      ...b,
+      stake: b.stake * k,
+      cashout: b.cashout == null ? null : b.cashout * k,
+      ...(b.toLadder ? { toLadder: { ...b.toLadder, amount: b.toLadder.amount * k } } : {}),
+      ...(b.fromWin ? { fromWin: b.fromWin * k } : {}),
+      ...(b.waits ? { waits: b.waits * k } : {}),
+      ...(b.ladder ? { ladder: { ...scaleAdded(b.ladder, k), ...(b.ladder.goalAmount != null ? { goalAmount: b.ladder.goalAmount * k } : {}) } } : {}),
+    };
+  });
+  return { bets: scaled, per: MIXED };
+}
+
+/** `o` with its amounts (`keys`) in units. Not rounded: `formatUnits` rounds what is shown. */
+export function perUnit<T extends object>(o: T, per: number, keys: readonly (keyof T)[]): T {
+  const out = { ...o };
+  for (const k of keys) out[k] = ((o[k] as number) / per) as T[keyof T];
   return out;
 }
 

@@ -191,7 +191,7 @@ describe('where else it shows', () => {
     expect(shown.ladder!.added![0]!.amount).toBeCloseTo(50);
     expect(toStoredPatch({ ladder: shown.ladder }, b, 150).ladder!.added![0]!.amount).toBeCloseTo(100 / 3, 9);
     const units = asUnitBets(two({ result: 'lost' }).map((x) => ({ ...x, unitSize: 50 })))!;
-    expect(chainSummary(units).profit).toBe(-3);
+    expect(chainSummary(units.bets).profit / units.per).toBe(-3);
   });
   it('on the whiteboard: the rung says it, and the line what is next', () => {
     const texts = (s: string) => s.replace(/\s/g, ' ');

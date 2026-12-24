@@ -111,7 +111,7 @@ function record(kind: MarketRecord['kind'], key: string, label: string, on: Bet[
     net: MONEY.flatMap((money) => {
       const mine = bets.filter((b) => b.money === money);
       const units = asUnitBets(mine);
-      return mine.length ? [{ money, paid: profitMoney(money), profit: sum(mine), units: units && sum(units) }] : [];
+      return mine.length ? [{ money, paid: profitMoney(money), profit: sum(mine), units: units && sum(units.bets) / units.per }] : [];
     }),
     last: settled
       .sort(([, a], [, b]) => newest(b).localeCompare(newest(a)))

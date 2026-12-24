@@ -36,18 +36,6 @@ Blocked: waits for gauntlet GT-111
 **Tests:** unit: the split on a fixture with every choice, both answers and no answer, wins and losses; "Both" as two bets. e2e: the section appears with one Angle bet.
 **Estimate:** build ~35 min · suite ~5 min
 
-### BT-190 — Units totals add up like the cards
-**In short:** A day's total in units is the same number you get by adding its cards.
-**Batch:** I
-**Why (owner, 2026-12-23, on Tue 22 Dec: header "+0,48u", cards +0,75u, +0,75u and -1u):** "is the math right here?"
-**Read in the code (Claude chat):** in the units view every stake is divided by its unit size (`asUnitBets`, src/lib/units.ts) and `profit` (src/lib/money.ts) rounds each bet to 2 decimals, in units. A dutch split of 0,4539u loses the rest. In money the day is H$ 747,52 + 747,52 - 1.000,00 = H$ 495,04 = 0,495u; the header says 0,48u.
-**What:**
-- Every units total (day panel, calendar day, week and month, the net header, Tonight, Analytics) is worked out in money and divided by the unit size once, at the end, when its bets share one unit size. When unit sizes differ: add each bet's unrounded units and round the total once.
-- A card's own figure and the totals come from the same maths.
-- The money view does not change.
-**Tests:** unit: the 22 Dec case (two double-won dutches at 3.85 / 3.20 with the extra on a ladder, one lost dutch, 1u each, H$ 1.000,00 per unit) gives +0,5u, and the money view gives +H$ 495,04. e2e: that day's header equals the sum of its cards.
-**Estimate:** build ~30 min · suite ~5 min
-
 ### BT-191 — Tonight: football only from My Slate, and hide a sport
 **In short:** The Tonight games list shows football only for the games picked in footykit's My Slate, and any sport can be hidden with one click.
 **Batch:** I

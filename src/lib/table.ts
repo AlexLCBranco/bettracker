@@ -164,7 +164,7 @@ function netsOf(all: Bet[]): DayNet[] {
     .filter((m) => sums.has(m))
     .map((money) => {
       const ub = asUnitBets(all.filter((b) => profitMoney(b.money) === money));
-      const units = ub ? round2(collapseRollovers(ub).reduce((t, b) => t + (b.result === 'pending' ? 0 : profit(b)), 0)) : null;
+      const units = ub ? round2(collapseRollovers(ub.bets).reduce((t, b) => t + (b.result === 'pending' ? 0 : profit(b)), 0)) / ub.per : null;
       return { money, value: round2(sums.get(money)!), units };
     });
 }

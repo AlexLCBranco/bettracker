@@ -166,6 +166,7 @@ the whole website, but a redesign wider than a backlog item asks for is talked t
   bets is pending. Money figures (net profit, ROI, wagered, pending amount) stay bet by bet, with one exception: what a double win
   put on a ladder is the ladder's, not the dutch's (BT-138, next line).
   No settled bets → "-", never NaN.
+- A units total (BT-190): never divide bets by their unit size and add those up. `asUnitBets` (`src/lib/units.ts`) gives `{ bets, per }`: run the money function on `bets`, then divide what it gives by `per` once (`perUnit`, `summarizeUnits`).
 - No paid services. Quick-add parsing is rule-based (no AI).
 
 ## Testing policy

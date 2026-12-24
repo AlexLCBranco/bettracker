@@ -27,7 +27,7 @@ import { cashoutVerdict } from '@/lib/woulda';
 import { AnalyticsHeadline, type AnalyticsGroup } from '@/components/Headline';
 import { moneyGroups } from '@/lib/headline';
 import { bestWorst } from '@/lib/bestWorst';
-import { summarize } from '@/lib/stats';
+import { summarize, summarizeUnits } from '@/lib/stats';
 import { filterBets, NO_FILTERS } from '@/lib/filters';
 import { periodRange, previousRange } from '@/lib/period';
 import { todayISO } from '@/lib/dates';
@@ -101,15 +101,14 @@ function Analytics() {
   // BT-38: the units view counts every amount in units (ROI and win rate do not change), when all bets have a unit size
   const [unitsView] = useUnitsView();
   const unitBets = useMemo(() => (unitsView ? asUnitBets(money) : null), [unitsView, money]);
-  const bets = unitBets ?? money;
+  const bets = unitBets?.bets ?? money;
   // BT-104
   const ot = useMemo(() => overtimeSummary(bets), [bets]);
-  const fmt = (n: number, signed = false, m: MoneyScope = scope) => (unitBets ? formatUnits(n, signed) : formatMoney(n, m, signed));
+  const fmt = (n: number, signed = false, m: MoneyScope = scope) => (unitBets ? formatUnits(n / unitBets.per, signed) : formatMoney(n, m, signed));
   // BT-69: the Calendar has its own month (in the address), over every bet of the money scope, not the period
   const month = isMonth(params.get('month')) ? params.get('month')! : today.slice(0, 7);
   const setMonth = (m: string | null) => views.go(m ? `/analytics?tab=calendar&month=${m}` : '/analytics?tab=calendar');
-  const calBets = useMemo(() => (unitsView ? asUnitBets(scoped) : null) ?? scoped, [unitsView, scoped]);
-  const calUnits = unitsView && calBets !== scoped;
+  const calUnits = useMemo(() => unitsView && !!asUnitBets(scoped), [unitsView, scoped]);
   const calFmt = (n: number, signed = false, m: MoneyScope = scope) => (calUnits ? formatUnits(n, signed) : formatMoney(n, m, signed));
   const [dim, setDim] = useView<Dimension>('by', 'sport');
   const [sort, setSort] = useView<SortKey>('sort', 'natural');
@@ -133,12 +132,13 @@ function Analytics() {
     () =>
       moneyGroups(money, scope).map((g) => {
         const u = unitsView ? asUnitBets(g.bets) : null;
-        const counted = u ?? g.bets;
+        const { best, worst } = bestWorst(u?.bets ?? g.bets, dutchNotes);
+        const inUnits = (s: typeof best) => (s && u ? { ...s, profit: s.profit / u.per } : s);
         // BT-63: the same money type over the previous period, counted the same way (none without settled bets)
         const prevBets = previous ? moneyGroups(previous, scope).find((p) => p.money === g.money)?.bets ?? [] : [];
-        const prevUnits = unitsView ? asUnitBets(prevBets) : null;
+        const prevUnits = unitsView ? summarizeUnits(prevBets) : null;
         const comparable = prevBets.some((b) => b.result !== 'pending') && !!prevUnits === !!u;
-        return { money: g.money, units: !!u, summary: summarize(counted), ...bestWorst(counted, dutchNotes), previous: comparable ? summarize(prevUnits ?? prevBets) : null };
+        return { money: g.money, units: !!u, summary: (u && summarizeUnits(g.bets)) ?? summarize(g.bets), best: inUnits(best), worst: inUnits(worst), previous: comparable ? (prevUnits ?? summarize(prevBets)) : null };
       }),
     [money, previous, scope, unitsView, dutchNotes],
   );
@@ -187,7 +187,7 @@ function Analytics() {
           {/* BT-26: moved here from the dashboard */}
           <section className="card p-5">
             <h2 className="mb-3 font-semibold">Performance Over Time</h2>
-            <ProfitChart bets={bets} money={scope} units={!!unitBets} />
+            <ProfitChart bets={bets} money={scope} per={unitBets?.per} />
           </section>
           {/* BT-96 */}
           <LineHits bets={money} />
@@ -248,7 +248,7 @@ function Analytics() {
                   {split ? (
                     blocks.map(({ total, rows: parts }) => {
                       const sport: GroupFilter = { kind: 'sport', key: total.key };
-                      const same = { maxAbsProfit, scope, fmt, units: !!unitBets };
+                      const same = { maxAbsProfit, scope, fmt, per: unitBets?.per };
                       return (
                         <tbody key={total.key} data-testid="sport-block">
                           <tr>
@@ -266,7 +266,7 @@ function Analytics() {
                   ) : (
                     <tbody>
                       {sorted.map((r) => (
-                        <BreakdownRow key={r.key} r={r} maxAbsProfit={maxAbsProfit} scope={scope} fmt={fmt} units={!!unitBets} open={() => router.push(groupHref([{ kind: dim, key: r.key }]))} />
+                        <BreakdownRow key={r.key} r={r} maxAbsProfit={maxAbsProfit} scope={scope} fmt={fmt} per={unitBets?.per} open={() => router.push(groupHref([{ kind: dim, key: r.key }]))} />
                       ))}
                     </tbody>
                   )}
@@ -280,12 +280,12 @@ function Analytics() {
       )}
       {tab === 'calendar' && (
         <CalendarView
-          bets={calBets}
+          bets={scoped}
+          units={calUnits}
           month={month}
           today={today}
           setMonth={setMonth}
           fmt={calFmt}
-          cardBets={scoped}
           openHref={(h) => router.push(h)}
           openWeek={(w) => router.push(groupHref([{ kind: 'week', key: w }]))}
         />
@@ -360,7 +360,7 @@ function Analytics() {
 
                 <div className="grid gap-6 xl:grid-cols-2">
                   {/* BT-85: full width, it has two more columns than the other tables */}
-                  <DutchTable label="By type" rows={byType} scope={scope} fmt={fmt} units={!!unitBets} kind="dutchType" extra={TYPE_EXTRA} className="xl:col-span-2" />
+                  <DutchTable label="By type" rows={byType} scope={scope} fmt={fmt} per={unitBets?.per} kind="dutchType" extra={TYPE_EXTRA} className="xl:col-span-2" />
                   <div>
                     <h3 className="mb-2 text-sm font-medium text-zinc-300">Which split hits</h3>
                     <table className="w-full text-sm" aria-label="Which split hits">
@@ -396,12 +396,12 @@ function Analytics() {
                     rows={dutchKind ? dutches.byLevel.map((r) => ({ ...r, label: `${DUTCH_TYPE_LABEL[dutchKind]} · ${r.label}` })) : dutches.byLevel}
                     scope={scope}
                     fmt={fmt}
-                    units={!!unitBets}
+                    per={unitBets?.per}
                     kind="dutchLevel"
                     also={dutchKind ? [{ kind: 'dutchType', key: dutchKind }] : []}
                   />
-                  <DutchTable label="By number of splits" rows={dutches.bySplits} scope={scope} fmt={fmt} units={!!unitBets} kind="dutchSplits" />
-                  <DutchTable label="By combined odds" rows={dutches.byOdds} scope={scope} fmt={fmt} units={!!unitBets} kind="dutchOdds" />
+                  <DutchTable label="By number of splits" rows={dutches.bySplits} scope={scope} fmt={fmt} per={unitBets?.per} kind="dutchSplits" />
+                  <DutchTable label="By combined odds" rows={dutches.byOdds} scope={scope} fmt={fmt} per={unitBets?.per} kind="dutchOdds" />
                 </div>
               </div>
             )}
@@ -518,7 +518,7 @@ function Analytics() {
 }
 
 /** `name`: what the row is called to a screen reader when its label alone is not enough. `total`: a block's total line (no bar: the bars compare its rows). */
-function BreakdownRow({ r, maxAbsProfit, scope, fmt, units, open, extra, name = r.label, total }: { r: Row; maxAbsProfit: number; scope: MoneyScope; fmt(n: number): string; units: boolean; open?(): void; extra?: ReactNode; name?: string; total?: boolean }) {
+function BreakdownRow({ r, maxAbsProfit, scope, fmt, per, open, extra, name = r.label, total }: { r: Row; maxAbsProfit: number; scope: MoneyScope; fmt(n: number): string; /** In units: what 1u is of its amounts. */ per?: number; open?(): void; extra?: ReactNode; name?: string; total?: boolean }) {
   const width = maxAbsProfit > 0 ? (Math.abs(r.profit) / maxAbsProfit) * 100 : 0;
   // BT-65: a small sample keeps its numbers but loses its colours, and says so on hover and by the count
   const small = isSmallSample(r);
@@ -552,7 +552,7 @@ function BreakdownRow({ r, maxAbsProfit, scope, fmt, units, open, extra, name = 
       </td>
       <td className="px-3 py-2 text-right tabular-nums" data-testid="cell-wagered">{fmt(r.wagered)}</td>
       <td className="px-3 py-2 text-right tabular-nums" data-testid="cell-profit">
-        <ProfitText value={r.profit} money={scope} units={units ? r.profit : null} muted={small} />
+        <ProfitText value={r.profit} money={scope} units={per ? r.profit / per : null} muted={small} />
       </td>
       <td className={`px-3 py-2 text-right tabular-nums ${small ? 'text-zinc-400' : tone(r.roi)}`} data-testid="cell-roi">{formatPercent(r.roi, true)}</td>
       {/* BT-71: green above the break-even rate, red below; a small sample stays uncoloured */}
@@ -597,7 +597,7 @@ const TYPE_EXTRA: DutchExtra = {
 
 type DutchExtra = { heads: { label: string; title: string }[]; cells(r: Row): ReactNode };
 
-function DutchTable({ label, rows, scope, fmt, units, kind, also = [], extra, className }: { label: string; rows: Row[]; scope: MoneyScope; fmt(n: number): string; units: boolean; kind: GroupKind; also?: GroupFilter[]; extra?: DutchExtra; className?: string }) {
+function DutchTable({ label, rows, scope, fmt, per, kind, also = [], extra, className }: { label: string; rows: Row[]; scope: MoneyScope; fmt(n: number): string; per?: number; kind: GroupKind; also?: GroupFilter[]; extra?: DutchExtra; className?: string }) {
   const router = useRouter();
   const maxAbsProfit = Math.max(...rows.map((r) => Math.abs(r.profit)), 0);
   return (
@@ -622,7 +622,7 @@ function DutchTable({ label, rows, scope, fmt, units, kind, also = [], extra, cl
         </thead>
         <tbody>
           {rows.map((r) => (
-            <BreakdownRow key={r.key} r={r} maxAbsProfit={maxAbsProfit} scope={scope} fmt={fmt} units={units} open={() => router.push(groupHref([...also, { kind, key: r.key }]))} extra={extra?.cells(r)} />
+            <BreakdownRow key={r.key} r={r} maxAbsProfit={maxAbsProfit} scope={scope} fmt={fmt} per={per} open={() => router.push(groupHref([...also, { kind, key: r.key }]))} extra={extra?.cells(r)} />
           ))}
         </tbody>
       </table>
