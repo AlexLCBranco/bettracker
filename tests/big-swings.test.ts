@@ -39,7 +39,8 @@ const pickOf = (n: SwingNight, label: string) => n.picks.find((p) => p.label ===
 describe('the worked example', () => {
   const [acuff, ...rest] = swings(night);
   it('is one night: 14,36u on two points', () => {
-    expect(rest).toEqual([]);
+    // the Kings of the rollovers' first bets are a night of their own (BT-218)
+    expect(rest.map((n) => [n.player, n.cost, n.paid])).toEqual([['Kings', 0, 3130]]);
     expect(acuff).toMatchObject({ player: 'Acuff', game: 'Mavericks vs Kings', sport: 'NBA', date: '2026-12-23' });
     expect(acuff!.cost).toBeCloseTo(-14362.35, 2);
     expect(u(nightMoney(acuff!).main)).toBe('-14,36u');
@@ -82,11 +83,12 @@ describe('what a pick was worth in a bet', () => {
   const combo = (results: Leg['result'][], result: Bet['result']) =>
     bet({ ...H, type: 'combination', betText: '', stake: 1000, odds: 4, result, legs: [leg({ ...on, selection: 'Acuff 30 pts', result: results[0] }), leg({ ...on, selection: 'Kings ML', result: results[1] })] });
   it('a combination: only when its other legs won', () => {
+    const acuffs = (b: Bet) => swings([b]).filter((n) => n.player === 'Acuff');
     expect(swings([combo(['lost', 'lost'], 'lost')])).toEqual([]);
-    expect(swings([combo(['lost', 'won'], 'lost')])[0]!.cost).toBe(-4000);
-    expect(swings([combo(['won', 'won'], 'won')])[0]!.paid).toBe(4000);
+    expect(acuffs(combo(['lost', 'won'], 'lost'))[0]!.cost).toBe(-4000);
+    expect(acuffs(combo(['won', 'won'], 'won'))[0]!.paid).toBe(4000);
     // it won, the other leg lost the bet: his number moved nothing
-    expect(swings([combo(['won', 'lost'], 'lost')])).toEqual([]);
+    expect(acuffs(combo(['won', 'lost'], 'lost'))).toEqual([]);
   });
   it('void, pending and cashed-out bets have none; a bonus bet by its winnings only', () => {
     for (const over of [{ result: 'void' }, { result: 'pending' }, { result: 'cash-out', cashout: 1500, wouldHave: 'won' }] as Partial<Bet>[]) expect(swings([one('Acuff 30 pts', { stake: 1000, ...over })])).toEqual([]);
@@ -107,14 +109,63 @@ describe('what a pick was worth in a bet', () => {
 });
 
 describe('the list', () => {
-  it('a quick bet with only a text joins the night; another day, or a team, does not', () => {
+  it('a quick bet with only a text joins the night; another day, or the game\'s total, does not', () => {
     const quick = bet({ ...H, betText: 'Acuff 30 pts', stake: 1000, result: 'lost', legs: [leg({ sport: '', game: '', market: '', selection: '', result: 'lost' })] });
-    const list = swings([one('Acuff 30 pts', { stake: 1000, result: 'lost' }), quick, one('Acuff 30 pts', { stake: 500, result: 'won', gameDate: '2026-12-20' }), one('Kings over 110.5', { stake: 9000, result: 'lost' })]);
+    const list = swings([one('Acuff 30 pts', { stake: 1000, result: 'lost' }), quick, one('Acuff 30 pts', { stake: 500, result: 'won', gameDate: '2026-12-20' }), one('over 220.5', { stake: 9000, result: 'lost' })]);
     expect(list.map((n) => [n.date, n.cost, n.paid])).toEqual([['2026-12-23', -4000, 0], ['2026-12-20', 0, 1000]]);
   });
   it('is ranked by size, won and lost alike, in blocks by sport', () => {
     const list = swings([one('Acuff 30 pts', { stake: 100, result: 'lost' }), one('Jokic 10 reb', { stake: 900, result: 'won' }), one('Haaland 2 goals', { stake: 500, result: 'won' }, { sport: 'Football', game: 'City vs Arsenal' })]);
     expect(list.map((n) => n.player)).toEqual(['Jokic', 'Haaland', 'Acuff']);
     expect(swingsBySport(list).map((s) => [s.label, s.nights.length])).toEqual([['NBA', 2], ['Football', 1]]);
+  });
+});
+
+// BT-218: the owner's 21 Dec 2026: Blazers @ Nets, "it killed the 2 no brainers and ladder"
+describe("a team's result", () => {
+  const D = { gameDate: '2026-12-21', placedDate: '2026-12-21' };
+  const nets = { game: 'Blazers @ Nets', market: 'ML' };
+  const ml = (selection: string, over: Partial<Bet>, l: Partial<Leg> = {}) => one(selection, { ...D, ...over }, { ...nets, ...l });
+  const two = (blazers: Leg['result'], nuggets: Leg['result'], over: Partial<Bet>) =>
+    bet({ ...H, ...D, type: 'combination', betText: '', result: 'lost', ...over, legs: [leg({ sport: 'NBA', game: 'Nuggets @ Jazz', market: 'ML', selection: 'Nuggets ML', result: nuggets }), leg({ sport: 'NBA', ...nets, selection: 'Blazers ML', result: blazers })] });
+  const rung1 = one('Acuff 10 ass', { gameDate: '2026-12-20', rolloverId: 'lad', ladder, stake: 1000, odds: 2, result: 'won', createdAt: at(1) }, { market: 'Assists' });
+  const bets = [
+    rung1,
+    two('lost', 'won', { rolloverId: 'lad', ladder, stake: 2000, odds: 2.5, createdAt: at(2) }),
+    ml('Blazers ML', { stake: 1000, odds: 1.5, result: 'lost', noBrainer: true }),
+    ml('Blazers', { stake: 2000, odds: 1.5, result: 'lost', noBrainer: true }),
+  ];
+
+  it('a lost moneyline is one night, its bets added: two solos, and the ladder at rung 2', () => {
+    const [night, ...rest] = swings(bets);
+    expect(rest.map((n) => n.player)).toEqual(['Acuff']);
+    expect(night).toMatchObject({ player: 'Blazers', team: 'nba|POR', game: 'Blazers @ Nets', date: '2026-12-21', cost: -(5000 + 1500 + 3000), paid: 0 });
+    expect(night!.picks.map((p) => [p.label, marginText(p)])).toEqual([['to win', 'lost']]);
+    expect(night!.picks[0]!.groups.map((g) => [g.kind, g.money])).toEqual([['ladder', -5000], ['solo', -4500]]);
+    expect(night!.picks[0]!.groups[0]!.bets[0]!.rung).toBe(2);
+    expect(filterSwings([night!], 'all', true)).toEqual([]);
+  });
+  it('its other leg lost too: no swing', () => {
+    expect(swings([two('lost', 'lost', { stake: 1000, odds: 2 })])).toEqual([]);
+  });
+  it('a won one paid; the two teams of a game are two nights', () => {
+    const list = swings([ml('Portland to win', { stake: 1000, odds: 1.5, result: 'won' }), ml('Nets W', { stake: 500, odds: 3, result: 'lost' }, { market: '' })]);
+    expect(list.map((n) => [n.team, n.cost, n.paid])).toEqual([['nba|BKN', -1500, 0], ['nba|POR', 0, 1500]].sort((a, b) => Math.abs(Number(b[1]) + Number(b[2])) - Math.abs(Number(a[1]) + Number(a[2]))));
+  });
+  it('a spread and its own total, with their lines; never the total of the game', () => {
+    const list = swings([
+      ml('Blazers -4,5', { stake: 1000, result: 'lost' }, { market: 'Spread' }),
+      ml('Blazers over 112.5 pts', { stake: 100, result: 'lost' }, { market: 'Team total', actual: '110' }),
+      ml('Blazers Nets over 220.5', { stake: 9000, result: 'lost' }, { market: 'Total' }),
+      ml('Blazers first to 20', { stake: 9000, result: 'lost' }, { market: 'Race' }),
+    ]);
+    expect(list).toHaveLength(1);
+    expect(list[0]!.picks.map((p) => [p.label, marginText(p)])).toEqual([['−4.5', 'lost'], ['over 112.5 pts', 'needed 113 · had 110 · missed by 3']]);
+  });
+  it('football: a draw turns a moneyline as any loss, also with no game typed; a tennis player is no team', () => {
+    const fb = { sport: 'Football', market: 'ML' };
+    expect(swings([ml('Arsenal ML', { stake: 1000, odds: 2, result: 'lost' }, { ...fb, game: 'City vs Arsenal', actual: '1-1' })])).toMatchObject([{ player: 'Arsenal', team: 'football|arsenal', cost: -2000 }]);
+    expect(swings([ml('Arsenal ML', { stake: 1000, odds: 2, result: 'lost' }, { ...fb, game: '' })])).toMatchObject([{ team: 'football|arsenal' }]);
+    expect(swings([ml('Sinner ML', { stake: 1000, odds: 2, result: 'lost' }, { sport: 'Tennis', game: 'Sinner vs Alcaraz' })])).toEqual([]);
   });
 });

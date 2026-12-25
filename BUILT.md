@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-25
+- BT-218 — Biggest swings counts a team's result too (v0.270.0)
+  A night where your bets hung on a team winning, its spread or its own total is in the list next to the players' nights, opens the same way, and its name leads to the team's page.
 - BT-217 — Analytics: a line each for injuries, coaching decisions, bullshit and blowouts (v0.269.0)
   Under the Overtime line, four lines say how many bets each one took (with the bullshit reasons and the kind of blowout counted), what they cost and your net without them; a click on the count opens those bets.
 - BT-216 — New labels: "UNDENIABLE BULLSHIT" with its reasons, and "Blowout" (v0.268.0)

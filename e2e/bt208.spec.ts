@@ -30,7 +30,8 @@ test('BT-208: the biggest night first, opened to its three groups of bets; near 
   await page.keyboard.press('Escape');
   const box = page.getByTestId('big-swings');
   const nights = box.getByTestId('swing-night');
-  await expect(nights).toHaveCount(2);
+  // the third: the Kings of the rollovers' first bets (BT-218)
+  await expect(nights).toHaveCount(3);
   const first = nights.first();
   await expect(first).toContainText('Acuff');
   await expect(first).toContainText('Mavericks @ Kings');
@@ -52,10 +53,10 @@ test('BT-208: the biggest night first, opened to its three groups of bets; near 
   await expect(first.getByTestId('swing-pick')).toHaveCount(1);
   // each click is a step of the browser's back
   await page.goBack();
-  await expect(nights).toHaveCount(2);
+  await expect(nights).toHaveCount(3);
 
   await box.getByRole('button', { name: 'Paid me' }).click();
-  await expect(nights).toHaveCount(2);
+  await expect(nights).toHaveCount(3);
   await box.getByRole('button', { name: 'Cost me' }).click();
   await expect(nights).toHaveCount(1);
   await expect(first.getByTestId('swing-other')).toHaveCount(0);

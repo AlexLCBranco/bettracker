@@ -1,4 +1,5 @@
-// BT-208: Analytics' "Biggest swings": the nights where the most money hung on one player's number. Pure;
+// BT-208: Analytics' "Biggest swings": the nights where the most money hung on one player's number, or (BT-218) on one
+// team's result: that it wins, its spread, its own total. Both teams of a game are two nights, as two players are. Pure;
 // src/components/BigSwings.tsx draws it.
 //
 // A pick's money in a bet is what that bet made minus what it would have made had the pick gone the other way, with
@@ -11,9 +12,10 @@
 // numbers, and a sum would hide both. A night's size is the bigger of the two.
 
 import { knownLegResults } from './actuals';
-import { markGameKey, teamOf } from './boxScore';
+import { markGameKey, nbaTeamName, teamOf } from './boxScore';
 import { betLabel } from './dutch';
 import { countsOf, gameLine, pickText } from './had';
+import { isMoneyline } from './labelStarters';
 import { subjectOf, whoId } from './marketRecord';
 import { ownProfit } from './money';
 import { normalize } from './normalize';
@@ -68,7 +70,10 @@ export interface SwingPick {
 
 export interface SwingNight {
   key: string;
+  /** The player, or the team. */
   player: string;
+  /** A team's: its id in "Players & teams" (src/lib/who.ts); null for a player. */
+  team: string | null;
   /** As typed; '' when no bet says it. */
   game: string;
   sport: string;
@@ -118,6 +123,7 @@ interface Said {
   whole: boolean;
   stat: string;
   who: { key: string; name: string };
+  team: boolean;
   text: string;
   game: string;
   sport: string;
@@ -125,33 +131,60 @@ interface Said {
   got: number | null;
 }
 
-/** What a leg says of a player's number; null for a team, a result, or no line. */
+const WINS = new Set(['ml', 'moneyline', 'money line', 'w', 'win', 'wins', 'to win']);
+const SPREAD = /^([+\-−–])\s*(\d+(?:[.,]\d+)?)\s*(?:pts?|points?|goals?|spread|handicap|hcp|ah)?$/i;
+/** After the team's name: its own total. "Nets over 220.5" after "Blazers" is the game's. */
+const TEAM_TOTAL = /^(?:(?:team\s+)?(?:total|tt)\s+)?(?:(?:over|under|o|u)\s*)?\d/i;
+
+/** A pick on the team's result, from the words after its name: that it wins, or its spread. */
+function resultIn(rest: string, market: string): { pick: string; label: string } | null {
+  const words = normalize(rest).replace(/\s+/g, ' ');
+  if (WINS.has(words) || (!words && isMoneyline(market))) return { pick: 'win', label: 'to win' };
+  const spread = SPREAD.exec(rest);
+  if (!spread) return null;
+  const by = `${spread[1] === '+' ? '+' : '−'}${spread[2]!.replace(',', '.')}`;
+  return { pick: `spread${by}`, label: by };
+}
+
+/** What a leg says of a player's number or a team's result; null for anything else. */
 function readLeg(b: Bet, leg: Leg, result: Result, teams: Map<string, string>, sides: Set<string>, names: NameCasing): Said | null {
   const solo = b.type === 'solo';
   const text = tidyText(solo ? pickText(leg.selection, b.betText) : leg.selection, names).trim();
   const own = partLine(text);
-  if (!own) return null;
   const who = subjectOf({ selection: text, game: '', sport: leg.sport }, teams);
-  if (!who || teamOf(teams, who.name) || sides.has(normalize(who.name))) return null;
+  if (!who) return null;
+  const rest = text.slice(who.name.length).trim();
+  const nba = teamOf(teams, who.name);
+  // only a team has a moneyline, but for the sports of one against one
+  const known = !!nba || sides.has(normalize(who.name));
+  const won = known || (leg.sport.trim() && !ONE_ON_ONE.test(leg.sport)) ? resultIn(rest, leg.market) : null;
+  const team = known || won?.pick === 'win';
+  if (team ? !won && !(own && TEAM_TOTAL.test(rest)) : !own) return null;
   const on = { part: solo ? b.part : leg.part, had: solo ? b.had : leg.had };
-  const total = gameLine(text, on);
-  const line = total ?? own;
-  const stat = statIn(text) ?? statIn(leg.market);
-  const statKey = stat?.key ?? normalize(leg.market);
-  const counts = countsOf({ ...leg, ...on, selection: text, result });
   const tag = partTag(on.part, solo ? b.timeLeft : leg.timeLeft);
-  const rest = text.slice(who.name.length).trim() || text;
-  return {
-    pick: total ? `${statKey}|${line.side}|${line.needed}` : `part|${on.part}|${normalize(text)}|${normalize((solo ? b.timeLeft : leg.timeLeft) ?? '')}`,
-    label: total ? [line.needed, line.side === 'under' ? 'or fewer' : '', stat?.words ?? leg.market.trim()].filter(Boolean).join(' ') : `${rest}${tag && !normalize(rest).includes(normalize(tag)) ? ` · ${tag}` : ''}`,
-    line,
-    whole: !!total,
-    stat: statKey,
-    who: { ...who, name: tidyText(who.name, names) },
+  const said = {
+    // "POR" is no name to read
+    who: { ...who, name: nba && nba === who.key && normalize(who.name) === normalize(nba) ? nbaTeamName(nba) : tidyText(who.name, names) },
+    team,
     text,
     game: leg.game.trim(),
     sport: leg.sport.trim(),
     had: on.had ?? null,
+  };
+  if (team && won) return { ...said, pick: `${won.pick}|${on.part ?? 'full'}|${normalize((solo ? b.timeLeft : leg.timeLeft) ?? '')}`, label: [won.label, tag].filter(Boolean).join(' · '), line: { side: 'over', needed: 0 }, whole: false, stat: 'result', got: null };
+  const total = gameLine(text, on);
+  const line = total ?? own!;
+  const stat = statIn(text) ?? statIn(leg.market);
+  const statKey = stat?.key ?? normalize(leg.market);
+  const counts = countsOf({ ...leg, ...on, selection: text, result });
+  const words = rest || text;
+  return {
+    ...said,
+    pick: total ? `${statKey}|${line.side}|${line.needed}` : `part|${on.part}|${normalize(text)}|${normalize((solo ? b.timeLeft : leg.timeLeft) ?? '')}`,
+    label: total && team ? words : total ? [line.needed, line.side === 'under' ? 'or fewer' : '', stat?.words ?? leg.market.trim()].filter(Boolean).join(' ') : `${words}${tag && !normalize(words).includes(normalize(tag)) ? ` · ${tag}` : ''}`,
+    line,
+    whole: !!total,
+    stat: statKey,
     got: counts && (total ? counts.game : counts.part),
   };
 }
@@ -195,7 +228,7 @@ export function biggestSwings(bets: Bet[], all: Bet[], teams: Map<string, string
   const chains = chainsOf(all);
   const sides = new Set(all.flatMap((b) => b.legs.flatMap((l) => (ONE_ON_ONE.test(l.sport) ? [] : splitGames(l.game).flatMap(gameTeams).map(normalize)))));
 
-  // every bet a player's number turned, by the night it was on
+  // every bet a player's number or a team's result turned, by the night it was on
   const nights = new Map<string, Found[]>();
   for (const b of bets) {
     if (b.result === 'pending' || b.result === 'void' || b.result === 'cash-out') continue;
@@ -274,7 +307,7 @@ function nightOf(key: string, found: Found[], { chains, all }: Context): SwingNi
     const { line } = said;
     return { key: k, label: said.label, won, money: sum(lines.map((l) => l.money)), needed: line.needed, under: line.side === 'under', got, margin: got == null ? null : round2(line.side === 'under' ? line.needed - got : got - line.needed), groups };
   });
-  return withPicks({ key: `${key}|${markGameKey(game)}`, player: found[0]!.said.who.name, game, sport: first((s) => s.sport) ?? '', date: found[0]!.bet.gameDate || found[0]!.bet.placedDate, cost: 0, paid: 0, picks: out });
+  return withPicks({ key: `${key}|${markGameKey(game)}`, player: found[0]!.said.who.name, team: found[0]!.said.team ? (first((s) => s.sport && whoId(s.sport, s.who.key)) ?? whoId('', found[0]!.said.who.key)) : null, game, sport: first((s) => s.sport) ?? '', date: found[0]!.bet.gameDate || found[0]!.bet.placedDate, cost: 0, paid: 0, picks: out });
 }
 
 const withPicks = (n: SwingNight, picks = n.picks): SwingNight => ({
