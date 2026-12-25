@@ -1,4 +1,4 @@
-// BT-150: the numbers sit near the names on a wide screen, nothing is cut on a narrow one, a no-brainer is yellow all across.
+// BT-150: the numbers sit near the names on a wide screen, nothing is cut on a narrow one, a no-brainer row has no fill (BT-222).
 import { createBet, expect, saved, test } from './helpers';
 
 for (const width of [1880, 1280])
@@ -60,12 +60,10 @@ for (const width of [1880, 1280])
       expect(new Set(xs).size, `${col}: ${xs}`).toBe(1);
     }
 
-    // yellow from the first cell to the last
+    // a no-brainer looks like the row of any other bet
     const tint = (l: typeof dutch) => l.evaluate((e) => getComputedStyle(e).backgroundColor);
     const cellsOf = page.locator(`[data-bet-id="${nb.id}"] > td`);
-    expect(await tint(cellsOf.first())).toBe(await tint(cellsOf.nth(1)));
-    expect(await tint(cellsOf.last())).toBe(await tint(cellsOf.nth(1)));
-    expect(await tint(cellsOf.nth(1))).not.toBe(await tint(page.locator(`[data-bet-id="${won.id}"] > td`).nth(1)));
+    expect(await tint(cellsOf.nth(1))).toBe(await tint(page.locator(`[data-bet-id="${won.id}"] > td`).nth(1)));
     await page.screenshot({ path: `test-results/bt150-${width}.png` });
 
     // the cash-out box fits its column too

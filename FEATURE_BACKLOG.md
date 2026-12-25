@@ -18,17 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-222 — No brainer: the yellow fill is gone, the chip stays
-**In short:** A no-brainer row looks like any other row; only its yellow "NO BRAINER" chip marks it.
-**Batch:** Q
-**Why (owner, 2026-12-25, in Claude chat, on a ladder with tinted rows):** "this shade of yellow is looking like a disease man gimme some better options here maybe no color just the no brainer highlight is enough everywhere not just ladders". Offered no fill, a side bar, or a fainter tint, he took no fill: "A the yellow label is enough".
-**What:**
-1. Take the fill off everywhere it is drawn: the Bets table's row (`NB_TINT`), a ladder's rung lines, the Ladders page, the day cards and the betkit's rows and ladder card (so the whiteboard loses it too).
-2. The chip keeps its yellow, its place and its menu. Nothing about what is a no brainer changes (`src/lib/noBrainer.ts`).
-3. This replaces BT-44's "highlight the whole cell" and BT-150's "yellow from end to end": update the line in CLAUDE.md.
-**Tests:** e2e: a no-brainer row, a no-brainer rung and the ladder card have the same background as their neighbours and still show the chip; unit on the kit's row classes.
-**Estimate:** build ~20 min · suite ~5 min
-
 ### BT-223 — "Watched": mark the games you watched, and see the split in Analytics
 **In short:** Each game can be marked watched or not watched once, every bet on it shows the mark, and Analytics compares the two.
 **Batch:** Q

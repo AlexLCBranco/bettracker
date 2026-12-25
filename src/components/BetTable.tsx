@@ -41,7 +41,7 @@ import { splitGames, tidyText } from '@/lib/tidy';
 import { DutchSettleButtons } from './DutchSettle';
 import { RowMenu, type MenuItem } from './RowMenu';
 import { GameTarget } from './GameEditor';
-import { isNoBrainer, LegNoBrainerButton, NB_TINT, NoBrainerButton, NoBrainerChip, useToggleLegNoBrainer, useToggleNoBrainer } from './NoBrainer';
+import { isNoBrainer, LegNoBrainerButton, NoBrainerButton, NoBrainerChip, useToggleLegNoBrainer, useToggleNoBrainer } from './NoBrainer';
 import { OccasionChips } from './Occasion';
 import { groupTags, occasionTags } from '@/lib/occasion';
 import { MissionMark } from './MissionMark';
@@ -170,7 +170,7 @@ function TierChip({ odds, banked }: { odds: number; banked?: boolean }) {
 const ROW = 'group scroll-mt-38 border-b border-zinc-900 hover:bg-zinc-900/50 data-[selected]:bg-emerald-500/[0.07] data-[multi]:bg-sky-500/[0.12] data-[multi]:hover:bg-sky-500/[0.16]';
 /** A dutch's or rollover's own row: a header over the bets under it, set apart from the rows above. */
 const GROUP_HEAD = 'bg-zinc-900/60 border-t border-t-zinc-700';
-/** BT-205: a rung's header line: a lighter band over the bets under it. An image, not a colour, so the selected, hover and no brainer tints go on top of it. */
+/** BT-205: a rung's header line: a lighter band over the bets under it. An image, not a colour, so the selected and hover tints go on top of it. */
 const RUNG_HEAD = 'bg-[linear-gradient(rgb(82_82_91/0.32),rgb(82_82_91/0.32))] border-t border-t-zinc-600';
 /** The last row of a group closes it. */
 const GROUP_END = 'border-b-zinc-700';
@@ -1097,7 +1097,7 @@ function DutchGroup({ bets, dutchId, twin, was, day, folds, selected, multi, des
   };
   return (
     <>
-      <tr className={`${ROW} ${GROUP_HEAD} ${nb ? NB_TINT : ''}`} data-no-brainer={nb || undefined} data-testid="dutch-row" data-dutch-id={dutchId} data-key={key} data-selected={isSel || undefined} data-multi={multi.has(key) || undefined} data-tone={tone} data-money={money} onClick={() => select(key)}>
+      <tr className={`${ROW} ${GROUP_HEAD}`} data-no-brainer={nb || undefined} data-testid="dutch-row" data-dutch-id={dutchId} data-key={key} data-selected={isSel || undefined} data-multi={multi.has(key) || undefined} data-tone={tone} data-money={money} onClick={() => select(key)}>
         <td className={`px-1 align-top ${TONE_RAIL[tone]}`}>
           <span className="inline-flex pt-1">
             <Chevron expanded={unfolded} noun="splits" onClick={() => folds.toggle(key)} />
@@ -1890,7 +1890,7 @@ function DutchRungRow({ splits, n, groupTone: rail, current, selected, onSelect,
         ...splits.flatMap((b) => (b.result === 'pending' ? [{ label: `Cash out ${tidyText(ownText(b.betText || betLabel(b), singles), names)}`, icon: RESULT_ICON['cash-out']!, settle: true, onClick: () => settle.startCashout(b.id) }] : [])),
       ];
   return (
-    <tr className={`${ROW} ${RUNG_HEAD} ${last ? GROUP_END : ''} ${nb ? NB_TINT : ''}`} data-no-brainer={nb || undefined} data-rung={n} data-testid="dutch-rung-row" data-dutch-id={id} data-child data-selected={selected || undefined} data-tone={tone} data-money={money} onClick={() => onSelect()}>
+    <tr className={`${ROW} ${RUNG_HEAD} ${last ? GROUP_END : ''}`} data-no-brainer={nb || undefined} data-rung={n} data-testid="dutch-rung-row" data-dutch-id={id} data-child data-selected={selected || undefined} data-tone={tone} data-money={money} onClick={() => onSelect()}>
       <td className={`relative px-1 align-top ${TONE_RAIL[rail]}`}>
         <Connector last={last} />
       </td>
@@ -1955,7 +1955,7 @@ function SoloRungRow({ b, twin, n, groupTone: rail, current, selected, onSelect,
   const [unitsView] = useUnitsView();
   const twinUnits = twin?.unitSize && (unitsView || twin.money === 'hypothetical') ? ownProfit(twin) / twin.unitSize : null;
   return (
-    <tr className={`${ROW} ${RUNG_HEAD} ${b.noBrainer ? NB_TINT : ''}`} data-no-brainer={b.noBrainer || undefined} data-rung={n} data-testid="rung-row" data-child data-selected={selected || undefined} data-tone={tone} data-money={b.money} onClick={() => onSelect()}>
+    <tr className={`${ROW} ${RUNG_HEAD}`} data-no-brainer={b.noBrainer || undefined} data-rung={n} data-testid="rung-row" data-child data-selected={selected || undefined} data-tone={tone} data-money={b.money} onClick={() => onSelect()}>
       <td className={`relative px-1 align-top ${TONE_RAIL[rail]}`}>
         <Connector last={false} />
       </td>
@@ -2017,7 +2017,7 @@ function SingleLegRow({ leg: l, n, splits, groupTone: rail, last, selected, onSe
   // lost on another leg, it can still be marked: the "?" is for a bet that is over
   const over = splits.every((b) => b.result !== 'pending') ? first : { ...first, result: 'pending' as const };
   return (
-    <tr className={`${ROW} ${last ? GROUP_END : ''} ${l.noBrainer ? NB_TINT : ''}`} data-testid="single-leg-row" data-child data-selected={selected || undefined} data-tone={tone} onClick={() => onSelect()}>
+    <tr className={`${ROW} ${last ? GROUP_END : ''}`} data-testid="single-leg-row" data-child data-selected={selected || undefined} data-tone={tone} onClick={() => onSelect()}>
       <td className={`relative px-1 align-top ${TONE_RAIL[rail]}`}>
         <Connector last={last} />
       </td>
@@ -2210,7 +2210,7 @@ function BetRow({ b, twin, was, day, folds, selected, multi, desc, select, settl
   };
   return (
     <>
-      <tr className={`${ROW} ${link?.head ? RUNG_HEAD : ''} ${child && (split?.last ?? link!.last) ? GROUP_END : ''} ${b.noBrainer && !nested ? NB_TINT : ''}`} data-no-brainer={(b.noBrainer && !nested) || undefined} data-testid={shot ? 'rollover-row' : 'bet-row'} data-rollover-id={shot?.rolloverId} data-outcome={shot?.outcome} data-bet-id={b.id} data-rung={link?.head ? link.leg.n : undefined} data-child={child || undefined} data-key={rowId} data-nested={nested || undefined} data-split-of={nested ? split.dutchKey.slice(6) : undefined} data-selected={isSel || undefined} data-multi={inMulti || undefined} data-tone={tone} data-money={b.money} onClick={() => select(rowId)}>
+      <tr className={`${ROW} ${link?.head ? RUNG_HEAD : ''} ${child && (split?.last ?? link!.last) ? GROUP_END : ''}`} data-no-brainer={(b.noBrainer && !nested) || undefined} data-testid={shot ? 'rollover-row' : 'bet-row'} data-rollover-id={shot?.rolloverId} data-outcome={shot?.outcome} data-bet-id={b.id} data-rung={link?.head ? link.leg.n : undefined} data-child={child || undefined} data-key={rowId} data-nested={nested || undefined} data-split-of={nested ? split.dutchKey.slice(6) : undefined} data-selected={isSel || undefined} data-multi={inMulti || undefined} data-tone={tone} data-money={b.money} onClick={() => select(rowId)}>
         <td className={`relative px-1 align-top ${child ? TONE_RAIL[(split ?? link)!.groupTone] : TONE_EDGE[tone]}`}>
           {nested && <Connector last={split.last} />}
           {link && <Connector last={link.last} />}
@@ -2506,7 +2506,7 @@ function BetRow({ b, twin, was, day, folds, selected, multi, desc, select, settl
           // BT-170: a ladder leg's game, on the whiteboard (its name stays the box that is edited)
           const board = link?.ladder ? boardMark(l, b.gameDate, nba.schedule, nba.teams) : null;
           return (
-            <tr key={l.id} className={`group ${ROW} text-xs ${combo && l.noBrainer && !nested ? NB_TINT : ''}`} data-no-brainer={(combo && l.noBrainer && !nested) || undefined} data-testid="leg-row" data-leg-of={b.id} data-lost={legLost || undefined} data-tone={lt}>
+            <tr key={l.id} className={`group ${ROW} text-xs`} data-no-brainer={(combo && l.noBrainer && !nested) || undefined} data-testid="leg-row" data-leg-of={b.id} data-lost={legLost || undefined} data-tone={lt}>
               <td className={`relative px-1 ${TONE_EDGE[lt]}`}>
                 <Connector last={i === b.legs.length - 1 && !singles.length && (nested ? split.last : link ? link.last : true)} />
               </td>

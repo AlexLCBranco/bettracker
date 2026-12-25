@@ -58,12 +58,14 @@ describe('one ladder', () => {
     expect(rows.map((r) => [r.kind, r.actual, r.note])).toEqual([['rung', '12', ''], ['leg', '', expect.stringMatching(/Nuggets.*Suns/)]]);
   });
 
-  it('BT-201: a dutch rung that is a no brainer has the pill and the tint on its own line', () => {
+  it('BT-201: a dutch rung that is a no brainer has the pill on its own line, and no fill (BT-222)', () => {
     const split = (id: string, noBrainer: boolean) => rung(0, { id, dutchId: 'd1', betText: id, odds: 4, noBrainer });
     const html = (nb: boolean) => text({ ladder: oneLadder('l1', { bets: [split('Acuff 30 pts', nb), split('Acuff 10 ass', nb)] })! });
     const rungLine = (s: string) => s.split('data-testid="ladder-row"').find((x) => x.includes('data-kind="rung"'))!;
     expect(rungLine(html(true))).toContain('No brainer');
-    expect(html(true).match(/bg-yellow-400\/\[0\.12\]/g)).toHaveLength(1);
+    const classOf = (s: string) => s.split('data-testid="ladder-row"')[0]!.split('class="').at(-1);
+    expect(classOf(html(true))).toBe(classOf(html(false)));
+    expect(html(true)).not.toContain('bg-yellow-400/[');
     // the ladder's own, the rung's, its two splits'
     expect(html(true).match(/No brainer</g)).toHaveLength(4);
     expect(html(false)).not.toContain('No brainer');

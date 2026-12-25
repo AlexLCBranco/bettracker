@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-25
+- BT-222 — No brainer: the yellow fill is gone, the chip stays (v0.275.0)
+  A no-brainer row, rung or ladder-card line has the same background as any other; only the yellow "NO BRAINER" chip marks it.
 - BT-221 — Bets log: "#3 on the swing list" on the bets with the biggest swings (v0.274.0)
   A bet on one of the ten picks the most ever hung on says its place on its row ("would rank #3 on the swing list" while open), all bets on that pick counted together, and a click opens the new "Swing list" in Analytics.
 - BT-220 — Analytics "On the line": round numbers against the rest (v0.273.1)

@@ -111,7 +111,7 @@ the whole website, but a redesign wider than a backlog item asks for is talked t
   Skipped bets and added money stand outside the rungs' blocks (`RungGap` on both sides). The whiteboard's card has the same: `rung` rows are the headers, a plain bet has a `leg` row under its rung.
 - The day rail (BT-169, `src/lib/dayRail.ts`, `src/components/DayRail.tsx`): only from 1815px wide (`useRailRoom`, `src/components/railRoom.ts`), so the table keeps its 1416px; narrower, nothing of it exists. It fetches nothing. `detail` (the row shown in it) is set by a click on the row itself,
   never by its buttons, and is `quiet` in the view history like the selected row. A rollover counts its first stake there, and money kinds are never added together.
-  the actions cell; never widen a column for one row. The no brainer tint is `NB_TINT` on the `<tr>`.
+  the actions cell; never widen a column for one row. A no brainer is its yellow chip only, never a fill on a row, here or in the betkit (BT-222).
 - The slate's marks in the rail (BT-179, `src/lib/teamNights.ts`, `src/components/RailTeams.tsx`): calendarkit's rules, colours and words, from the schedule already loaded (the whole season). NBA TV is not national TV there, as on the Slate; `nationalTv` (the
   form's "TV game" tick) still counts it. A game is two lines, one per team (BT-192, `railLines`), always one height: a name goes short before a chip is cut, then its line is scaled down.
 - The panel at the right holds still (BT-219, `RAIL` in `src/components/railRoom.ts`, `.rail` in `globals.css`): it starts where it sticks, so on a wide window everything else on the Bets and Ladders pages, the boxes and titles over the list too, stands in the 1434px column at its left. Nothing full width goes over it.
