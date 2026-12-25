@@ -13,7 +13,7 @@ async function verdict(page: Page) {
   await page.goto('/analytics?tab=cashouts');
   const tile = page.getByTestId('cashout-verdict-net');
   await expect(tile).toBeVisible();
-  const sub = (await tile.locator('div').last().textContent()) ?? '';
+  const sub = (await tile.locator('> *').last().textContent()) ?? '';
   const n = (re: RegExp) => Number(sub.match(re)?.[1] ?? NaN);
   return { net: money(await page.getByTestId('cashout-verdict-net-value').textContent()) ?? 0, won: n(/(\d+) woulda won/), lost: n(/(\d+) woulda lost/) };
 }
