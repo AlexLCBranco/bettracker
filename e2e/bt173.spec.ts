@@ -29,8 +29,8 @@ test('BT-173: banked wins per sport, with the line at 1.70 and 2.00', async ({ p
   await expect(row('1.70–1.79').getByTestId('bank-diff')).toHaveText('-R$ 175,00');
   await expect(row('Total').getByTestId('bank-count')).toHaveText('2');
   await expect(row('Total').getByTestId('bank-conversion')).toHaveText('50.0%');
-  await expect(hoops.getByTestId('line-row')).toHaveText(['Line at 1.70: you would have +R$ 185,00 (R$ 175,00 more)', 'Line at 1.80 (now): +R$ 10,00', /^Line at 2\.00: can't tell\. You never rolled your 1 win at 1\.80–1\.99\./]);
-  await expect(block(B).getByTestId('line-row').last()).toHaveText('Line at 2.00: you would have +R$ 80,00 (the same)');
+  await expect(hoops.getByTestId('line-row')).toHaveText(["Line at 1.70: you'd have +R$ 185,00 (R$ 175,00 more)", 'Line at 1.80 (now): +R$ 10,00', /^Line at 2\.00: can't tell\. You never rolled your 1 win at 1\.80–1\.99\./]);
+  await expect(block(B).getByTestId('line-row').last()).toHaveText("Line at 2.00: you'd have +R$ 80,00 (the same)");
   if (process.env.SHOT)
     for (const width of [1600, 1280]) {
       await page.setViewportSize({ width, height: 900 });

@@ -105,8 +105,8 @@ describe('the line somewhere else, in words', () => {
   };
   const rolled = shot(1.75, [[1.2, 'lost']]);
   it('more, now, and the same', () => {
-    expect(lines(rolled)).toEqual([{ text: 'Line at 1.70: you would have +75 (175 more)' }, { text: 'Line at 1.80 (now): -100' }, { text: 'Line at 2.00: you would have -100 (the same)' }]);
-    expect(lines(shot(1.75, [[1.2, 'won']]))[0]!.text).toBe('Line at 1.70: you would have +75 (35 less)');
+    expect(lines(rolled)).toEqual([{ text: "Line at 1.70: you'd have +75 (175 more)" }, { text: 'Line at 1.80 (now): -100' }, { text: "Line at 2.00: you'd have -100 (the same)" }]);
+    expect(lines(shot(1.75, [[1.2, 'won']]))[0]!.text).toBe("Line at 1.70: you'd have +75 (35 less)");
   });
   it("can't tell, with the record of those odds", () => {
     const plain = [bet({ odds: 1.9, result: 'won' }), bet({ odds: 1.85, result: 'won' }), bet({ odds: 1.9, result: 'lost' })];

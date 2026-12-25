@@ -58,7 +58,7 @@ test('BT-138: both sides win: the line, the ladder from it, +50 with "View ladde
   await expect(inLadders).toHaveText(said!);
   await page.getByRole('button', { name: 'Today', exact: true }).or(page.getByRole('radio', { name: 'Today', exact: true })).first().click();
   await expect(inLadders).toHaveText(said!);
-  await page.getByRole('button', { name: 'All', exact: true }).or(page.getByRole('radio', { name: 'All', exact: true })).first().click();
+  await page.getByRole('radiogroup', { name: 'Period' }).getByRole('radio', { name: 'All', exact: true }).click();
   await inLadders.click();
   await expect(page).toHaveURL(/\/ladders$/);
   await waiting.getByRole('button', { name: 'Add first bet' }).click();

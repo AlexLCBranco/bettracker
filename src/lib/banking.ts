@@ -287,5 +287,5 @@ export function lineText(l: LineRow, now: number, fmt: Say): { text: string; rec
     };
   if (l.now) return { text: `${at} (now): ${fmt(l.net!, true)}` };
   const more = round2(l.net! - now);
-  return { text: `${at}: you would have ${fmt(l.net!, true)} (${more ? `${fmt(Math.abs(more))} ${more > 0 ? 'more' : 'less'}` : 'the same'})` };
+  return { text: `${at}: you'd have ${fmt(l.net!, true)} (${more ? `${fmt(Math.abs(more))} ${more > 0 ? 'more' : 'less'}` : 'the same'})` };
 }
