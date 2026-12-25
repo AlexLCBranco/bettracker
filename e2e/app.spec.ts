@@ -1206,7 +1206,7 @@ test('BT-24: the ⋯ menu opens fully visible on dutch and bet rows, stays while
       }),
     );
   for (const [row, button, items, open] of [
-    [page.locator(`[data-dutch-id="${d}"]`), 'More dutch actions', ['Only Celtics ML won', 'Only Warriors ML won', 'All won', 'None won', 'Void all', 'Duplicate dutch', 'Ungroup dutch', 'Delete dutch', 'Label / result', 'Rename dutch', 'Mark no brainer'], 'Log dutch'],
+    [page.locator(`[data-dutch-id="${d}"]`), 'More dutch actions', ['Only Celtics ML won', 'Only Warriors ML won', 'All won', 'None won', 'Void all', 'Duplicate dutch', 'Ungroup dutch', 'Delete dutch', 'Label / result', 'Rename dutch', 'Watched this game', 'Did not watch', 'Mark no brainer'], 'Log dutch'],
     [page.locator(`[data-bet-id="${single.id}"]`), 'More actions', ['Won', 'Lost', 'Void', 'Cash-out', 'Half-won', 'Half-lost', 'Duplicate', 'Start ladder', 'Delete'], 'New bet'],
   ] as const) {
     await row.hover();

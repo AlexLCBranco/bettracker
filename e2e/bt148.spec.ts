@@ -35,7 +35,7 @@ test('BT-148: one row for one bet, the header comes back with a second leg', asy
   await row.hover();
   await row.getByRole('button', { name: 'More rollover actions' }).click();
   const items = await page.getByRole('menuitem').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
-  expect(items.sort()).toEqual(['Close shot', 'Delete', 'Delete rollover', 'Duplicate', 'Dutch leg', 'Label', 'Remove from rollover']);
+  expect(items.sort()).toEqual(['Close shot', 'Delete', 'Delete rollover', 'Did not watch', 'Duplicate', 'Dutch leg', 'Label', 'Remove from rollover', 'Watched this game']);
   await page.keyboard.press('Escape');
   for (const name of ['Mark no brainer', 'Label and actual result', 'Edit']) await expect(row.getByRole('button', { name, exact: true })).toBeVisible();
 
