@@ -76,7 +76,9 @@ test('BT-55: the tiles hold the same values on every tab; All shows R$ and H$ si
   await expect(page.getByTestId('stats')).not.toContainText('R$+H$');
   await (await viewMenu(page)).getByRole('radio', { name: 'Real R$' }).click();
 
-  // the bankroll is a tile on the Bets page, in the top bar elsewhere
+  // the bankroll is a tile on the Bets page (once an amount is set, BT-225), in the top bar elsewhere
+  expect((await request.post('/api/money', { data: { money: 'real', direction: 'in', amount: 100, book: tag, date: '2000-01-01', note: tag } })).status()).toBe(201);
+  await page.reload();
   await expect(page.getByTestId('stat-bankroll').getByTestId('bankroll')).toBeVisible();
   await expect(page.getByRole('banner').getByTestId('bankroll')).toHaveCount(0);
   await page.getByRole('link', { name: 'Analytics' }).click();

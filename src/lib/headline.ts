@@ -15,7 +15,7 @@ export interface NetFigure {
   money: number | null;
 }
 
-/** BT-193: the Net header's boxes that count bets (the fourth, the money in ladders, is `inLadders`). */
+/** BT-193: the Net header's boxes that count bets (the money in ladders, under Open, is `inLadders`). */
 export interface NetBoxes {
   /** The net: settled bets only. */
   settled: NetFigure;

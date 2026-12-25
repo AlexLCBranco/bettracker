@@ -51,7 +51,7 @@ export function ladderItems(bets: Bet[], scope: MoneyScope = 'both'): LadderItem
 export const isPlaying = (x: LadderItem) => chainPending(x.summary.outcome);
 
 /**
- * The money in ladders now, beside the Bets page's Net (which leaves it out until a ladder is over): what rides on each
+ * The money in ladders now, under the Bets page's Open (Net leaves it out until a ladder is over): what rides on each
  * rung being played, what a won rung holds for the next one, and what a ladder with no bet yet was started with. One
  * amount per money: a bonus ladder's is B$ until a rung wins. No period and no filter: it is what is in them now.
  */

@@ -623,7 +623,7 @@ export interface BankedItem {
   split?: { id: string; n: number };
 }
 
-/** Every open shot, oldest first (the money banked longest comes first). Never a ladder: its money is "In ladders". */
+/** Every open shot, oldest first (the money banked longest comes first). Never a ladder: its money is "in ladders" (`inLadders`). */
 export function bankedItems(bets: Bet[]): BankedItem[] {
   const out: BankedItem[] = [];
   for (const [id, chain] of chainsOf(bets)) {

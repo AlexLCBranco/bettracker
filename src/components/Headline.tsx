@@ -1,6 +1,6 @@
 'use client';
 
-// BT-55: the Bets page's headline tiles: Net (with a sparkline and the small figures under it), Bankroll, Open. BT-193: the net's figures are boxes.
+// BT-55: the Bets page's headline tiles: Net (with a sparkline and the small figures under it), Bankroll, Open. BT-193: the net's figures are boxes. BT-225: they read as one sum.
 
 import Link from 'next/link';
 import { useMemo, useState, type ReactNode } from 'react';
@@ -12,7 +12,7 @@ import { formatPercent } from '@/lib/stats';
 import { formatUnits } from '@/lib/units';
 import { OnlyTag } from './OnlySituation';
 import { useApp } from './AppProvider';
-import { BankrollBar, HeadlineUnitSize } from './Bankroll';
+import { BankrollBar, HeadlineUnitSize, useBankrollSet } from './Bankroll';
 import { MONEY_TEXT } from './moneyStyle';
 import { segmentText, type Segment } from '@/lib/bestWorst';
 
@@ -104,39 +104,50 @@ const BOX_LABEL = 'block text-[10px] font-medium uppercase tracking-wide text-zi
 const BOX_VALUE = 'mt-1.5 block text-2xl font-bold tabular-nums leading-none [overflow-wrap:anywhere]';
 const BOX_MONEY = 'text-sm font-semibold tabular-nums leading-none [overflow-wrap:anywhere]';
 
-/** The money in ladders now, whatever the period or the filters; nothing with none. */
-function InLadders({ g }: { g: NetGroupOf }) {
+/**
+ * The money in ladders (BT-225: a line under Open, never added to Net), whatever the period or the filters; nothing with
+ * none. `open`: the Open amount over it. "of which" is said only while that amount can hold it: a period or a filter can
+ * leave a ladder's bet out of Open, and a won rung waiting for the next one is in no pending bet.
+ */
+function InLadders({ g, open }: { g: Pick<HeadlineGroup, 'money' | 'units'>; open?: number }) {
   const { bets, waitingLadders, units } = useApp();
   const { ladders, amounts } = useMemo(() => inLadders(bets, waitingLadders, g.money), [bets, waitingLadders, g.money]);
   if (!amounts.length) return null;
+  const shown = amounts.map(({ money, amount }) => {
+    const unit = g.units ? units.unitSizes[money] : null;
+    return { money, value: unit ? amount / unit : amount, text: unit ? formatUnits(amount / unit) : formatMoney(amount, money), inMoney: formatMoney(amount, money) };
+  });
+  const within = open != null && shown.reduce((n, a) => n + a.value, 0) <= open + 0.005;
   return (
     <Link
       href="/ladders"
-      className={`${BOX} group hover:border-zinc-600`}
-      title={`In ${ladders} ${ladders === 1 ? 'ladder' : 'ladders'} now, whatever the period and the filters: it is not in Settled until a ladder is over. Click to open them.`}
+      className="mt-1.5 block text-xs text-zinc-400 hover:text-zinc-200 hover:underline"
+      title={`${shown.map((a) => a.inMoney).join(' and ')} in ${ladders} ${ladders === 1 ? 'ladder' : 'ladders'}, whatever the period and the filters: it is not in Settled until a ladder is over. Click to open them.`}
       data-testid="in-ladders"
     >
-      <span className={`${BOX_LABEL} group-hover:text-zinc-300`}>In ladders now</span>
-      {amounts.map(({ money, amount }) => {
-        const unit = g.units ? units.unitSizes[money] : null;
-        const color = MONEY_TEXT[money] || 'text-zinc-100';
-        return (
-          <span key={money} className="block">
-            <span className={`${BOX_VALUE} ${color}`}>{unit ? formatUnits(amount / unit) : formatMoney(amount, money)}</span>
-            {unit && <span className={`mt-1.5 block opacity-70 ${BOX_MONEY} ${color}`}>{formatMoney(amount, money)}</span>}
-          </span>
-        );
-      })}
-      <span className="mt-1.5 block text-[11px] leading-none text-zinc-500">all time</span>
+      {within ? 'of which in ladders ' : 'in ladders '}
+      {shown.map((a, i) => (
+        <span key={a.money}>
+          {i > 0 && ' · '}
+          <b className={`whitespace-nowrap font-semibold tabular-nums ${MONEY_TEXT[a.money] || 'text-zinc-200'}`}>{a.text}</b>
+        </span>
+      ))}
     </Link>
   );
 }
+
+/** BT-225: the "+" or "=" before a box, in the space between two boxes. */
+const Sign = ({ children }: { children: string }) => (
+  <span className="absolute -left-5 top-1/2 w-5 -translate-y-1/2 text-center text-base font-semibold leading-none text-zinc-400" data-testid="net-sign">
+    {children}
+  </span>
+);
 
 type NetGroupOf = Pick<HeadlineGroup, 'money' | 'units' | 'curve' | 'boxes'>;
 
 /**
  * BT-193: the Net header of the Bets and Analytics pages, one meaning per box: the net, what the banked wins waiting
- * have made, the two added up, and the money in ladders. `id`: the test id of the net's figure. `children`: under the net.
+ * have made, and the two added up, drawn as the sum they are (BT-225). `id`: the test id of the net's figure. `children`: under the net.
  */
 function NetBoxesRow({ g, id, children }: { g: NetGroupOf; id: string; children?: ReactNode }) {
   const { settled, banked, asWins } = g.boxes;
@@ -150,7 +161,7 @@ function NetBoxesRow({ g, id, children }: { g: NetGroupOf; id: string; children?
       </span>
     );
   return (
-    <div className="grid max-w-5xl auto-rows-fr grid-cols-[repeat(auto-fill,minmax(min(12.5rem,100%),1fr))] gap-2" data-testid="net-boxes">
+    <div className="grid max-w-3xl auto-rows-fr grid-cols-[repeat(auto-fill,minmax(min(12.5rem,100%),1fr))] gap-x-5 gap-y-2" data-testid="net-boxes">
       <div className={BOX} title="The net of the settled bets in this period" data-testid="net-settled">
         <span className={BOX_LABEL}>Settled</span>
         <span className={`${BOX_VALUE} ${tone(settled.value)}`} data-testid={`${id}-value`}>
@@ -163,20 +174,21 @@ function NetBoxesRow({ g, id, children }: { g: NetGroupOf; id: string; children?
         {children}
       </div>
       {banked && (
-        <div className={BOX} title={`What ${wins} still waiting for a next bet ${one ? 'has' : 'have'} made so far. Settled has none of it yet.`} data-testid="net-banked">
+        <div className={`${BOX} relative`} title={`What ${wins} still waiting for a next bet ${one ? 'has' : 'have'} made so far. Settled has none of it yet.`} data-testid="net-banked">
+          <Sign>+</Sign>
           <span className={BOX_LABEL}>Banked, still riding</span>
           <span className={`${BOX_VALUE} text-sky-300`}>{value(banked.value)}</span>
           <div className="mt-1.5 flex">{under(banked.money, 'text-sky-300')}</div>
         </div>
       )}
       {asWins && (
-        <div className={BOX} title={`Settled plus Banked: the net if ${wins} still waiting for a next bet simply counted as won.`} data-testid="stat-banked-as-wins">
+        <div className={`${BOX} relative`} title={`Settled plus Banked: the net if ${wins} still waiting for a next bet simply counted as won.`} data-testid="stat-banked-as-wins">
+          <Sign>=</Sign>
           <span className={BOX_LABEL}>If banked count as wins</span>
           <span className={`${BOX_VALUE} ${tone(asWins.value)}`}>{value(asWins.value)}</span>
           <div className="mt-1.5 flex">{under(asWins.money, tone(asWins.value))}</div>
         </div>
       )}
-      <InLadders g={g} />
     </div>
   );
 }
@@ -243,10 +255,11 @@ export interface HeadlineProps {
   swing?: ReactNode;
 }
 
-/** From 1815px the right panel stands beside the tiles (BT-219): Net takes more of what is left, so its four boxes stay on one line. */
+/** From 1815px the right panel stands beside the tiles (BT-219): Net takes more of what is left, so its boxes stay on one line. */
 export function Headline({ groups, betCount, totalCount, toSettle, openSettle, unitsView, period, other, swing }: HeadlineProps) {
   const many = groups.length > 1;
   const allUnits = groups.every((g) => g.units);
+  const bankroll = useBankrollSet();
   const pending = groups.reduce((n, g) => n + g.summary.pendingCount, 0);
   return (
     <div
@@ -266,17 +279,22 @@ export function Headline({ groups, betCount, totalCount, toSettle, openSettle, u
           {swing && <> · {swing}</>}
         </p>
       </Tile>
-      <Tile label="Bankroll" testId="stat-bankroll" className="flex-1" right={<HeadlineUnitSize />}>
-        <div className="mt-1">
-          <BankrollBar tile />
-        </div>
-      </Tile>
-      <Tile label="Open" testId="stat-pending" className="flex-1">
+      {bankroll && (
+        <Tile label="Bankroll" testId="stat-bankroll" className="flex-1">
+          <div className="mt-1">
+            <BankrollBar tile />
+          </div>
+        </Tile>
+      )}
+      <Tile label="Open" testId="stat-pending" className="flex-1" right={<HeadlineUnitSize />}>
         <div className="mt-1 flex gap-6">
           {groups.map((g) => (
-            <span key={g.money} className="text-2xl font-bold tabular-nums leading-none text-zinc-100" data-testid={many ? `stat-open-${g.money}` : 'stat-open-amount'} title="Stake riding on pending bets (a shot at what it has grown to)">
-              {fmtOf(g)(g.summary.pendingAmount)}
-            </span>
+            <div key={g.money}>
+              <span className="text-2xl font-bold tabular-nums leading-none text-zinc-100" data-testid={many ? `stat-open-${g.money}` : 'stat-open-amount'} title="Stake riding on pending bets (a shot at what it has grown to)">
+                {fmtOf(g)(g.summary.pendingAmount)}
+              </span>
+              <InLadders g={g} open={g.summary.pendingAmount} />
+            </div>
           ))}
         </div>
         <p className="mt-1.5 text-xs text-zinc-400">
@@ -358,6 +376,7 @@ export function AnalyticsHeadline({ groups, vs }: { groups: AnalyticsGroup[]; vs
               {g.summary.betCount}
             </span>
             {g.summary.pendingCount > 0 && <p className="mt-1 text-xs text-zinc-500">{g.summary.pendingCount} pending</p>}
+            <InLadders g={g} />
             {vs?.(g, 'bets')}
           </>
         ))}

@@ -24,7 +24,7 @@ async function insert(page: Page, type: 'Real' | 'Bonus' | 'Hypothetical', amoun
 
 test('BT-33: insert each type → bets of each type → balances move → a bonus win pays winnings only into real', async ({ page, request, tag }) => {
   await page.goto('/');
-  await expect(page.getByTestId('bankroll')).toBeVisible();
+  await expect(page.getByTestId('stat-net-value')).toBeVisible();
   await page.keyboard.press('m');
   await expect(page.getByRole('dialog', { name: 'Insert money' })).toBeVisible();
   await insert(page, 'Real', '500', tag, { another: true });

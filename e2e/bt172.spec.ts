@@ -15,7 +15,7 @@ test('BT-172: the line shows with a banked win and is gone without one', async (
 
   await page.getByTestId('bet-row').filter({ hasText: `${tag} safe` }).getByRole('button', { name: 'Bank', exact: true }).click();
   await expect(net).toHaveText('+R$ 100,00');
-  await expect(line).toHaveText('If banked count as wins+R$ 150,00');
+  await expect(line).toHaveText('=If banked count as wins+R$ 150,00');
   await expect(line).toHaveAttribute('title', /the banked win still waiting/);
   if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-172.png` });
   // the filters and the period move it with the net

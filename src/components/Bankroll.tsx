@@ -74,6 +74,12 @@ export function BankrollBar({ tile = false }: { tile?: boolean }) {
   );
 }
 
+/** BT-225: false while no kind of money has an amount: the Bets page then draws no Bankroll tile (Settings, M and the other pages' top bar still lead to it). */
+export function useBankrollSet(): boolean {
+  const { bankroll, loaded } = useApp();
+  return loaded && MONEY.some((m) => bankroll[m].total != null);
+}
+
 const SHORT: Record<Money, string> = { real: 'R$', bonus: 'Bonus', hypothetical: 'H$' };
 
 function Figure({ t, big = false }: { t: TypeBalance; big?: boolean }) {
@@ -452,7 +458,7 @@ export function MenuUnitSizes({ scope }: { scope: Money | 'both' }) {
 }
 
 /**
- * 2026-11-28: the H$ unit size always at hand in the Bets page headline (Bankroll tile): every H$ bet's money is its
+ * 2026-11-28: the H$ unit size always at hand in the Bets page headline (Open tile): every H$ bet's money is its
  * units times this. Remounted (keyed) when the saved size changes, so the box shows it once loaded.
  */
 export function HeadlineUnitSize() {

@@ -48,16 +48,17 @@ test('BT-138: both sides win: the line, the ladder from it, +50 with "View ladde
   const waiting = waitingLadder(page, new RegExp(`${tag} one`, 'i'));
   await expect(waiting).toHaveAttribute('data-selected', 'true');
   await expect(waiting).toContainText(/R\$\s150,00/);
-  // the Bets page has it beside Net, whatever the period (other ladders can be in it too)
+  // the Bets page has it under Open, whatever the period (other ladders can be in it too)
   await page.goto('/');
   const inLadders = page.getByTestId('in-ladders').filter({ hasText: 'R$' });
-  await expect(inLadders).toContainText(/In ladders/);
-  const said = await inLadders.textContent();
+  await expect(inLadders).toContainText(/in ladders/);
+  const amounts = inLadders.locator('b');
+  const said = await amounts.allTextContents();
   // Analytics says the same, also for a period with nothing in it
   await page.goto('/analytics');
-  await expect(inLadders).toHaveText(said!);
+  await expect(amounts).toHaveText(said);
   await page.getByRole('button', { name: 'Today', exact: true }).or(page.getByRole('radio', { name: 'Today', exact: true })).first().click();
-  await expect(inLadders).toHaveText(said!);
+  await expect(amounts).toHaveText(said);
   await page.getByRole('radiogroup', { name: 'Period' }).getByRole('radio', { name: 'All', exact: true }).click();
   await inLadders.click();
   await expect(page).toHaveURL(/\/ladders$/);

@@ -1,4 +1,4 @@
-// BT-193: the Net header is four boxes, one meaning each, the same on the Bets and the Analytics pages.
+// BT-193: the Net header is three boxes, one meaning each (BT-225: the ladders' money is a line under Open), the same on the Bets and the Analytics pages.
 import type { Page } from '@playwright/test';
 import { createBet, expect, saved, test, viewMenu } from './helpers';
 
@@ -8,7 +8,7 @@ const scope = async (page: Page, name: string) => {
   await page.keyboard.press('Escape');
 };
 
-test('BT-193: a banked shot waiting and a ladder open: the four boxes with their numbers, in units and in money', async ({ page, request, tag }) => {
+test('BT-193: a banked shot waiting and a ladder open: the boxes with their numbers, in units and in money', async ({ page, request, tag }) => {
   const h = { money: 'hypothetical', unitSize: 100 };
   // two days, so the net has a curve
   for (const gameDate of ['2000-01-03', '2000-01-04']) await createBet(request, { ...h, gameDate, betText: `${tag} plain`, stake: 50, odds: 2, result: 'won' });
@@ -18,11 +18,11 @@ test('BT-193: a banked shot waiting and a ladder open: the four boxes with their
   await scope(page, 'Hypothetical H$');
   await page.getByRole('radiogroup', { name: 'Period' }).getByRole('radio', { name: 'All' }).click();
   await page.getByLabel('Search bets').fill(tag);
-  await expect(boxes(page)).toHaveCount(4);
+  await expect(boxes(page)).toHaveCount(3);
   await expect(boxes(page).nth(0)).toHaveText(/^Settled\+1u\+H\$\s100,00$/);
-  await expect(boxes(page).nth(1)).toHaveText(/^Banked, still riding\+0,5u\+H\$\s50,00$/);
-  await expect(boxes(page).nth(2)).toHaveText(/^If banked count as wins\+1,5u\+H\$\s150,00$/);
-  await expect(boxes(page).nth(3)).toHaveText(/^In ladders now.*H\$\s200,00all time$/);
+  await expect(boxes(page).nth(1)).toHaveText(/^\+Banked, still riding\+0,5u\+H\$\s50,00$/);
+  await expect(boxes(page).nth(2)).toHaveText(/^=If banked count as wins\+1,5u\+H\$\s150,00$/);
+  await expect(page.getByTestId('stat-pending').getByTestId('in-ladders')).toHaveText(/^in ladders H\$\s200,00$/);
   await expect(page.getByTestId('net-settled').getByTestId('net-spark')).toBeVisible();
 
   // one size, side by side; on a narrow window they wrap and nothing runs out of its box
@@ -36,18 +36,18 @@ test('BT-193: a banked shot waiting and a ladder open: the four boxes with their
   }
   await page.setViewportSize({ width: 1600, height: 900 });
 
-  // no banked shot in the bets shown: two boxes; the ladders' one follows no filter
-  const ladders = await page.getByTestId('in-ladders').textContent();
+  // no banked shot in the bets shown: one box, no sign; the ladders' amount follows no filter
   await page.getByLabel('Search bets').fill(`${tag} plain`);
-  await expect(boxes(page)).toHaveCount(2);
-  await expect(page.getByTestId('in-ladders')).toHaveText(ladders!);
+  await expect(boxes(page)).toHaveCount(1);
+  await expect(page.getByTestId('net-sign')).toHaveCount(0);
+  await expect(page.getByTestId('in-ladders')).toHaveText(/^in ladders H\$\s200,00$/);
 
   // Analytics: the same boxes (every bet of this money, so only the labels and the sum are this test's)
   await page.goto('/analytics');
-  await expect(boxes(page)).toHaveCount(4);
-  await expect(page.getByTestId('in-ladders')).toContainText(/^In ladders now.*all time$/);
+  await expect(boxes(page)).toHaveCount(3);
+  await expect(page.getByTestId('in-ladders')).toHaveText(/^in ladders \S+/);
   if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-193-an.png` });
-  const amount = async (id: string) => Number((await page.getByTestId(id).textContent())!.replace(/^[^+\-\d]*/, '').replace(/[^\d,\-]/g, '').replace(',', '.'));
+  const amount = async (id: string) => Number((await page.getByTestId(id).textContent())!.replace(/^[+=]/, '').replace(/^[^+\-\d]*/, '').replace(/[^\d,\-]/g, '').replace(',', '.'));
   expect((await amount('net-settled')) + (await amount('net-banked'))).toBeCloseTo(await amount('stat-banked-as-wins'), 2);
 
   await scope(page, 'All');

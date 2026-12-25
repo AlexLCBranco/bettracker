@@ -18,19 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-225 — Net header: the three boxes read as one sum, ladders money sits under Open
-**In short:** The top of the Bets and Analytics pages shows Settled + Banked = If banked count as wins as a visible sum, "in ladders" moves under Open, and the empty Bankroll box is hidden.
-**Batch:** R
-**Why (owner, 2026-12-25, in Claude chat, on the header):** "this tab could be better lets talk it through". Claude chat's read, which he accepted ("ok to ur proposal"): the boxes hide that they are one sum (−2,47u + 14,75u = +12,28u), "In ladders now" ends with "all time", the Bankroll box is three dashes, and Open (42,68u) sits away from the ladders money that is part of it.
-**What:**
-1. "Settled", "Banked, still riding" and "If banked count as wins" stay three boxes with their labels and numbers (`netBoxes`), drawn as a sum: a "+" between the first two and an "=" before the third.
-2. "In ladders now" is no longer a box in that row: the Open box gets a second line, "of which in ladders 6,41u" (`inLadders`, one amount per money type, still never added to Net). The words "now" and "all time" go.
-3. The Bankroll box is not drawn while none of its amounts is set; the unit size box ("1u = H$") stays where it can always be reached.
-4. The row keeps one height and does not wrap at 1900 px; the ROI and win-rate line stays under it.
-5. This replaces BT-193's rule "a new figure there gets its own box, never a line inside another one" for the ladders figure only: update CLAUDE.md's Net header lines.
-**Tests:** unit: the third box is the first two added, per money kind. e2e: the "+" and "=", the ladders line inside Open with the same amount as today's box, no Bankroll box with nothing set and the box back once one amount is set; no wrap @size.
-**Estimate:** build ~40 min · suite ~5 min
-
 ### BT-226 — The panel at the right: B2B, 3in4 and TV chips open their pop-ups
 **In short:** In the "Tonight" panel, a click on a B2B or 3in4 chip opens the same pop-up of game squares as on the calendar.
 **Batch:** R
