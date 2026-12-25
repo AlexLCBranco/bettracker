@@ -18,24 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-214 — Players & teams page: click any number to see the bets behind it
-**In short:** On a player's or a team's page every tile and every table row opens a popup listing exactly the bets that number counts, and each line leads to the bet, its day and its game.
-**Batch:** L
-**Why (owner, 2026-12-24, on Wemby's page):** "i wanna be able to click everywhere here and like pop ups appearing directing me to cards and days everything". He saw "Full game 3 (2p) 1–0" and could not tell which bets, which day, which game.
-**Read in the code (Claude chat, v0.255.0):** `src/components/WhoTab.tsx`. Tiles and `SmallTable` (Market, Situation, Part of game, Type) are plain text. The "Bets" list lower on the page (`Rows`) already has every bet with date, game, odds, net, and opens it on the Bets page via `useOpenRow`. Nothing links a number to its bets.
-**What:**
-1. Every tile (Bets, Won–lost, Win rate, Net, ROI, Wagered, Pending) and every row of every small table is clickable, with a hover state that shows it.
-2. A click opens a popup anchored to what was clicked, listing exactly the bets that number counts: result square, date, bet name, game, odds, stake, net. Same counting functions as the figure itself (`rowsOf` / `netsOf` / `whoOf`), never a second rule, so the popup's rows always add up to the number clicked. Title says what it is: "Wemby · Part of game: Full game · 3 bets (2 pending)".
-   - Won–lost / Win rate: settled bets, wins first. Pending: only the pending ones. Net / ROI / Wagered: the bets in that figure, with a total line that equals the tile.
-3. In each popup line: clicking the bet opens it on the Bets page (`useOpenRow`, as the Bets list does); clicking the date goes to that day (the day on the Bets page, with its day cards); the game keeps its link marks (HJ, HR, CAL, BOX) as on the Bets table.
-4. Esc or a click outside closes it. One popup at a time. A step of ← → (`useView`), so Back returns to the page with the popup closed.
-5. Same behaviour on a team's page, including the "Bets in its games" figures.
-6. Columns aligned, nothing cut with "…"; long lists scroll inside the popup.
-
-Claude chat's choices, not the owner's words: scope is the Players & teams page only (not all of Analytics); popup rather than filtering the Bets list below. Say so in the report.
-**Tests:** unit: the bets listed for each tile and each table row equal the figure (count and net) on a player with a win, a loss, a pending, a dutch and a live bet. e2e: on a player page click "Full game", the popup lists its bets with dates; click a bet, the Bets page opens with it selected; Back returns; click a date, that day opens.
-**Estimate:** build ~90 min · suite ~10 min
-
 ### BT-215 — Players & teams list: the leaders on top
 **In short:** Above the Players and Teams lists a row of small boxes names the leaders: most bets, most wins, most losses, best and worst net, best and worst win rate.
 **Batch:** L

@@ -6,28 +6,23 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { DIMENSION_LABEL } from '@/lib/analytics';
 import { formatDate } from '@/lib/dates';
 import { lineReport } from '@/lib/lineHits';
-import type { RecordNet } from '@/lib/marketRecord';
-import { formatMoney, formatOdds } from '@/lib/money';
+import { formatOdds } from '@/lib/money';
 import { joinChanges } from '@/lib/sameNames';
 import { formatPercent } from '@/lib/stats';
-import type { Tone } from '@/lib/tone';
-import type { Bet, Money } from '@/lib/types';
-import { formatUnits } from '@/lib/units';
-import { MONEY_NAME, sortWho, whoDirectory, whoHref, whoLists, whoMatches, whoPage, type Amount, type Figures, type Who, type WhoLine, type WhoRow, type WhoSort, type WhoTable } from '@/lib/who';
+import type { Bet } from '@/lib/types';
+import { MONEY_NAME, sortWho, whoDirectory, whoHref, whoLists, whoMatches, whoPage, type Figures, type Who, type WhoFigure, type WhoLine, type WhoPick, type WhoRow, type WhoSort, type WhoTable } from '@/lib/who';
 import { views } from '@/lib/viewHistory';
 import { OnlyTag } from './OnlySituation';
+import { Amounts, amountTone, netAmounts, ResultSquare, settledNet } from './Amounts';
 import { useApp } from './AppProvider';
+import { BetsPopup } from './BetsPopup';
 import { BigSwings } from './BigSwings';
 import { LineHits } from './LineHits';
-import { MONEY_TEXT } from './moneyStyle';
 import { RowMenu, type MenuItem } from './RowMenu';
-import { Tile } from './Tile';
+import { Tile, type Opens } from './Tile';
 import { betsOfKey, useOpenRow } from './useOpenLadder';
 import { useView } from './useView';
 
-const SQUARE: Record<Tone, string> = { win: 'bg-emerald-500', loss: 'bg-red-500', partial: 'bg-amber-400', neutral: 'bg-zinc-500', pending: 'bg-zinc-700' };
-const SAID: Record<Tone, string> = { win: 'Won', loss: 'Lost', partial: 'Half won or half lost', neutral: 'Even', pending: 'Pending' };
-const tone = (n: number) => (n > 0 ? 'text-emerald-400' : n < 0 ? 'text-red-400' : 'text-zinc-400');
 const LIST = 'text-sm font-medium text-zinc-300';
 /** Lines of a list shown before "Show all". */
 const FIRST = 15;
@@ -56,23 +51,6 @@ const Back = () => (
     ← All players &amp; teams
   </button>
 );
-
-/** Units with the money next to them, one line per kind of money; money alone without a unit size. */
-function Amounts({ of, small }: { of: { money: Money; paid: Money; amount: Amount; signed?: boolean }[]; small?: boolean }) {
-  if (!of.length) return <span className="text-zinc-500">-</span>;
-  return of.map(({ money, paid, amount: { amount, units }, signed }) => {
-    const said = formatMoney(amount, paid, signed);
-    return (
-      <span key={money} className={`block whitespace-nowrap ${signed ? tone(amount) : MONEY_TEXT[money]}`} title={of.length > 1 || money !== 'real' ? MONEY_NAME[money] : undefined}>
-        {units != null ? formatUnits(units, signed) : said}
-        {units != null && <span className={`ml-1.5 font-normal text-zinc-500 ${small ? 'text-[11px]' : 'text-sm'}`}>{said}</span>}
-      </span>
-    );
-  });
-}
-
-const netAmounts = (nets: RecordNet[]) => nets.map((n) => ({ money: n.money, paid: n.paid, amount: { amount: n.profit, units: n.units }, signed: true }));
-const settledNet = (f: Figures) => (f.bets > f.pending ? netAmounts(f.money) : []);
 
 const COLUMNS: { key: WhoSort; label: string; title?: string }[] = [
   { key: 'name', label: 'Name' },
@@ -199,6 +177,15 @@ function Page({ who, bets, everyPeriod, people, ctx, units, showAll }: { who: Wh
     ...who.aka.map((a) => ({ label: `Not the same as ${a.name}`, icon: '≠', onClick: () => changeSameNames({ [a.id]: null }, `${a.name} is on its own again`) })),
   ];
   const f = page.on;
+  // BT-214: the number whose bets are shown. Another player's page is the same page: it is only its own while the id says so
+  const [picked, setPicked] = useView<WhoPick | null>('who-figure', null);
+  const pick = picked?.id === who.id ? picked : null;
+  const behind = useMemo(() => (pick ? page.behind(pick) : null), [pick, page]);
+  const opens: OpensOf = (figure, more) => {
+    const name = figureName({ id: who.id, figure, ...more });
+    const open = !!behind && !!pick && figureName(pick) === name;
+    return { figure: name, open, onClick: () => setPicked(open ? null : { id: who.id, figure, ...more }) };
+  };
   return (
     <div className="space-y-6" data-testid="who-page" data-who={who.id}>
       <section className="card space-y-4 p-5">
@@ -239,10 +226,10 @@ function Page({ who, bets, everyPeriod, people, ctx, units, showAll }: { who: Wh
           <p className="text-sm text-zinc-500">{kind === 'team' ? 'No bet on just this team here.' : 'No bet on just this player here.'}</p>
         ) : (
           <>
-            <Tiles f={f} />
+            <Tiles f={f} opens={opens} />
             <div className="grid items-start gap-x-8 gap-y-6 xl:grid-cols-2">
               {page.tables.map((t) => (
-                <SmallTable key={t.by} t={t} />
+                <SmallTable key={t.by} t={t} opens={opens} />
               ))}
             </div>
           </>
@@ -261,12 +248,14 @@ function Page({ who, bets, everyPeriod, people, ctx, units, showAll }: { who: Wh
           note="Every bet on one of its games, its own included, whoever the pick is on."
           right={
             <span className="flex items-baseline gap-3 text-sm tabular-nums" data-testid="who-games-net">
-              <span>
+              <Figure opens={opens('record', { games: true })}>
                 {page.games.all.wins}–{page.games.all.losses}
-              </span>
-              <span className="text-right font-semibold">
-                <Amounts of={settledNet(page.games.all)} small />
-              </span>
+              </Figure>
+              <Figure opens={opens('net', { games: true })}>
+                <span className="block text-right font-semibold">
+                  <Amounts of={settledNet(page.games.all)} small />
+                </span>
+              </Figure>
             </span>
           }
           rows={page.games.rows}
@@ -274,27 +263,38 @@ function Page({ who, bets, everyPeriod, people, ctx, units, showAll }: { who: Wh
         />
       )}
       {page.also.length > 0 && <Rows title="Also in" note={kind === 'team' ? 'Bets with only some legs in its games. In no figure here.' : 'Bets where they are only one of the legs. In no figure here.'} rows={page.also} noMoney testId="who-also" />}
+      {pick && behind && <BetsPopup key={figureName(pick)} figure={figureName(pick)} of={behind} roi={pick.figure === 'roi'} close={() => setPicked(null)} />}
     </div>
   );
 }
 
-function Tiles({ f }: { f: Figures }) {
+type OpensOf = (figure: WhoFigure, more?: Pick<WhoPick, 'line' | 'games'>) => Opens;
+const figureName = (p: WhoPick) => JSON.stringify([p.figure, p.line?.by ?? '', p.line?.key ?? '', !!p.games]);
+
+/** A number in a line of text that opens its bets. */
+const Figure = ({ opens, children }: { opens: Opens; children: ReactNode }) => (
+  <button type="button" className={`rounded px-1.5 py-0.5 hover:bg-zinc-800 ${opens.open ? 'bg-zinc-800' : ''}`} title="Show the bets behind it" aria-haspopup="dialog" aria-expanded={opens.open} data-figure={opens.figure} onClick={opens.onClick}>
+    {children}
+  </button>
+);
+
+function Tiles({ f, opens }: { f: Figures; opens: OpensOf }) {
   const over = f.bets - f.pending;
   const roi = f.money.filter((m) => m.roi != null);
   const open = f.money.filter((m) => m.open.amount > 0);
   const stakes = (of: 'wagered' | 'open', from = f.money) => <Amounts of={from.map((m) => ({ money: m.money, paid: m.money, amount: m[of] }))} />;
   return (
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7" data-testid="who-tiles">
-      <Tile label="Bets" value={f.bets} sub={`${over} settled`} testId="who-bets-count" />
-      <Tile label="Won–lost" value={`${f.wins}–${f.losses}`} sub={over > f.wins + f.losses ? `${over - f.wins - f.losses} neither` : 'a dutch once'} testId="who-record" />
-      <Tile label="Win rate" value={formatPercent(f.winRate)} sub="won / (won + lost)" testId="who-winrate" />
-      <Tile label="Net" value={<Amounts of={settledNet(f)} />} sub="settled bets" testId="who-net-tile" />
+      <Tile label="Bets" value={f.bets} sub={`${over} settled`} testId="who-bets-count" opens={opens('bets')} />
+      <Tile label="Won–lost" value={`${f.wins}–${f.losses}`} sub={over > f.wins + f.losses ? `${over - f.wins - f.losses} neither` : 'a dutch once'} testId="who-record" opens={opens('record')} />
+      <Tile label="Win rate" value={formatPercent(f.winRate)} sub="won / (won + lost)" testId="who-winrate" opens={opens('winRate')} />
+      <Tile label="Net" value={<Amounts of={settledNet(f)} />} sub="settled bets" testId="who-net-tile" opens={opens('net')} />
       <Tile
         label="ROI"
         value={
           roi.length
             ? roi.map((m) => (
-                <span key={m.money} className={`block ${tone(m.roi!)}`} title={roi.length > 1 ? MONEY_NAME[m.money] : undefined}>
+                <span key={m.money} className={`block ${amountTone(m.roi!)}`} title={roi.length > 1 ? MONEY_NAME[m.money] : undefined}>
                   {formatPercent(m.roi, true)}
                 </span>
               ))
@@ -302,14 +302,15 @@ function Tiles({ f }: { f: Figures }) {
         }
         sub="net / settled stake"
         testId="who-roi"
+        opens={opens('roi')}
       />
-      <Tile label="Wagered" value={stakes('wagered')} sub="pending included" testId="who-wagered" />
-      <Tile label="Pending" value={f.pending} sub={open.length ? stakes('open', open) : 'nothing at stake'} testId="who-pending" />
+      <Tile label="Wagered" value={stakes('wagered')} sub="pending included" testId="who-wagered" opens={opens('wagered')} />
+      <Tile label="Pending" value={f.pending} sub={open.length ? stakes('open', open) : 'nothing at stake'} testId="who-pending" opens={opens('pending')} />
     </div>
   );
 }
 
-function SmallTable({ t }: { t: WhoTable }) {
+function SmallTable({ t, opens }: { t: WhoTable; opens: OpensOf }) {
   const cell = 'px-2 py-1.5 text-right tabular-nums';
   const label = `By ${DIMENSION_LABEL[t.by].toLowerCase()}`;
   return (
@@ -326,20 +327,28 @@ function SmallTable({ t }: { t: WhoTable }) {
           </tr>
         </thead>
         <tbody>
-          {t.rows.map((r) => (
-            <tr key={r.key} className="border-b border-zinc-900" data-testid="who-table-row">
-              <td className="py-1.5 pr-3 text-zinc-100">{r.label}</td>
-              <td className={cell}>
-                {r.bets}
-                {r.pending > 0 && <span className="ml-1 text-xs text-zinc-500">({r.pending}p)</span>}
-              </td>
-              <td className={cell}>{r.wins + r.losses ? `${r.wins}–${r.losses}` : '-'}</td>
-              <td className={cell}>{formatPercent(r.winRate)}</td>
-              <td className={cell}>
-                <Amounts of={settledNet(r)} small />
-              </td>
-            </tr>
-          ))}
+          {t.rows.map((r) => {
+            const o = opens('bets', { line: { by: t.by, key: r.key } });
+            return (
+              <tr key={r.key} className={`cursor-pointer border-b border-zinc-900 hover:bg-zinc-900/60 ${o.open ? 'bg-zinc-900/60' : ''}`} title="Show the bets behind it" data-figure={o.figure} onClick={o.onClick} data-testid="who-table-row">
+                <td className="py-1.5 pr-3">
+                  {/* the row's own click opens it */}
+                  <button type="button" className="text-left text-zinc-100 hover:underline" aria-haspopup="dialog" aria-expanded={o.open}>
+                    {r.label}
+                  </button>
+                </td>
+                <td className={cell}>
+                  {r.bets}
+                  {r.pending > 0 && <span className="ml-1 text-xs text-zinc-500">({r.pending}p)</span>}
+                </td>
+                <td className={cell}>{r.wins + r.losses ? `${r.wins}–${r.losses}` : '-'}</td>
+                <td className={cell}>{formatPercent(r.winRate)}</td>
+                <td className={cell}>
+                  <Amounts of={settledNet(r)} small />
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>
@@ -364,7 +373,7 @@ function Rows({ title, note, right, rows, noMoney, testId }: { title: string; no
         {rows.map((r) => (
           <li key={r.key}>
             <button type="button" className="flex w-full items-baseline gap-3 py-1.5 text-left hover:bg-zinc-900/60" title="Open it on the Bets page" onClick={() => openRow(r.key, betsOfKey(r.key, all))} data-testid="who-row" data-row={r.key}>
-              <span className={`h-2.5 w-2.5 shrink-0 rounded-sm ${SQUARE[r.tone]}`} role="img" aria-label={SAID[r.tone]} title={SAID[r.tone]} />
+              <ResultSquare tone={r.tone} />
               <span className="w-20 shrink-0 tabular-nums text-zinc-500">{formatDate(r.date)}</span>
               <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                 <span className="text-zinc-100">{r.name}</span>

@@ -4,7 +4,7 @@ import { teamIndex } from '@/lib/boxScore';
 import { marketRecords } from '@/lib/marketRecord';
 import { changesBack, joinChanges, readChanges, readSameNames, withChanges, type SameNames } from '@/lib/sameNames';
 import type { Bet, Leg } from '@/lib/types';
-import { figures, sortWho, whoBets, whoDirectory, whoLists, whoMatches, whoPage } from '@/lib/who';
+import { figures, type Behind, type WhoFigure, sortWho, whoBets, whoDirectory, whoLists, whoMatches, whoPage } from '@/lib/who';
 import { bet, leg } from './helpers';
 
 const teams = teamIndex();
@@ -64,6 +64,73 @@ describe('BT-209: a player', () => {
   it('a bet with no unit size gives money, never NaN; nobody gives nothing', () => {
     expect(figures([on('Acuff 1 stl', { unitSize: null, result: 'won' })], []).money[0]).toMatchObject({ units: null, wagered: { units: null } });
     expect(figures([], [])).toMatchObject({ bets: 0, winRate: null, money: [], last: '' });
+  });
+});
+
+describe('BT-214: the bets behind a number', () => {
+  const live = on('Acuff 8 reb', { result: 'lost', odds: 2, situation: 'live' }, { market: 'REB', part: '2h' });
+  const even = on('Acuff 3 blk', { result: 'void', odds: 2 }, { market: 'BLK' });
+  const bonus = on('Acuff 2 stl', { result: 'won', odds: 3, money: 'bonus' }, { market: 'STL' });
+  const half = [on('Acuff 40 pts', { dutchId: 'h' }), on('Acuff 12 ass', { result: 'lost', dutchId: 'h' }, { market: 'AST' })];
+  const bets = [...ALL, live, even, bonus, ...half];
+  const p = page('nba|acuff', bets);
+  const id = 'nba|acuff';
+  const open = (figure: WhoFigure) => p.behind({ id, figure })!;
+  const cents = (n: number) => Math.round(n * 100) / 100;
+  /** The lines of the popup added up, per kind of money. */
+  const sum = (b: Behind, money: string, of: 'net' | 'stake') => cents(b.lines.flatMap((l) => (of === 'net' ? l.net.map((n) => [n.money, n.profit] as const) : l.stake.map((x) => [x.money, x.amount.amount] as const))).reduce((s, [m, n]) => s + (m === money ? n : 0), 0));
+  const adds = (b: Behind, f: { bets: number; pending: number; money: { money: string; profit: number }[] }) => {
+    expect(b.lines).toHaveLength(f.bets);
+    expect(b.lines.filter((l) => !l.net.length)).toHaveLength(f.pending);
+    for (const m of f.money) expect(sum(b, m.money, 'net')).toBe(m.profit);
+  };
+
+  it('every tile: as many bets as it says, adding up to it', () => {
+    adds(open('bets'), p.on);
+    for (const figure of ['record', 'winRate'] as const) {
+      const b = open(figure);
+      expect(b.lines).toHaveLength(p.on.wins + p.on.losses);
+      expect(b.all).toMatchObject({ wins: p.on.wins, losses: p.on.losses, winRate: p.on.winRate });
+      // wins first
+      expect(b.lines.map((l) => l.tone)).toEqual([...Array(p.on.wins).fill('win'), ...Array(p.on.losses).fill('loss')]);
+      expect(b.title).toBe(`Acuff · ${figure === 'record' ? 'Won–lost' : 'Win rate'} · ${p.on.wins + p.on.losses} bets · 1 neither won nor lost, not counted`);
+    }
+    for (const m of p.on.money) {
+      expect(sum(open('net'), m.money, 'net')).toBe(m.profit);
+      expect(open('net').all.money.find((x) => x.money === m.money)).toMatchObject({ profit: m.profit, units: m.units });
+      expect(sum(open('wagered'), m.money, 'stake')).toBe(m.wagered.amount);
+      expect(open('wagered').stake.find((x) => x.money === m.money)!.amount).toEqual(m.wagered);
+      expect(sum(open('pending'), m.money, 'stake')).toBe(m.open.amount);
+    }
+    expect(open('net').lines).toHaveLength(p.on.bets - p.on.pending);
+    const pending = open('pending');
+    expect(pending.lines.map((l) => l.key).sort()).toEqual([`bet:${ALL.at(-1)!.id}`, 'dutch:h'].sort());
+    expect(pending.title).toBe('Acuff · Pending · 2 bets');
+  });
+  it('ROI: the settled bets whose stake is in it, never a bonus one', () => {
+    const b = open('roi');
+    const real = p.on.money.find((m) => m.money === 'real')!;
+    expect(b.lines.some((l) => l.key === `bet:${bonus.id}`)).toBe(false);
+    expect(sum(b, 'real', 'net') / sum(b, 'real', 'stake')).toBeCloseTo(real.roi!, 10);
+    expect(b.all.money).toMatchObject([{ money: 'real', roi: real.roi }]);
+  });
+  it('every line of every small table, a dutch split over two of them too', () => {
+    for (const t of p.tables) for (const r of t.rows) adds(p.behind({ id, figure: 'bets', line: { by: t.by, key: r.key } })!, r);
+    const row = p.tables.find((t) => t.by === 'market')!.rows.find((r) => r.label === 'PTS')!;
+    expect(p.behind({ id, figure: 'bets', line: { by: 'market', key: row.key } })!.title).toBe(`Acuff · Market: PTS · ${row.bets} bets (${row.pending} pending)`);
+  });
+  it('a rollover is one line with the bets of its whole chain; a line that is gone is nothing', () => {
+    expect(open('bets').lines.find((l) => l.key === 'rollover:l')).toMatchObject({ chains: ['l'] });
+    expect(p.behind({ id, figure: 'bets', line: { by: 'market', key: 'nope' } })).toBeNull();
+  });
+  it('a team: its own figures and the ones of its games', () => {
+    const team = page('nba|SAC');
+    adds(team.behind({ id: 'nba|SAC', figure: 'bets' })!, team.on);
+    const { all } = team.games!;
+    const [record, net] = (['record', 'net'] as const).map((figure) => team.behind({ id: 'nba|SAC', figure, games: true })!);
+    expect(record!.all).toMatchObject({ wins: all.wins, losses: all.losses });
+    expect(record!.title).toBe('Kings · Bets in its games: Won–lost · 4 bets');
+    expect(sum(net!, 'real', 'net')).toBe(all.money[0]!.profit);
   });
 });
 

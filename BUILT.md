@@ -2,6 +2,10 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
+## 2026-12-25
+- BT-214 — Players & teams page: click any number to see the bets behind it (v0.266.0)
+  On a player's or a team's page every tile and every table row opens a popup with exactly the bets that number counts and their total; a line opens the bet, its date opens that day, and the games keep their links.
+
 ## 2026-12-24
 - BT-206 — Banked wins: a page that explains itself (v0.265.1)
   A sentence says whether rolling your wins paid and where it came from, new columns show the odds you rolled onto, the win rate they needed and what stopping plus a 1u next bet would have made, and a click on a row lists its rollovers, lost ones first.

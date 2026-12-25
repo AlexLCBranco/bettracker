@@ -6,7 +6,7 @@
 // in no figure. A team also has the bets "in its games": every leg on one of its games, whoever the pick is on. The app has
 // no rosters, so nothing here says which team a player is on. Kinds of money are never added together.
 
-import { groupKeyFn, type Dimension } from './analytics';
+import { DIMENSION_LABEL, groupKeyFn, type Dimension } from './analytics';
 import { ONE_ON_ONE } from './bigSwings';
 import { nbaTeamName, teamOf } from './boxScore';
 import { countBets } from './dutch';
@@ -241,12 +241,14 @@ export interface WhoRow extends PastBet {
 function whoRows(list: Bet[], raw: Bet[], { names }: WhoContext, not: ReadonlySet<string> = new Set()): WhoRow[] {
   return rowsOf(list, raw)
     .filter(([key]) => !not.has(key))
-    .sort(([, a], [, b]) => newestOf(b).localeCompare(newestOf(a)))
-    .map((r) => {
-      const legs = r[1].flatMap((b) => b.legs);
-      const games = [...new Set(legs.filter((l) => l.game.trim()).map((l) => displayGame(l.game, l.sport, names)))];
-      return { ...pastBet(r, names), game: games.join(' · '), odds: 1 / r[1].reduce((s, b) => s + 1 / b.odds, 0), net: isOver(r) ? netsOf(r[1]) : [] };
-    });
+    .sort(newestFirst)
+    .map((r) => toRow(r, names));
+}
+const newestFirst = ([, a]: [string, Bet[]], [, b]: [string, Bet[]]) => newestOf(b).localeCompare(newestOf(a));
+function toRow(r: [string, Bet[]], names: NameCasing): WhoRow {
+  const legs = r[1].flatMap((b) => b.legs);
+  const games = [...new Set(legs.filter((l) => l.game.trim()).map((l) => displayGame(l.game, l.sport, names)))];
+  return { ...pastBet(r, names), game: games.join(' · '), odds: 1 / r[1].reduce((s, b) => s + 1 / b.odds, 0), net: isOver(r) ? netsOf(r[1]) : [] };
 }
 
 export interface WhoTable {
@@ -256,20 +258,84 @@ export interface WhoTable {
 
 const TABLES: Dimension[] = ['market', 'situation', 'part', 'type'];
 
-/** The small tables. A dutch still open is pending in every row it is in, as it is in the total. */
-function whoTables(on: Bet[], raw: Bet[]): WhoTable[] {
+/** The bets of each line of a small table. A dutch still open is pending in every line it is in, as it is in the total. */
+function tableGroups(on: Bet[], raw: Bet[], by: Dimension): Map<string, { label: string; bets: Bet[] }> {
   const open = new Set(rowsOf(on, raw).filter((r) => !isOver(r)).flatMap(([, g]) => g.map((b) => b.id)));
   const whole = on.map((b): Bet => (open.has(b.id) ? { ...b, result: 'pending' } : b));
+  const keyOf = groupKeyFn(raw, by);
+  const groups = new Map<string, { label: string; bets: Bet[] }>();
+  for (const b of whole) {
+    const g = keyOf(b);
+    groups.set(g.key, { label: groups.get(g.key)?.label ?? g.label, bets: [...(groups.get(g.key)?.bets ?? []), b] });
+  }
+  return groups;
+}
+
+function whoTables(on: Bet[], raw: Bet[]): WhoTable[] {
   return TABLES.map((by) => {
-    const keyOf = groupKeyFn(raw, by);
-    const groups = new Map<string, { label: string; bets: Bet[] }>();
-    for (const b of whole) {
-      const g = keyOf(b);
-      groups.set(g.key, { label: groups.get(g.key)?.label ?? g.label, bets: [...(groups.get(g.key)?.bets ?? []), b] });
-    }
-    const rows = [...groups].map(([key, g]) => ({ key, label: g.label, ...figures(g.bets, raw) }));
+    const rows = [...tableGroups(on, raw, by)].map(([key, g]) => ({ key, label: g.label, ...figures(g.bets, raw) }));
     return { by, rows: rows.sort((a, b) => (by === 'part' ? PARTS.indexOf(a.key as GamePart) - PARTS.indexOf(b.key as GamePart) : b.bets - a.bets || a.label.localeCompare(b.label))) };
   });
+}
+
+/** BT-214: the figures of the page that open the bets behind them; a line of a small table is its "bets". */
+export type WhoFigure = 'bets' | 'record' | 'winRate' | 'net' | 'roi' | 'wagered' | 'pending';
+export const FIGURE_LABEL: Record<WhoFigure, string> = { bets: 'Bets', record: 'Won–lost', winRate: 'Win rate', net: 'Net', roi: 'ROI', wagered: 'Wagered', pending: 'Pending' };
+
+/** The number clicked, as plain JSON (it is kept in the page's view). */
+export interface WhoPick {
+  /** Whose page. */
+  id: string;
+  figure: WhoFigure;
+  /** A line of a small table. */
+  line?: { by: Dimension; key: string };
+  /** A team's "Bets in its games". */
+  games?: boolean;
+}
+
+/** What a number adds up of each kind of money: the stakes it counts, and what they made. */
+export interface BehindLine extends WhoRow {
+  stake: { money: Money; amount: Amount }[];
+  /** The bets of it the number counts (a rollover is one, "rollover:<id>"), and the rollovers they are in. */
+  ids: string[];
+  chains: string[];
+}
+
+export interface Behind {
+  title: string;
+  lines: BehindLine[];
+  /** The figures of just these lines: the number clicked is one of them. */
+  all: Figures;
+  stake: BehindLine['stake'];
+}
+
+const stakesOf = (f: Figures, open: boolean): BehindLine['stake'] => f.money.map((m) => ({ money: m.money, amount: open ? m.open : m.wagered }));
+
+/** The bets one number of the page counts, picked and added up by the number's own functions. Null when its line is gone. */
+function behind(who: Who, on: Bet[], raw: Bet[], { figure, line, games }: WhoPick, { names }: WhoContext): Behind | null {
+  const group = line && tableGroups(on, raw, line.by).get(line.key);
+  if (line && !group) return null;
+  let rows = rowsOf(group?.bets ?? on, raw).sort(newestFirst);
+  let neither = 0;
+  if (figure === 'pending') rows = rows.filter((r) => !isOver(r));
+  else if (figure !== 'bets' && figure !== 'wagered') rows = rows.filter(isOver);
+  // a bonus stake has no ROI
+  if (figure === 'roi') rows = rows.map(([k, g]): [string, Bet[]] => [k, g.filter((b) => b.money !== 'bonus')]).filter(([, g]) => g.length);
+  if (figure === 'record' || figure === 'winRate') {
+    const counted = rows.map((r) => ({ r, c: countBets(r[1]) }));
+    const [won, lost] = [counted.filter((x) => x.c.wins), counted.filter((x) => x.c.losses)];
+    neither = rows.length - won.length - lost.length;
+    rows = [...won, ...lost].map((x) => x.r);
+  }
+  const all = figures(rows.flatMap(([, g]) => g), raw);
+  const open = figure === 'pending';
+  const what = [games && 'Bets in its games', line ? `${DIMENSION_LABEL[line.by]}: ${group!.label}` : FIGURE_LABEL[figure]].filter(Boolean).join(': ');
+  return {
+    title: [who.name, what, `${all.bets} ${all.bets === 1 ? 'bet' : 'bets'}${all.pending && !open ? ` (${all.pending} pending)` : ''}`, neither && `${neither} neither won nor lost, not counted`].filter(Boolean).join(' · '),
+    lines: rows.map((r) => ({ ...toRow(r, names), stake: stakesOf(figures(r[1], raw), open), ids: r[1].map((b) => b.id), chains: [...new Set(r[1].flatMap((b) => (b.rolloverId ? [b.rolloverId] : [])))] })),
+    all,
+    stake: stakesOf(all, open),
+  };
 }
 
 export interface WhoPage {
@@ -281,6 +347,8 @@ export interface WhoPage {
   /** A team's: every bet in its games. */
   games: { all: Figures; rows: WhoRow[] } | null;
   also: WhoRow[];
+  /** BT-214: the bets behind a number of this page. */
+  behind(pick: WhoPick): Behind | null;
 }
 
 /** One player's or team's page, from the bets the period and money switches show. */
@@ -298,6 +366,7 @@ export function whoPage(who: Who, bets: Bet[], ctx: WhoContext): WhoPage {
     saved: bets.filter((b) => ids.has(b.id) || (!!b.rolloverId && chains.has(b.rolloverId))),
     games: team ? { all: figures(m.games, bets), rows: games } : null,
     also: whoRows(team ? m.gamesAlso : m.also, bets, ctx, new Set([...rows, ...games].map((r) => r.key))),
+    behind: (pick) => behind(who, pick.games ? m.games : m.on, bets, pick, ctx),
   };
 }
 
