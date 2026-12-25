@@ -202,7 +202,7 @@ describe('where it shows', () => {
 
   it('the whiteboard ladder: the dutch as the rung, its splits under it', () => {
     const l = oneLadder('ro-1', { bets: [...c, bet({ ...H, id: 'N', stake: oneSide, betText: 'Lakers ML', createdAt: at(8) })] })!.ladder;
-    expect(l.rows.map((r) => [r.kind, r.number, r.pill.label])).toEqual([['rung', '1', 'Won'], ['leg', '', 'Won'], ['leg', '', 'Lost'], ['rung', '2', 'Pending']]);
+    expect(l.rows.map((r) => [r.kind, r.number, r.pill.label])).toEqual([['rung', '1', 'Won'], ['leg', '', 'Won'], ['leg', '', 'Lost'], ['rung', '2', 'Pending'], ['leg', '', 'Pending']]);
     expect(l.rows[0]).toMatchObject({ stake: formatMoney(RIDING, 'hypothetical') });
     expect(l.picks.split(' → ')).toHaveLength(2);
   });
