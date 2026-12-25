@@ -15,6 +15,7 @@ import type { Bet, BetInput, Ladder, LadderAdd, Money, PlannedBet, PlannedPick }
 import { bankroll as computeBankroll, type Bankroll, type EntryInput, type MoneyEntry } from '@/lib/bankroll';
 import { todayISO } from '@/lib/dates';
 import { withTone, type LabelTone, type LabelTones } from '@/lib/labelTone';
+import { actualFills } from '@/lib/sameActual';
 import { changesBack, withChanges, type SameNames } from '@/lib/sameNames';
 import { withWatched, type Watched, type WatchedChanges } from '@/lib/watched';
 import { NO_SETTINGS, type AppSettings } from '@/lib/appSettings';
@@ -155,6 +156,8 @@ interface AppCtx {
   /** The undo history: `recordUndo` adds a step, `undoGroup` makes everything recorded while `fn` runs one step. */
   recordUndo(step: UndoStep): void;
   undoGroup<T>(label: string, key: string | undefined, fn: () => Promise<T>): Promise<T>;
+  /** BT-224: an undoGroup for a save that may have typed what happened: the other bets on the same thing take the number, in the same step (src/lib/sameActual.ts). */
+  shareActuals<T>(label: string, key: string | undefined, fn: () => Promise<T>): Promise<T>;
   /** Undoes the last step (and says so); returns it, so a page can select its row again. */
   undo(): UndoStep | undefined;
   lastUndo: UndoStep | undefined;
@@ -749,6 +752,26 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return step;
   }, [history, notify]);
   const undoGroup = useCallback(<T,>(label: string, key: string | undefined, fn: () => Promise<T>) => history.group(label, key, fn), [history]);
+  const shareActuals = useCallback(
+    <T,>(label: string, key: string | undefined, fn: () => Promise<T>) =>
+      history.group(label, key, async () => {
+        const was = betsRef.current;
+        const out = await fn();
+        // a bet just made is not in the ref before the next render
+        const have = new Set(betsRef.current.map((b) => b.id));
+        const made = (Array.isArray(out) ? out : [out]).filter((b): b is Bet => !!b && typeof b === 'object' && 'legs' in b && 'id' in b && !have.has(b.id as string));
+        await Promise.all(
+          actualFills(was, [...made, ...betsRef.current], nba.teams, sameNames).map((f) => {
+            // read again each time: a fill on a bet reaches its twin by itself (BT-212), and a bet can have two of them
+            const bet: Bet | undefined = [...betsRef.current, ...made].find((b) => b.id === f.bet);
+            if (!bet || bet.legs[f.index]?.actual.trim()) return undefined;
+            return update(bet.id, { legs: bet.legs.map((l, i) => (i === f.index ? { ...l, actual: f.actual } : l)) }, {}).catch(() => undefined);
+          }),
+        );
+        return out;
+      }),
+    [history, update, nba.teams, sameNames],
+  );
   const ungroupDutch = useCallback(
     async (bets: Bet[]) => {
       const label = `Ungrouped a dutch (${bets.length} bets)`;
@@ -1556,6 +1579,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     restore,
     recordUndo,
     undoGroup,
+    shareActuals,
     undo,
     lastUndo,
     importExport,

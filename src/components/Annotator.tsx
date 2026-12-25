@@ -165,7 +165,7 @@ const NEXT: Partial<Record<Result, Result>> = { pending: 'won', won: 'lost', los
 const MARK: Partial<Record<Result, string>> = { won: '✓', lost: '✗', 'half-won': '½✓', 'half-lost': '½✗', void: '–' };
 
 export function Annotator(props: Props) {
-  const { update, suggestFor, notify, undoGroup, labelTones, setLabelTone, dutchNotes, saveDutchNote } = useApp();
+  const { update, suggestFor, notify, shareActuals, labelTones, setLabelTone, dutchNotes, saveDutchNote } = useApp();
   const group = props.kind === 'bet' ? props.group : props.bets;
   const soloBet = props.kind === 'bet' && props.bet.type === 'solo' ? props.bet : null;
   // BT-73: a dutch's label is its own (a split's stays on its split)
@@ -251,7 +251,7 @@ export function Annotator(props: Props) {
     }
     props.onClose();
     if (!plan.length && !notePatch) return;
-    void undoGroup('Label / actual result saved', undefined, () => Promise.all([...(notePatch ? [saveDutchNote(groupId, notePatch, props.kind === 'rollover' ? 'rollover' : 'dutch')] : []), ...plan.map((p) => update(p.id, p.patch, {}))]))
+    void shareActuals('Label / actual result saved', undefined, () => Promise.all([...(notePatch ? [saveDutchNote(groupId, notePatch, props.kind === 'rollover' ? 'rollover' : 'dutch')] : []), ...plan.map((p) => update(p.id, p.patch, {}))]))
       .then(() => notify('Saved'))
       .catch(() => undefined);
   };

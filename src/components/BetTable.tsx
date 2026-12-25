@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { createContext, Fragment, useContext, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -55,6 +55,7 @@ import { betResultLine, betsText, blockAt, displayGame, dutchResultLine, legGame
 import { SECTION_LABEL } from '@/lib/view';
 import type { Settler } from './useSettle';
 import { legKey, losingLegs } from '@/lib/actuals';
+import { otherActuals } from '@/lib/sameActual';
 import { DUTCH_TYPE_LABEL, dutchLabel, dutchTexts, groupLink, rolloverLabel } from '@/lib/dutchNotes';
 import { dutchName, dutchTag, dutchType, dutchWord, isDutchIsh, rolloverName, rungNames, typedDutchName } from '@/lib/dutchName';
 import { DUTCH_LEVEL_LABEL, dutchLevel } from '@/lib/dutchLevel';
@@ -297,8 +298,12 @@ function HadNote({ leg }: { leg: Leg }) {
   ) : null;
 }
 
+/** BT-224: the legs whose number another bet on the same thing contradicts, with that bet's. */
+const OtherActuals = createContext<Map<string, string>>(new Map());
+
 /** What happened on a leg, with the number that was not typed when it can be told (BT-207). */
 function Actual({ leg }: { leg: Leg }) {
+  const differs = useContext(OtherActuals).get(leg.id);
   if (!leg.actual) return null;
   const other = otherCount(leg);
   return (
@@ -306,6 +311,12 @@ function Actual({ leg }: { leg: Leg }) {
       {' → '}
       {leg.actual}
       {other && <span className="text-zinc-500"> ({other})</span>}
+      {differs && (
+        <span className="text-amber-300/80" title="The same player or team, stat, game and part of it: one of the two is wrong" data-testid="other-actual">
+          {' '}
+          (another bet on this has {differs})
+        </span>
+      )}
     </span>
   );
 }
@@ -547,9 +558,13 @@ export interface GamesControl {
  * summary row with one such block per split under it. A click selects a row (keyboard settling), a double click edits.
  */
 export function BetTable(props: TableProps) {
+  const { bets, nba, sameNames } = useApp();
+  const differ = useMemo(() => otherActuals(bets, nba.teams, sameNames), [bets, nba.teams, sameNames]);
   return (
     <SwingRanksProvider>
-      <Table {...props} />
+      <OtherActuals.Provider value={differ}>
+        <Table {...props} />
+      </OtherActuals.Provider>
     </SwingRanksProvider>
   );
 }

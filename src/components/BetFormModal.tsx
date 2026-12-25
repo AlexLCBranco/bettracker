@@ -76,7 +76,7 @@ export function BetFormModal() {
 const markedForm = (f: BetForm): BetForm => ({ ...f, ...settleMarks(f.type, f.noBrainer, f.legs) });
 
 function FormBody() {
-  const { form: req, bets, batches, defaults, presets, suggestFor, create, createMany, update, closeForm, undoGroup, notify, notifySaved, units, appSettings, labelTones, setLabelTone, pictures, loadPictures, addPictures, removePicture, nba, dutchNotes, names, removePlannedBet, saveSkippedBet, waitingLadders, saveLadderSeed } = useApp();
+  const { form: req, bets, batches, defaults, presets, suggestFor, create, createMany, update, closeForm, undoGroup, shareActuals, notify, notifySaved, units, appSettings, labelTones, setLabelTone, pictures, loadPictures, addPictures, removePicture, nba, dutchNotes, names, removePlannedBet, saveSkippedBet, waitingLadders, saveLadderSeed } = useApp();
   const router = useRouter();
   // the label's tone, once picked here (null: the label's own)
   const [tonePick, setTonePick] = useState<LabelTone | null>(null);
@@ -304,6 +304,8 @@ function FormBody() {
             await drop();
             return bet;
           });
+    /** BT-224: with a number typed for what happened, the other bets on the same thing take it in the same undo step. */
+    const sharing = (label: string, key: string | undefined, fn: () => Promise<Bet>) => (v.value.legs.some((l, i) => l.actual?.trim() && l.actual !== editing?.legs[i]?.actual) ? shareActuals(label, key, fn) : fn());
     const placing = (fn: () => Promise<Bet>) =>
       !planned
         ? offPlan.take(what, fn)
@@ -327,7 +329,7 @@ function FormBody() {
               void twice.apart([editing]);
               return update(editing.id, patch, {});
             })
-          : await update(editing.id, patch, {});
+          : await sharing(`Edited: ${(editing.betText || betLabel(editing) || 'bet').slice(0, 60)}`, undefined, () => update(editing.id, patch, {}));
       } else if (rollover) {
         const input = { ...value, stake: rollover.stake, money: rollover.money, rolloverId: rollover.rolloverId, banked: false, ladder: rollover.ladder ?? null, ...(rollover.source ? { source: rollover.source } : {}) };
         // the rollover records its own undo step ("Rung added")
@@ -337,7 +339,7 @@ function FormBody() {
           return made[0]!;
         };
         const key = `rollover:${rollover.rolloverId}`;
-        saved = planned ? await takeOff([planned], `${what} · ${offPlanText([planned])}`, add, key) : await replacing(() => offPlan.take(what, add, key), key);
+        saved = await sharing(what, key, () => (planned ? takeOff([planned], `${what} · ${offPlanText([planned])}`, add, key) : replacing(() => offPlan.take(what, add, key), key)));
       }
       else if (ladderOn) {
         const goal = readGoal(goalText, v.value.money, units.unitSizes);
@@ -353,17 +355,19 @@ function FormBody() {
                 return bet;
               }),
             )
-          : await replacing(() => placing(start), `rollover:${id}`);
+          : await sharing(what, `rollover:${id}`, () => replacing(() => placing(start), `rollover:${id}`));
         setHanded(undefined);
       } else {
         const input = { ...value, ...made, bankOnWin: bankOn && autoBankable(v.value) };
-        saved = await replacing(() =>
-          placing(async () => {
-            if (!twiceOn) return create(input);
-            const [one, two] = await createMany(pairInputs([input]));
-            second = two;
-            return one!;
-          }),
+        saved = await sharing(what, undefined, () =>
+          replacing(() =>
+            placing(async () => {
+              if (!twiceOn) return create(input);
+              const [one, two] = await createMany(pairInputs([input]));
+              second = two;
+              return one!;
+            }),
+          ),
         );
       }
       setPlanned(undefined);

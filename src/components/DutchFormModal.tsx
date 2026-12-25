@@ -44,7 +44,7 @@ export function DutchFormModal() {
 const CHIPS: Record<PickField, 'games' | 'markets'> = { game: 'games', market: 'markets' };
 
 function Body() {
-  const { dutchForm, bets, defaults, units, appSettings, suggestFor, createMany, update, remove, closeDutch, notify, notifySaved, undoGroup, nba, saveDutchNote } = useApp();
+  const { dutchForm, bets, defaults, units, appSettings, suggestFor, createMany, update, remove, closeDutch, notify, notifySaved, undoGroup, shareActuals, nba, saveDutchNote } = useApp();
   /** BT-12: editing a logged dutch: selections, odds and stakes become editable, splits can be added and removed. */
   const edit = dutchForm!.edit;
   const [d, setD] = useState<DutchDraft>(() => dutchForm!.draft);
@@ -151,7 +151,7 @@ function Body() {
     const twins = twice.twins(e.bets);
     const twinOf = (id: string) => twins?.[e.bets.findIndex((b) => b.id === id)]?.id;
     try {
-      await undoGroup('Dutch edited', `dutch:${e.dutchId}`, async () => {
+      await shareActuals('Dutch edited', `dutch:${e.dutchId}`, async () => {
         for (const u of v.plan.updates) await update(u.id, u.patch, {});
         if (v.plan.creates.length) await createMany(twins ? v.plan.creates.flatMap((c) => tied(c, { ...c, dutchId: twins[0]!.dutchId, rolloverId: c.rolloverId && twins[0]!.rolloverId })) : v.plan.creates);
         for (const id of v.plan.deletes) await Promise.all([remove(id), ...(twinOf(id) ? [remove(twinOf(id)!)] : [])]);
@@ -223,7 +223,9 @@ function Body() {
             await drop?.();
             return made;
           });
-    const r = await logDraft({ ...toSave, tvGame: tvShown }, defaults.book, newDutch, whole, onSaved);
+    // BT-224
+    const sharing = (inputs: BetInput[]) => (inputs.some((i) => i.legs.some((l) => l.actual?.trim())) ? shareActuals('Dutch added', d.rolloverId ? `rollover:${d.rolloverId}` : undefined, () => whole(inputs)) : whole(inputs));
+    const r = await logDraft({ ...toSave, tvGame: tvShown }, defaults.book, newDutch, sharing, onSaved);
     setSaving(false);
     if (r.ok) closeDutch();
     else setError(r.error);

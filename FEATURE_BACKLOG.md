@@ -18,19 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-224 — A result typed once fills every bet on the same pick
-**In short:** Type what a player finished with on one bet, and every other bet on that same pick in that game gets the number by itself.
-**Batch:** Q
-**Why (owner, 2026-12-25, in Claude chat):** "i had to type the result every time for the wemby 30 pts bets".
-**What:**
-1. When the final number (`actual`) is saved on a leg or a solo bet, every other leg of the same player or team (`whoOf`), same stat, same game and same part of the game gets it, in the same undo step. The line may differ (28 pts and 30 pts both take "34").
-2. Part-of-game picks only fill picks of the same part (their number is the part's, BT-207: read with `countsOf`); a full-game number never goes on a 2h or 4q pick.
-3. A leg that already holds another number is left as it is, and the row says so ("another bet on this has 33").
-4. Only the number travels: each bet is still settled on its own (a result is never copied, as with the PP's `offerResult`).
-5. Clearing the number clears only the leg it was cleared on.
-**Tests:** unit: same pick three times; another line takes it; another part does not; a different number is kept and reported; undo takes all back. e2e: type it on a ladder's rung, the two singles show it.
-**Estimate:** build ~30 min · suite ~5 min
-
 ### BT-225 — Net header: the three boxes read as one sum, ladders money sits under Open
 **In short:** The top of the Bets and Analytics pages shows Settled + Banked = If banked count as wins as a visible sum, "in ladders" moves under Open, and the empty Bankroll box is hidden.
 **Batch:** R

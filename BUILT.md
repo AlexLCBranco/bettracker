@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-25
+- BT-224 — A result typed once fills every bet on the same pick (v0.277.0)
+  Type what a player finished with on one bet and every other bet on that player, stat, game and part of the game gets the number, whatever the line; a bet that already has another number keeps it and says so.
 - BT-223 — "Watched": mark the games you watched, and see the split in Analytics (v0.276.0)
   Mark a game watched or not once, with the eye in the right panel or from a row's menu: every bet on it shows the mark, and "Watched" in the Analytics breakdown compares watched, not watched and not answered.
 - BT-222 — No brainer: the yellow fill is gone, the chip stays (v0.275.0)
