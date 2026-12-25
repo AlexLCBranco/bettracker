@@ -157,7 +157,7 @@ function NewBatch({ onClose }: { onClose(): void }) {
       localStorage.setItem(LAST_MONEY, money);
       await saveLowest();
       const b = await saveBatch({ name: name.trim() || defaultBatchName(d), placedDate: d, book: book.trim(), stake: s, size, lowest, targetOdds: t, money, scheme: null, ceiling: c, ...(have != null ? { bonus: have } : {}), ...(note.trim() && (withBonus || money === 'bonus') ? { bonusNote: note.trim() } : {}), notes: '', tiers: DEFAULT_TIERS, legs: [], tickets: [] });
-      router.push(`/pp/${b.id}?edit=1`);
+      router.push(`/pp/${b.id}?tab=board`);
     } catch (e) {
       setError((e as Error).message);
     }

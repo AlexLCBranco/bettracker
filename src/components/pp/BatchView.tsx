@@ -17,6 +17,7 @@ import { useStoredFlag } from '@/components/Period';
 import { useView } from '@/components/useView';
 import { isTyping, isUndoKey } from '@/components/Shell';
 import { Builder, ShotPlanner, useBatchScheme, type BatchScheme } from './Builder';
+import { Board, noHistory, type BoardHistory } from './Board';
 import { L, LegForm, LegName } from './LegForm';
 import { BatchStats } from './PPStats';
 import { ReplaceLeg } from './ReplaceLeg';
@@ -130,7 +131,7 @@ export function BatchView({ id, extraTabs = [] }: { id: string; extraTabs?: Extr
   const router = useRouter();
   const batch = batches.find((b) => b.id === id);
   const [editing, setEditing] = useView('editing', params.get('edit') === '1');
-  const [tab, setTab] = useView<string>('tab', params.get('tab') ?? 'legs');
+  const [tab, setTab] = useView<string>('tab', params.get('tab') ?? (batch?.board && !batch.tickets.length ? 'board' : 'legs'));
   const [selected, pickLeg] = useView<string | null>('leg', null);
   const setSelected = (id: string | null) => pickLeg(id, 'quiet');
   const [annotating, setAnnotating] = useState<string | null>(null);
@@ -145,6 +146,8 @@ export function BatchView({ id, extraTabs = [] }: { id: string; extraTabs?: Extr
   const undoNow = useRef(() => {});
   useEffect(() => () => dropAction.current?.(), []);
   const scheme = useBatchScheme(batch);
+  // PP board: the board's own undo, kept while he looks at another tab
+  const [boardSteps, setBoardSteps] = useState<BoardHistory>(noHistory);
 
   const groups = useMemo(() => (batch ? legsByTier(batch) : []), [batch]);
   const order = useMemo(() => groups.flatMap((g) => g.legs.map((l) => l.id)), [groups]);
@@ -300,7 +303,7 @@ export function BatchView({ id, extraTabs = [] }: { id: string; extraTabs?: Extr
       </p>
     );
 
-  const tabs: { id: string; label: string }[] = [{ id: 'legs', label: `Legs · ${batch.legs.length}` }, { id: 'tickets', label: `Tickets · ${batch.tickets.length}` }, { id: 'build', label: 'Build' }, { id: 'stats', label: 'Stats' }, ...extraTabs.map((t) => ({ id: t.id, label: t.label }))];
+  const tabs: { id: string; label: string }[] = [{ id: 'board', label: 'Board' }, { id: 'legs', label: `Legs · ${batch.legs.length}` }, { id: 'tickets', label: `Tickets · ${batch.tickets.length}` }, { id: 'build', label: 'Build' }, { id: 'stats', label: 'Stats' }, ...extraTabs.map((t) => ({ id: t.id, label: t.label }))];
   const replacingLeg = batch.legs.find((l) => l.id === replacing);
   const del = async () => {
     if (!window.confirm(`Delete ${batch.name} with its ${batch.legs.length} legs and ${batch.tickets.length} PPs? This cannot be undone.`)) return;
@@ -335,6 +338,7 @@ export function BatchView({ id, extraTabs = [] }: { id: string; extraTabs?: Extr
           </button>
         </span>
       </div>
+      {tab === 'board' && <Board batch={batch} save={save} scheme={scheme!} steps={boardSteps} setSteps={setBoardSteps} showPPs={() => setTab('build')} />}
       {tab === 'legs' && (
         <LegsView batch={batch} groups={groups} editing={editing} save={save} selected={selected} select={setSelected} settle={settle} annotating={annotating} setAnnotating={setAnnotating} annotate={annotate} showTickets={(legId) => { setLegFilter(legId); setTab('tickets'); }} scheme={scheme!} replace={setReplacing} voiding={voiding} setVoiding={setVoiding} voidParts={voidParts} resetResults={resetResults} picked={picked} setPicked={setPicked} />
       )}

@@ -10,6 +10,8 @@ type Place = { top?: number; bottom?: number; left?: number; right?: number };
 
 /** BT-154: these keep the browser's own menu ("open in new tab", paste). */
 const OWN_MENU = 'a, input, textarea, select, [contenteditable=true], [role=dialog], [role=menu]';
+/** What a menu belongs to: a table row, or a card (the PP board). */
+const ROWS = 'tr, [data-menu-row]';
 const WIDTH = 208;
 
 /** About how tall the menu will be (a long label wraps). */
@@ -54,7 +56,7 @@ export function RowMenu({ label, items, bare, onPoint }: { label: string; items:
     };
   });
   useEffect(() => {
-    const row = box.current?.closest('tr');
+    const row = box.current?.closest<HTMLElement>(ROWS);
     const onContext = (e: MouseEvent) => point.current(e);
     row?.addEventListener('contextmenu', onContext);
     return () => row?.removeEventListener('contextmenu', onContext);
@@ -67,7 +69,7 @@ export function RowMenu({ label, items, bare, onPoint }: { label: string; items:
     const away = (e: MouseEvent) => !box.current?.contains(e.target as Node) && !menu.current?.contains(e.target as Node) && setAt(null);
     // only a scroll that moves the row: leaving the search box scrolls that input (BT-24), and the last scroll of a
     // wheel or a jump can be told after the click that opened the menu
-    const place = () => box.current?.closest('tr')?.getBoundingClientRect().top;
+    const place = () => box.current?.closest(ROWS)?.getBoundingClientRect().top;
     const top = place();
     const close = () => {
       if (place() !== top) setAt(null);

@@ -30,7 +30,7 @@ test('BT-133: Micro and its label, a book’s own lowest bet, Custom with the ty
     await form.getByLabel('Batch name').fill(name);
     await form.getByLabel('Placed date').fill('01/01/2000');
     await form.getByRole('button', { name: 'Create' }).click();
-    await expect(page).toHaveURL(/\/pp\/[^/?]+\?edit=1/);
+    await expect(page).toHaveURL(/\/pp\/[^/?]+\?tab=board/);
     return (await named(name))!;
   };
   const low = () => page.getByTestId('lowest-bet');
@@ -44,7 +44,6 @@ test('BT-133: Micro and its label, a book’s own lowest bet, Custom with the ty
   await expect(nb.getByLabel('Minimum stake per PP')).toHaveValue('0,50');
   const micro = await create(nb, `${tag} micro`);
   expect(micro).toMatchObject({ stake: 0.5, size: 'micro', lowest: 0.5 });
-  await page.getByTestId('edit-toggle').click();
   await expect(page.getByTestId('batch-size')).toHaveText('Micro');
   await expect(page.getByTestId('stake-per-pp')).toHaveText(/^min .*0,50 per PP$/);
 
@@ -78,6 +77,7 @@ test('BT-133: Micro and its label, a book’s own lowest bet, Custom with the ty
   expect(custom).toMatchObject({ stake: 1.3, size: 'custom' });
 
   // Edit: the size changes there too, and the amount with it
+  await page.getByTestId('edit-toggle').click();
   const fields = page.getByTestId('batch-fields');
   await fields.getByLabel('Size').selectOption('Medium');
   await expect(fields.getByLabel('Average stake per PP')).toHaveValue('2');

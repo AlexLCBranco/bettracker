@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-25
+- PP batches: a board to plan the picks on (v0.272.0)
+  A new PP batch opens on a board like Boardkit's, where you type each pick once, drag and combine the cards, see at once whether they make even PPs, and make the PPs from there.
 - BT-219 — Ladders and Bets: the right panel stays put, with one scroll bar (v0.271.0)
   On a wide window the panel stands right under the top bar and does not move while the list scrolls (the boxes over the list are as wide as the list now), its own thin scroll bar shows only with the mouse on it, and another ladder or bet opens at its top.
 - BT-218 — Biggest swings counts a team's result too (v0.270.0)

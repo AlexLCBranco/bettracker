@@ -11,7 +11,7 @@ import { OddsInput } from '@/components/OddsInput';
 import { formatMoney, formatOdds, MONEY_SYMBOL, oddsFromText, parseNumber, profitMoney } from '@/lib/money';
 import { isMixed, newestFirst, payWith, ppId, raisedAverage, stakeRule, ticketView, type BatchInput, type PPBatch, type PPTicket } from '@/lib/pp';
 import { mostPaid } from '@/lib/ppBonus';
-import { effectiveScheme, evenCheck, evenGroups, fullGameText, generate, type MajorFix, majorSplits, nearestCounts, repeatText, shotPairRepeats, shotsForNoRepeats, type Split, majorLevels, mmGroups, perLevel, placeLine, preview, propose, roles, shotPlan, startingScheme, typicalShotOdds, type PPScheme } from '@/lib/ppBuilder';
+import { effectiveScheme, evenCheck, evenGroups, fullGameText, generate, type MajorFix, majorSplits, nearestCounts, repeatText, shotPairRepeats, shotsForNoRepeats, type Split, majorLevels, mmGroups, perLevel, placeLine, preview, propose, roles, shotPlan, startingScheme, typicalShotOdds, type Generated, type PPScheme } from '@/lib/ppBuilder';
 import { sizeLabel, sizeOf, stakeLabel } from '@/lib/ppSize';
 import { BonusField, bonusMoney, BonusNoteField, BonusOffers, BonusWarnings, PlaceMoney, useBonus, useBonusAt } from './Bonus';
 import { CeilingField, CeilingNotes, useCeiling } from './Ceiling';
@@ -35,14 +35,22 @@ export function useBatchScheme(batch: PPBatch | undefined): BatchScheme | null {
   const [own, setOwn] = useState<PPScheme | null>(null);
   const [shotOdds, setShotOdds] = useState<number | null>(null);
   if (!batch) return null;
+  // PP board: planned on the board and not generated yet: its numbers
+  const planned = !batch.tickets.length && batch.board?.plan ? { ...batch, scheme: batch.board.plan } : batch;
   // a Major level added or removed since: refit the shares to the levels
   const s = !own
-    ? startingScheme(batch, previous?.scheme ?? null)
+    ? startingScheme(planned, previous?.scheme ?? null)
     : own.majorsPerPP?.length !== majorLevels(batch.tiers)
       ? startingScheme({ tiers: batch.tiers, targetOdds: batch.targetOdds, scheme: own as unknown as Record<string, unknown> }, null)
       : own;
   return { s, setS: (f) => setOwn(f(s)), shotOdds, setShotOdds };
 }
+
+/** What Generate saves, here and on the board (the PP board). */
+export const generatedPatch = (gen: Generated, pv: ReturnType<typeof preview>, mixed: boolean, s: PPScheme): Partial<BatchInput> => ({
+  tickets: gen.tickets.map((t, i) => ({ ...t, id: ppId('pp'), stake: pv.stakes[i]!, ...(mixed && pv.onBonus[i] ? { bonus: true } : {}) })),
+  scheme: { ...s } as unknown as Record<string, unknown>,
+});
 
 export function Builder({ batch, save, editPool, scheme }: { batch: PPBatch; save(p: Partial<BatchInput>): unknown; editPool(): void; scheme: BatchScheme }) {
   const { notify } = useApp();
@@ -79,7 +87,7 @@ export function Builder({ batch, save, editPool, scheme }: { batch: PPBatch; sav
     const settled = batch.legs.some((l) => l.result !== 'pending');
     if (batch.tickets.length && !window.confirm(`Replace the ${batch.tickets.length} PPs of this batch with ${gen.tickets.length} new ones?${settled ? ' Some legs are already settled.' : ''}`)) return;
     // each PP its own stake, every PP paying about the same (the size says from what: BT-133)
-    void save({ tickets: gen.tickets.map((t, i) => ({ ...t, id: ppId('pp'), stake: pv.stakes[i]!, ...(mixed && pv.onBonus[i] ? { bonus: true } : {}) })), scheme: { ...s } as unknown as Record<string, unknown>, bonus: bonus.value, ceiling: limit });
+    void save({ ...generatedPatch(gen, pv, mixed, s), bonus: bonus.value, ceiling: limit });
     notify(`${gen.tickets.length} PPs generated: tick them as you place them`);
   };
 
@@ -409,7 +417,7 @@ function SplitFix({ sp, near, perPP, scheme, pool = false }: { sp: Split; near: 
 }
 
 /** "PP shots per PP": worked out from the target (Auto), or typed; Auto puts it back. One input in both modes, so typing keeps the focus. */
-function ShotsPerPP({ batch, scheme, odds }: { batch: PPBatch; scheme: BatchScheme; odds?: number }) {
+export function ShotsPerPP({ batch, scheme, odds }: { batch: PPBatch; scheme: BatchScheme; odds?: number }) {
   const { s } = scheme;
   const shot = batch.tiers.at(-1)!.name;
   const p = shotPlan(batch, s, odds ?? scheme.shotOdds ?? typicalShotOdds(batch));
@@ -667,7 +675,7 @@ function OddsCell({ value, onSave, label }: { value: number | null; onSave(o: nu
   );
 }
 
-function Num({ label, value, onChange, bare }: { label: string; value: number; onChange(v: number): void; bare?: boolean }) {
+export function Num({ label, value, onChange, bare }: { label: string; value: number; onChange(v: number): void; bare?: boolean }) {
   const [text, setText] = useState(String(value));
   const [last, setLast] = useState(value);
   // a new value from outside (Use proposal) replaces the text

@@ -106,7 +106,7 @@ test('BT-132: the New batch form sets a ceiling and starts with the last batchâ€
   await expect(nb.getByRole('alert')).toHaveText('Type the cost ceiling, or turn it off');
   await nb.getByLabel('Cost ceiling', { exact: true }).fill('10');
   await nb.getByRole('button', { name: 'Create' }).click();
-  await expect(page).toHaveURL(/\/pp\/[^/?]+\?edit=1/);
+  await expect(page).toHaveURL(/\/pp\/[^/?]+\?tab=board/);
   expect((await named(`${tag} on`))!.ceiling).toBe(10);
 
   const off = await request.put(`/api/pp/${((await last.json()) as Saved).id}`, { data: { name: `${tag} last`, placedDate: '2099-01-01', book: tag, stake: 0.5, money: 'hypothetical', legs: [], tickets: [] } });
@@ -116,6 +116,6 @@ test('BT-132: the New batch form sets a ceiling and starts with the last batchâ€
   await nb.getByLabel('Batch name').fill(`${tag} off`);
   await nb.getByLabel('Placed date').fill('01/01/2000');
   await nb.getByRole('button', { name: 'Create' }).click();
-  await expect(page).toHaveURL(/\/pp\/[^/?]+\?edit=1/);
+  await expect(page).toHaveURL(/\/pp\/[^/?]+\?tab=board/);
   expect((await named(`${tag} off`))!.ceiling ?? null).toBeNull();
 });

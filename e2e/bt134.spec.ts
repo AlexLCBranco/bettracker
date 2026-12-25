@@ -53,7 +53,7 @@ test('BT-134: 10 of bonus and up to 3 of his own: take the offer, generate, plac
   await form.getByLabel("I'd add up to").fill('3');
   await form.getByLabel("The bonus's conditions").fill('minimum odds 3');
   await form.getByRole('button', { name: 'Create' }).click();
-  await expect(page).toHaveURL(/\/pp\/[^/?]+\?edit=1/);
+  await expect(page).toHaveURL(/\/pp\/[^/?]+\?tab=board/);
   const made = await fetchBatch();
   expect(made).toMatchObject({ money: 'real', bonus: 10, ceiling: 3, bonusNote: 'minimum odds 3' });
   expect((await request.put(`/api/pp/${made.id}`, { data: { ...made, legs: legsOf(tag) } })).status()).toBe(200);

@@ -10,7 +10,7 @@ import { readLabelTones, type LabelTones } from '../labelTone';
 import { readSameNames, withChanges, type SameNames } from '../sameNames';
 import type { ImportBet } from '../transfer';
 import type { EntryInput, MoneyEntry } from '../bankroll';
-import type { BatchInput, PPBatch, PPLeg, PPTicket } from '../pp';
+import { readBoard, type BatchInput, type PPBatch, type PPLeg, type PPTicket } from '../pp';
 import { isPPSize, readLowestBets, withLowest, type LowestBets } from '../ppSize';
 import { asSolo } from '../games';
 import { repairLegs } from '../settle';
@@ -361,6 +361,8 @@ export async function migrate(c: Client): Promise<void> {
   // BT-134: the bonus that pays part of it, and the book's conditions (NULL = none, as every batch from before)
   if (!batchCols.has('bonus')) await addColumn(c, 'ALTER TABLE pp_batches ADD COLUMN bonus REAL');
   if (!batchCols.has('bonus_note')) await addColumn(c, 'ALTER TABLE pp_batches ADD COLUMN bonus_note TEXT');
+  // PP board: the board's cards that are not legs, as JSON (NULL = never used, as every batch from before)
+  if (!batchCols.has('board')) await addColumn(c, 'ALTER TABLE pp_batches ADD COLUMN board TEXT');
   // existing PPs have no stake of their own: they keep the batch's
   const ppCols = new Set((await c.execute('PRAGMA table_info(pp_tickets)')).rows.map((r) => String(r.name)));
   if (!ppCols.has('stake')) await addColumn(c, 'ALTER TABLE pp_tickets ADD COLUMN stake REAL');
@@ -1077,6 +1079,12 @@ export async function listBatches(): Promise<PPBatch[]> {
   return readBatches(await db());
 }
 
+/** PP board: the batch's board, when it has one. */
+function boardOf(raw: unknown, legs: PPLeg[]): Pick<PPBatch, 'board'> {
+  const board = raw ? readBoard(parseJSON<unknown>(raw, null), new Set(legs.map((l) => l.id))) : undefined;
+  return board ? { board } : {};
+}
+
 async function readBatches(c: Client, id?: string): Promise<PPBatch[]> {
   const where = id ? ' WHERE batch_id = ?' : '';
   const args = id ? [id] : [];
@@ -1118,6 +1126,7 @@ async function readBatches(c: Client, id?: string): Promise<PPBatch[]> {
     tiers: parseJSON(r.tiers, []),
     legs: legs.get(s(r.id)) ?? [],
     tickets: tickets.get(s(r.id)) ?? [],
+    ...boardOf(r.board, legs.get(s(r.id)) ?? []),
     createdAt: s(r.created_at),
     updatedAt: s(r.updated_at),
   }));
@@ -1130,8 +1139,8 @@ export async function getBatch(id: string): Promise<PPBatch | null> {
 function batchStatements(b: PPBatch): InStatement[] {
   return [
     {
-      sql: 'INSERT OR REPLACE INTO pp_batches (id, name, placed_date, book, stake, target_odds, money, scheme, notes, tiers, created_at, updated_at, ceiling, size, lowest, bonus, bonus_note) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-      args: [b.id, b.name, b.placedDate, b.book, b.stake, b.targetOdds, b.money, b.scheme ? JSON.stringify(b.scheme) : null, b.notes, JSON.stringify(b.tiers), b.createdAt, b.updatedAt, b.ceiling ?? null, b.size ?? null, b.lowest ?? null, b.bonus ?? null, b.bonusNote || null],
+      sql: 'INSERT OR REPLACE INTO pp_batches (id, name, placed_date, book, stake, target_odds, money, scheme, notes, tiers, created_at, updated_at, ceiling, size, lowest, bonus, bonus_note, board) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+      args: [b.id, b.name, b.placedDate, b.book, b.stake, b.targetOdds, b.money, b.scheme ? JSON.stringify(b.scheme) : null, b.notes, JSON.stringify(b.tiers), b.createdAt, b.updatedAt, b.ceiling ?? null, b.size ?? null, b.lowest ?? null, b.bonus ?? null, b.bonusNote || null, b.board ? JSON.stringify(b.board) : null],
     },
     { sql: 'DELETE FROM pp_legs WHERE batch_id = ?', args: [b.id] },
     { sql: 'DELETE FROM pp_tickets WHERE batch_id = ?', args: [b.id] },

@@ -52,6 +52,9 @@ the whole website, but a redesign wider than a backlog item asks for is talked t
   minimum), Small / Medium / Big = the AVERAGE stake, Custom = a typed minimum. Read a batch's size with `sizeOf`, never `batch.size`
   (absent on old batches: 0.50 is Micro, anything else Custom). Changing the size, the amount or a book's lowest bet
   (`lowestBets`, meta key `pp-lowest-bets`, 0.50 when not set) never changes the stake of a PP already made.
+- The PP board (`src/lib/ppBoard.ts`, `src/components/pp/Board.tsx`, first tab of a batch; a new batch opens on it): a card in a tier's column with odds IS a leg. Everything else (Maybe, Small picks, trash, a card with no odds) is in `board.parked` and counts nowhere: no total, builder or copy may read it.
+  Change cards through `unpack` / `pack` only. Which column a pick goes in is his confidence: the app never decides or suggests it, except that a pick typed under `board.line` (1.70) waits in Small picks. A game is filled in only when sure (`findGame`), never guessed. Leaving the tiers is refused while a leg is on a PP (`whyLocked`).
+  Setups offered (`src/lib/ppSetups.ts`) are drawn with `generate` first; what goes to Maybe is the lowest cards of the fullest games. `board.plan` holds the plan's numbers until PPs are made, then `scheme` does.
 - Replacing a PP leg (BT-130, `src/lib/ppReplace.ts`, window `src/components/pp/ReplaceLeg.tsx`): one PP can hold its own
   price for a leg (`legOdds`), have a leg left out (`out`, void on that PP only) and remember what was swapped (`was`).
   Read a PP's legs through `ticketLegs`, never from the pool by id, or these are missed. A combo with some parts void has

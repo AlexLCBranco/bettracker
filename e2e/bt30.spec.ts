@@ -31,7 +31,10 @@ test('BT-30: batch → legs → PPs → settle legs by keyboard → PPs follow; 
   await nb.getByLabel('Stake per PP').fill('5');
   await nb.getByLabel('Money').selectOption('real');
   await nb.getByRole('button', { name: 'Create' }).click();
-  await expect(page).toHaveURL(/\/pp\/[^/?]+\?edit=1/);
+  await expect(page).toHaveURL(/\/pp\/[^/?]+\?tab=board/);
+  // PP board: a new batch opens on its board
+  await page.getByRole('tab', { name: /^Legs/ }).click();
+  await page.getByTestId('edit-toggle').click();
   await expect(page.getByTestId('batch')).toHaveAttribute('data-editing', 'true');
 
   await addLeg(page, `${tag} MM`, '2', 'Major-major', 'G MM');

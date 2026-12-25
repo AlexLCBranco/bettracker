@@ -102,6 +102,25 @@ export interface PPTicket {
   bonus?: boolean;
 }
 
+/** PP board: a pick on the board that is not a leg: it counts nowhere. `odds` 0 = none typed yet. */
+export interface ParkedLeg extends Pick<PPLeg, 'id' | 'sport' | 'game' | 'market' | 'selection' | 'odds' | 'note' | 'parts'> {
+  /** "maybe", "small", "trash", or the tier whose column it stands in while it has no odds. */
+  pile: string;
+  /** In the trash: the column it was in. */
+  from?: string;
+}
+
+/** PP board: what the board has that the legs do not (src/lib/ppBoard.ts). */
+export interface PPBoard {
+  parked: ParkedLeg[];
+  /** A card's colour, by id (a leg's too). */
+  tints: Record<string, number>;
+  /** A pick typed at odds under this waits in Small picks. */
+  line: number;
+  /** The plan's numbers while no PPs are made with them (a scheme, as `PPBatch.scheme`). */
+  plan?: Record<string, unknown>;
+}
+
 export interface PPBatch {
   id: string;
   name: string;
@@ -128,6 +147,8 @@ export interface PPBatch {
   tiers: PPTier[];
   legs: PPLeg[];
   tickets: PPTicket[];
+  /** PP board: absent on batches that never used the board. */
+  board?: PPBoard;
   createdAt: string;
   updatedAt: string;
 }
@@ -561,6 +582,35 @@ const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFi
 
 export type ValidatedBatch = { ok: true; value: BatchInput } | { ok: false; error: string };
 
+/** PP board: a stored or sent board, cleaned; undefined when there is none. A card that is a leg already, or does not read, is left out. */
+export function readBoard(raw: unknown, legIds: Set<string>): PPBoard | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const r = raw as Record<string, unknown>;
+  const parked: ParkedLeg[] = [];
+  const seen = new Set(legIds);
+  const oddsOf = (v: unknown) => Math.max(0, num(v) ?? 0);
+  for (const x of (Array.isArray(r.parked) ? r.parked : []).slice(0, 300)) {
+    const c = (x ?? {}) as Record<string, unknown>;
+    const id = typeof c.id === 'string' && ID.test(c.id) ? c.id : '';
+    const pile = str(c.pile, 100);
+    if (!id || !pile || seen.has(id)) continue;
+    seen.add(id);
+    const parts = (Array.isArray(c.parts) ? c.parts : []).slice(0, 20).flatMap((p): PPLegPart[] => {
+      const q = (p ?? {}) as Record<string, unknown>;
+      const date = str(q.date);
+      return oddsOf(q.odds) > 1 ? [{ sport: str(q.sport), date: isValidISODate(date) ? date : '', game: str(q.game), market: str(q.market), selection: str(q.selection), odds: oddsOf(q.odds), ...(q.void === true ? { void: true } : {}) }] : [];
+    });
+    const from = str(c.from, 100);
+    const odds = oddsOf(c.odds);
+    parked.push({ id, sport: str(c.sport), game: str(c.game), market: str(c.market), selection: str(c.selection), odds: odds > 1 ? odds : 0, note: str(c.note, 300), parts: parts.length > 1 ? parts : [], pile, ...(from ? { from } : {}) });
+  }
+  const tints: Record<string, number> = {};
+  for (const [id, v] of Object.entries(r.tints && typeof r.tints === 'object' ? r.tints : {})) if (seen.has(id) && Number.isInteger(v) && (v as number) > 0 && (v as number) < 20) tints[id] = v as number;
+  const line = num(r.line);
+  const plan = r.plan && typeof r.plan === 'object' && !Array.isArray(r.plan) ? (r.plan as Record<string, unknown>) : null;
+  return { parked, tints, line: line != null && line >= 1 && line <= 100 ? line : 1.7, ...(plan ? { plan } : {}) };
+}
+
 export function validateBatch(raw: unknown): ValidatedBatch {
   if (!raw || typeof raw !== 'object') return { ok: false, error: 'Batch must be an object' };
   const r = raw as Record<string, unknown>;
@@ -671,7 +721,8 @@ export function validateBatch(raw: unknown): ValidatedBatch {
     });
   }
   tickets.sort((a, b) => a.number - b.number);
-  return { ok: true, value: { name, placedDate, book: str(r.book), stake, ...(size ? { size } : {}), ...(lowest != null ? { lowest } : {}), targetOdds, money, scheme, ...(ceiling != null ? { ceiling } : {}), ...(bonus != null ? { bonus } : {}), ...(bonusNote ? { bonusNote } : {}), notes: str(r.notes, 2000), tiers, legs, tickets } };
+  const board = readBoard(r.board, legIds);
+  return { ok: true, value: { name, placedDate, book: str(r.book), stake, ...(size ? { size } : {}), ...(lowest != null ? { lowest } : {}), targetOdds, money, scheme, ...(ceiling != null ? { ceiling } : {}), ...(bonus != null ? { bonus } : {}), ...(bonusNote ? { bonusNote } : {}), notes: str(r.notes, 2000), tiers, legs, tickets, ...(board ? { board } : {}) } };
 }
 
 /** A short random id for legs, tickets and tiers made in the browser. */

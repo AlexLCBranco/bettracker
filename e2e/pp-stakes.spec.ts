@@ -14,7 +14,8 @@ test('minimum stake prefilled and remembered; each PP its own stake, same payout
   await nb.getByLabel('Batch name').fill(`${tag} stakes`);
   await nb.getByLabel('Minimum stake per PP').fill('0,75');
   await nb.getByRole('button', { name: 'Create' }).click();
-  await expect(page).toHaveURL(/\/pp\/[^/?]+\?edit=1/);
+  await expect(page).toHaveURL(/\/pp\/[^/?]+\?tab=board/);
+  await page.getByTestId('edit-toggle').click();
   await expect(page.getByTestId('batch-fields').getByLabel('Minimum stake per PP')).toHaveValue('0.75');
   await page.goto('/pp');
   await page.getByRole('button', { name: 'New batch' }).click();
