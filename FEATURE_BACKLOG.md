@@ -18,23 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-221 — Bets log: "#3 on the swing list" on the bets with the biggest combined swings
-**In short:** A bet that is part of one of your ten biggest swings ever says so on its row ("would rank #3 on the swing list" while it is open, "#3 on the swing list" once settled), counting every bet on that same pick together.
-**Batch:** Q
-**Why (owner, 2026-12-25, in Claude chat, on the Wemby 30 pts Christmas bets: a ladder's rung of 6,41u plus two 1u singles):** "bets like this wemby on christmas day one that have a big fucking swing potential with every bet combined would get a label on the bet log like 'ranks #4 on all time swing list'". Then: "top 10 is fine", "right now its just one season", and "what i also want is the stat on the bet log somehow while the bet is pending or finished like #3 on the swing list".
-**Read in the code (Claude chat, 2026-12-25):** "Biggest swings" (BT-208, BT-218, `src/lib/bigSwings.ts`) already gives a pick's money in one bet, at its own rung. This item adds the bets on one pick together; it changes nothing in that section.
-**What:**
-1. **One swing** = every bet with the same pick in the same game: same player or team (`whoOf`, so joined names count as one), same stat, same line and side, same game. A ladder's rung, a dutch's split, a combination's leg and a plain bet all count.
-2. **Its size** = what those bets make if the pick hits plus what they lose if it misses, each bet by `bigSwings.ts`'s own rule (the bet with that pick alone flipped), added up. In units (`asUnitBets`, divided once), one kind of money at a time, the one the money switch shows.
-3. **The list**: all swings ever, biggest first, top 10. All time only (owner: one season so far).
-4. **The label**, on every row that is part of a top-10 swing, in the Bets log (a ladder's rung line and a dutch's line too): while any of its bets is open, "would rank #N on the swing list", N being where it would stand among the settled ones; once all are settled, "#N on the swing list". Outside the top 10: nothing.
-5. A click on the label opens the list: a new "Swing list" box in Analytics beside "Biggest swings": rank, pick, game and day, the size, how it came out, and its bets (each opens its row).
-6. Nothing else changes: no total, record or money figure reads it. Table alignment holds: the label sits with the row's other small labels and never widens a column.
-
-**Not confirmed by the owner (Claude chat chose; say so in the report):** bets on the same player and stat but another line (28 pts and 30 pts) are two swings, not one.
-**Tests:** unit: three bets on one pick (a rung, two singles) are one swing with the sizes added; another line is another swing; the rank of an open one among settled ones; rank 11 gets no label; units with two unit sizes; money kinds apart. e2e: the label on all three rows, its two wordings, the click opens the list on that swing.
-**Estimate:** build ~60 min · suite ~5 min
-
 ### BT-222 — No brainer: the yellow fill is gone, the chip stays
 **In short:** A no-brainer row looks like any other row; only its yellow "NO BRAINER" chip marks it.
 **Batch:** Q

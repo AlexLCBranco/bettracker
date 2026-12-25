@@ -78,6 +78,7 @@ import { CopyCardsButton, useCopyCards } from './CardsCopy';
 import { partTag, type GamePart } from '@/lib/part';
 import { hadText, otherCount, pickText, readHad } from '@/lib/had';
 import { PartTag } from './PartChips';
+import { SwingRank, SwingRanksProvider } from './SwingList';
 import { SwingContext, SwingLine, SwingSwitch, SwingTotal, type SwingControl } from './Swing';
 import { rambleBetUrl, rambleGameUrl } from '@/lib/ramble';
 import { ppLegsOf } from '@/lib/ppBets';
@@ -543,7 +544,15 @@ export interface GamesControl {
  * two lines: the bet text (wraps, never cut) and a muted line with game, sport, market, book and tags. A dutch is a
  * summary row with one such block per split under it. A click selects a row (keyboard settling), a double click edits.
  */
-export function BetTable({ days, selected, select, settle, annotating, annotate, rollover, multi = NO_KEYS, desc = NO_DESC, whatIf = NO_WHATIF, games = NO_GAMES, swing, order, empty = 'No bets yet. Type one in the quick-add line above.', weekly = false, ladderLog, hideLegs = false, top }: TableProps) {
+export function BetTable(props: TableProps) {
+  return (
+    <SwingRanksProvider>
+      <Table {...props} />
+    </SwingRanksProvider>
+  );
+}
+
+function Table({ days, selected, select, settle, annotating, annotate, rollover, multi = NO_KEYS, desc = NO_DESC, whatIf = NO_WHATIF, games = NO_GAMES, swing, order, empty = 'No bets yet. Type one in the quick-add line above.', weekly = false, ladderLog, hideLegs = false, top }: TableProps) {
   const folds = useFolds(ladderLog ? 'ladders' : hideLegs);
   const [unitsView] = useUnitsView();
   const { names, gameLinks, bets: allBets, dutchNotes } = useApp();
@@ -1136,6 +1145,7 @@ function DutchGroup({ bets, dutchId, twin, was, day, folds, selected, multi, des
               </span>
             )}
             {nb && <NoBrainerChip />}
+            <SwingRank bets={bets} />
             {/* BT-120 */}
             <OccasionChips tags={groupTags(bets)} />
             {/* BT-116: a ticked dutch, not settled or banked yet */}
@@ -1895,6 +1905,7 @@ function DutchRungRow({ splits, n, groupTone: rail, current, selected, onSelect,
             <span className="ml-1 whitespace-nowrap text-xs font-normal text-zinc-500">×{splits.length}</span>
             {multiWin && <span className="ml-1.5 inline-block whitespace-nowrap rounded bg-emerald-400/20 px-1 align-[1px] text-[10px] font-bold uppercase leading-4 tracking-wide text-emerald-200">{multiWin}</span>}
             {nb && <NoBrainerChip />}
+            <SwingRank bets={splits} />
           </div>
         </div>
         <DutchIfs bets={splits} unitBets={ub} money={money} />
@@ -1954,6 +1965,7 @@ function SoloRungRow({ b, twin, n, groupTone: rail, current, selected, onSelect,
           <div className={`min-w-0 flex-1 ${TEXT}`} data-testid="rung-name">
             {tidyText(b.betText || betLabel(b), names)}
             {b.noBrainer && <NoBrainerChip />}
+            <SwingRank bets={[b]} />
           </div>
         </div>
       </td>
@@ -2260,6 +2272,8 @@ function BetRow({ b, twin, was, day, folds, selected, multi, desc, select, settl
               {!indent && b.splitFrom && (twin ? <HalvesChip /> : <PartChip bets={[b]} />)}
               {!indent && b.pair && twin && <TwiceChip />}
               {b.noBrainer && !nested && <NoBrainerChip />}
+              {/* BT-221: a plain rung's is on its header line */}
+              {!link?.under && <SwingRank bets={[b]} />}
               <ConfidenceMark bet={b} />
               {!nested && <OccasionChips tags={occasionTags(b)} />}
               <MissionMark bets={[b]} />

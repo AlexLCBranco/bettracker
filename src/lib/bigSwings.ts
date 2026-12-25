@@ -147,7 +147,7 @@ function resultIn(rest: string, market: string): { pick: string; label: string }
 }
 
 /** What a leg says of a player's number or a team's result; null for anything else. */
-function readLeg(b: Bet, leg: Leg, result: Result, teams: Map<string, string>, sides: Set<string>, names: NameCasing): Said | null {
+export function readLeg(b: Bet, leg: Leg, result: Result, teams: Map<string, string>, sides: Set<string>, names: NameCasing): Said | null {
   const solo = b.type === 'solo';
   const text = tidyText(solo ? pickText(leg.selection, b.betText) : leg.selection, names).trim();
   const own = partLine(text);
@@ -190,10 +190,10 @@ function readLeg(b: Bet, leg: Leg, result: Result, teams: Map<string, string>, s
 }
 
 const OTHER: Partial<Record<Result, Result>> = { won: 'lost', lost: 'won', 'half-won': 'half-lost', 'half-lost': 'half-won' };
-const isWon = (r: Result) => r === 'won' || r === 'half-won';
+export const isWon = (r: Result) => r === 'won' || r === 'half-won';
 
 /** What a bet would have been with these legs gone the other way; null when that changes nothing, or cannot be told. */
-function flipped(b: Bet, legs: Result[], at: number[]): Result | null {
+export function flipped(b: Bet, legs: Result[], at: number[]): Result | null {
   if (b.type === 'solo') return OTHER[b.result] ?? null;
   if (b.result !== 'won' && b.result !== 'lost') return null;
   const after = legs.map((r, i) => (at.includes(i) ? (OTHER[r] ?? r) : r));
@@ -211,7 +211,7 @@ function onChain(b: Bet, chain: Bet[], all: Bet[], money: number): Pick<SwingBet
   return { rung: at + 1, riding: false, cameTo: later.length ? round2(money * times) : null };
 }
 
-interface Found {
+export interface Found {
   said: Said;
   won: boolean;
   bet: Bet;
@@ -226,7 +226,7 @@ export function biggestSwings(bets: Bet[], all: Bet[], teams: Map<string, string
   const dutches = new Map<string, Bet[]>();
   for (const b of all) if (b.dutchId) dutches.set(b.dutchId, [...(dutches.get(b.dutchId) ?? []), b]);
   const chains = chainsOf(all);
-  const sides = new Set(all.flatMap((b) => b.legs.flatMap((l) => (ONE_ON_ONE.test(l.sport) ? [] : splitGames(l.game).flatMap(gameTeams).map(normalize)))));
+  const sides = sidesOf(all);
 
   // every bet a player's number or a team's result turned, by the night it was on
   const nights = new Map<string, Found[]>();
@@ -255,13 +255,16 @@ export function biggestSwings(bets: Bet[], all: Bet[], teams: Map<string, string
   return [...nights].flatMap(([key, found]) => byGame(found, teams).map((f) => nightOf(key, f, { dutches, chains, all }))).sort((a, b) => nightSize(b) - nightSize(a) || b.date.localeCompare(a.date) || a.key.localeCompare(b.key));
 }
 
+/** The teams the bets name in their games. */
+export const sidesOf = (all: Bet[]) => new Set(all.flatMap((b) => b.legs.flatMap((l) => (ONE_ON_ONE.test(l.sport) ? [] : splitGames(l.game).flatMap(gameTeams).map(normalize)))));
+
 /** One player's bets of a day, by game: bets that name no game are on the one the others name. */
-function byGame(found: Found[], teams: Map<string, string>): Found[][] {
+export function byGame<F extends Pick<Found, 'said'>>(found: F[], teams: Map<string, string>): F[][] {
   const keyOf = (game: string) => {
     const two = gameTeams(game).map((t) => teamOf(teams, t) ?? normalize(t));
     return two.length ? two.sort().join('|') : markGameKey(game);
   };
-  const games = new Map<string, Found[]>();
+  const games = new Map<string, F[]>();
   for (const f of found) games.set(keyOf(f.said.game), [...(games.get(keyOf(f.said.game)) ?? []), f]);
   const none = games.get('');
   if (!none || games.size !== 2) return [...games.values()];

@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-25
+- BT-221 — Bets log: "#3 on the swing list" on the bets with the biggest swings (v0.274.0)
+  A bet on one of the ten picks the most ever hung on says its place on its row ("would rank #3 on the swing list" while open), all bets on that pick counted together, and a click opens the new "Swing list" in Analytics.
 - BT-220 — Analytics "On the line": round numbers against the rest (v0.273.1)
   Under the two counts, a table shows how far from the line your overs ended (2 short to 2 over), round numbers apart from the others, and a line counts the losses a round line would have won; every count opens its bets.
 - PP batches: a board to plan the picks on (v0.272.0)

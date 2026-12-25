@@ -7,6 +7,7 @@ import { ProfitText } from '@/components/BetTable';
 import { FixOldBets } from '@/components/FixOldBets';
 import { LineHits } from '@/components/LineHits';
 import { BigSwings } from '@/components/BigSwings';
+import { SwingList } from '@/components/SwingList';
 import { AngleBets } from '@/components/AngleBets';
 import { BankedWins } from '@/components/BankedWins';
 import { WhoTab } from '@/components/WhoTab';
@@ -221,6 +222,8 @@ function Analytics() {
           <LineHits bets={money} />
           {/* BT-208 */}
           <BigSwings bets={money} units={unitsView} />
+          {/* BT-221: all time, so no period, filter or switch but the money */}
+          <SwingList />
           {/* BT-104: one line on bets whose game went to overtime */}
           <div className="card space-y-1 px-5 py-3 text-sm text-zinc-400" data-testid="took-lines">
             <p data-testid="ot-line">
