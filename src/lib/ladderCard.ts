@@ -33,7 +33,7 @@ import type { Bet, Money, Situation } from './types';
 export type LadderState = 'waiting' | ChainOutcome;
 
 export interface LadderRow {
-  /** A rung, a leg of the combination rung above it, a split of the dutch one (BT-186) or a single leg next to it (BT-197), a bet skipped after the rung above, or a pick only planned. */
+  /** A rung (its header line), the bet of a rung that is one plain bet, a leg of the combination rung above it, a split of the dutch one (BT-186) or a single leg next to it (BT-197), a bet skipped after the rung above, or a pick only planned. */
   kind: 'rung' | 'leg' | 'skipped' | 'planned';
   /** The rung's number; '' on every other row. */
   number: string;
@@ -45,7 +45,7 @@ export interface LadderRow {
   /** A rung's own money: a ladder started on bonus money goes on as real money. */
   money?: Money;
   pill: CardPill;
-  /** Why it was skipped, a planned pick's day, or the money added to the ladder on this rung (BT-180); '' = nothing to say. */
+  /** BT-205: a plain bet's line under its rung: its game. Why it was skipped, a planned pick's day, or the money added to the ladder on this rung (BT-180); '' = nothing to say. */
   note: string;
   actual: string;
   overtime?: OvertimeMark;
@@ -201,6 +201,8 @@ function rowsOf(id: string, bets: Bet[], o: LaddersInput): LadderRow[] {
           ...lineRow('rung', String(at + 1), { ...line, ...(legs.length ? { actual: '' } : {}), ...(b.noBrainer ? { noBrainer: true } : {}) }, b.money, rowUrl(`bet:${b.id}`)),
           ...(more ? { note: `+ ${formatMoney(more, b.money)} added` } : {}),
         },
+        // BT-205: one plain bet: its own line under the rung's, with its game (a combination entered without legs has none)
+        ...(b.type === 'solo' ? [{ ...lineRow('leg', '', { ...line, stake: '', actual: '', cashout: undefined, overtime: undefined, ...(b.noBrainer ? { noBrainer: true } : {}) }, undefined, b.legs[0] && boardMark(b.legs[0], b.gameDate, schedule, teams)?.url), note: line.game }] : []),
         ...legs.map((l, j) => lineRow('leg', '', l, undefined, boardMark(b.legs[j]!, b.gameDate, schedule, teams)?.url)),
         ...skipped,
       ];

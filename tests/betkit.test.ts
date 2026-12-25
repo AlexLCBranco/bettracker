@@ -9,8 +9,8 @@ import { DAY_CARDS_API } from '../src/lib/dayCards';
 /** The names a whiteboard uses: removing or changing one needs BETKIT_API bumped. */
 const NAMES = ['BETKIT_API', 'BETKIT_ROOT', 'BetCard', 'BetCards', 'CARD_GAP', 'CARD_WIDTH', 'DAY_CARDS_API', 'LADDER_API', 'LadderCard', 'MAX_COLUMNS', 'PLANNED_API', 'PlannedCard', 'cardColumns', 'dayCardsUrl', 'ladderUrl', 'laddersUrl', 'plannedUrl', 'sheetWidth'];
 
-/** The bundle's budget, in bytes: about 15.7 kB of module (BT-147 added the ladder: 4 kB; BT-170 and BT-171 its links and the planned picks: 1.9 kB) and 15.5 kB of styles. Raise it only on purpose. */
-const MAX_JS = 16_300;
+/** The bundle's budget, in bytes: about 16.5 kB of module (BT-147 added the ladder: 4 kB; BT-170 and BT-171 its links and the planned picks: 1.9 kB; BT-200 to BT-205 the rungs' headers and hiding what is under them: 0.7 kB) and 15.5 kB of styles. Raise it only on purpose. */
+const MAX_JS = 17_000;
 const MAX_CSS = 16_000;
 
 let manifest: Awaited<ReturnType<typeof buildBetkit>>;

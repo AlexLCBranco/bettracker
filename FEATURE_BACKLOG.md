@@ -18,14 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-205 — Ladders: a header line for every rung
-**In short:** Each rung of a ladder starts with its own full-width line (rung, what it is, stake, odds, result), with its bets under it and a gap before the next rung.
-**Batch:** J
-**Why (owner, 2026-12-24):** "the rungs have to be more separated inside a ladder gimme some options maybe it deserves a full line like a header for each rung", then "A for the rung thing" after seeing three drawn options (A a header line per rung, B a gap and a thicker rule, C a coloured bar per rung). And: "make sure any ladder design improvements also appear in the ladder cards".
-**What:** In a ladder, every rung begins with a header line across the whole table, on a slightly lighter band than the rows: "Rung 1 · Dutch · Acuff 30 pts or 10 ass" at the left, and in the table's own columns the rung's stake, its odds, its +/- and its result, so they line up with every other row. Under it the rung's bets (a single bet's line, a dutch's splits, a combination's legs, with BT-197 the dutch and the singles), indented as now; then a gap of about half a row before the next rung's header. A rung with one plain bet still gets the header, and the bet's line under it keeps the game, the marks and the settle buttons. The header is the rung's main line for folding (BT-200), the "No brainer" chip and tint (BT-201) and the rung's menu. Same look on the Bets page, the Ladders page and the whiteboard's ladder card (betkit, `src/betkit/Ladder.tsx`). Planned picks and skipped bets keep their own lines, outside any rung's block. Columns stay aligned; nothing is cut with "…".
-**Tests:** e2e: a ladder with a dutch rung and a single rung shows two headers, each with stake, odds and result in the table's columns (same x as the ladder's own); the gap between rungs; the Ladders page the same. Card test: the header row per rung.
-**Estimate:** build ~45 min · suite ~5 min
-
 ### BT-204 — Analytics: Pregame and Live for dutches and every section
 **In short:** Dutches, Banked wins and the other Analytics sections can be read for pregame bets only, live bets only or both.
 **Batch:** K

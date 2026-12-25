@@ -64,8 +64,8 @@ test('BT-147: the open ladders are listed, one is drawn with its rungs, skipped 
         };
       }),
     );
-    expect(rows.map((r) => [r.kind, r.faded])).toEqual([['rung', false], ['skipped', true], ['rung', false], ['leg', false], ['leg', false], ['planned', true]]);
-    expect(rows[1]!.text).toContain('Skipped: Odds melted');
+    expect(rows.map((r) => [r.kind, r.faded])).toEqual([['rung', false], ['leg', false], ['skipped', true], ['rung', false], ['leg', false], ['leg', false], ['planned', true]]);
+    expect(rows[2]!.text).toContain('Skipped: Odds melted');
     // one height, but for the long pick, which wraps
     expect(rows.filter((r) => r.height !== 44).map((r) => r.text.includes('keeps going'))).toEqual([true]);
     expect(new Set(rows.map((r) => r.cols)).size).toBe(1);

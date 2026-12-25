@@ -35,6 +35,7 @@ describe('one ladder', () => {
     const a = oneLadder('l1', { bets: [two, one] })!;
     expect(short(a).map((r) => r.map(spaces))).toEqual([
       ['rung', '1', 'Jokic 10+ ast', 'live', '1.90', 'H$ 2.800,00', 'Won'],
+      ['leg', '', 'Jokic 10+ ast', 'live', '1.90', '', 'Won'],
       ['rung', '2', 'Celtics and Knicks', 'pregame', '2.03', 'H$ 5.320,00', 'Pending'],
       ['leg', '', 'Celtics ML', 'pregame', '1.40', '', 'Won'],
       ['leg', '', 'Knicks ML', 'pregame', '1.45', '', 'Pending'],
@@ -44,9 +45,17 @@ describe('one ladder', () => {
     expect(spaces(a.ladder.line)).toBe('next: H$ 10.799,60 @ 2.03');
 
     const html = spaces(text({ ladder: a }));
-    expect(html.match(/data-testid="ladder-row"/g)).toHaveLength(4);
+    expect(html.match(/data-testid="ladder-row"/g)).toHaveLength(5);
+    // BT-205: a header line per rung, and a gap between them
+    expect([html.match(/data-kind="rung"/g), html.match(/data-testid="ladder-gap"/g)].map((x) => x!.length)).toEqual([2, 1]);
+    for (const n of ['Rung 1', 'Rung 2']) expect(html.split(n)).toHaveLength(2);
     for (const s of ['Ladder ×2', 'H$ 5.320,00 of H$ 20.000,00 · 26%', 'next: H$ 10.799,60 @ 2.03', 'LIVE', 'PRE', 'Celtics ML', '112-104']) expect(html).toContain(s);
     expect(html).not.toMatch(/<button|<input/);
+  });
+
+  it('BT-205: a plain bet has its own line under its rung, with its game', () => {
+    const rows = oneLadder('l1', { bets: [{ ...one, legs: [leg({ selection: 'Jokic 10+ ast', game: 'Nuggets vs Suns', actual: '12' })] }] })!.ladder.rows;
+    expect(rows.map((r) => [r.kind, r.actual, r.note])).toEqual([['rung', '12', ''], ['leg', '', expect.stringMatching(/Nuggets.*Suns/)]]);
   });
 
   it('BT-201: a dutch rung that is a no brainer has the pill and the tint on its own line', () => {
@@ -72,9 +81,10 @@ describe('one ladder', () => {
     const planned = [{ id: 'p1', selection: 'Lakers ML', odds: null, date: '2026-12-25' }];
     const bets = [one, two].map((b) => ({ ...b, ladder: { ...ladder, planned } }));
     const a = oneLadder('l1', { bets, skippedBets: [skipped(), skipped({ id: 's2', ladder: 'other' })] })!;
-    expect(a.ladder.rows.map((r) => r.kind)).toEqual(['rung', 'skipped', 'rung', 'leg', 'leg', 'planned']);
-    expect(a.ladder.rows[1]).toMatchObject({ text: 'Suns ML', odds: '1.80', stake: '', note: 'Skipped: Odds melted', pill: { label: 'Woulda won', tone: 'neutral' } });
-    expect(a.ladder.rows[5]).toMatchObject({ text: 'Lakers ML', odds: '', note: '25/12/2026', pill: { label: 'Planned' } });
+    expect(a.ladder.rows.map((r) => r.kind)).toEqual(['rung', 'leg', 'skipped', 'rung', 'leg', 'leg', 'planned']);
+    expect(text({ ladder: a }).match(/data-testid="ladder-gap"/g)).toHaveLength(3);
+    expect(a.ladder.rows[2]).toMatchObject({ text: 'Suns ML', odds: '1.80', stake: '', note: 'Skipped: Odds melted', pill: { label: 'Woulda won', tone: 'neutral' } });
+    expect(a.ladder.rows[6]).toMatchObject({ text: 'Lakers ML', odds: '', note: '25/12/2026', pill: { label: 'Planned' } });
     const plain = oneLadder('l1', { bets: [one, two] })!.ladder;
     expect([a.ladder.line, a.ladder.bars, a.ladder.odds, a.ladder.stake]).toEqual([plain.line, plain.bars, plain.odds, plain.stake]);
     expect(text({ ladder: a }).match(/opacity-55/g)).toHaveLength(2);

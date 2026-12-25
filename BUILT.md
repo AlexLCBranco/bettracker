@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-24
+- BT-205 — Ladders: a header line for every rung (v0.263.0)
+  Every rung of a ladder starts with its own lighter line (rung, what it is, stake, odds, +/- and result in the table's columns) with its bets under it and a gap before the next rung, on the Bets page, the Ladders page and the whiteboard's ladder card.
 - BT-202 — The ladder list for the whiteboard: finished ladders too (v0.262.0)
   The list the whiteboard picks a ladder from now also gives the newest 50 finished ladders, each with its result and last day, and a search by pick or name finds the older ones; the whiteboard itself shows them once gauntlet has GT-123.
 - BT-201 — A dutch rung shows its "No brainer" mark on its own line (v0.261.1)

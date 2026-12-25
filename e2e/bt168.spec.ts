@@ -87,8 +87,8 @@ test('BT-168: "Hide legs" folds every row, one arrow opens one, and both are rem
   await open(page, tag);
   const lines = page.locator('[data-testid=bet-table] tr[data-child], [data-testid=bet-table] [data-testid=leg-row]');
   await under(page, `bet:${x.combo}`).arrow.click();
-  // two splits, two bets, a rung, two legs
-  await expect(lines).toHaveCount(7);
+  // two splits, two bets, a rung's header and its bet, two legs
+  await expect(lines).toHaveCount(8);
   await expect(under(page, `bet:${x.solo}`).arrow).toHaveCount(0);
   const before = await columns(page);
 
@@ -107,5 +107,5 @@ test('BT-168: "Hide legs" folds every row, one arrow opens one, and both are rem
   await expect(lines).toHaveCount(3);
 
   await box.uncheck();
-  await expect(lines).toHaveCount(7);
+  await expect(lines).toHaveCount(8);
 });

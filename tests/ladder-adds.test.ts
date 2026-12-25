@@ -196,7 +196,7 @@ describe('where else it shows', () => {
   it('on the whiteboard: the rung says it, and the line what is next', () => {
     const texts = (s: string) => s.replace(/\s/g, ' ');
     const card = oneLadder('lad', { bets: two() })!.ladder;
-    expect(card.rows.map((r) => texts(r.note))).toEqual(['', '+ R$ 50,00 added']);
+    expect(card.rows.filter((r) => r.kind === 'rung').map((r) => texts(r.note))).toEqual(['', '+ R$ 50,00 added']);
     expect(texts(card.stake)).toBe('R$ 150,00');
     const open = listLadders({ bets: [rung(1, { result: 'won' })], ladderSeeds: [seed({ into: 'lad' })] }).ladders;
     expect(open.map((x) => [x.id, texts(x.line)])).toEqual([['lad', 'next rung: R$ 250,00']]);

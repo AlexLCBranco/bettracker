@@ -1,5 +1,5 @@
-// BT-147: one ladder for the gauntlet whiteboard: its name and labels, its goal bar, one row per rung (a combination's
-// legs indented under it), then what is next. Rows of one height with their columns in line, as the day's rows
+// BT-147: one ladder for the gauntlet whiteboard: its name and labels, its goal bar, a header line per rung with
+// its bets indented under it (BT-205), then what is next. Rows of one height with their columns in line, as the day's rows
 // (./Rows.tsx); nothing is cut, a long text wraps and only its row grows. Read only. What it says is
 // src/lib/ladderCard.ts.
 
@@ -13,8 +13,8 @@ import type { LabelTones } from '@/lib/labelTone';
 import { Marks, NoBrainer, Pill, signTone } from './Cards';
 import { ROW_HEIGHT, When } from './Rows';
 
-/** Number, bet, LIVE or PRE, odds, stake, result, in CSS px. */
-const COLUMNS = '18px 220px 36px 52px 96px 116px';
+/** Rung, bet, LIVE or PRE, odds, stake, result, in CSS px. */
+const COLUMNS = '44px 220px 36px 52px 96px 116px';
 
 /** Every link leaves the whiteboard where it is. */
 export const A = ({ href, id, children }: { href: string; id: string; children: ReactNode }) => (
@@ -23,17 +23,22 @@ export const A = ({ href, id, children }: { href: string; id: string; children: 
   </a>
 );
 
+const isGrey = (r: LadderRow) => r.kind === 'skipped' || r.kind === 'planned';
+
+/** BT-205: a gap before each rung's header, and before the skipped or planned lines that follow a rung's block. */
+const gapBefore = (r: LadderRow, prev?: LadderRow) => !!prev && (r.kind === 'rung' || (isGrey(r) && !isGrey(prev)));
+
 function Row({ row: r }: { row: LadderRow }) {
   const rung = r.kind === 'rung';
-  const grey = r.kind === 'skipped' || r.kind === 'planned';
+  const grey = isGrey(r);
   return (
     <div
-      className={`grid items-center gap-x-2 border-t px-2.5 py-[3px] text-xs leading-[18px] tabular-nums [overflow-wrap:anywhere] ${rung ? 'border-t-zinc-700' : 'border-t-zinc-800'} ${TONE_RAIL[grey ? 'pending' : r.pill.tone]} ${grey ? 'opacity-55' : ''} ${rung && r.noBrainer ? 'bg-yellow-400/[0.12]' : ''}`}
+      className={`grid items-center gap-x-2 border-t px-2.5 py-[3px] text-xs leading-[18px] tabular-nums [overflow-wrap:anywhere] ${rung ? 'border-t-zinc-600' : 'border-t-zinc-800'} ${TONE_RAIL[grey ? 'pending' : r.pill.tone]} ${grey ? 'opacity-55' : ''} ${!rung ? '' : r.noBrainer ? 'bg-yellow-400/[0.12]' : 'bg-zinc-800'}`}
       style={{ gridTemplateColumns: COLUMNS, minHeight: ROW_HEIGHT }}
       data-testid="ladder-row"
       data-kind={r.kind}
     >
-      <span className="text-zinc-500" data-col="number">{r.number}</span>
+      <span className="whitespace-nowrap text-[11px] font-semibold text-zinc-300" data-col="number">{r.number && `Rung ${r.number}`}</span>
       <span className={rung ? 'text-[13px] font-semibold' : r.kind === 'leg' ? 'ml-2 border-l border-zinc-600 pl-3 text-zinc-300' : 'text-zinc-300'} data-col="bet">
         {r.url ? <A href={r.url} id={`ladder-${r.kind}`}>{r.text}</A> : r.text}
         {r.actual && <span className="font-normal text-zinc-400">{` → ${r.actual}`}</span>}
@@ -78,9 +83,10 @@ export function Ladder({ ladder: l, tones, hideSplits }: { ladder: LadderCardDat
           <GoalBarLine key={b.bar.kind} bar={b.bar} text={b.text} />
         ))}
       </div>
-      {rows.map((r, i) => (
-        <Row key={i} row={r} />
-      ))}
+      {rows.flatMap((r, i) => [
+        gapBefore(r, rows[i - 1]) && <div key={`gap-${i}`} aria-hidden className="border-t border-t-zinc-800" style={{ height: ROW_HEIGHT / 2 }} data-testid="ladder-gap" />,
+        <Row key={i} row={r} />,
+      ])}
       {!l.rows.length && (
         <div className="flex items-center border-t border-t-zinc-700 px-3 text-xs text-zinc-400" style={{ width: 340, minHeight: ROW_HEIGHT }} data-testid="ladder-empty">
           No bets on this ladder yet
