@@ -3,7 +3,7 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-25
-- BT-220 — Analytics "On the line": round numbers against the rest (v0.273.0)
+- BT-220 — Analytics "On the line": round numbers against the rest (v0.273.1)
   Under the two counts, a table shows how far from the line your overs ended (2 short to 2 over), round numbers apart from the others, and a line counts the losses a round line would have won; every count opens its bets.
 - PP batches: a board to plan the picks on (v0.272.0)
   A new PP batch opens on a board like Boardkit's, where you type each pick once, drag and combine the cards, see at once whether they make even PPs, and make the PPs from there.

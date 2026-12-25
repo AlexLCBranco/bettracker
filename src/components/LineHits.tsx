@@ -76,7 +76,7 @@ export function LineHits({ bets }: { bets: Bet[] }) {
               </tbody>
             </table>
           </div>
-          <p className="mt-3 text-sm text-zinc-400" title='Lost "over" half-point lines that ended on the round number just under them ("over 20.5", had 20): a 20+ line would have won'>
+          <p className="mt-3 text-sm text-zinc-400" title='Lost "over" half-point lines that ended on the round number just under them ("over 20.5", had 20): a 20+ line woulda won'>
             {HOOK}:{' '}
             <button className="font-semibold tabular-nums text-zinc-100 underline decoration-zinc-600 hover:decoration-zinc-300" aria-pressed={open === 'hook'} onClick={() => toggle('hook')} data-testid="line-hook">
               {r.hook.length}
