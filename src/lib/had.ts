@@ -28,7 +28,7 @@ type Counted = { part?: GamePart; had?: number | null };
 export function gameLine(selection: string, of: Counted): Line | null {
   const line = partLine(selection);
   if (!line) return null;
-  if (readPart(of.part) === 'full') return /\bmore\b/i.test(selection) ? null : line;
+  if (readPart(of.part) === 'full') return /\bmore\b/i.test(selection) ? null : { side: line.side, needed: line.needed };
   return of.had == null ? null : { side: line.side, needed: round(line.needed + of.had) };
 }
 

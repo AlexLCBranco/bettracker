@@ -9,6 +9,20 @@ export interface Line {
   needed: number;
 }
 
+/**
+ * BT-220: how the line was written. 'round': a whole number that wins by itself ("20+", "Morant 20 pts"). 'half': one
+ * that must be beaten ("over 20.5", "under 9.5"; a whole "over 24" too: 24 is a push).
+ */
+export type LineForm = 'round' | 'half';
+
+/** A line as the selection wrote it. */
+export interface WrittenLine extends Line {
+  form: LineForm;
+}
+
+/** BT-220: the numbers players are said to have in their head. The one place for the rule, the same for every stat. */
+export const isRoundNumber = (n: number) => n > 0 && n % 5 === 0;
+
 const NUM = /-?\d+(?:[.,]\d+)?/;
 const num = (s: string) => Number(s.replace(',', '.'));
 
@@ -32,17 +46,20 @@ export function bareLine(selection: string): number | null {
  * The line a selection sets, as the whole number it needs: "30+" / "Wemby 30 pts" → over, 30; "over 24.5" → over, 25;
  * "over 24" → over, 25 (24 is a push); "under 24.5" → under, 24; "under 24" → under, 23. Null when it is no line.
  */
-export function lineOf(selection: string): Line | null {
+export function lineOf(selection: string): WrittenLine | null {
   const plus = selection.match(/(\d+(?:[.,]\d+)?)\s*\+/);
-  if (plus) return { side: 'over', needed: Math.ceil(num(plus[1]!)) };
+  if (plus) return atLeast(num(plus[1]!));
   const over = selection.match(/\b(?:over|o)\s*(\d+(?:[.,]\d+)?)/i);
-  if (over) return { side: 'over', needed: Math.floor(num(over[1]!)) + 1 };
+  if (over) return { side: 'over', needed: Math.floor(num(over[1]!)) + 1, form: 'half' };
   const under = selection.match(/\b(?:under|u)\s*(\d+(?:[.,]\d+)?)/i);
-  if (under) return { side: 'under', needed: Math.ceil(num(under[1]!)) - 1 };
+  if (under) return { side: 'under', needed: Math.ceil(num(under[1]!)) - 1, form: 'half' };
   // a bare line ("Morant 25 pts") is a "+" line: the same rule inferLegResult uses
   const bare = bareLine(selection);
-  return bare == null ? null : { side: 'over', needed: Math.ceil(bare) };
+  return bare == null ? null : atLeast(bare);
 }
+
+/** "20+": the number itself wins. */
+const atLeast = (n: number): WrittenLine => ({ side: 'over', needed: Math.ceil(n), form: Number.isInteger(n) ? 'round' : 'half' });
 
 /** BT-207: the same, on a bet on part of a game: "8 more pts" is a line too, counted from when it was placed. */
 export function partLine(selection: string): Line | null {
