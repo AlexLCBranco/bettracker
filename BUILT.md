@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-24
+- BT-202 — The ladder list for the whiteboard: finished ladders too (v0.262.0)
+  The list the whiteboard picks a ladder from now also gives the newest 50 finished ladders, each with its result and last day, and a search by pick or name finds the older ones; the whiteboard itself shows them once gauntlet has GT-123.
 - BT-201 — A dutch rung shows its "No brainer" mark on its own line (v0.261.1)
   In a ladder, the line of a dutch that is a no brainer has the mark and the yellow tint, on the Bets page, the Ladders page and the whiteboard's card, and its ⋯ menu puts the mark on or off.
 - BT-200 — Inside a ladder, hide a rung's splits or legs (v0.261.0)

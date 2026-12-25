@@ -18,15 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-202 — The ladder list for the whiteboard: finished ladders too
-**In short:** The list the whiteboard picks a ladder from also gives the ladders that are over, after the open ones.
-**Batch:** J
-**Why (owner, 2026-12-24, on the whiteboard's "Which ladder?" list):** "the alive ladders should be put first but i should have the option of finding a finished/dead ladder into the gauntlet somehow".
-**Read in the code (Claude chat):** `openLadders` (`src/lib/ladderCard.ts`) answers only ladders playing or waiting; `oneLadder` already draws one that is over.
-**What:** The list answer gains the finished ladders (won, lost, cashed out), newest first, each with its result and last day, after the open ones and marked as over; the newest 50, and a text search by pick or name for older ones. Old gauntlet builds that read only the open ones keep working (new field, same `LADDER_API` rules for a change of shape). gauntlet GT-123 draws it.
-**Tests:** unit: open first, then finished newest first; the search; the old shape still there.
-**Estimate:** build ~25 min · suite ~5 min
-
 ### BT-205 — Ladders: a header line for every rung
 **In short:** Each rung of a ladder starts with its own full-width line (rung, what it is, stake, odds, result), with its bets under it and a gap before the next rung.
 **Batch:** J

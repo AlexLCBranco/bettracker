@@ -1,4 +1,4 @@
-// BT-147: a ladder as the gauntlet whiteboard shows it, and the list of open ones to pick from. Every row and text is
+// BT-147: a ladder as the gauntlet whiteboard shows it, and the list to pick one from. Every row and text is
 // decided here (pure), from the same rules as the Ladders page; the betkit (src/betkit/Ladder.tsx) only draws them.
 // Read only: planned picks and skipped bets are greyed rows, in no amount.
 
@@ -10,7 +10,7 @@ import { formatDate } from './dates';
 import type { DutchNotes } from './dutchNotes';
 import { rungNames } from './dutchName';
 import { goalBars, goalBarText, seedBars, type GoalBar } from './ladderBars';
-import { isPlaying, ladderItems, ladderLine } from './ladderLog';
+import { isPlaying, ladderItems, ladderLine, type LadderItem } from './ladderLog';
 import { rowPath, startedFrom } from './ladderFrom';
 import { plannedOf } from './ladderPlan';
 import { addedAt } from './ladderAdds';
@@ -23,6 +23,7 @@ import type { PPBatch } from './pp';
 import { asRung, chainLegs, chainsOf, chainSummary, isLadder, ladderNext, ladderProgress, type ChainOutcome } from './rollover';
 import { singlesOf } from './rungParts';
 import { asBet, SKIP_RESULT_LABEL, skipsByRung, type SkippedBet } from './skippedBets';
+import { normalize } from './normalize';
 import { stampOf } from './stamp';
 import { tidyText, type NameCasing } from './tidy';
 import { resultTone } from './tone';
@@ -54,7 +55,7 @@ export interface LadderRow {
   url?: string;
 }
 
-/** An open ladder in the list to pick from. */
+/** A ladder in the list to pick from. */
 export interface LadderItemCard {
   id: string;
   /** The name typed for it, else "Ladder ×2". */
@@ -87,9 +88,26 @@ export interface LadderCardData extends LadderItemCard {
   rows: LadderRow[];
 }
 
+/** BT-202: a ladder that is over, in the same list. */
+export interface FinishedLadder extends LadderItemCard {
+  over: true;
+  /** How it ended, in its card's tone: "Won", "Lost", or "Cashed out" when its last rung was. */
+  pill: CardPill;
+  /** The game day of its last rung, YYYY-MM-DD. */
+  day: string;
+}
+
+/** BT-202: finished ladders given at once; the search finds the older ones. */
+export const FINISHED_LISTED = 50;
+
 export interface LaddersAnswer {
   api: number;
+  /** The ones still going. A reader from before BT-202 reads only these. */
   ladders: LadderItemCard[];
+  /** BT-202: the ones that are over, newest first, `FINISHED_LISTED` at most. */
+  finished: FinishedLadder[];
+  /** How many more are over (and match the search) than `finished` holds. */
+  finishedMore: number;
   /** Changes only when something above changed. */
   stamp: string;
 }
@@ -239,12 +257,28 @@ const waitingOf = (o: LaddersInput) => startingSeeds(waitingSeeds(o.ladderSeeds 
 /** BT-180: with the money that waits for a running ladder's next rung. */
 const marked = (o: LaddersInput): LaddersInput => ({ ...o, bets: withWaits(o.bets, o.ladderSeeds ?? []) });
 
-/** The ladders still going, of every money: the ones playing, newest first, then the ones with no bet yet. */
-export function openLadders(input: LaddersInput): LaddersAnswer {
+const itemOf = ({ id, title, picks, state, money, line, url }: LadderCardData): LadderItemCard => ({ id, title, picks, state, money, line, url });
+
+/** What a search looks in: the ladder's name and its picks, each leg's and split's too. */
+const wordsIn = (x: LadderItem, o: LaddersInput) => normalize([typedName(x.id, o), ...rungNames(x.bets, o.dutchNotes, o.names), ...x.bets.flatMap((b) => [b.betText, ...b.legs.map((l) => l.selection)])].join(' '));
+
+/**
+ * The ladders of every money, to pick one: the ones playing, newest first, then the ones with no bet yet; BT-202: apart,
+ * the ones that are over, newest first. `search`: only those with every one of its words in their name or picks.
+ */
+export function listLadders(input: LaddersInput, search = ''): LaddersAnswer {
   const o = marked(input);
-  const cards = [...ladderItems(o.bets).filter(isPlaying).map((x) => chainCard(x.id, x.bets, o)), ...waitingOf(o).map((s) => seedCard(s, o))];
-  const ladders = cards.map(({ id, title, picks, state, money, line, url }): LadderItemCard => ({ id, title, picks, state, money, line, url }));
-  const body = { api: LADDER_API, ladders };
+  const words = normalize(search).split(/\s+/).filter(Boolean);
+  const has = (text: string) => words.every((w) => text.includes(w));
+  const items = ladderItems(o.bets).filter((x) => !words.length || has(wordsIn(x, o)));
+  const over = items.filter((x) => !isPlaying(x));
+  const cards = [...items.filter(isPlaying).map((x) => chainCard(x.id, x.bets, o)), ...waitingOf(o).filter((s) => has(normalize(typedName(s.id, o)))).map((s) => seedCard(s, o))];
+  const finished = over.slice(0, FINISHED_LISTED).map((x): FinishedLadder => {
+    const card = chainCard(x.id, x.bets, o);
+    const last = x.bets.at(-1)!;
+    return { ...itemOf(card), over: true, pill: last.result === 'cash-out' ? { ...card.pill, label: 'Cashed out' } : card.pill, day: last.gameDate || last.placedDate };
+  });
+  const body = { api: LADDER_API, ladders: cards.map(itemOf), finished, finishedMore: over.length - finished.length };
   return { ...body, stamp: stampOf(JSON.stringify(body)) };
 }
 

@@ -18,14 +18,14 @@ import { BASE_PATH } from '@/lib/base';
 import type { BetCard as CardData } from '@/lib/cards';
 import type { CardNotes, NoteOwner } from '@/lib/cardNotes';
 import type { DayCards } from '@/lib/dayCards';
-import type { LadderAnswer, LadderItemCard, LaddersAnswer } from '@/lib/ladderCard';
+import type { FinishedLadder, LadderAnswer, LadderItemCard, LaddersAnswer } from '@/lib/ladderCard';
 import type { LabelTones } from '@/lib/labelTone';
 import type { NoteSave, NoteSaved, NoteStale } from '@/lib/noteSave';
 import type { PlannedDay, PlannedLine } from '@/lib/plannedDay';
 
 export { BETKIT_API, DAY_CARDS_API, LADDER_API, PLANNED_API } from './api';
 export { cardColumns, sheetWidth, CARD_GAP, CARD_WIDTH, MAX_COLUMNS } from '@/lib/cardLayout';
-export type { DayCards, CardData, CardNotes, NoteOwner, NoteSave, NoteSaved, NoteStale, LabelTones, LadderAnswer, LadderItemCard, LaddersAnswer, PlannedDay, PlannedLine };
+export type { DayCards, CardData, CardNotes, NoteOwner, NoteSave, NoteSaved, NoteStale, LabelTones, FinishedLadder, LadderAnswer, LadderItemCard, LaddersAnswer, PlannedDay, PlannedLine };
 
 /** The class the stylesheet is kept under. */
 export const BETKIT_ROOT = 'betkit';
@@ -56,8 +56,8 @@ export function BetCard({ card, tones = {} }: { card: CardData; tones?: LabelTon
   );
 }
 
-/** BT-147: where the open ladders are listed (a LaddersAnswer), the ones waiting for a first bet too. */
-export const laddersUrl = () => `${BASE_PATH}/api/ladders`;
+/** BT-147: where the ladders are listed (a LaddersAnswer): the open ones, those waiting for a first bet too, and (BT-202) the newest finished ones. `search`: words of a name or pick, for the older ones too. */
+export const laddersUrl = (search = '') => `${BASE_PATH}/api/ladders${search.trim() ? `?q=${encodeURIComponent(search.trim())}` : ''}`;
 /** BT-147: where one ladder is read by its id (a LadderAnswer), playing or over; 404 once it is deleted. */
 export const ladderUrl = (id: string) => `${laddersUrl()}?id=${encodeURIComponent(id)}`;
 

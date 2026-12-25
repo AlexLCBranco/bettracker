@@ -3,6 +3,14 @@
 import { createBet, expect, test } from './helpers';
 import { HOST, hostPage } from './kitHost';
 
+// BT-202: the finished ones are in the same answer, apart
+test('BT-202: a finished ladder is found by its pick, and is not among the open ones', async ({ request, tag }) => {
+  await createBet(request, { rolloverId: `${tag}-o`, ladder: { goalRungs: null, goalAmount: null, taken: false }, betText: `${tag} dead`, result: 'lost' });
+  const list = (await (await request.get(`/api/ladders?q=${tag}`)).json()) as { ladders: unknown[]; finished: { id: string; day: string; pill: { label: string } }[] };
+  expect(list.ladders).toEqual([]);
+  expect(list.finished.map((l) => [l.id, l.day, l.pill.label])).toEqual([[`${tag}-o`, '2000-01-01', 'Lost']]);
+});
+
 test('BT-147: the open ladders are listed, one is drawn with its rungs, skipped and planned rows, and a deleted one says so', async ({ page, request, tag, browser, baseURL }) => {
   const id = `${tag}-l`;
   const skip = `${tag}-s`;

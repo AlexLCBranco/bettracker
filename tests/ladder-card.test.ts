@@ -3,7 +3,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { LadderCard } from '@/betkit/kit';
-import { oneLadder, openLadders, type LadderAnswer } from '@/lib/ladderCard';
+import { oneLadder, listLadders, type LadderAnswer } from '@/lib/ladderCard';
 import type { LadderSeed } from '@/lib/ladderSeed';
 import { checkSkipped, type SkippedBet } from '@/lib/skippedBets';
 import type { Bet, Ladder } from '@/lib/types';
@@ -121,9 +121,35 @@ describe('the open ladders', () => {
   it('the ones playing, newest first, then the ones with no bet yet; never a finished one or a rollover', () => {
     const over = rung(2, { rolloverId: 'l2', result: 'lost' });
     const real = rung(3, { rolloverId: 'l3', money: 'real', betText: 'Nets ML', gameDate: '2026-12-22' });
-    const list = openLadders({ bets: [one, two, over, real, bet({ rolloverId: 'shot', banked: true, result: 'won' })], ladderSeeds: [seed(), seed({ id: 'l3' })] });
+    const list = listLadders({ bets: [one, two, over, real, bet({ rolloverId: 'shot', banked: true, result: 'won' })], ladderSeeds: [seed(), seed({ id: 'l3' })] });
     expect(list.ladders.map((l) => [l.id, l.state, l.money])).toEqual([['l3', 'pending', 'real'], ['l1', 'pending', 'hypothetical'], ['w1', 'waiting', 'real']]);
     expect(list.ladders[0]).toMatchObject({ title: 'Ladder ×1', picks: 'Nets ML' });
-    expect(openLadders({ bets: [] }).ladders).toEqual([]);
+    expect(listLadders({ bets: [] }).ladders).toEqual([]);
+  });
+
+  it('BT-202: the finished ones are apart, newest first, with how they ended and their last day', () => {
+    const over = (id: string, day: string, result: Bet['result'], more: Partial<Bet> = {}) => rung(2, { id: `b-${id}`, rolloverId: id, result, gameDate: day, betText: `Pick ${id}`, ...more });
+    const bets = [one, two, over('old', '2026-11-01', 'lost'), over('new', '2026-12-20', 'won', { ladder: { ...ladder, taken: true } }), over('cash', '2026-12-01', 'cash-out', { cashout: 50, ladder: { ...ladder, taken: true } }), bet({ rolloverId: 'shot', result: 'lost' })];
+    const a = listLadders({ bets, ladderSeeds: [seed()] });
+    expect(a.ladders.map((l) => l.id)).toEqual(['l1', 'w1']);
+    expect(a.finished.map((l) => [l.id, l.over, l.pill.label, l.day])).toEqual([['new', true, 'Won', '2026-12-20'], ['cash', true, 'Cashed out', '2026-12-01'], ['old', true, 'Lost', '2026-11-01']]);
+    // what an older reader reads is as it was
+    expect(a.api).toBe(1);
+    expect(Object.keys(a.ladders[0]!)).toEqual(['id', 'title', 'picks', 'state', 'money', 'line', 'url']);
+    expect(listLadders({ bets: [...bets, over('later', '2026-12-23', 'lost')], ladderSeeds: [seed()] }).stamp).not.toBe(a.stamp);
+  });
+
+  it('BT-202: the newest 50, and the search finds the older ones by pick or name', () => {
+    const many = Array.from({ length: 60 }, (_, i) => rung(0, { id: `m${i}`, rolloverId: `m${i}`, result: 'lost', betText: i === 0 ? 'Dončić 30+ pts' : `Pick ${i}`, gameDate: `2026-${i < 30 ? '10' : '11'}-${String((i % 30) + 1).padStart(2, '0')}` }));
+    const all = { bets: [one, two, ...many], dutchNotes: { m1: { dutchId: 'm1', label: '', name: 'Christmas run', preAnalysis: '', liveAnalysis: '', postAnalysis: '' } } };
+    const a = listLadders(all);
+    expect([a.finished.length, a.finishedMore, a.finished[0]!.id]).toEqual([50, 10, 'm59']);
+    const ids = (q: string) => [listLadders(all, q).ladders, listLadders(all, q).finished].map((l) => l.map((x) => x.id));
+    expect(ids('doncic')).toEqual([[], ['m0']]);
+    expect(ids('RUN christmas')).toEqual([[], ['m1']]);
+    // a leg of an open one
+    expect(ids('knicks ml')).toEqual([['l1'], []]);
+    expect(ids('nobody')).toEqual([[], []]);
+    expect(listLadders(all, '  ')).toEqual(a);
   });
 });

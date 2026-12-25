@@ -30,6 +30,7 @@ describe('the betkit', () => {
     expect(kit.PLANNED_API).toBe(1);
     expect(kit.plannedUrl('2026-12-22')).toBe('/bets/api/planned?date=2026-12-22');
     expect(kit.laddersUrl()).toBe('/bets/api/ladders');
+    expect(kit.laddersUrl(' ad & co ')).toBe('/bets/api/ladders?q=ad%20%26%20co');
     expect(kit.ladderUrl('ro-1&2')).toBe('/bets/api/ladders?id=ro-1%262');
     expect(kit.dayCardsUrl('2026-12-07')).toBe('/bets/api/cards?date=2026-12-07');
     expect(kit.dayCardsUrl('2026-12-07', true)).toBe('/bets/api/cards?date=2026-12-07&units=1');

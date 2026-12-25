@@ -5,7 +5,7 @@ import { bankroll, heldFor, type MoneyEntry } from '@/lib/bankroll';
 import { rowCard } from '@/lib/cards';
 import { allAdds, joinedAdds, readAdded, withAdded } from '@/lib/ladderAdds';
 import { goalBars } from '@/lib/ladderBars';
-import { oneLadder, openLadders } from '@/lib/ladderCard';
+import { oneLadder, listLadders } from '@/lib/ladderCard';
 import { inLadders, ladderItems, ladderLine, ladderRecord } from '@/lib/ladderLog';
 import { unmarked, withLadderWins } from '@/lib/ladderMoney';
 import { addsWaiting, joinSeeds, readSeed, seedParts, startingSeeds, takesMoney, waitingSeeds, waitingWins, type LadderSeed } from '@/lib/ladderSeed';
@@ -198,7 +198,7 @@ describe('where else it shows', () => {
     const card = oneLadder('lad', { bets: two() })!.ladder;
     expect(card.rows.map((r) => texts(r.note))).toEqual(['', '+ R$ 50,00 added']);
     expect(texts(card.stake)).toBe('R$ 150,00');
-    const open = openLadders({ bets: [rung(1, { result: 'won' })], ladderSeeds: [seed({ into: 'lad' })] }).ladders;
+    const open = listLadders({ bets: [rung(1, { result: 'won' })], ladderSeeds: [seed({ into: 'lad' })] }).ladders;
     expect(open.map((x) => [x.id, texts(x.line)])).toEqual([['lad', 'next rung: R$ 250,00']]);
     expect(texts(rowCard({ kind: 'rollover', rolloverId: 'lad', bets: two() }, {}).stake)).toBe('R$ 150,00');
   });

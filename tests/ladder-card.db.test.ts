@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { betNames } from '@/lib/autocomplete';
 import { toDutchNotes } from '@/lib/dutchNotes';
-import { oneLadder, openLadders } from '@/lib/ladderCard';
+import { oneLadder, listLadders } from '@/lib/ladderCard';
 
 const dir = mkdtempSync(join(tmpdir(), 'bettracker-ladders-'));
 process.env.NBA_SCHEDULE_FILE = 'tests/fixtures/nba-schedule.json';
@@ -46,7 +46,9 @@ beforeAll(async () => {
 it('answers what every bet would give, and reads the ladders only', async () => {
   const bets = await db.listBets();
   const every = { bets, ladderSeeds: await db.listLadderSeeds(), names: betNames(bets), dutchNotes: toDutchNotes(await db.listDutchNotes()) };
-  expect(await (await get()).json()).toEqual(openLadders(every));
+  expect(await (await get()).json()).toEqual(listLadders(every));
+  expect((await (await get()).json()).finished.map((l: { id: string }) => l.id)).toEqual(['ro-over']);
+  expect(await (await get('?q=dead')).json()).toEqual(listLadders(every, 'dead'));
   for (const id of ['ro-l', 'ro-over', 'ro-wait']) expect(await (await get(`?id=${id}`)).json()).toEqual(oneLadder(id, every));
   expect((await (await get('?id=ro-l')).json()).ladder).toMatchObject({ title: 'My ladder', label: 'streak', picks: 'McCain 25+ pts → Rung two' });
   expect((await db.readLadders()).bets.map((b) => b.betText).sort()).toEqual(['Dead', 'Mccain 25+ pts', 'Rung two']);
