@@ -2,7 +2,7 @@
 
 // BT-209: Analytics' "Players & teams": the lists, and the page of the one in the address (&id=). The figures are src/lib/who.ts.
 
-import { useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { DIMENSION_LABEL } from '@/lib/analytics';
 import { formatDate } from '@/lib/dates';
 import { lineReport } from '@/lib/lineHits';
@@ -10,7 +10,7 @@ import { formatOdds } from '@/lib/money';
 import { joinChanges } from '@/lib/sameNames';
 import { formatPercent } from '@/lib/stats';
 import type { Bet } from '@/lib/types';
-import { MONEY_NAME, sortWho, whoDirectory, whoHref, whoLists, whoMatches, whoPage, type Figures, type Who, type WhoFigure, type WhoLine, type WhoPick, type WhoRow, type WhoSort, type WhoTable } from '@/lib/who';
+import { leaders, MONEY_NAME, RATE_FLOOR, sortWho, whoDirectory, whoHref, whoLists, whoMatches, whoPage, type Figures, type Leader, type Who, type WhoFigure, type WhoLine, type WhoPick, type WhoRow, type WhoSort, type WhoTable } from '@/lib/who';
 import { views } from '@/lib/viewHistory';
 import { OnlyTag } from './OnlySituation';
 import { Amounts, amountTone, netAmounts, ResultSquare, settledNet } from './Amounts';
@@ -67,6 +67,8 @@ function Lists({ bets, people, ctx }: { bets: Bet[]; people: Map<string, Who>; c
   const [whole, setWhole] = useView<string[]>('who-all', []);
   const sports = useMemo(() => whoLists(bets, people, ctx), [bets, people, ctx]);
   const found = sports.map((s) => ({ ...s, players: s.players.filter((w) => whoMatches(w, typed)), teams: s.teams.filter((w) => whoMatches(w, typed)) })).filter((s) => s.players.length || s.teams.length);
+  // BT-215: Won–lost sorted by one side of it is still that column
+  const column = sort.by === 'wins' || sort.by === 'losses' ? 'record' : sort.by;
   const table = (sport: string, title: string, lines: WhoLine[]) => {
     if (!lines.length) return null;
     const id = `${sport}|${title}`;
@@ -80,10 +82,11 @@ function Lists({ bets, people, ctx }: { bets: Bet[]; people: Map<string, Who>; c
             <thead>
               <tr className="border-b border-zinc-800 text-xs text-zinc-400">
                 {COLUMNS.map((c) => (
-                  <th key={c.key} className={`whitespace-nowrap py-2 font-medium ${c.key === 'name' ? 'pr-3 text-left' : 'px-2 text-right'}`} title={c.title} aria-sort={sort.by !== c.key ? undefined : (c.key === 'name') === sort.flip ? 'descending' : 'ascending'}>
-                    <button type="button" className={`hover:text-white ${sort.by === c.key ? 'text-white' : ''}`} onClick={() => setSort((was) => ({ by: c.key, flip: was.by === c.key && !was.flip }))}>
+                  <th key={c.key} className={`whitespace-nowrap py-2 font-medium ${c.key === 'name' ? 'pr-3 text-left' : 'px-2 text-right'}`} title={c.title} aria-sort={column !== c.key ? undefined : (c.key === 'name') === sort.flip ? 'descending' : 'ascending'}>
+                    <button type="button" className={`hover:text-white ${column === c.key ? 'text-white' : ''}`} onClick={() => setSort((was) => ({ by: c.key, flip: was.by === c.key && !was.flip }))}>
                       {c.label}
-                      {sort.by === c.key && ((c.key === 'name') === sort.flip ? ' ↓' : ' ↑')}
+                      {column === c.key && column !== sort.by && ` · ${sort.by}`}
+                      {column === c.key && ((c.key === 'name') === sort.flip ? ' ↓' : ' ↑')}
                     </button>
                   </th>
                 ))}
@@ -124,6 +127,12 @@ function Lists({ bets, people, ctx }: { bets: Bet[]; people: Map<string, Who>; c
       {found.map((s) => (
         <div key={s.key} data-testid="who-sport">
           <h3 className="pb-2 pt-5 text-sm font-semibold text-white">{s.label}</h3>
+          {!typed.trim() && (
+            <div className="mb-4 space-y-2 empty:hidden">
+              <Leaders title="Players" of={leaders(s.players)} sortBy={setSort} />
+              <Leaders title="Teams" of={leaders(s.teams)} sortBy={setSort} />
+            </div>
+          )}
           <div className="grid items-start gap-x-8 gap-y-5 xl:grid-cols-2">
             {table(s.key, 'Players', s.players)}
             {table(s.key, 'Teams', s.teams)}
@@ -132,6 +141,48 @@ function Lists({ bets, people, ctx }: { bets: Bet[]; people: Map<string, Who>; c
       ))}
     </section>
   );
+}
+
+/** BT-215: who leads one list, a box each; the label sorts both tables by its column. */
+function Leaders({ title, of, sortBy }: { title: string; of: Leader[]; sortBy(sort: Leader['sort']): void }) {
+  if (!of.length) return null;
+  return (
+    <div className="flex flex-wrap items-stretch gap-2" role="group" aria-label={`${title}: the leaders`} data-testid="who-leaders" data-kind={title.toLowerCase()}>
+      <span className="w-14 self-center text-xs text-zinc-500">{title}</span>
+      {of.map((x) => (
+        <div key={x.label} className="min-w-0 flex-1 basis-52 rounded-lg border border-zinc-800 px-3 py-2" title={x.sort.by === 'winRate' ? `Only names with ${RATE_FLOOR} or more won + lost bets` : undefined} data-testid="who-leader">
+          <button type="button" className="block text-left text-xs text-zinc-400 hover:text-white hover:underline" onClick={() => sortBy(x.sort)}>
+            {x.label}
+          </button>
+          <div className="mt-0.5 flex items-baseline justify-between gap-3 text-sm">
+            <span className="min-w-0 [overflow-wrap:anywhere]">
+              {x.names.map((l, i) => (
+                <Fragment key={l.id}>
+                  {i > 0 && ', '}
+                  <button type="button" className="text-left font-medium text-zinc-100 hover:underline" onClick={() => views.go(whoHref(l.id))}>
+                    {l.name}
+                  </button>
+                </Fragment>
+              ))}
+              {x.more.length > 0 && (
+                <span className="ml-1.5 text-xs text-zinc-500" title={x.more.map((l) => l.name).join(', ')}>
+                  +{x.more.length}
+                </span>
+              )}
+            </span>
+            <span className="shrink-0 text-right font-semibold tabular-nums">{leaderFigure(x)}</span>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** The figure as the leader's own line in the table has it. */
+function leaderFigure({ sort: { by }, names }: Leader): ReactNode {
+  const l = names[0]!;
+  if (by === 'net') return <Amounts of={netAmounts(l.money.slice(0, 1))} small />;
+  return by === 'winRate' ? formatPercent(l.winRate) : by === 'wins' ? l.wins : by === 'losses' ? l.losses : l.bets;
 }
 
 function Line({ l }: { l: WhoLine }) {

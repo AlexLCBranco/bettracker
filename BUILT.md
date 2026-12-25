@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-25
+- BT-215 — Players & teams list: the leaders on top (v0.267.0)
+  Over the Players and Teams tables a row of boxes names who has the most bets, wins and losses, the best and worst net and the best and worst win rate (from 3 won or lost bets); a name opens its page, a label sorts the tables by it.
 - BT-214 — Players & teams page: click any number to see the bets behind it (v0.266.0)
   On a player's or a team's page every tile and every table row opens a popup with exactly the bets that number counts and their total; a line opens the bet, its date opens that day, and the games keep their links.
 

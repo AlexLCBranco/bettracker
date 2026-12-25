@@ -4,7 +4,7 @@ import { teamIndex } from '@/lib/boxScore';
 import { marketRecords } from '@/lib/marketRecord';
 import { changesBack, joinChanges, readChanges, readSameNames, withChanges, type SameNames } from '@/lib/sameNames';
 import type { Bet, Leg } from '@/lib/types';
-import { figures, type Behind, type WhoFigure, sortWho, whoBets, whoDirectory, whoLists, whoMatches, whoPage } from '@/lib/who';
+import { figures, type Behind, type WhoFigure, type WhoLine, leaders, sortWho, whoBets, whoDirectory, whoLists, whoMatches, whoPage } from '@/lib/who';
 import { bet, leg } from './helpers';
 
 const teams = teamIndex();
@@ -199,5 +199,43 @@ describe('BT-209: two names, one player', () => {
     expect(readSameNames({ 'nba|a': 'nba|b', 'nba|b': 'nba|c', 'nba|x': 'nba|y', 'nba|y': 'nba|x', junk: 'nba|a', 'nba|d': 3 })).toEqual({ 'nba|a': 'nba|c', 'nba|b': 'nba|c' });
     for (const bad of [null, [], {}, { a: 'b' }, { 'nba|a': 'nba|a' }, { 'nba|a': 'nhl|b' }, { 'nba|a': 1 }]) expect(readChanges(bad)).toBeNull();
     expect(readChanges({ 'nba|a': null })).toEqual({ 'nba|a': null });
+  });
+});
+
+describe('BT-215: the leaders of a list', () => {
+  /** wins, losses, net in units of 100 */
+  const who = (name: string, wins: number, losses: number, net: number, over: Partial<WhoLine> = {}): WhoLine => ({
+    id: `nba|${name}`, kind: 'player', name, sport: 'NBA', aka: [], bets: wins + losses, pending: 0, wins, losses, winRate: wins + losses ? wins / (wins + losses) : null, last: '2026-11-01', also: 0, games: 0,
+    money: [{ money: 'real', paid: 'real', profit: net * 100, units: net, wagered: { amount: 0, units: 0 }, open: { amount: 0, units: 0 }, roi: null }],
+    ...over,
+  });
+  const said = (lines: WhoLine[]) => Object.fromEntries(leaders(lines).map((x) => [x.label, x.names.map((l) => l.name).join(', ') + (x.more.length ? ` +${x.more.length}` : '')]));
+  const list = [who('Wemby', 3, 1, 4), who('Jenkins', 3, 3, -1), who('Shai', 1, 6, -5), who('Once', 1, 0, 1), who('Lost', 0, 1, -1)];
+
+  it('the seven, with a tie, and a 1-bet 100% (or 0%) name in no win rate box', () => {
+    expect(said(list)).toEqual({ 'Most bets': 'Shai', 'Most wins': 'Jenkins, Wemby', 'Most losses': 'Shai', 'Best net': 'Wemby', 'Worst net': 'Shai', 'Best win rate': 'Wemby', 'Worst win rate': 'Shai' });
+  });
+  it('a tie shows three names, then how many more', () => {
+    expect(said(['A', 'B', 'C', 'D', 'E'].map((x) => who(x, 2, 0, 1)))['Most wins']).toBe('A, B, C +2');
+  });
+  it('fewer than 3 names with a settled bet: none; no loss at all, or nobody with 3 bets: those boxes are not there', () => {
+    expect(leaders([list[0]!, list[1]!, who('Open', 0, 0, 0, { bets: 4, pending: 4 })])).toEqual([]);
+    expect(Object.keys(said([who('A', 1, 0, 1), who('B', 2, 0, 2), who('C', 1, 0, 1)]))).toEqual(['Most bets', 'Most wins', 'Best net', 'Worst net']);
+  });
+  it('the label sorts by the leader’s way up: they are the first line of the table', () => {
+    const big = list.filter((l) => l.bets > 3);
+    for (const x of leaders(big)) expect(sortWho(big, x.sort.by, x.sort.flip).slice(0, x.names.length).map((l) => l.name).sort()).toEqual(x.names.map((l) => l.name).sort());
+  });
+  it('kinds of money are never compared: the net boxes are of real money when there is some', () => {
+    const hypo = who('Hypo', 9, 0, 50);
+    hypo.money[0]!.money = 'hypothetical';
+    expect(said([...list, hypo])).toMatchObject({ 'Best net': 'Wemby', 'Most wins': 'Hypo' });
+  });
+  it('are the figures of the lines the tables are made of', () => {
+    const { players } = whoLists(ALL, whoDirectory(ALL, ctx()), ctx())[0]!;
+    expect(leaders(players)).toEqual([]);
+    const more = [...ALL, on('Shai 30 pts', { result: 'lost' }), on('Luka 30 pts', { result: 'lost' }), on('Luka 9 ast', { result: 'lost' })];
+    const of = whoLists(more, whoDirectory(more, ctx()), ctx())[0]!.players;
+    expect(said(of)).toMatchObject({ 'Most bets': 'Acuff', 'Most losses': 'Luka', 'Worst net': 'Luka' });
   });
 });

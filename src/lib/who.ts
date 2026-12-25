@@ -179,8 +179,8 @@ export interface WhoLine extends Who, Figures {
   games: number;
 }
 
-export const WHO_SORTS = ['name', 'bets', 'record', 'winRate', 'net', 'last'] as const;
-export type WhoSort = (typeof WHO_SORTS)[number];
+/** "wins" and "losses" are the Won–lost column by one side of it (BT-215). */
+export type WhoSort = 'name' | 'bets' | 'record' | 'wins' | 'losses' | 'winRate' | 'net' | 'last';
 
 /** What "Net" sorts by: units when every line has them, else money; the first kind of money a line has. */
 function netValue(lines: WhoLine[]): (l: WhoLine) => number | null {
@@ -188,18 +188,73 @@ function netValue(lines: WhoLine[]): (l: WhoLine) => number | null {
   return (l) => (l.bets > l.pending && l.money[0] ? (units ? l.money[0].units : l.money[0].profit) : null);
 }
 
+/** The figure a line has in a column, as it is sorted and as the leaders are picked; null: none. */
+function figureOf(lines: WhoLine[], by: WhoSort): (l: WhoLine) => number | null {
+  const net = netValue(lines);
+  return (l) => {
+    if (by === 'bets') return l.bets;
+    if (by === 'net') return net(l);
+    if (by === 'winRate') return l.winRate;
+    if (!(l.wins + l.losses)) return null;
+    return by === 'wins' ? l.wins : by === 'losses' ? l.losses : l.wins - l.losses;
+  };
+}
+
 /** Sorted by a column, its natural way round (names A to Z, figures high to low) unless `flip`. A line without the figure is always last. */
 export function sortWho(lines: WhoLine[], by: WhoSort, flip = false): WhoLine[] {
-  const net = netValue(lines);
+  const figure = figureOf(lines, by);
   const name = (a: WhoLine, b: WhoLine) => a.name.localeCompare(b.name);
   const dir = flip ? -1 : 1;
   if (by === 'name') return [...lines].sort((a, b) => dir * name(a, b));
-  const value = (l: WhoLine): number | string | null => (by === 'bets' ? l.bets : by === 'record' ? (l.wins + l.losses ? l.wins - l.losses : null) : by === 'winRate' ? l.winRate : by === 'net' ? net(l) : l.last || null);
+  const value = (l: WhoLine): number | string | null => (by === 'last' ? l.last || null : figure(l));
   const compare = (x: number | string, y: number | string) => (x === y ? 0 : x < y ? 1 : -1);
   return [...lines].sort((a, b) => {
     const [x, y] = [value(a), value(b)];
     if (x === null || y === null) return x === y ? name(a, b) : x === null ? 1 : -1;
     return dir * compare(x, y) || b.bets - a.bets || b.also + b.games - (a.also + a.games) || name(a, b);
+  });
+}
+
+/** BT-215: names with a settled bet a list needs before it has leaders, and won + lost bets a name needs for the win rate boxes. */
+export const LEADERS_FROM = 3;
+export const RATE_FLOOR = 3;
+/** Names shown of a tie; the others are "+2". */
+const TIED = 3;
+
+export interface Leader {
+  label: string;
+  /** The column its label sorts by, the leader's way up. */
+  sort: { by: WhoSort; flip: boolean };
+  names: WhoLine[];
+  /** Others tied with them. */
+  more: WhoLine[];
+}
+
+const LEADERS: [string, WhoSort, boolean][] = [
+  ['Most bets', 'bets', false],
+  ['Most wins', 'wins', false],
+  ['Most losses', 'losses', false],
+  ['Best net', 'net', false],
+  ['Worst net', 'net', true],
+  ['Best win rate', 'winRate', false],
+  ['Worst win rate', 'winRate', true],
+];
+
+/** Who leads a list, by the figures of its own columns. A box nobody has a figure for (no loss yet) is not there. */
+export function leaders(lines: WhoLine[]): Leader[] {
+  const settled = lines.filter((l) => l.bets > l.pending);
+  if (settled.length < LEADERS_FROM) return [];
+  // kinds of money are never compared: the net boxes are of the first kind there is
+  const money = MONEY.find((m) => settled.some((l) => l.money[0]?.money === m));
+  return LEADERS.flatMap(([label, by, flip]): Leader[] => {
+    const value = figureOf(lines, by);
+    const at = (l: WhoLine) => (by === 'net' ? round2(value(l)!) : value(l)!);
+    const inIt = lines.filter((l) => value(l) !== null && (by !== 'net' || l.money[0]?.money === money) && (by !== 'winRate' || l.wins + l.losses >= RATE_FLOOR));
+    if (!inIt.length) return [];
+    const top = (flip ? Math.min : Math.max)(...inIt.map(at));
+    if (top === 0 && (by === 'wins' || by === 'losses')) return [];
+    const tied = sortWho(inIt.filter((l) => at(l) === top), 'bets');
+    return [{ label, sort: { by, flip }, names: tied.slice(0, TIED), more: tied.slice(TIED) }];
   });
 }
 

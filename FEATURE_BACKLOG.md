@@ -18,23 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-215 — Players & teams list: the leaders on top
-**In short:** Above the Players and Teams lists a row of small boxes names the leaders: most bets, most wins, most losses, best and worst net, best and worst win rate.
-**Batch:** L
-**Why (owner, 2026-12-24, on the Players & teams list):** "this page should show me the leaders in wins/losses players that i bet on the most times stuff like that".
-**Read in the code (Claude chat):** `WhoTab.tsx`, `Lists`: per sport two tables (Players, Teams), sorted by one column at a time (`sortWho`, default Bets), 16 lines before "Show all". To learn who has the most losses he has to re-sort and read; nothing names a leader.
-**What:**
-1. Per sport, over the two tables, one row of boxes for Players and one for Teams (a kind with fewer than 3 names with a settled bet shows none): Most bets · Most wins · Most losses · Best net · Worst net · Best win rate · Worst win rate. Each box: the label, the name, the figure ("Most losses · Shai · 6").
-2. Same figures as the table's own columns (the `WhoLine` values `sortWho` sorts), never a second count. Win rates count only names with 3 or more won + lost bets, and the box says so in its hover. Net boxes follow the money and units on show; one money at a time as the table does.
-3. A tie shows up to three names ("Wemby, Jenkins · 3"), then "+2".
-4. A click on a name opens that page (as a click in the table). A click on the box's label sorts both tables by that column, the leader's way up.
-5. They follow the period, the money and the search box like the tables: with a search typed the boxes are hidden.
-6. One line of boxes per kind at 1900 wide; they wrap under that, never a "…".
-
-Claude chat's choices, not the owner's words: which seven leaders, and the 3-bet floor for win rates. "stuff like that" is open: say in the report which other leaders the data would give cheaply (longest losing run, most pending).
-**Tests:** unit: the seven leaders on a list with a tie, with a 1-bet 100% name left out of the win-rate boxes, and with fewer than 3 names. e2e: the boxes show; click a name, its page opens; click "Most losses", both tables are sorted by losses.
-**Estimate:** build ~40 min · suite ~5 min
-
 ### BT-216 — New labels: "UNDENIABLE BULLSHIT" with its reasons, and "Blowout"
 **In short:** Two new ready-made labels: "UNDENIABLE BULLSHIT", which opens a box of reasons to tick, and "Blowout" for the ones you could half see coming.
 **Batch:** M
