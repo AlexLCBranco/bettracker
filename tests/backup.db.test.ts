@@ -85,6 +85,7 @@ async function fill() {
   await db.savePlannedBet({ id: 'done', selection: 'Suns ML', odds: null, date: '2026-12-21', createdAt: '2026-12-20T10:00:00.000Z' });
   await db.deletePlannedBet('done', { skip: 'skip' });
   await db.saveSkippedBet(readSkipped({ id: 'skip', why: 'Odds melted', bet: { betText: 'Celtics ML', placedDate: '2026-12-21', legs: [] }, createdAt: '2026-12-21T10:00:00.000Z' })!);
+  await db.changeWatched({ '2026-12-21|BOS vs LAL': true, '2026-12-21|MIA vs NYK': false });
   expect(await db.listSkippedBets()).toMatchObject([{ id: 'skip', why: 'Odds melted', bet: { stake: null, betText: 'Celtics ML' } }]);
   expect((await db.listBets()).some((b) => b.betText === 'Celtics ML')).toBe(false);
   // BT-111: a picture in a description (a blob: it travels as { $blob })

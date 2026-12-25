@@ -18,21 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-223 — "Watched": mark the games you watched, and see the split in Analytics
-**In short:** Each game can be marked watched or not watched once, every bet on it shows the mark, and Analytics compares the two.
-**Batch:** Q
-**Why (owner, 2026-12-25, in Claude chat):** "i gotta know if i watched the game i bet on bettracker somehow". Asked whether yes / no is enough: "yes".
-**What:**
-1. One mark per game and day (not per bet): Watched, Not watched, or not answered. Saved with the other small tables, sent with `/api/units`; in the JSON backup.
-2. Set it in two places: on the game's line in the panel at the right, and from a bet's row menu ("Watched this game" / "Did not watch"; a click on the chosen one clears it).
-3. Every row with a leg in that game shows a small eye mark when watched and a crossed one when not; not answered shows nothing.
-4. Analytics: a "Watched" block with three rows (Watched, Not watched, Not answered): record, net, ROI, like the other breakdowns; small samples greyed (BT-65); each row opens its bets.
-5. A game never marked is "Not answered", never "Not watched", so older bets do not skew the split.
-
-**Not confirmed by the owner (Claude chat chose; say so in the report):** a bet with legs in several games counts as Watched only when every one of its games is, as Not watched when none is not answered and at least one is not watched, else Not answered.
-**Tests:** unit: the three states, a bet in two games, a dutch counted once. e2e: mark from the panel, the mark shows on two bets of that game; mark from a row menu; the Analytics rows and their links.
-**Estimate:** build ~45 min · suite ~5 min
-
 ### BT-224 — A result typed once fills every bet on the same pick
 **In short:** Type what a player finished with on one bet, and every other bet on that same pick in that game gets the number by itself.
 **Batch:** Q

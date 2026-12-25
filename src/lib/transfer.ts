@@ -10,6 +10,7 @@ import { readWinKeys } from './ladderReady';
 import { readSeed, type LadderSeed } from './ladderSeed';
 import { readPlannedBet } from './plannedBets';
 import { readSkipped, type SkippedBet } from './skippedBets';
+import { readWatched, type Watched } from './watched';
 import { readDutchNote, type DutchNote } from './dutchNotes';
 import { validateMission, type Mission } from './missions';
 import { readDayNote, type DayNote } from './dayNotes';
@@ -47,16 +48,18 @@ export interface ExportFile {
   plannedBets?: PlannedBet[];
   /** BT-146: the skipped bets (files from before BT-146 have none). */
   skippedBets?: SkippedBet[];
+  /** BT-223: the games marked watched or not (files from before BT-223 have none). */
+  watched?: Watched;
 }
 
-export function buildExport(bets: Bet[], appVersion: string, exportedAt = new Date().toISOString(), moneyEntries: MoneyEntry[] = [], ppBatches: PPBatch[] = [], dutchNotes: DutchNote[] = [], missions: Mission[] = [], dayNotes: DayNote[] = [], pictures: Picture[] = [], lowestBets: LowestBets = {}, ladderDismissed?: string[], ladderSeeds: LadderSeed[] = [], plannedBets: PlannedBet[] = [], skippedBets: SkippedBet[] = []): ExportFile {
+export function buildExport(bets: Bet[], appVersion: string, exportedAt = new Date().toISOString(), moneyEntries: MoneyEntry[] = [], ppBatches: PPBatch[] = [], dutchNotes: DutchNote[] = [], missions: Mission[] = [], dayNotes: DayNote[] = [], pictures: Picture[] = [], lowestBets: LowestBets = {}, ladderDismissed?: string[], ladderSeeds: LadderSeed[] = [], plannedBets: PlannedBet[] = [], skippedBets: SkippedBet[] = [], watched: Watched = {}): ExportFile {
   // BT-111: a bet's picture counts are read from its pictures, never imported
   const plain = unmarked(bets).map((b) => {
     const { pictures, ...rest } = b;
     void pictures;
     return rest;
   });
-  return { format: EXPORT_FORMAT, formatVersion: EXPORT_FORMAT_VERSION, appVersion, exportedAt, bets: plain, moneyEntries, ppBatches, dutchNotes, missions, dayNotes, pictures, lowestBets, ...(ladderDismissed ? { ladderDismissed } : {}), ...(ladderSeeds.length ? { ladderSeeds } : {}), ...(plannedBets.length ? { plannedBets } : {}), ...(skippedBets.length ? { skippedBets } : {}) };
+  return { format: EXPORT_FORMAT, formatVersion: EXPORT_FORMAT_VERSION, appVersion, exportedAt, bets: plain, moneyEntries, ppBatches, dutchNotes, missions, dayNotes, pictures, lowestBets, ...(ladderDismissed ? { ladderDismissed } : {}), ...(ladderSeeds.length ? { ladderSeeds } : {}), ...(plannedBets.length ? { plannedBets } : {}), ...(skippedBets.length ? { skippedBets } : {}), ...(Object.keys(watched).length ? { watched } : {}) };
 }
 
 /** A bet ready to insert as it was exported: same ids and timestamps. */
@@ -68,7 +71,7 @@ export interface ImportBet {
   legIds: (string | null)[];
 }
 
-export type ParsedImport = { ok: true; bets: ImportBet[]; entries: MoneyEntry[]; batches: PPBatch[]; dutchNotes: DutchNote[]; missions: Mission[]; dayNotes: DayNote[]; pictures: Picture[]; lowestBets: LowestBets; ladderDismissed: string[] | null; ladderSeeds: LadderSeed[]; plannedBets: PlannedBet[]; skippedBets: SkippedBet[] } | { ok: false; error: string };
+export type ParsedImport = { ok: true; bets: ImportBet[]; entries: MoneyEntry[]; batches: PPBatch[]; dutchNotes: DutchNote[]; missions: Mission[]; dayNotes: DayNote[]; pictures: Picture[]; lowestBets: LowestBets; ladderDismissed: string[] | null; ladderSeeds: LadderSeed[]; plannedBets: PlannedBet[]; skippedBets: SkippedBet[]; watched: Watched } | { ok: false; error: string };
 
 const ID = /^[A-Za-z0-9_-]{1,100}$/;
 const isTimestamp = (v: unknown): v is string => typeof v === 'string' && !Number.isNaN(Date.parse(v));
@@ -77,7 +80,7 @@ const isTimestamp = (v: unknown): v is string => typeof v === 'string' && !Numbe
 export function parseImport(raw: unknown, now = new Date().toISOString()): ParsedImport {
   if (!raw || typeof raw !== 'object' || (raw as { format?: unknown }).format !== EXPORT_FORMAT)
     return { ok: false, error: 'This is not a BetTracker export file' };
-  const file = raw as { formatVersion?: unknown; bets?: unknown; moneyEntries?: unknown; ppBatches?: unknown; dutchNotes?: unknown; missions?: unknown; dayNotes?: unknown; pictures?: unknown; lowestBets?: unknown; ladderDismissed?: unknown; ladderSeeds?: unknown; plannedBets?: unknown; skippedBets?: unknown };
+  const file = raw as { formatVersion?: unknown; bets?: unknown; moneyEntries?: unknown; ppBatches?: unknown; dutchNotes?: unknown; missions?: unknown; dayNotes?: unknown; pictures?: unknown; lowestBets?: unknown; ladderDismissed?: unknown; ladderSeeds?: unknown; plannedBets?: unknown; skippedBets?: unknown; watched?: unknown };
   if (typeof file.formatVersion !== 'number' || file.formatVersion > EXPORT_FORMAT_VERSION)
     return { ok: false, error: 'This export comes from a newer BetTracker version' };
   if (!Array.isArray(file.bets)) return { ok: false, error: 'The file has no bets list' };
@@ -155,7 +158,7 @@ export function parseImport(raw: unknown, now = new Date().toISOString()): Parse
     if (pictures.some((x) => x.id === id)) return { ok: false, error: `Picture ${i + 1}: the id ${id} appears twice` };
     pictures.push({ ...v.value, id, createdAt: v.value.createdAt ?? now, position: v.value.position ?? 0 });
   }
-  return { ok: true, bets: out, entries, batches, dutchNotes, missions, dayNotes, pictures, lowestBets: readLowestBets(file.lowestBets), ladderDismissed: Array.isArray(file.ladderDismissed) ? readWinKeys(file.ladderDismissed) : null, ladderSeeds: (Array.isArray(file.ladderSeeds) ? file.ladderSeeds : []).flatMap((x) => readSeed(x) ?? []), plannedBets: (Array.isArray(file.plannedBets) ? file.plannedBets : []).flatMap((x) => readPlannedBet(x) ?? []), skippedBets: (Array.isArray(file.skippedBets) ? file.skippedBets : []).flatMap((x) => readSkipped(x) ?? []) };
+  return { ok: true, bets: out, entries, batches, dutchNotes, missions, dayNotes, pictures, lowestBets: readLowestBets(file.lowestBets), ladderDismissed: Array.isArray(file.ladderDismissed) ? readWinKeys(file.ladderDismissed) : null, ladderSeeds: (Array.isArray(file.ladderSeeds) ? file.ladderSeeds : []).flatMap((x) => readSeed(x) ?? []), plannedBets: (Array.isArray(file.plannedBets) ? file.plannedBets : []).flatMap((x) => readPlannedBet(x) ?? []), skippedBets: (Array.isArray(file.skippedBets) ? file.skippedBets : []).flatMap((x) => readSkipped(x) ?? []), watched: readWatched(file.watched) };
 }
 
 const CSV_COLUMNS = [

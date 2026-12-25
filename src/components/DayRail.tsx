@@ -33,6 +33,8 @@ import { GameLinkMarks } from './GameLinkMarks';
 import { MarketRecords } from './MarketRecord';
 import { RAIL, useRailTop } from './railRoom';
 import { RailTeams } from './RailTeams';
+import { WatchButtons } from './Watched';
+import { watchGames, watchKey } from '@/lib/watched';
 import { ConfidenceMark } from './Confidence';
 import { DayNoteBlock } from './DayNote';
 import { plannedOdds } from './LadderPlan';
@@ -155,10 +157,10 @@ function Day({ bets, game, onGame }: { bets: Bet[]; game: string | null; onGame(
           {games.map((g) => {
             const on = game === g.key;
             return (
-              <li key={g.key}>
+              <li key={g.key} className="flex items-center">
                 <button
                   type="button"
-                  className={`flex w-full items-center gap-2 rounded px-1.5 py-1 text-left ${on ? 'bg-sky-500/25 text-sky-100' : 'hover:bg-zinc-800'}`}
+                  className={`flex min-w-0 flex-1 items-center gap-2 rounded px-1.5 py-1 text-left ${on ? 'bg-sky-500/25 text-sky-100' : 'hover:bg-zinc-800'}`}
                   aria-pressed={on}
                   title={on ? 'Show every bet again' : `Show only the bets on ${g.name}`}
                   onClick={() => onGame(on ? null : { key: g.key, game: g.name })}
@@ -173,6 +175,7 @@ function Day({ bets, game, onGame }: { bets: Bet[]; game: string | null; onGame(
                     </span>
                   )}
                 </button>
+                <WatchButtons game={{ key: watchKey(g.name, g.sport ?? '', today), name: g.name }} />
               </li>
             );
           })}
@@ -227,6 +230,7 @@ function BetDetail({ row, bets: shown, onClose, onOpen }: { row: BetRow; bets: B
   const bets = rowBets(row);
   const card = rowCard(row, { names, dutchNotes, all, unitsView });
   const games = betGames(bets, nba.schedule, nba.teams, names);
+  const watching = watchGames(bets, names);
   const marks = gameMarks(linksForBets(gameLinks, bets), bets, nba.schedule, nba.teams);
   // a link pasted by hand is the whole row's
   const pasted = marks.filter((m) => !m.game);
@@ -274,6 +278,7 @@ function BetDetail({ row, bets: shown, onClose, onOpen }: { row: BetRow; bets: B
             return (
               <li key={g.key} data-testid="rail-bet-game">
                 <span className="text-zinc-200">{g.name}</span>
+                {watching.filter((w) => w.name === g.name).map((w) => <WatchButtons key={w.key} game={w} row />)}
                 {g.start && <span className="ml-1.5 text-xs tabular-nums text-zinc-500">{startTime(g.start)}</span>}
                 {links.length > 0 && <GameLinkMarks links={links} />}
               </li>

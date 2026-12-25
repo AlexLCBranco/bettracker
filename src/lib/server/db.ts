@@ -36,6 +36,7 @@ import { readAdded, withAdded } from '../ladderAdds';
 import { readSeed, seedParts, type LadderSeed } from '../ladderSeed';
 import { readLeftPlan, readPlannedBet, type LeftPlan, type PlanEnd } from '../plannedBets';
 import { readSkipped, type SkippedBet } from '../skippedBets';
+import type { Watched, WatchedChanges } from '../watched';
 import { countPictures, readDataUrl, type Picture, type PictureCounts, type PictureInput } from '../pictures';
 import type { Slot } from '../descriptions';
 
@@ -263,6 +264,11 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS skipped_bets (
     id TEXT PRIMARY KEY,
     data TEXT NOT NULL
+  )`,
+  // BT-223: the games he said he watched (1) or did not (0), by day and teams (src/lib/watched.ts)
+  `CREATE TABLE IF NOT EXISTS watched_games (
+    game TEXT PRIMARY KEY,
+    watched INTEGER NOT NULL
   )`,
 ];
 
@@ -531,6 +537,24 @@ export async function setHeld(picks: string[], held: boolean | null): Promise<st
 /** Import: only the ones not here yet. */
 export async function importPlannedBets(all: PlannedBet[]): Promise<void> {
   if (all.length) await (await db()).batch(all.map((x) => ({ sql: 'INSERT OR IGNORE INTO planned_bets (id, data) VALUES (?, ?)', args: [x.id, JSON.stringify(x)] })), 'write');
+}
+
+/** BT-223: the games marked watched or not. */
+export async function getWatched(): Promise<Watched> {
+  return Object.fromEntries((await (await db()).execute('SELECT game, watched FROM watched_games ORDER BY game')).rows.map((r) => [s(r.game), Number(r.watched) === 1]));
+}
+
+export async function changeWatched(changes: WatchedChanges): Promise<void> {
+  await (await db()).batch(
+    Object.entries(changes).map(([game, is]) => (is === null ? { sql: 'DELETE FROM watched_games WHERE game = ?', args: [game] } : { sql: 'INSERT OR REPLACE INTO watched_games (game, watched) VALUES (?, ?)', args: [game, is ? 1 : 0] })),
+    'write',
+  );
+}
+
+/** Import: only the games with no mark yet. */
+export async function importWatched(all: Watched): Promise<void> {
+  const games = Object.entries(all);
+  if (games.length) await (await db()).batch(games.map(([game, is]) => ({ sql: 'INSERT OR IGNORE INTO watched_games (game, watched) VALUES (?, ?)', args: [game, is ? 1 : 0] })), 'write');
 }
 
 /** BT-146: the skipped bets. */

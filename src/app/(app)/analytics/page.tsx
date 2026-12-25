@@ -75,7 +75,7 @@ export default function AnalyticsPage() {
 }
 
 function Analytics() {
-  const { bets: all, loaded, dutchNotes, skippedBets } = useApp();
+  const { bets: all, loaded, dutchNotes, skippedBets, watched } = useApp();
   const params = useSearchParams();
   const router = useRouter();
   const tab = parseTab(params.get('tab'));
@@ -127,7 +127,7 @@ function Analytics() {
   const [dim, setDim] = useView<Dimension>('by', 'sport');
   const [sort, setSort] = useView<SortKey>('sort', 'natural');
 
-  const rows = useMemo(() => breakdown(bets, dim, dutchNotes), [bets, dim, dutchNotes]);
+  const rows = useMemo(() => breakdown(bets, dim, dutchNotes, watched), [bets, dim, dutchNotes, watched]);
   // missing ROI / win rate ("-") always last; BT-61: Shot's sub-rows stay under it
   const sorted = useMemo(() => sortRows(rows, sort), [rows, sort]);
   // BT-140: Part of game has one block per sport (with one sport only, the plain table); the bars share one scale

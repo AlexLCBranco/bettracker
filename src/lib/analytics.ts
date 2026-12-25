@@ -11,9 +11,10 @@ import { situationOf } from './situation';
 import { asRung, chainOrder, collapseRollovers, TIERS, tierOf } from './rollover';
 import { dutchPart, ownText, singlesOf } from './rungParts';
 import { CHOICES, type Bet, type BetAngle, type Leg, type Result } from './types';
+import { WATCH_LABEL, WATCH_STATES, watchState, type Watched, type WatchState } from './watched';
 import { PART_LABEL, PARTS, readPart, type GamePart } from './part';
 
-export const DIMENSIONS = ['sport', 'book', 'market', 'odds', 'type', 'situation', 'part', 'noBrainer', 'label'] as const;
+export const DIMENSIONS = ['sport', 'book', 'market', 'odds', 'type', 'situation', 'part', 'watched', 'noBrainer', 'label'] as const;
 export type Dimension = (typeof DIMENSIONS)[number];
 
 export const DIMENSION_LABEL: Record<Dimension, string> = {
@@ -24,6 +25,7 @@ export const DIMENSION_LABEL: Record<Dimension, string> = {
   type: 'Type',
   situation: 'Situation',
   part: 'Part of game',
+  watched: 'Watched',
   noBrainer: 'No brainer',
   label: 'Label',
 };
@@ -160,7 +162,7 @@ function labelOf(b: Bet, g: Groups, notes: DutchNotes): { key: string; label: st
   return key ? { key, label: label.toUpperCase() } : { key: '\u0000no-label', label: NO_LABEL };
 }
 
-function groupOf(b: Bet, d: Dimension, g: Groups, notes: DutchNotes): { key: string; label: string } {
+function groupOf(b: Bet, d: Dimension, g: Groups, notes: DutchNotes, watched: Watched): { key: string; label: string } {
   switch (d) {
     // BT-64: a dutch or chain by its own mark (X marks the whole dutch; a chain is one when all its bets are)
     case 'noBrainer':
@@ -185,6 +187,11 @@ function groupOf(b: Bet, d: Dimension, g: Groups, notes: DutchNotes): { key: str
     case 'situation': {
       const s = g.situation(b);
       return { key: s, label: s === 'pregame' ? 'Pregame' : 'Live' };
+    }
+    // BT-223: a dutch or a chain by all of its games
+    case 'watched': {
+      const w = watchState(membersOf(b, g), watched);
+      return { key: w, label: WATCH_LABEL[w] };
     }
     // BT-94: no value is Full game; More is one row, whatever time was left
     case 'part': {
@@ -236,7 +243,7 @@ function aggregate(collapsed: Bet[], keyOf: (b: Bet) => { key: string; label: st
  * most recent spelling. Rows are sorted by number of bets, then label; odds bands keep their natural order, with
  * Shot's sub-rows right after it.
  */
-export function breakdown(bets: Bet[], d: Dimension, notes: DutchNotes = {}): Row[] {
+export function breakdown(bets: Bet[], d: Dimension, notes: DutchNotes = {}, watched: Watched = {}): Row[] {
   // BT-29: a rollover shot is one bet, grouped by its first bet (book, situation) and its legs, at its total odds
   const collapsed = collapseRollovers(bets);
   if (d === 'odds') {
@@ -255,7 +262,8 @@ export function breakdown(bets: Bet[], d: Dimension, notes: DutchNotes = {}): Ro
     return out;
   }
   const g = groupsOf(bets);
-  const rows = aggregate(collapsed, (b) => groupOf(b, d, g, notes));
+  const rows = aggregate(collapsed, (b) => groupOf(b, d, g, notes, watched));
+  if (d === 'watched') return rows.sort((x, y) => WATCH_STATES.indexOf(x.key as WatchState) - WATCH_STATES.indexOf(y.key as WatchState));
   if (d === 'part') return rows.sort((x, y) => PARTS.indexOf(x.key as GamePart) - PARTS.indexOf(y.key as GamePart));
   if (d === 'noBrainer') return rows.sort((x, y) => (x.key === 'nb' ? -1 : 1) - (y.key === 'nb' ? -1 : 1));
   // "No label" last
@@ -339,10 +347,10 @@ export function angleBlocks(bets: Bet[]): AngleBlock[] {
  * both pages). The function takes collapsed bets (see collapseRollovers); `bets` are the raw bets, for dutch and
  * chain lookups.
  */
-export function groupKeyFn(bets: Bet[], d: Dimension, notes: DutchNotes = {}): (b: Bet) => { key: string; label: string } {
+export function groupKeyFn(bets: Bet[], d: Dimension, notes: DutchNotes = {}, watched: Watched = {}): (b: Bet) => { key: string; label: string } {
   if (d === 'odds') return (b) => (oddsBand(b.odds).key === TOP.name ? { key: shotSub(b.odds).key, label: shotSub(b.odds).label } : oddsBand(b.odds));
   const g = groupsOf(bets);
-  return (b) => groupOf(b, d, g, notes);
+  return (b) => groupOf(b, d, g, notes, watched);
 }
 
 /** BT-66: does a collapsed bet belong to a row's key? A Shot sub-row key ("Shot:2.00–2.99") is inside the Shot row. */

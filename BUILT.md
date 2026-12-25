@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-25
+- BT-223 — "Watched": mark the games you watched, and see the split in Analytics (v0.276.0)
+  Mark a game watched or not once, with the eye in the right panel or from a row's menu: every bet on it shows the mark, and "Watched" in the Analytics breakdown compares watched, not watched and not answered.
 - BT-222 — No brainer: the yellow fill is gone, the chip stays (v0.275.0)
   A no-brainer row, rung or ladder-card line has the same background as any other; only the yellow "NO BRAINER" chip marks it.
 - BT-221 — Bets log: "#3 on the swing list" on the bets with the biggest swings (v0.274.0)

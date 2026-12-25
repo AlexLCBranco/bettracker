@@ -78,6 +78,7 @@ import { CopyCardsButton, useCopyCards } from './CardsCopy';
 import { partTag, type GamePart } from '@/lib/part';
 import { hadText, otherCount, pickText, readHad } from '@/lib/had';
 import { PartTag } from './PartChips';
+import { useWatchItems, WatchedMark } from './Watched';
 import { SwingRank, SwingRanksProvider } from './SwingList';
 import { SwingContext, SwingLine, SwingSwitch, SwingTotal, type SwingControl } from './Swing';
 import { rambleBetUrl, rambleGameUrl } from '@/lib/ramble';
@@ -401,6 +402,7 @@ function gamePart(bets: Bet[], names: Map<string, string>, links: GameMark[] = [
           {hidden.length > 0 && <MoreGames games={hidden} />}
         </span>
       </GameTarget>
+      <WatchedMark bets={bets} />
       {rest.length > 0 && <GameLinkMarks links={rest} />}
       </>
     ),
@@ -1045,6 +1047,7 @@ function DutchGroup({ bets, dutchId, twin, was, day, folds, selected, multi, des
   const s = dutchSummary(bets);
   const twice = useTwice();
   const twinItem = useTwinItem();
+  const watchItems = useWatchItems();
   // BT-38: the units view, when every split has a unit size
   const [unitsView] = useUnitsView();
   const ub = unitsView || bets[0]!.money === 'hypothetical' ? asUnitBets(bets) : null;
@@ -1265,6 +1268,7 @@ function DutchGroup({ bets, dutchId, twin, was, day, folds, selected, multi, des
                   },
                   { label: 'Label / result', icon: '#', onClick: annotateHere },
                   { label: 'Rename dutch', icon: '✎', onClick: () => setRenaming(true) },
+                  ...watchItems(bets),
                   { label: nb ? 'Remove no brainer' : 'Mark no brainer', icon: '★', onClick: () => void toggleNB(bets) },
                 ]}
               />
@@ -1862,6 +1866,7 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, folds, selected,
 /** BT-186: a dutch that is a ladder's rung: one line for the whole of it, over its splits (which are settled on their own rows, or here). BT-200: `unfolded`: those rows show; when not, all they do is here. */
 function DutchRungRow({ splits, n, groupTone: rail, current, selected, onSelect, settle, rollover, unitsView, unfolded, onFold, last }: { splits: Bet[]; n: number; groupTone: Tone; current: boolean; selected: boolean; onSelect(quiet?: boolean): void; settle: Settler; rollover: Rollover; unitsView: boolean; unfolded: boolean; onFold(): void; last: boolean }) {
   const { dutchNotes, names } = useApp();
+  const watchItems = useWatchItems();
   const id = splits[0]!.dutchId!;
   const s = dutchSummary(splits);
   const singles = singlesOf(splits);
@@ -1938,7 +1943,7 @@ function DutchRungRow({ splits, n, groupTone: rail, current, selected, onSelect,
             <DutchSettleButtons dutchId={id} bets={waiting} onSettle={(a) => settle.settleDutch(id, waiting, a)} />
           )}
           <span className={HOVER_ONLY} data-testid="row-actions">
-            <RowMenu label="More dutch actions" onPoint={() => onSelect(true)} items={[...dutchSettleItems(id, waiting, settle), ...hiddenItems, { label: nb ? 'Remove no brainer' : 'Mark no brainer', icon: '★', onClick: () => void toggleNB(splits) }, { label: 'Remove from ladder', icon: '⤓', onClick: () => rollover.detach(splits[0]!) }]} />
+            <RowMenu label="More dutch actions" onPoint={() => onSelect(true)} items={[...dutchSettleItems(id, waiting, settle), ...hiddenItems, { label: nb ? 'Remove no brainer' : 'Mark no brainer', icon: '★', onClick: () => void toggleNB(splits) }, ...watchItems(splits), { label: 'Remove from ladder', icon: '⤓', onClick: () => rollover.detach(splits[0]!) }]} />
           </span>
         </span>
         )}
@@ -1950,6 +1955,7 @@ function DutchRungRow({ splits, n, groupTone: rail, current, selected, onSelect,
 /** BT-205: the header line of a rung that is one plain bet: the rung's figures, over the bet's own line (its game, marks and settle buttons). Folded, the bet's row is the header itself. */
 function SoloRungRow({ b, twin, n, groupTone: rail, current, selected, onSelect, settle, rollover, onFold, open }: { b: Bet; twin?: Bet; n: number; groupTone: Tone; current: boolean; selected: boolean; onSelect(quiet?: boolean): void; settle: Settler; rollover: Rollover; onFold(): void; open?(): void }) {
   const { names } = useApp();
+  const watchItems = useWatchItems();
   const toggleNB = useToggleNoBrainer();
   const tone = betTone(b);
   const [unitsView] = useUnitsView();
@@ -1987,7 +1993,7 @@ function SoloRungRow({ b, twin, n, groupTone: rail, current, selected, onSelect,
       </td>
       <td className={ACTIONS}>
         <span className={HOVER_ONLY} data-testid="row-actions">
-          <RowMenu label="More rung actions" onPoint={() => onSelect(true)} items={[...settleItems(b, settle, [b]), { label: b.noBrainer ? 'Remove no brainer' : 'Mark no brainer', icon: '★', onClick: () => void toggleNB([b]) }, { label: 'Remove from ladder', icon: '⤓', onClick: () => rollover.detach(b) }]} />
+          <RowMenu label="More rung actions" onPoint={() => onSelect(true)} items={[...settleItems(b, settle, [b]), { label: b.noBrainer ? 'Remove no brainer' : 'Mark no brainer', icon: '★', onClick: () => void toggleNB([b]) }, ...watchItems([b]), { label: 'Remove from ladder', icon: '⤓', onClick: () => rollover.detach(b) }]} />
         </span>
       </td>
     </tr>
@@ -2007,6 +2013,7 @@ function StakeText({ b, twin }: { b: Bet; twin?: Bet }) {
 function SingleLegRow({ leg: l, n, splits, groupTone: rail, last, selected, onSelect, settle }: { leg: Leg; n: number; splits: Bet[]; groupTone: Tone; last: boolean; selected: boolean; onSelect(quiet?: boolean): void; settle: Settler }) {
   const { names, nba, update, undoGroup } = useApp();
   const [hadOpen, setHadOpen] = useState(false);
+  const watchItems = useWatchItems();
   const at = (b: Bet) => b.legs.findIndex((x) => legKey(x) === legKey(l));
   const first = splits[0]!;
   const save = (patch: Partial<Leg>) => undoGroup('Leg changed', `rollover:${first.rolloverId}`, () => Promise.all(splits.map((b) => update(b.id, { legs: b.legs.map((x, j) => (j === at(b) ? { ...x, ...patch } : x)) }, {}).catch(() => undefined))));
@@ -2037,7 +2044,7 @@ function SingleLegRow({ leg: l, n, splits, groupTone: rail, last, selected, onSe
         {hadOpen && <HadEditor leg={l} onSave={(had) => void save({ had })} onClose={() => setHadOpen(false)} />}
         <SubLine
           parts={[
-            { text: displayGame(l.game, l.sport, names), node: <Cell bare inline kind="text" field="game" sport={l.sport} value={l.game} display={displayGame(l.game, l.sport, names)} empty="no game" label={`Single leg ${n} game`} onSave={(v) => save({ game: v })} /> },
+            { text: displayGame(l.game, l.sport, names), node: <><Cell bare inline kind="text" field="game" sport={l.sport} value={l.game} display={displayGame(l.game, l.sport, names)} empty="no game" label={`Single leg ${n} game`} onSave={(v) => save({ game: v })} /><WatchedMark bets={[first]} leg={l} /></> },
             { text: l.sport, node: <Cell bare inline kind="text" field="sport" value={l.sport} empty="sport" label={`Single leg ${n} sport`} onSave={(v) => save({ sport: v })} /> },
             { text: l.market, node: <Cell bare inline kind="text" field="market" sport={l.sport} game={l.game} value={l.market} empty="market" label={`Single leg ${n} market`} onSave={(v) => save({ market: v })} /> },
             partOf(l),
@@ -2052,7 +2059,7 @@ function SingleLegRow({ leg: l, n, splits, groupTone: rail, last, selected, onSe
         {l.overtime && <OvertimeChip mark={l.overtime} className="ml-1 align-middle" />}
       </td>
       <td className={ACTIONS}>
-        <RowMenu bare label={`Single leg ${n} actions`} onPoint={() => onSelect(true)} items={[...legItems(l, over, onPick), ...hadItem(l, () => setHadOpen(true)), { label: l.noBrainer ? 'Remove no brainer' : 'Mark no brainer', icon: '★', onClick: () => void toggleNB() }]} />
+        <RowMenu bare label={`Single leg ${n} actions`} onPoint={() => onSelect(true)} items={[...legItems(l, over, onPick), ...hadItem(l, () => setHadOpen(true)), ...watchItems([first], l), { label: l.noBrainer ? 'Remove no brainer' : 'Mark no brainer', icon: '★', onClick: () => void toggleNB() }]} />
       </td>
     </tr>
   );
@@ -2126,6 +2133,7 @@ function BetRow({ b, twin, was, day, folds, selected, multi, desc, select, settl
   const start = useGameStart([b]);
   const twice = useTwice();
   const twinItem = useTwinItem();
+  const watchItems = useWatchItems();
   const router = useRouter();
   const toggleLegNB = useToggleLegNoBrainer();
   // BT-136: the PP batch it was logged from, while that has the leg still
@@ -2393,6 +2401,7 @@ function BetRow({ b, twin, was, day, folds, selected, multi, desc, select, settl
                   ...(solo ? hadItem(b, () => setHadOpen(0)) : []),
                   ...(ppBatch ? [{ label: 'Open the PP batch', icon: '↗', onClick: openBatch }] : []),
                   { label: 'Edit', icon: '✎', onClick: () => openEdit(b) },
+                  ...watchItems([b]),
                 ]}
               />
             </span>
@@ -2467,6 +2476,7 @@ function BetRow({ b, twin, was, day, folds, selected, multi, desc, select, settl
                       ...(ppBatch ? [{ label: 'Open the PP batch', icon: '↗', onClick: openBatch }] : []),
                       { label: 'Duplicate', icon: '⧉', onClick: () => openNew(duplicateForm(b)) },
                       ...(!indent && !shot ? twinItem([b], rowId) : []),
+                      ...watchItems([b]),
                       ...(!nested && !link && canBeRungOne(b) ? [{ label: 'Start ladder', icon: '⇈', onClick: () => rollover.startLadder(b) }] : []),
                       {
                         label: 'Delete',
@@ -2524,7 +2534,7 @@ function BetRow({ b, twin, was, day, folds, selected, multi, desc, select, settl
                 {hadOpen === i && <HadEditor leg={l} onSave={(had) => saveHad(i, had)} onClose={() => setHadOpen(null)} />}
                 <SubLine
                   parts={[
-                    { text: displayGame(l.game, l.sport, names), node: <Cell bare inline kind="text" field="game" sport={l.sport} value={l.game} display={displayGame(l.game, l.sport, names)} empty="no game" label={`Leg ${i + 1} game`} onSave={(v) => saveLeg(i, { game: v })} /> },
+                    { text: displayGame(l.game, l.sport, names), node: <><Cell bare inline kind="text" field="game" sport={l.sport} value={l.game} display={displayGame(l.game, l.sport, names)} empty="no game" label={`Leg ${i + 1} game`} onSave={(v) => saveLeg(i, { game: v })} /><WatchedMark bets={[b]} leg={l} /></> },
                     { text: l.sport, node: <Cell bare inline kind="text" field="sport" value={l.sport} empty="sport" label={`Leg ${i + 1} sport`} onSave={(v) => saveLeg(i, { sport: v })} /> },
                     { text: l.market, node: <Cell bare inline kind="text" field="market" sport={l.sport} game={l.game} value={l.market} empty="market" label={`Leg ${i + 1} market`} onSave={(v) => saveLeg(i, { market: v })} /> },
                     partOf(l),
@@ -2554,6 +2564,7 @@ function BetRow({ b, twin, was, day, folds, selected, multi, desc, select, settl
                     ...hadItem(l, () => setHadOpen(i)),
                     ...(combo && !nested ? [{ label: l.noBrainer ? 'Remove no brainer' : 'Mark no brainer', icon: '★', onClick: () => toggleLegNB(b, i) }] : []),
                     { label: 'Edit bet', icon: '✎', onClick: () => openEdit(b) },
+                    ...watchItems([b], l),
                   ]}
                 />
               </td>

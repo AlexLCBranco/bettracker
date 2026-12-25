@@ -17,7 +17,7 @@ function download(name: string, type: string, text: string) {
 
 /** Export all bets (JSON with everything, or CSV) and import a JSON export, which only adds bets not already here. */
 export function DataTransfer({ vertical }: { vertical?: boolean } = {}) {
-  const { bets, entries, batches, dutchNotes, dayNotes, missions, lowestBets, ladderDismissed, ladderSeeds, plannedBets, skippedBets, loaded, importExport, notify, exportPictures } = useApp();
+  const { bets, entries, batches, dutchNotes, dayNotes, missions, lowestBets, ladderDismissed, ladderSeeds, plannedBets, skippedBets, watched, loaded, importExport, notify, exportPictures } = useApp();
   const fileInput = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
 
@@ -46,7 +46,7 @@ export function DataTransfer({ vertical }: { vertical?: boolean } = {}) {
     setBusy(true);
     try {
       const pictures = await exportPictures();
-      download(`bettracker-${todayISO()}.json`, 'application/json', JSON.stringify(buildExport(bets, BUILD_INFO.version, undefined, entries, batches, Object.values(dutchNotes), missions, Object.entries(dayNotes).map(([date, text]) => ({ date, text })), pictures, lowestBets, ladderDismissed, ladderSeeds, plannedBets, skippedBets), null, 2));
+      download(`bettracker-${todayISO()}.json`, 'application/json', JSON.stringify(buildExport(bets, BUILD_INFO.version, undefined, entries, batches, Object.values(dutchNotes), missions, Object.entries(dayNotes).map(([date, text]) => ({ date, text })), pictures, lowestBets, ladderDismissed, ladderSeeds, plannedBets, skippedBets, watched), null, 2));
     } catch (e) {
       notify(`Export failed: ${(e as Error).message}`, 'error');
     } finally {

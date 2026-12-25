@@ -13,6 +13,7 @@ import { dutchSituations, SITUATION_VIEW_LABEL } from './situation';
 import { collapseRollovers } from './rollover';
 import { rowDate } from './table';
 import type { Bet } from './types';
+import type { Watched } from './watched';
 
 // BT-69: 'day' / 'week' come from the Analytics Calendar (a day, or a week by its Monday)
 export type GroupKind = Dimension | 'dutchSplits' | 'dutchOdds' | 'dutchType' | 'dutchLevel' | 'dutchSituation' | 'bet' | 'day' | 'week';
@@ -31,6 +32,7 @@ export const GROUP_PARAM: Record<GroupKind, string> = {
   type: 'type',
   situation: 'situation',
   part: 'part',
+  watched: 'watched',
   noBrainer: 'nb',
   label: 'label',
   dutchSplits: 'dutchSplits',
@@ -89,7 +91,7 @@ export function withoutGroups(params: URLSearchParams): string {
  * The bets of one group, by the grouping the Analytics row used (a rollover shot whole; dutches are made whole by
  * the caller, as Bets filters do), and the row's label for the chip ("" when nothing matches).
  */
-export function matchGroup(bets: Bet[], g: GroupFilter, notes: DutchNotes = {}): { bets: Bet[]; label: string } {
+export function matchGroup(bets: Bet[], g: GroupFilter, notes: DutchNotes = {}, watched: Watched = {}): { bets: Bet[]; label: string } {
   if (g.kind === 'day' || g.kind === 'week') {
     const r = dateGroupRange(g);
     if (!r) return { bets: [], label: '' };
@@ -121,7 +123,7 @@ export function matchGroup(bets: Bet[], g: GroupFilter, notes: DutchNotes = {}):
     return { bets: hit, label: hit[0] ? SITUATION_VIEW_LABEL[of.get(hit[0].dutchId!)!] : '' };
   }
   const d = g.kind;
-  const fn = groupKeyFn(bets, d, notes);
+  const fn = groupKeyFn(bets, d, notes, watched);
   // text keys are case- and accent-insensitive (as the breakdown groups them), so a typed "?sport=Basketball" works
   const key = TEXT_KINDS.has(d) && !g.key.startsWith('\u0000') ? normalize(g.key) : g.key;
   const rows = collapseRollovers(bets).filter((c) => inGroup(fn, d, key, c));
@@ -137,15 +139,15 @@ export function matchGroup(bets: Bet[], g: GroupFilter, notes: DutchNotes = {}):
  * part together are one Analytics row, so the same bet has to match both: a dutch with a football split on the full
  * game and a tennis one on the 2H is not a football 2H.
  */
-export function applyGroups(bets: Bet[], groups: GroupFilter[], notes: DutchNotes = {}): Bet[] {
+export function applyGroups(bets: Bet[], groups: GroupFilter[], notes: DutchNotes = {}, watched: Watched = {}): Bet[] {
   const sport = groups.find((g) => g.kind === 'sport');
   const part = groups.find((g) => g.kind === 'part');
   if (sport && part) {
     const onPart = new Set(matchGroup(bets, part, notes).bets.map((b) => b.id));
     const both = matchGroup(bets, sport, notes).bets.filter((b) => onPart.has(b.id));
-    return applyGroups(withWholeGroups(bets, both), groups.filter((g) => g !== sport && g !== part), notes);
+    return applyGroups(withWholeGroups(bets, both), groups.filter((g) => g !== sport && g !== part), notes, watched);
   }
-  return groups.reduce((acc, g) => withWholeGroups(acc, matchGroup(acc, g, notes).bets), bets);
+  return groups.reduce((acc, g) => withWholeGroups(acc, matchGroup(acc, g, notes, watched).bets), bets);
 }
 
 export const isDimension = (k: GroupKind): k is Dimension => (DIMENSIONS as readonly string[]).includes(k);
