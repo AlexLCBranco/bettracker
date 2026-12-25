@@ -243,6 +243,7 @@ export interface HeadlineProps {
   swing?: ReactNode;
 }
 
+/** From 1815px the right panel stands beside the tiles (BT-219): Net takes more of what is left, so its four boxes stay on one line. */
 export function Headline({ groups, betCount, totalCount, toSettle, openSettle, unitsView, period, other, swing }: HeadlineProps) {
   const many = groups.length > 1;
   const allUnits = groups.every((g) => g.units);
@@ -254,7 +255,7 @@ export function Headline({ groups, betCount, totalCount, toSettle, openSettle, u
       data-units={allUnits ? 'true' : undefined}
       title={unitsView && !allUnits ? 'Shown in money: some of these bets have no unit size, or money types are mixed' : undefined}
     >
-      <Tile label="Net" testId="stat-net" className="min-w-[22rem] flex-[3]" right={period}>
+      <Tile label="Net" testId="stat-net" className="min-w-[22rem] flex-[3] min-[1815px]:flex-[4]" right={period}>
         <div className="mt-1.5 space-y-3">
           {groups.map((g) => (
             <NetGroup key={g.money} g={g} many={many} other={other} />
