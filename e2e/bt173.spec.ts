@@ -22,15 +22,15 @@ test('BT-173: banked wins per sport, with the line at 1.70 and 2.00', async ({ p
   const block = (name: string) => page.getByTestId('bank-block').filter({ has: page.getByTestId('bank-sport').filter({ hasText: name }) });
   await expect(block('All sports')).toBeVisible();
   const hoops = block(A);
-  await expect(hoops.getByTestId('bank-waiting')).toHaveText('1 still waiting');
+  await expect(hoops.getByTestId('bank-waiting')).toHaveText('1 still waiting: +R$ 50,00 banked, still riding');
   const row = (label: string) => hoops.getByTestId('bank-row').filter({ hasText: label });
   await expect(row('1.33–1.50 (Semi)')).toContainText('+R$ 110,00');
   await expect(row('1.33–1.50 (Semi)').getByTestId('bank-diff')).toHaveText('+R$ 70,00');
   await expect(row('1.70–1.79').getByTestId('bank-diff')).toHaveText('-R$ 175,00');
   await expect(row('Total').getByTestId('bank-count')).toHaveText('2');
   await expect(row('Total').getByTestId('bank-conversion')).toHaveText('50.0%');
-  await expect(hoops.getByTestId('line-row')).toHaveText([/^1\.70\+R\$ 185,00$/, /^1\.80 \(now\)\+R\$ 10,00$/, /^2\.00not known: 1 win at 1\.80–1\.99 was not rolled/]);
-  await expect(block(B).getByTestId('line-row').last()).toHaveText(/^2\.00\+R\$ 80,00$/);
+  await expect(hoops.getByTestId('line-row')).toHaveText(['Line at 1.70: you would have +R$ 185,00 (R$ 175,00 more)', 'Line at 1.80 (now): +R$ 10,00', /^Line at 2\.00: can't tell\. You never rolled your 1 win at 1\.80–1\.99\./]);
+  await expect(block(B).getByTestId('line-row').last()).toHaveText('Line at 2.00: you would have +R$ 80,00 (the same)');
   if (process.env.SHOT)
     for (const width of [1600, 1280]) {
       await page.setViewportSize({ width, height: 900 });

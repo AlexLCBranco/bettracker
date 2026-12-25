@@ -534,7 +534,7 @@ function Analytics() {
         </>
       )}
       {/* BT-173 */}
-      {tab === 'banked' && <BankedWins bets={bets} fmt={(n, signed) => fmt(n, signed, profitScope)} />}
+      {tab === 'banked' && <BankedWins bets={bets} per={unitBets?.per} fmt={(n, signed, m) => fmt(n, signed, m ?? profitScope)} />}
       {tab === 'cashouts' && (
         <>
           {/* BT-37: what cashing out did, by the would-haves set on cash-outs (W / L on a cashed-out bet) */}

@@ -18,23 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-206 — Banked wins: a page that explains itself
-**In short:** The Banked wins table says in plain words whether rolling your wins paid, shows what the next bets needed, and lets you open a row to see its bets.
-**Batch:** K
-**Why (owner, 2026-12-24):** "how can we make this section be clearer this is very important information", and "do these stats count that if i didnt bank the shots i would still bet the losing half and lose there?". He needed the table explained three times in chat, then said "yeah fine" to the seven changes below.
-**Read in the code (Claude chat):** `src/lib/banking.ts` (`bankingReport`): one row per range of the first bet's odds; `net` is the whole shot, `kept` is the first win alone (the later bets do not exist in it), `diff` = net − kept. The next bets' odds are never shown. The lines box (`LINES`) re-adds the same shots with the line at 1.70 / 1.80 / 2.00.
-**What:**
-1. A verdict line above the table, in words, from the total row and the row with the biggest difference: "Rolling cost you 13,57u compared with stopping. Almost all of it came from wins at 1.51–1.59." ("paid you" when above 0; no second sentence when no row stands out).
-2. Two new columns beside Conversion: "Next bet avg odds" (the odds the win was rolled onto; a shot with more bets after the first: those multiplied) and "Needed" (1 ÷ those odds, as a win rate, per shot, averaged like the Dutches table's "Needs"). Conversion is green at or above Needed, red under it.
-3. Column names in words: "Banked" → "Wins rolled on"; "Shot won" / "Lost later" → "Next bet won" / "Next bet lost"; "Net" → "What you made"; "If kept" → "If you had stopped"; "Banking" → "Rolling paid / cost".
-4. A click on a row opens its shots under it: each first bet, its odds, the next bet(s) with odds and result, and that shot's own made / stopped / difference. Lost ones first. A shot's name opens it on the Bets page.
-5. One more comparison, two columns at the right: "If you had stopped and still made the next bet with 1u" (first win kept, plus the real next bets at their real odds and results, each staked 1 unit of that money) and the difference against what he made. A unit is the app's unit size for that money; a shot whose next bet was a dutch counts the dutch as one bet at its combined odds.
-6. The box on the right: title "What if the line were somewhere else?"; rows in words: "Line at 1.70: you would have +20,79u (1,89u more)", "Line at 1.80 (now): +18,9u", "Line at 2.00: can't tell. You never rolled your 37 wins at 1.80–1.99." with the record of those odds under it as now.
-7. "19 still waiting" also says the money: what those banked wins hold now, per kind of money (the Net header's "Banked, still riding" figure, `bankedMade`), still in no other figure of the table.
-Nothing is estimated: where a number cannot be known the cell says so (CLAUDE.md, "never estimate one"). Table columns stay aligned; with the new columns the lines box may go under the table.
-**Tests:** unit on a fixture of shots with known odds: the verdict's sentence (cost, paid, no stand-out row); next-bet odds and Needed, three-bet shots included; the 1u comparison; the lines sentences; the waiting money. e2e: the verdict shows; a row opens and lists its shots, lost first; a shot's name opens the Bets page on it.
-**Estimate:** build ~75 min · suite ~5 min
-
 ### BT-214 — Players & teams page: click any number to see the bets behind it
 **In short:** On a player's or a team's page every tile and every table row opens a popup listing exactly the bets that number counts, and each line leads to the bet, its day and its game.
 **Batch:** L

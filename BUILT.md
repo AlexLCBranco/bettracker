@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-24
+- BT-206 — Banked wins: a page that explains itself (v0.265.0)
+  A sentence says whether rolling your wins paid and where it came from, new columns show the odds you rolled onto, the win rate they needed and what stopping plus a 1u next bet would have made, and a click on a row lists its rollovers, lost ones first.
 - BT-204 — Analytics: Pregame and Live for dutches and every section (v0.264.0)
   A switch All · Pregame · Live at the top of Analytics narrows every tab and says so next to each title, the Dutches section has it too with a new "By situation" table, and a row opens the Bets page on exactly those bets.
 - BT-205 — Ladders: a header line for every rung (v0.263.0)
