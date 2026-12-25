@@ -16,9 +16,9 @@ export interface NbaSchedule {
   teams: NbaTeam[];
   /**
    * [gameId, NBA (US Eastern) date "YYYY-MM-DD", away tricode, home tricode, start (real UTC ISO; "" while the time is
-   * TBD, BT-113), US national TV ("ESPN, ABC"; '' = none, BT-120)]
+   * TBD, BT-113), US national TV ("ESPN, ABC"; '' = none, BT-120), the final score "away-home" once played (BT-226)]
    */
-  games: [string, string, string, string, string?, string?][];
+  games: [string, string, string, string, string?, string?, string?][];
   /** BT-199: the season's big dates (src/lib/bigDay.ts). */
   days?: SeasonDay[];
 }
@@ -224,7 +224,7 @@ export function gameMarks(links: GameLink[], bets: Pick<Bet, 'legs' | 'gameDate'
 
 /** The feed as the NBA serves it → what the links need. Games with an undecided team are left out. */
 export function slimSchedule(raw: unknown): NbaSchedule {
-  type T = { teamId?: number; teamName?: string; teamCity?: string; teamTricode?: string; teamSlug?: string };
+  type T = { teamId?: number; teamName?: string; teamCity?: string; teamTricode?: string; teamSlug?: string; score?: number };
   type B = { nationalBroadcasters?: { broadcasterDisplay?: string }[] };
   type G = { broadcasters?: B; gameId?: string; gameDateEst?: string; gameDateTimeUTC?: string; gameStatus?: number; gameStatusText?: string; homeTeam?: T; awayTeam?: T };
   const season = (raw as { leagueSchedule?: { seasonYear?: string; gameDates?: { games?: (G & FeedGame)[] }[] } })?.leagueSchedule;
@@ -243,7 +243,9 @@ export function slimSchedule(raw: unknown): NbaSchedule {
       const start = !tbd && typeof g.gameDateTimeUTC === 'string' && !Number.isNaN(Date.parse(g.gameDateTimeUTC)) ? g.gameDateTimeUTC : '';
       // BT-120: the national TV channels (the feed's own names), for the bet form's "TV game" box
       const tv = (g.broadcasters?.nationalBroadcasters ?? []).map((x) => String(x?.broadcasterDisplay ?? '').trim()).filter(Boolean).join(', ');
-      games.push(tv ? [String(g.gameId), date, a.teamTricode, h.teamTricode, start, tv] : [String(g.gameId), date, a.teamTricode, h.teamTricode, start]);
+      const score = g.gameStatus === 3 && a.score && h.score ? `${a.score}-${h.score}` : '';
+      const base = [String(g.gameId), date, a.teamTricode, h.teamTricode, start] as const;
+      games.push(score ? [...base, tv, score] : tv ? [...base, tv] : [...base]);
     }
   return { teams: [...teams.values()], games, days: seasonDays(dates.flatMap((d) => d.games ?? []), season?.seasonYear) };
 }

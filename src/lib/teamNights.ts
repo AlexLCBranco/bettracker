@@ -1,5 +1,6 @@
 // BT-179: the slate's marks for a game, by calendarkit's rules (its src/data/scheduleTags.ts, model.ts): a team on a
-// back-to-back, a team on 3 games in 4 nights, a game on national TV. Worked out from the NBA schedule the app already
+// back-to-back, a team on 3 games in 4 nights (or a longer stretch of them), a game on national TV. What a mark's pop-up
+// says is src/lib/markTip.ts. Worked out from the NBA schedule the app already
 // has, which is the whole season; dates are the NBA's own (US Eastern).
 
 import type { NbaSchedule } from './boxScore';
@@ -8,27 +9,42 @@ import { formatDate } from './dates';
 export interface TeamNights {
   /** 2: it played yesterday; 1: it plays again tomorrow; both on the middle of three days in a row. */
   b2b: (1 | 2)[];
-  /** The dates of the 3-in-4 this game is in (the latest one when it is in several), oldest first; null = none. */
+  /** The dates of the 3-in-4 stretch this game is in, oldest first: sets that share a game are one stretch ("4in6"); null = none. */
   threeInFour: string[] | null;
 }
 
 /** Preseason (001) and the All-Star game (003) are no part of a team's load. */
 const counts = (id: string) => !/^00[13]/.test(id);
 const DAY_MS = 24 * 60 * 60 * 1000;
-const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / DAY_MS);
+export const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / DAY_MS);
+
+/** A team's games in date order. */
+export const teamGames = (schedule: NbaSchedule, tricode: string) =>
+  schedule.games.filter(([id, , away, home]) => counts(id) && (away === tricode || home === tricode)).sort((a, b) => a[1].localeCompare(b[1]));
+
+/** The stretch `dates[at]` is in: the 3-in-4 sets (first and last game at most 3 days apart) that share a game, chained. */
+function stretchOf(dates: string[], at: number): string[] | null {
+  const starts = dates.flatMap((d, i) => (dates[i + 2] && daysBetween(d, dates[i + 2]!) <= 3 ? [i] : []));
+  for (let a = 0; a < starts.length; ) {
+    let b = a;
+    while (b + 1 < starts.length && starts[b + 1]! - starts[b]! <= 2) b++;
+    if (at >= starts[a]! && at <= starts[b]! + 2) return dates.slice(starts[a], starts[b]! + 3);
+    a = b + 1;
+  }
+  return null;
+}
 
 export function teamNights(schedule: NbaSchedule, gameId: string, tricode: string): TeamNights {
   const none: TeamNights = { b2b: [], threeInFour: null };
   if (!counts(gameId)) return none;
-  const mine = schedule.games.filter(([id, , away, home]) => counts(id) && (away === tricode || home === tricode)).sort((a, b) => a[1].localeCompare(b[1]));
+  const mine = teamGames(schedule, tricode);
   const at = mine.findIndex((g) => g[0] === gameId);
   if (at < 0) return none;
   const dates = mine.map((g) => g[1]);
   const apart = (i: number, j: number) => (dates[i] && dates[j] ? daysBetween(dates[i], dates[j]) : Infinity);
-  const start = [at, at - 1, at - 2].find((i) => apart(i, i + 2) <= 3);
   return {
     b2b: [...(apart(at - 1, at) === 1 ? [2 as const] : []), ...(apart(at, at + 1) === 1 ? [1 as const] : [])],
-    threeInFour: start === undefined ? null : dates.slice(start, start + 3),
+    threeInFour: stretchOf(dates, at),
   };
 }
 
@@ -38,7 +54,11 @@ export function b2bTitle(team: string, b2b: (1 | 2)[]): string {
   return `${team}: back-to-back, ${b2b[0] === 2 ? '2nd night (played yesterday)' : '1st night (plays again tomorrow)'}`;
 }
 
-export const threeInFourTitle = (team: string, dates: string[]) => `${team}: 3 games in 4 days (${dates.map((d) => formatDate(d).slice(0, 5)).join(', ')})`;
+/** The days a stretch takes, its first and last game included. */
+export const stretchDays = (dates: string[]) => daysBetween(dates[0]!, dates.at(-1)!) + 1;
+/** The chip: "3in4", "4in6". A set within 3 days is "3in3". */
+export const stretchLabel = (dates: string[]) => `${dates.length}in${stretchDays(dates)}`;
+export const stretchTitle = (team: string, dates: string[]) => `${team}: ${dates.length} games in ${stretchDays(dates)} days (${dates.map((d) => formatDate(d).slice(0, 5)).join(', ')})`;
 
 /** The national channels of a game as the slate counts them: NBA TV is not one. '' = none. */
 export const slateTv = (channels = '') => channels.split(', ').filter((c) => c && c !== 'NBA TV').join(', ');

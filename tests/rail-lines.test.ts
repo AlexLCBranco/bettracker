@@ -12,8 +12,8 @@ const list = (game?: string, sport = 'Football') => railGames(DAY, game ? [bet({
 describe('the lines of a game', () => {
   it('NBA: away, then "@" home with the TV; each its own marks', () => {
     expect(railLines(list()[0]!)).toEqual([
-      { before: '', name: '76ers', tricode: 'PHI', b2b: [2], threeInFour: null, tv: '' },
-      { before: '@', name: 'Magic', tricode: 'ORL', b2b: [1], threeInFour: ['2026-12-11', DAY, '2026-12-14'], tv: 'ESPN' },
+      { game: '2', before: '', name: '76ers', tricode: 'PHI', b2b: [2], threeInFour: null, tv: '' },
+      { game: '2', before: '@', name: 'Magic', tricode: 'ORL', b2b: [1], threeInFour: ['2026-12-11', DAY, '2026-12-14'], tv: 'ESPN' },
     ]);
   });
   it('football: home, then "x" away, no marks', () => {

@@ -31,8 +31,8 @@ test('BT-179: a TV game with a B2B team shows both; every game is one height, wi
   await page.goto('/');
 
   const nuggets = game(page, 'NuggetsB2B @ Thunder');
-  await expect(nuggets.getByTestId('rail-tv')).toHaveAttribute('title', 'National TV: ABC');
-  await expect(nuggets.locator('[data-team=DEN]').getByTestId('rail-b2b')).toHaveAttribute('title', 'Nuggets: back-to-back, 1st night (plays again tomorrow)');
+  await expect(nuggets.getByTestId('rail-tv')).toHaveAttribute('aria-label', 'National TV: ABC');
+  await expect(nuggets.locator('[data-team=DEN]').getByTestId('rail-b2b')).toHaveAttribute('aria-label', 'Nuggets: back-to-back, 1st night (plays again tomorrow)');
   await expect(nuggets.locator('[data-team=OKC]').getByTestId('rail-b2b')).toHaveCount(0);
   await expect(nuggets.getByTestId('rail-3in4')).toHaveCount(0);
   const plain = game(page, 'Heat @ Bulls');
@@ -41,7 +41,7 @@ test('BT-179: a TV game with a B2B team shows both; every game is one height, wi
   const full = page.getByTestId('rail-game').filter({ has: page.locator('[data-team=POR]') });
   for (const team of ['POR', 'MIN']) {
     await expect(full.locator(`[data-team=${team}]`).getByTestId('rail-b2b')).toHaveAttribute('data-leg', '2');
-    await expect(full.locator(`[data-team=${team}]`).getByTestId('rail-3in4')).toHaveAttribute('title', /19\/10, 21\/10, 22\/10/);
+    await expect(full.locator(`[data-team=${team}]`).getByTestId('rail-3in4')).toHaveAttribute('aria-label', /19\/10, 21\/10, 22\/10/);
   }
   // 1920 wide, and the narrowest window that has the rail; then with wider letters, as GitHub's Linux browser draws them
   for (const [width, wider] of [[1920, false], [1815, false], [1815, true]] as const) {

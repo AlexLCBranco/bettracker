@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-25
+- BT-226 — The panel at the right: B2B, 3in4 and TV chips open their pop-ups (v0.279.0)
+  Hover a chip in "Tonight" to see the team's games as squares like on the calendar (opponent, home or away, score), click to keep it open, click a square to open that game on Hoops Junkie; longer stretches now say so ("4in6").
 - BT-225 — Net header: the three boxes read as one sum, ladders money sits under Open (v0.278.0)
   Settled + Banked = If banked count as wins, with the signs drawn; the money in ladders is a line under Open, and the Bankroll box is there only once an amount is set.
 - BT-224 — A result typed once fills every bet on the same pick (v0.277.0)

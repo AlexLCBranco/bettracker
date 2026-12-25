@@ -32,6 +32,7 @@ import { ProfitText } from './BetTable';
 import { GameLinkMarks } from './GameLinkMarks';
 import { MarketRecords } from './MarketRecord';
 import { RAIL, useRailTop } from './railRoom';
+import { MarkPopups } from './MarkPopups';
 import { RailTeams } from './RailTeams';
 import { WatchButtons } from './Watched';
 import { watchGames, watchKey } from '@/lib/watched';
@@ -77,7 +78,11 @@ export function DayRail({ bets, open, onClose, onOpen, game, onGame }: { bets: B
   }, [showing]);
   return (
     <aside ref={box} className={`card ${RAIL} p-4 text-sm`} aria-label={row ? 'Bet' : 'Today'} data-testid="day-rail">
-      {row ? <BetDetail key={open} row={row} bets={bets} onClose={onClose} onOpen={onOpen} /> : <Day bets={bets} game={game} onGame={onGame} />}
+      {row ? <BetDetail key={open} row={row} bets={bets} onClose={onClose} onOpen={onOpen} /> : (
+        <MarkPopups>
+          <Day bets={bets} game={game} onGame={onGame} />
+        </MarkPopups>
+      )}
     </aside>
   );
 }

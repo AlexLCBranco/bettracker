@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { RailLine } from '@/lib/dayRail';
-import { b2bTitle, threeInFourTitle } from '@/lib/teamNights';
+import { b2bTitle, stretchLabel, stretchTitle } from '@/lib/teamNights';
+import { MarkContext } from './MarkPopups';
 
 const CHIP = 'inline-flex shrink-0 items-center gap-px px-[3px] text-[9px] leading-[13px]';
 const DOT = <i className="h-[3px] w-[3px] rounded-full bg-[#1f1a02]" />;
@@ -20,8 +21,36 @@ export function RailTeams({ lines, name, className }: { lines: RailLine[]; name:
 }
 
 /**
+ * BT-226: a mark opens its pop-up (MarkPopups): on hover, kept by a click, which is never a click on the game's row it
+ * stands in. The empty title keeps the row's own hover text away from it.
+ */
+function Mark({ l, tv = false, label, className, testId, leg, children }: { l: RailLine; tv?: boolean; label: string; className: string; testId: string; leg?: string; children: ReactNode }) {
+  const marks = useContext(MarkContext);
+  const of = { game: l.game, team: l.tricode, tv };
+  return (
+    <span
+      role="img"
+      aria-label={label}
+      title=""
+      className={`${CHIP} ${className} cursor-help`}
+      data-testid={testId}
+      data-leg={leg}
+      data-mark=""
+      onMouseEnter={(e) => marks?.show(e.currentTarget, of)}
+      onMouseLeave={() => marks?.leave()}
+      onClick={(e) => {
+        e.stopPropagation();
+        marks?.pin(e.currentTarget, of);
+      }}
+    >
+      {children}
+    </span>
+  );
+}
+
+/**
  * BT-179: calendarkit's marks (its fatigue.css, --ck-tv): "B2B" yellow, its dot left on the 1st night and right on the
- * 2nd, "3in4" purple, "TV" green. When the name and the marks do not fit, an NBA team's name is the short one ("POR");
+ * 2nd, "3in4" (or the longer stretch, "4in6") purple, "TV" green. When the name and the marks do not fit, an NBA team's name is the short one ("POR");
  * where even that does not fit, the line is drawn smaller, only as much as it needs (a transform: its height stays).
  */
 function TeamLine({ l }: { l: RailLine }) {
@@ -53,19 +82,19 @@ function TeamLine({ l }: { l: RailLine }) {
         <span className="w-4 shrink-0 text-center text-zinc-500">{l.before && ` ${l.before} `}</span>
         <span title={tight ? l.name : undefined}>{tight ? l.tricode : l.name}</span>
         {l.b2b.length > 0 && (
-          <span className={`${CHIP} rounded-[3px] border border-transparent bg-[#f5e042] font-bold text-[#1f1a02]`} title={b2bTitle(l.name, l.b2b)} data-testid="rail-b2b" data-leg={l.b2b.join(' ')}>
+          <Mark l={l} className="rounded-[3px] border border-transparent bg-[#f5e042] font-bold text-[#1f1a02]" label={b2bTitle(l.name, l.b2b)} testId="rail-b2b" leg={l.b2b.join(' ')}>
             {l.b2b.includes(1) && DOT}B2B{l.b2b.includes(2) && DOT}
-          </span>
+          </Mark>
         )}
         {l.threeInFour && (
-          <span className={`${CHIP} rounded-full border border-[#4c3d75] bg-[#2a2140] font-semibold text-[#c4b5fd]`} title={threeInFourTitle(l.name, l.threeInFour)} data-testid="rail-3in4">
-            3in4
-          </span>
+          <Mark l={l} className="rounded-full border border-[#4c3d75] bg-[#2a2140] font-semibold text-[#c4b5fd]" label={stretchTitle(l.name, l.threeInFour)} testId="rail-3in4">
+            {stretchLabel(l.threeInFour)}
+          </Mark>
         )}
         {l.tv && (
-          <span className={`${CHIP} rounded-[3px] border border-[#3fb68b] font-semibold text-[#3fb68b]`} title={`National TV: ${l.tv}`} data-testid="rail-tv">
+          <Mark l={l} tv className="rounded-[3px] border border-[#3fb68b] font-semibold text-[#3fb68b]" label={`National TV: ${l.tv}`} testId="rail-tv">
             TV
-          </span>
+          </Mark>
         )}
       </span>
     </span>

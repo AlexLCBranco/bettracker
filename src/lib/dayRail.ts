@@ -97,6 +97,8 @@ export interface RailSide extends TeamNights {
 
 /** BT-179: an NBA game's two teams as its name has them, each with its nights, and its national TV ('' = none). */
 export interface RailNba {
+  /** The NBA's id of the game. */
+  id: string;
   sides: [RailSide, RailSide];
   tv: string;
 }
@@ -127,7 +129,7 @@ function nbaOf(g: NbaGame | null, name: string, schedule: NbaSchedule, index: Ma
     return { name: team, tricode, ...teamNights(schedule, g.id, tricode) };
   };
   const [a, b] = gameTeams(name) as [string, string];
-  return { sides: [side(a), side(b)], tv: slateTv(schedule.games.find((x) => x[0] === g.id)?.[5]) };
+  return { id: g.id, sides: [side(a), side(b)], tv: slateTv(schedule.games.find((x) => x[0] === g.id)?.[5]) };
 }
 
 /**
@@ -157,6 +159,8 @@ export function railGames(date: string, bets: Bet[], schedule: NbaSchedule, inde
 
 /** BT-192: a team's line in the list, with that team's own marks. */
 export interface RailLine extends RailSide {
+  /** The NBA's id of the game ('' = not an NBA game), for its marks' pop-ups. */
+  game: string;
   /** What stands before the name: "@" ("x" in football) on the second line. */
   before: string;
   /** The game's national TV, on the home team's line ('' = none). */
@@ -166,7 +170,7 @@ export interface RailLine extends RailSide {
 /** BT-192: a game's two lines, in the order of its name; none when it does not name two teams. */
 export function railLines(g: Pick<RailGame, 'name' | 'sport' | 'nba'>): RailLine[] {
   const sides = g.nba?.sides ?? gameTeams(g.name).map((name): RailSide => ({ name, tricode: '', b2b: [], threeInFour: null }));
-  return sides.map((s, i) => ({ ...s, before: i ? gameSeparator(g.sport ?? '').trim() : '', tv: (i && g.nba?.tv) || '' }));
+  return sides.map((s, i) => ({ ...s, game: g.nba?.id ?? '', before: i ? gameSeparator(g.sport ?? '').trim() : '', tv: (i && g.nba?.tv) || '' }));
 }
 
 export interface RailChip {

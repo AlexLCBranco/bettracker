@@ -18,18 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-226 — The panel at the right: B2B, 3in4 and TV chips open their pop-ups
-**In short:** In the "Tonight" panel, a click on a B2B or 3in4 chip opens the same pop-up of game squares as on the calendar.
-**Batch:** R
-**Why (owner, 2026-12-25, in Claude chat, on the panel's 3in4 chips):** "imma need hoverable 3in4s and b2bs and stuff like that with those clickable popup squares".
-**What:**
-1. Each chip of `RailTeams.tsx` (B2B, 3in4 and longer stretches, TV) shows its pop-up on hover and keeps it after a click until a click elsewhere or Escape, as calendarkit's chips do.
-2. The pop-up is calendarkit's: the stretch's games as squares (opponent, home or away, result once played), this game marked; for a B2B the other night and HH / HA / AH / AA. Its rules, colours and words are copied from calendarkit (`src/slate/tooltip.tsx` there): change them there first.
-3. A square opens that game where the panel's other game links go; from the schedule already loaded, no new request.
-4. The pop-up is never cut by the panel's edge and never moves the panel's lines.
-**Tests:** unit: a 3in4's games and a B2B's pair from a saved schedule. e2e: hover shows it, a click keeps it, Escape closes it, a square's link, the pop-up inside the window @size.
-**Estimate:** build ~45 min · suite ~5 min
-
 ### BT-227 — Ladder card: the last line says both ways it can go
 **In short:** The ladder's last line reads "Win → H$ 11.982,14 · Lose → dead" instead of "next: H$ 11.982,14 @ 1.87".
 **Batch:** S
