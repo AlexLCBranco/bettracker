@@ -33,6 +33,8 @@ for (const width of [1920, 1815]) {
     expect((await rail.boundingBox())!.width).toBeGreaterThanOrEqual(320);
 
     // another ladder: lost, with no goal; it asks the server for nothing and is no step of ← →
+    // the page's own scripts are all in first: on a busy PC the last ones came after the click
+    await page.waitForLoadState('networkidle');
     page.on('request', (r) => requests.push(r.url()));
     const steps = await page.evaluate(() => history.length);
     await at('b').locator('[data-col=profit]').click();
