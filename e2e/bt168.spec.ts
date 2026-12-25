@@ -94,16 +94,17 @@ test('BT-168: "Hide legs" folds every row, one arrow opens one, and both are rem
 
   const box = page.getByRole('checkbox', { name: 'Hide legs' });
   await box.check();
-  await expect(lines).toHaveCount(0);
+  // BT-200: a ladder's rungs stay in view
+  await expect(lines).toHaveCount(1);
   expect(await columns(page)).toEqual(before);
   for (const key of [`dutch:${x.dutch}`, `rollover:${x.shot}`, `rollover:${x.ladder}`, `bet:${x.combo}`, `bet:${x.solo}`]) await expect(under(page, key).row).toBeVisible();
 
   await under(page, `rollover:${x.shot}`).arrow.click();
-  await expect(lines).toHaveCount(2);
+  await expect(lines).toHaveCount(3);
   await page.reload();
   await page.getByLabel('Search bets').fill(tag);
   await expect(box).toBeChecked();
-  await expect(lines).toHaveCount(2);
+  await expect(lines).toHaveCount(3);
 
   await box.uncheck();
   await expect(lines).toHaveCount(7);

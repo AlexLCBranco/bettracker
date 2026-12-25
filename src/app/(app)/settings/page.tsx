@@ -46,7 +46,7 @@ export default function SettingsPage() {
           Every bet’s notes open under its row.
         </Tick>
         <Tick label="Hide legs" on={hideLegs} onChange={setHideLegs}>
-          Dutches, rollovers, ladders and combinations as their main line only.
+          Dutches, rollovers, combinations and the rungs of a ladder as their main line only.
         </Tick>
         <Tick label="Show total swing" on={swing} onChange={setSwing}>
           On each time the page opens; ticking it on the page itself lasts until you leave.

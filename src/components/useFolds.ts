@@ -4,7 +4,7 @@
 // browser, so a reload shows the rows as they were left.
 
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
-import { flipFold, hideAll, isUnfolded, NO_FOLDS, readFolds, type Folds } from '@/lib/folds';
+import { flipFold, hideAll, isHidden, isUnfolded, NO_FOLDS, readFolds, type FoldBox, type Folds } from '@/lib/folds';
 import { useView } from './useView';
 
 const STORE = 'bettracker.folds';
@@ -38,13 +38,14 @@ export function useHideLegs(): [boolean, (on: boolean) => void] {
   ];
 }
 
+/** `always`: a row the page's box leaves as it is (a ladder: the box folds its rungs, BT-200). */
 export interface FoldControl {
-  isOpen(key: string, starts: boolean): boolean;
-  toggle(key: string): void;
+  isOpen(key: string, starts: boolean, always?: boolean): boolean;
+  toggle(key: string, always?: boolean): void;
 }
 
-/** `useHide`: the page has the "Hide legs" box; elsewhere only the rows' own arrows count. */
-export function useFolds(useHide: boolean): FoldControl & { hide: boolean; setHide(on: boolean): void } {
+/** `box`: the page's box ("Hide legs", the Ladders page's "Hide splits"); with none only the rows' own arrows count. */
+export function useFolds(box: FoldBox): FoldControl & { hide: boolean; setHide(on: boolean): void } {
   // undefined while the server's page is taken over: nothing is known yet, so nothing is kept
   const kept = useSyncExternalStore<string | null | undefined>(never, load, () => undefined);
   const start = useMemo(() => (kept ? readFolds(kept) : NO_FOLDS), [kept]);
@@ -63,9 +64,9 @@ export function useFolds(useHide: boolean): FoldControl & { hide: boolean; setHi
     }
   }, [ready, folds, start]);
   return {
-    hide: folds.hide,
-    setHide: (on) => setFolds((f) => hideAll(f, on)),
-    isOpen: (key, starts) => isUnfolded(folds, key, starts, useHide),
-    toggle: (key) => setFolds((f) => flipFold(f, key, useHide)),
+    hide: isHidden(folds, box),
+    setHide: (on) => setFolds((f) => hideAll(f, on, box)),
+    isOpen: (key, starts, always) => isUnfolded(folds, key, starts, !always && box),
+    toggle: (key, always) => setFolds((f) => flipFold(f, key, !always && box)),
   };
 }

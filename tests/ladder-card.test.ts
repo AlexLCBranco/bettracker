@@ -49,6 +49,14 @@ describe('one ladder', () => {
     expect(html).not.toMatch(/<button|<input/);
   });
 
+  it('BT-200: hideSplits leaves the rungs only; off unless asked', () => {
+    const a = oneLadder('l1', { bets: [two, one] })!;
+    const html = renderToStaticMarkup(createElement(LadderCard, { ladder: a, hideSplits: true }));
+    expect(html.match(/data-kind="rung"/g)).toHaveLength(2);
+    expect(html).not.toContain('data-kind="leg"');
+    expect(text({ ladder: a })).toContain('data-kind="leg"');
+  });
+
   it('planned picks and skipped bets are greyed rows, the skipped after its rung, and change no amount', () => {
     const planned = [{ id: 'p1', selection: 'Lakers ML', odds: null, date: '2026-12-25' }];
     const bets = [one, two].map((b) => ({ ...b, ladder: { ...ladder, planned } }));

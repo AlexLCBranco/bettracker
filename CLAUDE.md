@@ -102,6 +102,7 @@ the whole website, but a redesign wider than a backlog item asks for is talked t
 - The Bets table's widths (BT-150): columns are fixed and the table stops growing at 1416px, so the numbers stay near the names. Nothing is cut with "…": text wraps, and buttons that do not fit wrap in
 - Folding (BT-168, `src/lib/folds.ts`, `src/components/useFolds.ts`): the arrow of any row with lines under it, and "Hide legs" (Bets page only, `hideLegs` on `BetTable`). The view `folds` is a step of ← → and is also kept in
   localStorage, so a reload keeps it. A folded row must still do everything from its main line: a box that opens on a line under it (the cash-out) opens on the main line instead.
+  In a ladder (BT-200) the box folds the rungs, never the ladder (`always` in `isOpen` / `toggle`); a dutch rung folds by `dutch:<id>`. The Ladders page has its own box, "Hide splits" (`ladders` in `Folds`); the whiteboard's card has `hideSplits`.
 - The day rail (BT-169, `src/lib/dayRail.ts`, `src/components/DayRail.tsx`): only from 1815px wide (`useRailRoom`, `src/components/railRoom.ts`), so the table keeps its 1416px; narrower, nothing of it exists. It fetches nothing. `detail` (the row shown in it) is set by a click on the row itself,
   never by its buttons, and is `quiet` in the view history like the selected row. A rollover counts its first stake there, and money kinds are never added together.
   the actions cell; never widen a column for one row. The no brainer tint is `NB_TINT` on the `<tr>`.

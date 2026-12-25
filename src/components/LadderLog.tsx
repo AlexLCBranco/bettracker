@@ -18,6 +18,7 @@ import { moveKey } from '@/lib/view';
 import { useApp } from './AppProvider';
 import { BetTable } from './BetTable';
 import { useDescriptionControl } from './Description';
+import { useFolds } from './useFolds';
 import { LadderClimb } from './LadderClimb';
 import { LadderReady } from './LadderReady';
 import { NewLadder, WaitingLadders } from './NewLadder';
@@ -112,13 +113,21 @@ export function LadderLog({ openSim }: { openSim(): void }) {
   }, []);
 
   const wide = useRailRoom();
+  // BT-200: every rung as its main line only
+  const folds = useFolds('ladders');
 
   if (!loaded) return <p className="py-10 text-center text-sm text-zinc-500">Loading…</p>;
   const table = { selected, select, settle, annotating, annotate: setAnnotating, rollover, desc, ladderLog: true };
 
   return (
     <div className="space-y-4" data-testid="ladder-log">
-      <div className="flex justify-end">
+      <div className="flex items-center justify-end gap-4">
+        {items.length > 0 && (
+          <label className="flex items-center gap-1.5 text-xs text-zinc-400" title="Show every rung as its main line only (a rung's own arrow still opens it)">
+            <input type="checkbox" checked={folds.hide} onChange={(e) => folds.setHide(e.target.checked)} />
+            Hide splits
+          </label>
+        )}
         <button className="btn btn-primary" onClick={() => setAdding(true)}>
           New ladder
         </button>

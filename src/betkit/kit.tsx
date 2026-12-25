@@ -61,11 +61,11 @@ export const laddersUrl = () => `${BASE_PATH}/api/ladders`;
 /** BT-147: where one ladder is read by its id (a LadderAnswer), playing or over; 404 once it is deleted. */
 export const ladderUrl = (id: string) => `${laddersUrl()}?id=${encodeURIComponent(id)}`;
 
-/** BT-147: one ladder: its name and labels, its goal bar, its rungs with what is skipped and planned, and what is next. Read only. */
-export function LadderCard({ ladder }: { ladder: LadderAnswer }) {
+/** BT-147: one ladder: its name and labels, its goal bar, its rungs with what is skipped and planned, and what is next. Read only. BT-200: `hideSplits`: the rungs only, not the splits and legs under them. */
+export function LadderCard({ ladder, hideSplits = false }: { ladder: LadderAnswer; hideSplits?: boolean }) {
   return (
     <div className={BETKIT_ROOT} data-betkit="">
-      <Ladder ladder={ladder.ladder} tones={ladder.labelTones} />
+      <Ladder ladder={ladder.ladder} tones={ladder.labelTones} hideSplits={hideSplits} />
     </div>
   );
 }

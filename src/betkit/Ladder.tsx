@@ -54,7 +54,8 @@ function Row({ row: r }: { row: LadderRow }) {
   );
 }
 
-export function Ladder({ ladder: l, tones }: { ladder: LadderCardData; tones: LabelTones }) {
+export function Ladder({ ladder: l, tones, hideSplits }: { ladder: LadderCardData; tones: LabelTones; hideSplits: boolean }) {
+  const rows = hideSplits ? l.rows.filter((r) => r.kind !== 'leg') : l.rows;
   return (
     <div className="overflow-hidden rounded-lg border border-zinc-700 bg-zinc-900 font-sans text-zinc-100" style={{ width: 'max-content' }} data-testid="ladder-card" data-state={l.state}>
       {/* as wide as the rows, whatever its words are */}
@@ -77,7 +78,7 @@ export function Ladder({ ladder: l, tones }: { ladder: LadderCardData; tones: La
           <GoalBarLine key={b.bar.kind} bar={b.bar} text={b.text} />
         ))}
       </div>
-      {l.rows.map((r, i) => (
+      {rows.map((r, i) => (
         <Row key={i} row={r} />
       ))}
       {!l.rows.length && (

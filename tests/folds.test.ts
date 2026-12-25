@@ -41,6 +41,23 @@ describe('BT-168: folding', () => {
     expect(hideAll(f, false)).toEqual(one);
   });
 
+  it('BT-200: no box folds a ladder itself, only its rungs; the Ladders page has a box of its own', () => {
+    const f = hideAll(NO_FOLDS, true);
+    // the ladder asks with no box, its dutch rung with the page's
+    expect(isUnfolded(f, 'rollover:l', true, false)).toBe(true);
+    expect(isUnfolded(f, 'dutch:rung1', true)).toBe(false);
+    expect(isUnfolded(flipFold(f, 'rollover:l', false), 'rollover:l', true, false)).toBe(false);
+
+    expect(isUnfolded(f, 'dutch:rung1', true, 'ladders')).toBe(true);
+    const own = flipFold(hideAll(NO_FOLDS, true, 'ladders'), 'dutch:rung1', 'ladders');
+    expect(isUnfolded(own, 'dutch:rung1', true, 'ladders')).toBe(true);
+    expect(isUnfolded(own, 'dutch:rung2', true, 'ladders')).toBe(false);
+    expect(isUnfolded(own, 'dutch:rung2', true)).toBe(true);
+    expect(readFolds(JSON.stringify(own))).toEqual(own);
+    // what was kept before this had no such box
+    expect(readFolds('{"hide":true,"opened":[],"flipped":["a"]}')).toEqual({ hide: true, opened: [], flipped: ['a'], ladders: { hide: false, opened: [] } });
+  });
+
   it('is read back, and unreadable text is no folds', () => {
     const f = flipFold(hideAll(flipFold(NO_FOLDS, 'a'), true), 'b');
     expect(readFolds(JSON.stringify(f))).toEqual(f);

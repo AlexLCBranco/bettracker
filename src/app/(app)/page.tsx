@@ -613,7 +613,7 @@ function Bets() {
           <input type="checkbox" checked={desc.switchOn} onChange={(e) => setDescSwitch(e.target.checked)} aria-label="Descriptions" />
           Descriptions
         </label>
-        <label className="mr-3 flex shrink-0 items-center gap-1.5 text-xs text-zinc-400" title="Show every dutch, rollover, ladder and combination as its main line only (a row's own arrow still opens it)">
+        <label className="mr-3 flex shrink-0 items-center gap-1.5 text-xs text-zinc-400" title="Show every dutch, rollover, combination and rung of a ladder as its main line only (a row's own arrow still opens it)">
           <input type="checkbox" checked={folds.hide} onChange={(e) => folds.setHide(e.target.checked)} />
           Hide legs
         </label>

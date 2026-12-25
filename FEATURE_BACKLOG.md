@@ -18,15 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-200 — Inside a ladder, hide a rung's splits or legs
-**In short:** Each rung with lines under it gets its own arrow, and one tick hides every rung's splits while the rungs stay in view.
-**Batch:** J
-**Why (owner, 2026-12-24, on a ladder whose rung 1 is a dutch):** "i should also get the option of hiding splits of dutches or any type of bet inside ladders".
-**Read in the code (Claude chat):** folding (BT-168, `src/lib/folds.ts`) knows a ladder's rungs as the lines under the ladder: the ladder folds as a whole. A rung that is a dutch or a combination has no arrow of its own, and "Hide legs" exists on the Bets page only.
-**What:** A rung with lines under it (a dutch's splits, a combination's legs; with BT-197, both) has the same arrow as any other row, and keeps everything on its main line: result, money, the settle buttons. A tick "Hide splits" on the Ladders page and, on the Bets page, "Hide legs" folding rungs' lines too without closing the ladder itself. Kept after a reload, a step of ← →, as BT-168. The whiteboard's ladder card (`src/lib/ladderCard.ts`, betkit) gets the same choice as an option of the card, off by default.
-**Tests:** unit: folds of a ladder with a dutch rung. e2e: fold rung 1, its two splits go and rung 2 stays; "Hide splits" on the Ladders page; the card option.
-**Estimate:** build ~40 min · suite ~5 min
-
 ### BT-201 — A dutch rung shows its "No brainer" mark on its own line
 **In short:** In a ladder, the line of a dutch that is a no brainer carries the mark and the tint, like a dutch outside a ladder.
 **Batch:** J

@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-24
+- BT-200 — Inside a ladder, hide a rung's splits or legs (v0.261.0)
+  A rung that is a dutch has its own arrow, and "Hide splits" on the Ladders page ("Hide legs" on Bets) folds every rung while the rungs stay in view; a folded dutch rung still settles and cashes out from its line.
 - BT-210 — Today's band: a link to NBA Nightly (v0.260.0)
   Today's day in the table and the top of the "Tonight" panel have a "Nightly" link that opens NBA Nightly in a new tab; no other day has it, because that site only shows tonight.
 - BT-203 — Choose the order of a day's bets (v0.259.0)

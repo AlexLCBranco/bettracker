@@ -10,9 +10,17 @@ export interface Folds {
   opened: string[];
   /** With the box off: the rows whose arrow was clicked away from how they start. */
   flipped: string[];
+  /** BT-200: the Ladders page's own box, "Hide splits". */
+  ladders: { hide: boolean; opened: string[] };
 }
 
-export const NO_FOLDS: Folds = { hide: false, opened: [], flipped: [] };
+/** The box a page has: "Hide legs" (true), the Ladders page's "Hide splits", or none. */
+export type FoldBox = boolean | 'ladders';
+
+export const NO_FOLDS: Folds = { hide: false, opened: [], flipped: [], ladders: { hide: false, opened: [] } };
+
+const boxOf = (f: Folds, box: FoldBox) => (box === 'ladders' ? f.ladders : box ? f : null);
+export const isHidden = (f: Folds, box: FoldBox = true) => !!boxOf(f, box)?.hide;
 
 /** Older clicks are forgotten past this many rows. */
 const KEPT = 500;
@@ -24,23 +32,24 @@ export function foldKey(r: BetRow): string | null {
   return only ? foldKey({ kind: 'bet', bet: only }) : rowKey(r);
 }
 
-/** Whether a row shows its lines. `starts`: how it is before any click (a dutch or rollover open, a combination closed). `useHide`: the page has the box. */
-export const isUnfolded = (f: Folds, key: string, starts: boolean, useHide = true) => (f.hide && useHide ? f.opened.includes(key) : f.flipped.includes(key) !== starts);
+/** Whether a row shows its lines. `starts`: how it is before any click (a dutch or rollover open, a combination closed). `box`: the page's; false for a row no box folds (a ladder itself: its rungs stay in view, BT-200). */
+export const isUnfolded = (f: Folds, key: string, starts: boolean, box: FoldBox = true) => (isHidden(f, box) ? boxOf(f, box)!.opened.includes(key) : f.flipped.includes(key) !== starts);
 
 const flip = (keys: string[], key: string) => (keys.includes(key) ? keys.filter((k) => k !== key) : [...keys, key].slice(-KEPT));
 
 /** A click on a row's arrow. */
-export const flipFold = (f: Folds, key: string, useHide = true): Folds => (f.hide && useHide ? { ...f, opened: flip(f.opened, key) } : { ...f, flipped: flip(f.flipped, key) });
+export const flipFold = (f: Folds, key: string, box: FoldBox = true): Folds =>
+  !isHidden(f, box) ? { ...f, flipped: flip(f.flipped, key) } : box === 'ladders' ? { ...f, ladders: { hide: true, opened: flip(f.ladders.opened, key) } } : { ...f, opened: flip(f.opened, key) };
 
 /** The box ticked folds every row; unticked, each row is as its own arrow left it. */
-export const hideAll = (f: Folds, hide: boolean): Folds => ({ ...f, hide, opened: [] });
+export const hideAll = (f: Folds, hide: boolean, box: FoldBox = true): Folds => (box === 'ladders' ? { ...f, ladders: { hide, opened: [] } } : { ...f, hide, opened: [] });
 
 /** What the browser kept; anything unreadable is no folds. */
 export function readFolds(text: string | null | undefined): Folds {
   try {
     const x = JSON.parse(text ?? 'null') as Partial<Folds> | null;
     const list = (v: unknown) => (Array.isArray(v) ? v.filter((k): k is string => typeof k === 'string') : []);
-    return x ? { hide: x.hide === true, opened: list(x.opened), flipped: list(x.flipped) } : NO_FOLDS;
+    return x ? { hide: x.hide === true, opened: list(x.opened), flipped: list(x.flipped), ladders: { hide: x.ladders?.hide === true, opened: list(x.ladders?.opened) } } : NO_FOLDS;
   } catch {
     return NO_FOLDS;
   }
