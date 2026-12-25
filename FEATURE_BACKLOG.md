@@ -18,19 +18,4 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-219 — Ladders and Bets: the right panel stays put, with one scroll bar
-**In short:** The panel at the right of the Ladders page and of the Bets page stays on screen while the list scrolls, and the second scroll bar beside the page's own is gone.
-**Batch:** N
-**Why (owner, 2026-12-24, on the Ladders page):** "im not feeling this double bar handle on this page and on the normal bet log page i think that right side menu should be stuck on screen what do u think". In his picture the ladder panel's own scroll bar stands right beside the page's, and the panel's chart is cut at the top.
-**Read in the code (Claude chat, not seen on the live site: it is behind the password):** both panels already say `sticky top-16 … overflow-y-auto` with a measured height (`LadderRail` in `LadderLog.tsx`, BT-213; `DayRail.tsx`). So on paper the Bets panel is already stuck. If it does not stay on his screen, that is a bug to find first (an ancestor that scrolls or clips breaks `sticky`), not a new feature. The second bar is the panel's own `overflow-y-auto` next to the page's.
-**What:**
-1. On both pages the panel stays in view from the first pixel scrolled to the last row of the list, its top under the header, its bottom at the window's bottom. Find out why it does not on the Bets page today and say what it was in the report.
-2. One visible scroll bar: the page's. A panel taller than the window scrolls with the wheel over it, with a thin bar (4 px, dark) drawn only while the pointer is on the panel; nothing is drawn when it fits.
-3. The panel never opens scrolled part-way: it starts at its top when the page opens and when another ladder or bet is picked.
-4. Nothing else moves: the panel's width, its cards, the list's columns.
-
-Claude chat's answer to "what do u think", given in chat: yes to both; the two bars are one design slip, not two.
-**Tests:** e2e at 1900 x 870 on a Ladders page and a Bets page long enough to scroll: scroll the page to the bottom, the panel's top has not moved; the panel shows no scroll bar away from the pointer; pick another ladder, the panel is at its top.
-**Estimate:** build ~30 min · suite ~5 min
-
 ## Held (needs the owner's "go"; never built from "build the backlog")

@@ -31,7 +31,7 @@ import { useApp } from './AppProvider';
 import { ProfitText } from './BetTable';
 import { GameLinkMarks } from './GameLinkMarks';
 import { MarketRecords } from './MarketRecord';
-import { useRailHeight } from './railRoom';
+import { RAIL, useRailTop } from './railRoom';
 import { RailTeams } from './RailTeams';
 import { ConfidenceMark } from './Confidence';
 import { DayNoteBlock } from './DayNote';
@@ -58,7 +58,7 @@ type GamePick = { key: string; game: string };
 export function DayRail({ bets, open, onClose, onOpen, game, onGame }: { bets: Bet[]; open: string | null; onClose(): void; onOpen(key: string): void; game: string | null; onGame(g: GamePick | null): void }) {
   const { bets: all } = useApp();
   const row = useMemo(() => rowOfKey(open, all), [open, all]);
-  const box = useRailHeight();
+  const box = useRailTop(open);
   const close = useRef(onClose);
   useEffect(() => {
     close.current = onClose;
@@ -74,7 +74,7 @@ export function DayRail({ bets, open, onClose, onOpen, game, onGame }: { bets: B
     return () => document.removeEventListener('click', away, true);
   }, [showing]);
   return (
-    <aside ref={box} className="card sticky top-16 min-w-0 flex-1 self-start overflow-y-auto p-4 text-sm" aria-label={row ? 'Bet' : 'Today'} data-testid="day-rail">
+    <aside ref={box} className={`card ${RAIL} p-4 text-sm`} aria-label={row ? 'Bet' : 'Today'} data-testid="day-rail">
       {row ? <BetDetail key={open} row={row} bets={bets} onClose={onClose} onOpen={onOpen} /> : <Day bets={bets} game={game} onGame={onGame} />}
     </aside>
   );

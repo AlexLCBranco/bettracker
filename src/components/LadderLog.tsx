@@ -24,7 +24,7 @@ import { LadderReady } from './LadderReady';
 import { NewLadder, WaitingLadders } from './NewLadder';
 import { useMoneyScope, useUnitsView } from './Money';
 import { useToggleNoBrainer } from './NoBrainer';
-import { TABLE_CARD, useRailHeight, useRailRoom } from './railRoom';
+import { RAIL, useRailRoom, useRailTop } from './railRoom';
 import { isTyping } from './Shell';
 import { Tile } from './Tile';
 import { useRollover } from './useRollover';
@@ -120,6 +120,7 @@ export function LadderLog({ openSim }: { openSim(): void }) {
   const table = { selected, select, settle, annotating, annotate: setAnnotating, rollover, desc, ladderLog: true };
 
   return (
+    <>
     <div className="space-y-4" data-testid="ladder-log">
       <div className="flex items-center justify-end gap-4">
         {items.length > 0 && (
@@ -143,8 +144,7 @@ export function LadderLog({ openSim }: { openSim(): void }) {
           </button>
         </section>
       ) : (
-        <div className={wide ? 'flex items-start gap-3' : ''}>
-        <div className={`space-y-4 ${wide ? `${TABLE_CARD} shrink-0` : ''}`}>
+        <>
           <section className="card px-2 pb-2" aria-label="Open ladders" data-testid="ladders-open">
             <h2 className="px-2 pt-3 font-semibold">
               Open <span className="text-sm font-normal text-zinc-500">{playing.length}</span>
@@ -163,21 +163,21 @@ export function LadderLog({ openSim }: { openSim(): void }) {
             )}
           </section>
           {!wide && <Record items={items} scope={scope} />}
-        </div>
-        {wide && <LadderRail item={current ?? climbDefault(items)!} items={items} scope={scope} />}
-        </div>
+        </>
       )}
     </div>
+    {wide && items.length > 0 && <LadderRail item={current ?? climbDefault(items)!} items={items} scope={scope} />}
+    </>
   );
 }
 
 const tone = (n: number) => (n > 0 ? 'text-emerald-400' : n < 0 ? 'text-red-400' : 'text-zinc-400');
 
-/** BT-213: right of the lists on a wide window, in view while they scroll: one ladder's climb, then the record. */
+/** BT-213: right of the lists on a wide window, in view while they scroll (a cell of the page's grid, `ladders/page.tsx`): one ladder's climb, then the record. */
 function LadderRail({ item, items, scope }: { item: LadderItem; items: LadderItem[]; scope: MoneyScope }) {
-  const box = useRailHeight();
+  const box = useRailTop(item.id);
   return (
-    <aside ref={box} className="sticky top-16 min-w-0 flex-1 space-y-3 self-start overflow-y-auto" aria-label="Ladder" data-testid="ladder-rail">
+    <aside ref={box} className={`${RAIL} col-start-2 row-span-3 row-start-1 space-y-3`} aria-label="Ladder" data-testid="ladder-rail">
       <LadderClimb item={item} />
       <Record items={items} scope={scope} narrow />
     </aside>

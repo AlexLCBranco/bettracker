@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-25
+- BT-219 — Ladders and Bets: the right panel stays put, with one scroll bar (v0.271.0)
+  On a wide window the panel stands right under the top bar and does not move while the list scrolls (the boxes over the list are as wide as the list now), its own thin scroll bar shows only with the mouse on it, and another ladder or bet opens at its top.
 - BT-218 — Biggest swings counts a team's result too (v0.270.0)
   A night where your bets hung on a team winning, its spread or its own total is in the list next to the players' nights, opens the same way, and its name leads to the team's page.
 - BT-217 — Analytics: a line each for injuries, coaching decisions, bullshit and blowouts (v0.269.0)

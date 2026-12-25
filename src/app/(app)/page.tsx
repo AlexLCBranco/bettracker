@@ -451,8 +451,10 @@ function Bets() {
     stay.current = null;
   }, [selected]);
 
+  // BT-169, BT-219: on a wide window the day rail stands at the right, from the page's top down; the table keeps its width
   return (
-    <div className="space-y-3">
+    <div className={wide ? 'flex items-start gap-3' : ''}>
+    <div className={`space-y-3 ${wide ? `${TABLE_CARD} shrink-0` : ''}`}>
       <h1 className="sr-only">Bets</h1>
       <RestoreRescale />
       <LadderReady />
@@ -571,9 +573,6 @@ function Bets() {
         </div>
       </div>
 
-      {/* BT-169: on a wide window the day rail stands at the right, from the tabs' line down; the table keeps its width */}
-      <div className={wide ? 'flex items-start gap-3' : ''}>
-      <div className={`space-y-3 ${wide ? `${TABLE_CARD} shrink-0` : ''}`}>
       <div role="tablist" aria-label="Show" className="flex items-center gap-1 border-b border-zinc-800">
         {TABS.map((t) => (
           <button
@@ -655,12 +654,11 @@ function Bets() {
           <p className="py-10 text-center text-sm text-zinc-500">Loading…</p>
         )}
       </section>
-      </div>
-      {wide && loaded && <DayRail bets={scoped} open={detail} onClose={() => setDetail(null)} onOpen={setDetail} game={gameFilter?.key ?? null} onGame={setGameFilter} />}
-      </div>
       {marquee && <div aria-hidden className="pointer-events-none fixed z-40 rounded-sm border border-sky-400/70 bg-sky-400/10" style={marquee} data-testid="marquee" />}
       {multiActive && <BulkBar rows={multiRows} rollover={rollover} clear={() => setMulti(new Set())} fmt={(n, signed) => formatMoney(n, scope, signed)} />}
       {multiActive && <div aria-hidden className="h-16" />}
+    </div>
+    {wide && loaded && <DayRail bets={scoped} open={detail} onClose={() => setDetail(null)} onOpen={setDetail} game={gameFilter?.key ?? null} onGame={setGameFilter} />}
     </div>
   );
 }

@@ -7,6 +7,7 @@ import { useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
 import { LadderLog } from '@/components/LadderLog';
 import { LadderSim } from '@/components/LadderSim';
+import { useRailRoom } from '@/components/railRoom';
 import { views } from '@/lib/viewHistory';
 
 const TABS = { log: 'Log', sim: 'Sim' } as const;
@@ -24,8 +25,10 @@ export default function LaddersPage() {
 function Ladders() {
   const tab: Tab = useSearchParams().get('tab') === 'sim' ? 'sim' : 'log';
   const setTab = (t: Tab) => t !== tab && views.go(t === 'sim' ? '/ladders?tab=sim' : '/ladders');
+  // BT-219: with room for it, the Log's panel stands at the right from the page's top down, beside the title too
+  const wide = useRailRoom() && tab === 'log';
   return (
-    <div className="space-y-4">
+    <div className={wide ? 'grid grid-cols-[1434px_minmax(0,1fr)] grid-rows-[auto_auto_1fr] gap-x-3 gap-y-4' : 'space-y-4'}>
       <h1 className="text-2xl font-bold">Ladders</h1>
       <div role="tablist" aria-label="Ladders" className="flex items-center gap-1 border-b border-zinc-800">
         {(Object.keys(TABS) as Tab[]).map((t) => (

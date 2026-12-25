@@ -25,6 +25,39 @@ body {
   .card {
     @apply rounded-xl border border-zinc-800 bg-zinc-950;
   }
+  /* BT-219: the panel right of a list. The header is 57px and the page's padding 12 over it and 32 under it: starting and
+     sticking at 69, and never reaching the 32, it does not move by a pixel from the page's top to its end. */
+  .rail {
+    position: sticky;
+    top: 69px;
+    max-height: max(160px, calc(100vh - 69px - 32px));
+    overflow-y: auto;
+  }
+  /* its scroll bar: thin, there only under the pointer (its 4px are kept, so nothing shifts). The color is the panel's
+     own variable: Chrome does not repaint the bar for a :hover rule on the bar's parts alone */
+  .rail {
+    --rail-bar: transparent;
+  }
+  .rail:hover {
+    --rail-bar: #52525b;
+  }
+  .rail::-webkit-scrollbar {
+    width: 4px;
+  }
+  .rail::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .rail::-webkit-scrollbar-thumb {
+    border-radius: 2px;
+    background: var(--rail-bar);
+  }
+  /* Firefox has no such parts, and Chrome would drop them if it read these */
+  @supports not selector(::-webkit-scrollbar) {
+    .rail {
+      scrollbar-width: thin;
+      scrollbar-color: var(--rail-bar) transparent;
+    }
+  }
   .field {
     @apply w-full rounded-md border border-zinc-700 bg-zinc-900 px-2.5 py-1.5 text-sm text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500;
   }

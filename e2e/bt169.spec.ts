@@ -44,7 +44,8 @@ test('BT-169: the rail shows the day right of the table, which stays as it was',
   const box = (await rail(page).boundingBox())!;
   expect(box.x).toBeGreaterThanOrEqual(table.x + table.width);
   expect(box.width).toBeGreaterThanOrEqual(320);
-  expect(box.y).toBeCloseTo((await page.getByRole('tablist', { name: 'Show' }).boundingBox())!.y, 0);
+  // BT-219: from the page's top down, level with the Net box
+  expect(box.y).toBeCloseTo((await page.getByTestId('stats').boundingBox())!.y, 0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   // the version in the corner stays free
   expect(box.y + box.height).toBeLessThanOrEqual((await page.getByTestId('site-version').boundingBox())!.y);

@@ -1,7 +1,7 @@
 'use client';
 
-// The empty strip at the right of a full-width bet table: when there is room for it, and how tall what stands there may
-// be. The Bets page's day rail (BT-169) and the Ladders page's column (BT-213) both use it.
+// The empty strip at the right of a full-width bet table: when there is room for it, and how what stands there holds
+// still. The Bets page's day rail (BT-169) and the Ladders page's column (BT-213) both use it.
 
 import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 
@@ -24,21 +24,17 @@ export const useRailRoom = () =>
     () => false,
   );
 
-/** The ref of what stands there: keeps it as tall as what is left of the window under its top, above the version in the corner. */
-export function useRailHeight() {
+/**
+ * BT-219: the panel's own class (`.rail` in globals.css). It holds still from the first pixel scrolled only because it
+ * starts where it sticks, at the page's top: everything else on the page stands in the column at its left, never over it.
+ */
+export const RAIL = 'rail min-w-0 flex-1 self-start';
+
+/** The panel's ref: back at its top whenever it shows something else (`shows`). */
+export function useRailTop(shows: string | null) {
   const box = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
-    const fit = () => {
-      const el = box.current;
-      if (el) el.style.maxHeight = `${Math.max(160, window.innerHeight - Math.max(64, el.getBoundingClientRect().top) - 28)}px`;
-    };
-    fit();
-    window.addEventListener('scroll', fit, { passive: true });
-    window.addEventListener('resize', fit);
-    return () => {
-      window.removeEventListener('scroll', fit);
-      window.removeEventListener('resize', fit);
-    };
-  });
+    if (box.current) box.current.scrollTop = 0;
+  }, [shows]);
   return box;
 }
