@@ -41,7 +41,8 @@ test('BT-206: the verdict, a row opened on its rollovers (lost first), and one o
   await row.getByTestId('bank-open').click();
 
   await shots.nth(0).getByTestId('bank-shot-open').click();
-  await expect(page).toHaveURL(/sel=rollover/);
+  // its "sel" leaves the address once the row is selected (BT-155): the row says it was there
+  await expect(page).toHaveURL(/\/bets(\?.*)?$/);
   await expect(page.locator('[data-selected=true]').first()).toBeVisible();
   await expect(page.locator('[data-selected=true]').first()).toContainText(`${tag} gone`);
   // back: the row is still open
