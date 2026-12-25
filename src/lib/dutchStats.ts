@@ -12,6 +12,7 @@ import { chainAsBet, chainLegs, chainsOf, isLadder } from './rollover';
 import { dutchTypes } from './dutchName';
 import { DUTCH_LEVEL_LABEL, DUTCH_LEVELS, dutchLevel } from './dutchLevel';
 import { DUTCH_TYPE_LABEL, DUTCH_TYPES, type DutchNotes, type DutchType } from './dutchNotes';
+import { dutchSituations, SITUATION_VIEW_LABEL } from './situation';
 import type { Bet } from './types';
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -167,7 +168,6 @@ function splitCounts(dutches: Dutch[]): { hits: number; misses: number } {
 
 /** BT-85: a "By type" row: the breakdown's columns plus average combined odds and splits hit (settled dutches). */
 export interface TypeRow extends Row {
-  key: DutchType;
   averageOdds: number | null;
   splitHits: number;
   splitMisses: number;
@@ -177,15 +177,24 @@ export interface TypeRow extends Row {
 export function dutchTypeRows(bets: Bet[], notes: DutchNotes = {}): TypeRow[] {
   const types = dutchTypes(bets, notes);
   const all = dutchesOf(bets);
-  return DUTCH_TYPES.flatMap((type) => {
-    const ds = all.filter((d) => types.get(d.dutchId) === type);
-    if (!ds.length) return [];
-    const r = emptyRow(type, DUTCH_TYPE_LABEL[type]);
-    for (const d of ds) addTo(r, d);
-    const settled = ds.filter((d) => d.outcome !== 'pending');
-    const c = splitCounts(settled);
-    return [{ ...finish(r), key: type, averageOdds: settled.length ? settled.reduce((s, d) => s + d.odds, 0) / settled.length : null, splitHits: c.hits, splitMisses: c.misses }];
-  });
+  return DUTCH_TYPES.flatMap((type) => typeRow(type, DUTCH_TYPE_LABEL[type], all.filter((d) => types.get(d.dutchId) === type)));
+}
+
+/** BT-204: pregame and live dutches, counted the same way; a dutch is live when any of its splits is. */
+export function dutchSituationRows(bets: Bet[]): TypeRow[] {
+  const of = dutchSituations(bets);
+  const all = dutchesOf(bets);
+  return (['pregame', 'live'] as const).flatMap((s) => typeRow(s, SITUATION_VIEW_LABEL[s], all.filter((d) => of.get(d.dutchId) === s)));
+}
+
+/** One line of those tables; none without a dutch. */
+function typeRow(key: string, label: string, ds: Dutch[]): TypeRow[] {
+  if (!ds.length) return [];
+  const r = emptyRow(key, label);
+  for (const d of ds) addTo(r, d);
+  const settled = ds.filter((d) => d.outcome !== 'pending');
+  const c = splitCounts(settled);
+  return [{ ...finish(r), averageOdds: settled.length ? settled.reduce((s, d) => s + d.odds, 0) / settled.length : null, splitHits: c.hits, splitMisses: c.misses }];
 }
 
 /** BT-85: the bets with only the dutches of one type left in (every other bet kept, so shots still count whole). */

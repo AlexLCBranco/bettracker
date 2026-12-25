@@ -12,6 +12,7 @@ import { formatMoney, formatOdds } from '@/lib/money';
 import { displayGame } from '@/lib/table';
 import { MONEY, type Bet, type Money } from '@/lib/types';
 import { asUnitBets, formatUnits } from '@/lib/units';
+import { OnlyTag } from './OnlySituation';
 import { useApp } from './AppProvider';
 import { useView } from './useView';
 
@@ -49,7 +50,10 @@ export function BigSwings({ bets, units }: { bets: Bet[]; units: boolean }) {
     <section className="card p-5" data-testid="big-swings">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="max-w-3xl">
-          <h2 className="font-semibold">Biggest swings</h2>
+          <h2 className="font-semibold">
+        Biggest swings
+        <OnlyTag />
+      </h2>
           <p className="mb-3 text-sm text-zinc-400">
             The most money that hung on one player&apos;s number in a game: what your bets made, against what they would have made had the pick gone the other way. A ladder or rollover counts at the rung or bet the pick was on. Cash-outs are out: they paid the same either way.
           </p>

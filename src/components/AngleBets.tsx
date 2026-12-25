@@ -1,6 +1,7 @@
 import { angleBlocks, isSmallSample, type AngleRow } from '@/lib/analytics';
 import { formatPercent } from '@/lib/stats';
 import type { Bet } from '@/lib/types';
+import { OnlyTag } from './OnlySituation';
 import { SMALL_TITLE, SmallMark } from './SmallSample';
 
 const PAD = ['pr-3 font-semibold text-zinc-100', 'pl-6 pr-3 text-zinc-300', 'pl-12 pr-3 text-zinc-400'];
@@ -12,7 +13,10 @@ export function AngleBets({ bets, fmt }: { bets: Bet[]; fmt(n: number, signed?: 
   if (!blocks.length) return null;
   return (
     <section className="card p-5" data-testid="angle-bets">
-      <h2 className="font-semibold">Angle bets</h2>
+      <h2 className="font-semibold">
+        Angle bets
+        <OnlyTag />
+      </h2>
       <p className="mb-2 text-sm text-zinc-400">
         Bets placed from an Angle card, by what you chose and whether the reason held. &quot;Both&quot; is two bets, and its net is the two together. A rollover, ladder or dutch counts once, by how it ended.
       </p>

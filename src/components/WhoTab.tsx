@@ -15,6 +15,7 @@ import type { Bet, Money } from '@/lib/types';
 import { formatUnits } from '@/lib/units';
 import { MONEY_NAME, sortWho, whoDirectory, whoHref, whoLists, whoMatches, whoPage, type Amount, type Figures, type Who, type WhoLine, type WhoRow, type WhoSort, type WhoTable } from '@/lib/who';
 import { views } from '@/lib/viewHistory';
+import { OnlyTag } from './OnlySituation';
 import { useApp } from './AppProvider';
 import { BigSwings } from './BigSwings';
 import { LineHits } from './LineHits';
@@ -129,7 +130,10 @@ function Lists({ bets, people, ctx }: { bets: Bet[]; people: Map<string, Who>; c
     <section className="card p-5" data-testid="who">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="max-w-3xl">
-          <h2 className="font-semibold">Players &amp; teams</h2>
+          <h2 className="font-semibold">
+        Players &amp; teams
+        <OnlyTag />
+      </h2>
           <p className="text-sm text-zinc-400">Everyone you have bet on. A bet counts for them when every leg is on them. Click one for all their bets.</p>
         </div>
         <input type="search" className="field w-64" placeholder="Search a player or team" aria-label="Search a player or team" value={typed} onChange={(e) => setTyped(e.target.value, 'typing:who')} />
@@ -203,6 +207,7 @@ function Page({ who, bets, everyPeriod, people, ctx, units, showAll }: { who: Wh
           <h2 className="text-xl font-bold" data-testid="who-name">
             {who.name}
           </h2>
+          <OnlyTag />
           <span className="text-sm text-zinc-400">
             {[who.sport, kind === 'team' ? 'Team' : 'Player'].filter(Boolean).join(' · ')}
             {who.aka.length > 0 && ` · also ${who.aka.map((a) => a.name).join(', ')}`}

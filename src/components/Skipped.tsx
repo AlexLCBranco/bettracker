@@ -11,6 +11,7 @@ import { asBet, nextSkipResult, skipReasons, skipReport, SKIP_RESULT_LABEL, type
 import { legGames, legMarkets } from '@/lib/table';
 import { tidyText } from '@/lib/tidy';
 import { formatUnits } from '@/lib/units';
+import { OnlyTag } from './OnlySituation';
 import { LabelChip } from './Annotator';
 import { useApp } from './AppProvider';
 import { Autocomplete } from './Autocomplete';
@@ -154,7 +155,10 @@ export function SkippedBox({ skips }: { skips: SkippedBet[] }) {
   const rows = reasons.length > 1 ? [...reasons, { why: 'All', ...all }] : reasons;
   return (
     <section className="card p-5 text-sm" data-testid="skipped-box">
-      <h2 className="font-semibold">Skipped bets</h2>
+      <h2 className="font-semibold">
+        Skipped bets
+        <OnlyTag />
+      </h2>
       <p className="mb-2 text-xs text-zinc-500">Bets you did not place: they count in no other figure.</p>
       <table className="w-full max-w-2xl tabular-nums">
         <thead>

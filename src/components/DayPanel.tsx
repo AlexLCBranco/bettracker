@@ -9,6 +9,7 @@
 
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useSituationGroups } from './OnlySituation';
 import { useApp } from './AppProvider';
 import { BankedLine } from './BankedDay';
 import { DayNoteBlock } from './DayNote';
@@ -42,6 +43,7 @@ interface Props {
 
 export function DayPanel({ date, day, bets, fmt, close, step, canStep, open }: Props) {
   const { names, dutchNotes, labelTones, bets: all } = useApp();
+  const only = useSituationGroups();
   const [unitsView] = useUnitsView();
   const cards = useMemo(() => {
     const rows = panelRows(bets, date, all);
@@ -115,7 +117,7 @@ export function DayPanel({ date, day, bets, fmt, close, step, canStep, open }: P
           <a className={link} href={whiteboardDayUrl(date)} target="_blank" rel="noopener noreferrer" data-testid="panel-link-board">
             Board
           </a>
-          <Link className={`${link} ml-auto`} href={groupHref([{ kind: 'day', key: date }])} data-testid="panel-open-bets">
+          <Link className={`${link} ml-auto`} href={groupHref([...only, { kind: 'day', key: date }])} data-testid="panel-open-bets">
             Open in Bets →
           </Link>
         </div>

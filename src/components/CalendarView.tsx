@@ -6,6 +6,7 @@
 // BT-91: a click on a day opens its panel on the right (src/components/DayPanel.tsx; BT-119: a drawer over the grid).
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { OnlyTag } from './OnlySituation';
 import { useApp } from './AppProvider';
 import { BankedLine, BankedList } from './BankedDay';
 import { BigDayChip } from './BigDay';
@@ -103,6 +104,7 @@ export function CalendarView({ bets, units, month, today, setMonth, fmt, openHre
           <h2 className="w-40 text-center font-semibold" data-testid="cal-title">
             {monthTitle(month)}
           </h2>
+          <OnlyTag />
           <button className="btn px-2" onClick={() => go(1)} aria-label="Next month" title="Next month (→)" data-testid="cal-next">
             ›
           </button>

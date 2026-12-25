@@ -8,6 +8,7 @@ import { isSmallSample } from '@/lib/analytics';
 import { bankingReport, type BankBlock, type BankRow, type LineRow } from '@/lib/banking';
 import { formatPercent } from '@/lib/stats';
 import type { Bet } from '@/lib/types';
+import { OnlyTag } from './OnlySituation';
 import { SMALL_TITLE, SmallMark } from './SmallSample';
 
 type Fmt = (n: number, signed?: boolean) => string;
@@ -28,7 +29,10 @@ export function BankedWins({ bets, fmt }: { bets: Bet[]; fmt: Fmt }) {
   const blocks = useMemo(() => bankingReport(bets), [bets]);
   return (
     <section className="card p-5" data-testid="banked-wins">
-      <h2 className="font-semibold">Banked wins</h2>
+      <h2 className="font-semibold">
+        Banked wins
+        <OnlyTag />
+      </h2>
       <p className="mb-4 text-sm text-zinc-400">What became of each win you rolled on, by the odds it was banked at. Only rollovers that are over count; ladders are not in it.</p>
       {blocks.length === 0 ? (
         <p className="py-6 text-center text-sm text-zinc-500" data-testid="banked-wins-empty">

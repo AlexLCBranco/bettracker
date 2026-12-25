@@ -9,12 +9,13 @@ import { DIMENSION_LABEL, DIMENSIONS, groupKeyFn, inGroup, ODDS_BANDS, type Dime
 import { normalize } from './autocomplete';
 import { groupRows, rowBets, withWholeGroups } from './dutch';
 import { dutchGroupKeys } from './dutchStats';
+import { dutchSituations, SITUATION_VIEW_LABEL } from './situation';
 import { collapseRollovers } from './rollover';
 import { rowDate } from './table';
 import type { Bet } from './types';
 
 // BT-69: 'day' / 'week' come from the Analytics Calendar (a day, or a week by its Monday)
-export type GroupKind = Dimension | 'dutchSplits' | 'dutchOdds' | 'dutchType' | 'dutchLevel' | 'bet' | 'day' | 'week';
+export type GroupKind = Dimension | 'dutchSplits' | 'dutchOdds' | 'dutchType' | 'dutchLevel' | 'dutchSituation' | 'bet' | 'day' | 'week';
 
 export interface GroupFilter {
   kind: GroupKind;
@@ -36,6 +37,7 @@ export const GROUP_PARAM: Record<GroupKind, string> = {
   dutchOdds: 'dutchOdds',
   dutchType: 'dutchType',
   dutchLevel: 'dutchLevel',
+  dutchSituation: 'dutchSituation',
   bet: 'bet',
   day: 'day',
   week: 'week',
@@ -43,7 +45,7 @@ export const GROUP_PARAM: Record<GroupKind, string> = {
 const KINDS = Object.keys(GROUP_PARAM) as GroupKind[];
 const TEXT_KINDS = new Set<GroupKind>(['sport', 'book', 'market', 'label']);
 
-export const GROUP_LABEL: Record<GroupKind, string> = { ...DIMENSION_LABEL, dutchSplits: 'Dutch splits', dutchOdds: 'Dutch odds', dutchType: 'Dutch type', dutchLevel: 'Dutch level', bet: 'Bet', day: 'Day', week: 'Week' };
+export const GROUP_LABEL: Record<GroupKind, string> = { ...DIMENSION_LABEL, dutchSplits: 'Dutch splits', dutchOdds: 'Dutch odds', dutchType: 'Dutch type', dutchLevel: 'Dutch level', dutchSituation: 'Dutch situation', bet: 'Bet', day: 'Day', week: 'Week' };
 
 // the "Not set" / "Mixed" / "No label" keys start with \u0000: written "~not-set" in the address
 const encodeKey = (k: string) => k.replace(/^\u0000/, '~');
@@ -111,6 +113,12 @@ export function matchGroup(bets: Bet[], g: GroupFilter, notes: DutchNotes = {}):
     const types = dutchTypes(bets, notes);
     const hit = bets.filter((b) => !!b.dutchId && types.get(b.dutchId) === g.key);
     return { bets: hit, label: hit.length && isDutchType(g.key) ? DUTCH_TYPE_LABEL[g.key] : '' };
+  }
+  if (g.kind === 'dutchSituation') {
+    // BT-204: the dutches with a live split, or with none
+    const of = dutchSituations(bets);
+    const hit = bets.filter((b) => !!b.dutchId && of.get(b.dutchId) === g.key);
+    return { bets: hit, label: hit[0] ? SITUATION_VIEW_LABEL[of.get(hit[0].dutchId!)!] : '' };
   }
   const d = g.kind;
   const fn = groupKeyFn(bets, d, notes);

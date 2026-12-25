@@ -10,6 +10,7 @@ import type { CountedKind } from '@/lib/dutch';
 import { formatMoney } from '@/lib/money';
 import { formatPercent } from '@/lib/stats';
 import { formatUnits } from '@/lib/units';
+import { OnlyTag } from './OnlySituation';
 import { useApp } from './AppProvider';
 import { BankrollBar, HeadlineUnitSize } from './Bankroll';
 import { MONEY_TEXT } from './moneyStyle';
@@ -317,7 +318,7 @@ export function AnalyticsHeadline({ groups, vs }: { groups: AnalyticsGroup[]; vs
   const big = 'text-2xl font-bold tabular-nums leading-none';
   return (
     <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5" data-testid="analytics-headline">
-      <Tile label="Net" testId="an-net" className="col-span-full">
+      <Tile label="Net" right={<OnlyTag />} testId="an-net" className="col-span-full">
         <div className="mt-1.5 space-y-3">
           {groups.map((g) => (
             <NetBoxesRow key={g.money} g={g} id={many ? `an-net-${g.money}` : 'an-net'}>
@@ -326,7 +327,7 @@ export function AnalyticsHeadline({ groups, vs }: { groups: AnalyticsGroup[]; vs
           ))}
         </div>
       </Tile>
-      <Tile label="ROI" testId="an-roi">
+      <Tile label="ROI" right={<OnlyTag short />} testId="an-roi">
         {each((g) => (
           <>
             <span className={`${big} ${tone(g.summary.roi ?? 0)}`} data-testid={id('an-roi', g)}>
@@ -336,7 +337,7 @@ export function AnalyticsHeadline({ groups, vs }: { groups: AnalyticsGroup[]; vs
           </>
         ))}
       </Tile>
-      <Tile label="Win rate" testId="an-winrate">
+      <Tile label="Win rate" right={<OnlyTag short />} testId="an-winrate">
         {each((g) => (
           <>
             <span className={`${big} text-zinc-100`} data-testid={id('an-winrate', g)}>
@@ -349,7 +350,7 @@ export function AnalyticsHeadline({ groups, vs }: { groups: AnalyticsGroup[]; vs
           </>
         ))}
       </Tile>
-      <Tile label="Bets" testId="an-bets">
+      <Tile label="Bets" right={<OnlyTag short />} testId="an-bets">
         {each((g) => (
           <>
             <span className={`${big} text-zinc-100`} data-testid={id('an-bets', g)}>
@@ -361,7 +362,7 @@ export function AnalyticsHeadline({ groups, vs }: { groups: AnalyticsGroup[]; vs
         ))}
       </Tile>
       {(['best', 'worst'] as const).map((k) => (
-        <Tile key={k} label={k === 'best' ? 'Best' : 'Worst'} testId={`an-${k}`}>
+        <Tile key={k} label={k === 'best' ? 'Best' : 'Worst'} right={<OnlyTag short />} testId={`an-${k}`}>
           {each((g, fmt) => {
             const s = g[k];
             return s ? (

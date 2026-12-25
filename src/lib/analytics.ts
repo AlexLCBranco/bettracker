@@ -7,6 +7,7 @@ import { normalize } from './autocomplete';
 import { betLabel, countBets } from './dutch';
 import { profit, realStake } from './money';
 import { groupNoBrainer } from './noBrainer';
+import { situationOf } from './situation';
 import { asRung, chainOrder, collapseRollovers, TIERS, tierOf } from './rollover';
 import { dutchPart, ownText, singlesOf } from './rungParts';
 import { CHOICES, type Bet, type BetAngle, type Leg, type Result } from './types';
@@ -131,9 +132,11 @@ export function legValue(b: Bet, k: 'sport' | 'market'): { key: string; label: s
 interface Groups {
   dutch: Map<string, Bet[]>;
   chain: Map<string, Bet[]>;
+  /** BT-204: pregame or live, a dutch or chain as a whole. */
+  situation: ReturnType<typeof situationOf>;
 }
 function groupsOf(bets: Bet[]): Groups {
-  const g: Groups = { dutch: new Map(), chain: new Map() };
+  const g: Groups = { dutch: new Map(), chain: new Map(), situation: situationOf(bets) };
   for (const b of bets) {
     if (b.dutchId) g.dutch.set(b.dutchId, [...(g.dutch.get(b.dutchId) ?? []), b]);
     if (b.rolloverId) g.chain.set(b.rolloverId, [...(g.chain.get(b.rolloverId) ?? []), b]);
@@ -179,8 +182,10 @@ function groupOf(b: Bet, d: Dimension, g: Groups, notes: DutchNotes): { key: str
       if (b.ladder) return { key: 'ladder', label: 'Ladder' };
       if (b.rolloverId) return { key: 'rollover', label: 'Rollover' };
       return { key: b.type, label: b.type === 'solo' ? 'Solo' : 'Combination' };
-    case 'situation':
-      return { key: b.situation, label: b.situation === 'pregame' ? 'Pregame' : 'Live' };
+    case 'situation': {
+      const s = g.situation(b);
+      return { key: s, label: s === 'pregame' ? 'Pregame' : 'Live' };
+    }
     // BT-94: no value is Full game; More is one row, whatever time was left
     case 'part': {
       const p = readPart(b.part);

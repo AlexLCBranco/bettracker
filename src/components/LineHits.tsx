@@ -4,6 +4,7 @@
 
 import Link from 'next/link';
 import { useMemo } from 'react';
+import { OnlyTag } from './OnlySituation';
 import { useView } from './useView';
 import { formatDate } from '@/lib/dates';
 import { groupHref } from '@/lib/groupFilter';
@@ -24,7 +25,10 @@ export function LineHits({ bets }: { bets: Bet[] }) {
 
   return (
     <section className="card p-5" data-testid="line-hits">
-      <h2 className="font-semibold">On the line</h2>
+      <h2 className="font-semibold">
+        On the line
+        <OnlyTag />
+      </h2>
       <p className="mb-4 text-sm text-zinc-400">
         Line bets (&quot;30+&quot;, &quot;over 24.5&quot;, &quot;under 9.5&quot;) by their final number. Counted per leg: each combination leg and each dutch split on its own, a leg a dutch&apos;s splits share once.
       </p>

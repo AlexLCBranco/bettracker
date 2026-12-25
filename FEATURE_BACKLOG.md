@@ -18,15 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-204 — Analytics: Pregame and Live for dutches and every section
-**In short:** Dutches, Banked wins and the other Analytics sections can be read for pregame bets only, live bets only or both.
-**Batch:** K
-**Why (owner, 2026-12-24, on the Dutches section):** "i also want live/pregame stats for dutches and all bets really in analytics".
-**Read in the code (Claude chat):** every bet has `situation` (pregame or live). Analytics has it only as one breakdown of plain bets (`DIMENSIONS` in `src/lib/analytics.ts`); the Dutches section (`src/lib/dutchStats.ts`) and Banked wins (`src/lib/banking.ts`) never read it.
-**What:** (1) Dutches: a switch All · Pregame · Live beside All · Single player · Multi player, and a table "By situation" (dutches, wagered, profit, ROI, win rate, needs, splits hit). A dutch is live when any of its splits is. (2) One page-wide switch All · Pregame · Live at the top of Analytics that every section obeys (tiles, breakdowns, Dutches, Banked wins, calendar), written in words beside the section titles while it is on, so a filtered number is never read as the whole. A rollover or ladder counts by its first bet. Small samples keep the existing small-sample mark.
-**Tests:** unit: the split on a fixture with pregame and live dutches, single and multi; a mixed dutch is live. e2e: switch to Live, the Dutches tiles change and say "Live".
-**Estimate:** build ~50 min · suite ~5 min
-
 ### BT-206 — Banked wins: a page that explains itself
 **In short:** The Banked wins table says in plain words whether rolling your wins paid, shows what the next bets needed, and lets you open a row to see its bets.
 **Batch:** K

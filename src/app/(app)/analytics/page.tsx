@@ -17,10 +17,12 @@ import { overtimeSummary } from '@/lib/overtimeSummary';
 import { breakdown, vsNeeds, comboReport, DIMENSION_LABEL, DIMENSIONS, isSmallSample, partBySport, sortRows, type Dimension, type Row, type SortKey } from '@/lib/analytics';
 import { formatDate } from '@/lib/dates';
 import { dutchHitReport } from '@/lib/hits';
-import { dutchStats, dutchTypeRows, onlyDutchType, type TypeRow } from '@/lib/dutchStats';
+import { dutchSituationRows, dutchStats, dutchTypeRows, onlyDutchType, type TypeRow } from '@/lib/dutchStats';
 import { DUTCH_TYPE_LABEL, DUTCH_TYPES, type DutchType } from '@/lib/dutchNotes';
 import { formatMoney, formatOdds, type MoneyScope } from '@/lib/money';
 import { byMoney } from '@/lib/scope';
+import { onlyDutchSituation, onlySituation, SITUATION_VIEW_LABEL, type SituationView } from '@/lib/situation';
+import { OnlyTag, situationGroups, SituationProvider, SituationSwitch } from '@/components/OnlySituation';
 import { useMoneyScope, useUnitsView } from '@/components/Money';
 import { asUnitBets, formatUnits } from '@/lib/units';
 import { ProfitChart } from '@/components/ProfitChart';
@@ -91,7 +93,11 @@ function Analytics() {
   };
   // BT-14: real and hypothetical money never mix unless "Both" is picked
   const [scope] = useMoneyScope();
-  const scoped = useMemo(() => byMoney(all, scope), [all, scope]);
+  const inMoney = useMemo(() => byMoney(all, scope), [all, scope]);
+  // BT-204: pregame or live bets only, for every section; it starts on All each time, so a filtered page is never a surprise
+  const [view, setView] = useView<SituationView>('situation', 'all');
+  const scoped = useMemo(() => onlySituation(inMoney, view), [inMoney, view]);
+  const only = situationGroups(view);
   // BT-63: the period (shared with the Bets page and remembered) applies to the whole page
   const [period, setPeriod] = usePeriod();
   const [dutchMore, setDutchMore] = useStoredFlag('bettracker:dutch-more');
@@ -100,7 +106,7 @@ function Analytics() {
   const today = todayISO();
   const money = useMemo(() => filterBets(scoped, { ...NO_FILTERS, ...periodRange(period, today) }), [scoped, period, today]);
   // BT-146
-  const skips = useMemo(() => skipsShown(skippedBets, scope, { ...NO_FILTERS, ...periodRange(period, today) }), [skippedBets, scope, period, today]);
+  const skips = useMemo(() => skipsShown(skippedBets, scope, { ...NO_FILTERS, ...periodRange(period, today), situation: view === 'all' ? '' : view }), [skippedBets, scope, period, today, view]);
   const prevRange = previousRange(period, today);
   const previous = useMemo(() => (prevRange ? filterBets(scoped, { ...NO_FILTERS, ...prevRange }) : null), [scoped, prevRange?.from, prevRange?.to]); // eslint-disable-line react-hooks/exhaustive-deps
   // BT-38: the units view counts every amount in units (ROI and win rate do not change), when all bets have a unit size
@@ -109,7 +115,8 @@ function Analytics() {
   const bets = unitBets?.bets ?? money;
   // BT-104
   const ot = useMemo(() => overtimeSummary(bets), [bets]);
-  const fmt = (n: number, signed = false, m: MoneyScope = scope) => (unitBets ? formatUnits(n / unitBets.per, signed) : formatMoney(n, m, signed));
+  const writer = (u: typeof unitBets) => (n: number, signed = false, m: MoneyScope = scope) => (u ? formatUnits(n / u.per, signed) : formatMoney(n, m, signed));
+  const fmt = writer(unitBets);
   // BT-69: the Calendar has its own month (in the address), over every bet of the money scope, not the period
   const month = isMonth(params.get('month')) ? params.get('month')! : today.slice(0, 7);
   const setMonth = (m: string | null) => views.go(m ? `/analytics?tab=calendar&month=${m}` : '/analytics?tab=calendar');
@@ -126,10 +133,18 @@ function Analytics() {
   const split = blocks.length > 1;
   const maxAbsProfit = Math.max(...(split ? blocks.flatMap((b) => b.rows) : rows.filter((r) => !r.parent)).map((r) => Math.abs(r.profit)), 0);
   const combos = useMemo(() => comboReport(bets), [bets]);
-  const typed = useMemo(() => onlyDutchType(bets, dutchKind, dutchNotes), [bets, dutchKind, dutchNotes]);
+  // BT-204: the Dutches section goes by each dutch's own splits, a ladder's rung too, so it filters the bets itself
+  const dutchMoney = useMemo(() => onlyDutchSituation(filterBets(inMoney, { ...NO_FILTERS, ...periodRange(period, today) }), view), [inMoney, period, today, view]);
+  const dutchUnits = useMemo(() => (unitsView ? asUnitBets(dutchMoney) : null), [unitsView, dutchMoney]);
+  const dutchBets = dutchUnits?.bets ?? dutchMoney;
+  const dutchFmt = writer(dutchUnits);
+  const dutchOnly: GroupFilter[] = view === 'all' ? [] : [{ kind: 'dutchSituation', key: view }];
+  const said = view === 'all' ? '' : `${SITUATION_VIEW_LABEL[view].toLowerCase()} `;
+  const typed = useMemo(() => onlyDutchType(dutchBets, dutchKind, dutchNotes), [dutchBets, dutchKind, dutchNotes]);
   const hits = useMemo(() => dutchHitReport(typed), [typed]);
   const dutches = useMemo(() => dutchStats(typed), [typed]);
-  const byType = useMemo(() => dutchTypeRows(bets, dutchNotes), [bets, dutchNotes]);
+  const byType = useMemo(() => dutchTypeRows(dutchBets, dutchNotes), [dutchBets, dutchNotes]);
+  const bySituation = useMemo(() => dutchSituationRows(typed), [typed]);
   const verdict = useMemo(() => cashoutVerdict(bets), [bets]);
   const profitScope: MoneyScope = scope === 'bonus' ? 'real' : scope;
   // BT-62: the headline, per money type (scope All: side by side, never summed), in units when it can
@@ -151,6 +166,7 @@ function Analytics() {
   if (!loaded || moved) return <p className="py-10 text-center text-sm text-zinc-500">Loading…</p>;
 
   return (
+    <SituationProvider value={view}>
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
@@ -159,7 +175,10 @@ function Analytics() {
         </div>
         {/* BT-63: the same period switch as the Bets page, for the whole page */}
         {/* BT-69: the Calendar moves by month itself, so the period switch is hidden there */}
-        {tab !== 'calendar' && <PeriodSwitch value={period} onChange={setPeriod} />}
+        <div className="flex flex-wrap items-center gap-2">
+          <SituationSwitch view={view} onChange={setView} />
+          {tab !== 'calendar' && <PeriodSwitch value={period} onChange={setPeriod} />}
+        </div>
       </div>
 
       <div role="tablist" aria-label="Sections" className="flex items-center gap-1 border-b border-zinc-800">
@@ -191,7 +210,10 @@ function Analytics() {
           />
           {/* BT-26: moved here from the dashboard */}
           <section className="card p-5">
-            <h2 className="mb-3 font-semibold">Performance Over Time</h2>
+            <h2 className="mb-3 font-semibold">
+              Performance Over Time
+              <OnlyTag />
+            </h2>
             <ProfitChart bets={bets} money={scope} per={unitBets?.per} />
           </section>
           {/* BT-96 */}
@@ -200,7 +222,8 @@ function Analytics() {
           <BigSwings bets={money} units={unitsView} />
           {/* BT-104: one line on bets whose game went to overtime */}
           <p className="card px-5 py-3 text-sm text-zinc-400" data-testid="ot-line">
-            <span className="font-semibold text-zinc-200">Overtime</span>{' '}
+            <span className="font-semibold text-zinc-200">Overtime</span>
+            <OnlyTag />{' '}
             {ot.bets ? (
               <>
                 <span className="tabular-nums">{ot.bets}</span> {ot.bets === 1 ? 'bet' : 'bets'} in overtime games · OT won <span className="tabular-nums text-emerald-400" data-testid="ot-won">{ot.won}</span> · OT lost <span className="tabular-nums text-red-400" data-testid="ot-lost">{ot.lost}</span> · already decided <span className="tabular-nums" data-testid="ot-decided">{ot.decided}</span> · net {fmt(ot.net, true)}, without OT wins <span className="tabular-nums" data-testid="ot-net-no-wins">{fmt(ot.netWithoutOtWins, true)}</span>, without OT losses <span className="tabular-nums" data-testid="ot-net-no-losses">{fmt(ot.netWithoutOtLosses, true)}</span>
@@ -213,7 +236,7 @@ function Analytics() {
           <SkippedBox skips={skips} />
 
           <section className="card p-5">
-            <div role="tablist" aria-label="Break down by" className="mb-4 flex flex-wrap gap-2">
+            <div role="tablist" aria-label="Break down by" className="mb-4 flex flex-wrap items-center gap-2">
               {DIMENSIONS.map((d) => (
                 <button
                   key={d}
@@ -228,6 +251,7 @@ function Analytics() {
                   {DIMENSION_LABEL[d]}
                 </button>
               ))}
+              <OnlyTag />
             </div>
 
             {rows.length === 0 ? (
@@ -264,16 +288,16 @@ function Analytics() {
                             </th>
                           </tr>
                           {sortRows(parts, sort).map((r) => (
-                            <BreakdownRow key={r.key} r={r} {...same} name={`${total.label} ${r.label}`} open={() => router.push(groupHref([sport, { kind: 'part', key: r.key }]))} />
+                            <BreakdownRow key={r.key} r={r} {...same} name={`${total.label} ${r.label}`} open={() => router.push(groupHref([...only, sport, { kind: 'part', key: r.key }]))} />
                           ))}
-                          <BreakdownRow r={{ ...total, label: 'Total' }} {...same} name={`${total.label} total`} total open={() => router.push(groupHref([sport]))} />
+                          <BreakdownRow r={{ ...total, label: 'Total' }} {...same} name={`${total.label} total`} total open={() => router.push(groupHref([...only, sport]))} />
                         </tbody>
                       );
                     })
                   ) : (
                     <tbody>
                       {sorted.map((r) => (
-                        <BreakdownRow key={r.key} r={r} maxAbsProfit={maxAbsProfit} scope={scope} fmt={fmt} per={unitBets?.per} open={() => router.push(groupHref([{ kind: dim, key: r.key }]))} />
+                        <BreakdownRow key={r.key} r={r} maxAbsProfit={maxAbsProfit} scope={scope} fmt={fmt} per={unitBets?.per} open={() => router.push(groupHref([...only, { kind: dim, key: r.key }]))} />
                       ))}
                     </tbody>
                   )}
@@ -296,7 +320,7 @@ function Analytics() {
           setMonth={setMonth}
           fmt={calFmt}
           openHref={(h) => router.push(h)}
-          openWeek={(w) => router.push(groupHref([{ kind: 'week', key: w }]))}
+          openWeek={(w) => router.push(groupHref([...only, { kind: 'week', key: w }]))}
         />
       )}
       {/* BT-209 */}
@@ -307,10 +331,14 @@ function Analytics() {
           <section className="card p-5" data-testid="dutches">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <h2 className="font-semibold">Dutches</h2>
+                <h2 className="font-semibold">
+                  Dutches
+                  <OnlyTag what="dutches" />
+                </h2>
                 <p className="mb-4 text-sm text-zinc-400">Each dutch is one bet: a win when its net profit is above 0. Money figures count settled dutches only.</p>
               </div>
               {/* BT-85: the block for one type of dutch */}
+              <div className="flex flex-wrap items-center gap-3">
               <div role="group" aria-label="Dutch type" className="flex gap-1" data-testid="dutch-type-filter">
                 {([null, ...DUTCH_TYPES] as const).map((k) => (
                   <button key={k ?? 'all'} className={`btn px-2 py-1 text-xs ${dutchKind === k ? 'border-emerald-600 text-white' : ''}`} aria-pressed={dutchKind === k} onClick={() => setDutchKind(k)}>
@@ -318,24 +346,27 @@ function Analytics() {
                   </button>
                 ))}
               </div>
+              {/* BT-204: the page's own switch again, next to the types: one setting, so the two never disagree */}
+              <SituationSwitch view={view} onChange={setView} label="Pregame or live dutches" />
+              </div>
             </div>
             {dutches.settled === 0 ? (
               <p className="py-6 text-center text-sm text-zinc-500" data-testid="dutches-empty">
-                No settled dutches yet.
+                No settled {said}dutches yet.
               </p>
             ) : (
               <div className="space-y-6">
                 {/* BT-68: four numbers first; the other six one click away ("More", remembered) */}
                 <div className="flex items-start gap-4">
                   <div className="grid flex-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" data-testid="dutch-main-tiles">
-                    <Tile label="Net profit" value={<span className={tone(dutches.profit)}>{fmt(dutches.profit, true, profitScope)}</span>} sub="settled dutches" testId="dutches-profit" />
-                    <Tile label="ROI" value={<span className={tone(dutches.roi)}>{formatPercent(dutches.roi, true)}</span>} sub="profit / wagered" testId="dutches-roi" />
+                    <Tile label="Net profit" value={<span className={tone(dutches.profit)}>{dutchFmt(dutches.profit, true, profitScope)}</span>} sub={`settled ${said}dutches`} testId="dutches-profit" />
+                    <Tile label="ROI" value={<span className={tone(dutches.roi)}>{formatPercent(dutches.roi, true)}</span>} sub={`profit / wagered${said && ` · ${said}only`}`} testId="dutches-roi" />
                     <Tile
                       label="Win rate"
                       value={formatPercent(dutches.winRate)}
                       sub={
                         <>
-                          {dutches.wins}W / {dutches.losses}L · <span data-testid="dutches-count-value">{dutches.settled}</span> settled
+                          {dutches.wins}W / {dutches.losses}L · <span data-testid="dutches-count-value">{dutches.settled}</span> settled{said && ` ${said.trim()}`}
                           {dutches.pending > 0 && ` · ${dutches.pending} pending`}
                         </>
                       }
@@ -344,7 +375,7 @@ function Analytics() {
                     <Tile
                       label="Splits hit"
                       value={`${dutches.splitHits}/${dutches.splitHits + dutches.splitMisses}`}
-                      sub={`${formatPercent(dutches.splitHitRate)} hit rate · void left out`}
+                      sub={`${formatPercent(dutches.splitHitRate)} hit rate · void left out${said && ` · ${said}only`}`}
                       testId="dutches-splits"
                     />
                   </div>
@@ -355,9 +386,9 @@ function Analytics() {
 
                 {dutchMore && (
                   <div className="grid gap-4 sm:grid-cols-3 xl:grid-cols-6" data-testid="dutch-hits">
-                    <Tile label="Wagered" value={fmt(dutches.wagered)} sub="settled dutches" testId="dutches-wagered" />
+                    <Tile label="Wagered" value={dutchFmt(dutches.wagered)} sub={`settled ${said}dutches`} testId="dutches-wagered" />
                     <Tile label="Average combined odds" value={dutches.averageOdds == null ? '-' : formatOdds(dutches.averageOdds, 2)} sub="1 / Σ(1 / split odds)" testId="dutches-odds" />
-                    <Tile label="All hit" value={String(hits.allHit)} sub={`of ${hits.settled} settled dutches`} testId="hits-all" />
+                    <Tile label="All hit" value={String(hits.allHit)} sub={`of ${hits.settled} settled ${said}dutches`} testId="hits-all" />
                     <Tile label="Some hit" value={String(hits.someHit)} sub={hits.settled ? formatPercent(hits.someHit / hits.settled) : '-'} testId="hits-some" />
                     <Tile label="None hit" value={String(hits.noneHit)} sub={hits.settled ? formatPercent(hits.noneHit / hits.settled) : '-'} testId="hits-none" />
                     <Tile
@@ -371,7 +402,9 @@ function Analytics() {
 
                 <div className="grid gap-6 xl:grid-cols-2">
                   {/* BT-85: full width, it has two more columns than the other tables */}
-                  <DutchTable label="By type" rows={byType} scope={scope} fmt={fmt} per={unitBets?.per} kind="dutchType" extra={TYPE_EXTRA} className="xl:col-span-2" />
+                  <DutchTable label="By type" rows={byType} scope={scope} fmt={dutchFmt} per={dutchUnits?.per} kind="dutchType" also={dutchOnly} extra={TYPE_EXTRA} className="xl:col-span-2" />
+                  {/* BT-204 */}
+                  <DutchTable label="By situation" rows={bySituation} kind="dutchSituation" also={dutchKind ? [{ kind: 'dutchType', key: dutchKind }] : []} extra={TYPE_EXTRA} className="xl:col-span-2" scope={scope} fmt={dutchFmt} per={dutchUnits?.per} />
                   <div>
                     <h3 className="mb-2 text-sm font-medium text-zinc-300">Which split hits</h3>
                     <table className="w-full text-sm" aria-label="Which split hits">
@@ -395,7 +428,7 @@ function Analytics() {
                             <td className="px-3 py-2 text-right tabular-nums">{p.hit}</td>
                             <td className="px-3 py-2 text-right tabular-nums">{formatPercent(p.hitRate)}</td>
                             <td className="px-3 py-2 text-right tabular-nums">{p.averageOdds == null ? '-' : formatOdds(p.averageOdds, 2)}</td>
-                            <td className={`whitespace-nowrap py-2 pl-3 text-right tabular-nums ${tone(p.profitWhenHit)}`}>{fmt(p.profitWhenHit, true, profitScope)}</td>
+                            <td className={`whitespace-nowrap py-2 pl-3 text-right tabular-nums ${tone(p.profitWhenHit)}`}>{dutchFmt(p.profitWhenHit, true, profitScope)}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -406,13 +439,13 @@ function Analytics() {
                     label="By level"
                     rows={dutchKind ? dutches.byLevel.map((r) => ({ ...r, label: `${DUTCH_TYPE_LABEL[dutchKind]} · ${r.label}` })) : dutches.byLevel}
                     scope={scope}
-                    fmt={fmt}
-                    per={unitBets?.per}
+                    fmt={dutchFmt}
+                    per={dutchUnits?.per}
                     kind="dutchLevel"
-                    also={dutchKind ? [{ kind: 'dutchType', key: dutchKind }] : []}
+                    also={[...dutchOnly, ...(dutchKind ? [{ kind: 'dutchType' as const, key: dutchKind }] : [])]}
                   />
-                  <DutchTable label="By number of splits" rows={dutches.bySplits} scope={scope} fmt={fmt} per={unitBets?.per} kind="dutchSplits" />
-                  <DutchTable label="By combined odds" rows={dutches.byOdds} scope={scope} fmt={fmt} per={unitBets?.per} kind="dutchOdds" />
+                  <DutchTable label="By number of splits" rows={dutches.bySplits} scope={scope} fmt={dutchFmt} per={dutchUnits?.per} kind="dutchSplits" also={dutchOnly} />
+                  <DutchTable label="By combined odds" rows={dutches.byOdds} scope={scope} fmt={dutchFmt} per={dutchUnits?.per} kind="dutchOdds" also={dutchOnly} />
                 </div>
               </div>
             )}
@@ -422,7 +455,10 @@ function Analytics() {
       {tab === 'combinations' && (
         <>
           <section className="card p-5" data-testid="combos">
-            <h2 className="font-semibold">Combinations: which leg lost</h2>
+            <h2 className="font-semibold">
+              Combinations: which leg lost
+              <OnlyTag />
+            </h2>
             <p className="mb-4 text-sm text-zinc-400">Settled combinations with their legs entered. Mark each leg&apos;s result to see what sinks them.</p>
             {combos.settled === 0 ? (
               <p className="py-6 text-center text-sm text-zinc-500">No settled combinations with legs yet.</p>
@@ -508,6 +544,7 @@ function Analytics() {
                 No cash-outs yet. Press C on a pending bet to cash it out, then W or L for what it would have done.
               </p>
             )}
+            <OnlyTag what="cash-outs" />
             <div className="max-w-md">
               <Tile
                 label="Cash-out verdict"
@@ -523,8 +560,8 @@ function Analytics() {
           </section>
         </>
       )}
-
     </div>
+    </SituationProvider>
   );
 }
 
