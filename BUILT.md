@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-25
+- BT-217 — Analytics: a line each for injuries, coaching decisions, bullshit and blowouts (v0.269.0)
+  Under the Overtime line, four lines say how many bets each one took (with the bullshit reasons and the kind of blowout counted), what they cost and your net without them; a click on the count opens those bets.
 - BT-216 — New labels: "UNDENIABLE BULLSHIT" with its reasons, and "Blowout" (v0.268.0)
   The Label box offers both on every bet; "UNDENIABLE BULLSHIT" opens a box of reasons to tick (bad field goal percentage, foul trouble, unexpected blowout, or one you type, offered from then on), and hovering the chip shows them.
 - BT-215 — Players & teams list: the leaders on top (v0.267.0)

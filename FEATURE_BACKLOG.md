@@ -18,26 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-217 — Analytics: a line each for injuries, coaching decisions, bullshit and blowouts
-**In short:** Under the Overtime line on Analytics, four more lines say how many bets an injury, a coaching decision, undeniable bullshit and a blowout took, and what your net would be without them.
-**Batch:** M
-**Why (owner, 2026-12-24, on the Overtime line):** "death by injury should also be displayed by something similar so everything with the injury label maybe unless u got some better way". "undeniable bullshit or objectively wrong coaching decision should also get something similar". "also blowout should get something similar".
-**Read in the code (Claude chat):** the Overtime line is drawn in `src/app/(app)/analytics/page.tsx` from `overtimeSummary` (`src/lib/overtimeSummary.ts`). `injury.ts` already counts injuries by ROW (what the Bets table shows as one bet, a label on the bet, its dutch or its rollover counting once) for the chip's tally (`injuryTally`). Nothing on Analytics counts a label.
-**What:**
-1. Four lines right under Overtime, same box, same type size, one line each at 1900 wide:
-   - "Injury · 3 bets · lost 3 · cost −4,2u · net +18,69u, without them +22,89u"
-   - "Coaching decision · …" (the label OBJECTIVELY HORRIBLE COACHING DECISION)
-   - "Undeniable bullshit · 4 bets · bad field goal percentage 2 · foul trouble 1 · unexpected blowout 1 · cost … · without them …" (each reason of BT-216 with its count; a bet with two reasons is in both counts and once in the total)
-   - "Blowout · 3 bets · could see it coming 2 · unexpected 1 · cost … · without them …" (the "Blowout" label, plus the bets whose bullshit reason is "Unexpected blowout")
-2. Counted by row exactly as `injuryTally` counts injuries (one function for all four, the injury chip's tally moved onto it so the two can never disagree). Money: each bet of the row once. A labelled bet that won is counted and shown ("won 1"), as Overtime shows its wins.
-3. They follow the page's period, money and units like the Overtime line.
-4. A line with nothing says so in grey with where the label is set, as the Overtime line does.
-5. If BT-214's popup is built when this is: a click on a line's count opens it with those bets. If not, no click, and say so in the report.
-
-Claude chat's choice, not the owner's words: lines like Overtime's rather than a new tab ("unless u got some better way" was offered: this is the cheap version; a "What killed my bets" tab with every label ranked is the bigger one, kept for him to ask).
-**Tests:** unit: one summary function on bets with an injury on a bet, on a dutch as a whole and on a rollover (three rows, never four); two bullshit reasons on one bet; an unexpected blowout counted in both the bullshit and the blowout lines; a labelled win. e2e: the four lines show under Overtime with those numbers; an empty one shows its grey text.
-**Estimate:** build ~60 min · suite ~5 min
-
 ### BT-218 — Biggest swings counts a team's result too
 **In short:** A night where your bets hung on a team winning, like the Blazers losing to the Nets, shows in Biggest swings next to the players' nights.
 **Batch:** M

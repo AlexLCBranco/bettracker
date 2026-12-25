@@ -11,6 +11,7 @@ import { AngleBets } from '@/components/AngleBets';
 import { BankedWins } from '@/components/BankedWins';
 import { WhoTab } from '@/components/WhoTab';
 import { SMALL_TITLE, SmallMark } from '@/components/SmallSample';
+import { LabelLines } from '@/components/LabelLines';
 import { SkippedBox } from '@/components/Skipped';
 import { skipsShown } from '@/lib/skippedBets';
 import { overtimeSummary } from '@/lib/overtimeSummary';
@@ -221,17 +222,20 @@ function Analytics() {
           {/* BT-208 */}
           <BigSwings bets={money} units={unitsView} />
           {/* BT-104: one line on bets whose game went to overtime */}
-          <p className="card px-5 py-3 text-sm text-zinc-400" data-testid="ot-line">
-            <span className="font-semibold text-zinc-200">Overtime</span>
-            <OnlyTag />{' '}
-            {ot.bets ? (
-              <>
-                <span className="tabular-nums">{ot.bets}</span> {ot.bets === 1 ? 'bet' : 'bets'} in overtime games · OT won <span className="tabular-nums text-emerald-400" data-testid="ot-won">{ot.won}</span> · OT lost <span className="tabular-nums text-red-400" data-testid="ot-lost">{ot.lost}</span> · already decided <span className="tabular-nums" data-testid="ot-decided">{ot.decided}</span> · net {fmt(ot.net, true)}, without OT wins <span className="tabular-nums" data-testid="ot-net-no-wins">{fmt(ot.netWithoutOtWins, true)}</span>, without OT losses <span className="tabular-nums" data-testid="ot-net-no-losses">{fmt(ot.netWithoutOtLosses, true)}</span>
-              </>
-            ) : (
-              <span>no bet marked as going to overtime yet (the OT button in a row&apos;s T editor or the bet form)</span>
-            )}
-          </p>
+          <div className="card space-y-1 px-5 py-3 text-sm text-zinc-400" data-testid="took-lines">
+            <p data-testid="ot-line">
+              <span className="font-semibold text-zinc-200">Overtime</span>
+              <OnlyTag />{' '}
+              {ot.bets ? (
+                <>
+                  <span className="tabular-nums">{ot.bets}</span> {ot.bets === 1 ? 'bet' : 'bets'} in overtime games · OT won <span className="tabular-nums text-emerald-400" data-testid="ot-won">{ot.won}</span> · OT lost <span className="tabular-nums text-red-400" data-testid="ot-lost">{ot.lost}</span> · already decided <span className="tabular-nums" data-testid="ot-decided">{ot.decided}</span> · net {fmt(ot.net, true)}, without OT wins <span className="tabular-nums" data-testid="ot-net-no-wins">{fmt(ot.netWithoutOtWins, true)}</span>, without OT losses <span className="tabular-nums" data-testid="ot-net-no-losses">{fmt(ot.netWithoutOtLosses, true)}</span>
+                </>
+              ) : (
+                <span>no bet marked as going to overtime yet (the OT button in a row&apos;s T editor or the bet form)</span>
+              )}
+            </p>
+            <LabelLines bets={bets} money={money} net={ot.net} fmt={fmt} />
+          </div>
 
           <SkippedBox skips={skips} />
 
