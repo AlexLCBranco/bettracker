@@ -33,6 +33,7 @@ import { SkipWhy } from './Skipped';
 import { formToSkip, newSkip } from '@/lib/skipForm';
 import { SKIP_RESULTS, type SkipResult } from '@/lib/skippedBets';
 import { ToneToggle, WhyBox } from './Annotator';
+import { isBullshitLabel } from '@/lib/labelReasons';
 import { COACHING_LABEL } from '@/lib/labelStarters';
 import { normalize } from '@/lib/normalize';
 import { toneOf, type LabelTone } from '@/lib/labelTone';
@@ -57,6 +58,7 @@ import { useDropOriginal } from './DropOriginal';
 import { useOffPlan, useTakeOff } from './OffPlan';
 import { FORM_WINDOW, FormBar } from './FormBar';
 import { TwiceLine, TwiceTick } from './TwiceTick';
+import { ReasonsBox } from './ReasonsBox';
 import { useTwice } from './useTwice';
 import { pairInputs, tied } from '@/lib/twice';
 import { angleOf } from '@/lib/angle';
@@ -82,6 +84,7 @@ function FormBody() {
   const whyRef = useRef<HTMLInputElement>(null);
   // after the render that shows the box (it appears with the label)
   const focusWhy = () => setTimeout(() => whyRef.current?.focus(), 0);
+  const [bullshitPicked, setBullshitPicked] = useState(false);
   const editing: Bet | null = req?.mode === 'edit' ? req.bet : null;
   // BT-29: adding the next bet of a rollover shot: stake and money are fixed (a different stake is not a rollover)
   const rollover = req?.mode === 'new' ? req.rollover : undefined;
@@ -830,13 +833,17 @@ function FormBody() {
           <L label="Label">
             <span className="flex items-center gap-2">
               <span className="min-w-0 flex-1">
-                <Autocomplete value={f.label} onChange={(v) => set('label', v)} getSuggestions={(q) => { const c = labelContext(f.type === 'solo' ? [f] : f.legs); return suggestFor('label', q, c.sport, undefined, c.market); }} onAccept={(v) => normalize(v) === normalize(COACHING_LABEL) && focusWhy()} placeholder="lost by one" aria-label="Label" />
+                <Autocomplete value={f.label} onChange={(v) => set('label', v)} getSuggestions={(q) => { const c = labelContext(f.type === 'solo' ? [f] : f.legs); return suggestFor('label', q, c.sport, undefined, c.market); }} onAccept={(v) => {
+                  setBullshitPicked(isBullshitLabel(v));
+                  if (normalize(v) === normalize(COACHING_LABEL)) focusWhy();
+                }} placeholder="lost by one" aria-label="Label" />
               </span>
               {f.label.trim() && <ToneToggle tone={tonePick ?? toneOf(labelTones, f.label)} onChange={setTonePick} />}
             </span>
           </L>
           {/* BT-110: why this bet got its label (one line, optional, shown on hovering the chip) */}
           {f.label.trim() && <WhyBox ref={whyRef} className="w-full" value={f.labelWhy ?? ''} onChange={(v) => set('labelWhy', v)} />}
+          <ReasonsBox label={f.label} value={f.labelReasons ?? []} onChange={(v) => set('labelReasons', v)} focusFirst={bullshitPicked} />
           </div>
           {f.type === 'solo' && (
             <L label="What happened">

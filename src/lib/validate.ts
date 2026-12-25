@@ -12,6 +12,7 @@ import { readPair } from './pair';
 import { readAdded, withAdded } from './ladderAdds';
 import { readPlanned, withPlanned } from './ladderPlan';
 import { hadMark, readHad } from './had';
+import { reasonsFor } from './labelReasons';
 import { cleanWhy } from './labelWhy';
 import { autoBankable, dutchSplitBankable } from './autoBank';
 import { isReallySolo } from './quickadd';
@@ -168,6 +169,8 @@ export function validateBet(raw: unknown): Validated {
       labelLink: str(r.label).trim() ? cleanLink(r.labelLink) : '',
       // BT-110: why the bet got its label, one line (dropped with the label)
       labelWhy: str(r.label).trim() ? cleanWhy(r.labelWhy) : '',
+      // BT-216: the reasons go with their label
+      labelReasons: reasonsFor(str(r.label), r.labelReasons),
       // BT-44: a missing mark (older files and clients) is off
       noBrainer: marks.noBrainer,
       confidence,

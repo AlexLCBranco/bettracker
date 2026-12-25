@@ -134,9 +134,9 @@ describe('where it is kept', () => {
   });
   it('the CSV and the backup have it', () => {
     const lines = toCSV([solo, combo]).split('\r\n');
-    expect(lines[0]!.endsWith(',had')).toBe(true);
-    expect(lines[1]!.endsWith(',26')).toBe(true);
-    expect(lines[2]!.endsWith(',26 | ')).toBe(true);
+    expect(lines[0]!.endsWith(',had,label_reasons')).toBe(true);
+    expect(lines[1]!.endsWith(',26,')).toBe(true);
+    expect(lines[2]!.endsWith(',26 | ,')).toBe(true);
     const back = parseImport(JSON.parse(JSON.stringify(buildExport([solo, combo], '1.0.0'))));
     if (!back.ok) throw new Error('import refused');
     expect(back.bets.map((b) => [b.input.had, b.input.legs[0]!.had])).toEqual([[26, 26], [null, 26]]);

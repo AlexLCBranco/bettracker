@@ -97,6 +97,8 @@ export interface Bet {
   labelLink?: string;
   /** BT-110: one short line saying why this bet got its label (shown on hovering the chip); empty or missing = none. */
   labelWhy?: string;
+  /** BT-216: the reasons ticked under UNDENIABLE BULLSHIT (src/lib/labelReasons.ts); empty or missing = none. */
+  labelReasons?: string[];
   /** BT-87: "Bank it if it wins": banked for a rollover by itself once it is settled as won; false / missing = off. */
   bankOnWin?: boolean;
   /** BT-44: marked as a "no brainer" (its own on/off mark, separate from the label); false on older bets. A combination's: every leg is one. */

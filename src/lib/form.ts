@@ -61,6 +61,7 @@ export interface BetForm {
   label: string;
   /** BT-110: why the bet got its label (one line, optional). */
   labelWhy?: string;
+  labelReasons?: string[];
   actual: string;
   /** BT-44: the no brainer mark. */
   noBrainer: boolean;
@@ -193,6 +194,7 @@ export function formFromBet(b: Bet): BetForm {
     money: b.money,
     label: b.label,
     labelWhy: b.labelWhy ?? '',
+    labelReasons: b.labelReasons ?? [],
     actual: solo?.actual ?? '',
     noBrainer: b.noBrainer,
     confidence: b.confidence ?? null,
@@ -221,6 +223,7 @@ export function duplicateForm(b: Bet, today = todayISO()): BetForm {
     postAnalysis: '',
     label: '',
     labelWhy: '',
+    labelReasons: [],
     actual: '',
     overtime: null,
     legs: b.type === 'combination' ? formFromBet(b).legs.map((l) => ({ ...l, result: 'pending' as Result, actual: '', overtime: null })) : [],
@@ -315,6 +318,7 @@ export function formToBet(f: BetForm, today = todayISO(), sizes: UnitSizes = NO_
     money: st.money,
     label: f.label,
     labelWhy: f.labelWhy ?? '',
+    labelReasons: f.labelReasons ?? [],
     noBrainer: f.noBrainer,
     confidence: f.confidence ?? null,
     tvGame: !!f.tvGame,

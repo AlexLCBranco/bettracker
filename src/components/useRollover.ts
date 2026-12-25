@@ -261,7 +261,7 @@ export function useRollover(settle: Settler): Rollover {
               const start = plan.kind === 'start' ? { stake, ladder: { ...plan.patch.ladder!, ...goal, ...(plan.keep ? { from: from.map((b) => b.id) } : {}) } } : {};
               // BT-180: the next rung takes the money that waited for it
               const next = plan.kind === 'next' ? { ladder: withAdded({ ...plan.patch.ladder!, ...(own ? ladderOf(own) : {}), taken: false }, addsFor(own!)) } : {};
-              const copied = plan.keep ? { placedDate: todayISO(), labelLink: '', labelWhy: '' } : {};
+              const copied = plan.keep ? { placedDate: todayISO(), labelLink: '', labelWhy: '', labelReasons: [] } : {};
               return { ...bet, ...plan.patch, ...copied, ...start, ...next, unitSize: units.unitSizes[plan.money], rolloverId, banked: false, wouldHave: null, source: own ? ladderSource(own) : null } as BetInput;
             };
             const one = made(plan.chain, id, plan.gone);

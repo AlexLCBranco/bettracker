@@ -41,7 +41,7 @@ describe('BT-110: the coaching label', () => {
     for (const [sport, market] of [['NBA', 'ML'], ['Football', 'ML'], ['NBA', 'pts'], ['', '']]) {
       const out = suggest(many, 'label', '', { sport, market });
       expect(out, `${sport} ${market}`).toContain(COACHING_LABEL);
-      expect(out.length).toBeLessThanOrEqual(8);
+      expect(out.length).toBeLessThanOrEqual(10); // BT-216: its two labels come on top of the 8
     }
     expect(suggest(many, 'label', 'coaching', {})).toEqual([COACHING_LABEL]);
     expect(suggest(many, 'label', 'label 1', {})).not.toContain(COACHING_LABEL);
@@ -93,8 +93,8 @@ describe('BT-110: a label why', () => {
     if (!back.ok) throw new Error(back.error);
     expect(back.bets[0]!.input.labelWhy).toBe('no timeout, 10-0 run');
     const csv = toCSV([b]).split('\r\n');
-    expect(csv[0]!.endsWith(',overtime,label_why,tv_game,special,confidence,confidence_at,had')).toBe(true);
-    expect(csv[1]!.endsWith(',"no timeout, 10-0 run",0,,,,')).toBe(true);
+    expect(csv[0]!.endsWith(',overtime,label_why,tv_game,special,confidence,confidence_at,had,label_reasons')).toBe(true);
+    expect(csv[1]!.endsWith(',"no timeout, 10-0 run",0,,,,,')).toBe(true);
   });
 
   it('is kept through backup → restore', async () => {

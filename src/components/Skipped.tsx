@@ -12,6 +12,7 @@ import { legGames, legMarkets } from '@/lib/table';
 import { tidyText } from '@/lib/tidy';
 import { formatUnits } from '@/lib/units';
 import { OnlyTag } from './OnlySituation';
+import { whyText } from '@/lib/labelReasons';
 import { LabelChip } from './Annotator';
 import { useApp } from './AppProvider';
 import { Autocomplete } from './Autocomplete';
@@ -100,7 +101,7 @@ export function SkippedRow({ s, day, rail }: { s: SkippedBet; day?: string; rail
             </button>
             {b.noBrainer && <NoBrainerChip />}
             <OccasionChips tags={occasionTags(b)} />
-            {b.label && <LabelChip label={b.label} why={b.labelWhy} />}
+            {b.label && <LabelChip label={b.label} why={whyText(b.label, b.labelReasons, b.labelWhy)} />}
           </div>
         </div>
         <div className="text-xs leading-5 text-zinc-300 [overflow-wrap:anywhere]" data-testid="skip-why">

@@ -7,7 +7,7 @@
 // BT-109: a label follows the bet's sport and market: labels used on that sport + market (most used first), then the
 // starter list (src/lib/labelStarters.ts), then the other labels.
 
-import { COACHING_LABEL, isStarterLabel, starterLabels } from './labelStarters';
+import { ALWAYS_LABELS, isStarterLabel, starterLabels } from './labelStarters';
 import { normalize } from './normalize';
 import { bestSpelling, nameCasing, showGame, tidyGame, tidyNames, tidyUnits, type NameCasing } from './tidy';
 import type { Bet } from './types';
@@ -143,17 +143,19 @@ function labels(index: SuggestIndex, query: string, sport: string, market: strin
   const starters = starterLabels(sport, market);
   // the other labels, without another sport's starter labels (a football one is never offered on an NBA bet)
   const others = rank([...index.label.values()], query, '', now).filter((v) => !isStarterLabel(v));
-  // BT-110: the coaching label is always offered (when it matches what is typed), never cut by the limit
-  const always = fits(COACHING_LABEL) ? [COACHING_LABEL] : [];
+  // BT-110, BT-216: these are always offered (when they match what is typed), in their own spelling, never cut by the limit
+  const always = ALWAYS_LABELS.filter(fits);
+  const own = new Map(ALWAYS_LABELS.map((v) => [normalize(v), v]));
   for (const v of [...used, ...starters.filter(fits), ...always, ...others]) {
     const k = normalize(v);
     if (seen.has(k)) continue;
     seen.add(k);
-    out.push(v);
+    out.push(own.get(k) ?? v);
   }
-  const shown = out.slice(0, limit);
-  if (always.length && !shown.some((v) => normalize(v) === normalize(COACHING_LABEL))) shown[shown.length - 1] = COACHING_LABEL;
-  return shown;
+  // the first of them is one of the limit, as before BT-216; the others come on top of it, so no other label is lost
+  const room = limit + Math.max(0, always.length - 1);
+  let left = room - always.length;
+  return out.filter((v) => always.includes(v) || left-- > 0);
 }
 
 function rank(entries: Entry[], query: string, sport: string, now: number): string[] {

@@ -113,7 +113,7 @@ describe('confidence', () => {
     const back = parseImport({ format: 'bettracker-export', formatVersion: 1, bets: [JSON.parse(JSON.stringify(b))] });
     expect(back.ok ? back.bets[0]!.input : back.error).toMatchObject({ confidence: 2, confidenceAt: T1 });
     const [head, line] = toCSV([b]).trim().split('\r\n');
-    expect([head!.endsWith('confidence,confidence_at,had'), line!.endsWith(`2,${T1},`)]).toEqual([true, true]);
+    expect([head!.endsWith('confidence,confidence_at,had,label_reasons'), line!.endsWith(`2,${T1},,`)]).toEqual([true, true]);
     const s = checkSkipped({ id: 's', why: 'w', bet: { ...b } });
     expect(s.ok && s.value.bet.confidence).toBeNull();
   });

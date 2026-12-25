@@ -10,6 +10,14 @@ export type StarterTone = 'positive' | 'negative' | 'neutral';
  *  puts the cursor in its "why" box. */
 export const COACHING_LABEL = 'OBJECTIVELY HORRIBLE COACHING DECISION';
 
+/** BT-216: offered everywhere too, both red. The first opens a box of reasons (src/lib/labelReasons.ts); the second is
+ *  the blowout he could kind of see coming (the unexpected kind is a reason of the first). */
+export const BULLSHIT_LABEL = 'UNDENIABLE BULLSHIT';
+export const BLOWOUT_LABEL = 'Blowout';
+
+/** The labels offered on every sport and market, whatever else is. */
+export const ALWAYS_LABELS = [COACHING_LABEL, BULLSHIT_LABEL, BLOWOUT_LABEL];
+
 /** Starter labels per sport, moneyline only for now (other markets get only the labels already used there). */
 const MONEYLINE: Record<'nba' | 'football', [string, StarterTone][]> = {
   nba: [

@@ -268,6 +268,7 @@ export interface DutchDraftRow {
   cashout?: string;
   label?: string;
   labelWhy?: string;
+  labelReasons?: string[];
 }
 
 export interface DutchDraft {
@@ -449,6 +450,7 @@ export function draftToBets(d: DutchDraft, lastBook: string, dutchId: string, to
       cashout: result === 'cash-out' ? parseNumber(r.cashout ?? '') : null,
       label: r.label ?? '',
       labelWhy: r.labelWhy ?? '',
+      labelReasons: r.labelReasons ?? [],
       overtime: combo ? null : (legs[0]!.l.overtime ?? null),
       preAnalysis: '',
       liveAnalysis: '',
@@ -537,7 +539,7 @@ export function planDutchEdit(d: DutchDraft, original: Bet[], lastBook: string, 
     const { unitSize: _drop, ...rest } = input;
     void _drop;
     const unit = old.money === input.money ? {} : { unitSize: sizes[input.money] };
-    plan.updates.push({ id: old.id, patch: { ...rest, ...unit, result: old.result, cashout: old.cashout, preAnalysis: old.preAnalysis, liveAnalysis: old.liveAnalysis, postAnalysis: old.postAnalysis, label: old.label, labelLink: old.labelLink ?? '', labelWhy: old.labelWhy ?? '', overtime: old.overtime ?? null, confidence: old.confidence ?? null, confidenceAt: old.confidenceAt ?? null, fullOdds: old.fullOdds ?? null, legs, ...(input.type === old.type && (old.type === 'combination' || isLeg(old.legs[0]?.selection ?? '', input.legs[0]!.selection)) ? partKept(input, old) : {}) } });
+    plan.updates.push({ id: old.id, patch: { ...rest, ...unit, result: old.result, cashout: old.cashout, preAnalysis: old.preAnalysis, liveAnalysis: old.liveAnalysis, postAnalysis: old.postAnalysis, label: old.label, labelLink: old.labelLink ?? '', labelWhy: old.labelWhy ?? '', labelReasons: old.labelReasons ?? [], overtime: old.overtime ?? null, confidence: old.confidence ?? null, confidenceAt: old.confidenceAt ?? null, fullOdds: old.fullOdds ?? null, legs, ...(input.type === old.type && (old.type === 'combination' || isLeg(old.legs[0]?.selection ?? '', input.legs[0]!.selection)) ? partKept(input, old) : {}) } });
   }
   const kept = new Set(d.rows.map((r) => r.betId).filter(Boolean));
   plan.deletes = original.filter((b) => !kept.has(b.id)).map((b) => b.id);

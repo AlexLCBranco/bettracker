@@ -23,6 +23,7 @@ import { shotLine } from '@/lib/shotRow';
 import { tidyText } from '@/lib/tidy';
 import type { Bet } from '@/lib/types';
 import { formatUnits } from '@/lib/units';
+import { whyText } from '@/lib/labelReasons';
 import { LabelChip } from './Annotator';
 import { twinRow } from '@/lib/twice';
 import { TwiceChip } from './SplitShot';
@@ -262,7 +263,7 @@ function BetDetail({ row, bets: shown, onClose, onOpen }: { row: BetRow; bets: B
           {card.noBrainer && <NoBrainerChip />}
           {row.kind === 'bet' && <ConfidenceMark bet={row.bet} />}
           <OccasionChips tags={groupTags(bets)} />
-          {label.trim() && <LabelChip label={label} bets={bets} link={row.kind === 'bet' ? row.bet.labelLink : groupLink(note)} why={row.kind === 'bet' ? row.bet.labelWhy : undefined} />}
+          {label.trim() && <LabelChip label={label} bets={bets} link={row.kind === 'bet' ? row.bet.labelLink : groupLink(note)} why={row.kind === 'bet' ? whyText(row.bet.label, row.bet.labelReasons, row.bet.labelWhy) : whyText(label, note?.labelReasons)} />}
         </div>
       </div>
 

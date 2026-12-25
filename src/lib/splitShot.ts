@@ -160,7 +160,7 @@ export function partsOf(group: string, all: Bet[]): { n: number; bets: Bet[] }[]
 export const alike = (b: Bet, was = b.splitFrom?.bet) =>
   JSON.stringify([
     was, b.book, b.placedDate, b.gameDate, b.type, b.situation, b.odds, b.fullOdds ?? null, b.result, b.preAnalysis, b.liveAnalysis, b.postAnalysis, b.betText, b.money, b.banked, b.ladder, b.wouldHave,
-    b.unitSize, b.label, b.labelLink ?? '', b.labelWhy ?? '', !!b.noBrainer, b.confidence ?? null, !!b.tvGame, b.special ?? null, b.part ?? 'full', b.timeLeft ?? '', b.overtime ?? null, !!b.dutchId, !!b.rolloverId,
+    b.unitSize, b.label, b.labelLink ?? '', b.labelWhy ?? '', b.labelReasons ?? [], !!b.noBrainer, b.confidence ?? null, !!b.tvGame, b.special ?? null, b.part ?? 'full', b.timeLeft ?? '', b.overtime ?? null, !!b.dutchId, !!b.rolloverId,
     b.legs.map((l) => [l.sport, l.game, l.market, l.selection, l.odds, l.result, l.actual, l.part ?? 'full', l.timeLeft ?? '', l.had ?? null, l.overtime ?? null, !!l.noBrainer]),
   ]);
 export const noteText = (n: DutchNote | undefined) => {

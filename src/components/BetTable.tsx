@@ -59,6 +59,7 @@ import { DUTCH_TYPE_LABEL, dutchLabel, dutchTexts, groupLink, rolloverLabel } fr
 import { dutchName, dutchTag, dutchType, dutchWord, isDutchIsh, rolloverName, rungNames, typedDutchName } from '@/lib/dutchName';
 import { DUTCH_LEVEL_LABEL, dutchLevel } from '@/lib/dutchLevel';
 import { normalize } from '@/lib/autocomplete';
+import { whyText } from '@/lib/labelReasons';
 import { Annotator, LabelChip, LossLine } from './Annotator';
 import { BankOnWinMark } from './BankOnWin';
 import { ladderLegCount, playingDutch, playingRung } from '@/lib/ladderLegs';
@@ -1140,7 +1141,7 @@ function DutchGroup({ bets, dutchId, twin, was, day, folds, selected, multi, des
             {/* BT-116: a ticked dutch, not settled or banked yet */}
             {pending.length > 0 && bets.some((b) => b.bankOnWin) && !bets.some((b) => b.rolloverId) && <BankOnWinMark bets={bets} />}
             <MissionMark bets={bets} />
-            {label && <LabelChip label={label} bets={bets} link={groupLink(dutchNotes[dutchId])} />}
+            {label && <LabelChip label={label} bets={bets} link={groupLink(dutchNotes[dutchId])} why={whyText(label, dutchNotes[dutchId]?.labelReasons)} />}
             {twin ? bets[0]!.pair ? <TwiceChip /> : <HalvesChip /> : <PartChip bets={bets} />}
             <DescriptionMark rowKey={key} bets={bets} control={desc} own={dutchTexts(dutchNotes[dutchId])} />
             {isSituation(situation) && <SituationTag bets={bets} situation={situation} />}
@@ -1482,7 +1483,7 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, folds, selected,
             marks: (
               <>
                 {whatIfButton}
-                {label && normalize(label) !== normalize(one.bet.label) && <LabelChip label={label} bets={raw} link={groupLink(dutchNotes[rolloverId])} />}
+                {label && normalize(label) !== normalize(one.bet.label) && <LabelChip label={label} bets={raw} link={groupLink(dutchNotes[rolloverId])} why={whyText(label, dutchNotes[rolloverId]?.labelReasons)} />}
                 <DescriptionMark rowKey={key} bets={raw} control={desc} own={dutchTexts(dutchNotes[rolloverId])} />
               </>
             ),
@@ -1553,7 +1554,7 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, folds, selected,
               </>
             )}
             {bets.length > 1 && groupNoBrainer(bets, true) && <NoBrainerChip />}
-            {label && <LabelChip label={label} bets={raw} link={groupLink(dutchNotes[rolloverId])} />}
+            {label && <LabelChip label={label} bets={raw} link={groupLink(dutchNotes[rolloverId])} why={whyText(label, dutchNotes[rolloverId]?.labelReasons)} />}
             {isSituation(situation) && <SituationTag bets={raw} situation={situation} />}
             <DescriptionMark rowKey={key} bets={raw} control={desc} own={dutchTexts(dutchNotes[rolloverId])} />
           </div>
@@ -2170,7 +2171,7 @@ function BetRow({ b, twin, was, day, folds, selected, multi, desc, select, settl
   const pending = b.result === 'pending';
   const returns = pending ? `Returns ${formatMoney(winReturn(b), profitMoney(b.money))} if it wins` : undefined;
   // BT-27: the label chip (a split shows its own only when it differs from the dutch's), a solo's actual, losing legs
-  const chip = b.label && !(nested && normalize(b.label) === normalize(split.sharedLabel) && !b.labelLink && !b.labelWhy) ? b.label : '';
+  const chip = b.label && !(nested && normalize(b.label) === normalize(split.sharedLabel) && !b.labelLink && !b.labelWhy && !b.labelReasons?.length) ? b.label : '';
   // BT-207: a solo's pick as a leg: its text may be the bet's only
   const soloLeg: Leg | null = solo && leg0 ? { ...leg0, selection: pickText(leg0.selection, b.betText), part: b.part, had: b.had, result: b.result } : null;
   // the pick whose "Had coming in" box is open, by its place
@@ -2263,7 +2264,7 @@ function BetRow({ b, twin, was, day, folds, selected, multi, desc, select, settl
               {!nested && <OccasionChips tags={occasionTags(b)} />}
               <MissionMark bets={[b]} />
               {pending && b.bankOnWin && !b.rolloverId && !b.dutchId && <BankOnWinMark bet={b} />}
-              {chip && <LabelChip label={chip} bets={[b]} link={b.labelLink} why={b.labelWhy} />}
+              {chip && <LabelChip label={chip} bets={[b]} link={b.labelLink} why={whyText(b.label, b.labelReasons, b.labelWhy)} />}
               {/* BT-52: a dutch split or a chain's bet has its own notes, opened by hand (the switch opens its row's) */}
               {shot ? shot.marks : <DescriptionMark rowKey={key} bets={[b]} control={desc} byHand={nested || !!link} />}
               <WouldaChip bet={b} fmt={inUnits} />

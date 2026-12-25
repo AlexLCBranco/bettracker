@@ -18,23 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-216 — New labels: "UNDENIABLE BULLSHIT" with its reasons, and "Blowout"
-**In short:** Two new ready-made labels: "UNDENIABLE BULLSHIT", which opens a box of reasons to tick, and "Blowout" for the ones you could half see coming.
-**Batch:** M
-**Why (owner, 2026-12-24):** "undeniable bullshit opens like a new box of new stuff like shockingly bad field goal percentage or foul trouble or unexpected blowout". And: "blowout should get something similar unexpected blowout and blowout are a little different some blowouts u can kinda anticipate".
-**Read in the code (Claude chat):** `src/lib/labelStarters.ts` has one label offered on every sport and market, `COACHING_LABEL` ("OBJECTIVELY HORRIBLE COACHING DECISION", red, the cursor goes to its "why"); the injury label has its own button and chip (`src/lib/injury.ts`, `Annotator.tsx`). A label's "why" is one line of text (`labelWhy.ts`). There is no "bullshit" or "blowout" label.
-**What:**
-1. "UNDENIABLE BULLSHIT": offered in the Label box on every sport and market, next to the coaching one, written in capitals like it, red.
-2. Picking it opens a small box of reasons, each a tick, several allowed: "Shockingly bad field goal percentage", "Foul trouble", "Unexpected blowout". Under them one line to type another reason; a typed reason is offered as a tick from then on. The list lives in one file, easy to add to. The label's own "why" line stays for free words.
-3. The reasons are saved with the bet as a list, not read back out of free text, so Analytics (BT-217) counts them exactly. The chip's hover shows them.
-4. "Blowout": a plain ready-made label, offered on every sport and market, red. It is the blowout he could kind of see coming. The unexpected kind is the reason of the same name under UNDENIABLE BULLSHIT, so the two are never the same click.
-5. Both work wherever a label does: a bet, a dutch as a whole, a rollover or ladder as a whole (`dutchNotes`), the bet form and the row's editor, and on the game board's notes if labels show there.
-6. Nothing changes for a bet that already has "blowout" typed by hand: it reads as the new label (case and accents ignored, as `isInjuryLabel` does for its words).
-
-Claude chat's choices, not the owner's words: capitals for the new label; "Blowout" alone meaning the expected kind and the unexpected kind living only as a reason. Say so in the report.
-**Tests:** unit: the reasons list, a typed reason offered afterwards, "blowout" in any case read as the label. e2e: pick UNDENIABLE BULLSHIT, tick two reasons, reload: both ticked and in the chip's hover; pick "Blowout" on a dutch as a whole.
-**Estimate:** build ~45 min · suite ~5 min
-
 ### BT-217 — Analytics: a line each for injuries, coaching decisions, bullshit and blowouts
 **In short:** Under the Overtime line on Analytics, four more lines say how many bets an injury, a coaching decision, undeniable bullshit and a blowout took, and what your net would be without them.
 **Batch:** M

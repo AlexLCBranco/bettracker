@@ -5,7 +5,7 @@
 
 import { formatDate } from './dates';
 import { sharedLegNames, isLeg, type DraftLeg, type DutchDraft, type DutchDraftRow } from './dutch';
-import type { DutchNote, DutchNotePatch } from './dutchNotes';
+import { noteReasons, type DutchNote, type DutchNotePatch } from './dutchNotes';
 import { DUTCH_START_STAKE } from './dutching';
 import { asLegs } from './ladderLegs';
 import { formatOdds, type OddsFormat } from './money';
@@ -116,7 +116,7 @@ export function toolWithDutch(was: ToolState, from: { dutch: string; bets: Bet[]
     const [first, ...legs] = all[i]!.filter((l) => !isShared(l)).map(text);
     const full = placedOdds(b);
     const product = all[i]!.reduce<number | null>((p, l) => (p == null || l.odds == null ? null : p * l.odds), 1);
-    const split: SplitCopy = { book: b.book, result: b.result, legs: all[i]!.length, paid: b.result === 'cash-out' && b.cashout != null && b.stake > 0 ? b.cashout / b.stake : null, label: b.label, labelWhy: b.labelWhy ?? '' };
+    const split: SplitCopy = { book: b.book, result: b.result, legs: all[i]!.length, paid: b.result === 'cash-out' && b.cashout != null && b.stake > 0 ? b.cashout / b.stake : null, label: b.label, labelWhy: b.labelWhy ?? '', labelReasons: b.labelReasons ?? [] };
     return { ...first!, legs, split, ...(all[i]!.length > 1 && (product == null || round2(product) !== round2(full)) ? { total: formatOdds(full) } : {}) };
   });
   // the same leg on every split has one result: the first split that knows it says it
@@ -143,7 +143,7 @@ export function toolWithDutch(was: ToolState, from: { dutch: string; bets: Bet[]
       noBrainer: bets.some((b) => b.noBrainer),
       tvGame: bets.some((b) => b.tvGame),
       special: bets.find((b) => b.special)?.special ?? null,
-      note: note ? { label: note.label, labelLink: note.labelLink ?? null, name: note.name ?? null, type: note.type ?? null, preAnalysis: note.preAnalysis, liveAnalysis: note.liveAnalysis, postAnalysis: note.postAnalysis } : null,
+      note: note ? { label: note.label, labelLink: note.labelLink ?? null, labelReasons: note.labelReasons ?? null, name: note.name ?? null, type: note.type ?? null, preAnalysis: note.preAnalysis, liveAnalysis: note.liveAnalysis, postAnalysis: note.postAnalysis } : null,
       before: old ? { ...rest, copied: { ...old, before: undefined } } : rest,
     },
   };
@@ -180,7 +180,7 @@ export function withCopied(draft: DutchDraft, c: ToolCopy, splits: { split?: Spl
     const whole = !!split && now.length === split.legs && now.every((l) => l.copy);
     const said = whole ? split.result : resultOf(now.map((l) => l.copy?.result));
     const result = playing ? legResult(said) : said;
-    return { ...r, legs, result, book: split?.book || null, cashout: result === 'cash-out' && split?.paid != null ? String(round2(split.paid * r.stake)) : '', label: split?.label ?? '', labelWhy: split?.labelWhy ?? '' };
+    return { ...r, legs, result, book: split?.book || null, cashout: result === 'cash-out' && split?.paid != null ? String(round2(split.paid * r.stake)) : '', label: split?.label ?? '', labelWhy: split?.labelWhy ?? '', labelReasons: split?.labelReasons ?? [] };
   });
   const every = [...rows.flatMap((r) => r.legs), ...sharedLegs];
   return {
@@ -227,6 +227,6 @@ export function setCopiedLegResult(d: DutchDraft, i: number | null, k: number, r
 /** The dutch's name, label and notes as they are saved; null = it has none. */
 export function noteToSave(note: DutchNotePatch | undefined): DutchNotePatch | null {
   if (!note) return null;
-  const n = { ...note, ...(note.label?.trim() ? {} : { labelLink: null }) };
+  const n = { ...note, ...(note.label?.trim() ? {} : { labelLink: null }), labelReasons: noteReasons(note.label, note.labelReasons) };
   return Object.values(n).some((v) => (typeof v === 'string' ? v.trim() : v != null)) ? n : null;
 }

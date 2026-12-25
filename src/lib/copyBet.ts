@@ -16,7 +16,7 @@ import { tidyText, type NameCasing } from './tidy';
 import type { Bet, PlannedBet, Result } from './types';
 
 /** What a copy fills. `confidence` comes from a planned pick only (BT-183), as with "Place". */
-const COPIED = ['odds', 'type', 'legs', 'sport', 'game', 'market', 'selection', 'betText', 'part', 'timeLeft', 'had', 'book', 'situation', 'gameDate', 'tvGame', 'special', 'noBrainer', 'confidence', 'result', 'cashout', 'actual', 'overtime', 'label', 'labelWhy', 'placedDate'] as const;
+const COPIED = ['odds', 'type', 'legs', 'sport', 'game', 'market', 'selection', 'betText', 'part', 'timeLeft', 'had', 'book', 'situation', 'gameDate', 'tvGame', 'special', 'noBrainer', 'confidence', 'result', 'cashout', 'actual', 'overtime', 'label', 'labelWhy', 'labelReasons', 'placedDate'] as const;
 export type Copied = Partial<Pick<BetForm, (typeof COPIED)[number]>>;
 
 export type DutchSource = { kind: 'dutch'; dutch: string; bets: Bet[]; name: string };
@@ -96,15 +96,15 @@ export const cashText = (rate: number, stake: number | null): string => (stake ?
 export function copyOf(from: PickSource): Copied {
   if (from.kind === 'planned') return { ...pickForm([from.pick]), legs: [] };
   if (from.kind === 'settled') {
-    const { odds, type, legs, sport, game, market, selection, betText, part, timeLeft, had, book, situation, gameDate, tvGame, special, noBrainer, result, actual, overtime, label, labelWhy, placedDate } = formFromBet(from.bet);
-    return { odds, type, legs, ...(type === 'solo' ? { sport, game, market, selection } : {}), betText, part, timeLeft, had, book, situation, gameDate, tvGame, special, noBrainer, result, actual, overtime, label, labelWhy, placedDate };
+    const { odds, type, legs, sport, game, market, selection, betText, part, timeLeft, had, book, situation, gameDate, tvGame, special, noBrainer, result, actual, overtime, label, labelWhy, labelReasons, placedDate } = formFromBet(from.bet);
+    return { odds, type, legs, ...(type === 'solo' ? { sport, game, market, selection } : {}), betText, part, timeLeft, had, book, situation, gameDate, tvGame, special, noBrainer, result, actual, overtime, label, labelWhy, labelReasons, placedDate };
   }
   const { odds, type, legs, sport, game, market, selection, betText, part, timeLeft, had, book, situation, tvGame, special, noBrainer } = duplicateForm(from.bet);
   return { odds, type, legs, ...(type === 'solo' ? { sport, game, market, selection } : {}), betText, part, timeLeft, had, book, situation, gameDate: formatDate(from.bet.gameDate), tvGame, special, noBrainer };
 }
 
 /** A field left out is one at its default. */
-const DEFAULTS: Partial<Record<(typeof COPIED)[number], unknown>> = { part: 'full', timeLeft: '', had: '', tvGame: false, special: null, confidence: null, overtime: null, labelWhy: '' };
+const DEFAULTS: Partial<Record<(typeof COPIED)[number], unknown>> = { part: 'full', timeLeft: '', had: '', tvGame: false, special: null, confidence: null, overtime: null, labelWhy: '', labelReasons: [] };
 /** As compared: an odds box writes "4.40" as "4.4" when it is left, which is not typing. */
 const read = (k: (typeof COPIED)[number], v: unknown): unknown => {
   if (k === 'odds') return oddsFromText(v as string) ?? v;

@@ -160,7 +160,7 @@ export function parseImport(raw: unknown, now = new Date().toISOString()): Parse
 
 const CSV_COLUMNS = [
   'placed_date', 'game_date', 'book', 'type', 'situation', 'sport', 'game', 'market', 'selection', 'bet_text',
-  'stake', 'odds', 'result', 'cashout', 'profit', 'legs', 'pre_analysis', 'live_analysis', 'post_analysis', 'id', 'dutch_id', 'money', 'label', 'actual', 'rollover_id', 'banked', 'ladder', 'would_have', 'unit_size', 'no_brainer', 'label_link', 'part', 'time_left', 'overtime', 'label_why', 'tv_game', 'special', 'confidence', 'confidence_at', 'had',
+  'stake', 'odds', 'result', 'cashout', 'profit', 'legs', 'pre_analysis', 'live_analysis', 'post_analysis', 'id', 'dutch_id', 'money', 'label', 'actual', 'rollover_id', 'banked', 'ladder', 'would_have', 'unit_size', 'no_brainer', 'label_link', 'part', 'time_left', 'overtime', 'label_why', 'tv_game', 'special', 'confidence', 'confidence_at', 'had', 'label_reasons',
 ] as const;
 
 function cell(v: string | number | null): string {
@@ -179,6 +179,7 @@ export function toCSV(bets: Bet[]): string {
       b.stake, b.odds, b.result, b.cashout, b.result === 'pending' ? null : ownProfit(b), b.legs.length, b.preAnalysis, b.liveAnalysis, b.postAnalysis, b.id, b.dutchId, b.money, b.label, joinLegs(b.legs, 'actual'), b.rolloverId, b.banked ? 1 : 0, b.ladder ? JSON.stringify(b.ladder) : null, b.wouldHave, b.unitSize, b.noBrainer ? 1 : 0, b.labelLink ?? '', b.part ?? 'full', b.timeLeft ?? '', overtimeOf(b) ?? '', b.labelWhy ?? '', b.tvGame ? 1 : 0, (b.special ?? []).join(' | '), b.confidence ?? null, b.confidenceAt ?? null,
       // BT-207: one per leg, in the legs' order
       b.legs.some((l) => l.had != null) ? b.legs.map((l) => l.had ?? '').join(' | ') : '',
+      (b.labelReasons ?? []).join(' | '),
     ].map(cell).join(','),
   );
   return '﻿' + [CSV_COLUMNS.join(','), ...rows].join('\r\n') + '\r\n';

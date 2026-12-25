@@ -5,6 +5,7 @@ import { sharedLabel } from './actuals';
 import { normalize } from './autocomplete';
 import { notesOf, type Texts } from './descriptions';
 import { cleanLink } from './labelLink';
+import { cleanReasons, reasonsFor } from './labelReasons';
 import type { Bet } from './types';
 
 export interface DutchNote extends Texts {
@@ -20,6 +21,8 @@ export interface DutchNote extends Texts {
   type?: DutchType | null;
   /** BT-86: the link its own label carries; null = none. */
   labelLink?: string | null;
+  /** BT-216: the reasons ticked under its own label; null = none. */
+  labelReasons?: string[] | null;
 }
 
 /** BT-85: every split about the same player, or anything else. Only these two (the owner's words). */
@@ -31,13 +34,19 @@ export const isDutchType = (v: unknown): v is DutchType => (DUTCH_TYPES as reado
 export type DutchNotes = Record<string, DutchNote>;
 export type DutchNotePatch = Partial<Omit<DutchNote, 'dutchId'>>;
 
-export const emptyDutchNote = (dutchId: string): DutchNote => ({ dutchId, label: null, name: null, type: null, labelLink: null, preAnalysis: '', liveAnalysis: '', postAnalysis: '' });
+export const emptyDutchNote = (dutchId: string): DutchNote => ({ dutchId, label: null, name: null, type: null, labelLink: null, labelReasons: null, preAnalysis: '', liveAnalysis: '', postAnalysis: '' });
 
 /** The label shown on the dutch row: its own, else (never set) the one every split shares. */
 export const dutchLabel = (note: DutchNote | undefined, bets: Bet[]): string => note?.label ?? sharedLabel(bets);
 
 /** BT-86: the link the dutch's (or rollover's) own label carries; '' = none. */
 export const groupLink = (note: DutchNote | undefined): string => note?.labelLink ?? '';
+
+/** BT-216: the reasons as a note keeps them: null when there are none, or the label has none. */
+export const noteReasons = (label: string | null | undefined, reasons: string[] | null | undefined): string[] | null => {
+  const list = reasonsFor(label, reasons);
+  return list.length ? list : null;
+};
 
 /** The dutch's own three notes ('' each when it has none). */
 export const dutchTexts = (note: DutchNote | undefined): Texts => notesOf(note ?? {});
@@ -82,6 +91,10 @@ export function readDutchPatch(raw: unknown): { ok: true; dutchId: string; patch
   if ('name' in r) patch.name = cleanName(r.name);
   if ('type' in r) patch.type = isDutchType(r.type) ? r.type : null;
   if ('labelLink' in r) patch.labelLink = cleanLink(r.labelLink) || null;
+  if ('labelReasons' in r) {
+    const list = cleanReasons(r.labelReasons);
+    patch.labelReasons = list.length ? list : null;
+  }
   for (const k of ['preAnalysis', 'liveAnalysis', 'postAnalysis'] as const) if (k in r) patch[k] = cleanText(r[k]);
   return { ok: true, dutchId: r.dutchId, patch };
 }

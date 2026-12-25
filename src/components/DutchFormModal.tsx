@@ -27,6 +27,7 @@ import { useDropOriginal } from './DropOriginal';
 import { OvertimePicker } from './OvertimePicker';
 import { FORM_WINDOW, FormBar } from './FormBar';
 import { TwiceLine, TwiceTick } from './TwiceTick';
+import { ReasonsBox } from './ReasonsBox';
 import { useTwice } from './useTwice';
 import { pairInputs, tied } from '@/lib/twice';
 import { ladderSource } from '@/lib/ladderStart';
@@ -206,7 +207,7 @@ function Body() {
         // the new splits first: refused, the rung stays as it was
         const made = await createMany(rungTwin ? rest.flatMap((i, k) => tied(i, restToo[k]!)) : rest);
         // the rung keeps a label of its own; else the copied split's goes on it
-        const labelled = (r: Bet, i: BetInput): Partial<BetInput> => ({ ...firstSplitPatch(i), ...(i.label && !r.label ? { label: i.label, labelWhy: i.labelWhy } : {}) });
+        const labelled = (r: Bet, i: BetInput): Partial<BetInput> => ({ ...firstSplitPatch(i), ...(i.label && !r.label ? { label: i.label, labelWhy: i.labelWhy, labelReasons: i.labelReasons } : {}) });
         const mine = await update(rung.id, labelled(rung, first!), {});
         return [mine, ...(rungTwin ? [await update(rungTwin.id, labelled(rungTwin, firstToo!), {})] : []), ...made];
       });
@@ -436,6 +437,7 @@ function Body() {
                             <Autocomplete className="field py-0.5 text-xs" value={r.label ?? ''} onChange={(v) => setRow(i, { label: v })} getSuggestions={(q) => suggestFor('label', q, d.sport)} placeholder="Label" aria-label={`Selection ${i + 1} label`} />
                           </span>
                           {r.label?.trim() && <input className="field w-56 py-0.5 text-xs" value={r.labelWhy ?? ''} maxLength={200} onChange={(e) => setRow(i, { labelWhy: e.target.value })} placeholder="Why this label" aria-label={`Selection ${i + 1} label why`} />}
+                          <ReasonsBox label={r.label ?? ''} value={r.labelReasons ?? []} onChange={(v) => setRow(i, { labelReasons: v })} name={`Selection ${i + 1} reasons`} />
                         </div>
                       </td>
                     </tr>
@@ -542,7 +544,9 @@ function Body() {
             <L label="Dutch label">
               <Autocomplete value={d.note?.label ?? ''} onChange={(v) => setNote({ label: v, labelLink: null })} getSuggestions={(q) => suggestFor('label', q, d.sport)} aria-label="Dutch label" />
             </L>
-            <span className="hidden md:block" />
+            <div>
+              <ReasonsBox label={d.note?.label ?? ''} value={d.note?.labelReasons ?? []} onChange={(v) => setNote({ labelReasons: v })} name="Dutch reasons" />
+            </div>
             {(['preAnalysis', 'liveAnalysis', 'postAnalysis'] as const).map((k) => (
               <L key={k} label={NOTE_LABEL[k]}>
                 <textarea className="field min-h-16" value={d.note?.[k] ?? ''} onChange={(e) => setNote({ [k]: e.target.value })} aria-label={`Dutch ${NOTE_LABEL[k]} note`} />

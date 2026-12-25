@@ -28,6 +28,8 @@ export interface SplitCopy {
   paid: number | null;
   label: string;
   labelWhy: string;
+  /** Missing in a calculation saved before BT-216. */
+  labelReasons?: string[];
 }
 
 export interface LegText {
