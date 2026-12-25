@@ -170,7 +170,7 @@ function rowsOf(id: string, bets: Bet[], o: LaddersInput): LadderRow[] {
         const whole = asRung(splits);
         return [
           ...(splits[0] === b
-            ? [{ ...lineRow('rung', String(at + 1), dutchLine(splits, o), whole.money, rowUrl(`bet:${b.id}`)), ...(more ? { note: `+ ${formatMoney(more, whole.money)} added` } : {}) }]
+            ? [{ ...lineRow('rung', String(at + 1), dutchLine(splits, o), whole.money, rowUrl(`bet:${b.id}`)), ...(splits.some((x) => x.noBrainer) ? { noBrainer: true } : {}), ...(more ? { note: `+ ${formatMoney(more, whole.money)} added` } : {}) }]
             : []),
           lineRow('leg', '', { ...splitLine(b, splits, { names: o.names }), ...(b.noBrainer ? { noBrainer: true } : {}) }, undefined, rowUrl(`bet:${b.id}`)),
           ...singles.map((l, j) => lineRow('leg', '', legLine(l, j, b, o.names), undefined, boardMark(l, b.gameDate, schedule, teams)?.url)),

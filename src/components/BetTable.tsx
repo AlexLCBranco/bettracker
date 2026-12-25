@@ -1818,6 +1818,9 @@ function DutchRungRow({ splits, n, groupTone: rail, current, selected, onSelect,
   const ish = isDutchIsh(splits);
   const profitOf = (bets: Bet[]) => bets.reduce((t, b) => t + ownProfit(b), 0);
   const multiWin = multiWinLabel(splits);
+  // BT-201: marked as a whole, as a dutch outside a ladder
+  const nb = isNoBrainer(splits);
+  const toggleNB = useToggleNoBrainer();
   const cashing = unfolded ? undefined : splits.find((b) => b.id === settle.cashoutFor);
   const hiddenItems: MenuItem[] = unfolded
     ? []
@@ -1830,7 +1833,7 @@ function DutchRungRow({ splits, n, groupTone: rail, current, selected, onSelect,
         ...splits.flatMap((b) => (b.result === 'pending' ? [{ label: `Cash out ${tidyText(ownText(b.betText || betLabel(b), singles), names)}`, icon: RESULT_ICON['cash-out']!, settle: true, onClick: () => settle.startCashout(b.id) }] : [])),
       ];
   return (
-    <tr className={`${ROW} ${last ? GROUP_END : ''}`} data-testid="dutch-rung-row" data-dutch-id={id} data-child data-selected={selected || undefined} data-tone={tone} data-money={money} onClick={() => onSelect()}>
+    <tr className={`${ROW} ${last ? GROUP_END : ''} ${nb ? NB_TINT : ''}`} data-no-brainer={nb || undefined} data-testid="dutch-rung-row" data-dutch-id={id} data-child data-selected={selected || undefined} data-tone={tone} data-money={money} onClick={() => onSelect()}>
       <td className={`relative px-1 align-top ${TONE_RAIL[rail]}`}>
         <Connector last={last} />
         <span className="relative ml-3 inline-flex pt-1">
@@ -1849,6 +1852,7 @@ function DutchRungRow({ splits, n, groupTone: rail, current, selected, onSelect,
             <span data-testid="dutch-name">{dutchName(dutchNotes[id], splits, names)}</span>
             <span className="ml-1 whitespace-nowrap text-xs font-normal text-zinc-500">×{splits.length}</span>
             {multiWin && <span className="ml-1.5 inline-block whitespace-nowrap rounded bg-emerald-400/20 px-1 align-[1px] text-[10px] font-bold uppercase leading-4 tracking-wide text-emerald-200">{multiWin}</span>}
+            {nb && <NoBrainerChip />}
           </div>
         </div>
         <DutchIfs bets={splits} unitBets={ub} money={money} />
@@ -1881,7 +1885,7 @@ function DutchRungRow({ splits, n, groupTone: rail, current, selected, onSelect,
             <DutchSettleButtons dutchId={id} bets={waiting} onSettle={(a) => settle.settleDutch(id, waiting, a)} />
           )}
           <span className={HOVER_ONLY} data-testid="row-actions">
-            <RowMenu label="More dutch actions" onPoint={() => onSelect(true)} items={[...dutchSettleItems(id, waiting, settle), ...hiddenItems, { label: 'Remove from ladder', icon: '⤓', onClick: () => rollover.detach(splits[0]!) }]} />
+            <RowMenu label="More dutch actions" onPoint={() => onSelect(true)} items={[...dutchSettleItems(id, waiting, settle), ...hiddenItems, { label: nb ? 'Remove no brainer' : 'Mark no brainer', icon: '★', onClick: () => void toggleNB(splits) }, { label: 'Remove from ladder', icon: '⤓', onClick: () => rollover.detach(splits[0]!) }]} />
           </span>
         </span>
         )}

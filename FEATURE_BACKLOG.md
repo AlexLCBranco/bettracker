@@ -18,15 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-201 — A dutch rung shows its "No brainer" mark on its own line
-**In short:** In a ladder, the line of a dutch that is a no brainer carries the mark and the tint, like a dutch outside a ladder.
-**Batch:** J
-**Why (owner, 2026-12-24, on "Rung 1 · Dutch · Acuff 30 pts or 10 ass"):** "i should get the no brainer label here on the 1st line".
-**Read in the code (Claude chat):** a dutch is marked as a whole (`src/lib/noBrainer.ts`). Outside a ladder its main line shows the chip and the tint; as a rung, only the two splits show them.
-**What:** The rung's line shows the "No brainer" chip after the name and takes `NB_TINT`, on the Bets page, the Ladders page and the whiteboard's ladder card. The splits keep theirs.
-**Tests:** e2e: a ladder whose rung 1 is a marked dutch shows the chip on the rung line in both pages; card test for the pill.
-**Estimate:** build ~15 min · suite ~5 min
-
 ### BT-202 — The ladder list for the whiteboard: finished ladders too
 **In short:** The list the whiteboard picks a ladder from also gives the ladders that are over, after the open ones.
 **Batch:** J

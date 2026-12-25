@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-24
+- BT-201 — A dutch rung shows its "No brainer" mark on its own line (v0.261.1)
+  In a ladder, the line of a dutch that is a no brainer has the mark and the yellow tint, on the Bets page, the Ladders page and the whiteboard's card, and its ⋯ menu puts the mark on or off.
 - BT-200 — Inside a ladder, hide a rung's splits or legs (v0.261.0)
   A rung that is a dutch has its own arrow, and "Hide splits" on the Ladders page ("Hide legs" on Bets) folds every rung while the rungs stay in view; a folded dutch rung still settles and cashes out from its line.
 - BT-210 — Today's band: a link to NBA Nightly (v0.260.0)

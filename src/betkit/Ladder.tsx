@@ -28,7 +28,7 @@ function Row({ row: r }: { row: LadderRow }) {
   const grey = r.kind === 'skipped' || r.kind === 'planned';
   return (
     <div
-      className={`grid items-center gap-x-2 border-t px-2.5 py-[3px] text-xs leading-[18px] tabular-nums [overflow-wrap:anywhere] ${rung ? 'border-t-zinc-700' : 'border-t-zinc-800'} ${TONE_RAIL[grey ? 'pending' : r.pill.tone]} ${grey ? 'opacity-55' : ''}`}
+      className={`grid items-center gap-x-2 border-t px-2.5 py-[3px] text-xs leading-[18px] tabular-nums [overflow-wrap:anywhere] ${rung ? 'border-t-zinc-700' : 'border-t-zinc-800'} ${TONE_RAIL[grey ? 'pending' : r.pill.tone]} ${grey ? 'opacity-55' : ''} ${rung && r.noBrainer ? 'bg-yellow-400/[0.12]' : ''}`}
       style={{ gridTemplateColumns: COLUMNS, minHeight: ROW_HEIGHT }}
       data-testid="ladder-row"
       data-kind={r.kind}

@@ -49,6 +49,17 @@ describe('one ladder', () => {
     expect(html).not.toMatch(/<button|<input/);
   });
 
+  it('BT-201: a dutch rung that is a no brainer has the pill and the tint on its own line', () => {
+    const split = (id: string, noBrainer: boolean) => rung(0, { id, dutchId: 'd1', betText: id, odds: 4, noBrainer });
+    const html = (nb: boolean) => text({ ladder: oneLadder('l1', { bets: [split('Acuff 30 pts', nb), split('Acuff 10 ass', nb)] })! });
+    const rungLine = (s: string) => s.split('data-testid="ladder-row"').find((x) => x.includes('data-kind="rung"'))!;
+    expect(rungLine(html(true))).toContain('No brainer');
+    expect(html(true).match(/bg-yellow-400\/\[0\.12\]/g)).toHaveLength(1);
+    // the ladder's own, the rung's, its two splits'
+    expect(html(true).match(/No brainer</g)).toHaveLength(4);
+    expect(html(false)).not.toContain('No brainer');
+  });
+
   it('BT-200: hideSplits leaves the rungs only; off unless asked', () => {
     const a = oneLadder('l1', { bets: [two, one] })!;
     const html = renderToStaticMarkup(createElement(LadderCard, { ladder: a, hideSplits: true }));
