@@ -463,6 +463,8 @@ function FormBody() {
   const potential = stake && odds ? winReturn({ stake, odds, money: f.money }) : 0;
   // BT-22: a team in two games on the game date (this bet's games and every other bet's)
   const filled = typedLegs(f.legs);
+  // BT-235: leg rows need the room; a ladder's rung does not change width with its type
+  const wide = f.type === 'combination' || !!rollover?.ladder;
   const gameDateISO = (f.gameDate.trim() ? parseDateInput(f.gameDate) : null) ?? (f.placedDate.trim() ? parseDateInput(f.placedDate) : null);
   const clashes = gameDateISO ? teamClashes(f.type === 'solo' ? [f.game] : f.legs.map((l) => l.game), gameDateISO, bets.filter((b) => b.id !== editing?.id)) : [];
   // BT-120: the game's national TV, from the NBA schedule ('' = not found or none); football gets its own occasions
@@ -488,7 +490,7 @@ function FormBody() {
         role="dialog"
         aria-modal="true"
         aria-label={editing ? 'Edit bet' : skipWas ? 'Edit skipped bet' : rollover ? (rollover.ladder ? 'Add ladder rung' : 'Add rollover leg') : 'New bet'}
-        className="card w-full max-w-3xl space-y-4 p-5"
+        className={`card w-full space-y-4 p-5 ${wide ? 'max-w-[1640px]' : 'max-w-3xl'}`}
         onKeyDown={onKeyDown}
         onSubmit={(e) => {
           e.preventDefault();
@@ -765,47 +767,51 @@ function FormBody() {
               </button>
             </div>
             {f.legs.map((l, i) => (
-              <div key={i} className="grid grid-cols-[repeat(4,minmax(0,1fr))_5rem_7rem_6rem_auto] items-end gap-2" data-testid="leg-row">
-                <L label={`Leg ${i + 1} sport`}>
-                  <Autocomplete value={l.sport} onChange={(v) => setLeg(i, { sport: v })} getSuggestions={(q) => suggestFor('sport', q)} aria-label={`Leg ${i + 1} sport`} />
-                </L>
-                <L label="Game">
-                  <Autocomplete value={l.game} onChange={(v) => setLeg(i, { game: v })} getSuggestions={(q) => suggestFor('game', q, l.sport)} aria-label={`Leg ${i + 1} game`} />
-                </L>
-                <L label="Market">
-                  <Autocomplete value={l.market} onChange={(v) => setLeg(i, { market: v })} getSuggestions={(q) => suggestFor('market', q, l.sport, l.game)} aria-label={`Leg ${i + 1} market`} />
-                </L>
-                <L label="Selection">
-                  <Autocomplete value={l.selection} onChange={(v) => setLeg(i, { selection: v })} getSuggestions={(q) => suggestFor('selection', q, l.sport, l.game)} aria-label={`Leg ${i + 1} selection`} onBlur={() => {
-                    const cut = withPartEnding(l.selection, l.timeLeft, l.had);
-                    if (cut) setLeg(i, { selection: cut.text, part: cut.part, timeLeft: cut.timeLeft, had: cut.had });
-                  }} />
-                </L>
-                <L label="Odds">
-                  <OddsInput value={l.odds} onChange={(v) => setLeg(i, { odds: v })} aria-label={`Leg ${i + 1} odds`} />
-                </L>
-                <L label="Result">
-                  <select className="field" value={l.result} onChange={(e) => setLeg(i, { result: e.target.value as LegForm['result'] })} aria-label={`Leg ${i + 1} result`}>
-                    {RESULTS.map((r) => (
-                      <option key={r} value={r}>
-                        {RESULT_LABEL[r]}
-                      </option>
-                    ))}
-                  </select>
-                </L>
-                <L label="Actual">
-                  <input className="field" value={l.actual} onChange={(e) => setLeg(i, { actual: e.target.value })} placeholder="11, 111-112" aria-label={`Leg ${i + 1} actual`} />
-                </L>
-                {/* BT-94: the leg's part of the game */}
-                <div className="col-span-full -mt-1 flex flex-wrap items-center gap-2">
-                  <PartChips small part={l.part} timeLeft={l.timeLeft} label={`Leg ${i + 1} part of game`} onChange={(part, timeLeft) => setLeg(i, { part, timeLeft })} had={l.had} onHad={(had) => setLeg(i, { had })} />
-                  <ActualHint leg={{ ...l, had: readHad(parseNumber(l.had ?? '')) }} />
-                  {/* BT-104 */}
-                  <OvertimePicker value={l.overtime ?? null} result={l.result} name={`leg ${i + 1}`} onChange={(overtime) => setLeg(i, { overtime })} />
-                  <label className="flex items-center gap-1 text-xs text-zinc-300">
-                    <input type="checkbox" checked={!!l.noBrainer} onChange={(e) => setLeg(i, { noBrainer: e.target.checked })} aria-label={`Leg ${i + 1} no brainer`} />
-                    No brainer
-                  </label>
+              <div key={i} className="flex items-start gap-2" data-testid="leg-row">
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex flex-wrap items-end gap-2">
+                    <L label={`Leg ${i + 1} sport`} className={LEG_BOX.sport}>
+                      <Autocomplete value={l.sport} onChange={(v) => setLeg(i, { sport: v })} getSuggestions={(q) => suggestFor('sport', q)} aria-label={`Leg ${i + 1} sport`} />
+                    </L>
+                    <L label="Game" className={LEG_BOX.game}>
+                      <Autocomplete value={l.game} onChange={(v) => setLeg(i, { game: v })} getSuggestions={(q) => suggestFor('game', q, l.sport)} aria-label={`Leg ${i + 1} game`} />
+                    </L>
+                    <L label="Market" className={LEG_BOX.market}>
+                      <Autocomplete value={l.market} onChange={(v) => setLeg(i, { market: v })} getSuggestions={(q) => suggestFor('market', q, l.sport, l.game)} aria-label={`Leg ${i + 1} market`} />
+                    </L>
+                    <L label="Selection" className={LEG_BOX.selection}>
+                      <Autocomplete value={l.selection} onChange={(v) => setLeg(i, { selection: v })} getSuggestions={(q) => suggestFor('selection', q, l.sport, l.game)} aria-label={`Leg ${i + 1} selection`} onBlur={() => {
+                        const cut = withPartEnding(l.selection, l.timeLeft, l.had);
+                        if (cut) setLeg(i, { selection: cut.text, part: cut.part, timeLeft: cut.timeLeft, had: cut.had });
+                      }} />
+                    </L>
+                    <L label="Odds" className={LEG_BOX.odds}>
+                      <OddsInput value={l.odds} onChange={(v) => setLeg(i, { odds: v })} aria-label={`Leg ${i + 1} odds`} />
+                    </L>
+                    <L label="Result" className={LEG_BOX.result}>
+                      <select className="field" value={l.result} onChange={(e) => setLeg(i, { result: e.target.value as LegForm['result'] })} aria-label={`Leg ${i + 1} result`}>
+                        {RESULTS.map((r) => (
+                          <option key={r} value={r}>
+                            {RESULT_LABEL[r]}
+                          </option>
+                        ))}
+                      </select>
+                    </L>
+                    <L label="Actual" className={LEG_BOX.actual}>
+                      <input className="field" value={l.actual} onChange={(e) => setLeg(i, { actual: e.target.value })} placeholder="11, 111-112" aria-label={`Leg ${i + 1} actual`} />
+                    </L>
+                  </div>
+                  {/* BT-94: the leg's part of the game */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <PartChips small part={l.part} timeLeft={l.timeLeft} label={`Leg ${i + 1} part of game`} onChange={(part, timeLeft) => setLeg(i, { part, timeLeft })} had={l.had} onHad={(had) => setLeg(i, { had })} />
+                    <ActualHint leg={{ ...l, had: readHad(parseNumber(l.had ?? '')) }} />
+                    {/* BT-104 */}
+                    <OvertimePicker value={l.overtime ?? null} result={l.result} name={`leg ${i + 1}`} onChange={(overtime) => setLeg(i, { overtime })} />
+                    <label className="flex items-center gap-1 text-xs text-zinc-300">
+                      <input type="checkbox" checked={!!l.noBrainer} onChange={(e) => setLeg(i, { noBrainer: e.target.checked })} aria-label={`Leg ${i + 1} no brainer`} />
+                      No brainer
+                    </label>
+                  </div>
                 </div>
                 <button type="button" className="btn mb-0.5 text-xs" aria-label={`Remove leg ${i + 1}`} onClick={() => setLegs((legs) => legs.filter((_, j) => j !== i))}>
                   ✕
@@ -934,9 +940,20 @@ function FormBody() {
   );
 }
 
-function L({ label, children }: { label: string; children: ReactNode }) {
+/** BT-235: a leg's boxes: the widths they never go under (they wrap instead), and who gets the spare room. */
+const LEG_BOX = {
+  sport: 'w-32 grow',
+  game: 'w-72 grow-[4]',
+  market: 'w-44 grow',
+  selection: 'w-72 grow-[4]',
+  odds: 'w-24',
+  result: 'w-32',
+  actual: 'w-32',
+} as const;
+
+function L({ label, className = '', children }: { label: string; className?: string; children: ReactNode }) {
   return (
-    <label className="flex min-w-0 flex-col gap-1">
+    <label className={`flex min-w-0 flex-col gap-1 ${className}`}>
       <span className="text-xs text-zinc-400">{label}</span>
       {children}
     </label>

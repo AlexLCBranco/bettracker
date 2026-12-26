@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-26
+- BT-235 — Add ladder rung: a wider window, leg boxes that fit (v0.288.0)
+  The window uses most of the screen while it has legs, so a game and a pick read whole on one row; on a narrow window the boxes go to a second row instead of shrinking. The bet form's leg rows are the same.
 - BT-234 — A combination starts with two leg rows (v0.287.0)
   Picking Combination opens two empty leg rows; back on Solo the empty ones go, a leg you typed is kept (a line says so), and an empty row is never saved.
 - BT-233 — Special game: "Trade between both teams", and special games counted in Analytics (v0.286.0)

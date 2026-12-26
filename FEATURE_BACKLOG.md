@@ -18,18 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-235 — Add ladder rung: a wider window, leg boxes that fit
-**In short:** The Add ladder rung window is wider and a leg's boxes are big enough to read what you typed.
-**Batch:** B
-**Why (owner, 2026-12-26, in Claude chat):** "these leg boxes are too smalll maybe the add ladder rung box should cover more of the screen to make shit fit" (the Game box cut to "Blazers @ W").
-**What:**
-1. The window uses most of the screen's width on his screen (about 1900 px wide viewport): wide enough that a leg's Game box shows "Trail Blazers @ Wizards" whole and Market, Selection, Odds, Result and Actual sit in one row with room.
-2. Game and Selection get the spare width; Odds, Result and Actual stay narrow.
-3. Nothing is cut with "…" at that width; on a narrow window the row wraps instead of shrinking the boxes.
-4. The same leg row in the normal bet form gets the same widths.
-**Tests:** e2e at 1900 px: the Game box shows the whole game; no leg box narrower than its text; at 1024 px the row wraps.
-**Estimate:** build ~30 min · suite ~5 min
-
 ### BT-236 — Removing a leg: a proper button, and Ctrl+Z brings it back
 **In short:** The lone × box under a leg becomes a small remove button at the end of its row, and Ctrl+Z puts a removed leg back as it was.
 **Batch:** B
