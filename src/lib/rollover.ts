@@ -368,6 +368,13 @@ export const chainWouldPay = (raw: Bet[], all: Bet[] = raw) => {
 /** BT-228: a ladder with a lost rung. */
 export const isDead = (s: Pick<ChainSummary, 'rungs'>) => s.rungs.some((b) => b.result === 'lost');
 
+/** BT-239: the money in a ladder that is not over: on the rung being played, or held for the next one, with what was added and waits (BT-180); null once it is over. */
+export function ridesNow(s: ChainSummary): { amount: number; money: Money } | null {
+  if (s.outcome === 'open') return { amount: s.banked, money: s.bankedMoney };
+  const rung = s.outcome === 'pending' ? s.rungs.find((b) => b.result === 'pending') : undefined;
+  return rung ? { amount: round2(rung.stake + s.waits), money: rung.money } : null;
+}
+
 /** Pending for counts: a bet still to settle, or an open shot. */
 export const chainPending = (o: ChainOutcome) => o === 'pending' || o === 'open';
 

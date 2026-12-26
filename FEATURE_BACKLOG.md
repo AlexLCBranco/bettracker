@@ -18,19 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-239 — Ladders: "Alive" is the status, "Lives" is a result
-**In short:** A ladder that is not dead says "Alive" with its money; "Lives" shows only where a result goes, when a rung's bet won.
-**Batch:** D
-**Why (owner, 2026-12-26, in Claude chat):** "it should say lives next to result whenever a result just settled and alive whenever its not dead" (on the whiteboard widget: "it shouldnt say lives on the header there it should say alive with the current amount").
-**Read in the code (Claude chat, 2026-12-26):** BUILT.md BT-228 and gauntlet GT-126 (built 2026-12-26): a playing ladder says "Lives" in blue everywhere today.
-**What:**
-1. Status of a ladder still being played, everywhere it is shown as a status (the Ladders page's Result pill of the ladder row, the day cards, the answer the whiteboard reads): "Alive" in blue, with the money riding beside it where there is room ("Alive H$ 15.337,14").
-2. "Lives" stays for a result: the pill of a rung whose bet settled as a win while the ladder goes on, and a game's list of bets for a ladder whose bet on that game won.
-3. The answer the whiteboard reads (BT-228) says both, separately: the ladder's status (alive, dead, cashed) and, per game, whether its bet there is pending or won. Keep the old field one release so the whiteboard does not break before gauntlet GT-136.
-4. "Dead" and "Cashed <amount>" unchanged.
-**Tests:** unit: the words for alive / rung won / dead / cashed. e2e: Ladders page pill reads "Alive"; the feed has both fields.
-**Estimate:** build ~30 min · suite ~5 min
-
 ### BT-240 — Net: a fourth box for the ladder
 **In short:** The Net row gets a fourth box with the money on your alive ladder, or "No ladder alive".
 **Batch:** D

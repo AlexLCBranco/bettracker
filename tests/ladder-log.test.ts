@@ -67,7 +67,7 @@ describe('the record', () => {
     expect(t).toMatchObject({ started: 4, playing: 1, won: 1, lost: 1, cashed: 1, even: 0, winRate: 1 / 2, netProfit: 300 - 50 + 50 });
     expect(t.from.find((f) => f.kind === 'bet')).toMatchObject({ won: 1, lost: 1, cashed: 1 });
     const word = (b: Bet[]) => chainPill(chainSummary(b)).label.replace(/\s/g, ' ');
-    expect([riding, waiting, lost, cashed, taken, even].map(word)).toEqual(['Lives', 'Lives', 'Dead', 'Cashed R$ 150,00', 'Won', 'Even']);
+    expect([riding, waiting, lost, cashed, taken, even].map(word)).toEqual(['Alive R$ 20,00', 'Alive R$ 30,00', 'Dead', 'Cashed R$ 150,00', 'Won', 'Even']);
     expect(chainPill(chainSummary(cashed.map((b) => ({ ...b, unitSize: 100 }))), true).label).toBe('Cashed 1,5u');
     // a rollover keeps its words
     expect(chainPill(chainSummary(shot)).label).toBe('Open');

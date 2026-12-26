@@ -5,7 +5,7 @@
 import { LADDER_API } from '../betkit/api';
 import { withBase } from './base';
 import { boardMark, NO_SCHEDULE, teamIndex, type NbaSchedule } from './boxScore';
-import { betLine, dutchLine, legLine, legLines, nameOf, rowCard, splitLine, type CardCashout, type CardLine, type CardPill } from './cards';
+import { betLine, betRungLine, dutchRungLine, legLine, legLines, nameOf, rowCard, splitLine, type CardCashout, type CardLine, type CardPill } from './cards';
 import { formatDate } from './dates';
 import type { DutchNotes } from './dutchNotes';
 import { rungNames } from './dutchName';
@@ -16,6 +16,7 @@ import { plannedOf } from './ladderPlan';
 import { addedAt } from './ladderAdds';
 import { startingSeeds, waitingSeeds, withWaits, type LadderSeed } from './ladderSeed';
 import { laddersByWin } from './ladderStart';
+import { ladderStatus, type LadderStatus } from './ladderStatus';
 import { tonesFor, type LabelTones } from './labelTone';
 import { formatMoney, formatOdds } from './money';
 import type { OvertimeMark } from './overtime';
@@ -63,6 +64,8 @@ export interface LadderItemCard {
   /** Its bets, in order: "Jokic 10+ ast → Celtics ML"; '' with none yet. */
   picks: string;
   state: LadderState;
+  /** BT-239: "Alive" with what rides, "Dead", "Cashed …", and apart how its bet on each game stands. */
+  status: LadderStatus;
   /** The money of its first stake. */
   money: Money;
   /** "Win → H$ 10.799,60 · Lose → dead" (BT-227), "next rung: H$ 5.320,00" once it has won; a ladder that is over: what it came to. */
@@ -174,6 +177,7 @@ function rowsOf(id: string, bets: Bet[], o: LaddersInput): LadderRow[] {
   const schedule = o.schedule ?? NO_SCHEDULE;
   const teams = teamIndex(schedule.teams);
   const rungs = chainLegs(bets);
+  const whole = chainSummary(bets, o.bets);
   return [
     ...bets.flatMap((b, i): LadderRow[] => {
       const legs = legLines(b, o.names);
@@ -185,10 +189,10 @@ function rowsOf(id: string, bets: Bet[], o: LaddersInput): LadderRow[] {
       // BT-186: a dutch rung: a row for the whole of it, then its splits, then (BT-197) the single legs next to it
       if (splits.length > 1) {
         const singles = splits.at(-1) === b ? singlesOf(splits) : [];
-        const whole = asRung(splits);
+        const { money } = asRung(splits);
         return [
           ...(splits[0] === b
-            ? [{ ...lineRow('rung', String(at + 1), dutchLine(splits, o), whole.money, rowUrl(`bet:${b.id}`)), ...(splits.some((x) => x.noBrainer) ? { noBrainer: true } : {}), ...(more ? { note: `+ ${formatMoney(more, whole.money)} added` } : {}) }]
+            ? [{ ...lineRow('rung', String(at + 1), dutchRungLine(splits, whole, o), money, rowUrl(`bet:${b.id}`)), ...(splits.some((x) => x.noBrainer) ? { noBrainer: true } : {}), ...(more ? { note: `+ ${formatMoney(more, money)} added` } : {}) }]
             : []),
           lineRow('leg', '', { ...splitLine(b, splits, { names: o.names }), ...(b.noBrainer ? { noBrainer: true } : {}) }, undefined, rowUrl(`bet:${b.id}`)),
           ...singles.map((l, j) => lineRow('leg', '', legLine(l, j, b, o.names), undefined, boardMark(l, b.gameDate, schedule, teams)?.url)),
@@ -198,7 +202,7 @@ function rowsOf(id: string, bets: Bet[], o: LaddersInput): LadderRow[] {
       return [
         // a combination's legs say what happened on their own rows
         {
-          ...lineRow('rung', String(at + 1), { ...line, ...(legs.length ? { actual: '' } : {}), ...(b.noBrainer ? { noBrainer: true } : {}) }, b.money, rowUrl(`bet:${b.id}`)),
+          ...lineRow('rung', String(at + 1), { ...betRungLine(b, whole, { names: o.names }), ...(legs.length ? { actual: '' } : {}), ...(b.noBrainer ? { noBrainer: true } : {}) }, b.money, rowUrl(`bet:${b.id}`)),
           ...(more ? { note: `+ ${formatMoney(more, b.money)} added` } : {}),
         },
         // BT-205: one plain bet: its own line under the rung's, with its game (a combination entered without legs has none)
@@ -221,6 +225,7 @@ function chainCard(id: string, chain: Bet[], o: LaddersInput): LadderCardData {
     title: typedName(id, o) || card.title,
     picks: rungNames(s.bets, o.dutchNotes, o.names).join(' → '),
     state: s.outcome,
+    status: ladderStatus(s, o.names),
     money: card.money,
     line: (s.outcome === 'open' && ladderNext(chain, formatMoney)) || ladderLine(s, ladderProgress(chain), formatMoney),
     url: rowUrl(`rollover:${id}`),
@@ -241,6 +246,7 @@ const seedCard = (s: LadderSeed, o: LaddersInput): LadderCardData => ({
   title: typedName(s.id, o) || 'Ladder',
   picks: '',
   state: 'waiting',
+  status: { state: 'waiting', label: 'Waiting', amount: s.amount, money: s.money, games: [] },
   money: s.money,
   line: `${formatMoney(s.amount, s.money)} waiting for the first bet`,
   url: withBase(`/ladders?sel=${encodeURIComponent(`rollover:${s.id}`)}`),
@@ -259,7 +265,7 @@ const waitingOf = (o: LaddersInput) => startingSeeds(waitingSeeds(o.ladderSeeds 
 /** BT-180: with the money that waits for a running ladder's next rung. */
 const marked = (o: LaddersInput): LaddersInput => ({ ...o, bets: withWaits(o.bets, o.ladderSeeds ?? []) });
 
-const itemOf = ({ id, title, picks, state, money, line, url }: LadderCardData): LadderItemCard => ({ id, title, picks, state, money, line, url });
+const itemOf = ({ id, title, picks, state, status, money, line, url }: LadderCardData): LadderItemCard => ({ id, title, picks, state, status, money, line, url });
 
 /** What a search looks in: the ladder's name and its picks, each leg's and split's too. */
 const wordsIn = (x: LadderItem, o: LaddersInput) => normalize([typedName(x.id, o), ...rungNames(x.bets, o.dutchNotes, o.names), ...x.bets.flatMap((b) => [b.betText, ...b.legs.map((l) => l.selection)])].join(' '));

@@ -45,10 +45,10 @@ async function fromEveryBet(date: string, unitsView: boolean, money: MoneyScope 
   return betCards(dayRows(byMoney(all, money), date), { unitsView, names: betNames(all), dutchNotes: toDutchNotes(await db.listDutchNotes()), all });
 }
 const answer = async (date: string, unitsView = false, money?: MoneyScope) => dayCards(date, { ...(await db.readDay(date)), unitsView, money });
-/** The cards as "Copy cards" draws them: without BT-99's settled / net, BT-145's banked and BT-158's notes and confidence. */
+/** The cards as "Copy cards" draws them: without BT-99's settled / net, BT-145's banked BT-158's notes and confidence, and BT-239's ladder status. */
 const drawn = async (date: string, unitsView = false, money?: MoneyScope) => (await answer(date, unitsView, money)).cards.map((c) => {
-    const { settled, net, banked, notes, confidence, confidenceAt, ...drawn } = c;
-    void [settled, net, banked, notes, confidence, confidenceAt];
+    const { settled, net, banked, notes, confidence, confidenceAt, ladder, ...drawn } = c;
+    void [settled, net, banked, notes, confidence, confidenceAt, ladder];
     return { ...drawn, lines: drawn.lines.map(({ banked: b, notes: n, confidence: k, confidenceAt: at, ...l }) => (void [b, n, k, at], l)) };
   });
 

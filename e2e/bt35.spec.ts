@@ -9,7 +9,7 @@ test('BT-35: start ladder → next rung → win → take → rungs and profit; Z
 
   const row = page.getByTestId('rollover-row');
   await expect(row.getByTestId('type')).toHaveText('Ladder ×1');
-  await expect(row.getByTestId('result')).toHaveText('Lives');
+  await expect(row.getByTestId('result')).toHaveText(/^Alive /);
   await expect(row.getByTestId('ladder-goal')).toHaveText('rung 2');
   await expect(row.getByTestId('ladder-strip')).toHaveText(/^R\$\s100,00 → R\$\s200,00 → next rung: R\$\s200,00$/);
   await expect(row.getByTestId('tier-chip')).toHaveCount(0);
@@ -29,7 +29,7 @@ test('BT-35: start ladder → next rung → win → take → rungs and profit; Z
   await expect(page.locator('[data-testid="chain-label"][data-current]')).toHaveText('Rung 2');
 
   await row.getByRole('button', { name: 'Mark Won' }).click();
-  await expect(row.getByTestId('result')).toHaveText('Lives');
+  await expect(row.getByTestId('result')).toHaveText(/^Alive /);
   await expect(row.getByTestId('ladder-strip')).toHaveText(/R\$\s400,00 → next rung: R\$\s400,00$/);
   await row.getByTestId('take').click();
   await expect(row.getByTestId('result')).toHaveText('Won');
@@ -41,7 +41,7 @@ test('BT-35: start ladder → next rung → win → take → rungs and profit; Z
 
   // Z: take, the win, the rung, the start
   await page.keyboard.press('Control+z');
-  await expect(row.getByTestId('result')).toHaveText('Lives');
+  await expect(row.getByTestId('result')).toHaveText(/^Alive /);
   await page.keyboard.press('Control+z');
   await expect(row).toHaveAttribute('data-outcome', 'pending');
   await page.keyboard.press('Control+z');

@@ -34,13 +34,13 @@ describe('one ladder', () => {
   it('a won rung and a pending combination rung: their rows, the legs under theirs, the bar and what is next', () => {
     const a = oneLadder('l1', { bets: [two, one] })!;
     expect(short(a).map((r) => r.map(spaces))).toEqual([
-      ['rung', '1', 'Jokic 10+ ast', 'live', '1.90', 'H$ 2.800,00', 'Won'],
+      ['rung', '1', 'Jokic 10+ ast', 'live', '1.90', 'H$ 2.800,00', 'Lives'],
       ['leg', '', 'Jokic 10+ ast', 'live', '1.90', '', 'Won'],
       ['rung', '2', 'Celtics and Knicks', 'pregame', '2.03', 'H$ 5.320,00', 'Pending'],
       ['leg', '', 'Celtics ML', 'pregame', '1.40', '', 'Won'],
       ['leg', '', 'Knicks ML', 'pregame', '1.45', '', 'Pending'],
     ]);
-    expect(a.ladder).toMatchObject({ title: 'Ladder ×2', state: 'pending', pill: { label: 'Lives', tone: 'alive' }, picks: 'Jokic 10+ ast → Celtics and Knicks', url: '/bets?sel=rollover%3Al1' });
+    expect(a.ladder).toMatchObject({ title: 'Ladder ×2', state: 'pending', status: { state: 'alive', amount: 5320, money: 'hypothetical' }, pill: { label: expect.stringMatching(/^Alive H\$\s5\.320,00$/), tone: 'alive' }, picks: 'Jokic 10+ ast → Celtics and Knicks', url: '/bets?sel=rollover%3Al1' });
     expect(a.ladder.bars.map((b) => spaces(b.text))).toEqual(['H$ 5.320,00 of H$ 20.000,00 · 26%']);
     expect(spaces(a.ladder.line)).toBe('Win → H$ 10.799,60 · Lose → dead');
 
@@ -159,7 +159,7 @@ describe('the open ladders', () => {
     expect(a.finished.map((l) => [l.id, l.over, l.pill.label.replace(/\s/g, ' '), l.day])).toEqual([['new', true, 'Won', '2026-12-20'], ['cash', true, 'Cashed H$ 50,00', '2026-12-01'], ['old', true, 'Dead', '2026-11-01']]);
     // what an older reader reads is as it was
     expect(a.api).toBe(1);
-    expect(Object.keys(a.ladders[0]!)).toEqual(['id', 'title', 'picks', 'state', 'money', 'line', 'url']);
+    expect(Object.keys(a.ladders[0]!)).toEqual(['id', 'title', 'picks', 'state', 'status', 'money', 'line', 'url']);
     expect(listLadders({ bets: [...bets, over('later', '2026-12-23', 'lost')], ladderSeeds: [seed()] }).stamp).not.toBe(a.stamp);
   });
 

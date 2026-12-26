@@ -7,7 +7,7 @@ import { dutchName, dutchTag, dutchType, dutchWord, isDutchIsh, rolloverName } f
 import { betResultLabel, cashoutPercent, formatPct } from './cashout';
 import { formatMoney, formatOdds, ownProfit, profitMoney, winReturn } from './money';
 import { ownText, singlesOf, splitView, voidedOdds } from './rungParts';
-import { asRung, bankableResult, chainLegs, chainPending, chainSummary, chainTotalOdds, chainWouldPay, dutchRungOf, isDead, isLadder, ridesOn, type ChainOutcome, type ChainSummary } from './rollover';
+import { asRung, bankableResult, chainLegs, chainPending, chainSummary, chainTotalOdds, chainWouldPay, dutchRungOf, isDead, isLadder, ridesNow, ridesOn, type ChainOutcome, type ChainSummary } from './rollover';
 import { legGames, mergeTwins, type DrawnRow } from './table';
 import { tidyText, type NameCasing } from './tidy';
 import { betTone, groupTone, resultTone, type Tone } from './tone';
@@ -120,16 +120,26 @@ export interface CardOptions {
 const OUTCOME_LABEL: Record<GroupOutcome, string> = { pending: 'Pending', won: 'Won', lost: 'Lost', even: 'Even' };
 const CHAIN_LABEL: Record<ChainOutcome, string> = { pending: 'Pending', open: 'Open', won: 'Won', lost: 'Lost', even: 'Even' };
 
-/** How a chain as a whole stands. BT-228: a ladder "Lives" while it is played, is "Dead" once a rung lost and "Cashed H$ 850,00" when a cash-out ended it; ended any other way, and a rollover, the usual words. */
+/** How a chain as a whole stands. BT-228, BT-239: a ladder is "Alive H$ 850,00" (what rides) while it is played, "Dead" once a rung lost and "Cashed H$ 850,00" when a cash-out ended it; ended any other way, and a rollover, the usual words. */
 export function chainPill(s: ChainSummary, unitsView = false): CardPill {
   const tone = groupTone(chainPending(s.outcome) ? 'pending' : (s.outcome as GroupOutcome));
   if (isLadder(s.bets)) {
-    if (chainPending(s.outcome)) return { label: 'Lives', tone: 'alive' };
+    if (chainPending(s.outcome)) {
+      const now = ridesNow(s)!;
+      return { label: `Alive ${amountText(now.amount, s.rungs.at(-1)!, unitsView, false, now.money)}`, tone: 'alive' };
+    }
     if (isDead(s)) return { label: 'Dead', tone };
     if (s.cashed) return { label: `Cashed ${amountText(ridesOn(s.rungs.at(-1)!).amount, s.rungs.at(-1)!, unitsView, false, s.bankedMoney)}`, tone };
   }
   return { label: CHAIN_LABEL[s.outcome], tone };
 }
+
+/** BT-239: "Lives" is a result: a rung whose bet won, while its ladder goes on. Every other rung keeps its own word. */
+export const rungWord = (label: string, won: boolean, goesOn: boolean) => (won && goesOn ? 'Lives' : label);
+const rungLine = <T extends { pill: CardPill }>(l: T, won: boolean, s: ChainSummary): T => ({ ...l, pill: { ...l.pill, label: rungWord(l.pill.label, won, chainPending(s.outcome)) } });
+/** A ladder's rung as a line: a plain bet or a combination, or (its splits) the whole dutch. */
+export const betRungLine = (b: Bet, s: ChainSummary, o: CardOptions): CardLine => rungLine(betLine(b, o), b.result === 'won', s);
+export const dutchRungLine = (splits: Bet[], s: ChainSummary, o: CardOptions): CardLine => rungLine(dutchLine(splits, o), dutchSummary(splits).outcome === 'won', s);
 
 /** A stake as the card shows it: units when the view is on and the bets all have a unit size, else money. */
 function stakeText(bets: Pick<Bet, 'stake' | 'unitSize' | 'money'>[], unitsView: boolean): string {
@@ -285,7 +295,7 @@ export function rowCard(r: BetRow, o: CardOptions = {}): BetCard {
     // one line per bet, always: what a bet's line carries for the whiteboard is matched by place (cardNotes.ts)
     lines: s.bets.map((b) => {
       const splits = ladder ? dutchRungOf(s.bets, b.id) : null;
-      return { ...(splits ? splitLine(b, splits, o) : betLine(b, o)), ...(nb ? {} : nbMark(b.noBrainer)), ...(splits ? { split: true, ...(splits[0]!.id === b.id ? { rung: dutchLine(splits, o) } : {}) } : {}) };
+      return { ...(splits ? splitLine(b, splits, o) : ladder ? betRungLine(b, s, o) : betLine(b, o)), ...(nb ? {} : nbMark(b.noBrainer)), ...(splits ? { split: true, ...(splits[0]!.id === b.id ? { rung: dutchRungLine(splits, s, o) } : {}) } : {}) };
     }),
   };
 }

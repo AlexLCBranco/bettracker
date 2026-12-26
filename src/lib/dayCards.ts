@@ -10,8 +10,9 @@ import type { DutchNotes } from './dutchNotes';
 import { tonesFor, type LabelTones } from './labelTone';
 import { withLadderWins } from './ladderMoney';
 import type { LadderSeed } from './ladderSeed';
+import { ladderStatus, type LadderStatus } from './ladderStatus';
 import { profit, type MoneyScope } from './money';
-import { bankedItems, chainPending, chainsOf, chainSummary } from './rollover';
+import { bankedItems, chainPending, chainsOf, chainSummary, isLadder } from './rollover';
 import { byMoney } from './scope';
 import { stampOf } from './stamp';
 import type { NameCasing } from './tidy';
@@ -37,6 +38,8 @@ export interface DayCard extends WithNotes {
    * BT-212: a card of two identical bets (`times`) carries what both made.
    */
   net: number;
+  /** BT-239: a ladder's own status and, per game, its bet there; absent on every other card. The card's `pill` says the status too, for a reader from before it. */
+  ladder?: LadderStatus;
   /**
    * BT-145: won, and the money is banked, waiting for its next bet: an open shot, as on the Banked tab (never a ladder),
    * or a won dutch with a split in one. A shot whose next bet is being played is not banked any more.
@@ -52,6 +55,8 @@ export interface DayCard extends WithNotes {
 export interface MovedCard extends BetCard {
   settled: boolean;
   banked: boolean;
+  /** BT-239: as `DayCard.ladder`. */
+  ladder?: LadderStatus;
 }
 
 export interface DayCards {
@@ -122,12 +127,13 @@ export function dayCards(date: string, input: DayCardsInput): DayCards {
   const rows = dayRows(shown, date);
   const bankedChains = new Set(bankedItems(o.bets).map((it) => it.rolloverId));
   const options = { unitsView, names: o.names, dutchNotes: o.dutchNotes, all: o.bets, bankedChains };
+  const ladderOf = (r: BetRow): { ladder?: LadderStatus } => (r.kind === 'rollover' && isLadder(r.bets) ? { ladder: ladderStatus(chainSummary(r.bets, o.bets), o.names, unitsView) } : {});
   const cards: DayCard[] = drawnCards(rows, options).map(({ card, row, twin }) => {
     const r = rowResult(row, o.bets);
-    return { ...withNotes(card, row, o.bets, o.dutchNotes), ...r, ...(twin ? { net: Math.round((r.net + rowResult(twin, o.bets).net) * 100) / 100 } : {}), banked: rowBanked(row, bankedChains) };
+    return { ...withNotes(card, row, o.bets, o.dutchNotes), ...r, ...(twin ? { net: Math.round((r.net + rowResult(twin, o.bets).net) * 100) / 100 } : {}), banked: rowBanked(row, bankedChains), ...ladderOf(row) };
   });
   const moved = movedRows(shown, date);
-  const movedOn: MovedCard[] = drawnCards(moved, options).map(({ card, row }) => ({ ...card, game: gameOf(onDay(row, date), o.names), settled: rowResult(row, o.bets).settled, banked: rowBanked(row, bankedChains) }));
+  const movedOn: MovedCard[] = drawnCards(moved, options).map(({ card, row }) => ({ ...card, game: gameOf(onDay(row, date), o.names), settled: rowResult(row, o.bets).settled, banked: rowBanked(row, bankedChains), ...ladderOf(row) }));
   const labelTones = tonesFor(cards.map((c) => c.label), o.labelTones);
   const body = { api: DAY_CARDS_API, date, unitsView, money, cards, movedOn, labelTones };
   return { ...body, stamp: stampOf(JSON.stringify(body)) };

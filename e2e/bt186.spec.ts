@@ -62,7 +62,7 @@ for (const both of [false, true])
     await expect(split('jokic').getByTestId('chain-label')).toHaveText('Split 1');
 
     await split('murray').getByLabel(both ? 'Mark Won' : 'Mark Lost').click();
-    await expect(row.getByTestId('result')).toHaveText('Lives');
+    await expect(row.getByTestId('result')).toHaveText(/^Alive /);
     await split('jokic').getByLabel('Mark Won').click();
     await saved(page);
     const now = (await betsTagged(request, tag)).filter((b) => b.ladder);

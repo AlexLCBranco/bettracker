@@ -27,7 +27,7 @@ test('BT-205: a dutch rung and a plain one have a header each, in line with the 
     await expect(heads.nth(0).locator('[data-col=stake]')).toContainText('20,00');
     await expect(heads.nth(1).locator('[data-col=stake]')).toContainText('30,00');
     await expect(heads.nth(1).locator('[data-col=odds]')).toHaveText('2.50');
-    await expect(heads.nth(0).locator('[data-col=result]')).toHaveText('Won');
+    await expect(heads.nth(0).locator('[data-col=result]')).toHaveText('Lives');
     await expect(heads.nth(1).locator('[data-col=result]')).toHaveText('Pending');
     for (const col of ['stake', 'odds', 'profit', 'result']) {
       const want = await box(top.locator(`[data-col=${col}]`));

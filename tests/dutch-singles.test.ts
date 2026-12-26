@@ -156,7 +156,7 @@ describe('where it shows', () => {
   it('the whiteboard: the rung, its splits, the single, each with its own result', () => {
     const l = oneLadder('ro-1', { bets: c })!.ladder;
     expect(l.rows.map((r) => [r.kind, r.number, r.text, r.pill.label])).toEqual([
-      ['rung', '1', expect.stringContaining('Celtics ML'), 'Won'],
+      ['rung', '1', expect.stringContaining('Celtics ML'), 'Lives'],
       ['leg', '', 'Jokic 10+ ast', 'Won'],
       ['leg', '', 'Murray 25+ pts', 'Lost'],
       ['leg', '', 'Celtics ML', 'Won'],

@@ -70,9 +70,9 @@ test('a single leg on a dutch rung: each settles on its own row, and the single 
   await split('murray').getByLabel('Mark Lost').click();
   await expect(rung.getByTestId('rung-bar')).toContainText('1 of 2 legs done');
   await expect(rung.getByTestId('dutch-settle')).toHaveCount(0);
-  await expect(row.getByTestId('result')).toHaveText('Lives');
+  await expect(row.getByTestId('result')).toHaveText(/^Alive /);
   await single.getByLabel('Mark leg 1 Won').click();
-  await expect(row.getByTestId('result')).toHaveText('Lives');
+  await expect(row.getByTestId('result')).toHaveText(/^Alive /);
   await row.getByTestId('next-rung').click();
   await expect(page.getByRole('dialog', { name: 'Add ladder rung' }).getByLabel('Stake')).toHaveValue('2400');
   await page.keyboard.press('Escape');
@@ -115,7 +115,7 @@ test('a dutch on a rung with a single, then a planned pick next to them', async 
   // the dutch's own buttons settle the dutch, not the singles
   await rung.getByRole('button', { name: 'Dutch: all won' }).click();
   await expect(rung.getByTestId('rung-bar')).toContainText('1 of 3 legs done');
-  await expect(row.getByTestId('result')).toHaveText('Lives');
+  await expect(row.getByTestId('result')).toHaveText(/^Alive /);
   // one void, one won: both sides of the dutch at 1.50
   await page.getByTestId('single-leg-row').filter({ hasText: 'celtics' }).getByLabel(/^Mark leg \d Void$/).click();
   await page.getByTestId('single-leg-row').filter({ hasText: 'lakers' }).getByLabel(/^Mark leg \d Won$/).click();

@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-26
+- BT-239 — Ladders: "Alive" is the status, "Lives" is a result (v0.292.0)
+  A ladder still going says "Alive" with the money riding on it, on the Ladders page, in the Bets log and on the cards; "Lives" is now only the result of a rung that won while the ladder goes on.
 - BT-238 — A dutch that wins both sides banks its normal win, and the extra waits for your answer (v0.291.0)
   With "Bank it if only one wins" ticked, the normal win goes to Banked and the extra keeps its "Ladder ready" line; "No ladder…" asks what to do with it: bank it, add it to a ladder, or keep it as a plain win.
 - BT-237 — A no brainer as a rollover's next bet: the site asks where the other copy goes (v0.290.0)

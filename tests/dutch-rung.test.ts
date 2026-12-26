@@ -196,14 +196,14 @@ describe('where it shows', () => {
     const card = rowCard(row);
     expect(card).toMatchObject({ kind: 'ladder', title: 'Ladder ×1' });
     expect(card.lines.map((l) => [l.text, l.pill.label, !!l.rung, l.split])).toEqual([['Jokic 10+ ast', 'Won', true, true], ['Murray 25+ pts', 'Lost', false, true]]);
-    expect(card.lines[0]!.rung).toMatchObject({ stake: formatMoney(RIDING, 'hypothetical'), odds: '1.05', pill: { label: 'Won' } });
+    expect(card.lines[0]!.rung).toMatchObject({ stake: formatMoney(RIDING, 'hypothetical'), odds: '1.05', pill: { label: 'Lives' } });
     expect(card.lines[0]!.rung!.text).toContain('Dutch ×2 · ');
     expect(withNotes(card, row, c).lines.map((l) => l.notes?.of.id)).toEqual(['A1', 'B1']);
   });
 
   it('the whiteboard ladder: the dutch as the rung, its splits under it', () => {
     const l = oneLadder('ro-1', { bets: [...c, bet({ ...H, id: 'N', stake: oneSide, betText: 'Lakers ML', createdAt: at(8) })] })!.ladder;
-    expect(l.rows.map((r) => [r.kind, r.number, r.pill.label])).toEqual([['rung', '1', 'Won'], ['leg', '', 'Won'], ['leg', '', 'Lost'], ['rung', '2', 'Pending'], ['leg', '', 'Pending']]);
+    expect(l.rows.map((r) => [r.kind, r.number, r.pill.label])).toEqual([['rung', '1', 'Lives'], ['leg', '', 'Won'], ['leg', '', 'Lost'], ['rung', '2', 'Pending'], ['leg', '', 'Pending']]);
     expect(l.rows[0]).toMatchObject({ stake: formatMoney(RIDING, 'hypothetical') });
     expect(l.picks.split(' → ')).toHaveLength(2);
   });
