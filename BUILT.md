@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-26
+- Ladders: a six-figure amount stays inside its status pill's column (v0.294.1)
+  "Cashed" and "Alive" with a large amount no longer run past the Result column.
 - BT-241 — Ladders page: the alive ladder on the left, the next rung built on the right (v0.294.0)
   The page opens on your alive ladder with its money, its rungs and "The climb", and beside it you type the next rung and place it, with what it would pay drawn on the climb; finished ladders are one line each, opened by a click.
 - BT-240 — Net: a fourth box for the ladder (v0.293.0)

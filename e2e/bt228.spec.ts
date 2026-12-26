@@ -26,10 +26,10 @@ test('BT-228: alive in blue, dead in red, cashed with the amount and counted apa
   // cashed out on its row: over, at what was taken
   await page.locator(`[data-stage="rollover:ro-${tag}-cashes"]`).click();
   await row('cashes').getByTestId('cashout-button').first().click();
-  await page.getByLabel('Cash-out amount').fill('11982.14');
+  await page.getByLabel('Cash-out amount').fill('111982.14');
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('ladders-finished').locator(`[data-rollover-id="ro-${tag}-cashes"]`).first()).toBeVisible();
-  await expect(pill('cashes')).toHaveText(/^Cashed R\$\s11\.982,14$/);
+  await expect(pill('cashes')).toHaveText(/^Cashed R\$\s111\.982,14$/);
   expect(await record()).toEqual([won, lost, cashed! + 1]);
   await expect(page.locator('[data-testid="ladders-from"][data-from="bet"] td').nth(5)).not.toHaveText('0');
   await expect(row('cashes').getByTestId('next-rung')).toHaveCount(0);
@@ -55,7 +55,7 @@ test('BT-228: alive in blue, dead in red, cashed with the amount and counted apa
   expect(status('plays')).toMatchObject({ state: 'alive', label: expect.stringMatching(/^Alive/), games: [] });
   expect([status('dies')?.state, status('cashes')?.state]).toEqual(['dead', 'cashed']);
   expect(said('dies')).toEqual({ label: 'Dead', tone: 'loss' });
-  expect(said('cashes')?.label.replace(/\s/g, ' ')).toBe('Cashed R$ 11.982,14');
+  expect(said('cashes')?.label.replace(/\s/g, ' ')).toBe('Cashed R$ 111.982,14');
 });
 
 test('BT-239: a rung that won says "Lives" while its ladder goes on, "Won" once it is dead', async ({ page, request, tag }) => {

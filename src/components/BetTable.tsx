@@ -1696,7 +1696,7 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, folds, selected,
           <SwingLine bets={bets} twin={twin} />
         </td>
         <td className={CELL} data-col="result">
-          <span className={`px-2 py-0.5 text-xs font-medium ${s.cashed || pill.tone === 'alive' ? 'inline-block rounded-xl leading-4' : 'whitespace-nowrap rounded-full'} ${isOpen && !ladder ? 'bg-sky-500/15 text-sky-300' : TONE_BADGE[pill.tone]}`} data-testid="result" data-tone={pill.tone}>
+          <span className={`py-0.5 font-medium ${s.cashed || pill.tone === 'alive' ? 'inline-block rounded-xl px-1.5 text-[11px] leading-4' : 'whitespace-nowrap rounded-full px-2 text-xs'} ${isOpen && !ladder ? 'bg-sky-500/15 text-sky-300' : TONE_BADGE[pill.tone]}`} data-testid="result" data-tone={pill.tone}>
             {/* "Cashed" or "Alive" over its amount: the column has no room for both */}
             {pill.label}
           </span>
