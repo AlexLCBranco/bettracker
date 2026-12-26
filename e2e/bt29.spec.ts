@@ -24,7 +24,7 @@ async function bankAndAddLeg(page: Page, tag: string, betId: string) {
   await expect(form.getByLabel('Stake')).toHaveValue('160');
   await expect(form.getByLabel('Stake')).toHaveAttribute('readonly', '');
   await expect(form.getByTestId('money-locked')).toHaveText('Real (R$)');
-  await form.getByLabel('Odds').fill('1.2');
+  await form.getByLabel('Odds', { exact: true }).fill('1.2');
   await form.getByLabel('Bet text').fill(`${tag} second`);
   await form.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(form).toBeHidden();
@@ -120,7 +120,7 @@ test('a won dutch split banks: its shot starts from the split payout, dutch + sh
   await shot.getByTestId('add-leg').click();
   const form = page.getByRole('dialog', { name: 'Add rollover leg' });
   await expect(form.getByLabel('Stake')).toHaveValue('100');
-  await form.getByLabel('Odds').fill('1.5');
+  await form.getByLabel('Odds', { exact: true }).fill('1.5');
   await form.getByLabel('Bet text').fill(`${tag} next`);
   await form.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(form).toBeHidden();

@@ -52,7 +52,7 @@ test('BT-124: the list shows totals, Esc changes nothing, a pick opens the next 
   const form = page.getByRole('dialog', { name: 'Add rollover leg' });
   await expect(form).toBeVisible();
   await expect(form.getByLabel('Stake')).toHaveValue('155');
-  await expect(form.getByLabel('Odds')).toHaveValue('1.2');
+  await expect(form.getByLabel('Odds', { exact: true })).toHaveValue('1.2');
   await expect(form.getByTestId('whatif-preview').getByTestId('whatif-odds')).toHaveText('1.86');
   await form.getByLabel('Bet text').fill(`${tag} second`);
   await form.getByRole('button', { name: 'Save', exact: true }).click();

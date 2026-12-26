@@ -31,6 +31,8 @@ export interface LegForm {
   overtime?: OvertimeMark | null;
   /** The leg is a no brainer. */
   noBrainer?: boolean;
+  /** BT-234: the sport an empty row was made with, so that one is not taken for typed. */
+  given?: string;
 }
 
 export interface BetForm {
@@ -87,16 +89,41 @@ const hadBox = (had: number | null | undefined) => (had == null ? '' : String(ha
 const hadOf = (x: { had?: string }) => (x.had?.trim() ? parseNumber(x.had) : null);
 
 /** The bet is one pick, so "Had coming in" is on it: a solo, or a "combination" that will be saved as one (no legs, its text not "a + b"). */
-export const onePick = (f: Pick<BetForm, 'type' | 'legs' | 'betText'>) => f.type === 'solo' || isReallySolo(f.type, f.legs, f.betText);
+export const onePick = (f: Pick<BetForm, 'type' | 'legs' | 'betText'>) => f.type === 'solo' || isReallySolo(f.type, typedLegs(f.legs), f.betText);
 
-export const emptyLeg = (sport = ''): LegForm => ({ sport, game: '', market: '', selection: '', odds: '', result: 'pending', actual: '' });
+export const emptyLeg = (sport = ''): LegForm => ({ sport, game: '', market: '', selection: '', odds: '', result: 'pending', actual: '', given: sport });
+
+/** BT-234: a leg row with nothing typed in it (the sport it came with is not typed): never saved, counted or multiplied. */
+export const blankLeg = (l: Partial<LegForm>): boolean =>
+  l.given !== undefined && (!l.sport?.trim() || l.sport === l.given) && ![l.game, l.market, l.selection, l.odds, l.actual, l.had, l.timeLeft].some((x) => x?.trim()) && readPart(l.part) === 'full' && (l.result ?? 'pending') === 'pending' && !l.overtime;
+export const typedLegs = <T extends Partial<LegForm>>(legs: T[]): T[] => legs.filter((l) => !blankLeg(l));
+
+/** BT-234: a combination opens with two leg rows. Only as it starts: a row taken off by hand stays off. */
+export function withTwoRows(f: BetForm, sport: string): BetForm {
+  if (f.type !== 'combination' || f.legs.length >= 2) return f;
+  const row = { ...emptyLeg(f.legs.at(-1)?.sport || f.sport || sport), ...nbMark(f.noBrainer) };
+  return { ...f, legs: [...f.legs, row, { ...row }].slice(0, 2) };
+}
+
+/** The type picked in the form. `pick`: the solo boxes are the first leg (BT-183), and go back to being only that. */
+export function withType(f: BetForm, type: BetType, sport: string, pick = false): BetForm {
+  const same = (l: LegForm) => pick && l.game === f.game && l.market === f.market && l.selection === f.selection;
+  if (type === 'solo') return { ...f, type, legs: typedLegs(f.legs).filter((l) => !same(l)) };
+  const legs = pick && !f.legs.length ? [{ ...emptyLeg(f.sport), game: f.game, market: f.market, selection: f.selection, odds: f.odds, ...nbMark(f.noBrainer) }] : f.legs;
+  return withTwoRows({ ...f, type, legs }, sport);
+}
+
+/** One leg changed. A sport typed goes on to the empty rows under it. */
+export const legChanged = (legs: LegForm[], i: number, patch: Partial<LegForm>): LegForm[] =>
+  legs.map((l, j) => (j === i ? { ...l, ...patch } : patch.sport !== undefined && j > i && blankLeg(l) ? { ...l, sport: patch.sport, given: patch.sport } : l));
 
 /**
  * A combination's total odds estimated from its legs: every leg's odds multiplied, to 2 decimals like a book shows.
  * A void leg is out of it, unless all are (src/lib/voidLegs.ts). Null unless there are 2+ legs and every one has odds that read. The form prefills the total with it, marked
  * "estimated", until the user types the book's real price over it (the price the bet is saved with).
  */
-export function legsOdds(legs: (Pick<LegForm, 'odds'> & Partial<Pick<LegForm, 'result'>>)[]): number | null {
+export function legsOdds(rows: (Pick<LegForm, 'odds'> & Partial<LegForm>)[]): number | null {
+  const legs = typedLegs(rows);
   if (legs.length < 2) return null;
   const live = legs.filter((l) => l.result !== 'void');
   let p = 1;
@@ -124,7 +151,7 @@ export function overridesLegs(odds: string, legs: Parameters<typeof legsOdds>[0]
  */
 export function withLegs(form: BetForm, legs: LegForm[], override: boolean): BetForm {
   // the bet is a no brainer when every leg is
-  const f = form.type === 'combination' && legs.length ? { ...form, noBrainer: everyLeg(legs) } : form;
+  const f = form.type === 'combination' && legs.length ? { ...form, noBrainer: everyLeg(typedLegs(legs).length ? typedLegs(legs) : legs) } : form;
   if (override || f.type !== 'combination') return { ...f, legs };
   const est = legsOdds(legs);
   if (est != null) return { ...f, legs, odds: String(est) };
@@ -268,7 +295,7 @@ export function nextForm(f: BetForm, sizes: UnitSizes = NO_UNITS): BetForm {
     timeLeft: '',
     had: '',
     overtime: null,
-    legs: f.type === 'combination' ? [] : [],
+    legs: [],
   };
 }
 
@@ -291,12 +318,13 @@ export function formToBet(f: BetForm, today = todayISO(), sizes: UnitSizes = NO_
     if (cashout == null) return { ok: false, error: 'Cash-out amount is required' };
   }
   // the box is there on part of a game only, and a combination's are on its legs
-  const counts = [...(onePick(f) ? [f] : []), ...(f.type === 'solo' ? [] : f.legs)];
+  const typed = typedLegs(f.legs);
+  const counts = [...(onePick(f) ? [f] : []), ...(f.type === 'solo' ? [] : typed)];
   if (counts.some((x) => readPart(x.part) !== 'full' && x.had?.trim() && readHad(parseNumber(x.had)) == null)) return { ok: false, error: 'Had coming in must be a number (0 or more)' };
   const legs =
     f.type === 'solo'
       ? [{ sport: f.sport, game: f.game, market: f.market, selection: f.selection, odds, result: f.result, actual: f.actual }]
-      : f.legs.map((l) => {
+      : typed.map((l) => {
           const lo = l.odds.trim() ? oddsFromText(l.odds) : null;
           return { sport: l.sport, game: l.game, market: l.market, selection: l.selection, odds: l.odds.trim() && lo == null ? NaN : lo, result: l.result, actual: l.actual, part: l.part ?? 'full', timeLeft: l.timeLeft ?? '', had: hadOf(l), ...legMark(l.overtime), ...nbMark(l.noBrainer) };
         });

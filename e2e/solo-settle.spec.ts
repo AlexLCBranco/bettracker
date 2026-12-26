@@ -8,7 +8,7 @@ test('bet form: "Settle: Lost" appears from the selection and what happened, and
   const dialog = page.getByRole('dialog', { name: 'New bet' });
   await dialog.getByLabel('Money').selectOption('real');
   await dialog.getByLabel('Stake').fill('10');
-  await dialog.getByLabel('Odds').fill('1.71');
+  await dialog.getByLabel('Odds', { exact: true }).fill('1.71');
   await dialog.getByLabel('Bet text').fill(`${tag} shai`);
   await dialog.getByLabel('What happened').fill('27 pts');
   await expect(dialog.getByTestId('settle-from-actual')).toHaveCount(0); // no selection yet

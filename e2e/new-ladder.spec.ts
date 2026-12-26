@@ -42,7 +42,7 @@ test('any amount, bet later, in H$: it waits whatever the filter, then its first
     const form = page.getByRole('dialog', { name: 'New bet' });
     await expect(form.getByLabel('Ladder', { exact: true })).toBeChecked();
     await expect(form.getByLabel('Stake')).toHaveValue(String(amount));
-    await form.getByLabel('Odds').fill('2');
+    await form.getByLabel('Odds', { exact: true }).fill('2');
     await form.getByLabel('Bet text').fill(`${tag} one`);
     await form.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(line).toHaveCount(0);
@@ -69,7 +69,7 @@ test('a bonus ladder: rung 2 is the winnings only, in R$, and taking it counts t
   await w.getByLabel('Money', { exact: true }).selectOption('bonus');
   await w.getByRole('button', { name: 'Add first bet' }).click();
   const form = page.getByRole('dialog', { name: 'New bet' });
-  await form.getByLabel('Odds').fill('3');
+  await form.getByLabel('Odds', { exact: true }).fill('3');
   await form.getByLabel('Bet text').fill(`${tag} one`);
   await form.getByRole('button', { name: 'Save', exact: true }).click();
   const row = page.getByTestId('rollover-row').filter({ hasText: tag });
@@ -79,7 +79,7 @@ test('a bonus ladder: rung 2 is the winnings only, in R$, and taking it counts t
   const rung = page.getByRole('dialog', { name: 'Add ladder rung' });
   await expect(rung.getByLabel('Stake')).toHaveValue('200');
   await expect(rung.getByTestId('money-locked')).toContainText('R$');
-  await rung.getByLabel('Odds').fill('2');
+  await rung.getByLabel('Odds', { exact: true }).fill('2');
   await rung.getByLabel('Bet text').fill(`${tag} two`);
   await rung.getByRole('button', { name: 'Save', exact: true }).click();
   await row.getByRole('button', { name: 'Mark Won' }).click();
@@ -104,7 +104,7 @@ test('from wins: a cash-out becomes rung 1 and opens rung 2; a won rollover star
   await w.getByRole('button', { name: 'Add rung 2' }).click();
   const rung = page.getByRole('dialog', { name: 'Add ladder rung' });
   await expect(rung.getByLabel('Stake')).toHaveValue('160');
-  await rung.getByLabel('Odds').fill('2');
+  await rung.getByLabel('Odds', { exact: true }).fill('2');
   await rung.getByLabel('Bet text').fill(`${tag} second`);
   await rung.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByTestId('rollover-row').filter({ hasText: `${tag} second` }).getByTestId('type')).toHaveText('Ladder ×2');
@@ -138,7 +138,7 @@ test('from wins: a cash-out becomes rung 1 and opens rung 2; a won rollover star
   await line.getByRole('button', { name: 'Add first bet' }).click();
   const form = page.getByRole('dialog', { name: 'New bet' });
   await expect(form.getByTestId('from-win')).toContainText('All of it rides.');
-  await form.getByLabel('Odds').fill('2');
+  await form.getByLabel('Odds', { exact: true }).fill('2');
   await form.getByLabel('Bet text').fill(`${tag} climbs`);
   await form.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(form).toBeHidden();

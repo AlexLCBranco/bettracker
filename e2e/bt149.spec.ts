@@ -46,7 +46,7 @@ test('BT-149: a banked shot split is one "2 halves" row; a leg on one makes two'
 
   await row.getByTestId('add-leg').click();
   const form = page.getByRole('dialog', { name: 'Add rollover leg' });
-  await form.getByLabel('Odds').fill('1.2');
+  await form.getByLabel('Odds', { exact: true }).fill('1.2');
   await form.getByLabel('Bet text').fill(`${tag} next`);
   await form.getByLabel('Placed date').fill('01/01/2000');
   await form.getByLabel('Game date').fill('01/01/2000');

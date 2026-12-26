@@ -66,7 +66,7 @@ test('the two lines of H$ 1.747,52 become one of H$ 3.495,04, go into a running 
   const form = page.getByRole('dialog', { name: 'Add ladder rung' });
   await expect(form.getByLabel('Stake')).toHaveValue('3695.04');
   await expect(form.getByTestId('rollover-note')).toContainText(/H\$\s200,00, and the H\$\s3\.495,04 added/);
-  await form.getByLabel('Odds').fill('2');
+  await form.getByLabel('Odds', { exact: true }).fill('2');
   await form.getByLabel('Bet text').fill(`${tag} rung two`);
   await form.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(form).toBeHidden();

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import { autoBankable, tickStarts } from '@/lib/autoBank';
 import { BankOnWinTick } from './BankOnWin';
 import { formatDate, parseDateInput, todayISO } from '@/lib/dates';
-import { defaultStake, editPatch, emptyLeg, formFromBet, formToBet, legsOdds, newForm, onePick, nextForm, withMoney, withSizes, overridesLegs, withLegs, withNoBrainer, withPartEnding, type BetForm, type LegForm } from '@/lib/form';
+import { defaultStake, editPatch, emptyLeg, formFromBet, formToBet, legChanged, legsOdds, newForm, onePick, nextForm, typedLegs, withMoney, withSizes, overridesLegs, withLegs, withNoBrainer, withPartEnding, withTwoRows, withType, type BetForm, type LegForm } from '@/lib/form';
 import { ActualHint, PartChips } from './PartChips';
 import { pickText, readHad } from '@/lib/had';
 import { formatMoney, formatOdds, MONEY_SYMBOL, oddsFromText, parseNumber, profitMoney, winReturn } from '@/lib/money';
@@ -99,7 +99,10 @@ function FormBody() {
     return prefill.stake ? n : { ...n, stake: defaultStake(n.money, units.unitSizes) };
   };
   const [f, setF] = useState<BetForm>(() =>
-    editing ? formFromBet(editing) : skipWas ? { ...newForm(defaults), ...(req?.mode === 'new' ? req.prefill : {}) } : markedForm({ ...newFormWithStake(req?.mode === 'new' ? req.prefill : {}), ...(rollover ? { stake: String(rollover.stake), money: rollover.money } : {}) }),
+    withTwoRows(
+      editing ? formFromBet(editing) : skipWas ? { ...newForm(defaults), ...(req?.mode === 'new' ? req.prefill : {}) } : markedForm({ ...newFormWithStake(req?.mode === 'new' ? req.prefill : {}), ...(rollover ? { stake: String(rollover.stake), money: rollover.money } : {}) }),
+      defaults.sport,
+    ),
   );
   // opened before the app had loaded: the unit sizes come later, and a stake nobody typed starts at 1u then
   const [sizes, setSizes] = useState(units.unitSizes);
@@ -209,8 +212,9 @@ function FormBody() {
     const copy = copyOf(from);
     const rate = cashRate(from);
     if (rate != null) copy.cashout = cashText(rate, stake);
-    const { form, typed } = withCopy(f, copy, copyBase, { ...newForm(defaults), book: (req?.mode === 'new' ? req.prefill?.book : undefined) ?? defaults.book });
+    const { form: copied, typed } = withCopy(f, copy, copyBase, { ...newForm(defaults), book: (req?.mode === 'new' ? req.prefill?.book : undefined) ?? defaults.book });
     if (typed && !replaceTyped()) return false;
+    const form = withTwoRows(copied, defaults.sport);
     setF(form);
     setCopyBase(form);
     setOddsOverride(overridesLegs(form.odds, form.legs));
@@ -225,8 +229,8 @@ function FormBody() {
     return true;
   };
   // BT-183: a planned pick placed as a combination is its first leg, game and all
-  const setType = (type: BetForm['type']) => setF((x) => ({ ...x, type, ...(planned && type === 'combination' && !x.legs.length ? { legs: [{ ...emptyLeg(x.sport), game: x.game, market: x.market, selection: x.selection, odds: x.odds, ...nbMark(x.noBrainer) }] } : {}) }));
-  const setLeg = (i: number, patch: Partial<LegForm>) => setLegs((legs) => legs.map((l, j) => (j === i ? { ...l, ...patch } : l)));
+  const setType = (type: BetForm['type']) => setF((x) => withType(x, type, defaults.sport, !!planned));
+  const setLeg = (i: number, patch: Partial<LegForm>) => setLegs((legs) => legChanged(legs, i, patch));
 
   // BT-137, BT-138: the win this ladder starts from: its first stake is read against what that paid
   const startWin = isWinSource(from?.source) ? from.source : null;
@@ -252,7 +256,7 @@ function FormBody() {
     setSkipOn(false);
     setSkipWhy('');
     setError('');
-    const next = nextForm(f, units.unitSizes);
+    const next = withTwoRows(nextForm(f, units.unitSizes), lastSport);
     setF(next);
     setCopyBase(next);
     setOddsOverride(false);
@@ -383,7 +387,7 @@ function FormBody() {
       // BT-123: a new bet's notice offers "Copy card"
       else if (!rollover && !hiddenLadder(saved, said)) notifySaved(second ? [saved, second] : [saved], handed?.note, said);
       if (another && !editing && !rollover) {
-        const next = nextForm(f, units.unitSizes);
+        const next = withTwoRows(nextForm(f, units.unitSizes), lastSport);
         setF(next);
         setCopyBase(next);
         setOddsOverride(false);
@@ -458,15 +462,16 @@ function FormBody() {
   // BT-33: a bonus bet returns its winnings only
   const potential = stake && odds ? winReturn({ stake, odds, money: f.money }) : 0;
   // BT-22: a team in two games on the game date (this bet's games and every other bet's)
+  const filled = typedLegs(f.legs);
   const gameDateISO = (f.gameDate.trim() ? parseDateInput(f.gameDate) : null) ?? (f.placedDate.trim() ? parseDateInput(f.placedDate) : null);
   const clashes = gameDateISO ? teamClashes(f.type === 'solo' ? [f.game] : f.legs.map((l) => l.game), gameDateISO, bets.filter((b) => b.id !== editing?.id)) : [];
   // BT-120: the game's national TV, from the NBA schedule ('' = not found or none); football gets its own occasions
   const tvOn = gameDateISO ? nationalTv(nba.schedule, nba.teams, f.type === 'solo' ? [f.game] : f.legs.map((l) => l.game), gameDateISO) : '';
   // the box as shown and saved: the schedule's say until ticked or unticked by hand
   const tvShown = tvTouched ? !!f.tvGame : !!tvOn;
-  const football = footballBet(f.type === 'solo' ? [f.sport] : f.legs.map((l) => l.sport));
+  const football = footballBet(f.type === 'solo' ? [f.sport] : (filled.length ? filled : f.legs).map((l) => l.sport));
   // BT-136
-  const formLegs = f.type === 'solo' ? [{ game: f.game, selection: f.selection }] : f.legs;
+  const formLegs = f.type === 'solo' ? [{ game: f.game, selection: f.selection }] : filled;
   // BT-165: the planned picks this bet looks like ("Place" takes its own off)
   const offPlan = useOffPlan([{ legs: formLegs, betText: f.betText }], gameDateISO ?? todayISO(), !editing && !skipOn && !planned);
   const legsFrom = from?.source.kind === 'pp-legs' ? from.source : null;
@@ -731,6 +736,11 @@ function FormBody() {
             </L>
         </div>
 
+        {f.type === 'solo' && filled.length > 0 && (
+          <p className="text-xs text-amber-300" data-testid="solo-has-legs">
+            ⚠ A Solo is saved without the {filled.length === 1 ? 'leg' : `${filled.length} legs`} you typed ({legsText(filled) || 'no selection yet'}). Pick Combination to have {filled.length === 1 ? 'it' : 'them'} back.
+          </p>
+        )}
         {f.type === 'solo' ? (
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             <L label="Sport">
@@ -802,17 +812,17 @@ function FormBody() {
                 </button>
               </div>
             ))}
-            {f.legs.length === 0 &&
+            {filled.length === 0 &&
               (quickAddLegs(f.betText) ? (
-                <p className="text-xs text-zinc-500">No legs: total odds only. Add 2 or more legs to track each one.</p>
+                <p className="text-xs text-zinc-500">No legs filled in: total odds only. Fill in 2 or more to track each one.</p>
               ) : (
                 <p className="text-xs text-amber-300" data-testid="no-legs-solo">
-                  No legs: saved as a Solo. Add 2 or more legs, or write the bet text as {'"a + b"'}.
+                  No legs filled in: saved as a Solo. Fill in 2 or more, or write the bet text as {'"a + b"'}.
                 </p>
               ))}
-            {f.legs.length === 1 && (
+            {filled.length === 1 && (
               <p className="text-xs text-amber-300" data-testid="one-leg">
-                One leg is a Solo bet: add another leg, or it is saved as a Solo.
+                One leg is a Solo bet: fill in another leg, or it is saved as a Solo.
               </p>
             )}
           </div>
@@ -837,7 +847,7 @@ function FormBody() {
           <L label="Label">
             <span className="flex items-center gap-2">
               <span className="min-w-0 flex-1">
-                <Autocomplete value={f.label} onChange={(v) => set('label', v)} getSuggestions={(q) => { const c = labelContext(f.type === 'solo' ? [f] : f.legs); return suggestFor('label', q, c.sport, undefined, c.market); }} onAccept={(v) => {
+                <Autocomplete value={f.label} onChange={(v) => set('label', v)} getSuggestions={(q) => { const c = labelContext(f.type === 'solo' ? [f] : filled); return suggestFor('label', q, c.sport, undefined, c.market); }} onAccept={(v) => {
                   setBullshitPicked(isBullshitLabel(v));
                   if (normalize(v) === normalize(COACHING_LABEL)) focusWhy();
                 }} placeholder="lost by one" aria-label="Label" />

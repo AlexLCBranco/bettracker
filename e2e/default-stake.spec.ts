@@ -26,7 +26,7 @@ test('stake starts at 1u, follows the money type, saves one unit', async ({ page
   await expect(dialog.getByLabel('Stake')).toHaveValue('');
   await dialog.getByLabel('Money').selectOption('hypothetical');
   await expect(dialog.getByLabel('Stake')).toHaveValue('1u');
-  await dialog.getByLabel('Odds').fill('2');
+  await dialog.getByLabel('Odds', { exact: true }).fill('2');
   await dialog.getByLabel('Bet text').fill(`${tag} default`);
   await dialog.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(dialog).toBeHidden();

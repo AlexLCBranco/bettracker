@@ -50,7 +50,7 @@ test('New ladder and the bet form: 20u of the money picked, whatever it starts w
   await form.getByLabel('Goal amount').fill('');
   await form.getByLabel('Money', { exact: true }).selectOption('real');
   await expect(form.getByLabel('Goal amount')).toHaveValue('');
-  await form.getByLabel('Odds').fill('2');
+  await form.getByLabel('Odds', { exact: true }).fill('2');
   await form.getByLabel('Bet text').fill(`${tag} none`);
   await form.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(form).toBeHidden();

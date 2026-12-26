@@ -61,7 +61,7 @@ test('Remove from ladder: the rung stays as a plain bet (bonus money kept), the 
   const ladder = page.getByTestId('rollover-row');
   await ladder.getByTestId('next-rung').click();
   const form = page.getByRole('dialog', { name: 'Add ladder rung' });
-  await form.getByLabel('Odds').fill('1.5');
+  await form.getByLabel('Odds', { exact: true }).fill('1.5');
   await form.getByLabel('Bet text').fill(`${tag} wrong rung`);
   await form.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(form).toBeHidden();

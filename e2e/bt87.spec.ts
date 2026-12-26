@@ -6,7 +6,7 @@ async function newBet(page: Page, text: string, odds: string, tick: boolean) {
   await page.getByRole('button', { name: 'Full form' }).click();
   const dialog = page.getByRole('dialog', { name: 'New bet' });
   await dialog.getByLabel('Stake').fill('100');
-  await dialog.getByLabel('Odds').fill(odds);
+  await dialog.getByLabel('Odds', { exact: true }).fill(odds);
   await dialog.getByLabel('Bet text').fill(text);
   const box = dialog.getByRole('checkbox', { name: 'Bank it if it wins' });
   if (tick) await box.check();
@@ -52,7 +52,7 @@ test('BT-87: off at shot odds; "#bank" in quick add; the mark turned off before 
   await page.goto('/');
   const { dialog, box } = await newBet(page, `${tag} shot`, '2.1', false);
   await expect(box).toBeDisabled();
-  await dialog.getByLabel('Odds').fill('1.6');
+  await dialog.getByLabel('Odds', { exact: true }).fill('1.6');
   await expect(box).toBeEnabled();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();

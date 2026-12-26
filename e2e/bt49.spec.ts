@@ -47,13 +47,13 @@ test("BT-49: banked @ 1.55, what if 1.20 → 1.86 Shot; Enter opens Add leg with
   const form = page.getByRole('dialog', { name: 'Add rollover leg' });
   await expect(form).toBeVisible();
   await expect(form.getByLabel('Stake')).toHaveValue('155');
-  await expect(form.getByLabel('Odds')).toHaveValue('1.2');
+  await expect(form.getByLabel('Odds', { exact: true })).toHaveValue('1.2');
   const preview = form.getByTestId('whatif-preview');
   await expect(preview.getByTestId('whatif-odds')).toHaveText('1.86');
   await expect(preview.getByTestId('whatif-tier')).toHaveText('Shot');
   await expect(preview.getByTestId('whatif-profit')).toHaveText(/\+R\$\s86,00/);
   // the preview follows the odds typed
-  await form.getByLabel('Odds').fill('1.1');
+  await form.getByLabel('Odds', { exact: true }).fill('1.1');
   await expect(preview.getByTestId('whatif-odds')).toHaveText('1.71');
   await form.getByRole('button', { name: 'Cancel' }).click();
   await expect(shot).toHaveAttribute('data-outcome', 'open');
@@ -72,7 +72,7 @@ test('BT-49: the top-bar Banked list tries an odd and places it on the Banked ta
   const form = page.getByRole('dialog', { name: 'Add rollover leg' });
   await expect(form).toBeVisible();
   await expect(form.getByLabel('Stake')).toHaveValue('155');
-  await expect(form.getByLabel('Odds')).toHaveValue('1.2');
+  await expect(form.getByLabel('Odds', { exact: true })).toHaveValue('1.2');
   await expect(page).toHaveURL(/tab=banked/);
   await expect(page).not.toHaveURL(/leg=/);
   await form.getByRole('button', { name: 'Cancel' }).click();

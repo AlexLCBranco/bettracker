@@ -36,7 +36,7 @@ test('BT-123: New bet and quick add say "Bet saved." with Copy card; the notice 
   await page.getByRole('button', { name: 'Full form' }).click();
   const dialog = page.getByRole('dialog', { name: 'New bet' });
   await dialog.getByLabel('Stake').fill('10');
-  await dialog.getByLabel('Odds').fill('2.5');
+  await dialog.getByLabel('Odds', { exact: true }).fill('2.5');
   await dialog.getByLabel('Bet text').fill(`${tag} form bet`);
   await dialog.getByLabel('Money').selectOption('real');
   await dialog.getByLabel('Placed date').fill('01/01/2000');
@@ -76,7 +76,7 @@ test('BT-123: New bet and quick add say "Bet saved." with Copy card; the notice 
   await row.hover();
   await row.getByRole('button', { name: 'Edit', exact: true }).click();
   const edit = page.getByRole('dialog', { name: 'Edit bet' });
-  await edit.getByLabel('Odds').fill('2.6');
+  await edit.getByLabel('Odds', { exact: true }).fill('2.6');
   await edit.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByRole('status')).toContainText('Bet updated');
   await expect(page.getByTestId('saved-copy-card')).toHaveCount(0);

@@ -8,7 +8,7 @@ test('BT-109: a new NBA moneyline is offered "buzzer beater" in the Label box, a
   await page.keyboard.press('n');
   const dialog = page.getByRole('dialog', { name: 'New bet' });
   await dialog.getByLabel('Stake').fill('10');
-  await dialog.getByLabel('Odds').fill('2');
+  await dialog.getByLabel('Odds', { exact: true }).fill('2');
   await dialog.getByLabel('Book').fill(`${tag} Book`);
   await dialog.getByLabel('Game date').fill('01/01/2000');
   await dialog.getByLabel('Sport').fill('NBA');

@@ -17,7 +17,7 @@ test('BT-94: each chip saves its part and the tag shows; More keeps its time lef
     await page.getByRole('button', { name: 'Full form' }).click();
     const dialog = page.getByRole('dialog', { name: 'New bet' });
     await dialog.getByLabel('Stake').fill('10');
-    await dialog.getByLabel('Odds').fill('2');
+    await dialog.getByLabel('Odds', { exact: true }).fill('2');
     await dialog.getByLabel('Bet text').fill(`${tag} ${p}`);
     const chips = dialog.getByRole('group', { name: 'Part of game', exact: true });
     await chips.getByRole('button', { name: p, exact: true }).click();
@@ -52,7 +52,7 @@ test('BT-94: "@2h" in quick add and "@4q" / "@more …" in the form are cut from
   await page.getByRole('button', { name: 'Full form' }).click();
   const dialog = page.getByRole('dialog', { name: 'New bet' });
   await dialog.getByLabel('Stake').fill('10');
-  await dialog.getByLabel('Odds').fill('1.9');
+  await dialog.getByLabel('Odds', { exact: true }).fill('1.9');
   await dialog.getByLabel('Bet text').fill(`${tag} Jokic 5 more pts @more 5 min left in 3q`);
   await dialog.getByLabel('Bet text').blur();
   await expect(dialog.getByLabel('Bet text')).toHaveValue(`${tag} Jokic 5 more pts`);

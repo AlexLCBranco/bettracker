@@ -53,7 +53,7 @@ test('BT-148: one row for one bet, the header comes back with a second leg', asy
 
   await row.getByTestId('add-leg').click();
   const form = page.getByRole('dialog', { name: 'Add rollover leg' });
-  await form.getByLabel('Odds').fill('1.2');
+  await form.getByLabel('Odds', { exact: true }).fill('1.2');
   await form.getByLabel('Bet text').fill(`${tag} second`);
   await form.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(row.getByTestId('rollover-tag')).toHaveText('Rollover');

@@ -30,7 +30,7 @@ test('BT-101: the tick on Edit bet: on → row shows "banks on win"; greyed past
   // again: on; odds past 1.80 grey it and it shows off
   await edit(b.id);
   await expect(box).toBeChecked();
-  await dialog.getByLabel('Odds').fill('1.90');
+  await dialog.getByLabel('Odds', { exact: true }).fill('1.90');
   await expect(box).toBeDisabled();
   await expect(box).not.toBeChecked();
   await page.keyboard.press('Escape');
@@ -38,6 +38,6 @@ test('BT-101: the tick on Edit bet: on → row shows "banks on win"; greyed past
 
   // a settled bet: no tick
   await edit(done.id);
-  await expect(dialog.getByLabel('Odds')).toBeVisible();
+  await expect(dialog.getByLabel('Odds', { exact: true })).toBeVisible();
   await expect(box).toHaveCount(0);
 });

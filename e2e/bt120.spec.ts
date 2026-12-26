@@ -7,7 +7,7 @@ test('BT-120: tick "Special game", choose two, save, reopen: both ticked and the
   await page.getByRole('button', { name: 'Full form' }).click();
   const dialog = page.getByRole('dialog', { name: 'New bet' });
   await dialog.getByLabel('Stake').fill('100');
-  await dialog.getByLabel('Odds').fill('2.1');
+  await dialog.getByLabel('Odds', { exact: true }).fill('2.1');
   await dialog.getByLabel('Bet text').fill(`${tag} xmas`);
   await dialog.getByLabel('Placed date').fill('01/01/2000');
   await dialog.getByLabel('Game date').fill('01/01/2000');
@@ -69,7 +69,7 @@ test('BT-120: the TV box ticks itself for a game on national TV (and can be unti
   const dialog = page.getByRole('dialog', { name: 'New bet' });
   const tv = dialog.getByRole('checkbox', { name: 'TV game' });
   await dialog.getByLabel('Stake').fill('100');
-  await dialog.getByLabel('Odds').fill('1.9');
+  await dialog.getByLabel('Odds', { exact: true }).fill('1.9');
   await dialog.getByLabel('Bet text').fill(`${tag} tv`);
   await dialog.getByLabel('Placed date').fill('22/10/2026');
   await dialog.getByLabel('Game date').fill('22/10/2026');

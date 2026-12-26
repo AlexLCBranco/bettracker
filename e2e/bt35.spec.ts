@@ -19,7 +19,7 @@ test('BT-35: start ladder → next rung → win → take → rungs and profit; Z
   const form = page.getByRole('dialog', { name: 'Add ladder rung' });
   await expect(form.getByLabel('Stake')).toHaveValue('200');
   await expect(form.getByLabel('Stake')).toHaveAttribute('readonly', '');
-  await form.getByLabel('Odds').fill('2');
+  await form.getByLabel('Odds', { exact: true }).fill('2');
   await form.getByLabel('Bet text').fill(`${tag} rung two`);
   await form.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(form).toBeHidden();
@@ -69,7 +69,7 @@ test('BT-35: a lost rung ends the ladder (first stake lost); quick-add "ladder:3
   await page.keyboard.press('n');
   const form = page.getByRole('dialog', { name: 'New bet' });
   await form.getByLabel('Stake').fill('25');
-  await form.getByLabel('Odds').fill('2');
+  await form.getByLabel('Odds', { exact: true }).fill('2');
   await form.getByLabel('Money').selectOption('real');
   await form.getByLabel('Bet text').fill(`${tag} formed`);
   await form.getByLabel('Ladder').check();

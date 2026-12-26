@@ -58,7 +58,7 @@ test('BT-174: ticked, a 1.60 bet is banked when it wins; unticked, the next one 
   // the full form starts ticked too
   await page.getByRole('button', { name: 'Full form' }).click();
   const dialog = page.getByRole('dialog', { name: 'New bet' });
-  await dialog.getByLabel('Odds').fill('1.6');
+  await dialog.getByLabel('Odds', { exact: true }).fill('1.6');
   await expect(dialog.getByRole('checkbox', { name: 'Bank it if it wins' })).toBeChecked();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();

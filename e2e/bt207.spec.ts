@@ -10,7 +10,7 @@ test('BT-207: a 4Q bet with 26 coming in shows what it needed; it can be filled 
   await page.getByRole('button', { name: 'Full form' }).click();
   const dialog = page.getByRole('dialog', { name: 'New bet' });
   await dialog.getByLabel('Stake').fill('10');
-  await dialog.getByLabel('Odds').fill('1.37');
+  await dialog.getByLabel('Odds', { exact: true }).fill('1.37');
   await dialog.getByLabel('Bet text').fill(`${tag} Acuff 4 4q pts`);
   // the last type used is what a new bet starts as: with no legs it is saved as a Solo, box and all
   await dialog.getByLabel('Type', { exact: true }).selectOption('combination');

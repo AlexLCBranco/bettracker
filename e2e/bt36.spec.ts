@@ -58,7 +58,7 @@ test('BT-36: target, needed odds, Try it, and Start this ladder opens the form a
   await page.getByRole('button', { name: 'Start this ladder' }).click();
   const form = page.getByRole('dialog', { name: 'New bet' });
   await expect(form.getByLabel('Stake')).toHaveValue('100');
-  await expect(form.getByLabel('Odds')).toHaveValue('2.00');
+  await expect(form.getByLabel('Odds', { exact: true })).toHaveValue('2.00');
   await expect(form.getByLabel('Ladder')).toBeChecked();
   await expect(form.getByLabel('Goal amount')).toHaveValue('1500');
   await form.getByLabel('Bet text').fill(`${tag} from sim`);

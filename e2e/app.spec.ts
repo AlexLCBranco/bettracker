@@ -25,9 +25,9 @@ test('quick-add without odds opens the full form prefilled', async ({ page, requ
   await expect(dialog).toBeVisible();
   await expect(dialog.getByLabel('Stake')).toHaveValue('150');
   await expect(dialog.getByLabel('Bet text')).toHaveValue(tag);
-  await dialog.getByLabel('Odds').fill('1,85');
+  await dialog.getByLabel('Odds', { exact: true }).fill('1,85');
   await expect(dialog.getByTestId('potential-return')).toHaveText('R$ 277,50');
-  await dialog.getByLabel('Odds').press('Enter');
+  await dialog.getByLabel('Odds', { exact: true }).press('Enter');
   await expect(dialog).toBeHidden();
   expect(await betsTagged(request, tag)).toHaveLength(1);
 });
@@ -62,7 +62,7 @@ test('full form: save and add another keeps book and dates', async ({ page, requ
   await page.keyboard.press('n');
   const dialog = page.getByRole('dialog', { name: 'New bet' });
   await dialog.getByLabel('Stake').fill('20');
-  await dialog.getByLabel('Odds').fill('3');
+  await dialog.getByLabel('Odds', { exact: true }).fill('3');
   await dialog.getByLabel('Book').fill(`${tag} Book`);
   await dialog.getByLabel('Game date').fill('01/01/2000');
   await dialog.getByLabel('Bet text').fill(`${tag} one`);
@@ -71,7 +71,7 @@ test('full form: save and add another keeps book and dates', async ({ page, requ
   await expect(dialog.getByLabel('Book')).toHaveValue(`${tag} Book`);
   await expect(dialog.getByLabel('Game date')).toHaveValue('01/01/2000');
   await dialog.getByLabel('Stake').fill('30');
-  await dialog.getByLabel('Odds').fill('1.5');
+  await dialog.getByLabel('Odds', { exact: true }).fill('1.5');
   await dialog.getByLabel('Bet text').fill(`${tag} two`);
   await dialog.getByLabel('Bet text').press('Control+Enter');
   await expect(dialog).toBeHidden();
@@ -793,11 +793,11 @@ test('BT-16: odds in any format in the full form, quick-add and History cells, s
   const dialog = page.getByRole('dialog', { name: 'New bet' });
   await dialog.getByLabel('Money').selectOption('real'); // the table shows Real by default
   await dialog.getByLabel('Stake').fill('100');
-  await dialog.getByLabel('Odds').fill('-114');
+  await dialog.getByLabel('Odds', { exact: true }).fill('-114');
   await expect(dialog.getByTestId('odds-hint')).toHaveText('-114 → 1.88 (American)');
   await expect(dialog.getByTestId('potential-return')).toHaveText('R$ 188,00');
   await dialog.getByLabel('Bet text').fill(`${tag} minus`);
-  await expect(dialog.getByLabel('Odds')).toHaveValue('1.88');
+  await expect(dialog.getByLabel('Odds', { exact: true })).toHaveValue('1.88');
   await dialog.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect.poll(async () => (await betsTagged(request, tag)).map((b) => b.odds)).toEqual([1.88]);
@@ -969,7 +969,7 @@ test('BT-14: hypothetical money (H$): quick-add and full form, never in Real tot
   await dialog.getByLabel('Money').selectOption('hypothetical');
   await expect(dialog.getByText('Stake (H$) *')).toBeVisible();
   await dialog.getByLabel('Stake').fill('20');
-  await dialog.getByLabel('Odds').fill('2');
+  await dialog.getByLabel('Odds', { exact: true }).fill('2');
   await expect(dialog.getByTestId('potential-return')).toHaveText('H$ 40,00');
   await dialog.getByLabel('Bet text').fill(`${tag} form`);
   await dialog.getByRole('button', { name: 'Save', exact: true }).click();
@@ -1092,7 +1092,7 @@ test('BT-17–22: combo rows with legs and counts, same styling on every row, ti
   await expect(dialog.getByTestId('team-clash')).toHaveCount(0);
   // BT-17: one leg in a combination is flagged in the form
   await dialog.getByLabel('Type').selectOption('combination');
-  await dialog.getByRole('button', { name: '+ Add leg' }).click();
+  await dialog.getByLabel('Leg 1 selection').fill('Only leg');
   await expect(dialog.getByTestId('one-leg')).toBeVisible();
   await page.keyboard.press('Escape');
 });

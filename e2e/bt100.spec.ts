@@ -28,7 +28,7 @@ test('BT-100: ✎ on a pending and a settled split; editing one split changes on
   await split(a.id).getByRole('button', { name: 'Edit', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Edit bet' });
   await expect(dialog.getByLabel('Selection')).toHaveValue(`${tag} A`);
-  await dialog.getByLabel('Odds').fill('2');
+  await dialog.getByLabel('Odds', { exact: true }).fill('2');
   await dialog.getByRole('button', { name: 'Save changes' }).click();
   await expect(dialog).toBeHidden();
   await saved(page);

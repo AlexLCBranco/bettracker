@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-26
+- BT-234 — A combination starts with two leg rows (v0.287.0)
+  Picking Combination opens two empty leg rows; back on Solo the empty ones go, a leg you typed is kept (a line says so), and an empty row is never saved.
 - BT-233 — Special game: "Trade between both teams", and special games counted in Analytics (v0.286.0)
   The list has a box for a trade between the two teams, and Analytics has a new "Special game" breakdown with one line per occasion (none were counted there before).
 - BT-232 — Log dutch and Edit dutch: the market fills itself in (v0.285.0)

@@ -18,17 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-234 — A combination starts with two leg rows
-**In short:** Picking the type Combination opens two empty leg rows at once.
-**Batch:** B
-**Why (owner, 2026-12-26, in Claude chat):** "if its a combination it should start with 2 legs at least here" (Type = Combination, Legs empty, the yellow line "No legs: saved as a Solo").
-**What:**
-1. In the bet form and in Add ladder rung, when Type is Combination and there are fewer than two leg rows, show two empty ones.
-2. Changing the type back to Solo removes leg rows that are still empty; rows with anything typed stay and the form's own warning speaks.
-3. Empty leg rows are not saved.
-**Tests:** e2e: pick Combination, two rows; back to Solo, gone; a typed leg is kept.
-**Estimate:** build ~15 min · suite ~5 min
-
 ### BT-235 — Add ladder rung: a wider window, leg boxes that fit
 **In short:** The Add ladder rung window is wider and a leg's boxes are big enough to read what you typed.
 **Batch:** B

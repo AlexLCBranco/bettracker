@@ -75,7 +75,7 @@ for (const both of [false, true])
     const next = page.getByRole('dialog', { name: 'Add ladder rung' });
     await expect(next.getByLabel('Stake')).toHaveValue(String(paid));
     if (!both) {
-      await next.getByLabel('Odds').fill('1.5');
+      await next.getByLabel('Odds', { exact: true }).fill('1.5');
       await next.getByLabel('Bet text').fill(`${tag} rung two`);
       await next.getByRole('button', { name: 'Save', exact: true }).click();
       await expect(next).toBeHidden();

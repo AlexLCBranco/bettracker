@@ -10,8 +10,6 @@ test("combination total odds: legs multiplied, marked estimated; the book's type
   await d.getByLabel('Type').selectOption('combination');
   await d.getByLabel('Placed date').fill('01/01/2000');
   await d.getByLabel('Game date').fill('01/01/2000');
-  await d.getByRole('button', { name: '+ Add leg' }).click();
-  await d.getByRole('button', { name: '+ Add leg' }).click();
   // a total typed before the legs are complete still follows them (the owner's case: 1.33 = leg 1)
   await d.getByLabel('Odds', { exact: true }).fill('1.33');
   await d.getByLabel('Leg 1 odds').fill('1.33');
