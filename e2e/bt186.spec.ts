@@ -1,6 +1,6 @@
 // BT-186: a dutch as a ladder's rung. Owner's case: a ladder waiting with H$ 3.495,04 whose first bet is a dutch.
 import type { APIRequestContext, Page } from '@playwright/test';
-import { betsTagged, createBet, expect, saved, test, viewMenu } from './helpers';
+import { betsTagged, createBet, expect, openRungs, rungWindow, saved, test, viewMenu } from './helpers';
 
 const H = { money: 'hypothetical' } as const;
 const LADDER = { goalRungs: null, goalAmount: null, taken: false };
@@ -58,6 +58,7 @@ for (const both of [false, true])
     await expect(row.getByTestId('type')).toHaveText('Ladder ×1');
     await expect(rung.getByTestId('chain-label')).toHaveText('Rung 1');
     await expect(rung.getByTestId('dutch-stake')).toContainText(/3\.495,04/);
+    await openRungs(page);
     const split = (n: string) => page.locator(`[data-bet-id="${splits.find((b) => b.legs[0]!.selection.endsWith(n))!.id}"]`);
     await expect(split('jokic').getByTestId('chain-label')).toHaveText('Split 1');
 
@@ -71,8 +72,7 @@ for (const both of [false, true])
     // no second ladder offered for the extra
     await expect(page.getByTestId('ladder-ready').filter({ hasText: tag })).toHaveCount(0);
 
-    await row.getByTestId('next-rung').click();
-    const next = page.getByRole('dialog', { name: 'Add ladder rung' });
+    const next = await rungWindow(page);
     await expect(next.getByLabel('Stake')).toHaveValue(String(paid));
     if (!both) {
       await next.getByLabel('Odds', { exact: true }).fill('1.5');
@@ -80,6 +80,7 @@ for (const both of [false, true])
       await next.getByRole('button', { name: 'Save', exact: true }).click();
       await expect(next).toBeHidden();
       await expect(row.getByTestId('type')).toHaveText('Ladder ×2');
+      await openRungs(page);
       await expect(page.getByTestId('chain-label')).toHaveText(['Rung 1', 'Split 1', 'Split 2', 'Rung 2']);
       return;
     }
@@ -88,10 +89,8 @@ for (const both of [false, true])
     const text = new RegExp(paid.toLocaleString('pt-BR', { minimumFractionDigits: 2 }).replaceAll('.', '\\.'));
     await dutchIt(page, tag, ['doncic', 'reaves'], text, 'Log 2 bets as the next rung');
     await expect(row.getByTestId('type')).toHaveText('Ladder ×2');
-    // folded, it is settled from the ladder's own row
-    await row.getByRole('button', { name: 'Hide rungs' }).click();
-    await expect(page.getByTestId('dutch-rung-row')).toHaveCount(0);
-    await row.getByRole('button', { name: 'Dutch: none won' }).click();
+    // settled from the folded rung's own line
+    await page.getByTestId('dutch-rung-row').last().getByRole('button', { name: 'Dutch: none won' }).click();
     await expect(row.getByTestId('result')).toHaveText('Dead');
   });
 
@@ -109,8 +108,7 @@ test('the next rung from its button on the Bets page, and a dutch on the rung be
   // the bet pending again: the new selections go on it, with its legs on each
   await request.patch(`/api/bets/${bet.id}`, { data: { result: 'pending' } });
   await page.goto('/ladders');
-  await row.getByTestId('ladder-add-leg').click();
-  await row.getByTestId('dutch-on-rung').click();
+  await page.getByTestId('dutch-on-rung').click();
   await dutchIt(page, tag, ['jokic', 'murray'], /H\$\s100,00/, 'Log 2 bets on this rung');
   await saved(page);
   const splits = (await betsTagged(request, tag)).sort((a, b) => a.odds - b.odds);

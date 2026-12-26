@@ -10,7 +10,7 @@ const MARK: Record<LegMark, string> = { won: 'bg-emerald-500', lost: 'bg-red-500
 /** A rung's legs: one piece each, coloured as it settles. Given a dutch's `splits` (BT-197), the dutch is one of them. */
 export function RungBar({ bet, splits }: { bet: Bet; splits?: Bet[] }) {
   const { marks, done } = splits ? dutchBar(splits) : rungBar(bet);
-  return <MarkBar marks={marks} label="Rung progress" text={`${done} of ${marks.length} ${marks.length === 1 ? 'leg' : 'legs'} done`} testId="rung-bar" />;
+  return <div data-rung-more><MarkBar marks={marks} label="Rung progress" text={`${done} of ${marks.length} ${marks.length === 1 ? 'leg' : 'legs'} done`} testId="rung-bar" /></div>;
 }
 
 /** One piece per mark, with the words next to it. */

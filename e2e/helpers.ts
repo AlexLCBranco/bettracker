@@ -110,6 +110,32 @@ export const test = base.extend<{ tag: string }>({
 
 export { expect };
 
+/** BT-241: on the Ladders page: the whole bet window for the next rung, from the builder's "More…", as a Solo. */
+export async function rungWindow(page: Page) {
+  await page.getByTestId('rung-more').click();
+  const box = page.getByRole('dialog', { name: 'Add ladder rung' });
+  await box.getByLabel('Type', { exact: true }).selectOption('solo');
+  return box;
+}
+
+/** BT-241: opens every folded rung of the ladder on the Ladders page. */
+export async function openRungs(page: Page) {
+  await expect(page.getByTestId('ladders-open').locator('tr[data-rung]').first()).toBeVisible();
+  const folded = page.getByTestId('ladders-open').locator('tr[data-rung] [data-testid=chevron][aria-expanded=false]');
+  for (let n = await folded.count(); n > 0; n--) {
+    await folded.first().click();
+    await expect(folded).toHaveCount(n - 1);
+  }
+}
+
+/** BT-241: a finished ladder is one line until it is opened. */
+export async function openFinished(page: Page, id: string) {
+  const line = page.locator(`[data-testid="finished-ladder"][data-ladder="${id}"]`);
+  await expect(line).toBeVisible();
+  if ((await line.getAttribute('data-open')) == null) await line.getByTestId('finished-line').click();
+  await expect(line.getByTestId('rollover-row')).toBeVisible();
+}
+
 /** Picks an action in a row's right-click menu (BT-154). `cell`: where to click, the +/- cell unless told. */
 export async function rowMenu(row: Locator, name: string, cell: Locator = row.locator('[data-col=profit]')) {
   await cell.click({ button: 'right' });

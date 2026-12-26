@@ -62,22 +62,23 @@ function fitNames(plot: HTMLElement): boolean {
   return false;
 }
 
-const LINE: Record<ClimbStep['kind'], string> = { start: 'stroke-indigo-400', done: 'stroke-indigo-400', playing: 'stroke-indigo-300', lost: 'stroke-red-500' };
+const LINE: Record<ClimbStep['kind'], string> = { start: 'stroke-indigo-400', done: 'stroke-indigo-400', playing: 'stroke-indigo-300', lost: 'stroke-red-500', next: 'stroke-indigo-300' };
 
 /** An amount in a sentence: never split over two lines. */
 const unbroken = (n: number, m: Money) => formatMoney(n, m).replace(/ /g, '\u00a0');
 
 function stepTitle(s: ClimbStep): string {
   const amount = formatMoney(s.amount, s.money);
-  const what = { start: `Start: ${amount}`, done: `Rung ${s.rung}: ${amount} after it`, playing: `Rung ${s.rung}, being played: pays ${amount}`, lost: `Rung ${s.rung}: lost` }[s.kind];
+  const what = { start: `Start: ${amount}`, done: `Rung ${s.rung}: ${amount} after it`, playing: `Rung ${s.rung}, being played: pays ${amount}`, lost: `Rung ${s.rung}: lost`, next: `Rung ${s.rung}, as typed: pays ${amount}` }[s.kind];
   return s.added ? `${what} · ${formatMoney(s.added, s.money)} added` : what;
 }
 
-export function LadderClimb({ item }: { item: LadderItem }) {
+/** `typed`: what the rung being typed beside it would pay (BT-241). */
+export function LadderClimb({ item, typed = null }: { item: LadderItem; typed?: { amount: number; money: Money } | null }) {
   const { bets: all, batches, dutchNotes, names } = useApp();
   const router = useRouter();
   const openRow = useOpenRow();
-  const { steps, goal, top } = ladderClimb(item);
+  const { steps, goal, top } = ladderClimb(item, typed);
   const n = steps.length;
   const part = (amount: number) => (top > 0 ? (amount / top) * 100 : 0);
   const added = steps.filter((s) => s.added);
@@ -86,6 +87,7 @@ export function LadderClimb({ item }: { item: LadderItem }) {
   // BT-230: a click opens the rung in the Bets log; the start, what the ladder was started from (no record of it: nothing)
   const from = startedFrom(item.bets, { bets: all, batches, dutchNotes, names });
   const opens = (s: ClimbStep) => {
+    if (s.kind === 'next') return null;
     if (s.rung) return () => openRow(rungs[s.rung - 1]!.key, item.bets);
     return from && (() => (from.row ? openRow(from.row.key, from.row.bets) : router.push(from.path)));
   };
@@ -143,8 +145,8 @@ export function LadderClimb({ item }: { item: LadderItem }) {
               const from = i ? 100 - part(steps[i - 1]!.amount) : y;
               return (
                 <g key={s.rung}>
-                  {s.kind !== 'lost' && <rect x={i} y={y} width={1} height={100 - y} className={s.kind === 'playing' ? 'fill-indigo-400/10' : 'fill-indigo-400/15'} />}
-                  <path d={`M${i} ${from}V${y}H${i + 1}`} vectorEffect="non-scaling-stroke" strokeDasharray={s.kind === 'playing' ? '2 4' : undefined} className={LINE[s.kind]} />
+                  {s.kind !== 'lost' && <rect x={i} y={y} width={1} height={100 - y} className={s.kind === 'playing' || s.kind === 'next' ? 'fill-indigo-400/10' : 'fill-indigo-400/15'} />}
+                  <path d={`M${i} ${from}V${y}H${i + 1}`} vectorEffect="non-scaling-stroke" strokeDasharray={s.kind === 'playing' || s.kind === 'next' ? '2 4' : undefined} className={LINE[s.kind]} />
                 </g>
               );
             })}
@@ -154,7 +156,7 @@ export function LadderClimb({ item }: { item: LadderItem }) {
             {steps.map((s, i) => {
               const last = i === n - 1;
               const open = opens(s);
-              const words = s.rung ? rungs[s.rung - 1]! : null;
+              const words = s.rung && s.kind !== 'next' ? rungs[s.rung - 1]! : null;
               const said = [stepTitle(s), words?.name, words?.game].filter(Boolean).join(' · ');
               const align = i === 0 ? 'left-0' : last ? 'right-0' : 'left-1/2 -translate-x-1/2';
               return (

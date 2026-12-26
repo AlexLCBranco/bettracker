@@ -1,6 +1,6 @@
 // BT-187: "Copy from a bet…" where a bet goes into a ladder: a pending or planned bet fills the form, and stays as it is.
 import type { Page } from '@playwright/test';
-import { betsTagged, createBet, expect, saved, test } from './helpers';
+import { betsTagged, createBet, expect, openRungs, rungWindow, saved, test } from './helpers';
 import { clearPlans, plan, plansOf } from './plans';
 
 test.afterEach(async ({ page, request, tag }) => {
@@ -62,8 +62,7 @@ test('first bet from a pending bet, next rung from a planned one', async ({ page
     // the next rung, from the plan
     const row = page.locator(`[data-rollover-id="lad-${tag}"]`);
     await row.getByRole('button', { name: 'Mark Won' }).click();
-    await row.getByTestId('next-rung').click();
-    const rung = page.getByRole('dialog', { name: 'Add ladder rung' });
+    const rung = await rungWindow(page);
     await rung.getByTestId('copy-from-bet').click();
     await rung.getByLabel('Search bets to copy').fill(`${tag} pacers`);
     await rung.getByTestId('copy-row').filter({ hasText: 'Planned' }).click();
@@ -86,8 +85,6 @@ test('a leg on the rung being played: a combination comes as a line per leg; one
   await createBet(request, { type: 'combination', betText: `${tag} both`, odds: 3, legs: [{ selection: `${tag} Zion`, game: 'Pelicans vs Magic', odds: 1.5 }, { selection: `${tag} Trae`, odds: 2 }] });
   await plan(request, `${tag} Pacers ML`, '2000-01-02');
   await page.goto('/ladders');
-  const row = page.locator(`[data-rollover-id="lad-${tag}"]`);
-  await row.getByTestId('ladder-add-leg').click();
   const box = page.getByTestId('add-leg-form');
   const copy = async (text: string) => {
     await box.getByTestId('copy-from-bet').click();
@@ -106,6 +103,7 @@ test('a leg on the rung being played: a combination comes as a line per leg; one
   await page.keyboard.type('1.6');
   await expect(box.getByTestId('add-leg-preview')).toContainText('2.00 → 6.40');
   await box.getByRole('button', { name: 'Add 2 legs' }).click();
+  await openRungs(page);
   await expect(page.getByTestId('leg-row').filter({ hasText: tag })).toHaveCount(3);
   await copy('Pacers');
   await box.getByLabel('New leg odds').fill('1.5');

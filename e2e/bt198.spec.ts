@@ -1,7 +1,7 @@
 // BT-198: a logged bet or dutch, settled ones too, copied into a ladder's rung; the original can go when the copy is saved.
 import type { APIRequestContext, Page } from '@playwright/test';
 import type { Bet } from '../src/lib/types';
-import { betsTagged, createBet, expect, saved, test } from './helpers';
+import { betsTagged, createBet, expect, openRungs, rungWindow, saved, test } from './helpers';
 
 const LADDER = { goalRungs: null, goalAmount: null, taken: false };
 const shot = async (page: Page, name: string) => {
@@ -80,9 +80,7 @@ test('a settled dutch is the first rung of a waiting ladder: new stakes, its res
     const now = await betsTagged(request, tag);
     for (const b of before) expect(now.find((x) => x.id === b.id)).toEqual(b);
     // settled already: the next rung takes what it paid
-    const row = page.locator(`[data-rollover-id="lad-${tag}"]`).first();
-    await row.getByTestId('next-rung').click();
-    await expect(page.getByRole('dialog', { name: 'Add ladder rung' }).getByLabel('Stake')).toHaveValue('1000');
+    await expect((await rungWindow(page)).getByLabel('Stake')).toHaveValue('1000');
   } finally {
     await saved(page);
     await request.delete('/api/ladder-seeds', { data: { id: `lad-${tag}` } });
@@ -93,7 +91,7 @@ test('a dutch as the next rung, the original deleted: one undo step brings it ba
   const source = await settledDutch(request, tag);
   await createBet(request, { betText: `${tag} one`, stake: 50, odds: 2, result: 'won', rolloverId: `lad-${tag}`, ladder: LADDER });
   await page.goto('/ladders');
-  await page.locator(`[data-rollover-id="lad-${tag}"]`).first().getByTestId('next-rung').click();
+  await page.getByTestId('rung-more').click();
   await pickCopy(page.getByRole('dialog', { name: 'Add ladder rung' }), `${tag} big`);
   await page.getByRole('button', { name: 'Log as ladder rung' }).click();
   const log = page.getByRole('dialog', { name: 'Log dutch' });
@@ -122,9 +120,7 @@ test('a pending bet is rung 2 and its original goes; the tick is remembered; a b
   const bet: Bet = await createBet(request, { betText: `${tag} Trae`, stake: 30, odds: 1.8, preAnalysis: 'mine', legs: [leg(`${tag} Trae`, 'Hawks vs Heat', { odds: 1.8 })] });
   await createBet(request, { betText: `${tag} banked`, odds: 1.5, result: 'won', rolloverId: `ro-${tag}`, banked: true });
   await page.goto('/ladders');
-  const row = page.locator(`[data-rollover-id="lad-${tag}"]`).first();
-  await row.getByTestId('next-rung').click();
-  const form = page.getByRole('dialog', { name: 'Add ladder rung' });
+  const form = await rungWindow(page);
   await pickCopy(form, `${tag} banked`);
   await expect(form.getByLabel('Result', { exact: true })).toHaveValue('won');
   await expect(form.getByLabel('Delete the original on save')).toBeDisabled();
@@ -145,7 +141,7 @@ test('a pending bet is rung 2 and its original goes; the tick is remembered; a b
     expect((await trae()).map((b) => [b.id, b.stake, b.odds, b.preAnalysis])).toEqual([[bet.id, 30, 1.8, 'mine']]);
   }).toPass();
   // remembered in this tab
-  await row.getByTestId('next-rung').click();
+  await rungWindow(page);
   await pickCopy(form, `${tag} Trae`);
   await expect(form.getByLabel('Delete the original on save')).toBeChecked();
 });
@@ -154,20 +150,19 @@ test('a settled bet as a leg of the rung being played keeps its result', async (
   await createBet(request, { betText: `${tag} rung`, stake: 50, odds: 2, rolloverId: `lad-${tag}`, ladder: LADDER });
   const won = await createBet(request, { betText: `${tag} Zion`, odds: 1.5, result: 'won', legs: [leg(`${tag} Zion`, 'Pelicans vs Magic', { odds: 1.5, actual: '28' })] });
   await page.goto('/ladders');
-  await page.locator(`[data-rollover-id="lad-${tag}"]`).first().getByTestId('ladder-add-leg').click();
   const box = page.getByTestId('add-leg-form');
   await pickCopy(box, `${tag} Zion`);
   await expect(box.getByLabel('New leg result')).toHaveValue('won');
   await expect(box.getByTestId('add-leg-preview')).toContainText('2.00 → 3.00');
   await box.getByLabel('Delete the original on save').check();
   await box.getByRole('button', { name: 'Add leg' }).click();
+  await openRungs(page);
   await expect(page.getByTestId('leg-row').filter({ hasText: tag })).toHaveCount(2);
   await saved(page);
   await expect(async () => {
     const now = await betsTagged(request, tag);
     expect(now.map((b) => [b.odds, b.result, b.legs.map((l) => [l.result, l.actual])])).toEqual([[3, 'pending', [['pending', ''], ['won', '28']]]]);
   }).toPass();
-  await page.getByTestId('add-leg-form').getByRole('button', { name: 'Close' }).click();
   await page.keyboard.press('Control+z');
   await expect(async () => {
     const back = await betsTagged(request, tag);

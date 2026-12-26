@@ -1,5 +1,5 @@
 // Ladder bars: each rung by its legs, the whole ladder toward its goal, and no goal bar without a goal.
-import { createBet, expect, saved, test } from './helpers';
+import { createBet, expect, openRungs, saved, test } from './helpers';
 
 test('a rung’s bar fills as its legs settle, and the ladder’s bar moves toward the goal', async ({ page, request, tag }) => {
   const rung = (id: string, goalRungs: number | null, over: object) =>
@@ -10,11 +10,14 @@ test('a rung’s bar fills as its legs settle, and the ladder’s bar moves towa
   await rung(`${tag}-b`, null, { betText: `${tag} no goal` });
   await page.goto('/');
   await page.evaluate(() => localStorage.setItem('bettracker:money-scope', 'both'));
-  await page.goto('/ladders');
+  await page.goto(`/ladders?sel=rollover:${tag}-b`);
+  await expect(page.locator(`[data-rollover-id="${tag}-b"]`).first()).toBeVisible();
+  await expect(page.locator(`[data-rollover-id="${tag}-b"]`).getByTestId('goal-bar')).toHaveCount(0);
+  await page.locator(`[data-stage="rollover:${tag}-a"]`).click();
+  await openRungs(page);
   const row = page.locator(`[data-rollover-id="${tag}-a"]`);
   const goals = row.getByTestId('goal-bar');
   await expect(goals).toHaveText([/1 of 4 rungs · 25%/, /H\$\s200,00 of H\$\s800,00 · 25%/]);
-  await expect(page.locator(`[data-rollover-id="${tag}-b"]`).getByTestId('goal-bar')).toHaveCount(0);
 
   const bar = page.locator(`[data-bet-id="${second.id}"]`).getByTestId('rung-bar');
   await expect(bar).toHaveText('0 of 2 legs done');

@@ -1,6 +1,6 @@
 // Starting a ladder: from any win or any amount, in R$, B$ or H$, its first bet now or later; a bonus ladder goes on in R$.
 import type { APIRequestContext, Page } from '@playwright/test';
-import { betsTagged, createBet, expect, saved, test } from './helpers';
+import { betsTagged, createBet, expect, rungWindow, saved, test } from './helpers';
 
 const window_ = (page: Page) => page.getByRole('dialog', { name: 'New ladder' });
 const waiting = (page: Page, amount: RegExp) => page.getByTestId('ladder-waiting').filter({ hasText: amount });
@@ -75,16 +75,15 @@ test('a bonus ladder: rung 2 is the winnings only, in R$, and taking it counts t
   const row = page.getByTestId('rollover-row').filter({ hasText: tag });
   await row.getByRole('button', { name: 'Mark Won' }).click();
   await expect(row.getByTestId('ladder-strip')).toHaveText(/^B\$\s100,00 → R\$\s200,00 → next rung: R\$\s200,00$/);
-  await row.getByTestId('next-rung').click();
-  const rung = page.getByRole('dialog', { name: 'Add ladder rung' });
+  const rung = await rungWindow(page);
   await expect(rung.getByLabel('Stake')).toHaveValue('200');
   await expect(rung.getByTestId('money-locked')).toContainText('R$');
   await rung.getByLabel('Odds', { exact: true }).fill('2');
   await rung.getByLabel('Bet text').fill(`${tag} two`);
   await rung.getByRole('button', { name: 'Save', exact: true }).click();
   await row.getByRole('button', { name: 'Mark Won' }).click();
-  await expect(row.getByTestId('take')).toHaveText(/Take R\$\s400,00/);
-  await row.getByTestId('take').click();
+  await expect(page.getByTestId('take')).toHaveText(/Take R\$\s400,00/);
+  await page.getByTestId('take').click();
   await expect(row.getByTestId('profit')).toHaveText(/\+R\$\s400,00/);
   await saved(page);
   expect((await betsTagged(request, tag)).map((b) => b.money).sort()).toEqual(['bonus', 'real']);

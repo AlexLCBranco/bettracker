@@ -1,5 +1,5 @@
 // BT-234: Combination opens with two empty leg rows; back on Solo they are gone, a typed one is kept.
-import { betsTagged, createBet, expect, saved, test } from './helpers';
+import { betsTagged, createBet, expect, rungWindow, saved, test } from './helpers';
 
 test('BT-234: two rows on Combination, gone on Solo, a typed leg is kept, empty rows are not saved', async ({ page, request, tag }) => {
   await page.goto('/');
@@ -44,9 +44,7 @@ test('BT-234: two rows on Combination, gone on Solo, a typed leg is kept, empty 
 test('BT-234: Add ladder rung has the two rows too', async ({ page, request, tag }) => {
   await createBet(request, { betText: `${tag} first`, result: 'won', rolloverId: `${tag}-l`, ladder: { goalRungs: null, goalAmount: null, taken: false } });
   await page.goto('/ladders');
-  await page.locator(`tr[data-key="rollover:${tag}-l"]`).getByTestId('next-rung').click();
-  const d = page.getByRole('dialog', { name: 'Add ladder rung' });
-  await d.getByLabel('Type', { exact: true }).selectOption('solo');
+  const d = await rungWindow(page);
   await d.getByLabel('Type', { exact: true }).selectOption('combination');
   await expect(d.getByTestId('leg-row')).toHaveCount(2);
 });

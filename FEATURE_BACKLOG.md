@@ -18,21 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-241 — Ladders page: the alive ladder on the left, the next rung built on the right
-**In short:** The Ladders page opens on your alive ladder, with the next rung built right there beside it and "The climb" under the rungs.
-**Batch:** D
-**Why (owner, 2026-12-26, in Claude chat):** on the Ladders page: "the ladders starting page should focus on the alive ladder if it exists and have these buttons on the second image more highlighted gimme some options lets tak it through" (the buttons: + Next rung, + Dutch rung, Take H$ 15.337,14). He saw two drawings in chat and picked the two-column one: "its b then". On "The climb" chart: "i want this thing in there too". This also uses the dead space he complained about on this tab (2026-12-24).
-**What:**
-1. Left column, the alive ladder: its name and "Alive" (BT-239), the money in large type, "Started from…", the rungs one line each (what they are today, opening as today), then "The climb" (`LadderClimb`) under them, then a full-width "Take H$ …" button.
-2. Right column, "Rung N": the planned picks for this ladder as buttons (a click adds the pick as a leg), the leg rows (BT-235's widths), "+ Leg", "Make it a dutch", the odds and what it pays, and one large "Place rung N" button. It saves the same rung the Add ladder rung window saves; every rule of that window holds (dutch plus singles, BT-197; copy from a bet, BT-198; no brainer; TV and special game). What does not fit sits behind "More…", which opens the window with what was typed.
-3. The climb's dotted next step follows the right column while typing: what the legs typed so far would pay.
-4. Below both, full width: "Finished · n", one line per ladder, opening on a click to what it shows today. "Skipped", "Plan next", "Add money…", "+ Goal" stay on the alive ladder, as small buttons under its header.
-5. More than one alive: one at a time, a short switch on top of the left column (the newest first). A waiting ladder (money, no bet yet) shows the same two columns with "Rung 1".
-6. None alive: the right column becomes "Start a ladder": the wins ready for one and the New ladder button (Claude chat's addition; the owner said yes to the layout as described).
-7. Table alignment and no "…" cuts at 1900 x 870, as everywhere. The Sim tab is not touched.
-**Tests:** e2e at 1900 px: an alive ladder gives the two columns, the climb and the three actions; typing a leg moves the dotted step and "pays"; Place rung saves a rung equal to the window's; "More…" carries the typed legs; no ladder alive shows Start a ladder; finished ladders open. Unit: what the half-typed rung pays (single legs, dutch, dutch plus singles).
-**Estimate:** build ~120 min · suite ~5 min
-
 ### BT-242 — BOARD mark on player bets too
 **In short:** A player bet gets the BOARD mark of its game, like a moneyline leg has.
 **Batch:** E

@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-26
+- BT-241 — Ladders page: the alive ladder on the left, the next rung built on the right (v0.294.0)
+  The page opens on your alive ladder with its money, its rungs and "The climb", and beside it you type the next rung and place it, with what it would pay drawn on the climb; finished ladders are one line each, opened by a click.
 - BT-240 — Net: a fourth box for the ladder (v0.293.0)
   The Net row ends with "Ladder alive" and the money riding on it (with how many when there are two or more), or "No ladder alive"; it is in no sum, no period moves it, and a click opens the Ladders page.
 - BT-239 — Ladders: "Alive" is the status, "Lives" is a result (v0.292.0)

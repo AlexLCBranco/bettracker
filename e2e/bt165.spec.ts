@@ -122,7 +122,6 @@ test('a dutch, a rollover leg and a leg on a ladder offer it too', async ({ page
 
   // the ladder: a leg on the rung being played
   await page.goto('/ladders');
-  await page.locator(`[data-rollover-id="${tag}-l"]`).getByTestId('ladder-add-leg').click();
   const box = page.getByTestId('add-leg-form');
   await box.getByLabel('New leg', { exact: true }).fill(`${trae} 8+`);
   await box.getByLabel('New leg odds').fill('1.6');

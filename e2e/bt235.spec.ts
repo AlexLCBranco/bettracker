@@ -1,6 +1,6 @@
 // BT-235: the leg row's boxes hold what is typed: one row on his screen, wrapping on a narrow window.
 import type { Locator } from '@playwright/test';
-import { createBet, expect, test } from './helpers';
+import { createBet, expect, rungWindow, test } from './helpers';
 
 const LEG = { sport: 'Basketball', game: 'Portland Trail Blazers @ Washington Wizards', market: 'Points + assists', selection: 'Shai Gilgeous-Alexander 30+ pts', odds: '12.50', actual: '111-112' };
 const fill = async (d: Locator, n: number) => {
@@ -15,8 +15,7 @@ test('BT-235: at 1900 px a leg is one row with every text whole; at 1024 px it w
   await createBet(request, { betText: `${tag} first`, result: 'won', rolloverId: `${tag}-l`, ladder: { goalRungs: null, goalAmount: null, taken: false } });
   await page.setViewportSize({ width: 1900, height: 870 });
   await page.goto('/ladders');
-  await page.locator(`tr[data-key="rollover:${tag}-l"]`).getByTestId('next-rung').click();
-  const rung = page.getByRole('dialog', { name: 'Add ladder rung' });
+  const rung = await rungWindow(page);
   await rung.getByLabel('Type', { exact: true }).selectOption('combination');
   expect((await rung.boundingBox())!.width).toBeGreaterThan(1500);
   await fill(rung, 1);

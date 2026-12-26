@@ -1,7 +1,7 @@
 'use client';
 
 // The empty strip at the right of a full-width bet table: when there is room for it, and how what stands there holds
-// still. The Bets page's day rail (BT-169) and the Ladders page's column (BT-213) both use it.
+// still. The Bets page's day rail (BT-169) and the Ladders page's two columns (BT-241) both use it.
 
 import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 

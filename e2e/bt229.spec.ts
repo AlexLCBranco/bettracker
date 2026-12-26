@@ -18,7 +18,7 @@ test('BT-229: the box, the second net, the line on the dead ladder and the Ladde
   const net = page.getByTestId('stat-net-value');
   await expect(net).toHaveText(/^\+R\$\s1\.000,00$/);
 
-  await page.goto('/ladders');
+  await page.goto(`/ladders?sel=rollover:ro-${tag}`);
   await expect(row).toBeVisible();
   const [n1, w1, l1] = await all();
   await row.getByRole('button', { name: 'Mark Lost' }).click();
@@ -39,14 +39,14 @@ test('BT-229: the box, the second net, the line on the dead ladder and the Ladde
   await expect(page.getByTestId('analytics-row').filter({ has: page.getByRole('button', { name: 'Show the bets: Ladder' }) })).toHaveAttribute('title', /^Net counting wins put in: .+ of dutch wins lost on ladders\)/);
 });
 
-test('BT-229 @size: the record fits the narrow column with large amounts', async ({ page, request, tag }) => {
+test('BT-229 @size: the record fits with large amounts', async ({ page, request, tag }) => {
   await page.setViewportSize({ width: 1815, height: 900 });
   for (const n of ['one', 'two']) await createBet(request, { betText: `${tag} ${n}`, stake: 5000, odds: 4, result: 'won', dutchId: `${tag}-d` });
   const ladder = { goalRungs: null, goalAmount: null, taken: false };
   await createBet(request, { betText: `${tag} rung`, stake: 20000, odds: 2, result: 'lost', rolloverId: `ro-${tag}`, ladder, source: { kind: 'dutch-win', dutch: `${tag}-d` } });
   await createBet(request, { betText: `${tag} own`, stake: 11982.14, odds: 2, result: 'lost', rolloverId: `ro-${tag}-o`, ladder });
   await page.goto('/ladders');
-  const rail = page.getByTestId('ladder-rail');
+  const rail = page.getByTestId('ladder-report');
   await expect(rail.getByTestId('ladders-wins-lost-value')).toContainText('R$');
   expect(await rail.evaluate((e) => [e, ...e.querySelectorAll('[data-testid^=ladders-]')].filter((x) => x.scrollWidth > x.clientWidth + 1 && getComputedStyle(x).display !== 'inline').map((x) => x.getAttribute('data-testid')))).toEqual([]);
 });

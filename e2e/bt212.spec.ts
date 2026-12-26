@@ -242,9 +242,10 @@ test('a ladder on both is one "×2" row on the Ladders page too; one card on the
   expect(new Set((await betsTagged(request, tag)).map((b) => b.rolloverId)).size).toBe(2);
   await page.goto(`/ladders?sel=rollover:${id}`);
   await expect(page.getByTestId('ladders-open').getByTestId('rollover-row').filter({ hasText: tag })).toHaveCount(1);
-  await page.getByTestId('next-rung').first().click();
+  await page.getByTestId('rung-more').click();
   await answer(page, 'Both');
-  const leg = page.getByRole('dialog');
+  const leg = page.getByRole('dialog', { name: 'Add ladder rung' });
+  await leg.getByLabel('Type', { exact: true }).selectOption('solo');
   await leg.getByLabel('Odds', { exact: true }).fill('1.5');
   await leg.getByLabel('Bet text').fill(`${tag} rung two`);
   await leg.getByLabel('Placed date').fill('01/01/2000');

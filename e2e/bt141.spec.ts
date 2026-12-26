@@ -1,5 +1,5 @@
 // BT-141: "Place all" puts every planned pick of a ladder on the same rung.
-import { betsTagged, createBet, expect, saved, test } from './helpers';
+import { betsTagged, createBet, expect, openFinished, saved, test } from './helpers';
 
 const ladder = (tag: string, planned: unknown[]) => ({ betText: `${tag} first`, stake: 100, odds: 2, money: 'hypothetical', legs: [{ sport: 'NBA', selection: `${tag} first`, odds: 2 }], rolloverId: `${tag}-l`, ladder: { goalRungs: null, goalAmount: null, taken: false, planned } });
 const pick = (tag: string, name: string, odds: number | null) => ({ id: name, selection: `${tag} ${name}`, odds, date: '2000-01-03' });
@@ -78,6 +78,7 @@ test('rung won: one combination on the whole payout; ladder over: all start a ne
   const first = (await betsTagged(request, tag))[0]!;
   expect((await request.patch(`/api/bets/${first.id}`, { data: { result: 'lost' } })).ok()).toBe(true);
   await page.reload();
+  await openFinished(page, `${tag}-l`);
   await expect(all).toHaveText('Start new ladder with all');
   await all.click();
   const form = page.getByRole('dialog', { name: 'New bet' });

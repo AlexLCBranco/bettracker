@@ -17,7 +17,8 @@ import { joinPlan, pendingStarts } from '@/lib/ladderLegs';
 import { tidyText } from '@/lib/tidy';
 import type { Bet, Money } from '@/lib/types';
 import { readStake } from '@/lib/units';
-import { useApp } from './AppProvider';
+import type { BetForm } from '@/lib/form';
+import { useApp, type BetFrom, type LadderStart } from './AppProvider';
 import { GoalBox } from './GoalBox';
 import { useNamesApart } from './LadderMoney';
 import { MoneySelect } from './Money';
@@ -28,11 +29,17 @@ import type { Rollover } from './useRollover';
 /** Wins listed before typing in the search box narrows them. */
 const SHOWN = 50;
 
-/** Opens the bet form for a ladder's first bet: its amount, money, goal and where it came from filled in. */
+/** What the bet form needs for a ladder's first bet: its amount, money, goal and where it came from filled in. */
+export const firstBetOf = (s: LadderSeed): [Partial<BetForm>, undefined, LadderStart, BetFrom | undefined] => [
+  { stake: String(s.amount), money: s.money, ...(s.book ? { book: s.book } : {}) },
+  undefined,
+  { goalRungs: s.goalRungs, goalAmount: s.goalAmount, id: s.id, added: s.added },
+  s.source ? { source: s.source } : undefined,
+];
+
 function useFirstBet() {
   const { openNew } = useApp();
-  return (s: LadderSeed) =>
-    openNew({ stake: String(s.amount), money: s.money, ...(s.book ? { book: s.book } : {}) }, undefined, { goalRungs: s.goalRungs, goalAmount: s.goalAmount, id: s.id, added: s.added }, s.source ? { source: s.source } : undefined);
+  return (s: LadderSeed) => openNew(...firstBetOf(s));
 }
 
 export function NewLadder({ rollover, onClose }: { rollover: Rollover; onClose(): void }) {

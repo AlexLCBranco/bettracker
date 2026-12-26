@@ -42,7 +42,7 @@ test('plan picks, place one as a leg and one as the next rung, each undone in on
   await expect(leg.getByLabel('New leg game day')).toHaveValue('03/01/2000');
   await leg.getByLabel('New leg odds').fill('1.8');
   await leg.getByRole('button', { name: 'Add leg' }).click();
-  await expect(leg).toHaveCount(0);
+  await expect(leg.getByLabel('New leg', { exact: true })).toHaveValue('');
   await expect(picks).toHaveCount(1);
   await expect(row.getByTestId('rollover-odds')).toHaveText('3.60');
   await saved(page);

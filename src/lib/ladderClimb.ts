@@ -15,8 +15,8 @@ import type { Money } from './types';
 export interface ClimbStep {
   /** 0 = the start (the first stake), then the rung's place. */
   rung: number;
-  /** done: what rode after it; playing: what it pays if it wins; lost: 0. */
-  kind: 'start' | 'done' | 'playing' | 'lost';
+  /** done: what rode after it; playing: what it pays if it wins; lost: 0; next: a rung only typed so far (BT-241). */
+  kind: 'start' | 'done' | 'playing' | 'lost' | 'next';
   amount: number;
   money: Money;
   /** BT-180: the money that joined on this rung; on the last rung of a ladder waiting for its next one, what was added since too. */
@@ -34,7 +34,8 @@ export interface Climb {
 /** The ladder the climb shows with none selected: the open one played last, else the last one finished. `items`: newest first. */
 export const climbDefault = (items: LadderItem[]): LadderItem | undefined => items.find(isPlaying) ?? items[0];
 
-export function ladderClimb({ bets, summary: s }: LadderItem): Climb {
+/** `typed`: what the rung being typed would pay (src/lib/nextRung.ts): one more step, or the rung being played with those legs on it. */
+export function ladderClimb({ bets, summary: s }: LadderItem, typed: { amount: number; money: Money } | null = null): Climb {
   const first = s.rungs[0]!;
   const steps: ClimbStep[] = [{ rung: 0, kind: 'start', amount: first.stake, money: first.money, added: 0 }];
   for (const [i, b] of s.rungs.entries()) {
@@ -46,6 +47,9 @@ export function ladderClimb({ bets, summary: s }: LadderItem): Climb {
     steps.push({ rung: i + 1, kind, amount: kind === 'lost' ? 0 : now ? s.banked : after.amount, money: after.money, added: now ? added + s.waits : added });
     if (kind !== 'done') break;
   }
+  const end = steps.at(-1)!;
+  if (typed && s.outcome === 'pending' && end.kind === 'playing') steps[steps.length - 1] = { ...end, ...typed };
+  else if (typed && s.outcome === 'open') steps.push({ rung: s.rungs.length + 1, kind: 'next', added: 0, ...typed });
   const { goalAmount } = ladderOf(bets);
   const goal = goalAmount != null ? { amount: goalAmount, money: profitMoney(s.rungs.at(-1)!.money) } : null;
   return { steps, goal, top: Math.max(goal?.amount ?? 0, ...steps.map((x) => x.amount)) };

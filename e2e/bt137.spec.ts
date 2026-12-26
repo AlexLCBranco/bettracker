@@ -1,7 +1,7 @@
 // BT-137: a ladder started from a won PP: the button, the filled form, the links both ways, the ladder's second figure,
 // and totals and bankroll that count nothing twice.
 import type { APIRequestContext, Page } from '@playwright/test';
-import { betsTagged, expect, saved, test, waitingLadder } from './helpers';
+import { betsTagged, expect, rungWindow, saved, test, waitingLadder } from './helpers';
 
 type Saved = { id: string; name: string; tickets: { id: string; number: number; placed: boolean }[]; legs: { id: string; result: string }[] };
 const form = (page: Page) => page.getByRole('dialog', { name: 'New bet' });
@@ -165,14 +165,13 @@ test('BT-137: rungs carry the link; the win taken back warns; deleting the ladde
   await pp(page, 7).getByTestId('pp-ladder').click();
   const row = page.getByTestId('rollover-row').filter({ hasText: tag });
   await row.getByRole('button', { name: 'Mark Won' }).click();
-  await row.getByTestId('next-rung').click();
-  const rung = page.getByRole('dialog', { name: 'Add ladder rung' });
+  const rung = await rungWindow(page);
   await rung.getByLabel('Odds', { exact: true }).fill('2');
   await rung.getByLabel('Bet text').fill(`${tag} second`);
   await rung.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(rung).toHaveCount(0);
   await row.getByRole('button', { name: 'Mark Won' }).click();
-  await row.getByTestId('take').click();
+  await page.getByTestId('take').click();
   await expect(row.getByTestId('from-the-pp')).toHaveText(/\+H\$\s3\.999,50$/);
   await saved(page);
   const made = await betsTagged(request, tag);

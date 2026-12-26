@@ -11,7 +11,7 @@ import { formatMoney, formatOdds, MONEY_SYMBOL, oddsFromText, parseNumber, profi
 import { MONEY_OPTION_LABEL, MONEY_TEXT } from './moneyStyle';
 import { BalanceHint } from './Bankroll';
 import { soloSettle } from '@/lib/actuals';
-import { BET_TYPES, RESULT_LABEL, RESULTS, SITUATIONS, type Bet, type BetInput } from '@/lib/types';
+import { BET_TYPES, RESULT_LABEL, RESULTS, SITUATIONS, type Bet, type BetInput, type PlannedPick } from '@/lib/types';
 import { clashText, teamClashes } from '@/lib/clash';
 import { goalStart, readGoal } from '@/lib/ladderGoal';
 import { quickAddLegs } from '@/lib/quickadd';
@@ -23,8 +23,9 @@ import { sumAdds, withAdded } from '@/lib/ladderAdds';
 import { withPlanned } from '@/lib/ladderPlan';
 import { newRolloverId } from '@/lib/rollover';
 import { nbMark, settleMarks } from '@/lib/noBrainer';
+import { asBetForm, asRows, nextPays, picksOn, rungOdds, togglePick, withRungLegs, type RungPays } from '@/lib/nextRung';
 import { ConfidencePicker } from './Confidence';
-import { pictureUrl, useApp } from './AppProvider';
+import { pictureUrl, useApp, type Carried, type FormRequest, type RolloverAdd } from './AppProvider';
 import { PictureStrip, pictureInput, type Thumb } from './Pictures';
 import { picturesIn, shrinkPicture, type Shrunk } from '@/lib/pictures';
 import { SLOT_LABEL, type Slot } from '@/lib/descriptions';
@@ -70,15 +71,40 @@ import { betLabel } from '@/lib/dutch';
 export function BetFormModal() {
   const { form: req } = useApp();
   if (!req) return null;
-  return <FormBody key={req.key} />;
+  return <FormBody key={req.key} req={req} />;
 }
+
+/** What was typed for a rung and not placed yet: it is still there after the window, or another ladder, was looked at. */
+export interface RungDraft {
+  f: BetForm;
+  clicked: string[];
+}
+
+export interface RungProps {
+  n: number;
+  /** The rung as the bet window would have it (`Rollover.nextRung`), or the start of a ladder waiting for its first bet. */
+  req: FormRequest & { mode: 'new' };
+  /** The picks planned for it. */
+  picks: PlannedPick[];
+  draft?: RungDraft;
+  keep(d: RungDraft | null): void;
+  /** The rung as it is saved, with the picks used; none for a ladder's first bet. */
+  place?(used: PlannedPick[]): Promise<RolloverAdd | null>;
+  /** "More…": the window, with what was typed. */
+  more(form: Partial<BetForm>, used: PlannedPick[], carried: Carried): void;
+  onPays(pays: RungPays | null): void;
+}
+
+/** BT-241: the next rung of a ladder, typed on the Ladders page: the bet window's own form and save, in fewer boxes. */
+export const RungForm = (p: RungProps) => <FormBody req={p.req} rung={p} />;
 
 /** A prefill marked as a whole (quick add's "#nb"): its legs are too. */
 const markedForm = (f: BetForm): BetForm => ({ ...f, ...settleMarks(f.type, f.noBrainer, f.legs) });
 
-function FormBody() {
-  const { form: req, bets, batches, defaults, presets, suggestFor, create, createMany, update, closeForm, undoGroup, shareActuals, notify, notifySaved, units, appSettings, labelTones, setLabelTone, pictures, loadPictures, addPictures, removePicture, nba, dutchNotes, names, removePlannedBet, saveSkippedBet, waitingLadders, saveLadderSeed, setSecondCopy } = useApp();
+function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
+  const { bets, batches, defaults, presets, suggestFor, create, createMany, update, closeForm: closeWindow, undoGroup, shareActuals, notify, notifySaved, units, appSettings, labelTones, setLabelTone, pictures, loadPictures, addPictures, removePicture, nba, dutchNotes, names, removePlannedBet, saveSkippedBet, waitingLadders, saveLadderSeed, setSecondCopy } = useApp();
   const router = useRouter();
+  const closeForm = () => (rung ? rung.keep(null) : closeWindow());
   // the label's tone, once picked here (null: the label's own)
   const [tonePick, setTonePick] = useState<LabelTone | null>(null);
   // BT-110: picking the coaching label puts the cursor in its why box
@@ -100,8 +126,9 @@ function FormBody() {
     return prefill.stake ? n : { ...n, stake: defaultStake(n.money, units.unitSizes) };
   };
   const [f, setF] = useState<BetForm>(() =>
-    withTwoRows(
-      editing ? formFromBet(editing) : skipWas ? { ...newForm(defaults), ...(req?.mode === 'new' ? req.prefill : {}) } : markedForm({ ...newFormWithStake(req?.mode === 'new' ? req.prefill : {}), ...(rollover ? { stake: String(rollover.stake), money: rollover.money } : {}) }),
+    // what rides may have changed since it was typed
+    rung?.draft ? { ...rung.draft.f, ...(rollover ? { stake: String(rollover.stake), money: rollover.money } : {}) } : withTwoRows(
+      editing ? formFromBet(editing) : skipWas ? { ...newForm(defaults), ...(req?.mode === 'new' ? req.prefill : {}) } : markedForm({ ...newFormWithStake(req?.mode === 'new' ? req.prefill : {}), ...(rollover ? { stake: String(rollover.stake), money: rollover.money } : {}), ...(rung ? { type: 'combination' as const } : {}) }),
       defaults.sport,
     ),
   );
@@ -181,6 +208,14 @@ function FormBody() {
     stakeRef.current?.focus();
     stakeRef.current?.select();
   }, []);
+  // BT-241: the planned picks clicked on, and what the parent keeps and shows of what is typed
+  const [clicked, setClicked] = useState<string[]>(rung?.draft?.clicked ?? []);
+  const used = rung ? picksOn(f, rung.picks, clicked) : [];
+  const told = useRef(rung);
+  useEffect(() => {
+    told.current = rung;
+  });
+  useEffect(() => told.current?.keep({ f, clicked }), [f, clicked]);
   // the "1u" filled in late is selected too, so typing replaces it
   useEffect(() => {
     const el = stakeRef.current;
@@ -191,13 +226,19 @@ function FormBody() {
   // a combination's total odds follow its legs (multiplied, "estimated") until the book's price is typed over them
   // (the book's price: typed while every leg has odds; a saved bet whose total differs from its legs keeps its own)
   const [oddsOverride, setOddsOverride] = useState(() => overridesLegs(f.odds, f.legs));
-  const setLegs = (fn: (legs: LegForm[]) => LegForm[]) => setF((x) => withLegs(x, fn(x.legs), oddsOverride));
+  const setLegs = (fn: (legs: LegForm[]) => LegForm[]) => setF((x) => (rung ? withRungLegs : withLegs)(x, fn(x.legs), oddsOverride));
   const setTotalOdds = (v: string) => {
-    setOddsOverride(overridesLegs(v, f.legs));
+    const legs = rung ? rungOdds(f.legs) : null;
+    setOddsOverride(rung ? legs != null && !!v.trim() && oddsFromText(v) !== legs : overridesLegs(v, f.legs));
     set('odds', v);
   };
   // BT-187: the form as it opened, or as the last copy left it: what differs from it was typed
-  const [copyBase, setCopyBase] = useState(f);
+  // typed on the Ladders page and brought here, or kept there (BT-241): it is his, so a copy over it asks
+  const [copyBase, setCopyBase] = useState<BetForm>(() =>
+    (req.mode === 'new' && req.carried) || rung?.draft
+      ? { ...withTwoRows({ ...newFormWithStake(), book: (req.mode === 'new' ? req.prefill?.book : undefined) ?? defaults.book, stake: f.stake, money: f.money, type: 'combination' }, defaults.sport), type: f.type, tvGame: f.tvGame }
+      : f,
+  );
   const [copies, setCopies] = useState(0);
   useEffect(() => {
     if (!copies) return;
@@ -205,9 +246,10 @@ function FormBody() {
     oddsRef.current?.select();
   }, [copies]);
   // BT-198: the logged bet copied, and what it gave back per unit staked when it was cashed out: that follows the stake
-  const [copiedBet, setCopiedBet] = useState<Bet | null>(null);
+  const carried = req.mode === 'new' ? req.carried : undefined;
+  const [copiedBet, setCopiedBet] = useState<Bet | null>(carried?.copied ?? null);
   const original = useDropOriginal(copiedBet ? [copiedBet.id] : [], copiedBet ? copiedBet.betText || betLabel(copiedBet) : '');
-  const [cashed, setCashed] = useState<{ rate: number; text: string } | null>(null);
+  const [cashed, setCashed] = useState<{ rate: number; text: string } | null>(carried?.cashed ?? null);
   const copyFrom = (from: CopySource): boolean => {
     if (from.kind === 'dutch') return (!typedOver(f, copyBase) || replaceTyped()) && toDutch(from);
     const copy = copyOf(from);
@@ -215,11 +257,12 @@ function FormBody() {
     if (rate != null) copy.cashout = cashText(rate, stake);
     const { form: copied, typed } = withCopy(f, copy, copyBase, { ...newForm(defaults), book: (req?.mode === 'new' ? req.prefill?.book : undefined) ?? defaults.book });
     if (typed && !replaceTyped()) return false;
-    const form = withTwoRows(copied, defaults.sport);
+    // the page's rung is typed in leg rows: a solo is its first one
+    const form = withTwoRows(rung ? asRows(copied) : copied, defaults.sport);
     setF(form);
     removed.clear();
     setCopyBase(form);
-    setOddsOverride(overridesLegs(form.odds, form.legs));
+    setOddsOverride(rung ? rungOdds(form.legs) != null && oddsFromText(form.odds) !== rungOdds(form.legs) : overridesLegs(form.odds, form.legs));
     // a pending bet says whether its game is on TV; for a planned one the schedule does, as before any copy
     if ('tvGame' in copy) setTvTouched(true);
     else if (!!f.tvGame === !!copyBase.tvGame) setTvTouched(false);
@@ -285,7 +328,8 @@ function FormBody() {
     if (skipOn) return saveSkip(another);
     // BT-136: the text filled in from the legs follows them (one taken off, another line) until it is typed over
     const filledText = from && f.betText && req?.mode === 'new' && f.betText === req.prefill?.betText;
-    const v = formToBet({ ...f, ...(filledText ? { betText: legsText(formLegs) } : {}), tvGame: tvShown }, undefined, units.unitSizes);
+    if (rung && !filled.length) return setError('Type at least one leg');
+    const v = formToBet({ ...(rung ? asBetForm(f) : f), ...(filledText ? { betText: legsText(formLegs) } : {}), tvGame: tvShown }, undefined, units.unitSizes);
     if (!v.ok) {
       setError(v.error);
       return;
@@ -296,6 +340,8 @@ function FormBody() {
     }
     const drop = await original.ask();
     if (drop === false) return;
+    const onto = rung?.place ? await rung.place(used) : rollover;
+    if (rollover && !onto) return;
     setSaving(true);
     setError('');
     // BT-137: a win's link is the ladder's: unticked, this is a plain bet
@@ -309,7 +355,9 @@ function FormBody() {
     const angle = planned && angleOf(planned);
     // BT-198: a settled bet copied with a void leg keeps the total it was placed at
     const placedAt = copiedBet && copiedBet.result !== 'pending' ? fullFrom(v.value.odds, v.value.legs) : null;
-    const typedBet = placedAt != null ? { ...v.value, fullOdds: placedAt } : v.value;
+    // the page's rung has no box for the text: one leg is named by its pick
+    const named = rung && v.value.type === 'solo' && !v.value.betText ? { ...v.value, betText: v.value.legs[0]!.selection } : v.value;
+    const typedBet = placedAt != null ? { ...named, fullOdds: placedAt } : named;
     const value = planned ? { ...typedBet, ...(angle ? { angle } : {}) } : offPlan.mark([typedBet])[0]!;
     /** Saves, and deletes the original in the same undo step. */
     const replacing = (fn: () => Promise<Bet>, key?: string) =>
@@ -347,7 +395,8 @@ function FormBody() {
               return update(editing.id, patch, {});
             })
           : await sharing(`Edited: ${(editing.betText || betLabel(editing) || 'bet').slice(0, 60)}`, undefined, () => update(editing.id, patch, {}));
-      } else if (rollover) {
+      } else if (onto) {
+        const rollover = onto;
         const input = { ...value, stake: rollover.stake, money: rollover.money, rolloverId: rollover.rolloverId, banked: false, ladder: rollover.ladder ?? null, ...(rollover.source ? { source: rollover.source } : {}) };
         if (secondOn) other = input;
         // the rollover records its own undo step ("Rung added")
@@ -499,6 +548,174 @@ function FormBody() {
   const winNote = win && stakeNote(stake, typed?.ok ? typed.money : f.money, win.paid + sumAdds(joined), win.money, win.kept);
   const guessed = !!legsFrom && f.type === 'combination' && legsEstimate != null && !oddsOverride && sharesGame(formLegs.map((l) => l.game));
   const lastSport = f.type === 'solo' ? f.sport : (f.legs.at(-1)?.sport ?? defaults.sport);
+
+  const legRows = f.legs.map((l, i) => (
+    <div key={i} className="flex items-start gap-2" data-testid="leg-row">
+      <div className="min-w-0 flex-1 space-y-1">
+        <div className="flex flex-wrap items-end gap-2">
+          <L label={`Leg ${i + 1} sport`} className={LEG_BOX.sport}>
+            <Autocomplete value={l.sport} onChange={(v) => setLeg(i, { sport: v })} getSuggestions={(q) => suggestFor('sport', q)} aria-label={`Leg ${i + 1} sport`} />
+          </L>
+          <L label="Game" className={LEG_BOX.game}>
+            <Autocomplete value={l.game} onChange={(v) => setLeg(i, { game: v })} getSuggestions={(q) => suggestFor('game', q, l.sport)} aria-label={`Leg ${i + 1} game`} />
+          </L>
+          <L label="Market" className={LEG_BOX.market}>
+            <Autocomplete value={l.market} onChange={(v) => setLeg(i, { market: v })} getSuggestions={(q) => suggestFor('market', q, l.sport, l.game)} aria-label={`Leg ${i + 1} market`} />
+          </L>
+          <L label="Selection" className={LEG_BOX.selection}>
+            <Autocomplete value={l.selection} onChange={(v) => setLeg(i, { selection: v })} getSuggestions={(q) => suggestFor('selection', q, l.sport, l.game)} aria-label={`Leg ${i + 1} selection`} onBlur={() => {
+              const cut = withPartEnding(l.selection, l.timeLeft, l.had);
+              if (cut) setLeg(i, { selection: cut.text, part: cut.part, timeLeft: cut.timeLeft, had: cut.had });
+            }} />
+          </L>
+          <L label="Odds" className={LEG_BOX.odds}>
+            <OddsInput value={l.odds} onChange={(v) => setLeg(i, { odds: v })} aria-label={`Leg ${i + 1} odds`} />
+          </L>
+          <L label="Result" className={LEG_BOX.result}>
+            <select className="field" value={l.result} onChange={(e) => setLeg(i, { result: e.target.value as LegForm['result'] })} aria-label={`Leg ${i + 1} result`}>
+              {RESULTS.map((r) => (
+                <option key={r} value={r}>
+                  {RESULT_LABEL[r]}
+                </option>
+              ))}
+            </select>
+          </L>
+          <L label="Actual" className={LEG_BOX.actual}>
+            <input className="field" value={l.actual} onChange={(e) => setLeg(i, { actual: e.target.value })} placeholder="11, 111-112" aria-label={`Leg ${i + 1} actual`} />
+          </L>
+        </div>
+        {/* BT-94: the leg's part of the game */}
+        <div className="flex flex-wrap items-center gap-2">
+          <PartChips small part={l.part} timeLeft={l.timeLeft} label={`Leg ${i + 1} part of game`} onChange={(part, timeLeft) => setLeg(i, { part, timeLeft })} had={l.had} onHad={(had) => setLeg(i, { had })} />
+          <ActualHint leg={{ ...l, had: readHad(parseNumber(l.had ?? '')) }} />
+          {/* BT-104 */}
+          <OvertimePicker value={l.overtime ?? null} result={l.result} name={`leg ${i + 1}`} onChange={(overtime) => setLeg(i, { overtime })} />
+          <label className="flex items-center gap-1 text-xs text-zinc-300">
+            <input type="checkbox" checked={!!l.noBrainer} onChange={(e) => setLeg(i, { noBrainer: e.target.checked })} aria-label={`Leg ${i + 1} no brainer`} />
+            No brainer
+          </label>
+        </div>
+      </div>
+      {/* level with the first line of boxes, under their labels */}
+      <button type="button" className="mt-5 rounded px-1.5 py-1.5 text-sm leading-5 text-zinc-500 hover:bg-zinc-800 hover:text-red-400" title="Remove this leg" aria-label={`Remove leg ${i + 1}`} onClick={() => removeLeg(i)}>
+        ✕
+      </button>
+    </div>
+  ));
+
+  const pays = nextPays(stake ?? 0, f.money, odds);
+  const [paysOdds, paysAmount, paysMoney] = [pays?.odds, pays?.amount, pays?.money];
+  useEffect(() => told.current?.onPays(paysOdds != null && paysAmount != null && paysMoney ? { odds: paysOdds, amount: paysAmount, money: paysMoney } : null), [paysOdds, paysAmount, paysMoney]);
+
+  if (rung) {
+    const small = 'rounded border border-zinc-700 px-2 py-1 text-xs text-zinc-200 hover:border-zinc-500 hover:text-white';
+    const pick = (p: PlannedPick) => {
+      const on = !used.includes(p);
+      setClicked((c) => (on ? [...c.filter((x) => x !== p.id), p.id] : c.filter((x) => x !== p.id)));
+      setF((x) => togglePick(x, p, on, oddsOverride, defaults.sport));
+    };
+    return (
+      <form
+        className="space-y-3"
+        aria-label={`Rung ${rung.n}`}
+        data-testid="rung-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void save(false);
+        }}
+      >
+        <p className="text-sm text-zinc-300" data-testid="rung-rides">
+          All of it goes on this rung: <b className={`whitespace-nowrap ${MONEY_TEXT[f.money] || 'text-white'}`}>{stake != null ? formatMoney(stake, f.money) : f.stake}</b>
+          {!!rollover?.more && <span className="text-zinc-400"> ({formatMoney(rollover.more, rollover.money)} of it added)</span>}
+        </p>
+        {rung.picks.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5" data-testid="rung-picks">
+            <span className="text-xs text-zinc-400">Planned:</span>
+            {rung.picks.map((p) => (
+              <button key={p.id} type="button" className={`rounded border px-2 py-1 text-left text-xs [overflow-wrap:anywhere] ${used.includes(p) ? 'border-indigo-400 bg-indigo-600/40 text-white' : 'border-dashed border-zinc-600 text-zinc-200 hover:border-zinc-400'}`} aria-pressed={used.includes(p)} title={used.includes(p) ? 'Take it off this rung again' : 'Put it on this rung as a leg'} onClick={() => pick(p)}>
+                {p.selection}
+                {p.odds != null && <span className="ml-1.5 tabular-nums text-zinc-400">{formatOdds(p.odds)}</span>}
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="space-y-2">{legRows}</div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" className={small} onClick={() => setLegs((legs) => [...legs, { ...emptyLeg(lastSport), ...nbMark(f.noBrainer) }])}>
+            + Leg
+          </button>
+          {dutchButton}
+          {canCopy && <CopyFromBet ladder={rollover?.rolloverId} onPick={copyFrom} />}
+          {original.line}
+          {removed.line}
+        </div>
+        <div className="flex flex-wrap items-end gap-x-3 gap-y-2">
+          <L label="Total odds *" className="w-32">
+            <OddsInput inputRef={oddsRef} value={f.odds} onChange={setTotalOdds} placeholder="2.10, -114" aria-label="Rung odds" />
+          </L>
+          <L label="Book" className="w-36">
+            <Autocomplete value={f.book} onChange={(v) => set('book', v)} getSuggestions={(q) => suggestFor('book', q)} aria-label="Rung book" />
+          </L>
+          <L label="Situation" className="w-28">
+            <select className="field" value={f.situation} onChange={(e) => set('situation', e.target.value as BetForm['situation'])} aria-label="Rung situation">
+              {SITUATIONS.map((s) => (
+                <option key={s} value={s}>
+                  {s === 'pregame' ? 'Pregame' : 'Live'}
+                </option>
+              ))}
+            </select>
+          </L>
+          <L label="Game date" className="w-32">
+            <DateField value={f.gameDate} onChange={(v) => set('gameDate', v)} aria-label="Rung game date" />
+          </L>
+          <span className="ml-auto text-right">
+            <span className="block text-xs text-zinc-400">Pays</span>
+            <span className="block whitespace-nowrap text-2xl font-bold tabular-nums leading-8 text-emerald-400" data-testid="rung-pays">
+              {pays ? formatMoney(pays.amount, pays.money) : '-'}
+            </span>
+          </span>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+          <label className="flex w-fit items-center gap-1.5 text-sm text-zinc-300">
+            <input type="checkbox" checked={f.noBrainer} onChange={(e) => setF((x) => withNoBrainer(x, e.target.checked))} aria-label="Rung no brainer" />
+            No brainer{filled.length > 1 && <span className="text-xs text-zinc-500">(all legs)</span>}
+          </label>
+          <OccasionTicks
+            tv={tvShown}
+            onTv={(on) => {
+              setTvTouched(true);
+              set('tvGame', on);
+            }}
+            tvTitle={tvOn ? `On national TV: ${tvOn}` : undefined}
+            special={f.special ?? null}
+            onSpecial={(s) => set('special', s)}
+          />
+        </div>
+        {f.special && <SpecialList special={f.special} choices={specialChoices(football, bets, f.special)} onChange={(s) => set('special', s)} />}
+        {/* a settled bet copied brings its result, which has its box in the window */}
+        {f.result !== 'pending' && <p className="text-xs text-amber-300">Saved as {RESULT_LABEL[f.result]}: the result copied. &quot;More…&quot; has its box.</p>}
+        {clashes.map((c) => (
+          <p key={c.team} className="text-sm text-amber-300" data-testid="team-clash">
+            ⚠ {clashText(c)}
+          </p>
+        ))}
+        {offPlan.lines}
+        {error && (
+          <p role="alert" className="text-sm text-red-400">
+            {error}
+          </p>
+        )}
+        <div className="flex gap-2">
+          <button type="submit" className="btn btn-primary flex-1 justify-center py-3 text-lg font-semibold" disabled={saving} data-testid="place-rung">
+            Place rung {rung.n}
+          </button>
+          <button type="button" className="btn" title="The whole bet window, with what is typed here: notes, label, confidence and the rest" onClick={() => rung.more({ ...asBetForm(f), tvGame: tvShown }, used, { copied: copiedBet, cashed })} data-testid="rung-more">
+            More…
+          </button>
+        </div>
+      </form>
+    );
+  }
 
   return (
     <div className={FORM_WINDOW} onMouseDown={(e) => e.target === e.currentTarget && closeForm()}>
@@ -795,59 +1012,7 @@ function FormBody() {
                 + Add leg
               </button>
             </div>
-            {f.legs.map((l, i) => (
-              <div key={i} className="flex items-start gap-2" data-testid="leg-row">
-                <div className="min-w-0 flex-1 space-y-1">
-                  <div className="flex flex-wrap items-end gap-2">
-                    <L label={`Leg ${i + 1} sport`} className={LEG_BOX.sport}>
-                      <Autocomplete value={l.sport} onChange={(v) => setLeg(i, { sport: v })} getSuggestions={(q) => suggestFor('sport', q)} aria-label={`Leg ${i + 1} sport`} />
-                    </L>
-                    <L label="Game" className={LEG_BOX.game}>
-                      <Autocomplete value={l.game} onChange={(v) => setLeg(i, { game: v })} getSuggestions={(q) => suggestFor('game', q, l.sport)} aria-label={`Leg ${i + 1} game`} />
-                    </L>
-                    <L label="Market" className={LEG_BOX.market}>
-                      <Autocomplete value={l.market} onChange={(v) => setLeg(i, { market: v })} getSuggestions={(q) => suggestFor('market', q, l.sport, l.game)} aria-label={`Leg ${i + 1} market`} />
-                    </L>
-                    <L label="Selection" className={LEG_BOX.selection}>
-                      <Autocomplete value={l.selection} onChange={(v) => setLeg(i, { selection: v })} getSuggestions={(q) => suggestFor('selection', q, l.sport, l.game)} aria-label={`Leg ${i + 1} selection`} onBlur={() => {
-                        const cut = withPartEnding(l.selection, l.timeLeft, l.had);
-                        if (cut) setLeg(i, { selection: cut.text, part: cut.part, timeLeft: cut.timeLeft, had: cut.had });
-                      }} />
-                    </L>
-                    <L label="Odds" className={LEG_BOX.odds}>
-                      <OddsInput value={l.odds} onChange={(v) => setLeg(i, { odds: v })} aria-label={`Leg ${i + 1} odds`} />
-                    </L>
-                    <L label="Result" className={LEG_BOX.result}>
-                      <select className="field" value={l.result} onChange={(e) => setLeg(i, { result: e.target.value as LegForm['result'] })} aria-label={`Leg ${i + 1} result`}>
-                        {RESULTS.map((r) => (
-                          <option key={r} value={r}>
-                            {RESULT_LABEL[r]}
-                          </option>
-                        ))}
-                      </select>
-                    </L>
-                    <L label="Actual" className={LEG_BOX.actual}>
-                      <input className="field" value={l.actual} onChange={(e) => setLeg(i, { actual: e.target.value })} placeholder="11, 111-112" aria-label={`Leg ${i + 1} actual`} />
-                    </L>
-                  </div>
-                  {/* BT-94: the leg's part of the game */}
-                  <div className="flex flex-wrap items-center gap-2">
-                    <PartChips small part={l.part} timeLeft={l.timeLeft} label={`Leg ${i + 1} part of game`} onChange={(part, timeLeft) => setLeg(i, { part, timeLeft })} had={l.had} onHad={(had) => setLeg(i, { had })} />
-                    <ActualHint leg={{ ...l, had: readHad(parseNumber(l.had ?? '')) }} />
-                    {/* BT-104 */}
-                    <OvertimePicker value={l.overtime ?? null} result={l.result} name={`leg ${i + 1}`} onChange={(overtime) => setLeg(i, { overtime })} />
-                    <label className="flex items-center gap-1 text-xs text-zinc-300">
-                      <input type="checkbox" checked={!!l.noBrainer} onChange={(e) => setLeg(i, { noBrainer: e.target.checked })} aria-label={`Leg ${i + 1} no brainer`} />
-                      No brainer
-                    </label>
-                  </div>
-                </div>
-                {/* level with the first line of boxes, under their labels */}
-                <button type="button" className="mt-5 rounded px-1.5 py-1.5 text-sm leading-5 text-zinc-500 hover:bg-zinc-800 hover:text-red-400" title="Remove this leg" aria-label={`Remove leg ${i + 1}`} onClick={() => removeLeg(i)}>
-                  ✕
-                </button>
-              </div>
-            ))}
+            {legRows}
             {filled.length === 0 &&
               (quickAddLegs(f.betText) ? (
                 <p className="text-xs text-zinc-500">No legs filled in: total odds only. Fill in 2 or more to track each one.</p>

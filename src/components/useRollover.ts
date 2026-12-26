@@ -16,7 +16,8 @@ import { canBank, canBeRungOne, payoutOf, canStartLadder, chainLegs, chainOrder,
 import { pickForm } from '@/lib/planForm';
 import { placedText, plannedOf, splitPlan, toPlay, withPlanned } from '@/lib/ladderPlan';
 import type { Bet, BetInput, Ladder, Money, PlannedPick } from '@/lib/types';
-import { useApp } from './AppProvider';
+import type { BetForm } from '@/lib/form';
+import { useApp, type Carried, type RolloverAdd } from './AppProvider';
 import { useHiddenLadder } from './useOpenLadder';
 import type { Settler } from './useSettle';
 import { useTwice } from './useTwice';
@@ -27,7 +28,11 @@ export interface Rollover {
   canBank(b: Bet): boolean;
   bank(b: Bet): void;
   /** Adds the next bet of an open shot, or the next rung of an open ladder; `odds` prefills its odds (BT-49). A ladder still playing opens its "add a leg" box. */
-  addLeg(chain: Bet[], odds?: number, picks?: PlannedPick[]): void;
+  addLeg(chain: Bet[], odds?: number, picks?: PlannedPick[], typed?: { form: Partial<BetForm>; carried: Carried }): void;
+  /** BT-241: the next rung as the bet window has it, for the one typed on the Ladders page. */
+  nextRung(chain: Bet[]): RolloverAdd;
+  /** The same as it is saved: with the planned picks on it, and on its twin when he says so (BT-212); null = he closed that question. */
+  placeRung(chain: Bet[], picks: PlannedPick[]): Promise<RolloverAdd | null>;
   close(chain: Bet[]): void;
   canStartLadder(b: Bet): boolean;
   /** The ladder whose "add a leg" box is open, and closing it. */
@@ -70,17 +75,14 @@ export function useRollover(settle: Settler): Rollover {
   // BT-180: what the next rung of a ladder carries of the money put into it: what is in it, and what waited for this rung
   const addsFor = (chain: Bet[]) => addsOf(chain, ladderAdds.get(chain[0]!.rolloverId ?? '') ?? []);
   /** The form for a shot's next bet or a ladder's next rung; BT-212: on its twin too, or on this one alone. */
-  const openLeg = (chain: Bet[], to: { twins: Bet[] | null; one: boolean }, odds?: number, picks: PlannedPick[] = []) => {
+  const legAdd = (chain: Bet[], to: { twins: Bet[] | null; one: boolean }, picks: PlannedPick[] = []): RolloverAdd => {
     const s = chainSummary(chain, bets);
     const ladder = isLadder(chain);
     const first = s.bets[0]!;
     const id = first.rolloverId!;
     const rest = plannedOf(chain).filter((p) => !picks.some((x) => x.id === p.id));
-    const planned = picks.length ? pickForm(picks, defaults.sport) : {};
     const ladderFor = (own: Bet[]) => (ladder ? withAdded(withPlanned({ ...ladderOf(own), taken: false }, rest), addsFor(own)) : undefined);
-    openNew(
-      { book: s.bets.at(-1)!.book, ...planned, ...(odds != null ? { odds: String(odds) } : {}) },
-      {
+    return {
         rolloverId: id,
         stake: s.banked,
         // a won bonus rung pays its winnings as real money
@@ -109,9 +111,17 @@ export function useRollover(settle: Settler): Rollover {
           else record();
           if (picks.length > 1) notify(placedText(picks.length, rest));
         },
-      },
-    );
+    };
   };
+  const openLeg = (chain: Bet[], to: { twins: Bet[] | null; one: boolean }, odds?: number, picks: PlannedPick[] = [], typed?: { form: Partial<BetForm>; carried: Carried }) =>
+    openNew(
+      { book: chainOrder(chain).at(-1)!.book, ...(picks.length ? pickForm(picks, defaults.sport) : {}), ...(odds != null ? { odds: String(odds) } : {}), ...typed?.form },
+      legAdd(chain, to, picks),
+      undefined,
+      undefined,
+      undefined,
+      typed?.carried,
+    );
   const detachOne = (b: Bet) => {
     const chain = chainOf(b);
     const plan = detachPlan(chain, b);
@@ -131,14 +141,19 @@ export function useRollover(settle: Settler): Rollover {
         settle.record(`rollover:${id}`, `Banked for rollover: ${formatMoney(payoutOf(x!), x!.money)}`, () => save(x!.id, before));
       });
     },
-    addLeg(chain, odds, picks = []) {
+    nextRung: (chain) => legAdd(chain, { twins: null, one: false }),
+    async placeRung(chain, picks) {
+      const to = await twice.ask('Next rung', chain);
+      return to && legAdd(chain, to, picks);
+    },
+    addLeg(chain, odds, picks = [], typed) {
       const ladder = isLadder(chain);
       if (playingRung(chain) || playingDutch(chain)) {
         setLegPick(picks[0] ?? null);
         return setLegFor(chain[0]!.rolloverId);
       }
       if (chainSummary(chain, bets).outcome !== 'open') return notify(ladder ? 'The next rung comes once this one has won' : 'Add a leg to an open shot: bank a won bet first', 'error');
-      void twice.ask(ladder ? 'Next rung' : 'Next leg', chain).then((to) => to && openLeg(chain, to, odds, picks));
+      void twice.ask(ladder ? 'Next rung' : 'Next leg', chain).then((to) => to && openLeg(chain, to, odds, picks, typed));
     },
     close(chain) {
       const ordered = chainOrder(chain);

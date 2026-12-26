@@ -25,6 +25,11 @@ body {
   .card {
     @apply rounded-xl border border-zinc-800 bg-zinc-950;
   }
+  /* BT-241: the ladder the Ladders page is about: a folded rung is one line; its arrow gives the rest */
+  .stage tr[data-rung]:has([data-testid='chevron'][aria-expanded='false']) [data-rung-more],
+  .stage:not(:has(tr[data-rung] [data-testid='chevron'][aria-expanded='true'])) tr[data-testid='rung-gap'] {
+    display: none;
+  }
   /* BT-219: the panel right of a list. The header is 57px and the page's padding 12 over it and 32 under it: starting and
      sticking at 69, and never reaching the 32, it does not move by a pixel from the page's top to its end. */
   .rail {

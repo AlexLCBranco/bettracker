@@ -114,7 +114,13 @@ export interface PPOffer {
 /** BT-146: the form for a skipped bet: `was`, the one being changed. */
 export type SkipRequest = { was: SkippedBet };
 
-export type FormRequest = { mode: 'new'; prefill?: Partial<BetForm>; rollover?: RolloverAdd; ladder?: LadderStart; from?: BetFrom; planned?: PlannedBet; skip?: SkipRequest; key: number } | { mode: 'edit'; bet: Bet; key: number };
+/** BT-241: what a form filled in elsewhere (the rung on the Ladders page) knows beside its boxes: the logged bet copied into it, and what that gave back per unit staked. */
+export interface Carried {
+  copied: Bet | null;
+  cashed: { rate: number; text: string } | null;
+}
+
+export type FormRequest = { mode: 'new'; prefill?: Partial<BetForm>; rollover?: RolloverAdd; ladder?: LadderStart; from?: BetFrom; planned?: PlannedBet; skip?: SkipRequest; carried?: Carried; key: number } | { mode: 'edit'; bet: Bet; key: number };
 
 /** BT-212: "Both or one?", asked before something that can be done to one of two identical bets alone. */
 export type BothAnswer = 'both' | 'one' | null;
@@ -187,7 +193,7 @@ interface AppCtx {
   defaults: ReturnType<typeof lastUsed>;
   presets: number[];
   form: FormRequest | null;
-  openNew(prefill?: Partial<BetForm>, rollover?: RolloverAdd, ladder?: LadderStart, from?: BetFrom, planned?: PlannedBet): void;
+  openNew(prefill?: Partial<BetForm>, rollover?: RolloverAdd, ladder?: LadderStart, from?: BetFrom, planned?: PlannedBet, carried?: Carried): void;
   /** BT-146: opens the form on a skipped bet. */
   openSkipped(was: SkippedBet): void;
   /** (`planned`, BT-142: the planned bet being placed: saving the bet takes it off the plan, in one undo step.) */
@@ -1596,7 +1602,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     defaults,
     presets,
     form,
-    openNew: (prefill, rollover, ladder, from, planned) => setForm({ mode: 'new', prefill, rollover, ladder, from, planned, key: ++formKey.current }),
+    openNew: (prefill, rollover, ladder, from, planned, carried) => setForm({ mode: 'new', prefill, rollover, ladder, from, planned, carried, key: ++formKey.current }),
     openSkipped: (was) => setForm({ mode: 'new', prefill: formFromSkip(was), skip: { was }, key: ++formKey.current }),
     openEdit: (bet) => setForm({ mode: 'edit', bet, key: ++formKey.current }),
     closeForm: () => setForm(null),

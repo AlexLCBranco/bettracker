@@ -1,6 +1,6 @@
 // BT-205: every rung of a ladder starts with a header line of its own, in the table's columns, with a gap before the next.
 import type { APIRequestContext, Locator } from '@playwright/test';
-import { betsTagged, createBet, expect, saved, test } from './helpers';
+import { betsTagged, createBet, expect, openRungs, saved, test } from './helpers';
 
 const day = { placedDate: '2000-01-01', gameDate: '2000-01-01' };
 const ladder = { goalRungs: null, goalAmount: null, taken: false };
@@ -18,6 +18,7 @@ test('BT-205: a dutch rung and a plain one have a header each, in line with the 
   for (const path of ['/', `/ladders?sel=rollover:la-${tag}`]) {
     await page.goto(path);
     if (path === '/') await page.getByLabel('Search bets').fill(tag);
+    else await openRungs(page);
     const top = page.locator(`[data-key="rollover:la-${tag}"]`);
     const heads = page.locator('tr[data-rung]');
     await expect(heads).toHaveCount(2);
@@ -51,6 +52,7 @@ test('BT-205: a dutch rung and a plain one have a header each, in line with the 
 test('BT-205: the plain bet keeps its settle buttons on its line, and folded on the header', async ({ page, request, tag }) => {
   const plain = await make(request, tag);
   await page.goto(`/ladders?sel=rollover:la-${tag}`);
+  await openRungs(page);
   const line = page.locator(`[data-bet-id="${plain.id}"]`);
   const head = page.locator('tr[data-rung="2"]');
   await expect(line.getByLabel('Mark Won')).toBeVisible();

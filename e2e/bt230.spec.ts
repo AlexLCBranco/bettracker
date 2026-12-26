@@ -49,7 +49,7 @@ for (const width of [1920, 1815]) {
     await expect(words.nth(2)).toContainText('Celtics @ Nets · Flamengo x Palmeiras');
     await expect(page.getByTestId('climb-name')).toBeHidden();
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
-    if (process.env.SHOT) await page.getByTestId('ladder-rail').screenshot({ path: `${process.env.SHOT}-${width}.png` });
+    if (process.env.SHOT) await page.getByTestId('ladder-climb').screenshot({ path: `${process.env.SHOT}-${width}.png` });
     expect(await wrong(page)).toEqual([]);
 
     const step = (i: number) => page.getByTestId('climb-step').nth(i).getByRole('button');
@@ -79,13 +79,13 @@ test('BT-230: five rungs in the narrowest column, large amounts and long names @
   await expect(page.getByTestId('climb-words').filter({ visible: true })).toHaveCount(5);
   await expect(page.getByTestId('climb-name')).toBeHidden();
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
-  if (process.env.SHOT) await page.getByTestId('ladder-rail').screenshot({ path: `${process.env.SHOT}-five.png` });
+  if (process.env.SHOT) await page.getByTestId('ladder-climb').screenshot({ path: `${process.env.SHOT}-five.png` });
   expect(await wrong(page)).toEqual([]);
 });
 
 test('BT-230: names no height has room for go in the line under the title', async ({ page, request, tag }) => {
   await page.setViewportSize({ width: 1815, height: 900 });
-  const long = `${tag} ${'a pick with a very long text '.repeat(14)}`.trim();
+  const long = `${tag} ${'a pick with a very long text '.repeat(40)}`.trim();
   await createBet(request, { ...day, rolloverId: `ro-${tag}`, ladder: { goalRungs: null, goalAmount: null, taken: false }, stake: 10, odds: 2, betText: `${tag} r1`, result: 'won' });
   for (const [i, odds] of [2, 2, 2].entries()) await createBet(request, { ...day, rolloverId: `ro-${tag}`, ladder: { goalRungs: null, goalAmount: null, taken: false }, stake: 20 * 2 ** i, odds, betText: long, result: i < 2 ? 'won' : 'pending' });
   await page.goto(`/ladders?sel=${encodeURIComponent(`rollover:ro-${tag}`)}`);

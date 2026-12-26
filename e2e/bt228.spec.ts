@@ -1,5 +1,5 @@
 // BT-228, BT-239: a ladder as a whole says "Alive" with what rides, "Dead" or "Cashed" with the amount, here, in the Bets log and in the day's cards.
-import { createBet, expect, saved, test } from './helpers';
+import { createBet, expect, openFinished, saved, test } from './helpers';
 
 const ladder = { goalRungs: null, goalAmount: null, taken: false };
 
@@ -12,10 +12,11 @@ test('BT-228: alive in blue, dead in red, cashed with the amount and counted apa
   await on('dies', { result: 'lost' });
   const cashing = await on('cashes', { stake: 5000 });
 
-  await page.goto('/ladders');
+  await page.goto(`/ladders?sel=rollover:ro-${tag}-plays`);
   const record = async () => (await page.getByTestId('ladders-record-value').textContent())!.split(' / ').map(Number);
   const [won, lost, cashed] = await record();
   await expect(pill('plays')).toHaveText(/^Alive /);
+  await openFinished(page, `ro-${tag}-dies`);
   await expect(pill('dies')).toHaveText('Dead');
   const blue = await color('plays');
   expect(new Set([blue, await color('dies')]).size).toBe(2);
@@ -23,6 +24,7 @@ test('BT-228: alive in blue, dead in red, cashed with the amount and counted apa
   await expect(pill('dies')).toHaveAttribute('data-tone', 'loss');
 
   // cashed out on its row: over, at what was taken
+  await page.locator(`[data-stage="rollover:ro-${tag}-cashes"]`).click();
   await row('cashes').getByTestId('cashout-button').first().click();
   await page.getByLabel('Cash-out amount').fill('11982.14');
   await page.keyboard.press('Enter');
@@ -31,6 +33,7 @@ test('BT-228: alive in blue, dead in red, cashed with the amount and counted apa
   expect(await record()).toEqual([won, lost, cashed! + 1]);
   await expect(page.locator('[data-testid="ladders-from"][data-from="bet"] td').nth(5)).not.toHaveText('0');
   await expect(row('cashes').getByTestId('next-rung')).toHaveCount(0);
+  await expect(page.getByTestId('take')).toHaveCount(0);
   // the amount stays inside its column
   expect(await pill('cashes').evaluate((e) => e.getBoundingClientRect().right <= e.closest('td')!.getBoundingClientRect().right)).toBe(true);
   await saved(page);

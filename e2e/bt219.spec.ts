@@ -1,4 +1,4 @@
-// BT-219: the panel at the right of the Bets and Ladders pages holds still while the list scrolls, and its own scroll
+// BT-219: the panel at the right of the Bets page holds still while the list scrolls, and its own scroll
 // bar is there only under the pointer.
 import type { Locator, Page } from '@playwright/test';
 import { createBet, expect, test } from './helpers';
@@ -60,25 +60,6 @@ async function barOnHover(page: Page, rail: Locator) {
   await expect.poll(() => inner(rail)).toBeGreaterThan(0);
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
 }
-
-test('BT-219: the Ladders page’s panel', async ({ page, request, tag }) => {
-  for (let i = 0; i < 8; i++) await createBet(request, { ...day, betText: `${tag} l${i}`, stake: 10, odds: 2, rolloverId: `ro-${tag}-${i}`, ladder: { goalRungs: null, goalAmount: 1000, taken: false } });
-  await page.goto('/ladders');
-  const rail = page.getByTestId('ladder-rail');
-  await expect(rail).toBeVisible();
-  expect(await inner(rail)).toBe(0);
-  await holdsStill(page, rail);
-  await barOnHover(page, rail);
-  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-ladders.png` });
-
-  // another ladder: from its top
-  const climb = rail.getByTestId('ladder-climb');
-  const was = await climb.getAttribute('data-ladder');
-  const other = `ro-${tag}-${was === `ro-${tag}-6` ? 7 : 6}`;
-  await page.locator(`[data-testid="rollover-row"][data-rollover-id="${other}"]`).locator('[data-col=profit]').click();
-  await expect(climb).toHaveAttribute('data-ladder', other);
-  expect(await inner(rail)).toBe(0);
-});
 
 test('BT-219: the Bets page’s panel', async ({ page, request, tag }) => {
   const ids: string[] = [];

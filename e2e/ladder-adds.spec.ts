@@ -1,6 +1,6 @@
 // BT-180: two waiting ladder amounts joined into one, put into a ladder that is running, and a typed amount added to it.
 import type { APIRequestContext, Page } from '@playwright/test';
-import { betsTagged, createBet, expect, saved, test, viewMenu } from './helpers';
+import { betsTagged, createBet, expect, rungWindow, saved, test, viewMenu } from './helpers';
 
 const H = { money: 'hypothetical' } as const;
 /** A double dutch whose extra win is H$ 1.747,52. */
@@ -61,9 +61,8 @@ test('the two lines of H$ 1.747,52 become one of H$ 3.495,04, go into a running 
   await expect(added).toContainText(/\+ H\$\s3\.495,04 from .* · goes on rung 2/);
   await expect(row.getByTestId('ladder-line')).toContainText(/Win → H\$\s3\.\d{3},\d\d · Lose → dead/);
   await row.getByRole('button', { name: 'Mark Won' }).click();
-  await expect(row.getByTestId('take')).toHaveText(/Take H\$\s200,00/);
-  await row.getByTestId('next-rung').click();
-  const form = page.getByRole('dialog', { name: 'Add ladder rung' });
+  await expect(page.getByTestId('take')).toHaveText(/Take H\$\s200,00/);
+  const form = await rungWindow(page);
   await expect(form.getByLabel('Stake')).toHaveValue('3695.04');
   await expect(form.getByTestId('rollover-note')).toContainText(/H\$\s200,00, and the H\$\s3\.495,04 added/);
   await form.getByLabel('Odds', { exact: true }).fill('2');

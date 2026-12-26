@@ -1,7 +1,7 @@
 // BT-139: the Ladders page: its Log is the Bets log's ladders with a record, its second tab is the sim; the old
 // addresses lead there.
 import type { APIRequestContext, Page } from '@playwright/test';
-import { createBet, expect, saved, test } from './helpers';
+import { createBet, expect, openFinished, saved, test } from './helpers';
 
 const open = (page: Page) => page.getByTestId('ladders-open');
 const finished = (page: Page) => page.getByTestId('ladders-finished');
@@ -31,6 +31,7 @@ test('BT-139: a ladder on both pages: won here, seen in Bets, next rung, taken, 
   await expect(playing.getByTestId('ladder-line')).toHaveText(/^Win → R\$\s200,00 · Lose → dead$/);
   await expect(playing.getByTestId('ladder-goal')).toHaveText('rung 1 of 3');
   await expect(playing.getByTestId('ladder-origin')).toHaveCount(0);
+  await openFinished(page, `ro-${tag}-old`);
   await expect(finished(page).locator(`[data-rollover-id="ro-${tag}-old"]`).getByTestId('ladder-line')).toHaveText(/^0 rungs climbed · R\$\s40,00 in, R\$\s0,00 out$/);
   const [won, lost] = await record(page);
   expect(lost).toBeGreaterThan(0);
@@ -69,7 +70,7 @@ test('BT-139: a ladder on both pages: won here, seen in Bets, next rung, taken, 
   await expect(playing).toHaveAttribute('data-selected', 'true');
   await page.keyboard.press('w');
   await expect(playing.getByTestId('result')).toHaveText(/^Alive /);
-  await playing.getByTestId('take').click();
+  await page.getByTestId('take').click();
   await expect(playing).toHaveCount(0);
   const done = finished(page).locator(key);
   await expect(done.getByTestId('result')).toHaveText('Won');
@@ -155,7 +156,7 @@ test('BT-139: practice ladders stay out of the real record, side by side under "
   await expect(page.getByTestId('ladder-record')).toHaveCount(1);
   await page.evaluate(() => localStorage.setItem('bettracker:money-scope', 'both'));
   await page.reload();
-  await expect(finished(page).locator(`[data-rollover-id="ro-${tag}-h"]`)).toBeVisible();
+  await openFinished(page, `ro-${tag}-h`);
   await expect(page.getByTestId('ladder-record')).toHaveCount(2);
   await expect(page.locator('[data-testid="ladder-record"][data-money="hypothetical"]').getByTestId('ladders-net-value')).toContainText('H$');
   await expect(page.locator('[data-testid="ladder-record"][data-money="real"]').getByTestId('ladders-net-value')).toContainText('R$');

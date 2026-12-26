@@ -1,5 +1,5 @@
 // A dead ladder's planned picks start a new one: the pick chosen is its first bet, the others are planned on it.
-import { betsTagged, createBet, expect, saved, test } from './helpers';
+import { betsTagged, createBet, expect, openFinished, saved, test } from './helpers';
 
 test('a lost ladder starts a new one from its plan, in one undo step', async ({ page, request, tag }) => {
   const planned = [
@@ -55,6 +55,7 @@ test('a lost ladder keeps going on paper: picks added, settled and undone, in no
   await page.goto('/ladders');
   const row = page.locator(`[data-rollover-id="${tag}-l"]`);
   const after = row.getByTestId('ladder-after');
+  await openFinished(page, `${tag}-l`);
   await after.getByTestId('after-add').click();
   await expect(after.getByTestId('after-text')).toContainText('Had that rung won, H$ 80,00');
   const form = after.getByTestId('plan-form');
@@ -84,6 +85,7 @@ test('a lost ladder keeps going on paper: picks added, settled and undone, in no
   expect((await betsTagged(request, tag))[0]!.ladder!.planned!.map((p) => p.result)).toEqual(['won', 'lost', undefined]);
 
   await page.reload();
+  await openFinished(page, `${tag}-l`);
   await expect(picks.nth(1)).toHaveAttribute('data-state', 'lost');
   await picks.nth(1).getByRole('button', { name: 'Lost' }).click();
   await expect(picks.nth(1)).toHaveAttribute('data-state', 'open');
