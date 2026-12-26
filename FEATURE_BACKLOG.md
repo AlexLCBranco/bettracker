@@ -18,18 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-240 — Net: a fourth box for the ladder
-**In short:** The Net row gets a fourth box with the money on your alive ladder, or "No ladder alive".
-**Batch:** D
-**Why (owner, 2026-12-26, in Claude chat):** "LADDER SHOULD BE HERE IF THERES AN ALIVE ONE but as a 4th square"; "yeah 4th box and if theres no ladder alive then that square should say 'no alive ladder' or something".
-**What:**
-1. After "If banked count as wins", a fourth box, always there: "Ladder alive" with the money riding in units and in money ("15,34u · H$ 15.337,14"); with more than one alive, the total and "2 ladders". A click opens the Ladders page.
-2. None alive: the box says "No ladder alive", muted.
-3. It is not part of the sum: no "+" or "=" touches it, and the first three boxes and their numbers do not change (the owner: ladders are their own thing).
-4. It follows the Real / Hypothetical switch like the others; the period buttons (Today, 7d…) do not change it: it is what rides now.
-**Tests:** unit: the box's text for 0, 1 and 2 alive ladders. e2e: the four boxes in one row at 1900 px; the click.
-**Estimate:** build ~25 min · suite ~5 min
-
 ### BT-241 — Ladders page: the alive ladder on the left, the next rung built on the right
 **In short:** The Ladders page opens on your alive ladder, with the next rung built right there beside it and "The climb" under the rungs.
 **Batch:** D

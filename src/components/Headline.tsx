@@ -5,7 +5,7 @@
 import Link from 'next/link';
 import { useMemo, useState, type ReactNode } from 'react';
 import { inLadders } from '@/lib/ladderLog';
-import { otherParts, sparkPath, type HeadlineGroup } from '@/lib/headline';
+import { ladderBox, otherParts, sparkPath, type HeadlineGroup } from '@/lib/headline';
 import type { CountedKind } from '@/lib/dutch';
 import { formatMoney } from '@/lib/money';
 import { formatPercent } from '@/lib/stats';
@@ -143,11 +143,41 @@ const Sign = ({ children }: { children: string }) => (
   </span>
 );
 
+/** BT-240: the fourth box: the ladders' money, whatever the period or the filters. A thing of its own: no sign, in no sum. */
+function LadderAliveBox({ g }: { g: Pick<HeadlineGroup, 'money' | 'units'> }) {
+  const { bets, waitingLadders, units } = useApp();
+  const box = useMemo(() => ladderBox(inLadders(bets, waitingLadders, g.money), (m) => (g.units ? units.unitSizes[m] : null)), [bets, waitingLadders, g.money, g.units, units]);
+  const [first, ...rest] = box.figures;
+  const color = (m: keyof typeof MONEY_TEXT) => MONEY_TEXT[m] || 'text-zinc-100';
+  return (
+    <Link href="/ladders" className={`${BOX} hover:border-zinc-600`} title={first ? 'What rides on your ladders now, whatever the period and the filters. It is in none of the other boxes. Click to open them.' : 'No ladder is being played. Click to open the Ladders page.'} data-testid="net-ladder">
+      <span className={BOX_LABEL}>{first ? box.label : 'Ladder'}</span>
+      {first ? (
+        <>
+          <span className={`${BOX_VALUE} ${color(first.money)}`}>{first.text}</span>
+          <div className="mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+            {first.inMoney && <span className={`${BOX_MONEY} ${color(first.money)} opacity-70`}>{first.inMoney}</span>}
+            {rest.map((f) => (
+              <span key={f.money} className={`${BOX_MONEY} ${color(f.money)}`}>
+                {f.text}
+                {f.inMoney && <span className="opacity-70"> {f.inMoney}</span>}
+              </span>
+            ))}
+            {box.count && <span className="text-xs leading-none text-zinc-400">{box.count}</span>}
+          </div>
+        </>
+      ) : (
+        <span className="mt-2 block text-sm text-zinc-500">{box.label}</span>
+      )}
+    </Link>
+  );
+}
+
 type NetGroupOf = Pick<HeadlineGroup, 'money' | 'units' | 'curve' | 'boxes'>;
 
 /**
  * BT-193: the Net header of the Bets and Analytics pages, one meaning per box: the net, what the banked wins waiting
- * have made, and the two added up, drawn as the sum they are (BT-225). `id`: the test id of the net's figure. `children`: under the net.
+ * have made, and the two added up, drawn as the sum they are (BT-225); then, in no sum, the ladders' money (BT-240). `id`: the test id of the net's figure. `children`: under the net.
  */
 function NetBoxesRow({ g, id, children }: { g: NetGroupOf; id: string; children?: ReactNode }) {
   const { settled, banked, asWins } = g.boxes;
@@ -161,7 +191,7 @@ function NetBoxesRow({ g, id, children }: { g: NetGroupOf; id: string; children?
       </span>
     );
   return (
-    <div className="grid max-w-3xl auto-rows-fr grid-cols-[repeat(auto-fill,minmax(min(12.5rem,100%),1fr))] gap-x-5 gap-y-2" data-testid="net-boxes">
+    <div className="grid max-w-5xl auto-rows-fr grid-cols-[repeat(auto-fill,minmax(min(12.5rem,100%),1fr))] min-[1815px]:grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-x-5 gap-y-2" data-testid="net-boxes">
       <div className={BOX} title="The net of the settled bets in this period" data-testid="net-settled">
         <span className={BOX_LABEL}>Settled</span>
         <span className={`${BOX_VALUE} ${tone(settled.value)}`} data-testid={`${id}-value`}>
@@ -189,6 +219,7 @@ function NetBoxesRow({ g, id, children }: { g: NetGroupOf; id: string; children?
           <div className="mt-1.5 flex">{under(asWins.money, tone(asWins.value))}</div>
         </div>
       )}
+      <LadderAliveBox g={g} />
     </div>
   );
 }

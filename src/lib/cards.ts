@@ -118,6 +118,8 @@ export interface CardOptions {
 }
 
 const OUTCOME_LABEL: Record<GroupOutcome, string> = { pending: 'Pending', won: 'Won', lost: 'Lost', even: 'Even' };
+/** An amount that never breaks between its sign and its number. */
+const whole = (amount: string) => amount.replace(/\s/g, '\u00a0');
 const CHAIN_LABEL: Record<ChainOutcome, string> = { pending: 'Pending', open: 'Open', won: 'Won', lost: 'Lost', even: 'Even' };
 
 /** How a chain as a whole stands. BT-228, BT-239: a ladder is "Alive H$ 850,00" (what rides) while it is played, "Dead" once a rung lost and "Cashed H$ 850,00" when a cash-out ended it; ended any other way, and a rollover, the usual words. */
@@ -126,10 +128,10 @@ export function chainPill(s: ChainSummary, unitsView = false): CardPill {
   if (isLadder(s.bets)) {
     if (chainPending(s.outcome)) {
       const now = ridesNow(s)!;
-      return { label: `Alive ${amountText(now.amount, s.rungs.at(-1)!, unitsView, false, now.money)}`, tone: 'alive' };
+      return { label: `Alive ${whole(amountText(now.amount, s.rungs.at(-1)!, unitsView, false, now.money))}`, tone: 'alive' };
     }
     if (isDead(s)) return { label: 'Dead', tone };
-    if (s.cashed) return { label: `Cashed ${amountText(ridesOn(s.rungs.at(-1)!).amount, s.rungs.at(-1)!, unitsView, false, s.bankedMoney)}`, tone };
+    if (s.cashed) return { label: `Cashed ${whole(amountText(ridesOn(s.rungs.at(-1)!).amount, s.rungs.at(-1)!, unitsView, false, s.bankedMoney))}`, tone };
   }
   return { label: CHAIN_LABEL[s.outcome], tone };
 }

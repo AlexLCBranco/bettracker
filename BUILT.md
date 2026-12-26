@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-26
+- BT-240 — Net: a fourth box for the ladder (v0.293.0)
+  The Net row ends with "Ladder alive" and the money riding on it (with how many when there are two or more), or "No ladder alive"; it is in no sum, no period moves it, and a click opens the Ladders page.
 - BT-239 — Ladders: "Alive" is the status, "Lives" is a result (v0.292.0)
   A ladder still going says "Alive" with the money riding on it, on the Ladders page, in the Bets log and on the cards; "Lives" is now only the result of a rung that won while the ladder goes on.
 - BT-238 — A dutch that wins both sides banks its normal win, and the extra waits for your answer (v0.291.0)

@@ -6,7 +6,7 @@ import { bankedMade } from './rollover';
 import { cumulativeProfit, summarize, summarizeUnits, type Summary } from './stats';
 import { asUnitBets, formatUnits } from './units';
 import { formatMoney } from './money';
-import type { Bet } from './types';
+import type { Bet, Money } from './types';
 import type { OtherCounts, OtherKind } from './dutch';
 
 /** One figure of the Net header: `value` in units when they are shown, then `money` is the same in money (null in the money view). */
@@ -35,6 +35,26 @@ export function netBoxes(bets: Bet[], units: boolean): NetBoxes {
     banked: shown.count ? { ...figure((x) => x.made), count: shown.count } : null,
     asWins: shown.count ? figure((x) => x.net + x.made) : null,
   };
+}
+
+/** BT-240: what the fourth box says: the money in ladders now (`inLadders`), one figure per kind of money, never added up. */
+export interface LadderBox {
+  label: 'Ladder alive' | 'No ladder alive';
+  /** `inMoney`: the same in money, when `text` is in units; '' when it is money already. */
+  figures: { money: Money; text: string; inMoney: string }[];
+  /** "2 ladders"; '' with one or none. */
+  count: string;
+}
+
+/** `unitOf`: the app's unit size for a kind of money; null = shown in money. */
+export function ladderBox({ ladders, amounts }: { ladders: number; amounts: { money: Money; amount: number }[] }, unitOf: (m: Money) => number | null | undefined): LadderBox {
+  if (!ladders) return { label: 'No ladder alive', figures: [], count: '' };
+  const figures = amounts.map(({ money, amount }) => {
+    const unit = unitOf(money);
+    const said = formatMoney(amount, money);
+    return { money, text: unit ? formatUnits(amount / unit) : said, inMoney: unit ? said : '' };
+  });
+  return { label: 'Ladder alive', figures, count: ladders > 1 ? `${ladders} ladders` : '' };
 }
 
 export interface HeadlineGroup {
