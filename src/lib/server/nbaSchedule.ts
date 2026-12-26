@@ -4,7 +4,8 @@ import { NO_SCHEDULE, slimSchedule, type NbaSchedule } from '../boxScore';
 
 // BT-74: the NBA schedule, fetched here (never by the browser) and kept in memory for a day. A failed fetch serves
 // the last good copy, or an empty schedule (no marks, nothing broken), and is tried again a little later.
-// The source is calendarkit's daily snapshot of the NBA's feed (its public repo, public/data/schedule.json, the feed's
+// The source is calendarkit's daily snapshot of the NBA's feed (its repo's `main`, which the private site is built from,
+// never the public site's `public-release` branch: BT-243; public/data/schedule.json, the feed's
 // own JSON): cdn.nba.com/static/json/staticData/scheduleLeagueV2.json itself answers 403 to a server that does not
 // pose as a browser (checked 2026-12-07), and the snapshot costs no Vercel request.
 // NBA_SCHEDULE_FILE: a saved copy of the feed read instead (the e2e run makes no live request).

@@ -1,5 +1,5 @@
 // BT-179: the slate's marks for a game, by calendarkit's rules (its src/data/scheduleTags.ts, model.ts): a team on a
-// back-to-back, a team on 3 games in 4 nights (or a longer stretch of them), a game on national TV. What a mark's pop-up
+// back-to-back, a team on 3 games in 4 nights (or a longer stretch of them), a break of 2 days or more, a game on national TV. What a mark's pop-up
 // says is src/lib/markTip.ts. Worked out from the NBA schedule the app already
 // has, which is the whole season; dates are the NBA's own (US Eastern).
 
@@ -11,7 +11,19 @@ export interface TeamNights {
   b2b: (1 | 2)[];
   /** The dates of the 3-in-4 stretch this game is in, oldest first: sets that share a game are one stretch ("4in6"); null = none. */
   threeInFour: string[] | null;
+  /** BT-243: the days since the team's last game and until its next one, where that is a break of 2 or more; null = none. */
+  rest: { after: number | null; before: number | null } | null;
 }
+
+/** The one break a game's chip shows (calendarkit's src/data/rest.ts): the one it comes off, unless only the one after it is 3 days or more. */
+export function shownRest(rest: TeamNights['rest']): { days: number; side: 'after' | 'before' } | null {
+  if (!rest) return null;
+  const { after, before } = rest;
+  if (after && (!before || after >= 3 || before < 3)) return { days: after, side: 'after' };
+  return before ? { days: before, side: 'before' } : null;
+}
+/** "4 days since the last game", "4 days until the next game". */
+export const restWords = (rest: TeamNights['rest']): string[] => [...(rest?.after ? [`${rest.after} days since the last game`] : []), ...(rest?.before ? [`${rest.before} days until the next game`] : [])];
 
 /** Preseason (001) and the All-Star game (003) are no part of a team's load. */
 const counts = (id: string) => !/^00[13]/.test(id);
@@ -35,16 +47,19 @@ function stretchOf(dates: string[], at: number): string[] | null {
 }
 
 export function teamNights(schedule: NbaSchedule, gameId: string, tricode: string): TeamNights {
-  const none: TeamNights = { b2b: [], threeInFour: null };
+  const none: TeamNights = { b2b: [], threeInFour: null, rest: null };
   if (!counts(gameId)) return none;
   const mine = teamGames(schedule, tricode);
   const at = mine.findIndex((g) => g[0] === gameId);
   if (at < 0) return none;
   const dates = mine.map((g) => g[1]);
   const apart = (i: number, j: number) => (dates[i] && dates[j] ? daysBetween(dates[i], dates[j]) : Infinity);
+  const gap = (i: number, j: number) => (Number.isFinite(apart(i, j)) && apart(i, j) >= 2 ? apart(i, j) : null);
+  const [after, before] = [gap(at - 1, at), gap(at, at + 1)];
   return {
     b2b: [...(apart(at - 1, at) === 1 ? [2 as const] : []), ...(apart(at, at + 1) === 1 ? [1 as const] : [])],
     threeInFour: stretchOf(dates, at),
+    rest: after || before ? { after, before } : null,
   };
 }
 

@@ -9,6 +9,8 @@ const schedule = {
   games: [
     at('01', '2026-10-19', 'POR', 'DAL', '', '90-100'),
     at('03', '2026-10-21', 'POR', 'SAS', 'ABC', '110-101'),
+    // a game over it, so the pop-up has room above its mark
+    at('04', DAY, 'UTA', 'HOU'),
     at('05', DAY, 'POR', 'MIN', 'ESPN'),
     at('07', DAY, 'MIA', 'CHI'),
     at('08', '2026-10-24', 'LAL', 'POR'),

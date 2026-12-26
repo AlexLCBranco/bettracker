@@ -57,7 +57,7 @@ test('BT-169: the rail shows the day right of the table, which stays as it was',
   await expect(money.getByTestId('rail-so-far')).toHaveText(/\+.*50,00/);
 
   const games = page.getByTestId('rail-game');
-  await expect(games).toHaveText([/20:00.*Cavaliers @ 76ers$/, /22:30.*Nuggets @ Thunder.*2 bets/]);
+  await expect(games).toHaveText([/20:00.*Cavaliers @ 76ers$/, /22:30.*Nuggets.*@ Thunder.*2 bets/]);
   await games.nth(1).click();
   await expect(page.getByTestId('game-filter')).toContainText('Nuggets @ Thunder');
   await expect(row(page, x.other.id)).toHaveCount(0);

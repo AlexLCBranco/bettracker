@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-26
+- BT-243 — The calendar is the private one everywhere, and "Tonight" shows more of it (v0.296.0)
+  Hover a team's name in "Tonight" for its seven games around this one, days since or until its next game are a teal chip ("4d"), the marks' pop-ups say the team's record, and "Slate" opens tonight on your calendar.
 - BT-242 — BOARD mark on player bets too (v0.295.0)
   Every bet, leg and split on an NBA game now ends its marks with BOARD, whatever the market, and it opens that game's board on the whiteboard.
 - Ladders: a six-figure amount stays inside its status pill's column (v0.294.1)

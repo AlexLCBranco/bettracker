@@ -18,19 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-243 — Everything from calendarkit comes from the private site
-**In short:** Every calendar link and every calendar thing bettracker shows uses the private calendarkit, never the public one.
-**Batch:** E
-**Why (owner, 2026-12-26, in Claude chat):** "u can give me all the private stuff of claendarkit for bettracker cause bettracker is also probably always staying private if it ever goes public we gonna have a public and private version"; "the public version of calendarkit is just a lesser version of the private website so just give me the best version of stuff here theres no reason to use the public version of calendarkit".
-**Read in the code (Claude chat, 2026-12-26):** `src` names only gauntlet-home.vercel.app/calendar for calendar links; which build of shared pieces it uses was not read.
-**What:**
-1. Go through every place that reads from or links to calendarkit (Tonight's chips and week strip, CAL marks, the two-schedules link, day links, the Slate link): each must use the private site (gauntlet-home.vercel.app/calendar) and the private build of any shared piece.
-2. Where the private site shows more than bettracker's copy does today (chips, hover rows, marks), show the private version's.
-3. Write the rule in CLAUDE.md: bettracker is private, it never points at or builds from the public Hoops Calendar.
-4. The report lists what was pointing at the public one, or says none was.
-**Tests:** unit: no public calendar address or public build flag anywhere in `src` (a scan). e2e: the CAL mark and the Tonight strip open the private site.
-**Estimate:** build ~30 min · suite ~5 min
-
 ### BT-244 — A game's bets for the whiteboard: planned picks too, and which leg is on this game
 **In short:** The list of bets the whiteboard reads for a game also has your planned picks, and says for each leg which game it is on and how it ended.
 **Batch:** E

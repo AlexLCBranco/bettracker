@@ -169,7 +169,7 @@ export interface RailLine extends RailSide {
 
 /** BT-192: a game's two lines, in the order of its name; none when it does not name two teams. */
 export function railLines(g: Pick<RailGame, 'name' | 'sport' | 'nba'>): RailLine[] {
-  const sides = g.nba?.sides ?? gameTeams(g.name).map((name): RailSide => ({ name, tricode: '', b2b: [], threeInFour: null }));
+  const sides = g.nba?.sides ?? gameTeams(g.name).map((name): RailSide => ({ name, tricode: '', b2b: [], threeInFour: null, rest: null }));
   return sides.map((s, i) => ({ ...s, game: g.nba?.id ?? '', before: i ? gameSeparator(g.sport ?? '').trim() : '', tv: (i && g.nba?.tv) || '' }));
 }
 

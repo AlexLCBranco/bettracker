@@ -6,8 +6,12 @@
 
 import { createContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { nightsTip, shortDate, tvTip, type MarkTip, type TipDay } from '@/lib/markTip';
+import { startTime } from '@/lib/dayRail';
+import { formatDayHeader } from '@/lib/dates';
+import { gamesAround, nightsTip, shortDate, tvTip, type AroundGame, type MarkTip, type TipDay } from '@/lib/markTip';
+import { shownRest } from '@/lib/teamNights';
 import { useApp } from './AppProvider';
+import { b2bLook, CHIP, restLook, stretchLook } from './markLooks';
 
 const GAP = 6;
 /** The top bar, which the pop-up never covers. */
@@ -15,11 +19,16 @@ const BAR = 60;
 /** The way from the mark to the pop-up. */
 const TRAVEL_MS = 300;
 
+/** "around": a team's name (BT-243), its games around this one. */
+export type MarkKind = 'nights' | 'rest' | 'tv' | 'around';
+/** A name is passed on the way to other things: its row waits this long. */
+const NAME_MS = 200;
+
 interface MarkOf {
   /** The NBA's id of the game the mark is on. */
   game: string;
   team: string;
-  tv: boolean;
+  kind: MarkKind;
 }
 
 export const MarkContext = createContext<{
@@ -37,14 +46,22 @@ interface Open {
 export function MarkPopups({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState<Open | null>(null);
   const closing = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const opening = useRef<ReturnType<typeof setTimeout>>(undefined);
   const actions = useMemo(() => {
-    const keep = () => clearTimeout(closing.current);
+    const keep = () => {
+      clearTimeout(closing.current);
+      clearTimeout(opening.current);
+    };
     return {
       keep,
       show(el: HTMLElement, of: MarkOf) {
-        // a kept one waits for its own end: a hover elsewhere opens nothing
-        setOpen((o) => (o?.pinned ? o : { el, of, pinned: false }));
         keep();
+        // a kept one waits for its own end: a hover elsewhere opens nothing
+        const open = () => setOpen((o) => (o?.pinned ? o : { el, of, pinned: false }));
+        if (of.kind !== 'around') return open();
+        // the one open closes as it would have
+        closing.current = setTimeout(() => setOpen((o) => (o?.pinned || o?.el === el ? o : null)), NAME_MS);
+        opening.current = setTimeout(open, NAME_MS);
       },
       leave() {
         keep();
@@ -60,7 +77,7 @@ export function MarkPopups({ children }: { children: ReactNode }) {
       },
     };
   }, []);
-  useEffect(() => () => clearTimeout(closing.current), []);
+  useEffect(() => actions.keep, [actions]);
   return (
     <MarkContext.Provider value={actions}>
       {children}
@@ -69,12 +86,17 @@ export function MarkPopups({ children }: { children: ReactNode }) {
   );
 }
 
-/** Over the mark, or under it where there is no room; false once the mark is gone or scrolled out of the panel. */
-function place(box: HTMLElement, el: HTMLElement): boolean {
+/** Over the mark, or under it where there is no room (`beside`: at the panel's left, so it covers no game of the list); false once the mark is gone or scrolled out of the panel. */
+function place(box: HTMLElement, el: HTMLElement, beside: boolean): boolean {
   const at = el.getBoundingClientRect();
   const panel = el.closest('.rail')?.getBoundingClientRect();
   if (!el.isConnected || (panel && (at.bottom < panel.top || at.top > panel.bottom))) return false;
   const { offsetWidth: w, offsetHeight: h } = box;
+  if (beside && panel) {
+    box.style.left = `${Math.max(8, panel.left - GAP - w)}px`;
+    box.style.top = `${Math.max(BAR, Math.min(at.top + at.height / 2 - h / 2, window.innerHeight - h - 8))}px`;
+    return true;
+  }
   const over = at.top - GAP - h;
   box.style.left = `${Math.max(8, Math.min(at.left + at.width / 2 - w / 2, document.body.clientWidth - w - 8))}px`;
   box.style.top = `${over >= BAR ? over : Math.max(BAR, Math.min(at.bottom + GAP, window.innerHeight - h - 8))}px`;
@@ -85,15 +107,17 @@ function Popup({ open, keep, leave, close }: { open: Open; keep(): void; leave()
   const { nba } = useApp();
   const box = useRef<HTMLDivElement>(null);
   const { el, of, pinned } = open;
-  const tip = useMemo(() => (of.tv ? tvTip(nba.schedule, of.game) : nightsTip(nba.schedule, of.game, of.team)), [nba.schedule, of]);
+  const beside = of.kind === 'around';
+  const around = useMemo(() => (of.kind === 'around' ? gamesAround(nba.schedule, of.game, of.team) : []), [nba.schedule, of]);
+  const tip = useMemo(() => (of.kind === 'around' ? null : of.kind === 'tv' ? tvTip(nba.schedule, of.game) : nightsTip(nba.schedule, of.game, of.team, of.kind)), [nba.schedule, of]);
   // after every drawing: the list under it can have changed
   useLayoutEffect(() => {
-    if (box.current && !place(box.current, el)) close();
+    if (box.current && !place(box.current, el, beside)) close();
   });
   useEffect(() => {
     // a kept one follows its mark, one that is only hovered closes
     const moved = () => {
-      if (!pinned || !box.current || !place(box.current, el)) close();
+      if (!pinned || !box.current || !place(box.current, el, beside)) close();
     };
     const key = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
@@ -114,21 +138,22 @@ function Popup({ open, keep, leave, close }: { open: Open; keep(): void; leave()
       document.removeEventListener('keydown', key, true);
       document.removeEventListener('pointerdown', away, true);
     };
-  }, [el, pinned, close]);
-  if (!tip) return null;
+  }, [el, pinned, beside, close]);
+  if (!tip && !around.length) return null;
   // with no squares there is nothing to click in it: the marks it lies over still take the pointer
   return createPortal(
     <div
       ref={box}
       role="tooltip"
-      className={`fixed left-0 top-0 z-20 w-max max-w-[calc(100vw-16px)] rounded-[5px] border border-[#2a2f3a] bg-[#05070a] px-2 py-[3px] text-xs font-medium leading-[1.45] text-[#e6e8ec] shadow-2xl ${tip.days.length ? '' : 'pointer-events-none'}`}
+      className={`fixed left-0 top-0 z-20 w-max max-w-[calc(100vw-16px)] rounded-[5px] border border-[#2a2f3a] bg-[#05070a] px-2 py-[3px] text-xs font-medium leading-[1.45] text-[#e6e8ec] shadow-2xl ${tip && !tip.days.length ? 'pointer-events-none' : ''}`}
       onMouseEnter={keep}
       onMouseLeave={leave}
       data-testid="mark-popup"
       data-pinned={pinned || undefined}
     >
-      <Words tip={tip} />
-      {tip.days.length > 0 && (
+      {tip && <Words tip={tip} />}
+      {around.length > 0 && <Around games={around} />}
+      {!!tip?.days.length && (
         <div className="mb-0.5 mt-1.5 flex gap-1 whitespace-nowrap">
           {tip.days.map((d, i) => (
             <Day key={d.date} d={d} before={tip.days[i - 1]} />
@@ -141,6 +166,53 @@ function Popup({ open, keep, leave, close }: { open: Open; keep(): void; leave()
 }
 
 const Words = ({ tip }: { tip: MarkTip }) => tip.lines.map((l) => <p key={l}>{l}</p>);
+
+/** BT-243: a team's games around this one, as on the private calendarkit's Slate (its teamAround.tsx): a box a game, this one framed, a dashed sliver per day off between two. */
+const Around = ({ games }: { games: AroundGame[] }) => (
+  <div className="flex gap-1 py-1" data-testid="around-games">
+    {games.flatMap((g) => [
+      ...Array.from({ length: g.restBefore }, (_, i) => <i key={`${g.id}r${i}`} className="w-[5px] shrink-0 rounded-[3px] border border-dashed border-[#2a2f3a]" aria-hidden data-testid="around-rest" />),
+      <AroundBox key={g.id} g={g} />,
+    ])}
+  </div>
+);
+
+function AroundBox({ g }: { g: AroundGame }) {
+  const { b2b, threeInFour, rest } = g.nights;
+  const gap = b2b.length && threeInFour ? null : shownRest(rest);
+  const looks = [...(b2b.length ? [b2bLook(b2b)] : []), ...(threeInFour ? [stretchLook(threeInFour)] : []), ...(gap ? [restLook(gap)] : [])];
+  return (
+    <a
+      href={g.url}
+      target="_blank"
+      rel="noopener noreferrer"
+      title="Open the game on Hoops Junkie"
+      className={`flex w-[94px] shrink-0 flex-col items-center gap-1 whitespace-nowrap rounded-md border bg-[#14171f] px-0.5 py-[5px] hover:bg-[#262a33] ${g.current ? 'border-[#f5e042] ring-1 ring-[#f5e042]' : 'border-[#2a2f3a]'}`}
+      aria-current={g.current || undefined}
+      data-date={g.date}
+      data-testid="around-game"
+    >
+      <span className="text-[11px] text-[#8b93a3]">{formatDayHeader(g.date)}</span>
+      <span className="font-bold">
+        <span className="text-[11px] font-normal text-[#8b93a3]">{g.home ? 'vs' : '@'}</span> {g.opponent}
+      </span>
+      {g.result ? (
+        <span className={`font-bold tabular-nums ${g.result === 'win' ? 'text-[#7fe3b4]' : 'text-[#ffaaa5]'}`} data-result={g.result}>
+          {g.result === 'win' ? 'W' : 'L'} {g.score}
+        </span>
+      ) : (
+        <span className="tabular-nums">{startTime(g.start) || 'TBD'}</span>
+      )}
+      <span className="flex min-h-[15px] gap-0.5">
+        {looks.map((l, i) => (
+          <span key={i} className={`${CHIP} ${l.className}`}>
+            {l.text}
+          </span>
+        ))}
+      </span>
+    </a>
+  );
+}
 
 const SQUARE = 'relative flex h-12 w-14 flex-col items-center justify-center gap-0.5 rounded-[5px] border';
 const FILL = {

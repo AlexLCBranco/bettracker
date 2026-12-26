@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { teamIndex, type NbaSchedule } from '@/lib/boxScore';
 import { railGames } from '@/lib/dayRail';
-import { b2bTitle, slateTv, teamNights } from '@/lib/teamNights';
+import { b2bTitle, restWords, shownRest, slateTv, teamNights } from '@/lib/teamNights';
 import { bet, leg } from './helpers';
 
 const g = (id: string, date: string, away: string, home: string, tv?: string): NbaSchedule['games'][number] => [id, date, away, home, `${date}T23:30:00Z`, tv];
@@ -40,15 +40,26 @@ describe('BT-179: a team’s nights', () => {
     const set = ['2026-12-13', '2026-12-14', '2026-12-16'];
     for (const id of ['0022600001', '0022600002', '0022600005']) expect(on(id, 'PHI').threeInFour).toEqual(set);
     expect(on('0022600002', 'ORL').threeInFour).toBeNull();
-    expect(on('0022600005', 'MIA')).toEqual({ b2b: [], threeInFour: null });
-    expect(on('0022600003', 'CHA')).toEqual({ b2b: [], threeInFour: null });
-    expect(on('0012600010', 'CHA')).toEqual({ b2b: [], threeInFour: null });
+    expect(on('0022600005', 'MIA')).toEqual({ b2b: [], threeInFour: null, rest: { after: null, before: 2 } });
+    expect(on('0022600003', 'CHA')).toEqual({ b2b: [], threeInFour: null, rest: null });
+    expect(on('0012600010', 'CHA')).toEqual({ b2b: [], threeInFour: null, rest: null });
   });
 
   it('three days in a row is both nights', () => {
     const three = { teams: [], games: [g('0022600001', '2026-12-13', 'PHI', 'NYK'), g('0022600002', '2026-12-14', 'PHI', 'ORL'), g('0022600003', '2026-12-15', 'PHI', 'MIA')] };
     expect(teamNights(three, '0022600002', 'PHI').b2b).toEqual([2, 1]);
     expect(b2bTitle('76ers', [2, 1])).toContain('3 days in a row');
+  });
+
+  it('BT-243: a break of 2 days or more; its chip is the one it comes off, unless only the next one is 3 or more', () => {
+    expect(on('0022600006', 'MIA').rest).toEqual({ after: 2, before: null });
+    expect(on('0022600006', 'TOR').rest).toEqual({ after: 4, before: null });
+    expect(shownRest({ after: 2, before: 2 })).toEqual({ days: 2, side: 'after' });
+    expect(shownRest({ after: 2, before: 4 })).toEqual({ days: 4, side: 'before' });
+    expect(shownRest({ after: 3, before: 5 })).toEqual({ days: 3, side: 'after' });
+    expect(shownRest({ after: null, before: 2 })).toEqual({ days: 2, side: 'before' });
+    expect(shownRest(null)).toBeNull();
+    expect(restWords({ after: 2, before: 4 })).toEqual(['2 days since the last game', '4 days until the next game']);
   });
 
   it('NBA TV is not national TV', () => {

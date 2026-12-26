@@ -6,7 +6,7 @@
 
 import { normalize } from './autocomplete';
 import { seasonDays, type FeedGame, type SeasonDay } from './bigDay';
-import { gameBoardUrl } from './dayLinks';
+import { CALENDARKIT_URL, gameBoardUrl } from './dayLinks';
 import { siteMark, siteName, type GameLink } from './gameLinks';
 import { gameTeams, isFootball, splitGames, tidyGame } from './tidy';
 import type { Bet, Leg } from './types';
@@ -158,8 +158,7 @@ export const nbaBoxScoreUrl = (g: NbaGame) => `https://www.nba.com/game/${g.away
  * BT-126: the private calendarkit (under the gauntlet) on its matchup page for the game (CK-62): both teams' schedules.
  * The address as calendarkit reads and writes it (its src/App.tsx, readUrlState / urlOf): view=matchup, game=<NBA id>.
  */
-export const CALENDARKIT_URL = 'https://gauntlet-home.vercel.app/calendar/';
-export const calendarkitMatchupUrl = (g: Pick<NbaGame, 'id'>) => `${CALENDARKIT_URL}?view=matchup&game=${encodeURIComponent(g.id)}&layout=calendar`;
+export const calendarkitMatchupUrl = (g: Pick<NbaGame, 'id'>) => `${CALENDARKIT_URL}/?view=matchup&game=${encodeURIComponent(g.id)}&layout=calendar`;
 
 /** The whiteboard's board of a game, as a mark: the one rule for it (BT-242), whatever the bet's market. */
 const boardOf = (g: NbaGame): GameMark => ({ site: 'gameboard', url: gameBoardUrl(g.id), mark: 'BOARD', title: `Open the game's board on the whiteboard: ${g.away} @ ${g.home}` });

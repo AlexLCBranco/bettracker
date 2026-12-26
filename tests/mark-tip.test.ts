@@ -1,7 +1,7 @@
 // BT-226: what the pop-ups of the "Tonight" list's marks say, by calendarkit's rules.
 import { describe, expect, it } from 'vitest';
 import { slimSchedule } from '@/lib/boxScore';
-import { nightsTip, tvTip } from '@/lib/markTip';
+import { gamesAround, nightsTip, tvTip } from '@/lib/markTip';
 import { stretchLabel, teamNights } from '@/lib/teamNights';
 
 const ID: Record<string, number> = { PHI: 1, NYK: 2, ORL: 3, MIA: 4, BOS: 5, DEN: 6 };
@@ -34,7 +34,7 @@ const squares = (id: string, team: string, from = schedule) => nightsTip(from, `
 describe('the pop-up of a B2B or 3in4 mark', () => {
   it('a 3 in 4: its three games, the day off between them, this game marked, the score once played', () => {
     const tip = nightsTip(schedule, '0022600002', 'PHI')!;
-    expect(tip.lines).toEqual(['PHI — 2/2 · AH (2nd night of a back-to-back)', '3in4 · 2nd: 3 games in 4 days (Dec 13 – Dec 16), tonight the 2nd']);
+    expect(tip.lines).toEqual(['PHI — 2/2 · AH (2nd night of a back-to-back)', '3in4 · 2nd: 3 games in 4 days (Dec 13 – Dec 16), tonight the 2nd', 'Record going in: 1-0']);
     expect(squares('02', 'PHI')).toEqual([['12-13', 'game', '@ NYK'], ['12-14', 'tonight', 'vs ORL'], ['12-15', 'rest', 0], ['12-16', 'game', '@ MIA']]);
     expect(tip.days[0]!.game).toMatchObject({ result: 'win', score: '101-99', url: 'https://hoopsjunkie.io/games/2026-12-13/phi-vs-nyk' });
     expect(tip.days[1]!.game).toMatchObject({ result: null, score: '', tv: 'ESPN · ABC' });
@@ -68,11 +68,33 @@ describe('the pop-up of a B2B or 3in4 mark', () => {
     for (const i of [0, 1, 2, 3]) expect(teamNights(long, `002260001${i}`, 'PHI').threeInFour).toEqual(dates.slice(0, 4));
     for (const i of [4, 5, 6]) expect(teamNights(long, `002260001${i}`, 'PHI').threeInFour).toEqual(dates.slice(4));
     expect(stretchLabel(dates.slice(0, 4))).toBe('4in6');
-    expect(nightsTip(long, '0022600010', 'PHI')!.lines).toEqual(['PHI — 4in6 · 1st', '4in6 · 1st: 4 games in 6 days (Dec 1 – Dec 6), tonight the 1st']);
+    expect(nightsTip(long, '0022600010', 'PHI')!.lines).toEqual(['PHI — 4in6 · 1st', '4in6 · 1st: 4 games in 6 days (Dec 1 – Dec 6), tonight the 1st', 'Record going in: 0-0']);
     expect(squares('10', 'PHI', long).filter(([, k]) => k !== 'rest')).toHaveLength(4);
   });
 
+  it('BT-243: a break’s own words over the same squares; the record only while every game before is known', () => {
+    const tip = nightsTip(schedule, '0022600003', 'PHI', 'rest')!;
+    expect(tip.lines).toEqual(['2 days since the last game', '14 days until the next game']);
+    expect(tip.days.find((d) => d.kind === 'tonight')!.date).toBe('2026-12-16');
+    expect(nightsTip(schedule, '0022600001', 'PHI')!.lines.at(-1)).toBe('Record after the game: 1-0');
+    expect(nightsTip(schedule, '0022600003', 'PHI')!.lines.join()).not.toContain('Record');
+  });
+
   it('a game that is gone: none', () => expect(nightsTip(schedule, '0022600099', 'PHI')).toBeNull());
+});
+
+it('BT-243: a team’s games around one: three before, this one, three after, with the days off and each game’s nights', () => {
+  const dates = ['12-01', '12-03', '12-04', '12-06', '12-10', '12-11', '12-13', '12-15', '12-17'].map((d) => `2026-${d}`);
+  const long = saved(dates.map((d, i) => feed(`2${i}`, d, i % 2 ? 'PHI' : 'DEN', i % 2 ? 'DEN' : 'PHI', i < 4 ? '100-90' : '')));
+  const around = gamesAround(long, '0022600024', 'PHI');
+  expect(around.map((g) => g.date)).toEqual(dates.slice(1, 8));
+  expect(around.map((g) => g.current)).toEqual([false, false, false, true, false, false, false]);
+  expect(around.map((g) => g.restBefore)).toEqual([0, 0, 1, 3, 0, 1, 1]);
+  expect(around[0]).toMatchObject({ home: false, opponent: 'DEN', result: 'win', score: '100-90', url: 'https://hoopsjunkie.io/games/2026-12-03/phi-vs-den' });
+  expect(around[3]!.nights).toMatchObject({ b2b: [1], rest: { after: 4, before: null } });
+  // the season's first game has none before it
+  expect(gamesAround(long, '0022600020', 'PHI')).toHaveLength(4);
+  expect(gamesAround(long, '0022600099', 'PHI')).toEqual([]);
 });
 
 it('the TV mark says who shows it; NBA TV is none', () => {

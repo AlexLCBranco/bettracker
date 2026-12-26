@@ -3,6 +3,7 @@
 
 import { todayISO } from './dates';
 
+/** BT-243: always the private calendarkit, never the public Hoops Calendar (tests/private-calendar.test.ts holds it). */
 export const CALENDARKIT_URL = 'https://gauntlet-home.vercel.app/calendar';
 export const FOOTYKIT_URL = 'https://gauntlet-home.vercel.app/football';
 export const GAUNTLET_URL = 'https://gauntlet-home.vercel.app/';
