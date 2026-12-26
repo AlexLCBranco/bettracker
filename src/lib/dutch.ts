@@ -9,7 +9,8 @@ import type { BetSource } from './betSource';
 import { NO_UNITS, type UnitSizes } from './units';
 import { validateBet } from './validate';
 import { legMark, type OvertimeMark } from './overtime';
-import { cutPartEnding, readPart } from './part';
+import { cutPartEnding, readPart, type GamePart } from './part';
+import { readHad } from './had';
 import { nbMark } from './noBrainer';
 import type { DutchNotePatch } from './dutchNotes';
 import { isVoid, reducedOdds } from './voidLegs';
@@ -249,6 +250,11 @@ export interface DraftLeg {
   actual?: string;
   overtime?: OvertimeMark | null;
   noBrainer?: boolean;
+  /** BT-231: its own part of the game, set by hand or typed ("@4q"). Missing: a split's leg follows the dutch's, a shared leg is on the full game. */
+  part?: GamePart;
+  timeLeft?: string;
+  /** BT-207: "Had coming in", as typed. */
+  had?: string;
 }
 
 export interface DutchDraftRow {
@@ -279,6 +285,9 @@ export interface DutchDraft {
   /** The chips: every game / market this dutch uses. */
   games: string[];
   markets: string[];
+  /** BT-231: the part of the game every split is on, but for the ones with their own. Missing = Full game. */
+  part?: GamePart;
+  timeLeft?: string;
   situation: Situation;
   /** Real (R$) or hypothetical (H$) money, for every bet of the dutch (BT-14). */
   money: Money;
@@ -322,6 +331,33 @@ export function newDutchDraft(rows: DraftRowIn[], defaults: { sport: string; sit
   };
 }
 
+/** BT-231: the part of the game a leg of the draft is on: its own, else the dutch's (a shared leg: the full game). */
+export function draftPart(d: Pick<DutchDraft, 'part' | 'timeLeft'>, l: DraftLeg, shared = false): { part: GamePart; timeLeft: string } {
+  if (l.part) return { part: l.part, timeLeft: l.timeLeft ?? '' };
+  return shared ? { part: 'full', timeLeft: '' } : { part: readPart(d.part), timeLeft: d.timeLeft ?? '' };
+}
+
+/**
+ * BT-231: the endings typed on the selections ("Reaves 4 ass @2h had 6") moved into the legs' own part and count. The same
+ * part typed on every split is the dutch's. The draft itself when there is none.
+ */
+export function cutDraftParts(d: DutchDraft): DutchDraft {
+  let found = false;
+  const cutLeg = (l: DraftLeg): DraftLeg => {
+    const cut = cutPartEnding(l.selection);
+    if (!cut) return l;
+    found = true;
+    return { ...l, selection: cut.text, part: cut.part, timeLeft: cut.part === 'more' ? cut.timeLeft || l.timeLeft : '', had: cut.had != null ? String(cut.had) : l.had };
+  };
+  const shared = d.shared.map(cutLeg);
+  const rows = d.rows.map((r) => ({ ...r, selection: r.selection.split(' + ').map((s) => cutPartEnding(s)?.text ?? s).join(' + '), legs: r.legs.map(cutLeg) }));
+  if (!found) return d;
+  const own = rows.flatMap((r) => r.legs);
+  const { part, timeLeft } = own[0]!;
+  if (rows.length < 2 || !part || !own.every((l) => l.part === part && (l.timeLeft ?? '') === (timeLeft ?? ''))) return { ...d, rows, shared };
+  return { ...d, shared, part, timeLeft, rows: rows.map((r) => ({ ...r, legs: r.legs.map((l) => ({ ...l, part: undefined, timeLeft: undefined })) })) };
+}
+
 const distinct = (xs: string[]) => xs.map((x) => x.trim()).filter((x, i, a) => x && a.indexOf(x) === i);
 
 /** Duplicate a dutch: the same selections, odds, stakes, books, games and markets, dated today, to log as a new dutch. */
@@ -346,7 +382,27 @@ export function editDutchDraft(bets: Bet[]): DutchDraft {
 function draftOf(bets: Bet[], full = false): Omit<DutchDraft, 'placedDate' | 'gameDate'> {
   const sharedNames = sharedLegNames(bets);
   const isShared = (sel: string) => sharedNames.some((n) => isLeg(sel, n));
-  const pick = (l: Leg): DraftLeg => ({ selection: l.selection, odds: l.odds, game: l.game, market: l.market });
+  const ownLegs = (b: Bet): Leg[] => (b.legs.length ? b.legs.filter((l) => !isShared(l.selection)) : [{ id: '', sport: '', game: '', market: '', selection: betLabel(b), odds: b.odds, result: b.result, actual: '' }]);
+  // BT-231: a combination's own part, set in the bet form, is on all its legs
+  const partOf = (b: Bet, l: Leg) => {
+    const from = b.type === 'combination' && readPart(l.part) !== 'full' ? l : b;
+    return { part: readPart(from.part), timeLeft: from.timeLeft ?? '' };
+  };
+  // the dutch's part is the one most of its splits are on; the others keep their own
+  const seen = new Map<string, { part: GamePart; timeLeft: string; n: number }>();
+  for (const b of bets)
+    for (const l of ownLegs(b)) {
+      const on = partOf(b, l);
+      const key = `${on.part}|${on.timeLeft}`;
+      seen.set(key, { ...on, n: (seen.get(key)?.n ?? 0) + 1 });
+    }
+  const main = [...seen.values()].sort((x, y) => y.n - x.n)[0] ?? { part: 'full' as GamePart, timeLeft: '' };
+  const pick = (b: Bet, l: Leg, shared = false): DraftLeg => {
+    const on = partOf(b, l);
+    const had = b.type === 'combination' ? l.had : b.had;
+    const own = shared ? on.part !== 'full' : on.part !== main.part || on.timeLeft !== main.timeLeft;
+    return { selection: l.selection, odds: l.odds, game: l.game, market: l.market, ...(own ? on : {}), ...(had != null ? { had: String(had) } : {}) };
+  };
   const allLegs = bets.flatMap((b) => b.legs);
   return {
     rows: bets.map((b) => ({
@@ -354,9 +410,11 @@ function draftOf(bets: Bet[], full = false): Omit<DutchDraft, 'placedDate' | 'ga
       odds: full ? (b.fullOdds ?? b.odds) : b.odds,
       stake: b.stake,
       book: b.book,
-      legs: b.legs.length ? b.legs.filter((l) => !isShared(l.selection)).map(pick) : [{ selection: betLabel(b), odds: b.odds }],
+      legs: ownLegs(b).map((l) => pick(b, l)),
     })),
-    shared: sharedNames.map((n) => pick(bets[0]!.legs.find((l) => isLeg(l.selection, n))!)),
+    shared: sharedNames.map((n) => pick(bets[0]!, bets[0]!.legs.find((l) => isLeg(l.selection, n))!, true)),
+    part: main.part,
+    timeLeft: main.timeLeft,
     sport: bets[0]!.legs[0]?.sport ?? '',
     games: distinct(allLegs.map((l) => l.game)),
     markets: distinct(allLegs.map((l) => l.market)),
@@ -412,7 +470,8 @@ export function resolvedPicks(d: DutchDraft, field: PickField): { rows: Resolved
 }
 
 /** One pending bet per row (a combination when it has 2+ legs with the shared ones), all with the same new dutch id. */
-export function draftToBets(d: DutchDraft, lastBook: string, dutchId: string, today = todayISO()): { ok: true; value: BetInput[] } | { ok: false; error: string } {
+export function draftToBets(typed: DutchDraft, lastBook: string, dutchId: string, today = todayISO()): { ok: true; value: BetInput[] } | { ok: false; error: string } {
+  const d = cutDraftParts(typed);
   if (d.rows.length < 2) return { ok: false, error: 'A dutch needs at least two selections' };
   const placedDate = d.placedDate.trim() ? parseDateInput(d.placedDate, today) : today;
   if (!placedDate) return { ok: false, error: 'Placed date: use dd/mm/yyyy' };
@@ -423,20 +482,30 @@ export function draftToBets(d: DutchDraft, lastBook: string, dutchId: string, to
   const missing = (p: { rows: ResolvedPick[][]; shared: ResolvedPick[] }) => [...p.rows.flat(), ...p.shared].some((x) => x.value == null);
   if (missing(games)) return { ok: false, error: 'Pick the game for each leg' };
   if (missing(markets)) return { ok: false, error: 'Pick the market for each leg' };
+  // the count is there on part of a game only
+  const onPart = (l: DraftLeg, shared = false) => {
+    const on = draftPart(d, l, shared);
+    return { ...on, had: on.part !== 'full' && l.had?.trim() ? parseNumber(l.had) : null };
+  };
+  const typedHad = [...d.rows.flatMap((r) => r.legs.map((l) => ({ l, shared: false }))), ...d.shared.map((l) => ({ l, shared: true }))];
+  if (typedHad.some(({ l, shared }) => draftPart(d, l, shared).part !== 'full' && l.had?.trim() && readHad(parseNumber(l.had)) == null)) return { ok: false, error: 'Had coming in must be a number (0 or more)' };
   const books = resolvedBooks(d.rows, lastBook);
   const out: BetInput[] = [];
   for (const [i, r] of d.rows.entries()) {
     const result: Result = r.result ?? 'pending';
     const legs = [
-      ...r.legs.map((l, k) => ({ l, game: games.rows[i]![k]!.value!, market: markets.rows[i]![k]!.value! })),
-      ...d.shared.map((l, k) => ({ l, game: games.shared[k]!.value!, market: markets.shared[k]!.value! })),
+      ...r.legs.map((l, k) => ({ l, on: onPart(l), game: games.rows[i]![k]!.value!, market: markets.rows[i]![k]!.value! })),
+      ...d.shared.map((l, k) => ({ l, on: onPart(l, true), game: games.shared[k]!.value!, market: markets.shared[k]!.value! })),
     ];
     const combo = legs.length >= 2;
     // BT-198: a leg of a copied split has its own result; one nobody marked follows a split that won or came back whole
     const legResult = (l: DraftLeg): Result => (!combo ? result : (l.result ?? 'pending') === 'pending' && (result === 'won' || result === 'void') ? result : (l.result ?? 'pending'));
-    const leg = (x: (typeof legs)[number], selection: string, odds: number | null) => ({ sport: x.l.sport || d.sport, game: x.game, market: x.market, selection, odds, result: legResult(x.l), actual: x.l.actual ?? '', ...(combo ? { ...legMark(x.l.overtime), ...(d.noBrainer ? {} : nbMark(x.l.noBrainer)) } : {}) });
+    const leg = (x: (typeof legs)[number], selection: string, odds: number | null) => ({ sport: x.l.sport || d.sport, game: x.game, market: x.market, selection, odds, result: legResult(x.l), actual: x.l.actual ?? '', ...x.on, ...(combo ? { ...legMark(x.l.overtime), ...(d.noBrainer ? {} : nbMark(x.l.noBrainer)) } : {}) });
     const made = combo ? legs.map((x) => leg(x, x.l.selection, x.l.odds)) : [leg(legs[0]!, legs[0]!.l.selection || r.selection, r.odds)];
     const voided = combo && made.some(isVoid);
+    // a combination is on part of the game when all of it is
+    const { on } = legs[0]!;
+    const whole = legs.every((x) => x.on.part === on.part && x.on.timeLeft === on.timeLeft) ? on : { part: 'full' as GamePart, timeLeft: '' };
     const v = validateBet({
       book: books[i],
       placedDate,
@@ -455,7 +524,9 @@ export function draftToBets(d: DutchDraft, lastBook: string, dutchId: string, to
       preAnalysis: '',
       liveAnalysis: '',
       postAnalysis: '',
-      betText: combo ? legs.map((x, k) => (k < legs.length - 1 ? (cutPartEnding(x.l.selection)?.text ?? x.l.selection.trim()) : x.l.selection.trim())).join(' + ') : '',
+      betText: combo ? legs.map((x) => x.l.selection.trim()).join(' + ') : '',
+      ...whole,
+      had: combo ? null : on.had,
       dutchId,
       rolloverId: d.rolloverId ?? null,
       ladder: d.ladder ?? null,
@@ -509,9 +580,6 @@ export interface DutchEditPlan {
   deletes: string[];
 }
 
-/** The dutch form has no part of game (only an "@4q" ending typed in it): the same pick keeps its own, with the count it had coming in. */
-const partKept = (now: Pick<Leg, 'part'>, old: Pick<Leg, 'part' | 'timeLeft' | 'had'>) => (readPart(now.part) === 'full' ? { part: readPart(old.part), timeLeft: old.timeLeft ?? '', had: old.had ?? null } : {});
-
 /**
  * What saving an edited dutch does (BT-12): each row with a bet updates that bet in place (same dutch id; its result,
  * cash-out, analysis and the results of legs that are still there are kept), a new row adds a pending bet, a removed
@@ -532,14 +600,14 @@ export function planDutchEdit(d: DutchDraft, original: Bet[], lastBook: string, 
       if (input.type === 'solo') return { ...l, result: old.result, actual: old.legs[0]?.actual ?? '' };
       // BT-104: a leg's overtime mark stays with it
       const same = old.legs.find((o) => isLeg(o.selection, l.selection)) ?? (old.legs.length === input.legs.length ? old.legs[k] : undefined);
-      return { ...l, result: same?.result ?? 'pending', actual: same?.actual ?? '', ...(same && isLeg(same.selection, l.selection) ? partKept(l, same) : {}), ...legMark(same?.overtime) };
+      return { ...l, result: same?.result ?? 'pending', actual: same?.actual ?? '', ...legMark(same?.overtime) };
     });
     // units: the same money keeps the bet's own unit size (left out, so it isn't cleared); a new money type takes
     // that type's unit size now, like the bet form
     const { unitSize: _drop, ...rest } = input;
     void _drop;
     const unit = old.money === input.money ? {} : { unitSize: sizes[input.money] };
-    plan.updates.push({ id: old.id, patch: { ...rest, ...unit, result: old.result, cashout: old.cashout, preAnalysis: old.preAnalysis, liveAnalysis: old.liveAnalysis, postAnalysis: old.postAnalysis, label: old.label, labelLink: old.labelLink ?? '', labelWhy: old.labelWhy ?? '', labelReasons: old.labelReasons ?? [], overtime: old.overtime ?? null, confidence: old.confidence ?? null, confidenceAt: old.confidenceAt ?? null, fullOdds: old.fullOdds ?? null, legs, ...(input.type === old.type && (old.type === 'combination' || isLeg(old.legs[0]?.selection ?? '', input.legs[0]!.selection)) ? partKept(input, old) : {}) } });
+    plan.updates.push({ id: old.id, patch: { ...rest, ...unit, result: old.result, cashout: old.cashout, preAnalysis: old.preAnalysis, liveAnalysis: old.liveAnalysis, postAnalysis: old.postAnalysis, label: old.label, labelLink: old.labelLink ?? '', labelWhy: old.labelWhy ?? '', labelReasons: old.labelReasons ?? [], overtime: old.overtime ?? null, confidence: old.confidence ?? null, confidenceAt: old.confidenceAt ?? null, fullOdds: old.fullOdds ?? null, legs } });
   }
   const kept = new Set(d.rows.map((r) => r.betId).filter(Boolean));
   plan.deletes = original.filter((b) => !kept.has(b.id)).map((b) => b.id);

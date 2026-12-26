@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { knownLegResults, planActuals, soloSettle } from '@/lib/actuals';
 import { copyLegs, copyOf } from '@/lib/copyBet';
-import { draftToBets, planDutchEdit, type DutchDraft } from '@/lib/dutch';
+import { draftToBets, editDutchDraft, planDutchEdit, type DutchDraft } from '@/lib/dutch';
 import { formFromBet, formToBet, newForm, onePick } from '@/lib/form';
 import { applyGames, gameFields } from '@/lib/games';
 import { countsOf, gameLine, hadText, otherCount } from '@/lib/had';
@@ -99,11 +99,12 @@ describe('where it is kept', () => {
     if (!made.ok) throw new Error(made.error);
     expect(made.value[0]).toMatchObject({ part: '4q', had: 26, legs: [{ selection: 'Acuff 4 4q pts', had: 26 }] });
     const saved = made.value.map((v, i) => bet({ ...v, id: `s${i}`, legs: v.legs.map((l) => leg(l)) }));
-    const again = planDutchEdit({ ...draft, rows: [row('Acuff 4 4q pts', 's0'), row('Kings ML', 's1')] } as DutchDraft, saved, 'X', 'd1');
+    const again = planDutchEdit(editDutchDraft(saved), saved, 'X', 'd1');
     if (!again.ok) throw new Error(again.error);
     expect(again.plan.updates[0]!.patch).toMatchObject({ part: '4q', had: 26 });
-    // another pick is on the full game again
-    const other = planDutchEdit({ ...draft, rows: [row('Acuff 30 pts', 's0'), row('Kings ML', 's1')] } as DutchDraft, saved, 'X', 'd1');
+    // BT-231: the form has the part now, so it can be set back to the full game
+    const back = editDutchDraft(saved);
+    const other = planDutchEdit({ ...back, part: 'full', rows: back.rows.map((r) => ({ ...r, legs: r.legs.map((l) => ({ ...l, part: undefined })) })) }, saved, 'X', 'd1');
     if (!other.ok) throw new Error(other.error);
     expect(other.plan.updates[0]!.patch).toMatchObject({ part: 'full', had: null });
   });

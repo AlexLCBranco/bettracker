@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { Field } from '@/lib/autocomplete';
-import { logDraft, planDutchEdit, resolvedBooks, resolvedPicks, type DraftLeg, type DutchDraft, type DutchDraftRow, type PickField, type ResolvedPick } from '@/lib/dutch';
+import { cutDraftParts, draftPart, logDraft, planDutchEdit, resolvedBooks, resolvedPicks, type DraftLeg, type DutchDraft, type DutchDraftRow, type PickField, type ResolvedPick } from '@/lib/dutch';
 import { outcomeTable, splitTotal } from '@/lib/dutching';
 import { formatMoney, formatOdds, oddsFromText } from '@/lib/money';
 import { RESULT_LABEL, RESULTS, SITUATIONS, type Bet, type BetInput, type Money, type Result } from '@/lib/types';
@@ -25,6 +25,8 @@ import { OccasionTicks, SpecialList } from './Occasion';
 import { useOffPlan } from './OffPlan';
 import { useDropOriginal } from './DropOriginal';
 import { OvertimePicker } from './OvertimePicker';
+import { PartChips } from './PartChips';
+import { PART_LABEL, PARTS, type GamePart } from '@/lib/part';
 import { FORM_WINDOW, FormBar } from './FormBar';
 import { TwiceLine, TwiceTick } from './TwiceTick';
 import { ReasonsBox } from './ReasonsBox';
@@ -47,7 +49,9 @@ function Body() {
   const { dutchForm, bets, defaults, units, appSettings, suggestFor, createMany, update, remove, closeDutch, notify, notifySaved, undoGroup, shareActuals, nba, saveDutchNote } = useApp();
   /** BT-12: editing a logged dutch: selections, odds and stakes become editable, splits can be added and removed. */
   const edit = dutchForm!.edit;
-  const [d, setD] = useState<DutchDraft>(() => dutchForm!.draft);
+  // BT-231: an "@4q" typed in the Betting Tool is the split's part of the game
+  const [d, setD] = useState<DutchDraft>(() => cutDraftParts(dutchForm!.draft));
+  const cutParts = () => setD(cutDraftParts);
   /** A total in units ("1u") is worth another amount in another money: the splits follow it. */
   const setMoney = (m: Money) => {
     set('money', m);
@@ -241,6 +245,20 @@ function Body() {
     }
   };
 
+  // BT-231: set back to what the dutch is on, a split follows it again
+  const partCell = (label: string, l: DraftLeg, onPick: (patch: Partial<DraftLeg>) => void, shared = false) => (
+    <td className="w-36 py-1 pl-3">
+      <PartCell
+        {...draftPart(d, l, shared)}
+        own={!!l.part}
+        had={l.had}
+        label={label}
+        onPart={(part) => onPick(part !== 'more' && part === draftPart(d, { ...l, part: undefined }, shared).part ? { part: undefined, timeLeft: undefined } : { part, timeLeft: '' })}
+        onTimeLeft={(timeLeft) => onPick({ part: 'more', timeLeft })}
+        onHad={(had) => onPick({ had })}
+      />
+    </td>
+  );
   const pickCells = (label: string, legPicks: { game: ResolvedPick; market: ResolvedPick }, leg: DraftLeg, onPick: (patch: Partial<DraftLeg>) => void) =>
     (['game', 'market'] as const).map((f) => (
       <td key={f} className="py-1 pl-3">
@@ -347,13 +365,20 @@ function Body() {
         </div>
         {d.special && <SpecialList special={d.special} choices={specialChoices(footballBet([d.sport]), bets, d.special)} onChange={(s) => set('special', s)} />}
 
+        {/* BT-231: once for every split; not a <label>: a click on its caption would press the first chip */}
+        <div className="flex min-w-0 flex-col gap-1">
+          <span className="text-xs text-zinc-400">Part of game (every split)</span>
+          <PartChips part={d.part} timeLeft={d.timeLeft} onChange={(part, timeLeft) => setD((x) => ({ ...x, part, timeLeft }))} />
+        </div>
+
         <table className="w-full text-sm" aria-label="Bets to log">
           <thead>
             <tr className="border-b border-zinc-800 text-left text-xs text-zinc-400">
               <th className="py-2 pr-3 font-medium">Selection</th>
               <th className="px-3 py-2 text-right font-medium">Odds</th>
               <th className="px-3 py-2 text-right font-medium">Stake</th>
-              <th className="py-2 pl-3 font-medium">Book</th>
+              <th className="w-40 py-2 pl-3 font-medium">Book</th>
+              <th className="py-2 pl-3 font-medium">Part</th>
               <th className="py-2 pl-3 font-medium">Game</th>
               <th className="py-2 pl-3 font-medium">Market</th>
               {edit && <th className="w-8" />}
@@ -376,6 +401,7 @@ function Body() {
                               value={r.legs[0]?.selection ?? r.selection}
                               placeholder={`Selection ${i + 1}`}
                               onChange={(e) => setRow(i, { selection: e.target.value, legs: [{ ...r.legs[0]!, selection: e.target.value }] })}
+                              onBlur={cutParts}
                               aria-label={`Selection ${i + 1} name`}
                             />
                           )}
@@ -410,11 +436,14 @@ function Body() {
                       />
                     </td>
                     {combo ? (
-                      <td colSpan={2} className="py-2 pl-3 text-xs text-zinc-500">
+                      <td colSpan={3} className="py-2 pl-3 text-xs text-zinc-500">
                         Combination: per leg below
                       </td>
                     ) : (
-                      pickCells(`Selection ${i + 1}`, { game: picks.game.rows[i]![0]!, market: picks.market.rows[i]![0]! }, r.legs[0]!, (p) => setLeg(i, 0, p))
+                      <>
+                        {partCell(`Selection ${i + 1}`, r.legs[0]!, (p) => setLeg(i, 0, p))}
+                        {pickCells(`Selection ${i + 1}`, { game: picks.game.rows[i]![0]!, market: picks.market.rows[i]![0]! }, r.legs[0]!, (p) => setLeg(i, 0, p))}
+                      </>
                     )}
                     {edit && (
                       <td className="pl-2 text-right">
@@ -426,7 +455,7 @@ function Body() {
                   </tr>
                   {copied && (
                     <tr className={combo ? '' : 'border-b border-zinc-900'} data-testid="dutch-copied-row">
-                      <td colSpan={6} className="pb-2 pl-4">
+                      <td colSpan={7} className="pb-2 pl-4">
                         <div className="flex flex-wrap items-center gap-2 text-xs">
                           {copied.results && (
                             <>
@@ -450,7 +479,7 @@ function Body() {
                         {edit ? (
                           <>
                             <td className="py-1 pl-4 pr-3">
-                              <input className="field py-0.5 text-xs" value={l.selection} placeholder={`Leg ${k + 1}`} onChange={(e) => setLeg(i, k, { selection: e.target.value })} aria-label={`Selection ${i + 1} leg ${k + 1} name`} />
+                              <input className="field py-0.5 text-xs" value={l.selection} placeholder={`Leg ${k + 1}`} onChange={(e) => setLeg(i, k, { selection: e.target.value })} onBlur={cutParts} aria-label={`Selection ${i + 1} leg ${k + 1} name`} />
                             </td>
                             <td className="px-3 py-1">
                               <EditOdds small value={l.odds} onValue={(n) => setLeg(i, k, { odds: n })} label={`Selection ${i + 1} leg ${k + 1} odds`} allowEmpty />
@@ -466,6 +495,7 @@ function Body() {
                           {copied?.results && <LegResult leg={l} label={`Selection ${i + 1} leg ${k + 1}`} onResult={(v) => setD((x) => setCopiedLegResult(x, i, k, v))} onChange={(p) => setLeg(i, k, p)} />}
                           {d.shared.length > 0 && k === r.legs.length - 1 ? `+ shared: ${d.shared.map((x) => x.selection).join(', ')}` : ''}
                         </td>
+                        {partCell(`Selection ${i + 1} leg ${k + 1}`, l, (p) => setLeg(i, k, p))}
                         {pickCells(`Selection ${i + 1} leg ${k + 1}`, { game: picks.game.rows[i]![k]!, market: picks.market.rows[i]![k]! }, l, (p) => setLeg(i, k, p))}
                         {edit && <td />}
                       </tr>
@@ -478,7 +508,7 @@ function Body() {
                 <td className="py-1 pl-2 pr-3">
                   <span className="flex items-center">
                     <span className="mr-1.5 rounded bg-indigo-500/20 px-1.5 py-0.5 font-semibold text-indigo-300">Shared</span>
-                    {edit ? <input className="field py-0.5 text-xs" value={l.selection} onChange={(e) => setShared(k, { selection: e.target.value })} aria-label={`Shared leg ${k + 1} name`} /> : l.selection}
+                    {edit ? <input className="field py-0.5 text-xs" value={l.selection} onChange={(e) => setShared(k, { selection: e.target.value })} onBlur={cutParts} aria-label={`Shared leg ${k + 1} name`} /> : l.selection}
                   </span>
                 </td>
                 <td className="px-3 py-1 text-right tabular-nums text-zinc-400">
@@ -488,6 +518,7 @@ function Body() {
                   {copied?.results && <LegResult leg={l} label={`Shared leg ${k + 1}`} onResult={(v) => setD((x) => setCopiedLegResult(x, null, k, v))} onChange={(p) => setShared(k, p)} />}
                   on every bet
                 </td>
+                {partCell(`Shared leg ${k + 1}`, l, (p) => setShared(k, p), true)}
                 {pickCells(`Shared leg ${k + 1}`, { game: picks.game.shared[k]!, market: picks.market.shared[k]! }, l, (p) => setShared(k, p))}
                 {edit && <td />}
               </tr>
@@ -523,7 +554,7 @@ function Body() {
                   {numbersOk ? formatMoney(total, d.money) : '-'}
                 </td>
               )}
-              <td colSpan={edit ? 4 : 3} />
+              <td colSpan={edit ? 5 : 4} />
             </tr>
           </tfoot>
         </table>
@@ -531,7 +562,7 @@ function Body() {
           {totalEditable && 'Set the total stake (money, or units like 10u): each split gets the share that makes every selection return the same. '}
           {edit && 'Saving updates the bets in place: results already set stay. A removed split deletes its bet; an added split is a new pending bet. '}
           Each selection is saved as its own {copied?.results ? '' : 'pending '}bet (a selection with legs as a combination bet at its total odds), linked as one dutch. A book, game or market you pick is copied to the rows below
-          it until you change those. A selection ending in {'"@4q"'} is on that part of the game; {'"@4q had 26"'} also says what the player had coming in.
+          it until you change those. The part of the game is on every split, not on a shared leg, until you change it on one.
         </p>
 
         <div className="rounded-md border border-zinc-800 p-3">
@@ -674,6 +705,24 @@ function ChipsField({ chips, onChange, suggest, label, noun }: { chips: string[]
         aria-label={label}
       />
     </div>
+  );
+}
+
+/** BT-231: a split's part of the game (grey while it is the dutch's), and what the player had coming in. */
+function PartCell(props: { part: GamePart; timeLeft: string; own: boolean; had?: string; label: string; onPart(p: GamePart): void; onTimeLeft(t: string): void; onHad(h: string): void }) {
+  const { part, label } = props;
+  return (
+    <span className="flex flex-wrap items-center gap-1">
+      <select className={`field w-20 py-0.5 text-xs ${props.own ? '' : 'text-zinc-500'}`} value={part} onChange={(e) => props.onPart(e.target.value as GamePart)} aria-label={`${label} part of game`} title={props.own ? 'Its own part of the game' : 'Follows the part of game above'}>
+        {PARTS.map((p) => (
+          <option key={p} value={p}>
+            {PART_LABEL[p]}
+          </option>
+        ))}
+      </select>
+      {part === 'more' && <input className="field py-0.5 text-xs" value={props.timeLeft} onChange={(e) => props.onTimeLeft(e.target.value)} placeholder="5 min left in 3Q" aria-label={`${label} time left`} maxLength={60} />}
+      {part !== 'full' && <input className="field w-12 py-0.5 text-xs" inputMode="decimal" value={props.had ?? ''} onChange={(e) => props.onHad(e.target.value)} placeholder="had" title="Had coming in: what the player already had when you placed it, in the stat of the bet" aria-label={`${label} had coming in`} maxLength={6} />}
+    </span>
   );
 }
 

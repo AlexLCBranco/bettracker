@@ -55,6 +55,10 @@ export function dutchOnRung(rung: Bet, splits: BetInput[], own: (number | null)[
     return {
       ...x,
       type: 'combination',
+      // the split's part of the game is on its own legs, not on the whole rung
+      part: 'full',
+      timeLeft: '',
+      had: null,
       legs,
       noBrainer: everyLeg(legs),
       ...(back ? { odds: mine.every(isVoid) ? rung.odds : round2(rung.odds * (reducedOdds(full, mine) ?? full)) } : {}),

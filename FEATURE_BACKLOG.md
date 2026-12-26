@@ -18,18 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-231 — A dutch sets its part of the game once, for every split
-**In short:** In Log dutch and Edit dutch you pick the half or quarter once and every split gets it.
-**Batch:** A
-**Why (owner, 2026-12-26, in Claude chat):** "i should be able to set the quarter or half of the dutch splits it will usually be the same u know what i mean" (on Edit dutch, "Reaves 4 2h ass" / "Grimes 4 2h ass").
-**What:**
-1. Log dutch and Edit dutch get the bet form's "Part of game" row (Full game, 1H, 2H, 1Q to 4Q, OT, More) once, above the selections; picking one sets it on every split.
-2. Each split row keeps a small part-of-game control to differ from the dutch; a split changed by hand is not overwritten by a later change on top.
-3. A selection typed with "@2h" / "@4q" (the rule the form already has) still sets its own split.
-4. "Had coming in" (BT-207) stays per split.
-**Tests:** unit: one pick fills every split, a hand-changed split is kept. e2e: log a 2H dutch with one click, both rows read 2H; edit, change one split to 4Q, save, reload.
-**Estimate:** build ~30 min · suite ~5 min
-
 ### BT-232 — A dutch fills its own market
 **In short:** The Market box of a dutch starts filled in ("Dutch pts", "Dutch 2H ass", "Dutch + …") from what its selections say.
 **Batch:** A

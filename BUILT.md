@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-26
+- BT-231 — Log dutch and Edit dutch: the part of the game is picked once (v0.284.0)
+  Pick 2H, 4Q and so on above the selections and every split gets it; one split can still have its own, and keeps it, with its "had coming in" beside it.
 - BT-230 — "The climb": each step names its bet and game, and opens it in the log (v0.283.0)
   On the Ladders page each step of the climb says its pick and game (up to 5 rungs), and a click opens that rung in the Bets log, highlighted; "Start" opens what the ladder started from.
 - Calendar: the Week box holds its four lines on a small laptop (v0.282.1)
