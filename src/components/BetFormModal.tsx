@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import { autoBankable, tickStarts } from '@/lib/autoBank';
 import { BankOnWinTick } from './BankOnWin';
 import { formatDate, parseDateInput, todayISO } from '@/lib/dates';
-import { defaultStake, editPatch, emptyLeg, formFromBet, formToBet, legChanged, legsOdds, newForm, onePick, nextForm, typedLegs, withMoney, withSizes, overridesLegs, withLegs, withNoBrainer, withPartEnding, withTwoRows, withType, type BetForm, type LegForm } from '@/lib/form';
+import { blankLeg, defaultStake, editPatch, emptyLeg, formFromBet, formToBet, legChanged, legsOdds, newForm, onePick, nextForm, typedLegs, withMoney, withSizes, overridesLegs, withLegs, withNoBrainer, withPartEnding, withTwoRows, withType, type BetForm, type LegForm } from '@/lib/form';
 import { ActualHint, PartChips } from './PartChips';
 import { pickText, readHad } from '@/lib/had';
 import { formatMoney, formatOdds, MONEY_SYMBOL, oddsFromText, parseNumber, profitMoney, winReturn } from '@/lib/money';
@@ -60,6 +60,7 @@ import { FORM_WINDOW, FormBar } from './FormBar';
 import { TwiceLine, TwiceTick } from './TwiceTick';
 import { ReasonsBox } from './ReasonsBox';
 import { useTwice } from './useTwice';
+import { useRemoved } from './useRemoved';
 import { pairInputs, tied } from '@/lib/twice';
 import { angleOf } from '@/lib/angle';
 import { legsText, openBetsFrom, settleSource, sharesGame } from '@/lib/ppBets';
@@ -216,6 +217,7 @@ function FormBody() {
     if (typed && !replaceTyped()) return false;
     const form = withTwoRows(copied, defaults.sport);
     setF(form);
+    removed.clear();
     setCopyBase(form);
     setOddsOverride(overridesLegs(form.odds, form.legs));
     // a pending bet says whether its game is on TV; for a planned one the schedule does, as before any copy
@@ -231,6 +233,12 @@ function FormBody() {
   // BT-183: a planned pick placed as a combination is its first leg, game and all
   const setType = (type: BetForm['type']) => setF((x) => withType(x, type, defaults.sport, !!planned));
   const setLeg = (i: number, patch: Partial<LegForm>) => setLegs((legs) => legChanged(legs, i, patch));
+  // BT-236: a leg taken off comes back in its place, everything typed in it too
+  const removed = useRemoved<LegForm>('Leg', (at, leg) => setLegs((legs) => legs.toSpliced(at, 0, leg)), f.type === 'combination');
+  const removeLeg = (i: number) => {
+    if (!blankLeg(f.legs[i]!)) removed.keep(i, f.legs[i]!);
+    setLegs((legs) => legs.toSpliced(i, 1));
+  };
 
   // BT-137, BT-138: the win this ladder starts from: its first stake is read against what that paid
   const startWin = isWinSource(from?.source) ? from.source : null;
@@ -258,6 +266,7 @@ function FormBody() {
     setError('');
     const next = withTwoRows(nextForm(f, units.unitSizes), lastSport);
     setF(next);
+    removed.clear();
     setCopyBase(next);
     setOddsOverride(false);
     setTvTouched(false);
@@ -389,6 +398,7 @@ function FormBody() {
       if (another && !editing && !rollover) {
         const next = withTwoRows(nextForm(f, units.unitSizes), lastSport);
         setF(next);
+        removed.clear();
         setCopyBase(next);
         setOddsOverride(false);
         setTvTouched(false);
@@ -761,7 +771,10 @@ function FormBody() {
         ) : (
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-sm font-medium">Legs (optional)</span>
+              <span className="flex items-baseline gap-3">
+                <span className="text-sm font-medium">Legs (optional)</span>
+                {removed.line}
+              </span>
               <button type="button" className="btn text-xs" onClick={() => setLegs((legs) => [...legs, { ...emptyLeg(lastSport), ...nbMark(f.noBrainer) }])}>
                 + Add leg
               </button>
@@ -813,7 +826,8 @@ function FormBody() {
                     </label>
                   </div>
                 </div>
-                <button type="button" className="btn mb-0.5 text-xs" aria-label={`Remove leg ${i + 1}`} onClick={() => setLegs((legs) => legs.filter((_, j) => j !== i))}>
+                {/* level with the first line of boxes, under their labels */}
+                <button type="button" className="mt-5 rounded px-1.5 py-1.5 text-sm leading-5 text-zinc-500 hover:bg-zinc-800 hover:text-red-400" title="Remove this leg" aria-label={`Remove leg ${i + 1}`} onClick={() => removeLeg(i)}>
                   ✕
                 </button>
               </div>

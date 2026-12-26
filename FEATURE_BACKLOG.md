@@ -18,18 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-236 — Removing a leg: a proper button, and Ctrl+Z brings it back
-**In short:** The lone × box under a leg becomes a small remove button at the end of its row, and Ctrl+Z puts a removed leg back as it was.
-**Batch:** B
-**Why (owner, 2026-12-26, in Claude chat):** "this x button on the add ladder rung page is terrible and if i pressed that fucking ctrl z should work and get my shit back" (a wide empty box with only an × in it, on its own line).
-**What:**
-1. The remove control is a small × at the right end of the leg's first row, with the title "Remove this leg"; no box on a line of its own.
-2. Removing a leg can be undone with Ctrl+Z while the form is open, and a small "Leg removed · Undo" line shows for a few seconds: the leg comes back in its place with everything typed.
-3. Ctrl+Z inside a text box still undoes typing in that box first.
-4. Same in the normal bet form and in the dutch forms' rows.
-**Tests:** e2e: remove a filled leg, Ctrl+Z, every box is back in place; the Undo line does the same; Ctrl+Z in a box undoes typing only.
-**Estimate:** build ~30 min · suite ~5 min
-
 ### BT-237 — A no brainer as the second bet of a rollover: the site asks where the other copy goes
 **In short:** Adding a no brainer to a rollover no longer doubles the rollover: it asks what to do with the second copy.
 **Batch:** C

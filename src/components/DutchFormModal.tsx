@@ -32,6 +32,7 @@ import { FORM_WINDOW, FormBar } from './FormBar';
 import { TwiceLine, TwiceTick } from './TwiceTick';
 import { ReasonsBox } from './ReasonsBox';
 import { useTwice } from './useTwice';
+import { useRemoved } from './useRemoved';
 import { pairInputs, tied } from '@/lib/twice';
 import { ladderSource } from '@/lib/ladderStart';
 import { dutchOnRung, firstSplitPatch } from '@/lib/ladderDutch';
@@ -73,7 +74,10 @@ function Body() {
   });
   const readTotal = readStake(totalText, d.money, units.unitSizes);
   const editTotal = readTotal?.ok && readTotal.money === d.money ? readTotal.amount : NaN;
-  const [resplit, setResplit] = useState(false);
+  const [changed, setResplit] = useState(false);
+  // BT-236: a split taken off comes back in its place; with nothing else changed, at the stakes the dutch opened with
+  const removed = useRemoved<DutchDraftRow>('Split', (at, row) => setD((x) => ({ ...x, rows: x.rows.toSpliced(at, 0, row) })));
+  const resplit = changed || removed.count > 0;
   // BT-120: the TV box follows the schedule's national TV until it is ticked or unticked by hand (an edit: never)
   const [tvTouched, setTvTouched] = useState(!!edit || !!dutchForm!.draft.copied);
   // BT-198: a copy of a logged dutch, for a ladder: its results, labels, name and notes are here to change
@@ -119,8 +123,10 @@ function Body() {
     setD((x) => ({ ...x, rows: [...x.rows, { selection: '', legs: [{ selection: '', odds: null }], odds: NaN, stake: NaN, book: null }] }));
   };
   const removeRow = (i: number) => {
-    setResplit(true);
-    setD((x) => ({ ...x, rows: x.rows.filter((_, j) => j !== i) }));
+    const row = draft.rows[i]!;
+    // an added split nothing was typed in is not worth an undo
+    if (row.odds > 1 || row.legs.some((l) => l.selection.trim())) removed.keep(i, row);
+    setD((x) => ({ ...x, rows: x.rows.toSpliced(i, 1) }));
   };
   const totalEditable = !d.rolloverId;
   const rides = formatMoney(d.rows.reduce((t, r) => t + r.stake, 0), d.money);
@@ -543,6 +549,7 @@ function Body() {
                     + Add split
                   </button>
                 )}
+                {removed.line && <span className="ml-3">{removed.line}</span>}
               </td>
               <td className="px-3 py-2 text-right tabular-nums" data-testid="dutch-form-odds">
                 {numbersOk ? formatOdds(combined, 2) : '-'}
@@ -796,14 +803,22 @@ function L({ label, group, children }: { label: string; group?: boolean; childre
 
 /** An editable odds box in the edit form (any format, BT-16): reports the decimal value, NaN while unreadable. */
 function EditOdds({ value, onValue, label, allowEmpty, small }: { value: number | null; onValue(n: number | null): void; label: string; allowEmpty?: boolean; small?: boolean }) {
-  const [text, setText] = useState(() => (value == null || !Number.isFinite(value) ? '' : formatOdds(value)));
+  const shown = () => (value == null || !Number.isFinite(value) ? '' : formatOdds(value));
+  const read = (t: string) => (t.trim() ? (oddsFromText(t) ?? NaN) : allowEmpty ? null : NaN);
+  const [text, setText] = useState(shown);
+  // the box is another split's now (one above it was taken off or put back): its odds, not the ones typed here
+  const [was, setWas] = useState(value);
+  if (!Object.is(was, value)) {
+    setWas(value);
+    if (!Object.is(read(text), value)) setText(shown());
+  }
   return (
     <OddsInput
       className={`field text-right ${small ? 'py-0.5 text-xs' : ''}`}
       value={text}
       onChange={(t) => {
         setText(t);
-        onValue(t.trim() ? (oddsFromText(t) ?? NaN) : allowEmpty ? null : NaN);
+        onValue(read(t));
       }}
       aria-label={label}
     />
