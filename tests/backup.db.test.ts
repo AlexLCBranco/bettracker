@@ -86,6 +86,8 @@ async function fill() {
   await db.deletePlannedBet('done', { skip: 'skip' });
   await db.saveSkippedBet(readSkipped({ id: 'skip', why: 'Odds melted', bet: { betText: 'Celtics ML', placedDate: '2026-12-21', legs: [] }, createdAt: '2026-12-21T10:00:00.000Z' })!);
   await db.changeWatched({ '2026-12-21|BOS vs LAL': true, '2026-12-21|MIA vs NYK': false });
+  // BT-246: a result that came in by itself
+  await (await db.db()).execute({ sql: 'INSERT INTO auto_results (id, data) VALUES (?, ?)', args: ['note', '{"id":"note"}'] });
   expect(await db.listSkippedBets()).toMatchObject([{ id: 'skip', why: 'Odds melted', bet: { stake: null, betText: 'Celtics ML' } }]);
   expect((await db.listBets()).some((b) => b.betText === 'Celtics ML')).toBe(false);
   // BT-111: a picture in a description (a blob: it travels as { $blob })
@@ -99,7 +101,7 @@ describe('backup and restore', () => {
     const src = open('source.db');
     const first = formatBackup(await takeBackup(src));
     const names = parseBackup(first).tables.map((t) => t.name);
-    expect(names).toEqual(expect.arrayContaining(['bets', 'legs', 'meta', 'money_entries', 'pp_batches', 'pp_legs', 'pp_tickets', 'game_links', 'dutch_notes', 'missions', 'day_notes', 'pictures', 'ladder_dismissed', 'ladder_seeds', 'planned_bets', 'planned_done', 'skipped_bets']));
+    expect(names).toEqual(expect.arrayContaining(['bets', 'legs', 'meta', 'money_entries', 'pp_batches', 'pp_legs', 'pp_tickets', 'game_links', 'dutch_notes', 'missions', 'day_notes', 'pictures', 'ladder_dismissed', 'ladder_seeds', 'planned_bets', 'planned_done', 'skipped_bets', 'auto_results']));
     for (const t of parseBackup(first).tables.filter((x) => x.name !== 'meta')) expect(t.rows.length, t.name).toBeGreaterThan(0);
 
     // an unchanged database gives an identical file (stable row order), and taking it changed nothing
