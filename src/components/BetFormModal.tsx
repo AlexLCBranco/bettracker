@@ -11,7 +11,7 @@ import { formatMoney, formatOdds, MONEY_SYMBOL, oddsFromText, parseNumber, profi
 import { MONEY_OPTION_LABEL, MONEY_TEXT } from './moneyStyle';
 import { BalanceHint } from './Bankroll';
 import { soloSettle } from '@/lib/actuals';
-import { BET_TYPES, RESULT_LABEL, RESULTS, SITUATIONS, type Bet } from '@/lib/types';
+import { BET_TYPES, RESULT_LABEL, RESULTS, SITUATIONS, type Bet, type BetInput } from '@/lib/types';
 import { clashText, teamClashes } from '@/lib/clash';
 import { goalStart, readGoal } from '@/lib/ladderGoal';
 import { quickAddLegs } from '@/lib/quickadd';
@@ -77,7 +77,7 @@ export function BetFormModal() {
 const markedForm = (f: BetForm): BetForm => ({ ...f, ...settleMarks(f.type, f.noBrainer, f.legs) });
 
 function FormBody() {
-  const { form: req, bets, batches, defaults, presets, suggestFor, create, createMany, update, closeForm, undoGroup, shareActuals, notify, notifySaved, units, appSettings, labelTones, setLabelTone, pictures, loadPictures, addPictures, removePicture, nba, dutchNotes, names, removePlannedBet, saveSkippedBet, waitingLadders, saveLadderSeed } = useApp();
+  const { form: req, bets, batches, defaults, presets, suggestFor, create, createMany, update, closeForm, undoGroup, shareActuals, notify, notifySaved, units, appSettings, labelTones, setLabelTone, pictures, loadPictures, addPictures, removePicture, nba, dutchNotes, names, removePlannedBet, saveSkippedBet, waitingLadders, saveLadderSeed, setSecondCopy } = useApp();
   const router = useRouter();
   // the label's tone, once picked here (null: the label's own)
   const [tonePick, setTonePick] = useState<LabelTone | null>(null);
@@ -276,6 +276,9 @@ function FormBody() {
   // BT-212: not for a rung, a shot's next bet or a bet picked from a PP
   const canTwice = !editing && !rollover && !ladderOn && !skipOn && from?.source.kind !== 'pp-legs' && f.noBrainer;
   const twiceOn = canTwice && (twicePick ?? true);
+  // BT-237: as a rollover's next bet one copy takes the banked win, and where the other goes is asked after the save
+  const canSecond = !editing && !!rollover && !rollover.ladder && !rollover.twin && f.noBrainer;
+  const secondOn = canSecond && (twicePick ?? true);
 
   const save = async (another: boolean) => {
     if (saving) return;
@@ -332,6 +335,7 @@ function FormBody() {
       let saved: Bet;
       // BT-212: the other of two identical bets, made by the same save
       let second: Bet | undefined;
+      let other: BetInput | undefined;
       if (editing) {
         const patch = editPatch(editing, v.value, units.unitSizes, bankTick ? bankOn : undefined);
         // only one of the two may have been cashed out
@@ -345,6 +349,7 @@ function FormBody() {
           : await sharing(`Edited: ${(editing.betText || betLabel(editing) || 'bet').slice(0, 60)}`, undefined, () => update(editing.id, patch, {}));
       } else if (rollover) {
         const input = { ...value, stake: rollover.stake, money: rollover.money, rolloverId: rollover.rolloverId, banked: false, ladder: rollover.ladder ?? null, ...(rollover.source ? { source: rollover.source } : {}) };
+        if (secondOn) other = input;
         // the rollover records its own undo step ("Rung added")
         const add = async () => {
           const made = rollover.twin ? await createMany(tied(input, { ...input, rolloverId: rollover.twin.rolloverId, ladder: rollover.twin.ladder ?? null, ...(rollover.twin.source ? { source: rollover.twin.source } : {}) }), false) : [await create(input, false)];
@@ -408,6 +413,7 @@ function FormBody() {
         if (fromWin) setLadderOn(false);
         stakeRef.current?.focus();
       } else closeForm();
+      if (other) setSecondCopy({ input: other });
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -681,6 +687,16 @@ function FormBody() {
             No brainer{f.type === 'combination' && f.legs.length > 1 && <span className="text-xs text-zinc-500">(all legs)</span>}
           </label>
           {canTwice && <TwiceTick on={twiceOn} onChange={setTwicePick} />}
+          {canSecond && (
+            <>
+              <TwiceTick on={secondOn} onChange={setTwicePick} />
+              {secondOn && (
+                <span className="text-xs text-amber-200" data-testid="second-line">
+                  One copy goes on this rollover; you are asked where the other goes
+                </span>
+              )}
+            </>
+          )}
           {/* BT-120 */}
           <OccasionTicks
             tv={tvShown}

@@ -38,6 +38,7 @@ import type { Swap } from '@/lib/splitShot';
 import { betChanges, legFromBet, legsTouched, undoChanges } from '@/lib/ppBets';
 import { applyChange, settlePatch, type SettleChange } from '@/lib/settle';
 import { dutchLadders as laddersOfDutches, withLadderWins } from '@/lib/ladderMoney';
+import type { SecondCopy } from '@/lib/secondCopy';
 import { mirrorPatch, twinGroup, twinRow, twinsOf } from '@/lib/twice';
 import { betWins, dutchWins, ppWins, readyWins, type ReadyWin } from '@/lib/ladderReady';
 import { addsWaiting, seedWins, waitingSeeds, waitingWins, type LadderSeed } from '@/lib/ladderSeed';
@@ -126,6 +127,9 @@ interface AppCtx {
   /** BT-212: the question open now, and asking it (null = cancelled); `useTwice` is the way to use it. */
   bothAsk: BothAsk | null;
   askBoth(title: string): Promise<BothAnswer>;
+  /** BT-237: the no brainer whose other copy waits for "Where does it go?" (src/components/SecondCopy.tsx). */
+  secondCopy: SecondCopy | null;
+  setSecondCopy(ask: SecondCopy | null): void;
   bets: Bet[];
   loaded: boolean;
   /** Writes not yet answered by the server (sent or waiting their turn). */
@@ -431,6 +435,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   /** BT-212: the bets as they are this moment, marked like the ones shown, to tell which are still the same as their twin. */
   const nowMarked = useCallback(() => withLadderWins(betsRef.current, waitingRef.current), []);
   const [bothAsk, setBothAsk] = useState<BothAsk | null>(null);
+  const [secondCopy, setSecondCopy] = useState<SecondCopy | null>(null);
   const askBoth = useCallback((title: string) => new Promise<BothAnswer>((answer) => setBothAsk({ title, answer: (a) => (setBothAsk(null), answer(a)) })), []);
   const formKey = useRef(0);
 
@@ -1513,6 +1518,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const value: AppCtx = {
     bothAsk,
     askBoth,
+    secondCopy,
+    setSecondCopy,
     pictures,
     loadPictures,
     addPictures,

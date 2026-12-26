@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-26
+- BT-237 — A no brainer as a rollover's next bet: the site asks where the other copy goes (v0.290.0)
+  Save a no brainer on a banked win and one copy goes there; then pick another banked bet for the second copy, or keep it as a solo that is banked if it wins (closing the question saves no second copy).
 - BT-236 — Removing a leg: a small ×, and Ctrl+Z brings it back (v0.289.0)
   The × sits at the end of the leg's first row; a leg taken off comes back in its place with everything typed, with Ctrl+Z or the "Leg removed · Undo" line, and so does a split in Edit dutch (whose odds boxes now also stay with their own split when one above is removed).
 - BT-235 — Add ladder rung: a wider window, leg boxes that fit (v0.288.0)

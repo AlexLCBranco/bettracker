@@ -18,19 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-237 — A no brainer as the second bet of a rollover: the site asks where the other copy goes
-**In short:** Adding a no brainer to a rollover no longer doubles the rollover: it asks what to do with the second copy.
-**Batch:** C
-**Why (owner, 2026-12-26, in Claude chat):** "i created the grizzlies ml bet as a no brainer and the second bet of a rollover for a banked shot and the website should ask about how i wanna use the other bet cause its a no brainer bet i can either use it on a different rollover or put it as a solo that will get banked"; then "yeah the website should ask".
-**Read in the code (Claude chat, 2026-12-26):** `src/lib/autoBank.ts` and BUILT.md (BT-212: "saving makes the two identical bets, shown as one row until they go different ways").
-**What:**
-1. The bug: his pop-up for Grizzlies @ Clippers lists the rollover "Grizzlies ML + Shai 30 pts" twice and the row says "×2", with one banked win (Shai 30 pts) behind both. One banked win can feed one bet only. Not read in the code where the second one comes from: find it first.
-2. When a bet marked No brainer (×2, BT-212) is saved as the next bet of a rollover, one copy takes the banked win and a question opens for the other: "Put it in another rollover" (the Banked list to pick from, BT-124) or "Keep it as a solo, banked if it wins" (BT-87's tick on).
-3. The question stays until answered; closing it without an answer saves nothing of the second copy and says so.
-4. Rollovers already doubled this way: list them once after the build in the report, change none by itself.
-**Tests:** unit: one banked win is never the first leg of two rollovers. e2e: no brainer as bet 2 of a rollover asks; each answer gives the right two bets; the game's bets list shows the rollover once.
-**Estimate:** build ~45 min · suite ~5 min
-
 ### BT-238 — A ticked dutch that wins both sides: its normal win is banked, and the extra always gets an answer
 **In short:** When both sides of a "bank it if only one wins" dutch win, the dutch's normal payout is banked too, and the extra waits until you say what to do with it.
 **Batch:** C
