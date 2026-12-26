@@ -1,6 +1,6 @@
 // BT-74: box score links worked out for a game, with nothing pasted. NBA: the game is found in the NBA's schedule
 // feed (scheduleLeagueV2.json, read on the server once a day from calendarkit's daily snapshot of it:
-// src/lib/server/nbaSchedule.ts) from the row's two teams and its game date, and gets a "BOX" mark (NBA.com's box score), a Hoops Junkie mark, (BT-152) an "HR" mark (the game in Hoop Rotations) and (BT-126) a "CAL" mark (calendarkit's matchup page). Football:
+// src/lib/server/nbaSchedule.ts) from the row's two teams and its game date, and gets a "BOX" mark (NBA.com's box score), a Hoops Junkie mark, (BT-152) an "HR" mark (the game in Hoop Rotations) and (BT-126) a "CAL" mark (calendarkit's matchup page) and (BT-242) a "BOARD" mark (its board on the whiteboard). Football:
 // (BT-153) an "SS" and an "FM" mark, the first result for the match and its date on Sofascore and on FotMob (as footykit builds its
 // player links): their match ids are not known here, so it can land on an earlier meeting of the same teams. A link pasted by hand (BT-42) stays first.
 
@@ -36,7 +36,7 @@ export const NO_SCHEDULE: NbaSchedule = { teams: [], games: [] };
 export interface GameMark {
   site: string;
   url: string;
-  /** What the mark says ("BOX", "HJ", "HR", "CAL", "SS", "FM"). */
+  /** What the mark says ("BOX", "HJ", "HR", "CAL", "BOARD", "SS", "FM"). */
   mark: string;
   title: string;
   /** The one game it was worked out for (`markGameKey`); a pasted link has none: it belongs to the whole game text. */
@@ -161,11 +161,14 @@ export const nbaBoxScoreUrl = (g: NbaGame) => `https://www.nba.com/game/${g.away
 export const CALENDARKIT_URL = 'https://gauntlet-home.vercel.app/calendar/';
 export const calendarkitMatchupUrl = (g: Pick<NbaGame, 'id'>) => `${CALENDARKIT_URL}?view=matchup&game=${encodeURIComponent(g.id)}&layout=calendar`;
 
-/** BT-170: the whiteboard's board of a leg's game (the first one found, when its text holds two), as a mark; null when it is no NBA game the schedule has. */
+/** The whiteboard's board of a game, as a mark: the one rule for it (BT-242), whatever the bet's market. */
+const boardOf = (g: NbaGame): GameMark => ({ site: 'gameboard', url: gameBoardUrl(g.id), mark: 'BOARD', title: `Open the game's board on the whiteboard: ${g.away} @ ${g.home}` });
+
+/** BT-170: the board of a leg's game (the first one found, when its text holds two); null when it is no NBA game the schedule has. */
 export function boardMark(leg: Pick<Leg, 'game'>, gameDate: string, schedule: NbaSchedule, index: Map<string, string>): GameMark | null {
   for (const game of splitGames(leg.game)) {
     const g = findNbaGame(schedule, index, game, gameDate);
-    if (g) return { site: 'gameboard', url: gameBoardUrl(g.id), mark: 'BOARD', title: `Open the game's board on the whiteboard: ${g.away} @ ${g.home}` };
+    if (g) return boardOf(g);
   }
   return null;
 }
@@ -212,6 +215,7 @@ export function gameMarks(links: GameLink[], bets: Pick<Bet, 'legs' | 'gameDate'
         add({ site: 'hoopsjunkie', url: hoopsJunkieUrl(nba), mark: 'HJ', title: `Open ${what} on Hoops Junkie` }, nba.id, l.game);
         add({ site: 'rotationkit', url: hoopRotationsUrl(nba), mark: 'HR', title: `Open ${what} in Hoop Rotations` }, nba.id, l.game);
         add({ site: 'calendarkit', url: calendarkitMatchupUrl(nba), mark: 'CAL', title: "Open both teams' schedules in calendarkit" }, nba.id, l.game);
+        add(boardOf(nba), nba.id, l.game);
         continue;
       }
       const sides = gameTeams(l.game);

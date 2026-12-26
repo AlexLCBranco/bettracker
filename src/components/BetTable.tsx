@@ -2334,7 +2334,8 @@ function BetRow({ b, twin, was, day, folds, selected, multi, desc, select, settl
           {hadOpen != null && soloLeg && <HadEditor leg={soloLeg} onSave={(had) => saveHad(0, had)} onClose={() => setHadOpen(null)} />}
           <SubLine
             parts={[
-              gamePart([b], names, split ? [] : gameMarks(linksForBets(gameLinks, [b]), [b], nba.schedule, nba.teams)),
+              // a dutch's marks are on its own row: a split has its game's board only (BT-242)
+              gamePart([b], names, gameMarks(split ? [] : linksForBets(gameLinks, [b]), [b], nba.schedule, nba.teams).filter((m) => !split || m.site === 'gameboard')),
               solo
                 ? leg0?.sport && { text: leg0.sport, node: <Cell bare inline kind="text" field="sport" value={leg0.sport} label="Sport" onSave={(v) => saveLeg(0, { sport: v })} /> }
                 : (() => {
@@ -2546,8 +2547,8 @@ function BetRow({ b, twin, was, day, folds, selected, multi, desc, select, settl
           if (singles.length && !ownLegs.has(i)) return null;
           const lt = resultTone(l.result);
           const legLost = l.result === 'lost' || l.result === 'half-lost';
-          // BT-170: a ladder leg's game, on the whiteboard (its name stays the box that is edited)
-          const board = link?.ladder ? boardMark(l, b.gameDate, nba.schedule, nba.teams) : null;
+          // BT-170, BT-242: the leg's game on the whiteboard (its name stays the box that is edited)
+          const board = boardMark(l, b.gameDate, nba.schedule, nba.teams);
           return (
             <tr key={l.id} className={`group ${ROW} text-xs`} data-no-brainer={(combo && l.noBrainer && !nested) || undefined} data-testid="leg-row" data-leg-of={b.id} data-lost={legLost || undefined} data-tone={lt}>
               <td className={`relative px-1 ${TONE_EDGE[lt]}`}>

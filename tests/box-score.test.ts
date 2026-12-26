@@ -85,19 +85,25 @@ describe('a row’s marks', () => {
       ['HJ', 'https://hoopsjunkie.io/games/2026-10-20/bos-vs-det'],
       ['HR', 'https://rotationkit.vercel.app/?game=0022600001'],
       ['CAL', 'https://gauntlet-home.vercel.app/calendar/?view=matchup&game=0022600001&layout=calendar'],
+      ['BOARD', 'https://gauntlet-home.vercel.app/?game=0022600001'],
     ]);
     expect(gameMarks([], [nba], schedule, teams)[2]).toMatchObject({ site: 'rotationkit', title: 'Open BOS @ DET in Hoop Rotations' });
     expect(gameMarks([], [nba], schedule, teams)[3]).toMatchObject({ site: 'calendarkit', title: "Open both teams' schedules in calendarkit" });
+  });
+  it('BT-242: BOARD on any market: a player bet, a moneyline, a dutch split, a ladder rung', () => {
+    const on = (selection: string, over: Partial<Parameters<typeof bet>[0]> = {}) => bet({ gameDate: '2026-10-20', legs: [leg({ sport: 'NBA', game: 'Celtics @ Pistons', selection })], ...over });
+    for (const b of [on('Tatum 2 4q pts'), on('Celtics ML'), on('Tatum 30+', { dutchId: 'd' }), on('Pistons ML', { rolloverId: 'l' })])
+      expect(marks([b]).at(-1)).toEqual(['BOARD', 'https://gauntlet-home.vercel.app/?game=0022600001']);
   });
   it('BT-126, BT-152: no HR or CAL without a matched NBA game', () => {
     const foot = bet({ gameDate: '2026-12-05', legs: [leg({ sport: 'Football', game: 'Flamengo vs Palmeiras' })] });
     const unknown = bet({ gameDate: '2026-10-20', legs: [leg({ sport: 'NBA', game: 'Somebody @ Nobody' })] });
     const wrongDay = bet({ gameDate: '2026-11-20', legs: [leg({ sport: 'NBA', game: 'Celtics @ Pistons' })] });
-    for (const b of [foot, unknown, wrongDay]) for (const mark of ['HR', 'CAL']) expect(marks([b]).map((m) => m[0])).not.toContain(mark);
+    for (const b of [foot, unknown, wrongDay]) for (const mark of ['HR', 'CAL', 'BOARD']) expect(marks([b]).map((m) => m[0])).not.toContain(mark);
     expect(calendarkitMatchupUrl({ id: '0022600007' })).toBe('https://gauntlet-home.vercel.app/calendar/?view=matchup&game=0022600007&layout=calendar');
   });
   it('an NBA game typed with no spaces around the @ ("Celtics@Pistons") gets its marks too', () => {
-    expect(marks([bet({ gameDate: '2026-10-20', legs: [leg({ sport: 'NBA', game: 'Celtics@Pistons' })] })]).map((x) => x[0])).toEqual(['BOX', 'HJ', 'HR', 'CAL']);
+    expect(marks([bet({ gameDate: '2026-10-20', legs: [leg({ sport: 'NBA', game: 'Celtics@Pistons' })] })]).map((x) => x[0])).toEqual(['BOX', 'HJ', 'HR', 'CAL', 'BOARD']);
   });
   it('two games typed in one game box ("A @ B / C @ D"): the marks of each game', () => {
     const two = bet({ gameDate: '2026-10-22', legs: [leg({ sport: 'NBA', game: 'Cavaliers @ 76ers / Nuggets @ Thunder' })] });
@@ -106,26 +112,28 @@ describe('a row’s marks', () => {
       ['HJ', 'Open CLE @ PHI on Hoops Junkie'],
       ['HR', 'Open CLE @ PHI in Hoop Rotations'],
       ['CAL', "Open both teams' schedules in calendarkit"],
+      ['BOARD', "Open the game's board on the whiteboard: CLE @ PHI"],
       ['BOX', 'Box score on NBA.com: DEN @ OKC'],
       ['HJ', 'Open DEN @ OKC on Hoops Junkie'],
       ['HR', 'Open DEN @ OKC in Hoop Rotations'],
       ['CAL', "Open both teams' schedules in calendarkit"],
+      ['BOARD', "Open the game's board on the whiteboard: DEN @ OKC"],
     ]);
     expect(gameMarks([], [two], schedule, teams).filter((m) => m.mark === 'CAL').map((m) => m.url)).toEqual([
       'https://gauntlet-home.vercel.app/calendar/?view=matchup&game=0022600006&layout=calendar',
       'https://gauntlet-home.vercel.app/calendar/?view=matchup&game=0022600007&layout=calendar',
     ]);
     // each mark says which game it is for, however that game is typed or shown
-    expect(gameMarks([], [two], schedule, teams).map((m) => m.game)).toEqual([...Array(4).fill(markGameKey('cavaliers vs 76ers')), ...Array(4).fill(markGameKey('Nuggets vs Thunder'))]);
+    expect(gameMarks([], [two], schedule, teams).map((m) => m.game)).toEqual([...Array(5).fill(markGameKey('cavaliers vs 76ers')), ...Array(5).fill(markGameKey('Nuggets vs Thunder'))]);
     // a dutch whose splits all carry that text: each game once
-    expect(gameMarks([], [two, two], schedule, teams)).toHaveLength(8);
+    expect(gameMarks([], [two, two], schedule, teams)).toHaveLength(10);
     // one of the two is not a game that can be found: the other still gets its marks
     const half = bet({ gameDate: '2026-10-20', legs: [leg({ sport: 'NBA', game: 'Celtics @ Pistons, Somebody @ Nobody' })] });
-    expect(gameMarks([], [half], schedule, teams).map((m) => m.mark)).toEqual(['BOX', 'HJ', 'HR', 'CAL']);
+    expect(gameMarks([], [half], schedule, teams).map((m) => m.mark)).toEqual(['BOX', 'HJ', 'HR', 'CAL', 'BOARD']);
   });
   it('a pasted link belongs to the whole game text: it names no single game', () => {
     const link = { game: 'celtics vs pistons', date: '2026-10-20', site: 'hoopsjunkie', url: 'https://hoopsjunkie.io/mine' };
-    expect(gameMarks([link], [nba], schedule, teams).map((m) => m.game)).toEqual([undefined, ...Array(3).fill(markGameKey('Celtics @ Pistons'))]);
+    expect(gameMarks([link], [nba], schedule, teams).map((m) => m.game)).toEqual([undefined, ...Array(4).fill(markGameKey('Celtics @ Pistons'))]);
   });
   it('a pasted link stays and shows first; its site is not added a second time', () => {
     const pasted = { game: 'celtics vs pistons', date: '2026-10-20', site: 'hoopsjunkie', url: 'https://hoopsjunkie.io/mine' };
@@ -134,12 +142,13 @@ describe('a row’s marks', () => {
       ['BOX', 'https://www.nba.com/game/bos-vs-det-0022600001/box-score'],
       ['HR', 'https://rotationkit.vercel.app/?game=0022600001'],
       ['CAL', 'https://gauntlet-home.vercel.app/calendar/?view=matchup&game=0022600001&layout=calendar'],
+      ['BOARD', 'https://gauntlet-home.vercel.app/?game=0022600001'],
     ]);
   });
   it('a dutch or a combination on one game: each mark once; two games: both', () => {
-    expect(marks([nba, nba])).toHaveLength(4);
+    expect(marks([nba, nba])).toHaveLength(5);
     const two = bet({ type: 'combination', gameDate: '2026-10-22', legs: [leg({ game: 'Cavs vs Sixers' }), leg({ game: 'Nuggets vs Thunder' })] });
-    expect(marks([two]).map((m) => m[0])).toEqual(['BOX', 'HJ', 'HR', 'CAL', 'BOX', 'HJ', 'HR', 'CAL']);
+    expect(marks([two]).map((m) => m[0])).toEqual(['BOX', 'HJ', 'HR', 'CAL', 'BOARD', 'BOX', 'HJ', 'HR', 'CAL', 'BOARD']);
   });
   it('BT-153: football gets SS and FM; no game found or the feed down: no mark', () => {
     const foot = bet({ gameDate: '2026-12-05', legs: [leg({ sport: 'Football', game: 'Flamengo vs Palmeiras' })] });

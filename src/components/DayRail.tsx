@@ -8,7 +8,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { gameMarks } from '@/lib/boxScore';
 import { rowCard } from '@/lib/cards';
 import { formatDayHeader, todayISO } from '@/lib/dates';
-import { gameBoardUrl, nightlyUrl } from '@/lib/dayLinks';
+import { nightlyUrl } from '@/lib/dayLinks';
 import { betGames, betsOfDay, dayMoney, railGames, railLines, rowOfKey, shownGames, startTime, toWin, type MoneyAmounts } from '@/lib/dayRail';
 import { notesOf, SLOT_FIELD, SLOT_LABEL, type Texts } from '@/lib/descriptions';
 import { betLabel, rowBets, type BetRow } from '@/lib/dutch';
@@ -279,7 +279,7 @@ function BetDetail({ row, bets: shown, onClose, onOpen }: { row: BetRow; bets: B
       {(games.length > 0 || pasted.length > 0) && (
         <ul className="space-y-1" data-testid="rail-bet-games">
           {games.map((g) => {
-            const links = [...marks.filter((m) => m.game === g.key), ...(g.id ? [{ site: 'gameboard', url: gameBoardUrl(g.id), mark: 'BOARD', title: `Open the game's board on the whiteboard: ${g.name}` }] : [])];
+            const links = marks.filter((m) => m.game === g.key);
             return (
               <li key={g.key} data-testid="rail-bet-game">
                 <span className="text-zinc-200">{g.name}</span>

@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-26
+- BT-242 — BOARD mark on player bets too (v0.295.0)
+  Every bet, leg and split on an NBA game now ends its marks with BOARD, whatever the market, and it opens that game's board on the whiteboard.
 - Ladders: a six-figure amount stays inside its status pill's column (v0.294.1)
   "Cashed" and "Alive" with a large amount no longer run past the Result column.
 - BT-241 — Ladders page: the alive ladder on the left, the next rung built on the right (v0.294.0)

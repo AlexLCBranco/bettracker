@@ -4,7 +4,7 @@ import type { GameMark } from '@/lib/boxScore';
 
 /**
  * BT-42 / BT-74: one small mark per game page link, opening it in a new tab: the pasted ones, then the ones worked
- * out (BOX, HJ, HR, CAL, SS, FM). Nothing at all when there is none. Same line box as the text: no row gets taller.
+ * out (BOX, HJ, HR, CAL, BOARD, SS, FM). Nothing at all when there is none. Same line box as the text: no row gets taller.
  */
 export function GameLinkMarks({ links }: { links: GameMark[] }) {
   return (

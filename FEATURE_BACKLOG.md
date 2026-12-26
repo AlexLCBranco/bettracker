@@ -18,17 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-242 — BOARD mark on player bets too
-**In short:** A player bet gets the BOARD mark of its game, like a moneyline leg has.
-**Batch:** E
-**Why (owner, 2026-12-26, in Claude chat):** "i should also be able to open the games board if its a player bet" (Mccain 2 4q pts shows BOX HJ HR CAL and no BOARD; the legs Blazers ML and Grizzlies ML show BOARD).
-**What:**
-1. Every bet, leg and split on one NBA game that the site can name (the same match BOX and HJ use) gets BOARD in its row of marks, order BOX, HJ, HR, CAL, BOARD, whatever the market.
-2. It opens that game's board on the whiteboard, the address the leg mark uses today.
-3. Not read in the code why player bets lack it (the mark was added for ladder legs in BT-170's build): find the rule and widen it, do not add a second one.
-**Tests:** unit: the marks of a player bet, an ML, a dutch split, a ladder rung. e2e: the mark on a pts bet opens the game's board address.
-**Estimate:** build ~20 min · suite ~5 min
-
 ### BT-243 — Everything from calendarkit comes from the private site
 **In short:** Every calendar link and every calendar thing bettracker shows uses the private calendarkit, never the public one.
 **Batch:** E
