@@ -62,7 +62,7 @@ for (const both of [false, true])
     await expect(split('jokic').getByTestId('chain-label')).toHaveText('Split 1');
 
     await split('murray').getByLabel(both ? 'Mark Won' : 'Mark Lost').click();
-    await expect(row.getByTestId('result')).toHaveText('Pending');
+    await expect(row.getByTestId('result')).toHaveText('Lives');
     await split('jokic').getByLabel('Mark Won').click();
     await saved(page);
     const now = (await betsTagged(request, tag)).filter((b) => b.ladder);
@@ -92,7 +92,7 @@ for (const both of [false, true])
     await row.getByRole('button', { name: 'Hide rungs' }).click();
     await expect(page.getByTestId('dutch-rung-row')).toHaveCount(0);
     await row.getByRole('button', { name: 'Dutch: none won' }).click();
-    await expect(row.getByTestId('result')).toHaveText('Lost');
+    await expect(row.getByTestId('result')).toHaveText('Dead');
   });
 
 test('the next rung from its button on the Bets page, and a dutch on the rung being played', async ({ page, request, tag }) => {

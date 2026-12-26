@@ -107,7 +107,7 @@ test('BT-138: both sides win: the line, the ladder from it, +50 with "View ladde
   // lost: a ladder loss at 0, the totals read +50
   await page.getByLabel('Search bets').fill(tag);
   await ladder.getByRole('button', { name: 'Mark Lost' }).click();
-  await expect(ladder.getByTestId('result')).toHaveText('Lost');
+  await expect(ladder.getByTestId('result')).toHaveText('Dead');
   await expect(ladder.getByTestId('profit')).toContainText(/R\$\s0,00/);
   await expect(page.getByTestId('stat-net-value')).toHaveText(/\+R\$\s50,00/);
   await expect(page.getByTestId('stat-wagered-value')).toHaveText(/R\$\s100,00/);

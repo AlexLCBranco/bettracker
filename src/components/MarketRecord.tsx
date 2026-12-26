@@ -17,8 +17,8 @@ import { useMoneyScope } from './Money';
 import { MONEY_TEXT } from './moneyStyle';
 import { betsOfKey, useOpenRow } from './useOpenLadder';
 
-const SQUARE: Record<Tone, string> = { win: 'bg-emerald-500', loss: 'bg-red-500', partial: 'bg-amber-400', neutral: 'bg-zinc-500', pending: 'bg-zinc-700' };
-const SAID: Record<Tone, string> = { win: 'won', loss: 'lost', partial: 'half won or half lost', neutral: 'even', pending: 'pending' };
+const SQUARE: Record<Tone, string> = { win: 'bg-emerald-500', loss: 'bg-red-500', partial: 'bg-amber-400', neutral: 'bg-zinc-500', pending: 'bg-zinc-700', alive: 'bg-blue-500' };
+const SAID: Record<Tone, string> = { win: 'won', loss: 'lost', partial: 'half won or half lost', neutral: 'even', pending: 'pending', alive: 'lives' };
 
 /**
  * BT-178: his record on the open bet's markets, and on the player or team it names. `bets`: the ones the money switch shows.

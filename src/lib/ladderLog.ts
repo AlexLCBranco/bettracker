@@ -82,6 +82,8 @@ export interface LadderTally {
   playing: number;
   won: number;
   lost: number;
+  /** BT-228: ended by a cash-out: in neither of the two above, nor even. */
+  cashed: number;
   /** Closed at exactly its first stake: neither won nor lost, as everywhere in the app. */
   even: number;
   /** won / (won + lost); null with none. */
@@ -93,13 +95,14 @@ export interface LadderTally {
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
 function tally(items: LadderItem[]): LadderTally {
-  const n = (o: string) => items.filter((x) => x.summary.outcome === o).length;
+  const n = (o: string) => items.filter((x) => x.summary.outcome === o && !x.summary.cashed).length;
   const [won, lost] = [n('won'), n('lost')];
   return {
     started: items.length,
     playing: items.filter(isPlaying).length,
     won,
     lost,
+    cashed: items.filter((x) => x.summary.cashed).length,
     even: n('even'),
     winRate: won + lost ? won / (won + lost) : null,
     netProfit: round2(items.reduce((s, x) => s + (isPlaying(x) ? 0 : x.summary.profit), 0)),

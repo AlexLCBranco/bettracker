@@ -7,7 +7,7 @@ import { dutchName, dutchTag, dutchType, dutchWord, isDutchIsh, rolloverName } f
 import { betResultLabel, cashoutPercent, formatPct } from './cashout';
 import { formatMoney, formatOdds, ownProfit, profitMoney, winReturn } from './money';
 import { ownText, singlesOf, splitView, voidedOdds } from './rungParts';
-import { asRung, bankableResult, chainLegs, chainPending, chainSummary, chainTotalOdds, chainWouldPay, dutchRungOf, isLadder, type ChainOutcome } from './rollover';
+import { asRung, bankableResult, chainLegs, chainPending, chainSummary, chainTotalOdds, chainWouldPay, dutchRungOf, isDead, isLadder, ridesOn, type ChainOutcome, type ChainSummary } from './rollover';
 import { legGames, mergeTwins, type DrawnRow } from './table';
 import { tidyText, type NameCasing } from './tidy';
 import { betTone, groupTone, resultTone, type Tone } from './tone';
@@ -119,6 +119,17 @@ export interface CardOptions {
 
 const OUTCOME_LABEL: Record<GroupOutcome, string> = { pending: 'Pending', won: 'Won', lost: 'Lost', even: 'Even' };
 const CHAIN_LABEL: Record<ChainOutcome, string> = { pending: 'Pending', open: 'Open', won: 'Won', lost: 'Lost', even: 'Even' };
+
+/** How a chain as a whole stands. BT-228: a ladder "Lives" while it is played, is "Dead" once a rung lost and "Cashed H$ 850,00" when a cash-out ended it; ended any other way, and a rollover, the usual words. */
+export function chainPill(s: ChainSummary, unitsView = false): CardPill {
+  const tone = groupTone(chainPending(s.outcome) ? 'pending' : (s.outcome as GroupOutcome));
+  if (isLadder(s.bets)) {
+    if (chainPending(s.outcome)) return { label: 'Lives', tone: 'alive' };
+    if (isDead(s)) return { label: 'Dead', tone };
+    if (s.cashed) return { label: `Cashed ${amountText(ridesOn(s.rungs.at(-1)!).amount, s.rungs.at(-1)!, unitsView, false, s.bankedMoney)}`, tone };
+  }
+  return { label: CHAIN_LABEL[s.outcome], tone };
+}
 
 /** A stake as the card shows it: units when the view is on and the bets all have a unit size, else money. */
 function stakeText(bets: Pick<Bet, 'stake' | 'unitSize' | 'money'>[], unitsView: boolean): string {
@@ -265,7 +276,7 @@ export function rowCard(r: BetRow, o: CardOptions = {}): BetCard {
     // the money put in: the first bet's stake, and what was added to a ladder since (BT-180)
     stake: stakeText([{ ...s.rungs[0]!, stake: s.stake }], units),
     money: s.bets[0]!.money,
-    pill: { label: CHAIN_LABEL[s.outcome], tone: groupTone(chainPending(s.outcome) ? 'pending' : (s.outcome as GroupOutcome)) },
+    pill: chainPill(s, units),
     // its own label, else the one label its bets carry
     label: rolloverLabel(o.dutchNotes?.[r.rolloverId]).trim() || (labels.length === 1 ? labels[0]! : ''),
     noBrainer: nb,

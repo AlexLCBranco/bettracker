@@ -6,7 +6,7 @@ import { createBet, expect, saved, test } from './helpers';
 const open = (page: Page) => page.getByTestId('ladders-open');
 const finished = (page: Page) => page.getByTestId('ladders-finished');
 const started = (page: Page) => page.getByTestId('ladders-started-value');
-const record = async (page: Page) => (await page.getByTestId('ladders-record-value').textContent())!.split(' / ').map(Number) as [number, number];
+const record = async (page: Page) => (await page.getByTestId('ladders-record-value').textContent())!.split(' / ').map(Number).slice(0, 2) as [number, number];
 const goal = { goalRungs: 3, goalAmount: null, taken: false };
 
 /** A dutch at 3.00 / 3.00 with both sides won, its extra 150 free to ride. */
@@ -21,7 +21,7 @@ test('BT-139: a ladder on both pages: won here, seen in Bets, next rung, taken, 
   const key = `[data-rollover-id="${first.rolloverId}"]`;
   await page.goto('/');
   await page.getByLabel('Search bets').fill(`${tag} one`);
-  await expect(page.locator(key).getByTestId('result')).toHaveText('Pending');
+  await expect(page.locator(key).getByTestId('result')).toHaveText('Lives');
   await expect(page.locator(key).getByTestId('ladder-line')).toHaveCount(0);
 
   await page.getByRole('navigation').getByRole('link', { name: 'Ladders' }).click();
@@ -37,7 +37,7 @@ test('BT-139: a ladder on both pages: won here, seen in Bets, next rung, taken, 
   const before = await started(page).textContent();
 
   await playing.getByRole('button', { name: 'Mark Won' }).click();
-  await expect(playing.getByTestId('result')).toHaveText('Open');
+  await expect(playing.getByTestId('result')).toHaveText('Lives');
   await expect(playing.getByTestId('ladder-line')).toHaveText(/^R\$\s200,00 won, waiting for rung 2$/);
   expect(await record(page)).toEqual([won, lost]);
   await saved(page);
@@ -48,7 +48,7 @@ test('BT-139: a ladder on both pages: won here, seen in Bets, next rung, taken, 
   await page.getByRole('menuitem', { name: 'Show in Bets' }).click();
   await expect(page).toHaveURL(/\/bets$/);
   await expect(page.locator(key)).toHaveAttribute('data-selected', 'true');
-  await expect(page.locator(key).getByTestId('result')).toHaveText('Open');
+  await expect(page.locator(key).getByTestId('result')).toHaveText('Lives');
   await page.locator(key).hover();
   await page.locator(key).getByRole('button', { name: 'More ladder actions' }).click();
   await expect(page.getByRole('menuitem', { name: 'Change goal' })).toBeVisible();
@@ -68,7 +68,7 @@ test('BT-139: a ladder on both pages: won here, seen in Bets, next rung, taken, 
   await expect(playing.getByTestId('type')).toHaveText('Ladder ×2');
   await expect(playing).toHaveAttribute('data-selected', 'true');
   await page.keyboard.press('w');
-  await expect(playing.getByTestId('result')).toHaveText('Open');
+  await expect(playing.getByTestId('result')).toHaveText('Lives');
   await playing.getByTestId('take').click();
   await expect(playing).toHaveCount(0);
   const done = finished(page).locator(key);
@@ -80,14 +80,14 @@ test('BT-139: a ladder on both pages: won here, seen in Bets, next rung, taken, 
 
   // undone here, and Bets agrees
   await page.keyboard.press('Control+z');
-  await expect(playing.getByTestId('result')).toHaveText('Open');
+  await expect(playing.getByTestId('result')).toHaveText('Lives');
   expect(await record(page)).toEqual([won, lost]);
   await page.keyboard.press('Control+z');
-  await expect(playing.getByTestId('result')).toHaveText('Pending');
+  await expect(playing.getByTestId('result')).toHaveText('Lives');
   await saved(page);
   await page.getByRole('link', { name: 'Bets', exact: true }).click();
   await page.getByLabel('Search bets').fill(`${tag} one`);
-  await expect(page.locator(key).getByTestId('result')).toHaveText('Pending');
+  await expect(page.locator(key).getByTestId('result')).toHaveText('Lives');
 });
 
 test('BT-139: a ready win is the same line on both pages; "View ladder" opens that ladder here', async ({ page, request, tag }) => {

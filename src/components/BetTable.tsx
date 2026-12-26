@@ -24,6 +24,7 @@ import { skipsByRung, type SkipDay } from '@/lib/skippedBets';
 import { formatMoney, formatOdds, MONEY_SYMBOL, oddsFromText, parseNumber, ownProfit, profitMoney, winReturn, type MoneyScope } from '@/lib/money';
 import { MONEY_TEXT, MONEY_TITLE } from './moneyStyle';
 import { SITUATION_TAG, SITUATION_TEXT, SITUATION_TONE } from './situationStyle';
+import { chainPill } from '@/lib/cards';
 import { betResultLabel, cashoutLabel, cashoutLine, readCashout, type CashoutMode } from '@/lib/cashout';
 import { useCashoutMode } from './useCashoutMode';
 import { RESULT_LABEL, RESULTS, SITUATIONS, type Bet, type BetInput, type Leg, type Result, type Situation, type WouldHave, type Money } from '@/lib/types';
@@ -1322,8 +1323,6 @@ function DutchGroup({ bets, dutchId, twin, was, day, folds, selected, multi, des
   );
 }
 
-const CHAIN_LABEL: Record<ChainOutcome, string> = { pending: 'Pending', open: 'Open', won: 'Won', lost: 'Lost', even: 'Even' };
-
 /**
  * BT-29: a rollover shot. One row (stake = the first bet's, odds = the product of its bets', profit = final payout −
  * first stake) with its bets under it, like a dutch's splits. An open shot shows what is banked and the odds the next
@@ -1351,6 +1350,8 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, folds, selected,
   const twinUnits = twin && us ? asUnitBets(twin) : null;
   const tus = twinUnits && perUnit(chainSummary(twinUnits.bets), twinUnits.per, ['stake', 'profit']);
   const tone = groupTone(chainPending(s.outcome) ? 'pending' : (s.outcome as GroupOutcome));
+  // BT-228: a ladder's own words; the row's rail keeps the usual colours
+  const pill = chainPill(s, unitsView);
   const money = bets[0]!.money;
   const key = `rollover:${rolloverId}`;
   // BT-200: "Hide legs" folds a ladder's rungs, not the ladder
@@ -1681,8 +1682,9 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, folds, selected,
           <SwingLine bets={bets} twin={twin} />
         </td>
         <td className={CELL} data-col="result">
-          <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${isOpen ? 'bg-sky-500/15 text-sky-300' : TONE_BADGE[tone]}`} data-testid="result">
-            {CHAIN_LABEL[s.outcome]}
+          <span className={`px-2 py-0.5 text-xs font-medium ${s.cashed ? 'inline-block rounded-xl leading-4' : 'whitespace-nowrap rounded-full'} ${isOpen && !ladder ? 'bg-sky-500/15 text-sky-300' : TONE_BADGE[pill.tone]}`} data-testid="result" data-tone={pill.tone}>
+            {/* "Cashed" over its amount: the column has no room for both */}
+            {pill.label}
           </span>
         </td>
         <td className={ACTIONS}>

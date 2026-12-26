@@ -49,7 +49,7 @@ describe('a ladder started on bonus money', () => {
     expect(chainAsBet(two).result).toBe('void');
   });
   it('a cash-out pays what it made over the stake', () => {
-    expect(chainSummary(chain({ ...first, result: 'cash-out', cashout: 150 }))).toMatchObject({ banked: 50, bankedMoney: 'real', odds: 1.5 });
+    expect(chainSummary(chain({ ...first, result: 'cash-out', cashout: 150 }))).toMatchObject({ outcome: 'won', cashed: true, profit: 50, bankedMoney: 'real', odds: 1.5 });
   });
   it('a goal amount is real money: a bonus stake riding has not reached it', () => {
     const p = ladderProgress(chain({ ...first, result: 'pending', ladder: L({ goalAmount: 80 }) }));

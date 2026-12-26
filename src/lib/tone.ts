@@ -6,7 +6,8 @@ import type { GroupOutcome } from './dutch';
 import { ownProfit } from './money';
 import type { Bet, Result } from './types';
 
-export type Tone = 'win' | 'loss' | 'partial' | 'neutral' | 'pending';
+/** `alive` (blue, BT-228): a ladder still played, its own pill only; its bets stay `pending`. */
+export type Tone = 'win' | 'loss' | 'partial' | 'neutral' | 'pending' | 'alive';
 
 /** A bet's tone; a cash-out by the sign of its profit. */
 export function betTone(b: Pick<Bet, 'result' | 'stake' | 'odds' | 'cashout'>): Tone {

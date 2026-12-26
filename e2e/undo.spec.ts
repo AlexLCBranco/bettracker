@@ -71,7 +71,7 @@ test('Remove from ladder: the rung stays as a plain bet (bonus money kept), the 
   await page.locator(`[data-bet-id="${rung.id}"]`).getByRole('button', { name: 'More actions' }).click();
   await page.getByRole('menuitem', { name: 'Remove from ladder' }).click();
   await expect(ladder.getByTestId('type')).toHaveText('Ladder ×1');
-  await expect(ladder.getByTestId('result')).toHaveText('Open');
+  await expect(ladder.getByTestId('result')).toHaveText('Lives');
   await expect.poll(async () => (await betsTagged(request, tag)).find((b) => b.id === rung.id)).toMatchObject({ rolloverId: null, ladder: null, stake: 200, odds: 1.5, result: 'pending' });
   // a plain bet now: its money can be changed in the form
   const plain = page.locator(`[data-bet-id="${rung.id}"]`);

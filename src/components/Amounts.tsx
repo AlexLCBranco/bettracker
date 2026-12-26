@@ -8,8 +8,8 @@ import { formatUnits } from '@/lib/units';
 import { MONEY_NAME, type Amount, type Figures } from '@/lib/who';
 import { MONEY_TEXT } from './moneyStyle';
 
-const SQUARE: Record<Tone, string> = { win: 'bg-emerald-500', loss: 'bg-red-500', partial: 'bg-amber-400', neutral: 'bg-zinc-500', pending: 'bg-zinc-700' };
-const SAID: Record<Tone, string> = { win: 'Won', loss: 'Lost', partial: 'Half won or half lost', neutral: 'Even', pending: 'Pending' };
+const SQUARE: Record<Tone, string> = { win: 'bg-emerald-500', loss: 'bg-red-500', partial: 'bg-amber-400', neutral: 'bg-zinc-500', pending: 'bg-zinc-700', alive: 'bg-blue-500' };
+const SAID: Record<Tone, string> = { win: 'Won', loss: 'Lost', partial: 'Half won or half lost', neutral: 'Even', pending: 'Pending', alive: 'Lives' };
 
 export const amountTone = (n: number) => (n > 0 ? 'text-emerald-400' : n < 0 ? 'text-red-400' : 'text-zinc-400');
 

@@ -91,7 +91,7 @@ export interface LadderCardData extends LadderItemCard {
 /** BT-202: a ladder that is over, in the same list. */
 export interface FinishedLadder extends LadderItemCard {
   over: true;
-  /** How it ended, in its card's tone: "Won", "Lost", or "Cashed out" when its last rung was. */
+  /** How it ended, in its card's tone: "Won", "Dead", or "Cashed H$ 850,00" (BT-228). */
   pill: CardPill;
   /** The game day of its last rung, YYYY-MM-DD. */
   day: string;
@@ -278,7 +278,7 @@ export function listLadders(input: LaddersInput, search = ''): LaddersAnswer {
   const finished = over.slice(0, FINISHED_LISTED).map((x): FinishedLadder => {
     const card = chainCard(x.id, x.bets, o);
     const last = x.bets.at(-1)!;
-    return { ...itemOf(card), over: true, pill: last.result === 'cash-out' ? { ...card.pill, label: 'Cashed out' } : card.pill, day: last.gameDate || last.placedDate };
+    return { ...itemOf(card), over: true, pill: card.pill, day: last.gameDate || last.placedDate };
   });
   const body = { api: LADDER_API, ladders: cards.map(itemOf), finished, finishedMore: over.length - finished.length };
   return { ...body, stamp: stampOf(JSON.stringify(body)) };

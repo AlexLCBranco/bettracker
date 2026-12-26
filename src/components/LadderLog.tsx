@@ -205,7 +205,9 @@ function Record({ items, scope, narrow = false }: { items: LadderItem[]; scope: 
 const counts = (t: LadderTally) => [t.even > 0 && `${t.even} even`, t.playing > 0 && `${t.playing} playing`].filter(Boolean).join(' · ');
 
 function MoneyRecord({ money, items, titled, narrow }: { money: Exclude<MoneyScope, 'both'>; items: LadderItem[]; titled: boolean; narrow: boolean }) {
-  const pad = narrow ? 'px-1' : 'px-3';
+  // six columns of figures in 288px
+  const pad = narrow ? 'px-0.5' : 'px-3';
+  const head = narrow ? 'text-[10px]' : 'text-xs';
   // BT-38: in units when every rung has a unit size
   const [unitsView] = useUnitsView();
   const r = useMemo(() => {
@@ -218,18 +220,18 @@ function MoneyRecord({ money, items, titled, narrow }: { money: Exclude<MoneySco
     <div className="space-y-4" data-testid="ladder-record" data-money={money}>
       {titled && <h3 className={`text-sm font-medium ${money === 'hypothetical' ? 'text-violet-300' : 'text-zinc-300'}`}>{MONEY_SCOPE_LABEL[money]}</h3>}
       <div className={narrow ? 'grid grid-cols-2 gap-2 [&>div]:p-3 [&_[data-testid$=-value]]:text-lg' : 'grid gap-4 sm:grid-cols-2 xl:grid-cols-6'}>
-        <Tile label="Won / lost" value={`${r.won} / ${r.lost}`} sub={[`${formatPercent(r.winRate)} won`, counts(r)].filter(Boolean).join(' · ')} testId="ladders-record" />
+        <Tile label="Won / lost / cashed" value={`${r.won} / ${r.lost} / ${r.cashed}`} sub={[`${formatPercent(r.winRate)} won`, counts(r)].filter(Boolean).join(' · ')} testId="ladders-record" />
         <Tile label="Net profit" value={<span className={tone(r.netProfit)}>{fmt(r.netProfit)}</span>} sub="finished ladders" testId="ladders-net" />
         <Tile label="Ladders started" value={String(r.started)} sub="each counted as one bet" testId="ladders-started" />
         <Tile label="Average rungs climbed" value={avgRungs == null ? '-' : avgRungs.toFixed(1)} sub="per ladder" testId="ladders-rungs" />
         <Tile label="Best ladder" value={best ? fmt(best.profit) : '-'} sub={best ? `${best.rungs} ${best.rungs === 1 ? 'rung' : 'rungs'}` : 'none finished yet'} testId="ladders-best" />
         <Tile label="Reached their goal" value={String(reachedGoal)} sub={`of ${withGoal} with a goal`} testId="ladders-goal" />
       </div>
-      <table className={`w-full max-w-3xl ${narrow ? 'text-xs' : 'text-sm'}`} aria-label="By where they came from">
+      <table className={`w-full max-w-3xl ${narrow ? 'text-[11px]' : 'text-sm'}`} aria-label="By where they came from">
         <thead>
-          <tr className="border-b border-zinc-800 text-left text-xs text-zinc-400">
-            <th className="py-2 pr-3 font-medium">Came from</th>
-            {['Started', 'Playing', 'Won', 'Lost', 'Net profit'].map((h) => (
+          <tr className={`border-b border-zinc-800 text-left ${head} text-zinc-400`}>
+            <th className={`py-2 ${narrow ? 'pr-1' : 'pr-3'} font-medium`}>Came from</th>
+            {['Started', 'Playing', 'Won', 'Lost', 'Cashed', 'Net profit'].map((h) => (
               <th key={h} className={`${pad} py-2 text-right font-medium`}>
                 {h}
               </th>
@@ -239,13 +241,13 @@ function MoneyRecord({ money, items, titled, narrow }: { money: Exclude<MoneySco
         <tbody>
           {r.from.map((f) => (
             <tr key={f.kind} className={`border-b border-zinc-900 tabular-nums ${f.started ? '' : 'text-zinc-600'}`} data-testid="ladders-from" data-from={f.kind}>
-              <td className="py-2 pr-3">{LADDER_FROM_LABEL[f.kind]}</td>
-              {[f.started, f.playing, f.won, f.lost].map((n, i) => (
+              <td className={`py-2 ${narrow ? 'pr-1' : 'pr-3'}`}>{LADDER_FROM_LABEL[f.kind]}</td>
+              {[f.started, f.playing, f.won, f.lost, f.cashed].map((n, i) => (
                 <td key={i} className={`${pad} py-2 text-right`}>
                   {n}
                 </td>
               ))}
-              <td className={`${pad} py-2 text-right ${f.won + f.lost + f.even ? tone(f.netProfit) : ''}`}>{f.won + f.lost + f.even ? fmt(f.netProfit) : '-'}</td>
+              <td className={`${pad} py-2 text-right ${f.started > f.playing ? tone(f.netProfit) : ''}`}>{f.started > f.playing ? fmt(f.netProfit) : '-'}</td>
             </tr>
           ))}
         </tbody>

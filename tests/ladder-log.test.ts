@@ -1,6 +1,7 @@
 // BT-139: the Ladders page's lists and record, worked out from the bets.
 import { describe, expect, it } from 'vitest';
 import { breakdown } from '@/lib/analytics';
+import { chainPill } from '@/lib/cards';
 import { countBets } from '@/lib/dutch';
 import { inLadders, isPlaying, ladderGroups, ladderItems, ladderLine, ladderRecord } from '@/lib/ladderLog';
 import { withLadderWins } from '@/lib/ladderMoney';
@@ -57,6 +58,17 @@ describe('the record', () => {
     const zero = ladderItems(all, 'real').find((x) => x.id === 'dutch')!;
     expect(zero.summary).toMatchObject({ outcome: 'lost', profit: 0, given: 150 });
     expect(ladderRecord([])).toMatchObject({ started: 0, won: 0, lost: 0, winRate: null, netProfit: 0 });
+  });
+  it('BT-228: one ended by a cash-out is counted apart, out of the win rate, its money in the net', () => {
+    const cashed = ladder('cashed', [{ stake: 100, result: 'won' }, { stake: 200, result: 'cash-out', cashout: 150 }]);
+    const t = ladderRecord(ladderItems([...taken, ...lost, ...riding, ...cashed]));
+    expect(t).toMatchObject({ started: 4, playing: 1, won: 1, lost: 1, cashed: 1, even: 0, winRate: 1 / 2, netProfit: 300 - 50 + 50 });
+    expect(t.from.find((f) => f.kind === 'bet')).toMatchObject({ won: 1, lost: 1, cashed: 1 });
+    const word = (b: Bet[]) => chainPill(chainSummary(b)).label.replace(/\s/g, ' ');
+    expect([riding, waiting, lost, cashed, taken, even].map(word)).toEqual(['Lives', 'Lives', 'Dead', 'Cashed R$ 150,00', 'Won', 'Even']);
+    expect(chainPill(chainSummary(cashed.map((b) => ({ ...b, unitSize: 100 }))), true).label).toBe('Cashed 1,5u');
+    // a rollover keeps its words
+    expect(chainPill(chainSummary(shot)).label).toBe('Open');
   });
   it('by where they came from, also when the PP or the dutch is gone', () => {
     expect(r.from.map((f) => [f.kind, f.started, f.playing, f.won, f.lost, f.netProfit])).toEqual([

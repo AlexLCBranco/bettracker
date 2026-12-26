@@ -82,9 +82,10 @@ describe('what rides on after a dutch rung', () => {
     expect(chainSummary(rung('void', 'lost'))).toMatchObject({ outcome: 'open', banked: sA });
   });
 
-  it('a cash-out on one split rides on with what it paid', () => {
+  it('BT-228: a cash-out on one split and no other won ends the ladder with what it paid; with the other won it rides on', () => {
     const [a, b] = rung('cash-out', 'lost') as [Bet, Bet];
-    expect(chainSummary([{ ...a, cashout: 900 }, b])).toMatchObject({ outcome: 'open', banked: 900 });
+    expect(chainSummary([{ ...a, cashout: 900 }, b])).toMatchObject({ outcome: 'lost', cashed: true, profit: r2(900 - RIDING) });
+    expect(chainSummary([{ ...a, cashout: 900 }, { ...b, result: 'won' }])).toMatchObject({ outcome: 'open', cashed: false, banked: r2(900 + r2(sB * 2.2)) });
     expect(chainSummary([{ ...a, cashout: 0 }, b])).toMatchObject({ outcome: 'lost' });
   });
 

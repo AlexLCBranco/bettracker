@@ -18,19 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-228 — A ladder says "Lives", "Dead" or "Cashed", and cashed ladders are counted apart
-**In short:** A ladder being played says "Lives" in blue, a lost one "Dead" in red, one ended by a cash-out "Cashed" with the amount, and the record counts cashed ladders in a column of their own.
-**Batch:** S
-**Why (owner, 2026-12-25, in Claude chat):** "ladder should say 'lives' in blue" and "ladder either lives or dies but it may live on a cash out situation dont know what to put there if that happens". On the record: "a cashed ladder should appear somewhere cause its not really a win or a loss it depends".
-**What:**
-1. The ladder's own state, wherever the ladder as a whole shows one (its header in the Bets log, the Ladders page, the ladder card's pill, and the line a game's bets give the whiteboard through `/api/cards`): **Lives** (blue) while it is played, **Dead** (red) once a rung lost, **Cashed <amount>** when a cash-out on a rung ended it, and what it says today when it reached its end by winning.
-2. A rung's own bet keeps its own words (Pending, Won, Lost).
-3. A cash-out taken on a rung ends the ladder; what was taken is its final payout.
-4. "Your ladders": "Won / lost" becomes "Won / lost / cashed"; a cashed ladder is in neither of the first two. Its money counts in the ladders' net profit as it does today; the win rate is won / (won + lost). The "Came from" table gets a "Cashed" column.
-5. In `/api/cards` the playing ladder's pill is label "Lives" with a tone of its own ("alive"), so gauntlet GT-126 can draw it.
-**Tests:** unit: the state of a playing, lost, cashed and finished ladder; the record with one of each; the win rate leaves cashed out. e2e: the three words and colours on the Ladders page and in the Bets log; the card answer's pill.
-**Estimate:** build ~45 min · suite ~5 min
-
 ### BT-229 — Ladders page: wins put on a ladder and lost are shown
 **In short:** When a ladder started with a dutch's extra win dies, the Ladders page shows the money it died with, and a second net that counts it.
 **Batch:** S

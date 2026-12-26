@@ -51,7 +51,7 @@ describe('ladder outcomes', () => {
     ]);
     expect(chainSummary(b)).toMatchObject({ outcome: 'won', profit: 300 });
   });
-  it('void and cash-out rungs keep it alive with what they returned', () => {
+  it('a void rung keeps it alive with what it returned, a cash-out only with a rung after it (BT-228: else it ends it)', () => {
     const v = ladder('l1', [
       { stake: 100, odds: 2, result: 'won' },
       { stake: 200, odds: 3, result: 'void' },
@@ -61,10 +61,21 @@ describe('ladder outcomes', () => {
       { stake: 100, odds: 2, result: 'won' },
       { stake: 200, odds: 3, result: 'cash-out', cashout: 350 },
     ]);
-    expect(chainSummary(c)).toMatchObject({ outcome: 'open', banked: 350 });
+    expect(chainSummary(c)).toMatchObject({ outcome: 'won', profit: 250, cashed: true, banked: 0 });
     expect(chainSummary(c).odds).toBeCloseTo(3.5);
     const after = [...c, bet({ rolloverId: 'l2', ladder: L(), stake: 350, odds: 2, result: 'won', createdAt: '2026-11-20T12:00:09Z' })];
-    expect(chainSummary(after)).toMatchObject({ outcome: 'open', banked: 700 });
+    expect(chainSummary(after)).toMatchObject({ outcome: 'open', banked: 700, cashed: false });
+  });
+  it('BT-228: a cash-out ends it for every count too; a bet cashed out before the ladder was started on it does not', () => {
+    const c = ladder('l1', [{ stake: 100, odds: 2, result: 'won' }, { stake: 200, odds: 2, result: 'cash-out', cashout: 150 }]);
+    expect(countBets(c)).toMatchObject({ count: 1, pending: 0, wins: 1 });
+    expect(summarize(c)).toMatchObject({ netProfit: 50, pendingAmount: 0 });
+    // counted once more as one bet, it is still over
+    expect(collapseRollovers(collapseRollovers(c))).toEqual(collapseRollovers(c));
+    expect(breakdown(c, 'type')[0]).toMatchObject({ pending: 0, profit: 50 });
+    const own = bet({ id: 'own', rolloverId: 'l2', stake: 100, odds: 3, result: 'cash-out', cashout: 160, ladder: L({ from: ['own'] }) });
+    expect(chainSummary([own])).toMatchObject({ outcome: 'open', banked: 160, cashed: false });
+    expect(chainSummary([{ ...own, ladder: L() }])).toMatchObject({ outcome: 'won', profit: 60, cashed: true });
   });
   it('taken at a void-only ladder is even', () => {
     const b = ladder('l1', [{ stake: 100, odds: 2, result: 'void', ladder: L({ taken: true }) }]);

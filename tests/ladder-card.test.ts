@@ -40,7 +40,7 @@ describe('one ladder', () => {
       ['leg', '', 'Celtics ML', 'pregame', '1.40', '', 'Won'],
       ['leg', '', 'Knicks ML', 'pregame', '1.45', '', 'Pending'],
     ]);
-    expect(a.ladder).toMatchObject({ title: 'Ladder ×2', state: 'pending', picks: 'Jokic 10+ ast → Celtics and Knicks', url: '/bets?sel=rollover%3Al1' });
+    expect(a.ladder).toMatchObject({ title: 'Ladder ×2', state: 'pending', pill: { label: 'Lives', tone: 'alive' }, picks: 'Jokic 10+ ast → Celtics and Knicks', url: '/bets?sel=rollover%3Al1' });
     expect(a.ladder.bars.map((b) => spaces(b.text))).toEqual(['H$ 5.320,00 of H$ 20.000,00 · 26%']);
     expect(spaces(a.ladder.line)).toBe('Win → H$ 10.799,60 · Lose → dead');
 
@@ -105,7 +105,7 @@ describe('one ladder', () => {
   it('won and waiting for its next rung, then over: it stays readable as it ended', () => {
     expect(spaces(oneLadder('l1', { bets: [one] })!.ladder.line)).toBe('next rung: H$ 5.320,00');
     const lost = oneLadder('l1', { bets: [one, { ...two, result: 'lost' }] })!.ladder;
-    expect(lost).toMatchObject({ state: 'lost', pill: { label: 'Lost' } });
+    expect(lost).toMatchObject({ state: 'lost', pill: { label: 'Dead', tone: 'loss' } });
     expect(spaces(lost.line)).toBe('1 rung climbed · H$ 2.800,00 in, H$ 0,00 out');
   });
 
@@ -156,7 +156,7 @@ describe('the open ladders', () => {
     const bets = [one, two, over('old', '2026-11-01', 'lost'), over('new', '2026-12-20', 'won', { ladder: { ...ladder, taken: true } }), over('cash', '2026-12-01', 'cash-out', { cashout: 50, ladder: { ...ladder, taken: true } }), bet({ rolloverId: 'shot', result: 'lost' })];
     const a = listLadders({ bets, ladderSeeds: [seed()] });
     expect(a.ladders.map((l) => l.id)).toEqual(['l1', 'w1']);
-    expect(a.finished.map((l) => [l.id, l.over, l.pill.label, l.day])).toEqual([['new', true, 'Won', '2026-12-20'], ['cash', true, 'Cashed out', '2026-12-01'], ['old', true, 'Lost', '2026-11-01']]);
+    expect(a.finished.map((l) => [l.id, l.over, l.pill.label.replace(/\s/g, ' '), l.day])).toEqual([['new', true, 'Won', '2026-12-20'], ['cash', true, 'Cashed H$ 50,00', '2026-12-01'], ['old', true, 'Dead', '2026-11-01']]);
     // what an older reader reads is as it was
     expect(a.api).toBe(1);
     expect(Object.keys(a.ladders[0]!)).toEqual(['id', 'title', 'picks', 'state', 'money', 'line', 'url']);
