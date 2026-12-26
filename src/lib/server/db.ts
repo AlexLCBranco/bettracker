@@ -36,6 +36,7 @@ import { readAdded, withAdded } from '../ladderAdds';
 import { readSeed, seedParts, type LadderSeed } from '../ladderSeed';
 import { readLeftPlan, readPlannedBet, type LeftPlan, type PlanEnd } from '../plannedBets';
 import { readSkipped, type SkippedBet } from '../skippedBets';
+import type { DayPlan } from '../gameLegs';
 import type { Watched, WatchedChanges } from '../watched';
 import { countPictures, readDataUrl, type Picture, type PictureCounts, type PictureInput } from '../pictures';
 import type { Slot } from '../descriptions';
@@ -498,6 +499,21 @@ export async function readPlannedDay(date: string): Promise<{ planned: PlannedBe
   const ids = left.flatMap((p) => p.bet ?? []);
   const [bets, skipped] = await Promise.all([ids.length ? c.execute({ sql: `SELECT id FROM bets WHERE id IN (${marks(ids.length)})`, args: ids }) : null, left.some((p) => p.skip) ? listSkippedBets() : []]);
   return { planned, left, bets: new Set(bets?.rows.map((r) => s(r.id))), skipped };
+}
+
+/**
+ * BT-244: the picks on the plan for a day. Only when one of them names no game: his legs of the season too, which say
+ * which team a player is on (learnTeams in src/lib/ppBoard.ts), and the names he joined.
+ */
+export async function readDayPlan(date: string): Promise<Omit<DayPlan, 'today'>> {
+  const c = await db();
+  const planned = (await listPlannedBets()).filter((p) => p.date === date);
+  if (planned.every((p) => p.game)) return { planned, past: [], sameNames: {} };
+  const [legs, sameNames] = await Promise.all([
+    c.execute({ sql: "SELECT l.sport, l.game, l.selection, b.game_date FROM legs l JOIN bets b ON b.id = l.bet_id WHERE l.game <> '' AND l.selection <> '' AND b.game_date > date(?, '-240 days')", args: [date] }),
+    getSameNames(),
+  ]);
+  return { planned, past: legs.rows.map((r) => ({ date: s(r.game_date), leg: { sport: s(r.sport), game: s(r.game), selection: s(r.selection) } })), sameNames };
 }
 
 /** BT-183: one pick by its id, on the plan or off it, and the bets placed from it: the ones that carry its angle, and the one it became (a dutch: its splits). */

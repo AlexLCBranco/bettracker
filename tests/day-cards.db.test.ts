@@ -13,6 +13,7 @@ import type { Bet } from '@/lib/types';
 
 const dir = mkdtempSync(join(tmpdir(), 'bettracker-daycards-'));
 process.env.TURSO_DATABASE_URL = `file:${join(dir, 'test.db').replace(/\\/g, '/')}`;
+process.env.NBA_SCHEDULE_FILE = 'tests/fixtures/nba-schedule.json';
 
 const db = await import('@/lib/server/db');
 const { validateBet } = await import('@/lib/validate');
@@ -47,8 +48,8 @@ async function fromEveryBet(date: string, unitsView: boolean, money: MoneyScope 
 const answer = async (date: string, unitsView = false, money?: MoneyScope) => dayCards(date, { ...(await db.readDay(date)), unitsView, money });
 /** The cards as "Copy cards" draws them: without BT-99's settled / net, BT-145's banked BT-158's notes and confidence, and BT-239's ladder status. */
 const drawn = async (date: string, unitsView = false, money?: MoneyScope) => (await answer(date, unitsView, money)).cards.map((c) => {
-    const { settled, net, banked, notes, confidence, confidenceAt, ladder, ...drawn } = c;
-    void [settled, net, banked, notes, confidence, confidenceAt, ladder];
+    const { settled, net, banked, notes, confidence, confidenceAt, ladder, legs, ...drawn } = c;
+    void [settled, net, banked, notes, confidence, confidenceAt, ladder, legs];
     return { ...drawn, lines: drawn.lines.map(({ banked: b, notes: n, confidence: k, confidenceAt: at, ...l }) => (void [b, n, k, at], l)) };
   });
 

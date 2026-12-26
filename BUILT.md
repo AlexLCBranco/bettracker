@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-26
+- BT-244 — A game's bets for the whiteboard: which leg is on this game, and the planned picks (v0.297.0)
+  Nothing changes here: the whiteboard can now read each leg of a bet with its own game and result, and the picks you planned for the day (its own side is still to be built).
 - BT-243 — The calendar is the private one everywhere, and "Tonight" shows more of it (v0.296.0)
   Hover a team's name in "Tonight" for its seven games around this one, days since or until its next game are a teal chip ("4d"), the marks' pop-ups say the team's record, and "Slate" opens tonight on your calendar.
 - BT-242 — BOARD mark on player bets too (v0.295.0)

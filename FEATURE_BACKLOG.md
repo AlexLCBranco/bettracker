@@ -18,18 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-244 — A game's bets for the whiteboard: planned picks too, and which leg is on this game
-**In short:** The list of bets the whiteboard reads for a game also has your planned picks, and says for each leg which game it is on and how it ended.
-**Batch:** E
-**Why (owner, 2026-12-26, in Claude chat):** "planned bets should appear here if they exist" (the bets count on a Slate card, "1 ⌄ Hornets @ Hawks"); "the grizzlies game and the shai 30 pts bet should be highlitghted differently cause the shai bet has already finished and the grizzlies bet is pending and is the bet of this specific game" ("Your bets" on Grizzlies @ Clippers: "Grizzlies ML + Shai 30 pts").
-**Read in the code (Claude chat, 2026-12-26):** gauntlet `src/bets/gameBets.ts` matches a card to a game by the games written on the card and has no word of planned picks.
-**What:**
-1. The answer the whiteboard reads for a day's bets gives, for a rollover, combination, dutch and ladder rung, each leg apart: its text, its game as the site names it, its result (pending, won, lost, void) and its odds.
-2. The same answer lists planned picks (the Planned tab, BT-164) on that day's games, marked planned, with their game; a planned pick whose bet was placed is gone as on the tab (BT-165).
-3. Nothing shown on bettracker's own pages changes. Old fields stay for one release.
-**Tests:** unit: the answer for a rollover with one won leg on another game and one pending leg on this one; a planned pick; a placed planned pick is absent.
-**Estimate:** build ~35 min · suite ~5 min
-
 ### BT-245 — Ladders for the whiteboard's ladder board, and a Board button on the ladder
 **In short:** A ladder's row gets a Board button, and the whiteboard can read everything a ladder board shows.
 **Batch:** E

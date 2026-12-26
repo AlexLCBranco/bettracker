@@ -201,7 +201,7 @@ export interface Nba {
   schedule: NbaSchedule;
   teams: Map<string, string>;
 }
-type PastLeg = { date: string; leg: Pick<PPLeg, 'sport' | 'game' | 'selection'> };
+export type PastLeg = { date: string; leg: Pick<PPLeg, 'sport' | 'game' | 'selection'> };
 
 export const pastLegs = (bets: Pick<Bet, 'gameDate' | 'legs'>[], batches: Pick<PPBatch, 'placedDate' | 'legs'>[]): PastLeg[] => [
   ...bets.flatMap((b) => b.legs.map((leg) => ({ date: b.gameDate, leg }))),

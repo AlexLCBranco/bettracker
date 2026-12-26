@@ -11,6 +11,7 @@ import type { Bet } from '@/lib/types';
 
 const dir = mkdtempSync(join(tmpdir(), 'bettracker-notesave-'));
 process.env.TURSO_DATABASE_URL = `file:${join(dir, 'd.db').replace(/\\/g, '/')}`;
+process.env.NBA_SCHEDULE_FILE = 'tests/fixtures/nba-schedule.json';
 const db = await import('@/lib/server/db');
 const { validateBet } = await import('@/lib/validate');
 const { PUT } = await import('@/app/api/card-notes/route');

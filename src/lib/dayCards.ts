@@ -3,10 +3,12 @@
 // server reads only what this needs (readDay in server/db.ts) and the route answers it.
 
 import { DAY_CARDS_API } from '../betkit/api';
+import type { NbaSchedule } from './boxScore';
 import { withNotes, type WithNotes } from './cardNotes';
 import { drawnCards, gameOf, isBankedWin, type BetCard } from './cards';
 import { chainDutchIds, dutchSummary, dutchWithShots, type BetRow } from './dutch';
 import type { DutchNotes } from './dutchNotes';
+import { gameFinder, plannedOn, rowLegs, type DayPlan, type GameLeg, type PlannedOnDay } from './gameLegs';
 import { tonesFor, type LabelTones } from './labelTone';
 import { withLadderWins } from './ladderMoney';
 import type { LadderSeed } from './ladderSeed';
@@ -45,6 +47,8 @@ export interface DayCard extends WithNotes {
    * or a won dutch with a split in one. A shot whose next bet is being played is not banked any more.
    */
   banked: boolean;
+  /** BT-244: every leg of it apart, each with its own game and result: which part is on which game. */
+  legs: GameLeg[];
 }
 
 /**
@@ -57,6 +61,8 @@ export interface MovedCard extends BetCard {
   banked: boolean;
   /** BT-239: as `DayCard.ladder`. */
   ladder?: LadderStatus;
+  /** BT-244: as `DayCard.legs`: all of them, the other days' too (each says its `day`). */
+  legs: GameLeg[];
 }
 
 export interface DayCards {
@@ -70,6 +76,8 @@ export interface DayCards {
   cards: DayCard[];
   /** What had a bet on this day and is a card of a later day. */
   movedOn: MovedCard[];
+  /** BT-244: the picks on the plan for this day, whatever the money asked for: no card, and nothing adds them up. */
+  planned: PlannedOnDay[];
   /** The green / grey labels among these cards' labels, by label key; every other label is red (labelTone.ts). */
   labelTones: LabelTones;
   /** Changes only when something above changed: the same stamp means nothing to redraw. */
@@ -86,6 +94,9 @@ export interface DayCardsInput {
   labelTones?: LabelTones;
   unitsView?: boolean;
   money?: MoneyScope;
+  /** BT-244: the plan, and the schedule its games and the legs' are found in; left out = none. */
+  plan?: DayPlan;
+  schedule?: NbaSchedule;
 }
 
 /** The Bets table's rows under this day on the All tab, in its order: what the day header's "Copy cards" copies. */
@@ -128,13 +139,15 @@ export function dayCards(date: string, input: DayCardsInput): DayCards {
   const bankedChains = new Set(bankedItems(o.bets).map((it) => it.rolloverId));
   const options = { unitsView, names: o.names, dutchNotes: o.dutchNotes, all: o.bets, bankedChains };
   const ladderOf = (r: BetRow): { ladder?: LadderStatus } => (r.kind === 'rollover' && isLadder(r.bets) ? { ladder: ladderStatus(chainSummary(r.bets, o.bets), o.names, unitsView) } : {});
+  const nba = gameFinder(o.schedule);
   const cards: DayCard[] = drawnCards(rows, options).map(({ card, row, twin }) => {
     const r = rowResult(row, o.bets);
-    return { ...withNotes(card, row, o.bets, o.dutchNotes), ...r, ...(twin ? { net: Math.round((r.net + rowResult(twin, o.bets).net) * 100) / 100 } : {}), banked: rowBanked(row, bankedChains), ...ladderOf(row) };
+    return { ...withNotes(card, row, o.bets, o.dutchNotes), ...r, ...(twin ? { net: Math.round((r.net + rowResult(twin, o.bets).net) * 100) / 100 } : {}), banked: rowBanked(row, bankedChains), ...ladderOf(row), legs: rowLegs(row, nba, o.names) };
   });
   const moved = movedRows(shown, date);
-  const movedOn: MovedCard[] = drawnCards(moved, options).map(({ card, row }) => ({ ...card, game: gameOf(onDay(row, date), o.names), settled: rowResult(row, o.bets).settled, banked: rowBanked(row, bankedChains), ...ladderOf(row) }));
+  const movedOn: MovedCard[] = drawnCards(moved, options).map(({ card, row }) => ({ ...card, game: gameOf(onDay(row, date), o.names), settled: rowResult(row, o.bets).settled, banked: rowBanked(row, bankedChains), ...ladderOf(row), legs: rowLegs(row, nba, o.names) }));
   const labelTones = tonesFor(cards.map((c) => c.label), o.labelTones);
-  const body = { api: DAY_CARDS_API, date, unitsView, money, cards, movedOn, labelTones };
+  const planned = o.plan ? plannedOn(date, o.plan, nba, o.names) : [];
+  const body = { api: DAY_CARDS_API, date, unitsView, money, cards, movedOn, planned, labelTones };
   return { ...body, stamp: stampOf(JSON.stringify(body)) };
 }
