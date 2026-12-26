@@ -140,13 +140,15 @@ export function CalendarView({ bets, units, month, today, setMonth, fmt, openHre
               {d}
             </div>
           ))}
-          {cal.weeks.map((w, wi) => (
+          {cal.weeks.map((w, wi) => {
+            const weekNet = w.net == null ? '' : fmt(w.net, true);
+            return (
             <div key={w.from} className="contents" role="row">
               {w.days.map((d, di) => (
                 <DayCell key={d.date} d={d} fmt={fmt} open={() => toggleDay(d.date)} show={() => setOpen(d.date)} note={dayNotes[d.date] ?? ''} isOpen={d.date === open} tipUp={wi >= cal.weeks.length - 2} listUp={wi >= cal.weeks.length / 2} first={di === 0} />
               ))}
               <button
-                className={`ml-1 flex min-h-0 flex-col items-end justify-center rounded-md border border-zinc-800 bg-zinc-950 px-2 text-right ${w.bets ? 'hover:border-zinc-600' : 'cursor-default'}`}
+                className={`ml-1 flex min-h-0 flex-col items-end justify-center rounded-md border border-zinc-800 bg-zinc-950 px-1.5 text-right ${w.bets ? 'hover:border-zinc-600' : 'cursor-default'}`}
                 onClick={w.bets ? () => openWeek(w.from) : undefined}
                 disabled={!w.bets}
                 aria-label={`Week of ${formatDayHeader(w.from)}`}
@@ -154,17 +156,19 @@ export function CalendarView({ bets, units, month, today, setMonth, fmt, openHre
                 data-testid="cal-week"
                 data-week={w.from}
               >
-                <span className={`text-lg font-semibold tabular-nums ${netTone(w.net)}`} data-testid="cal-week-net">
-                  {w.net == null ? '' : fmt(w.net, true)}
+                {/* tight lines, never a second one for the amount: four lines must fit a six-week month on a small laptop */}
+                <span className={`whitespace-nowrap font-semibold leading-[22px] tabular-nums ${weekNet.length > 12 ? 'text-base tracking-tight' : 'text-lg'} ${netTone(w.net)}`} data-testid="cal-week-net">
+                  {weekNet}
                 </span>
-                <span className="flex flex-wrap items-baseline justify-end gap-x-1.5">
+                <span className="flex flex-wrap items-baseline justify-end gap-x-1.5 leading-4">
                   <span className="whitespace-nowrap text-xs tabular-nums text-zinc-500">{record(w.wins, w.losses)}</span>
-                  {w.bets > 0 && <span className="whitespace-nowrap text-[11px] tabular-nums text-zinc-600">{betCountText(w.bets)}</span>}
+                  {w.bets > 0 && <span className="whitespace-nowrap text-[11px] leading-4 tabular-nums text-zinc-600">{betCountText(w.bets)}</span>}
                 </span>
                 <BankedLine wins={w.banked} sum className="text-right text-[11px] leading-[14px]" testId="cal-week-banked" />
               </button>
             </div>
-          ))}
+            );
+          })}
         </div>
         {open && (
           <DayPanel

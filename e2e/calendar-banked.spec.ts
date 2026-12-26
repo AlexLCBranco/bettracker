@@ -73,7 +73,18 @@ test('BT-195: seven banked wins fit a day of a six-week month on a small laptop'
   expect(l.x + l.width).toBeLessThanOrEqual(c.x + c.width);
   // the week beside it holds its lines too
   const week = page.locator('[data-testid=cal-week][data-week="2000-01-03"]');
-  expect(await week.evaluate((e) => e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight)).toBe(true);
+  const held = async (when: string) => {
+    const s = await week.evaluate((e) => ({ width: e.scrollWidth, roomWide: e.clientWidth, height: e.scrollHeight, roomHigh: e.clientHeight }));
+    expect(s.width, `${when}: width`).toBeLessThanOrEqual(s.roomWide);
+    expect(s.height, `${when}: height`).toBeLessThanOrEqual(s.roomHigh);
+  };
+  await held('as drawn');
+  // Linux and Windows draw the same font a little differently: up to half a pixel more a letter, or a pixel more a line, still fits
+  await week.evaluate((e) => (e.style.letterSpacing = '0.5px'));
+  await held('wider letters');
+  await week.evaluate((e) => (e.style.letterSpacing = ''));
+  const lines = await week.evaluate((e) => [...e.children].reduce((sum, k) => sum + k.getBoundingClientRect().height, 0));
+  expect(lines + 4, 'room to spare for four lines').toBeLessThanOrEqual(await week.evaluate((e) => e.clientHeight));
   // the whole list is inside the window
   await line.hover();
   const list = page.getByTestId('cal-banked-list');

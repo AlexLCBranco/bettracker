@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-26
+- Calendar: the Week box holds its four lines on a small laptop (v0.282.1)
+  In a six-week month the box beside a week had no room to spare, so its text could run past the edge; its lines now sit closer together.
 - BT-229 — Ladders page: wins put on a ladder and lost are shown (v0.282.0)
   A dead ladder that started with a dutch's extra win says "died with H$ 2.000,00 of a win", and "Your ladders" shows those wins added up and a second net that counts them; the Bets log does not change.
 - BT-228 — A ladder says "Lives", "Dead" or "Cashed", and cashed ladders are counted apart (v0.281.0)
