@@ -94,26 +94,27 @@ export function LadderLog({ openSim }: { openSim(): void }) {
     if (stage) setLast(stage.key, 'quiet');
     setPicked(key);
   };
-  // a ladder started from the window is the one shown: `before` are the ones there when it opened
-  const before = useRef<Set<string> | null>(null);
+  // a finished one is open while it is the one picked, or by its own click
+  const [opened, setOpened] = useView<string[]>('finished-open', []);
+  // a ladder that starts while the page is open, whichever way, is the one shown (not the ones another money filter brings)
+  const before = useRef<{ scope: MoneyScope; keys: Set<string> } | null>(null);
   useEffect(() => {
-    const fresh = before.current && alive.find((x) => !before.current!.has(x.key));
+    if (!loaded) return;
+    const was = before.current;
+    // money that was here already (put in a ladder that died since, or back by an undo) starts nothing
+    before.current = { scope, keys: new Set([...(was?.keys ?? []), ...alive.map((x) => x.key), ...waitingLadders.map((s) => `rollover:${s.id}`)]) };
+    const fresh = was?.scope === scope && alive.find((x) => !was.keys.has(x.key));
     if (!fresh) return;
-    before.current = null;
+    // the finished one it was started from stays open
+    if (pickedKey && !alive.some((x) => x.key === pickedKey)) setOpened((o) => (o.includes(pickedKey) ? o : [...o, pickedKey]), 'quiet');
     setPick({ sel, key: fresh.key }, 'quiet');
     setLast(fresh.key, 'quiet');
-  }, [alive, sel, setPick, setLast]);
-  const openNewLadder = () => {
-    before.current = new Set(alive.map((x) => x.key));
-    setAdding(true);
-  };
+  }, [loaded, scope, alive, waitingLadders, pickedKey, sel, setPick, setLast, setOpened]);
   const [typed, setTyped] = useState<(RungPays & { of: string }) | null>(null);
   const stageKey = stage?.key;
   const onPays = useCallback((p: RungPays | null) => setTyped(p && stageKey ? { ...p, of: stageKey } : null), [stageKey]);
   /** The ladder and, drawn in its row, its twin (BT-212). */
   const whole = (x: LadderItem) => [x, ...items.filter((y) => drawnIn.get(keyOf(y)) === keyOf(x))];
-  // a finished one is open while it is the one picked, or by its own click
-  const [opened, setOpened] = useView<string[]>('finished-open', []);
 
   const [all, setAll] = useView('all-finished', false);
   const showAll = all || (!!current && finished.indexOf(current) >= FINISHED_SHOWN);
@@ -201,7 +202,7 @@ export function LadderLog({ openSim }: { openSim(): void }) {
         )}
         {/* with none alive the right column has it */}
         {stage && (
-          <button className="btn btn-primary" onClick={openNewLadder}>
+          <button className="btn btn-primary" onClick={() => setAdding(true)}>
             New ladder
           </button>
         )}
@@ -245,7 +246,7 @@ export function LadderLog({ openSim }: { openSim(): void }) {
             </button>
           )}
         </div>
-        <NextRung item={stage?.item} seed={stage?.seed} rollover={rollover} onPays={onPays} onNew={openNewLadder} />
+        <NextRung item={stage?.item} seed={stage?.seed} rollover={rollover} onPays={onPays} onNew={() => setAdding(true)} />
       </div>
       {items.length > 0 && (
         <>
