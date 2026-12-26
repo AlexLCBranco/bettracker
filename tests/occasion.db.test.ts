@@ -63,6 +63,8 @@ describe('reading the marks', () => {
 describe('the list "Special game" opens', () => {
   it('NBA and football start with their own occasions', () => {
     expect(specialChoices(false, [])).toEqual([...NBA_SPECIAL]);
+    // BT-233
+    expect(NBA_SPECIAL).toEqual(['Christmas Day', 'Opening night', 'NBA Cup', 'Against his old team', 'Against an old teammate', 'Trade between both teams', 'Rivalry', 'Holiday (other)']);
     expect(specialChoices(true, [])).toEqual([...FOOTBALL_SPECIAL]);
     expect(FOOTBALL_SPECIAL).toEqual(['Derby', 'Final', 'Against his old team', 'Holiday (other)']);
     expect(footballBet(['Football'])).toBe(true);

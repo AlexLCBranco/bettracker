@@ -11,7 +11,7 @@ import type { Bet } from './types';
 export const SPECIAL_LABEL = 'Special game';
 export const TV_LABEL = 'TV game';
 
-export const NBA_SPECIAL = ['Christmas Day', 'Opening night', 'NBA Cup', 'Against his old team', 'Against an old teammate', 'Rivalry', 'Holiday (other)'] as const;
+export const NBA_SPECIAL = ['Christmas Day', 'Opening night', 'NBA Cup', 'Against his old team', 'Against an old teammate', 'Trade between both teams', 'Rivalry', 'Holiday (other)'] as const;
 export const FOOTBALL_SPECIAL = ['Derby', 'Final', 'Against his old team', 'Holiday (other)'] as const;
 
 const MAX_TAGS = 12;

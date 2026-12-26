@@ -18,16 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-233 — Special game: "Trade between both teams"
-**In short:** The list of special situations gets one more box: a trade between the two teams.
-**Batch:** A
-**Why (owner, 2026-12-26, in Claude chat):** "new special situation: trade between both teams" (the row Christmas Day, Opening night, NBA Cup, Against his old team, Against an old teammate, Rivalry, Holiday (other)).
-**What:**
-1. Add "Trade between both teams" to the built-in list, after "Against an old teammate", everywhere the list shows (bet form, dutch forms, ladder rung, filters and Analytics tables that list the situations).
-2. It behaves like the others: a tag on the row, counted in Analytics.
-**Tests:** unit: the list. e2e: tick it on a dutch, the row shows the tag, Analytics counts it.
-**Estimate:** build ~10 min · suite ~5 min
-
 ### BT-234 — A combination starts with two leg rows
 **In short:** Picking the type Combination opens two empty leg rows at once.
 **Batch:** B

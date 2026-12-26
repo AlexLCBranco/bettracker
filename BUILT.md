@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-26
+- BT-233 — Special game: "Trade between both teams", and special games counted in Analytics (v0.286.0)
+  The list has a box for a trade between the two teams, and Analytics has a new "Special game" breakdown with one line per occasion (none were counted there before).
 - BT-232 — Log dutch and Edit dutch: the market fills itself in (v0.285.0)
   The Market box starts as "Dutch pts", "Dutch 2H ass" or "Dutch pts + ML" (with a shared leg), read from the selections, and follows them until you type your own.
 - BT-231 — Log dutch and Edit dutch: the part of the game is picked once (v0.284.0)

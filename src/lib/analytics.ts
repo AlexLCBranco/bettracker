@@ -7,6 +7,7 @@ import { normalize } from './autocomplete';
 import { betLabel, countBets } from './dutch';
 import { profit, realStake } from './money';
 import { groupNoBrainer } from './noBrainer';
+import { groupTags, SPECIAL_LABEL } from './occasion';
 import { situationOf } from './situation';
 import { asRung, chainOrder, collapseRollovers, TIERS, tierOf } from './rollover';
 import { dutchPart, ownText, singlesOf } from './rungParts';
@@ -14,7 +15,7 @@ import { CHOICES, type Bet, type BetAngle, type Leg, type Result } from './types
 import { WATCH_LABEL, WATCH_STATES, watchState, type Watched, type WatchState } from './watched';
 import { PART_LABEL, PARTS, readPart, type GamePart } from './part';
 
-export const DIMENSIONS = ['sport', 'book', 'market', 'odds', 'type', 'situation', 'part', 'watched', 'noBrainer', 'label'] as const;
+export const DIMENSIONS = ['sport', 'book', 'market', 'odds', 'type', 'situation', 'part', 'watched', 'special', 'noBrainer', 'label'] as const;
 export type Dimension = (typeof DIMENSIONS)[number];
 
 export const DIMENSION_LABEL: Record<Dimension, string> = {
@@ -26,6 +27,7 @@ export const DIMENSION_LABEL: Record<Dimension, string> = {
   situation: 'Situation',
   part: 'Part of game',
   watched: 'Watched',
+  special: SPECIAL_LABEL,
   noBrainer: 'No brainer',
   label: 'Label',
 };
@@ -33,6 +35,7 @@ export const DIMENSION_LABEL: Record<Dimension, string> = {
 export const NOT_SET = 'Not set';
 export const MIXED = 'Mixed';
 export const NO_LABEL = 'No label';
+const NOT_SPECIAL = { key: '\u0000not-special', label: 'Not special' };
 
 /**
  * Total-odds buckets, lowest first. `max` is exclusive. BT-61: the main breakdown uses the shot bands below instead;
@@ -162,6 +165,12 @@ function labelOf(b: Bet, g: Groups, notes: DutchNotes): { key: string; label: st
   return key ? { key, label: label.toUpperCase() } : { key: '\u0000no-label', label: NO_LABEL };
 }
 
+/** BT-233: the "Special game" occasions of a bet, a dutch or a chain as a whole: more than one is allowed. */
+function occasionsOf(b: Bet, g: Groups): { key: string; label: string }[] {
+  const tags = groupTags(membersOf(b, g).map((m) => ({ special: m.special })));
+  return tags.length ? tags.map((label) => ({ key: normalize(label), label })) : [NOT_SPECIAL];
+}
+
 function groupOf(b: Bet, d: Dimension, g: Groups, notes: DutchNotes, watched: Watched): { key: string; label: string } {
   switch (d) {
     // BT-64: a dutch or chain by its own mark (X marks the whole dutch; a chain is one when all its bets are)
@@ -192,6 +201,11 @@ function groupOf(b: Bet, d: Dimension, g: Groups, notes: DutchNotes, watched: Wa
     case 'watched': {
       const w = watchState(membersOf(b, g), watched);
       return { key: w, label: WATCH_LABEL[w] };
+    }
+    // a row per occasion: `breakdown` and `inGroup` take them one by one
+    case 'special': {
+      const all = occasionsOf(b, g);
+      return { key: all.map((o) => o.key).join('\n'), label: all.map((o) => o.label).join('\n') };
     }
     // BT-94: no value is Full game; More is one row, whatever time was left
     case 'part': {
@@ -262,6 +276,15 @@ export function breakdown(bets: Bet[], d: Dimension, notes: DutchNotes = {}, wat
     return out;
   }
   const g = groupsOf(bets);
+  if (d === 'special') {
+    // a bet on two occasions is in both rows
+    const on = collapsed.map((b) => ({ b, all: occasionsOf(b, g) }));
+    const kinds = new Map(on.flatMap(({ all }) => all.map((o) => [o.key, o] as const)).reverse());
+    const last = (r: Row) => (r.key === NOT_SPECIAL.key ? 1 : 0);
+    return [...kinds.values()]
+      .flatMap((k) => aggregate(on.filter(({ all }) => all.some((o) => o.key === k.key)).map(({ b }) => b), () => k))
+      .sort((x, y) => last(x) - last(y) || y.bets - x.bets || x.label.localeCompare(y.label));
+  }
   const rows = aggregate(collapsed, (b) => groupOf(b, d, g, notes, watched));
   if (d === 'watched') return rows.sort((x, y) => WATCH_STATES.indexOf(x.key as WatchState) - WATCH_STATES.indexOf(y.key as WatchState));
   if (d === 'part') return rows.sort((x, y) => PARTS.indexOf(x.key as GamePart) - PARTS.indexOf(y.key as GamePart));
@@ -355,6 +378,7 @@ export function groupKeyFn(bets: Bet[], d: Dimension, notes: DutchNotes = {}, wa
 
 /** BT-66: does a collapsed bet belong to a row's key? A Shot sub-row key ("Shot:2.00–2.99") is inside the Shot row. */
 export function inGroup(fn: (b: Bet) => { key: string }, d: Dimension, key: string, b: Bet): boolean {
+  if (d === 'special') return fn(b).key.split('\n').includes(key);
   if (d !== 'odds') return fn(b).key === key;
   const sub = fn(b).key;
   return key.includes(':') ? sub === key : oddsBand(b.odds).key === key;

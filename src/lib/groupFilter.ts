@@ -33,6 +33,7 @@ export const GROUP_PARAM: Record<GroupKind, string> = {
   situation: 'situation',
   part: 'part',
   watched: 'watched',
+  special: 'special',
   noBrainer: 'nb',
   label: 'label',
   dutchSplits: 'dutchSplits',
@@ -45,7 +46,7 @@ export const GROUP_PARAM: Record<GroupKind, string> = {
   week: 'week',
 };
 const KINDS = Object.keys(GROUP_PARAM) as GroupKind[];
-const TEXT_KINDS = new Set<GroupKind>(['sport', 'book', 'market', 'label']);
+const TEXT_KINDS = new Set<GroupKind>(['sport', 'book', 'market', 'special', 'label']);
 
 export const GROUP_LABEL: Record<GroupKind, string> = { ...DIMENSION_LABEL, dutchSplits: 'Dutch splits', dutchOdds: 'Dutch odds', dutchType: 'Dutch type', dutchLevel: 'Dutch level', dutchSituation: 'Dutch situation', bet: 'Bet', day: 'Day', week: 'Week' };
 
@@ -130,7 +131,9 @@ export function matchGroup(bets: Bet[], g: GroupFilter, notes: DutchNotes = {}, 
   const ids = new Set(rows.filter((c) => !c.rolloverId).map((c) => c.id));
   const chains = new Set(rows.flatMap((c) => (c.rolloverId ? [c.rolloverId] : [])));
   // odds: a band's label ("Shot 1.80+"), or a Shot sub-row's with its band ("Shot 2.00–2.99")
-  const label = !rows[0] ? '' : d !== 'odds' ? fn(rows[0]).label : g.key.includes(':') ? `${g.key.split(':')[0]} ${fn(rows[0]).label}` : (ODDS_BANDS.find((x) => x.key === g.key)?.label ?? g.key);
+  const said = d === 'special' && rows[0] ? fn(rows[0]) : null;
+  // of the occasions of a bet, the one asked for
+  const label = !rows[0] ? '' : said ? said.label.split('\n')[said.key.split('\n').indexOf(key)]! : d !== 'odds' ? fn(rows[0]).label : g.key.includes(':') ? `${g.key.split(':')[0]} ${fn(rows[0]).label}` : (ODDS_BANDS.find((x) => x.key === g.key)?.label ?? g.key);
   return { bets: bets.filter((b) => ids.has(b.id) || (!!b.rolloverId && chains.has(b.rolloverId))), label };
 }
 

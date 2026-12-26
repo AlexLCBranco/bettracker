@@ -320,6 +320,7 @@ function Analytics() {
             )}
             {/* BT-94: old bets whose text names a half, a quarter or "more (…)" */}
             {dim === 'part' && <FixOldBets />}
+            {dim === 'special' && rows.length > 0 && <p className="mt-3 text-xs text-zinc-500">A bet on two occasions counts in both lines.</p>}
           </section>
           {/* BT-185 */}
           <AngleBets bets={bets} fmt={(n, signed) => fmt(n, signed, profitScope)} />
