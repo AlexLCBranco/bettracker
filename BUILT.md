@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-26
+- BT-229 — Ladders page: wins put on a ladder and lost are shown (v0.282.0)
+  A dead ladder that started with a dutch's extra win says "died with H$ 2.000,00 of a win", and "Your ladders" shows those wins added up and a second net that counts them; the Bets log does not change.
 - BT-228 — A ladder says "Lives", "Dead" or "Cashed", and cashed ladders are counted apart (v0.281.0)
   A ladder being played says "Lives" in blue, a lost one "Dead", and a cash-out on its last rung ends it as "Cashed" with the amount; "Your ladders" counts won / lost / cashed.
 - BT-227 — Ladder card: the last line says both ways it can go (v0.280.0)

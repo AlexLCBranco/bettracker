@@ -5,7 +5,7 @@ import type { WinSource } from './betSource';
 import { ladderSource } from './ladderStart';
 import { moneyGroups } from './headline';
 import type { MoneyScope } from './money';
-import { chainPending, chainsOf, chainSummary, isLadder, ladderFork, ladderReport, type ChainSummary, type LadderProgress, type LadderReport } from './rollover';
+import { chainPending, chainsOf, chainSummary, isDead, isLadder, ladderFork, ladderReport, type ChainSummary, type LadderProgress, type LadderReport } from './rollover';
 import { byMoney } from './scope';
 import { startingSeeds, type LadderSeed } from './ladderSeed';
 import { MONEY, type Bet, type Money } from './types';
@@ -76,6 +76,12 @@ export function ladderLine(s: ChainSummary, p: LadderProgress, money: (n: number
   return `${p.climbed} ${p.climbed === 1 ? 'rung' : 'rungs'} climbed · ${money(s.stake, s.bets[0]!.money)} in, ${money(p.amount, p.money)} out`;
 }
 
+/**
+ * BT-229: how much of a dutch's extra win a dead ladder had been given: money no net counts as lost, since it was never the
+ * dutch's nor put in by him (src/lib/ladderMoney.ts). 0 for any other ladder.
+ */
+export const winLost = (s: ChainSummary): number => (isDead(s) ? s.given : 0);
+
 export interface LadderTally {
   /** Every ladder, those still playing too. */
   started: number;
@@ -90,6 +96,10 @@ export interface LadderTally {
   winRate: number | null;
   /** Closed ladders only. */
   netProfit: number;
+  /** BT-229: wins put on ladders that died (`winLost`), added up; in no total outside the Ladders page. */
+  winsLost: number;
+  /** `netProfit` with that money taken as his. */
+  netWithWins: number;
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -97,6 +107,8 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 function tally(items: LadderItem[]): LadderTally {
   const n = (o: string) => items.filter((x) => x.summary.outcome === o && !x.summary.cashed).length;
   const [won, lost] = [n('won'), n('lost')];
+  const netProfit = round2(items.reduce((s, x) => s + (isPlaying(x) ? 0 : x.summary.profit), 0));
+  const winsLost = round2(items.reduce((s, x) => s + winLost(x.summary), 0));
   return {
     started: items.length,
     playing: items.filter(isPlaying).length,
@@ -105,7 +117,9 @@ function tally(items: LadderItem[]): LadderTally {
     cashed: items.filter((x) => x.summary.cashed).length,
     even: n('even'),
     winRate: won + lost ? won / (won + lost) : null,
-    netProfit: round2(items.reduce((s, x) => s + (isPlaying(x) ? 0 : x.summary.profit), 0)),
+    netProfit,
+    winsLost,
+    netWithWins: round2(netProfit - winsLost),
   };
 }
 

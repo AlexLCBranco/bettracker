@@ -18,22 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-229 — Ladders page: wins put on a ladder and lost are shown
-**In short:** When a ladder started with a dutch's extra win dies, the Ladders page shows the money it died with, and a second net that counts it.
-**Batch:** S
-**Why (owner, 2026-12-25, in Claude chat):** "lets say a dutch bet goes double win and both splits 2000 in a bet that started with 1000 so it counts as a regular win for the normal bet log with the +1000 and the extra 2000 goes to ladder -> lets say that it dies immediately i did lose 2000 on that ladder so it should appear somewhere". Offered (A) keep the money rule and add the number, or (B) move the money to the dutch (+3000) and the ladder (−2000), he took A: "it shouldnt appear on the normal bet log just on this page and like ladder analytics".
-**What:**
-1. The money rule stays (`src/lib/ladderMoney.ts`, BT-138): the Bets log, every total, the bankroll and the dutch's own numbers do not change.
-2. "Your ladders" gets a box "Wins put in and lost": what finished ladders that started from a win (`fromWin`) had been given and lost. In the owner's example: 2u.
-3. Beside "Net profit", a second figure "counting wins put in": the net with that money taken as his. In the example: −2u, while "Net profit" stays 0.
-4. Each dead ladder that started from a win says so on its line on the Ladders page: "died with H$ 2.000 of a win". The "Came from" table gets the same amount per row.
-5. The box's small text loses "a ladder lost on a dutch's extra win is a loss at 0" and says the two nets in one plain sentence.
-6. Analytics' Ladder row (Type breakdown) shows the second net in its hover.
-
-**Not confirmed by the owner (Claude chat chose; say so in the report):** point 6: he said "ladder analytics" and the Ladder row is the only ladder figure Analytics has.
-**Tests:** unit: the owner's example (1000 dutch, both win, 2000 on a ladder that dies) gives log +1000, ladders net 0, wins put in and lost 2000, second net −2000; a ladder from his own stake changes nothing; a won ladder from a win adds nothing to "lost". e2e: the box, the line on the dead ladder, the Bets log's numbers unchanged.
-**Estimate:** build ~45 min · suite ~5 min
-
 ### BT-230 — "The climb": each step names its bet and game, and opens it in the log
 **In short:** Each step of the climb chart shows the rung's pick and game inside its shaded area, and a click opens that rung in the Bets log, highlighted.
 **Batch:** S

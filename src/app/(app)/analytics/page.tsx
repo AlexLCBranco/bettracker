@@ -20,6 +20,7 @@ import { breakdown, vsNeeds, comboReport, DIMENSION_LABEL, DIMENSIONS, isSmallSa
 import { formatDate } from '@/lib/dates';
 import { dutchHitReport } from '@/lib/hits';
 import { dutchSituationRows, dutchStats, dutchTypeRows, onlyDutchType, type TypeRow } from '@/lib/dutchStats';
+import { ladderItems, ladderRecord } from '@/lib/ladderLog';
 import { DUTCH_TYPE_LABEL, DUTCH_TYPES, type DutchType } from '@/lib/dutchNotes';
 import { formatMoney, formatOdds, type MoneyScope } from '@/lib/money';
 import { byMoney } from '@/lib/scope';
@@ -128,6 +129,12 @@ function Analytics() {
   const [sort, setSort] = useView<SortKey>('sort', 'natural');
 
   const rows = useMemo(() => breakdown(bets, dim, dutchNotes, watched), [bets, dim, dutchNotes, watched]);
+  // BT-229: the Ladder row's hover: the Ladders page's second net
+  const ladderHint = useMemo(() => {
+    if (dim !== 'type') return '';
+    const { winsLost, netWithWins } = ladderRecord(ladderItems(bets));
+    return `Net counting wins put in: ${fmt(netWithWins, true)} (${fmt(winsLost)} of dutch wins lost on ladders)`;
+  }, [bets, dim, fmt]);
   // missing ROI / win rate ("-") always last; BT-61: Shot's sub-rows stay under it
   const sorted = useMemo(() => sortRows(rows, sort), [rows, sort]);
   // BT-140: Part of game has one block per sport (with one sport only, the plain table); the bars share one scale
@@ -304,7 +311,7 @@ function Analytics() {
                   ) : (
                     <tbody>
                       {sorted.map((r) => (
-                        <BreakdownRow key={r.key} r={r} maxAbsProfit={maxAbsProfit} scope={scope} fmt={fmt} per={unitBets?.per} open={() => router.push(groupHref([...only, { kind: dim, key: r.key }]))} />
+                        <BreakdownRow key={r.key} r={r} maxAbsProfit={maxAbsProfit} scope={scope} fmt={fmt} per={unitBets?.per} hint={dim === 'type' && r.key === 'ladder' ? ladderHint : undefined} open={() => router.push(groupHref([...only, { kind: dim, key: r.key }]))} />
                       ))}
                     </tbody>
                   )}
@@ -573,7 +580,7 @@ function Analytics() {
 }
 
 /** `name`: what the row is called to a screen reader when its label alone is not enough. `total`: a block's total line (no bar: the bars compare its rows). */
-function BreakdownRow({ r, maxAbsProfit, scope, fmt, per, open, extra, name = r.label, total }: { r: Row; maxAbsProfit: number; scope: MoneyScope; fmt(n: number): string; /** In units: what 1u is of its amounts. */ per?: number; open?(): void; extra?: ReactNode; name?: string; total?: boolean }) {
+function BreakdownRow({ r, maxAbsProfit, scope, fmt, per, open, hint, extra, name = r.label, total }: { r: Row; maxAbsProfit: number; scope: MoneyScope; fmt(n: number): string; /** In units: what 1u is of its amounts. */ per?: number; open?(): void; /** Said first on hover. */ hint?: string; extra?: ReactNode; name?: string; total?: boolean }) {
   const width = maxAbsProfit > 0 ? (Math.abs(r.profit) / maxAbsProfit) * 100 : 0;
   // BT-65: a small sample keeps its numbers but loses its colours, and says so on hover and by the count
   const small = isSmallSample(r);
@@ -587,7 +594,7 @@ function BreakdownRow({ r, maxAbsProfit, scope, fmt, per, open, extra, name = r.
       data-sub={r.parent ? 'true' : undefined}
       data-small={small ? 'true' : undefined}
       data-total={total ? 'true' : undefined}
-      title={small ? SMALL_TITLE : open ? 'Show these bets' : undefined}
+      title={[hint, small ? SMALL_TITLE : open ? 'Show these bets' : ''].filter(Boolean).join(' · ') || undefined}
     >
       <td className={`py-2 pr-3 ${r.parent ? 'pl-6 text-zinc-400' : 'text-zinc-100'}`}>
         {open ? (

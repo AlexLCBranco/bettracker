@@ -192,7 +192,7 @@ function Record({ items, scope, narrow = false }: { items: LadderItem[]; scope: 
       <div>
         <h2 className="font-semibold">{narrow ? 'Your ladders' : 'Record'}</h2>
         <p className="text-xs text-zinc-500">
-          Each ladder is one bet: its first stake in, its final payout out. Won, lost and net profit count finished ladders only; a ladder lost on a dutch&apos;s extra win is a loss at 0. Rungs climbed = rungs that did not lose.
+          Each ladder is one bet: its first stake in, its final payout out. Won, lost, cashed and net profit count finished ladders only. Net profit leaves out a dutch&apos;s extra win that died on a ladder; the net counting wins put in takes it off too. Rungs climbed = rungs that did not lose.
         </p>
       </div>
       {groups.map((g) => (
@@ -219,10 +219,13 @@ function MoneyRecord({ money, items, titled, narrow }: { money: Exclude<MoneySco
   return (
     <div className="space-y-4" data-testid="ladder-record" data-money={money}>
       {titled && <h3 className={`text-sm font-medium ${money === 'hypothetical' ? 'text-violet-300' : 'text-zinc-300'}`}>{MONEY_SCOPE_LABEL[money]}</h3>}
-      <div className={narrow ? 'grid grid-cols-2 gap-2 [&>div]:p-3 [&_[data-testid$=-value]]:text-lg' : 'grid gap-4 sm:grid-cols-2 xl:grid-cols-6'}>
+      <div className={narrow ? 'grid grid-cols-2 gap-2 [&>div]:p-3 [&_[data-testid$=-value]]:text-lg' : 'grid gap-4 sm:grid-cols-2 xl:grid-cols-4'}>
         <Tile label="Won / lost / cashed" value={`${r.won} / ${r.lost} / ${r.cashed}`} sub={[`${formatPercent(r.winRate)} won`, counts(r)].filter(Boolean).join(' · ')} testId="ladders-record" />
-        <Tile label="Net profit" value={<span className={tone(r.netProfit)}>{fmt(r.netProfit)}</span>} sub="finished ladders" testId="ladders-net" />
         <Tile label="Ladders started" value={String(r.started)} sub="each counted as one bet" testId="ladders-started" />
+        <Tile label="Net profit" value={<span className={tone(r.netProfit)}>{fmt(r.netProfit)}</span>} sub="finished ladders" testId="ladders-net" />
+        {/* BT-229 */}
+        <Tile label="Net counting wins put in" value={<span className={tone(r.netWithWins)}>{fmt(r.netWithWins)}</span>} sub="wins lost on ladders taken off" testId="ladders-net-wins" />
+        <Tile label="Wins put in and lost" value={r.per ? formatUnits(r.winsLost / r.per) : formatMoney(r.winsLost, profitMoney(money))} sub="a dutch's extra win, on dead ladders" testId="ladders-wins-lost" />
         <Tile label="Average rungs climbed" value={avgRungs == null ? '-' : avgRungs.toFixed(1)} sub="per ladder" testId="ladders-rungs" />
         <Tile label="Best ladder" value={best ? fmt(best.profit) : '-'} sub={best ? `${best.rungs} ${best.rungs === 1 ? 'rung' : 'rungs'}` : 'none finished yet'} testId="ladders-best" />
         <Tile label="Reached their goal" value={String(reachedGoal)} sub={`of ${withGoal} with a goal`} testId="ladders-goal" />
@@ -247,7 +250,13 @@ function MoneyRecord({ money, items, titled, narrow }: { money: Exclude<MoneySco
                   {n}
                 </td>
               ))}
-              <td className={`${pad} py-2 text-right ${f.started > f.playing ? tone(f.netProfit) : ''}`}>{f.started > f.playing ? fmt(f.netProfit) : '-'}</td>
+              <td className={`${pad} py-2 text-right ${f.started > f.playing ? tone(f.netProfit) : ''}`}>{f.started > f.playing ? fmt(f.netProfit) : '-'}
+                {f.winsLost > 0 && (
+                  <span className="block text-[10px] leading-4 text-zinc-400" title="Wins put in and lost" data-testid="from-wins-lost">
+                    {r.per ? formatUnits(f.winsLost / r.per) : formatMoney(f.winsLost, profitMoney(money))} of wins lost
+                  </span>
+                )}
+              </td>
             </tr>
           ))}
         </tbody>

@@ -87,7 +87,7 @@ import { rambleBetUrl, rambleGameUrl } from '@/lib/ramble';
 import { ppLegsOf } from '@/lib/ppBets';
 import { startedFrom } from '@/lib/ladderFrom';
 import { ladderOrigin } from '@/lib/ladderStart';
-import { ladderFromKind, ladderLine } from '@/lib/ladderLog';
+import { ladderFromKind, ladderLine, winLost } from '@/lib/ladderLog';
 import { joinedAdds, sumAdds } from '@/lib/ladderAdds';
 import { movedText } from '@/lib/ladderMoney';
 import { seedParts } from '@/lib/ladderSeed';
@@ -1614,6 +1614,8 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, folds, selected,
           {ladderLog && progress && (
             <div className="text-[12px] leading-5 text-zinc-300 [overflow-wrap:anywhere]" data-testid="ladder-line">
               {unitsView && ub && s.outcome === 'pending' ? ladderLine(chainSummary(ub.bets), progress, (n) => formatUnits(n / ub.per)) : ladderLine(s, progress, formatMoney)}
+              {/* BT-229 */}
+              {winLost(s) > 0 && <span className="text-red-300" data-testid="ladder-win-lost">{` · died with ${unitsView && us && ub ? formatUnits(chainSummary(ub.bets).given / ub.per) : formatMoney(winLost(s), profitMoney(money))} of a win`}</span>}
             </div>
           )}
           {/* BT-170: which bet started it */}

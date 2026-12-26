@@ -7,6 +7,8 @@ import { inLadders, isPlaying, ladderGroups, ladderItems, ladderLine, ladderReco
 import { withLadderWins } from '@/lib/ladderMoney';
 import { chainSummary, ladderProgress, ladderReport } from '@/lib/rollover';
 import { byMoney } from '@/lib/scope';
+import { summarize } from '@/lib/stats';
+import { asUnitBets } from '@/lib/units';
 import type { Bet, Ladder } from '@/lib/types';
 import { bet, dutchBets } from './helpers';
 
@@ -69,6 +71,22 @@ describe('the record', () => {
     expect(chainPill(chainSummary(cashed.map((b) => ({ ...b, unitSize: 100 }))), true).label).toBe('Cashed 1,5u');
     // a rollover keeps its words
     expect(chainPill(chainSummary(shot)).label).toBe('Open');
+  });
+  it("BT-229: a dutch's extra win that died on a ladder: 1000 on a dutch, both sides pay 2000, one goes on a ladder and is lost", () => {
+    const dutch = dutchBets('D', [{ stake: 500, odds: 4, result: 'won', unitSize: 1000 }, { stake: 500, odds: 4, result: 'won', unitSize: 1000 }]);
+    const on = (...rungs: Partial<Bet>[]) => ladder('L', rungs, { source: { kind: 'dutch-win', dutch: 'D' }, unitSize: 1000 });
+    const bets = withLadderWins([...dutch, ...on({ stake: 2000, result: 'lost' })]);
+    expect(summarize(bets).netProfit).toBe(1000);
+    const t = ladderRecord(ladderItems(bets));
+    expect(t).toMatchObject({ lost: 1, netProfit: 0, winsLost: 2000, netWithWins: -2000 });
+    expect(t.from.map((f) => f.winsLost)).toEqual([2000, 0, 0, 0]);
+    // the same in units, bets of two unit sizes
+    const u = asUnitBets(ladderItems(bets).flatMap((x) => x.bets))!;
+    expect(ladderRecord(ladderItems(u.bets)).winsLost / u.per).toBe(2);
+    // his own stake; a win that is still riding, and one that was taken
+    expect(ladderRecord(ladderItems(lost))).toMatchObject({ netProfit: -50, winsLost: 0, netWithWins: -50 });
+    expect(ladderRecord(ladderItems(withLadderWins([...dutch, ...on({ stake: 2000 })])))).toMatchObject({ winsLost: 0, netWithWins: 0 });
+    expect(ladderRecord(ladderItems(withLadderWins([...dutch, ...on({ stake: 2000, result: 'won', ladder: L({ taken: true }) })])))).toMatchObject({ winsLost: 0, netProfit: 4000, netWithWins: 4000 });
   });
   it('by where they came from, also when the PP or the dutch is gone', () => {
     expect(r.from.map((f) => [f.kind, f.started, f.playing, f.won, f.lost, f.netProfit])).toEqual([
