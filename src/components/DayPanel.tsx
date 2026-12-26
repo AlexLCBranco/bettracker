@@ -19,10 +19,12 @@ import type { CalendarDay } from '@/lib/calendar';
 import { CARD_GAP, CARD_WIDTH, drawnCards } from '@/lib/cards';
 import { tallFirst } from '@/lib/cardLayout';
 import { cardAmounts, cardHref, panelColumns, panelRows, panelWidth, PANEL_PAD } from '@/lib/dayPanel';
+import { LadderBoardLink } from './LadderBoardLink';
 import { footballDayUrl, nbaSlateUrl, whiteboardDayUrl } from '@/lib/dayLinks';
 import { formatDayHeader } from '@/lib/dates';
 import { BigDayChip } from './BigDay';
 import { groupHref } from '@/lib/groupFilter';
+import { isLadder } from '@/lib/rollover';
 import type { Bet } from '@/lib/types';
 
 
@@ -132,8 +134,8 @@ export function DayPanel({ date, day, bets, fmt, close, step, canStep, open }: P
         ) : (
           <div className="grid" style={{ gridTemplateColumns: `repeat(${columns}, ${CARD_WIDTH}px)`, columnGap: CARD_GAP, rowGap: CARD_GAP / 2 }} data-testid="panel-cards">
             {cards.map(({ row, card: c }) => (
+              <div key={c.key} className="relative flex">
               <button
-                key={c.key}
                 type="button"
                 className="flex rounded-lg text-left outline-offset-2 hover:brightness-125"
                 onClick={() => open(cardHref(date, c.key))}
@@ -143,6 +145,9 @@ export function DayPanel({ date, day, bets, fmt, close, step, canStep, open }: P
               >
                 <Card card={c} tones={labelTones} {...cardAmounts(row, all, unitsView, c.times)} />
               </button>
+              {/* BT-245: in the gap under the card, so no card grows and nothing is covered */}
+              {row.row.kind === 'rollover' && isLadder(row.row.bets) && <LadderBoardLink id={row.row.rolloverId} className="absolute right-1 top-full text-[11px] leading-4" />}
+              </div>
             ))}
           </div>
         )}

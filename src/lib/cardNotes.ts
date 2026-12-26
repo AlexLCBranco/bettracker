@@ -45,15 +45,19 @@ export interface WithNotes extends Omit<BetCard, 'lines'>, Partial<CardConfidenc
 
 export const noteOf = (text: string): CardNote => ({ text, stamp: stampOf(text) });
 
-const betNotes = (b: Bet): CardNotes => ({ of: { kind: 'bet', id: b.id }, pre: noteOf(b.preAnalysis), post: noteOf(b.postAnalysis) });
+export const betNotes = (b: Bet): CardNotes => ({ of: { kind: 'bet', id: b.id }, pre: noteOf(b.preAnalysis), post: noteOf(b.postAnalysis) });
+/** A dutch's as a whole. */
+export function dutchNotesOf(id: string, dutchNotes: DutchNotes = {}): CardNotes {
+  const t = dutchTexts(dutchNotes[id]);
+  return { of: { kind: 'dutch', id }, pre: noteOf(t.preAnalysis), post: noteOf(t.postAnalysis) };
+}
 const sure = (b: Bet): CardConfidence => ({ confidence: b.confidence ?? null, confidenceAt: b.confidenceAt ?? null });
 
 /** `card`, made from `r`, with its notes and confidence. A dutch has no confidence of its own: each split's is on its line. */
 export function withNotes(card: BetCard, r: BetRow, all: Bet[], dutchNotes: DutchNotes = {}): WithNotes {
   if (r.kind === 'bet') return { ...card, ...sure(r.bet), notes: betNotes(r.bet) };
   if (r.kind === 'dutch') {
-    const t = dutchTexts(dutchNotes[r.dutchId]);
-    return { ...card, notes: { of: { kind: 'dutch', id: r.dutchId }, pre: noteOf(t.preAnalysis), post: noteOf(t.postAnalysis) }, lines: card.lines.map((l, i) => ({ ...l, ...sure(r.bets[i]!) })) };
+    return { ...card, notes: dutchNotesOf(r.dutchId, dutchNotes), lines: card.lines.map((l, i) => ({ ...l, ...sure(r.bets[i]!) })) };
   }
   // the order rowCard lists them in
   const { bets } = chainSummary(r.bets, all);

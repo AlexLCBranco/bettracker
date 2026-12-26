@@ -57,7 +57,7 @@ export const gameFinder = (schedule: NbaSchedule = NO_SCHEDULE): GameFinder => (
 const idsOf = (game: string, day: string, nba: GameFinder) => [...new Set(splitGames(game).flatMap((g) => findNbaGame(nba.schedule, nba.teams, g, day)?.id ?? []))];
 
 /** The bets of a dutch (also one that is a rung) or one bet: each leg once, a leg all the splits share after their own ones. */
-function legsOf(group: Bet[], nba: GameFinder, names?: NameCasing): GameLeg[] {
+export function betLegs(group: Bet[], nba: GameFinder, names?: NameCasing): GameLeg[] {
   const one = (b: Bet, leg: Pick<Leg, 'game' | 'sport'>, text: string, result: Result, odds: number | null): GameLeg => {
     const day = b.gameDate || b.placedDate;
     return { bet: b.id, text, game: gameOf([{ legs: [leg as Leg] }], names), gameIds: idsOf(leg.game, day, nba), day, result, odds: formatOdds(odds) };
@@ -74,24 +74,35 @@ function legsOf(group: Bet[], nba: GameFinder, names?: NameCasing): GameLeg[] {
 }
 
 /** Every leg of a row, in its order: a combination's, a dutch's splits', a rollover's or ladder's rung by rung. */
-export const rowLegs = (r: BetRow, nba: GameFinder, names?: NameCasing): GameLeg[] => (r.kind === 'rollover' ? chainLegs(r.bets) : [rowBets(r)]).flatMap((g) => legsOf(g, nba, names));
+export const rowLegs = (r: BetRow, nba: GameFinder, names?: NameCasing): GameLeg[] => (r.kind === 'rollover' ? chainLegs(r.bets) : [rowBets(r)]).flatMap((g) => betLegs(g, nba, names));
 
-export interface DayPlan {
-  planned: PlannedBet[];
-  /** What his bets say of who plays where, to find the game of a pick that names none; read only when there is such a pick. */
+/** What his bets say of who plays where, to find the game of a pick that names none; read only when there is such a pick. */
+export interface PastGames {
   past: PastLeg[];
   sameNames: SameNames;
+}
+
+export interface DayPlan extends PastGames {
+  planned: PlannedBet[];
   /** The app's day (todayISO). */
   today: string;
 }
 
-/** The picks planned for `date`, in the order written. A pick's game is the one it carries, else found only when sure (findGame). */
+/** The game of each planned pick: the one it carries, else found only when sure (findGame); none without a day. */
+export function pickGames(picks: { selection: string; date: string; game?: string }[], { past, sameNames }: PastGames = { past: [], sameNames: {} }, nba: GameFinder, names?: NameCasing): OnGame[] {
+  const known = learnTeams(picks.some((p) => !p.game) ? past : [], nba, sameNames);
+  return picks.map((p) => {
+    const game = p.game || (p.date ? findGame(p.selection, p.date, nba, known, sameNames) : '');
+    return { game: gameOf([{ legs: [{ game, sport: '' } as Leg] }], names), gameIds: idsOf(game, p.date, nba) };
+  });
+}
+
+/** The picks planned for `date`, in the order written. */
 export function plannedOn(date: string, plan: DayPlan, nba: GameFinder, names?: NameCasing): PlannedOnDay[] {
   const mine = plan.planned.filter((p) => p.date === date).sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
-  const known = learnTeams(mine.some((p) => !p.game) ? plan.past : [], nba, plan.sameNames);
-  return mine.map((p): PlannedOnDay => {
-    const game = p.game || findGame(p.selection, date, nba, known, plan.sameNames);
+  const games = pickGames(mine, plan, nba, names);
+  return mine.map((p, i): PlannedOnDay => {
     const over = notPlaced(p, plan.today);
-    return { id: p.id, planned: true, text: tidyText(p.selection, names), game: gameOf([{ legs: [{ game, sport: '' } as Leg] }], names), gameIds: idsOf(game, date, nba), odds: formatOdds(p.odds), state: over ? 'not-placed' : 'waiting', ...(over ? {} : { place: withBase(placePath(p.id)) }) };
+    return { id: p.id, planned: true, text: tidyText(p.selection, names), ...games[i]!, odds: formatOdds(p.odds), state: over ? 'not-placed' : 'waiting', ...(over ? {} : { place: withBase(placePath(p.id)) }) };
   });
 }

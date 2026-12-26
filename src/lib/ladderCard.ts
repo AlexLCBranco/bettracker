@@ -7,8 +7,11 @@ import { withBase } from './base';
 import { boardMark, NO_SCHEDULE, teamIndex, type NbaSchedule } from './boxScore';
 import { betLine, betRungLine, dutchRungLine, legLine, legLines, nameOf, rowCard, splitLine, type CardCashout, type CardLine, type CardPill } from './cards';
 import { formatDate } from './dates';
+import { ladderBoardUrl } from './dayLinks';
 import type { DutchNotes } from './dutchNotes';
 import { rungNames } from './dutchName';
+import { gameFinder, type PastGames } from './gameLegs';
+import { EMPTY_BOARD, ladderBoard, type LadderBoard } from './ladderBoard';
 import { goalBars, goalBarText, seedBars, type GoalBar } from './ladderBars';
 import { isPlaying, ladderItems, ladderLine, type LadderItem } from './ladderLog';
 import { rowPath, startedFrom } from './ladderFrom';
@@ -116,7 +119,8 @@ export interface LaddersAnswer {
 }
 export interface LadderAnswer {
   api: number;
-  ladder: LadderCardData;
+  /** BT-245: `board`: its own page on the whiteboard; `rungs`, `planned` and `skipped` are what that page is made of. */
+  ladder: LadderCardData & LadderBoard & { board: string };
   /** The green / grey labels among this ladder's; every other label is red (labelTone.ts). */
   labelTones: LabelTones;
   stamp: string;
@@ -134,6 +138,8 @@ export interface LaddersInput {
   dutchNotes?: DutchNotes;
   names?: NameCasing;
   labelTones?: LabelTones;
+  /** BT-245: for one ladder: to find the game of a pick planned for it. */
+  past?: PastGames;
 }
 
 const rowUrl = (key: string) => withBase(rowPath(key));
@@ -295,8 +301,9 @@ export function oneLadder(id: string, input: LaddersInput): LadderAnswer | null 
   const o = marked(input);
   const chain = chainsOf(o.bets).get(id);
   const seed = chain ? undefined : waitingOf(o).find((s) => s.id === id);
-  const ladder = chain && isLadder(chain) ? chainCard(id, chain, o) : seed ? seedCard(seed, o) : null;
-  if (!ladder) return null;
+  const card = chain && isLadder(chain) ? chainCard(id, chain, o) : seed ? seedCard(seed, o) : null;
+  if (!card) return null;
+  const ladder = { ...card, board: ladderBoardUrl(id), ...(chain ? ladderBoard(id, chainSummary(chain, o.bets).bets, o, gameFinder(o.schedule)) : EMPTY_BOARD) };
   const body = { api: LADDER_API, ladder, labelTones: tonesFor([ladder.label], o.labelTones) };
   return { ...body, stamp: stampOf(JSON.stringify(body)) };
 }

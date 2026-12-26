@@ -18,17 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-245 — Ladders for the whiteboard's ladder board, and a Board button on the ladder
-**In short:** A ladder's row gets a Board button, and the whiteboard can read everything a ladder board shows.
-**Batch:** E
-**Why (owner, 2026-12-26, in Claude chat):** "THERE SHOULD BE AN OPTION OF CREATING A LADDER BOARD ON THE GAUNTLET AND ALL THAT GOES WITH THAT LETS PLAN THIS OUT THERES AN INSANE AMOUNT OF BRANCHES HERE"; the shape agreed in chat (gauntlet GT-137, GT-138); "every rung starts a new page too"; "ill come up with more shit once this feature is live".
-**What:**
-1. The answer the whiteboard reads for one ladder (BT-147, BT-170) also gives: its status and money (BT-239), goal, what started it, each rung with its bets, legs, games, results and Pre / Post notes, the planned picks for the next rung (BT-141) and its skipped bets with their reasons (BT-146).
-2. A "Board" button on the ladder's row on the Ladders page, on its header in BT-241's left column and on its day card opens that ladder's board on the whiteboard (the address gauntlet GT-137 defines; write it there once and read it here).
-3. Finished ladders keep the button: the board is in Saved boards by then and GT-137 opens it from there.
-**Tests:** unit: the answer for a ladder with a dutch rung, a planned pick and a skipped bet. e2e: the Board button's address.
-**Estimate:** build ~40 min · suite ~5 min
-
 ### BT-246 — Results come in by themselves: a moneyline's score and margin, and "close"
 **In short:** After an NBA game ends, a moneyline bet fills in the score, says "won by 6" or "lost by 1", settles itself if you have not, and tells you.
 **Batch:** F

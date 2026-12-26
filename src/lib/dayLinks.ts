@@ -21,6 +21,9 @@ export const whiteboardDayUrl = (iso: string) => `${GAUNTLET_URL}?date=${iso}`;
 /** BT-169, BT-170: the gauntlet's own board of one NBA game (gauntlet GT-60, its `src/games/gameBoards.ts`), by the NBA's game id. */
 export const gameBoardUrl = (id: string) => `${GAUNTLET_URL}?game=${encodeURIComponent(id)}`;
 
+/** BT-245: the gauntlet's board of one ladder, playing or over (gauntlet GT-137), by the ladder's id. */
+export const ladderBoardUrl = (id: string) => `${GAUNTLET_URL}?ladder=${encodeURIComponent(id)}`;
+
 /** BT-210: NBA Nightly, the night's games. It has no address for another day, so only the app's today (it ends at 5h) has the link. */
 const NIGHTLY_URL = 'https://nba-nightly.vercel.app/';
 export const nightlyUrl = (iso: string, now?: Date): string | null => (iso === todayISO(now) ? NIGHTLY_URL : null);

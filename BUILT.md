@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-26
+- BT-245 — Ladders for the whiteboard's ladder board, and a Board button on the ladder (v0.298.0)
+  A ladder's row, finished or not, and its day card have a Board button, and the whiteboard can read everything a ladder board shows.
 - BT-244 — A game's bets for the whiteboard: which leg is on this game, and the planned picks (v0.297.0)
   Nothing changes here: the whiteboard can now read each leg of a bet with its own game and result, and the picks you planned for the day (its own side is still to be built).
 - BT-243 — The calendar is the private one everywhere, and "Tonight" shows more of it (v0.296.0)

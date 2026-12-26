@@ -136,7 +136,9 @@ describe('one ladder', () => {
 
   it('the stamp changes with what is shown and not otherwise', () => {
     const stamp = (b: Bet[]) => oneLadder('l1', { bets: b })!.stamp;
-    expect(stamp([one, { ...two, preAnalysis: 'a note' }])).toBe(stamp([one, two]));
+    // BT-245: the Pre and Post notes are in the answer, the Live one never is
+    expect(stamp([one, { ...two, preAnalysis: 'a note' }])).not.toBe(stamp([one, two]));
+    expect(stamp([one, { ...two, liveAnalysis: 'a note' }])).toBe(stamp([one, two]));
     expect(stamp([one, { ...two, result: 'won' }])).not.toBe(stamp([one, two]));
   });
 });

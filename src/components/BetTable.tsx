@@ -40,6 +40,7 @@ import { OddsInput } from './OddsInput';
 import { comboHits, dutchHits, missesTitle, multiWinLabel } from '@/lib/hits';
 import { splitGames, tidyText } from '@/lib/tidy';
 import { DutchSettleButtons } from './DutchSettle';
+import { LadderBoardLink } from './LadderBoardLink';
 import { RowMenu, type MenuItem } from './RowMenu';
 import { GameTarget } from './GameEditor';
 import { isNoBrainer, LegNoBrainerButton, NoBrainerButton, NoBrainerChip, useToggleLegNoBrainer, useToggleNoBrainer } from './NoBrainer';
@@ -1707,6 +1708,8 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, folds, selected,
             <CashoutBox bet={pendingBet} onDone={(a) => settle.settleBet(pendingBet, 'cash-out', a, [pendingBet])} onClose={settle.cancelCashout} />
           ) : (
           <span className={BUTTONS}>
+            {/* a finished ladder's is on its line (LadderLog) */}
+            {ladder && stage && <LadderBoardLink id={rolloverId} className="py-0.5 text-xs" />}
             {rung && !stage && (
               <button
                 className="whitespace-nowrap rounded px-1.5 py-0.5 text-xs font-semibold text-indigo-200 hover:bg-indigo-600/30"
