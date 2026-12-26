@@ -65,7 +65,7 @@ export interface LadderItemCard {
   state: LadderState;
   /** The money of its first stake. */
   money: Money;
-  /** "next: H$ 10.799,60 @ 2.03"; a ladder that is over: what it came to. */
+  /** "Win → H$ 10.799,60 · Lose → dead" (BT-227), "next rung: H$ 5.320,00" once it has won; a ladder that is over: what it came to. */
   line: string;
   /** It on the Bets page, or on the Ladders page while it waits for its first bet (a path on this site). */
   url: string;
@@ -222,7 +222,7 @@ function chainCard(id: string, chain: Bet[], o: LaddersInput): LadderCardData {
     picks: rungNames(s.bets, o.dutchNotes, o.names).join(' → '),
     state: s.outcome,
     money: card.money,
-    line: ladderNext(chain, formatMoney) || ladderLine(s, ladderProgress(chain), formatMoney),
+    line: (s.outcome === 'open' && ladderNext(chain, formatMoney)) || ladderLine(s, ladderProgress(chain), formatMoney),
     url: rowUrl(`rollover:${id}`),
     ...fromOf(chain, o),
     pill: card.pill,

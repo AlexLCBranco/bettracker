@@ -36,7 +36,7 @@ test('BT-147: the open ladders are listed, one is drawn with its rungs, skipped 
     expect(res.ok(), await res.text()).toBe(true);
 
     const list = (await (await request.get('/api/ladders')).json()) as { ladders: { id: string; line: string }[] };
-    expect(list.ladders.find((l) => l.id === id)?.line.replace(/\u00a0/g, ' ')).toBe('next: H$ 10.799,60 @ 2.03');
+    expect(list.ladders.find((l) => l.id === id)?.line.replace(/\u00a0/g, ' ')).toBe('Win → H$ 10.799,60 · Lose → dead');
 
     await hostPage(page, `const a = await (await fetch(kit.ladderUrl(new URLSearchParams(location.search).get('id')))).json();
       show(jsxRuntime.jsx(kit.LadderCard, { ladder: a }));`);
@@ -47,7 +47,7 @@ test('BT-147: the open ladders are listed, one is drawn with its rungs, skipped 
     await expect(card).toBeVisible();
     if (process.env.SHOT) await card.screenshot({ path: `${process.env.SHOT}-ladder-card.png` });
     await expect(card.getByTestId('goal-bar')).toContainText('H$ 5.320,00 of H$ 20.000,00 · 26%');
-    await expect(card.getByTestId('ladder-next')).toHaveText('next: H$ 10.799,60 @ 2.03');
+    await expect(card.getByTestId('ladder-next')).toHaveText('Win → H$ 10.799,60 · Lose → dead');
     await expect(card.getByTestId('ladder-name')).toHaveAttribute('href', `/bets?sel=${encodeURIComponent(`rollover:${id}`)}`);
     await expect(card.locator('button, input')).toHaveCount(0);
 

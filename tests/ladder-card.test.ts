@@ -42,14 +42,14 @@ describe('one ladder', () => {
     ]);
     expect(a.ladder).toMatchObject({ title: 'Ladder ×2', state: 'pending', picks: 'Jokic 10+ ast → Celtics and Knicks', url: '/bets?sel=rollover%3Al1' });
     expect(a.ladder.bars.map((b) => spaces(b.text))).toEqual(['H$ 5.320,00 of H$ 20.000,00 · 26%']);
-    expect(spaces(a.ladder.line)).toBe('next: H$ 10.799,60 @ 2.03');
+    expect(spaces(a.ladder.line)).toBe('Win → H$ 10.799,60 · Lose → dead');
 
     const html = spaces(text({ ladder: a }));
     expect(html.match(/data-testid="ladder-row"/g)).toHaveLength(5);
     // BT-205: a header line per rung, and a gap between them
     expect([html.match(/data-kind="rung"/g), html.match(/data-testid="ladder-gap"/g)].map((x) => x!.length)).toEqual([2, 1]);
     for (const n of ['Rung 1', 'Rung 2']) expect(html.split(n)).toHaveLength(2);
-    for (const s of ['Ladder ×2', 'H$ 5.320,00 of H$ 20.000,00 · 26%', 'next: H$ 10.799,60 @ 2.03', 'LIVE', 'PRE', 'Celtics ML', '112-104']) expect(html).toContain(s);
+    for (const s of ['Ladder ×2', 'H$ 5.320,00 of H$ 20.000,00 · 26%', 'Win → H$ 10.799,60 · Lose → dead', 'LIVE', 'PRE', 'Celtics ML', '112-104']) expect(html).toContain(s);
     expect(html).not.toMatch(/<button|<input/);
   });
 
@@ -112,6 +112,18 @@ describe('one ladder', () => {
   it('a ladder started on bonus money: the first rung is bonus, the next real', () => {
     const a = oneLadder('l1', { bets: [{ ...one, money: 'bonus' }, { ...two, money: 'real', stake: 2520 }] })!;
     expect(a.ladder.rows.filter((r) => r.kind === 'rung').map((r) => r.money)).toEqual(['bonus', 'real']);
+  });
+
+  it('BT-227: both ways the rung being played can go', () => {
+    const line = (...bets: Bet[]) => spaces(oneLadder('l1', { bets })!.ladder.line);
+    expect(line(rung(0, { stake: 100, odds: 2.5 }))).toBe('Win → H$ 250,00 · Lose → dead');
+    // a bonus rung: its winnings only, as real money
+    expect(line(rung(0, { stake: 100, odds: 2.5, money: 'bonus' }))).toBe('Win → R$ 150,00 · Lose → dead');
+    // a dutch rung: what one side pays; with a side in already, losing the other keeps it
+    const split = (id: string, over: Partial<Bet>) => rung(0, { id, dutchId: 'd1', stake: 50, odds: 3, ...over });
+    expect(line(split('a', {}), split('b', {}))).toBe('Win → H$ 150,00 · Lose → dead');
+    expect(line(split('a', { result: 'lost' }), split('b', {}))).toBe('Win → H$ 150,00 · Lose → dead');
+    expect(line(split('a', { result: 'won' }), split('b', {}))).toBe('Win → H$ 300,00 · Lose → H$ 150,00');
   });
 
   it('its own name and label, with the label tone; no answer for a rollover, an unknown id or a deleted ladder', () => {

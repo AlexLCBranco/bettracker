@@ -534,6 +534,22 @@ export function ladderNext(raw: Bet[], money: (n: number, m: Money) => string): 
   return `next: ${money(amount, m)} @ ${b.odds.toFixed(2)}${s.waits ? ` + ${money(s.waits, m)}` : ''}`;
 }
 
+/**
+ * BT-227: both ways the rung being played can go: "Win → H$ 11.982,14 · Lose → dead". What the ladder is at if it wins is
+ * with the money added that waits (BT-180). A dutch rung with a side that has paid already does not die: what it keeps then.
+ * '' when no rung is being played.
+ */
+export function ladderFork(s: ChainSummary, money: (n: number, m: Money) => string): string {
+  if (s.outcome !== 'pending') return '';
+  const leg = chainLegs(s.bets).find(legPending)!;
+  const lost = asRung(leg.map((b) => (b.result === 'pending' ? { ...b, result: 'lost' as const } : b)));
+  const at = (b: Bet) => {
+    const { amount, money: m } = ridesOn(b);
+    return money(round2(amount + s.waits), m);
+  };
+  return `Win → ${at(asRung(leg))} · Lose → ${lost.result === 'lost' ? 'dead' : at(lost)}`;
+}
+
 /** The rung strip: "100 → 200 → 400 → next: 800 @ 2.00" (amounts as `money` writes them). */
 export function ladderStrip(raw: Bet[], money: (n: number, m: Money) => string): string {
   const s = chainSummary(raw);

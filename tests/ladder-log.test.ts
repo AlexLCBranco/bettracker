@@ -43,7 +43,7 @@ describe('the lists', () => {
   });
   it("a row's line: what rides, what waits, what it came to", () => {
     const line = (b: Bet[]) => ladderLine(chainSummary(b), ladderProgress(b), String);
-    expect(line(riding)).toBe('20 rides on rung 2');
+    expect(line(riding)).toBe('Win → 40 · Lose → dead');
     expect(line(waiting)).toBe('30 won, waiting for rung 2');
     expect(line(taken)).toBe('2 rungs climbed · 100 in, 400 out');
     expect(line(lost)).toBe('1 rung climbed · 50 in, 0 out');

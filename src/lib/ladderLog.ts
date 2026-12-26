@@ -5,7 +5,7 @@ import type { WinSource } from './betSource';
 import { ladderSource } from './ladderStart';
 import { moneyGroups } from './headline';
 import type { MoneyScope } from './money';
-import { chainPending, chainsOf, chainSummary, isLadder, ladderReport, type ChainSummary, type LadderProgress, type LadderReport } from './rollover';
+import { chainPending, chainsOf, chainSummary, isLadder, ladderFork, ladderReport, type ChainSummary, type LadderProgress, type LadderReport } from './rollover';
 import { byMoney } from './scope';
 import { startingSeeds, type LadderSeed } from './ladderSeed';
 import { MONEY, type Bet, type Money } from './types';
@@ -69,9 +69,9 @@ export function inLadders(bets: Bet[], seeds: LadderSeed[], scope: Exclude<Money
   return { ladders: playing.length + startingSeeds(waiting, bets).length, amounts: MONEY.flatMap((money) => (sum.get(money) ? [{ money, amount: sum.get(money)! }] : [])) };
 }
 
-/** What a ladder's row says on the Ladders page: what rides now, or what it came to. */
+/** What a ladder's row says on the Ladders page, and the last line of its card: both ways it can go (BT-227), or what it came to. */
 export function ladderLine(s: ChainSummary, p: LadderProgress, money: (n: number, m: Money) => string): string {
-  if (s.outcome === 'pending') return `${money(p.amount, p.money)} rides on rung ${p.rung}${s.waits ? `, ${money(s.waits, p.money)} added for rung ${p.rung + 1}` : ''}`;
+  if (s.outcome === 'pending') return ladderFork(s, money);
   if (s.outcome === 'open') return `${money(round2(p.amount - s.waits), p.money)} won${s.waits ? ` + ${money(s.waits, p.money)} added` : ''}, waiting for rung ${p.rung}`;
   return `${p.climbed} ${p.climbed === 1 ? 'rung' : 'rungs'} climbed · ${money(s.stake, s.bets[0]!.money)} in, ${money(p.amount, p.money)} out`;
 }

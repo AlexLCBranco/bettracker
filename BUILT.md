@@ -2,6 +2,10 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
+## 2026-12-26
+- BT-227 — Ladder card: the last line says both ways it can go (v0.280.0)
+  A ladder being played ends with "Win → H$ 11.982,14 · Lose → dead", on the Ladders page and on the whiteboard card.
+
 ## 2026-12-25
 - BT-226 — The panel at the right: B2B, 3in4 and TV chips open their pop-ups (v0.279.0)
   Hover a chip in "Tonight" to see the team's games as squares like on the calendar (opponent, home or away, score), click to keep it open, click a square to open that game on Hoops Junkie; longer stretches now say so ("4in6").

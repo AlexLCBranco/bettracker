@@ -18,17 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-227 — Ladder card: the last line says both ways it can go
-**In short:** The ladder's last line reads "Win → H$ 11.982,14 · Lose → dead" instead of "next: H$ 11.982,14 @ 1.87".
-**Batch:** S
-**Why (owner, 2026-12-25, in Claude chat, on the card):** "final line there should say something like: win here -> ladders goes to 11982 maybe not like that either gimme some options cause the current version of this line sucks". Of three options he took "A".
-**What:**
-1. `src/lib/ladderCard.ts` (the one place): for a ladder being played, the line is "Win → <what the ladder is at if this rung wins> · Lose → dead". In units when the card shows units.
-2. A ladder that is over keeps what it says today (what it came to).
-3. The same line wherever the card's last line is drawn (the Ladders page's card and the betkit's `LadderCard`). `LADDER_API` goes up only if a field's name changes.
-**Tests:** unit on the line for a playing ladder (plain rung, dutch rung, bonus rung riding winnings only) and a finished one; e2e on the Ladders page.
-**Estimate:** build ~20 min · suite ~5 min
-
 ### BT-228 — A ladder says "Lives", "Dead" or "Cashed", and cashed ladders are counted apart
 **In short:** A ladder being played says "Lives" in blue, a lost one "Dead" in red, one ended by a cash-out "Cashed" with the amount, and the record counts cashed ladders in a column of their own.
 **Batch:** S

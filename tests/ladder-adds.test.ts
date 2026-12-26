@@ -91,7 +91,7 @@ describe('money added to a running ladder', () => {
     const bets = withLadderWins([rung(1)], seeds);
     expect(chainSummary(bets)).toMatchObject({ outcome: 'pending', waits: 50, stake: 100, profit: 0 });
     expect(ladderNext(bets, m)).toBe('next: R$ 200,00 @ 2.00 + R$ 50,00');
-    expect(ladderLine(chainSummary(bets), ladderProgress(bets), m)).toBe('R$ 100,00 rides on rung 1, R$ 50,00 added for rung 2');
+    expect(ladderLine(chainSummary(bets), ladderProgress(bets), m)).toBe('Win → R$ 250,00 · Lose → dead');
     const won = withLadderWins([{ ...bets[0]!, result: 'won' }], seeds);
     expect(chainSummary(won).banked).toBe(250);
     // placed: the rung has it, and nothing waits; that rung deleted, it waits again

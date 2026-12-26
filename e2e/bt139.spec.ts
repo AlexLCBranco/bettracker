@@ -28,7 +28,7 @@ test('BT-139: a ladder on both pages: won here, seen in Bets, next rung, taken, 
   await expect(page).toHaveURL(/\/bets\/ladders$/);
   await expect(page.getByRole('tab', { name: 'Log' })).toHaveAttribute('aria-selected', 'true');
   const playing = open(page).locator(key);
-  await expect(playing.getByTestId('ladder-line')).toHaveText(/^R\$\s100,00 rides on rung 1$/);
+  await expect(playing.getByTestId('ladder-line')).toHaveText(/^Win → R\$\s200,00 · Lose → dead$/);
   await expect(playing.getByTestId('ladder-goal')).toHaveText('rung 1 of 3');
   await expect(playing.getByTestId('ladder-origin')).toHaveCount(0);
   await expect(finished(page).locator(`[data-rollover-id="ro-${tag}-old"]`).getByTestId('ladder-line')).toHaveText(/^0 rungs climbed · R\$\s40,00 in, R\$\s0,00 out$/);

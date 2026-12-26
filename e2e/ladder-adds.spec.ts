@@ -59,7 +59,7 @@ test('the two lines of H$ 1.747,52 become one of H$ 3.495,04, go into a running 
   const row = page.locator(`[data-rollover-id="lad-${tag}"]`);
   const added = page.getByTestId('ladder-added').filter({ hasText: tag });
   await expect(added).toContainText(/\+ H\$\s3\.495,04 from .* · goes on rung 2/);
-  await expect(row.getByTestId('ladder-line')).toContainText(/H\$\s100,00 rides on rung 1, H\$\s3\.495,04 added for rung 2/);
+  await expect(row.getByTestId('ladder-line')).toContainText(/Win → H\$\s3\.\d{3},\d\d · Lose → dead/);
   await row.getByRole('button', { name: 'Mark Won' }).click();
   await expect(row.getByTestId('take')).toHaveText(/Take H\$\s200,00/);
   await row.getByTestId('next-rung').click();

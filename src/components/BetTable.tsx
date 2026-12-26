@@ -1609,10 +1609,10 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, folds, selected,
               {strip}
             </div>
           )}
-          {/* BT-139: on the Ladders page: what rides now, or what it came to */}
+          {/* BT-139: on the Ladders page: both ways it can go (BT-227, in units with the units view), or what it came to */}
           {ladderLog && progress && (
             <div className="text-[12px] leading-5 text-zinc-300 [overflow-wrap:anywhere]" data-testid="ladder-line">
-              {ladderLine(s, progress, formatMoney)}
+              {unitsView && ub && s.outcome === 'pending' ? ladderLine(chainSummary(ub.bets), progress, (n) => formatUnits(n / ub.per)) : ladderLine(s, progress, formatMoney)}
             </div>
           )}
           {/* BT-170: which bet started it */}
