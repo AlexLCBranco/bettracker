@@ -9,6 +9,8 @@ test('smoke: the version is live, and a bet can be added (then deleted)', async 
   expect(res.ok()).toBe(true);
   expect(((await res.json()) as { version: string }).version).toBe(version);
 
+  // BT-246: with no schedule the page settles nothing: the real bets are not this test's to change
+  await page.route('**/api/nba-schedule', (r) => r.fulfill({ json: { teams: [], games: [] } }));
   await page.goto('/');
   await expect(page.getByTestId('site-version')).toHaveText(`v${version}`);
   await page.getByTestId('quick-add').fill(`1 @2 ${tag} smoke`);

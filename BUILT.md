@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-26
+- BT-246 — Results come in by themselves: a moneyline's score and margin, and "close" (v0.299.0)
+  After an NBA game ends, your moneyline bets on it get the score ("118-112 · won by 6", with a "close" mark at 8 or less) and are settled or corrected; "Results are in" lists each one with Undo until you press "Got it", and Analytics' moneyline line splits into close and not close. Only games from 25 December on.
 - BT-245 — Ladders for the whiteboard's ladder board, and a Board button on the ladder (v0.298.0)
   A ladder's row, finished or not, and its day card have a Board button, and the whiteboard can read everything a ladder board shows.
 - BT-244 — A game's bets for the whiteboard: which leg is on this game, and the planned picks (v0.297.0)

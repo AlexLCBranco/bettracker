@@ -15,7 +15,7 @@ import { knownLegResults } from './actuals';
 import { markGameKey, nbaTeamName, teamOf } from './boxScore';
 import { betLabel } from './dutch';
 import { countsOf, gameLine, pickText } from './had';
-import { isMoneyline } from './labelStarters';
+import { saysWin } from './margin';
 import { subjectOf, whoId } from './marketRecord';
 import { ownProfit } from './money';
 import { normalize } from './normalize';
@@ -131,15 +131,13 @@ interface Said {
   got: number | null;
 }
 
-const WINS = new Set(['ml', 'moneyline', 'money line', 'w', 'win', 'wins', 'to win']);
 const SPREAD = /^([+\-−–])\s*(\d+(?:[.,]\d+)?)\s*(?:pts?|points?|goals?|spread|handicap|hcp|ah)?$/i;
 /** After the team's name: its own total. "Nets over 220.5" after "Blazers" is the game's. */
 const TEAM_TOTAL = /^(?:(?:team\s+)?(?:total|tt)\s+)?(?:(?:over|under|o|u)\s*)?\d/i;
 
 /** A pick on the team's result, from the words after its name: that it wins, or its spread. */
 function resultIn(rest: string, market: string): { pick: string; label: string } | null {
-  const words = normalize(rest).replace(/\s+/g, ' ');
-  if (WINS.has(words) || (!words && isMoneyline(market))) return { pick: 'win', label: 'to win' };
+  if (saysWin(rest, market)) return { pick: 'win', label: 'to win' };
   const spread = SPREAD.exec(rest);
   if (!spread) return null;
   const by = `${spread[1] === '+' ? '+' : '−'}${spread[2]!.replace(',', '.')}`;

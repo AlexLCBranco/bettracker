@@ -58,6 +58,7 @@ import { SECTION_LABEL } from '@/lib/view';
 import type { Settler } from './useSettle';
 import { legKey, losingLegs } from '@/lib/actuals';
 import { otherActuals } from '@/lib/sameActual';
+import { CLOSE_BY, legMargin, marginText } from '@/lib/margin';
 import { DUTCH_TYPE_LABEL, dutchLabel, dutchTexts, groupLink, rolloverLabel } from '@/lib/dutchNotes';
 import { dutchName, dutchTag, dutchType, dutchWord, isDutchIsh, rolloverName, rungNames, typedDutchName } from '@/lib/dutchName';
 import { DUTCH_LEVEL_LABEL, dutchLevel } from '@/lib/dutchLevel';
@@ -303,16 +304,23 @@ function HadNote({ leg }: { leg: Leg }) {
 /** BT-224: the legs whose number another bet on the same thing contradicts, with that bet's. */
 const OtherActuals = createContext<Map<string, string>>(new Map());
 
-/** What happened on a leg, with the number that was not typed when it can be told (BT-207). */
+/** What happened on a leg, with the number that was not typed when it can be told (BT-207), or an NBA moneyline's margin (BT-246). A solo's leg comes with its bet's own text, part and result. */
 function Actual({ leg }: { leg: Leg }) {
   const differs = useContext(OtherActuals).get(leg.id);
   if (!leg.actual) return null;
   const other = otherCount(leg);
+  const margin = legMargin({ ...leg, text: leg.selection });
   return (
     <span className="text-zinc-400" data-testid="actual">
       {' → '}
       {leg.actual}
       {other && <span className="text-zinc-500"> ({other})</span>}
+      {margin && <span data-testid="margin"> · {marginText(margin)}</span>}
+      {margin?.close && (
+        <span className="ml-1 rounded border border-sky-400/40 px-1 text-[10px] font-semibold leading-4 text-sky-300" title={`Decided by ${CLOSE_BY} points or fewer`} data-testid="close-mark">
+          close
+        </span>
+      )}
       {differs && (
         <span className="text-amber-300/80" title="The same player or team, stat, game and part of it: one of the two is wrong" data-testid="other-actual">
           {' '}

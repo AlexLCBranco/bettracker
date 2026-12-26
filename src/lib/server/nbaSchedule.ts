@@ -2,7 +2,7 @@ import 'server-only';
 import { readFile } from 'node:fs/promises';
 import { NO_SCHEDULE, slimSchedule, type NbaSchedule } from '../boxScore';
 
-// BT-74: the NBA schedule, fetched here (never by the browser) and kept in memory for a day. A failed fetch serves
+// BT-74: the NBA schedule, fetched here (never by the browser) and kept in memory for an hour (BT-246: last night's scores come with the day's snapshot). A failed fetch serves
 // the last good copy, or an empty schedule (no marks, nothing broken), and is tried again a little later.
 // The source is calendarkit's daily snapshot of the NBA's feed (its repo's `main`, which the private site is built from,
 // never the public site's `public-release` branch: BT-243; public/data/schedule.json, the feed's
@@ -11,7 +11,7 @@ import { NO_SCHEDULE, slimSchedule, type NbaSchedule } from '../boxScore';
 // NBA_SCHEDULE_FILE: a saved copy of the feed read instead (the e2e run makes no live request).
 
 export const SCHEDULE_URL = 'https://raw.githubusercontent.com/AlexLCBranco/calendarkit/main/public/data/schedule.json';
-const DAY_MS = 24 * 60 * 60 * 1000;
+const KEEP_MS = 60 * 60 * 1000;
 const RETRY_MS = 10 * 60 * 1000;
 const TIMEOUT_MS = 8000;
 
@@ -32,7 +32,7 @@ export async function nbaSchedule(now = Date.now()): Promise<NbaSchedule> {
   if (cached && now - cached.at < cached.ttl) return cached.data;
   loading ??= load()
     .then((data) => {
-      cached = { at: Date.now(), ttl: DAY_MS, data };
+      cached = { at: Date.now(), ttl: KEEP_MS, data };
       return data;
     })
     .catch(() => {

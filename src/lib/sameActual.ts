@@ -4,6 +4,7 @@
 import { countsOf, pickText } from './had';
 import { readLeg, sidesOf } from './bigSwings';
 import { finalNumber } from './line';
+import { readScore } from './margin';
 import { whoId } from './marketRecord';
 import { normalize } from './normalize';
 import { readPart } from './part';
@@ -75,7 +76,9 @@ export function otherActuals(bets: Bet[], teams: Map<string, string>, same: Same
   const out = new Map<string, string>();
   const by = new Map<string, Subject[]>();
   for (const s of subjectsOf(bets.filter((b) => b.legs.some((l) => l.actual.trim())), bets, teams, same)) if (s.leg.actual.trim()) by.set(s.key, [...(by.get(s.key) ?? []), s]);
-  const said = (s: Subject) => countsOf(s.leg)?.part ?? normalize(s.leg.actual);
+  // "118-115" and "118-115 OT" are one score
+  const score = (s: Subject) => readScore(s.leg.actual);
+  const said = (s: Subject) => countsOf(s.leg)?.part ?? (score(s) ? `${score(s)!.own}-${score(s)!.other}` : normalize(s.leg.actual));
   for (const group of by.values())
     for (const s of group) {
       const other = group.find((o) => sameGame(s, o) && said(o) !== said(s) && carried(o.leg) && carried(s.leg));

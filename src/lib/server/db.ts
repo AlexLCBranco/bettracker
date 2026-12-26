@@ -271,6 +271,11 @@ const SCHEMA = [
     game TEXT PRIMARY KEY,
     watched INTEGER NOT NULL
   )`,
+  // BT-246: the results that came in by themselves (src/lib/results.ts), each as JSON
+  `CREATE TABLE IF NOT EXISTS auto_results (
+    id TEXT PRIMARY KEY,
+    data TEXT NOT NULL
+  )`,
 ];
 
 export async function db(): Promise<Client> {

@@ -17,6 +17,7 @@ import { BetFormModal } from './BetFormModal';
 import { BankrollBar, MoneyFormModal } from './Bankroll';
 import { BankedBar } from './Banked';
 import { ResultOffer } from './pp/Offer';
+import { ResultsIn } from './ResultsIn';
 import { DutchFormModal } from './DutchFormModal';
 import { useMoneyScope, useUnitsView, ViewMenu } from './Money';
 import { usePageArrows } from './useView';
@@ -216,6 +217,7 @@ function Frame({ children }: { children: ReactNode }) {
         </div>
       )}
       <ResultOffer />
+      <ResultsIn />
       <SiteVersion />
     </div>
   );

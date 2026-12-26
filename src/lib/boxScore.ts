@@ -16,9 +16,10 @@ export interface NbaSchedule {
   teams: NbaTeam[];
   /**
    * [gameId, NBA (US Eastern) date "YYYY-MM-DD", away tricode, home tricode, start (real UTC ISO; "" while the time is
-   * TBD, BT-113), US national TV ("ESPN, ABC"; '' = none, BT-120), the final score "away-home" once played (BT-226)]
+   * TBD, BT-113), US national TV ("ESPN, ABC"; '' = none, BT-120), the final score "away-home" once played (BT-226), and
+   * "OT" / "OT2" when it went to overtime (BT-246)]
    */
-  games: [string, string, string, string, string?, string?, string?][];
+  games: [string, string, string, string, string?, string?, string?, string?][];
   /** BT-199: the season's big dates (src/lib/bigDay.ts). */
   days?: SeasonDay[];
 }
@@ -248,7 +249,8 @@ export function slimSchedule(raw: unknown): NbaSchedule {
       const tv = (g.broadcasters?.nationalBroadcasters ?? []).map((x) => String(x?.broadcasterDisplay ?? '').trim()).filter(Boolean).join(', ');
       const score = g.gameStatus === 3 && a.score && h.score ? `${a.score}-${h.score}` : '';
       const base = [String(g.gameId), date, a.teamTricode, h.teamTricode, start] as const;
-      games.push(score ? [...base, tv, score] : tv ? [...base, tv] : [...base]);
+      const overtime = /\bOT\d?\b/.exec(String(g.gameStatusText ?? ''))?.[0];
+      games.push(score && overtime ? [...base, tv, score, overtime] : score ? [...base, tv, score] : tv ? [...base, tv] : [...base]);
     }
   return { teams: [...teams.values()], games, days: seasonDays(dates.flatMap((d) => d.games ?? []), season?.seasonYear) };
 }

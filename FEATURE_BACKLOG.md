@@ -18,22 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-246 — Results come in by themselves: a moneyline's score and margin, and "close"
-**In short:** After an NBA game ends, a moneyline bet fills in the score, says "won by 6" or "lost by 1", settles itself if you have not, and tells you.
-**Batch:** F
-**Why (owner, 2026-12-26, in Claude chat):** "if its an ML the the what happened button should be dynamic like won by how many points or was it close something like that"; "could it show the final score or final lines of players automatically"; close = "8 points"; settling: "i should be able to set it myself but it gets the automatic one to correct suff or update the result if i didnt press it but every update should get me a pop up or something saying that the results are in".
-**Read in the code (Claude chat, 2026-12-26):** BUILT.md: Tonight's squares already show each game's score; bets are settled by hand only today.
-**What:**
-1. For a moneyline bet or leg on an NBA game the site can name, once the game is final: "What happened" is filled with the score from the bet's side ("118-112") and the row reads "won by 6" / "lost by 1" (overtime: "won by 3 in OT").
-2. A game decided by 8 points or fewer gets a "close" mark on the row; Analytics' moneyline tables can split by it.
-3. Settling: he can click W / L any time. When the score is in, a bet he has not settled is settled, and one he marked the other way is corrected.
-4. Every change made this way shows a notice, "Results are in", listing each bet it filled, settled or corrected, with Undo per line and for all (the Undo is Claude chat's addition). The notice waits until he has seen it (it is there on the next visit).
-5. What he types in "What happened" is never written over; a bet he un-did is not touched again.
-6. Spreads, totals and anything the site cannot read as a moneyline: untouched here. Football: untouched.
-7. No extra live requests: read final scores from where Tonight's squares already get them, once per finished game.
-**Tests:** unit: margin and words for a win, a loss, OT; close at 8 and not at 9; settle, correct, and leave a typed value alone. e2e with saved scores: the notice lists the bets, Undo puts each back.
-**Estimate:** build ~75 min · suite ~5 min
-
 ### BT-247 — Results come in by themselves: the player's number from the box score
 **In short:** A player bet fills in what the player really had ("34 pts") after the game, and settles like BT-246.
 **Batch:** F

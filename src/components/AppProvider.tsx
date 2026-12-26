@@ -44,6 +44,7 @@ import { betWins, dutchWins, ppWins, readyWins, type ReadyWin } from '@/lib/ladd
 import { addsWaiting, seedWins, waitingSeeds, waitingWins, type LadderSeed } from '@/lib/ladderSeed';
 import { laddersByWin } from '@/lib/ladderStart';
 import { formatMoney } from '@/lib/money';
+import { planResults, type ResultNote } from '@/lib/results';
 
 /** How a write goes into the undo history: false keeps it out (a step recorded elsewhere covers it). */
 export type UndoAs = false | { label?: string; key?: string };
@@ -234,6 +235,10 @@ interface AppCtx {
   /** BT-223: the games marked watched or not (src/lib/watched.ts); `changeWatched` marks some, as one undo step. */
   watched: Watched;
   changeWatched(changes: WatchedChanges, label: string): void;
+  /** BT-246: the results that came in by themselves (src/lib/results.ts), and what the notice does with them. */
+  resultNotes: ResultNote[];
+  undoResults(ids: string[]): void;
+  seeResults(ids: string[]): void;
   setLabelTone(label: string, tone: LabelTone): Promise<void>;
   /** Gives the older bets of a money type (no unit size) its current unit size; returns how many changed. */
   applyUnits(money: Money): Promise<number>;
@@ -355,6 +360,9 @@ class ApiError extends Error {
   }
 }
 
+const SCHEDULE_AGAIN_MS = 60 * 60 * 1000;
+const finals = (s: NbaSchedule) => s.games.filter((g) => g[6]).length;
+
 /** How long a notice with a button of its own stays. */
 const ACTION_NOTICE_MS = 8000;
 
@@ -400,20 +408,35 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const nba = useMemo(() => ({ schedule, teams: teamIndex(schedule.teams) }), [schedule]);
   useEffect(() => {
     let live = true;
-    fetch(withBase('/api/nba-schedule'))
-      .then((r) => (r.ok ? (r.json() as Promise<NbaSchedule>) : NO_SCHEDULE))
-      .then((s) => {
-        if (live && Array.isArray(s?.games) && Array.isArray(s?.teams)) setSchedule(s);
-      })
-      .catch(() => undefined);
+    let at = 0;
+    const read = () => {
+      at = Date.now();
+      fetch(withBase('/api/nba-schedule'))
+        .then((r) => (r.ok ? (r.json() as Promise<NbaSchedule>) : NO_SCHEDULE))
+        .then((s) => {
+          // read again with no new score: nothing changes
+          if (live && Array.isArray(s?.games) && Array.isArray(s?.teams)) setSchedule((was) => (was.games.length && finals(was) >= finals(s) ? was : s));
+        })
+        .catch(() => undefined);
+    };
+    read();
+    // BT-246: a page left open gets last night's scores too; until there can be new ones the browser answers this from its cache
+    const again = () => {
+      if (document.visibilityState === 'visible' && Date.now() - at > SCHEDULE_AGAIN_MS) read();
+    };
+    document.addEventListener('visibilitychange', again);
+    window.addEventListener('focus', again);
     return () => {
       live = false;
+      document.removeEventListener('visibilitychange', again);
+      window.removeEventListener('focus', again);
     };
   }, []);
   const [dutchNotes, setDutchNotes] = useState<DutchNotes>({});
   const dutchNotesRef = useRef(dutchNotes);
   const [sameNames, setSameNames] = useState<SameNames>({});
   const [watched, setWatched] = useState<Watched>({});
+  const [resultNotes, setResultNotes] = useState<ResultNote[]>([]);
   const [labelTones, setLabelTones] = useState<LabelTones>({});
   const labelTonesRef = useRef(labelTones);
   const [dayNotes, setDayNotes] = useState<DayNotes>({});
@@ -449,11 +472,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [writes] = useState(refreshGate);
   useEffect(() => {
     // the quick-add box works before the bets have loaded: a bet saved meanwhile must not be wiped out by the first load
-    loadWhenQuiet(writes, () => Promise.all([api<Bet[]>('/api/bets'), api<MoneyEntry[]>('/api/money'), api<PPBatch[]>('/api/pp'), api<UnitSettings & { lowestBets: LowestBets; ladderDismissed: string[]; ladderSeeds: LadderSeed[]; plannedBets: PlannedBet[]; skippedBets: SkippedBet[]; appSettings: AppSettings; sameNames: SameNames; watched: Watched }>('/api/units'), api<GameLink[]>('/api/game-links'), api<LabelTones>('/api/label-tones'), api<DutchNote[]>('/api/dutch-notes'), api<Mission[]>('/api/missions'), api<DayNote[]>('/api/day-notes')]))
-      .then(([b, e, p, { lowestBets: lows, ladderDismissed: gone, ladderSeeds: seeds, plannedBets: plan, skippedBets: skips, appSettings: own, sameNames: joined, watched: seen, ...u }, g, t, dn, ms, days]) => {
+    loadWhenQuiet(writes, () => Promise.all([api<Bet[]>('/api/bets'), api<MoneyEntry[]>('/api/money'), api<PPBatch[]>('/api/pp'), api<UnitSettings & { lowestBets: LowestBets; ladderDismissed: string[]; ladderSeeds: LadderSeed[]; plannedBets: PlannedBet[]; skippedBets: SkippedBet[]; appSettings: AppSettings; sameNames: SameNames; watched: Watched; resultNotes: ResultNote[] }>('/api/units'), api<GameLink[]>('/api/game-links'), api<LabelTones>('/api/label-tones'), api<DutchNote[]>('/api/dutch-notes'), api<Mission[]>('/api/missions'), api<DayNote[]>('/api/day-notes')]))
+      .then(([b, e, p, { lowestBets: lows, ladderDismissed: gone, ladderSeeds: seeds, plannedBets: plan, skippedBets: skips, appSettings: own, sameNames: joined, watched: seen, resultNotes: came, ...u }, g, t, dn, ms, days]) => {
         setAppSettings(own);
         setSameNames(joined);
         setWatched(seen);
+        setResultNotes(came);
         setLowestBets(lows);
         setDismissed(gone);
         setSeeds(seeds);
@@ -1298,6 +1322,51 @@ export function AppProvider({ children }: { children: ReactNode }) {
     },
     [watched, write, notify, history],
   );
+  // BT-246: the answer has every bet it changed, and the notes
+  const sendResults = useCallback(
+    async (method: 'POST' | 'PUT', body: unknown) => {
+      const r = await write<{ bets: Bet[]; notes: ResultNote[] }>('/api/results', { method, body: JSON.stringify(body) });
+      const fresh = new Map(r.bets.map((b) => [b.id, b]));
+      if (fresh.size) setBets((bs) => bs.map((b) => fresh.get(b.id) ?? b));
+      if (r.notes.length) setResultNotes((all) => [...all.filter((n) => !r.notes.some((x) => x.id === n.id)), ...r.notes]);
+      return r.bets;
+    },
+    [write],
+  );
+  const settling = useRef(false);
+  // once the bets and the schedule are here, and again when it has new scores; never on an edit
+  useEffect(() => {
+    if (!loaded || !schedule.games.length || settling.current) return;
+    const all = betsRef.current;
+    const notes = planResults(all, { ...nba, notes: resultNotes, names: namesRef.current, sameNames, dutchNotes: dutchNotesRef.current });
+    if (!notes.length) return;
+    settling.current = true;
+    sendResults('POST', { notes })
+      .then((changed) => {
+        // BT-136: like a result marked by hand, offered to the PP batch the bet came from
+        const refs = changed.flatMap((b) => {
+          const was = all.find((x) => x.id === b.id);
+          const from = b.source;
+          return was && from?.kind === 'pp-legs' ? legsTouched(was, b).map((leg) => ({ batch: from.batch, leg, bet: b.id })) : [];
+        });
+        offerResult('batch', refs);
+      })
+      .catch((e: Error) => notify(`The results that came in were not saved: ${e.message}`, 'error'))
+      .finally(() => (settling.current = false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded, schedule]);
+  const undoResults = useCallback((ids: string[]) => void sendResults('PUT', { undo: ids }).catch((e: Error) => notify(e.message, 'error')), [sendResults, notify]);
+  const seeResults = useCallback(
+    (ids: string[]) => {
+      const show = (seen: boolean) => setResultNotes((all) => all.map((n) => (ids.includes(n.id) ? { ...n, seen } : n)));
+      show(true);
+      sendResults('PUT', { seen: ids }).catch((e: Error) => {
+        show(false);
+        notify(e.message, 'error');
+      });
+    },
+    [sendResults, notify],
+  );
   const setLabelTone = useCallback(
     async (label: string, tone: LabelTone) => {
       const before = labelTonesRef.current;
@@ -1547,6 +1616,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     sameNames,
     watched,
     changeWatched,
+    resultNotes,
+    undoResults,
+    seeResults,
     changeSameNames,
     setLabelTone,
     lowestBets,

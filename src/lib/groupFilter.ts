@@ -5,13 +5,14 @@
 import { DUTCH_TYPE_LABEL, isDutchType, type DutchNotes } from './dutchNotes';
 import { dutchTypes } from './dutchName';
 import { addDays, formatDayHeader, formatDayMonth, isValidISODate } from './dates';
-import { DIMENSION_LABEL, DIMENSIONS, groupKeyFn, inGroup, ODDS_BANDS, type Dimension } from './analytics';
+import { closeKey, DIMENSION_LABEL, DIMENSIONS, groupKeyFn, inGroup, ODDS_BANDS, type Dimension } from './analytics';
 import { normalize } from './autocomplete';
 import { groupRows, rowBets, withWholeGroups } from './dutch';
 import { dutchGroupKeys } from './dutchStats';
 import { dutchSituations, SITUATION_VIEW_LABEL } from './situation';
 import { collapseRollovers } from './rollover';
 import { rowDate } from './table';
+import { CLOSENESS_LABEL } from './margin';
 import type { Bet } from './types';
 import type { Watched } from './watched';
 
@@ -133,7 +134,8 @@ export function matchGroup(bets: Bet[], g: GroupFilter, notes: DutchNotes = {}, 
   // odds: a band's label ("Shot 1.80+"), or a Shot sub-row's with its band ("Shot 2.00–2.99")
   const said = d === 'special' && rows[0] ? fn(rows[0]) : null;
   // of the occasions of a bet, the one asked for
-  const label = !rows[0] ? '' : said ? said.label.split('\n')[said.key.split('\n').indexOf(key)]! : d !== 'odds' ? fn(rows[0]).label : g.key.includes(':') ? `${g.key.split(':')[0]} ${fn(rows[0]).label}` : (ODDS_BANDS.find((x) => x.key === g.key)?.label ?? g.key);
+  const split = d === 'market' ? closeKey(key) : null;
+  const label = !rows[0] ? '' : split ? `${fn(rows[0]).label} · ${CLOSENESS_LABEL[split.close]}` : said ? said.label.split('\n')[said.key.split('\n').indexOf(key)]! : d !== 'odds' ? fn(rows[0]).label : g.key.includes(':') ? `${g.key.split(':')[0]} ${fn(rows[0]).label}` : (ODDS_BANDS.find((x) => x.key === g.key)?.label ?? g.key);
   return { bets: bets.filter((b) => ids.has(b.id) || (!!b.rolloverId && chains.has(b.rolloverId))), label };
 }
 
