@@ -1,6 +1,8 @@
 // BT-116: a dutch below solo level (1.80) with "Bank it if only one wins" banks itself when exactly one split wins.
 import { describe, expect, it } from 'vitest';
 import { autoBankPatch, dutchBankable, dutchBankPlan } from '@/lib/autoBank';
+import { bankExtra, dutchWins } from '@/lib/ladderReady';
+import { bankedItems } from '@/lib/rollover';
 import { validateBet } from '@/lib/validate';
 import { draftToBets, editDutchDraft, newDutchDraft } from '@/lib/dutch';
 import type { Bet, Result } from '@/lib/types';
@@ -37,8 +39,8 @@ describe('settling', () => {
     expect(plan[0]!.patch.banked).toBe(true);
     expect(plan[0]!.patch.rolloverId).toMatch(/^ro-/);
   });
-  it('nothing on no win, two wins, a void, a cash-out, or a split still pending', () => {
-    for (const [a, b] of [['lost', 'lost'], ['won', 'won'], ['won', 'void'], ['won', 'cash-out'], ['won', 'pending']] as const) expect(dutchBankPlan(dutchOf(a, b), none)).toEqual([]);
+  it('nothing on no win, a void, a cash-out, or a split still pending', () => {
+    for (const [a, b] of [['lost', 'lost'], ['won', 'void'], ['won', 'cash-out'], ['won', 'pending']] as const) expect(dutchBankPlan(dutchOf(a, b), none)).toEqual([]);
   });
   it('nothing without the tick, or once a split is already banked', () => {
     expect(dutchBankPlan(dutchOf('won', 'lost', { bankOnWin: false }), none)).toEqual([]);
@@ -63,6 +65,59 @@ describe('settling', () => {
     const { id: _i, createdAt: _c, updatedAt: _u, ...input } = dutchOf('won', 'lost')[0]!;
     void [_i, _c, _u];
     expect(autoBankPatch({ result: 'pending' }, input)).toEqual({});
+  });
+});
+
+describe('both sides won (BT-238)', () => {
+  const on = (b: Bet, rolloverId = 'ro-x'): Bet => ({ ...b, rolloverId, banked: true });
+
+  it('the normal win is banked, one entry: the split that paid the least, as when it wins alone', () => {
+    // 527 @2.96 pays 1.559,92; 473 @3.30 pays 1.560,90
+    const plan = dutchBankPlan(dutchOf('won', 'won'), none);
+    expect(plan).toEqual([{ id: 'a', patch: { rolloverId: expect.stringMatching(/^ro-/), banked: true } }]);
+    const three = [...dutchOf('won', 'won', { odds: 5 }), bet({ id: 'c', dutchId: 'd1', odds: 5, stake: 100, result: 'won', bankOnWin: true })];
+    expect(dutchBankPlan(three, none).map((p) => p.id)).toEqual(['c']);
+  });
+  it('one side banked first, then the other wins too: still one entry, the normal win', () => {
+    const [a, b] = dutchOf('won', 'won');
+    expect(dutchBankPlan([on(a!), b!], () => 1)).toEqual([]);
+    const moved = dutchBankPlan([a!, on(b!)], () => 1);
+    expect(moved.map((p) => [p.id, p.patch.banked])).toEqual([['b', false], ['a', true]]);
+    // gone on to a next leg already: that is what this dutch banked
+    expect(dutchBankPlan([a!, on(b!)], () => 2)).toEqual([]);
+  });
+  it('one flipped back to lost gives the one-win plan', () => {
+    const [, b] = dutchOf('won', 'won');
+    const [la] = dutchOf('lost', 'won');
+    const [wa, lb] = dutchOf('won', 'lost');
+    expect(dutchBankPlan([on(wa!), lb!], () => 1)).toEqual([]);
+    expect(dutchBankPlan([on(la!), b!], () => 1).map((p) => [p.id, p.patch.banked])).toEqual([['a', false], ['b', true]]);
+    // the extra banked by his answer goes back when it is no win any more; the normal win stays
+    expect(dutchBankPlan([on(wa!), on(lb!, 'ro-y')], () => 1).map((p) => [p.id, p.patch.banked])).toEqual([['b', false]]);
+  });
+  it('a void, a cash-out or a pending split takes it back', () => {
+    for (const r of ['void', 'cash-out', 'pending'] as const) {
+      const [a, b] = dutchOf('won', r);
+      expect(dutchBankPlan([on(a!), b!], () => 1).map((p) => [p.id, p.patch.banked])).toEqual([['a', false]]);
+    }
+  });
+  it('not for bonus money, a leg of a rollover, a ladder rung, no tick, or at solo level', () => {
+    expect(dutchBankPlan(dutchOf('won', 'won', { money: 'bonus' }), none)).toEqual([]);
+    expect(dutchBankPlan(dutchOf('won', 'won', { rolloverId: 'ro-shot' }), () => 3)).toEqual([]);
+    expect(dutchBankPlan(dutchOf('won', 'won', { ladder: { goalRungs: null, goalAmount: null, taken: false } }), none)).toEqual([]);
+    expect(dutchBankPlan(dutchOf('won', 'won', { bankOnWin: false }), none)).toEqual([]);
+    expect(dutchBankPlan(dutchOf('won', 'won', { odds: 3.6 }), none)).toEqual([]);
+  });
+  it('the extra keeps its ladder offer, until it is banked itself', () => {
+    const [a, b] = dutchOf('won', 'won');
+    const free = [on(a!), b!];
+    expect(dutchWins(free).map((w) => [w.key, w.amount])).toEqual([['dutch:d1', 1560.9]]);
+    const change = bankExtra(free)!;
+    expect(change.map((c) => c.id)).toEqual(['b']);
+    const both = [free[0]!, { ...free[1]!, ...change[0]!.patch }];
+    expect(dutchWins(both)).toEqual([]);
+    expect(bankExtra(both)).toBeNull();
+    expect(bankedItems(both).map((x) => x.amount).sort()).toEqual([1559.92, 1560.9]);
   });
 });
 

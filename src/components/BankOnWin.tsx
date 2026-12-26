@@ -21,7 +21,7 @@ export function BankOnWinMark({ bet, bets }: { bet?: Bet; bets?: Bet[] }) {
       title={
         bet
           ? 'Banks on win: when this bet wins it goes to Banked by itself, ready for its next leg. Click to turn it off'
-          : 'Banks if only one wins: when exactly one selection wins and the rest lose, the dutch goes to Banked by itself. Click to turn it off'
+          : 'Banks if only one wins: when one selection wins and the rest lose, the dutch goes to Banked by itself. If more win, its normal win is banked and the extra waits for your answer. Click to turn it off'
       }
       aria-label="Banks on win: turn it off"
       data-testid="bank-on-win"

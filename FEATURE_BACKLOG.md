@@ -18,20 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-238 — A ticked dutch that wins both sides: its normal win is banked, and the extra always gets an answer
-**In short:** When both sides of a "bank it if only one wins" dutch win, the dutch's normal payout is banked too, and the extra waits until you say what to do with it.
-**Batch:** C
-**Why (owner, 2026-12-26, in Claude chat):** "if a banked bet wins the one winning split get banked in this situation but its a double dutch what happens to the split that doesnt go to the ladder it should get banked too if its not shot level"; "the start ladder button/money stays available until i explicitly answer if i want to start a ladder or not even if i have multiple ladder buttons ready to start an individual ladder and if i decline then i have to decide what happens with the money and the wbesite gives me the options"; the three choices: "fine as is".
-**Read in the code (Claude chat, 2026-12-26):** `src/lib/autoBank.ts` `dutchBankPlan`: exactly one won and the rest lost banks the won split; two won banks nothing and un-banks a split banked by itself. The line is the dutch's combined odds, not a split's own.
-**What:**
-1. `dutchBankPlan`: two (or more) won and none pending, void or cashed out, on a ticked dutch below solo level (combined odds under 1.80, as today): bank the dutch's normal win, one entry, the same amount one winning split returns (`src/lib/ladderMoney.ts` already calls that part the normal win and the rest the extra).
-2. The extra keeps its "start a ladder" offer (BT-138) until answered. Several doubles at once each keep their own offer and each can start its own ladder.
-3. Saying no to the offer opens a question, it never just closes: "Bank it" (waits for a next bet like any banked win), "Add it to a ladder" (the alive and waiting ladders, BT-180) or "Keep it as a plain win".
-4. A result changed later undoes what this did, as the one-win case does today.
-5. Bonus money, a dutch inside a rollover or a ladder: unchanged (never banked by this).
-**Tests:** unit on `dutchBankPlan`: both won banks the normal win; a void or pending split banks nothing; flipping one back to lost gives the one-win plan. e2e: a double on a ticked 1.55 dutch shows a banked entry and the offer; two doubles show two offers; No asks the question and each answer lands where it says.
-**Estimate:** build ~60 min · suite ~5 min
-
 ### BT-239 — Ladders: "Alive" is the status, "Lives" is a result
 **In short:** A ladder that is not dead says "Alive" with its money; "Lives" shows only where a result goes, when a rung's bet won.
 **Batch:** D

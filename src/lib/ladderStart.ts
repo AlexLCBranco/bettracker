@@ -11,8 +11,8 @@ import { dutchExtra, dutchLadders, dutchWin } from './ladderMoney';
 import { betsOfWin, betWin } from './ladderWins';
 import { formatMoney, MONEY_SYMBOL, profitMoney } from './money';
 import { ticketView, type PPBatch, type TicketResult, type TicketView } from './pp';
-import { winLadders } from './ladderSeed';
-import { bankableResult, chainOrder, chainPending, chainSummary } from './rollover';
+import { winLadders, type LadderSeed } from './ladderSeed';
+import { bankableResult, chainOrder, chainPending, chainSummary, newRolloverId } from './rollover';
 import { betLabel } from './dutch';
 import { tidyText, type NameCasing } from './tidy';
 import type { Bet, Money } from './types';
@@ -24,6 +24,9 @@ export interface LadderFrom {
   prefill: Pick<BetForm, 'stake' | 'money' | 'book'>;
   source: WinSource;
 }
+
+/** The amount as a ladder waiting for its first bet, with no goal yet. */
+export const seedFrom = ({ prefill, source }: LadderFrom): LadderSeed => ({ id: newRolloverId(), amount: Number(prefill.stake), money: prefill.money!, book: prefill.book ?? '', source, goalRungs: null, goalAmount: null, createdAt: new Date().toISOString() });
 
 /** What a PP's win paid, and can be put on a ladder; null when it is not won, or not placed (the bankroll leaves it out). */
 export const ppPaid = (v: Pick<TicketView, 'result' | 'potential' | 'ticket'>): number | null => (v.result === 'won' && v.ticket.placed && v.potential > 0 ? v.potential : null);

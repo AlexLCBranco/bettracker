@@ -3,6 +3,7 @@
 // Applied on the server whenever a bet is saved, so every way of settling (buttons, keys, form, bulk) does it.
 import { newRolloverId, SHOT_TARGET } from './rollover';
 import { dutchLevel } from './dutchLevel';
+import { normalWin } from './ladderMoney';
 import type { Bet, BetInput, Money } from './types';
 
 /** Can this bet carry the tick: under shot odds, not bonus money, not a ladder rung, not a dutch split. */
@@ -39,22 +40,28 @@ export const dutchBankable = (d: { combined: number; money: Money; rolloverId?: 
 /** Can a split carry the tick on its own (validation: its siblings are not known there). */
 export const dutchSplitBankable = (b: Pick<BetInput, 'money' | 'ladder' | 'dutchId'>) => !!b.dutchId && b.money !== 'bonus' && !b.ladder;
 
-type Split = Pick<Bet, 'id' | 'odds' | 'money' | 'result' | 'bankOnWin' | 'rolloverId' | 'banked' | 'ladder'>;
-
 /**
- * What a ticked dutch's splits change after one of its results changed. Exactly one won and every other lost: the
- * won split is banked, as the hand Bank does it (one entry for the dutch: its return is that split's). Anything else
- * (none or two won, a void, a cash-out, still pending): a split banked by itself (no next leg yet) goes back to plain.
+ * What a ticked dutch's splits change after one of its results changed. With every split won or lost and at least one won,
+ * the dutch's normal win is banked, as the hand Bank does it: one entry, the split that won, or of two or more winners the
+ * one that paid the least (BT-238, `normalWin`; the rest is the extra, which waits for his answer: src/lib/ladderReady.ts).
+ * Anything else (none won, a void, a cash-out, still pending): a split banked by itself (no next leg yet) goes back to plain.
  * `chainSize`: how many bets share a rollover id.
  */
-export function dutchBankPlan(splits: Split[], chainSize: (rolloverId: string) => number): { id: string; patch: Pick<BetInput, 'rolloverId' | 'banked'> }[] {
+export function dutchBankPlan(splits: Bet[], chainSize: (rolloverId: string) => number): { id: string; patch: Pick<BetInput, 'rolloverId' | 'banked'> }[] {
   if (splits.length < 2 || !splits.some((s) => s.bankOnWin)) return [];
   const combined = 1 / splits.reduce((t, s) => t + 1 / s.odds, 0);
   // a dutch that is itself a rollover leg shares one rollover id on every split: never touched here
   const shared = splits.every((s) => s.rolloverId && s.rolloverId === splits[0]!.rolloverId);
   if (shared || !dutchBankable({ combined, money: splits[0]!.money }) || splits.some((s) => s.ladder)) return [];
-  const won = splits.filter((s) => s.result === 'won');
-  const oneWon = won.length === 1 && splits.every((s) => s.result === 'won' || s.result === 'lost');
-  if (oneWon) return splits.some((s) => s.rolloverId || s.banked) ? [] : [{ id: won[0]!.id, patch: { rolloverId: newRolloverId(), banked: true } }];
-  return splits.filter((s) => s.banked && s.rolloverId && chainSize(s.rolloverId) <= 1).map((s) => ({ id: s.id, patch: { rolloverId: null, banked: false } }));
+  const settled = splits.every((s) => s.result === 'won' || s.result === 'lost');
+  const normal = settled ? normalWin(splits) : null;
+  const alone = splits.filter((s) => s.banked && s.rolloverId && chainSize(s.rolloverId) <= 1);
+  // the normal win banked already: only a banked split that lost since goes back
+  const back = !normal ? alone : normal.rolloverId ? alone.filter((s) => s.result === 'lost') : alone;
+  // a win that went on to a next leg, or was closed there, is what this dutch banked: never a second one
+  const used = splits.some((s) => s.rolloverId && !back.includes(s));
+  return [
+    ...back.map((s) => ({ id: s.id, patch: { rolloverId: null, banked: false } })),
+    ...(normal && !used ? [{ id: normal.id, patch: { rolloverId: newRolloverId(), banked: true } }] : []),
+  ];
 }

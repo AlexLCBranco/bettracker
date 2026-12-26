@@ -30,7 +30,7 @@ export default function SettingsPage() {
       <h1 className="text-2xl font-bold">Settings</h1>
       <Card title="Banking">
         <Tick label="Bank a win under 1.80 by itself" on={appSettings.bankWins} onChange={(bankWins) => void saveAppSettings({ ...appSettings, bankWins })}>
-          Every new bet under 1.80 starts with “Bank it if it wins” ticked, and a dutch under 1.80 with “Bank it if only one wins”. You can still untick it on one bet. Not for bonus bets or ladders; bets already made stay as they are.
+          Every new bet under 1.80 starts with “Bank it if it wins” ticked, and a dutch under 1.80 with “Bank it if only one wins” (if both sides win, the normal win is banked and the extra waits for your answer). You can still untick it on one bet. Not for bonus bets or ladders; bets already made stay as they are.
         </Tick>
       </Card>
       <Card title="Ladders">

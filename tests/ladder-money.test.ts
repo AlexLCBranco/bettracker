@@ -53,7 +53,8 @@ describe('what triggers it', () => {
   it('nothing while a third split is pending', () => expect(dutchWin(dutchBets('D', [{ result: 'won' }, { result: 'won' }, { result: 'pending' }]))).toBeNull());
   it('nothing for a dutch in a rollover or a ladder, or with a split banked for one', () => {
     expect(dutchWin(two([{ rolloverId: 'R' }, { rolloverId: 'R' }]))).toBeNull();
-    expect(dutchWin(two([{ rolloverId: 'R', banked: true }]))).toBeNull();
+    // BT-238: its normal win banked (the first of two equal ones): the extra is still free
+    expect(dutchWin(two([{ rolloverId: 'R', banked: true }]))).toMatchObject({ amount: 150 });
     expect(dutchWin(two([{}, { rolloverId: 'R', banked: true }]))).toBeNull();
   });
 });

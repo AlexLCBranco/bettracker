@@ -38,6 +38,12 @@ export const wonSplits = (dutch: Bet[]): Bet[] => {
   return won.length >= 2 && !dutch.some((b) => b.result === 'pending') ? won : [];
 };
 
+/** The split whose payout is the dutch's normal win: the won one, or of several the one that paid the least (of equal ones, the first). */
+export function normalWin(dutch: Bet[]): Bet | null {
+  const won = chainOrder(dutch.filter((b) => b.result === 'won'));
+  return won.length ? won.reduce((m, b) => (winReturn(b) < winReturn(m) ? b : m)) : null;
+}
+
 /**
  * What a dutch won on top of its normal win: every winning payout but the smallest (of equal ones, the first split's is
  * kept). A bonus split's payout is its winnings, as real money. Splits in different money: only the real money rides. A
@@ -46,8 +52,8 @@ export const wonSplits = (dutch: Bet[]): Bet[] => {
 export function dutchExtra(dutch: Bet[]): DutchExtra | null {
   const won = chainOrder(wonSplits(dutch)).map((bet) => ({ bet, amount: winReturn(bet) }));
   if (!won.length) return null;
-  const smallest = won.reduce((m, x) => (x.amount < m.amount ? x : m));
-  let riding = won.filter((x) => x !== smallest && !x.bet.rolloverId && x.amount > 0);
+  const smallest = normalWin(dutch);
+  let riding = won.filter((x) => x.bet !== smallest && !x.bet.rolloverId && x.amount > 0);
   if (new Set(riding.map((x) => profitMoney(x.bet.money))).size > 1) riding = riding.filter((x) => profitMoney(x.bet.money) === 'real');
   if (!riding.length) return null;
   riding.sort((a, b) => b.amount - a.amount);
@@ -62,8 +68,14 @@ export function dutchExtra(dutch: Bet[]): DutchExtra | null {
   };
 }
 
-/** The same, when the dutch can start a ladder: none of it is in a rollover or a ladder already, or banked for one. */
-export const dutchWin = (dutch: Bet[]): DutchExtra | null => (dutch.some((b) => b.rolloverId) ? null : dutchExtra(dutch));
+/**
+ * The same, when the dutch can start a ladder: none of it is in a rollover or a ladder already, or banked for one. BT-238:
+ * but for its normal win, which is banked by itself: the extra is still free, whatever becomes of that shot.
+ */
+export function dutchWin(dutch: Bet[]): DutchExtra | null {
+  const kept = normalWin(dutch);
+  return dutch.some((b) => b.rolloverId && (b !== kept || b.ladder)) ? null : dutchExtra(dutch);
+}
 
 /** A dutch's win on a ladder: how much of that ladder's money it is, and the rung it went on, all its splits when that is a dutch (null: it still waits for one). */
 interface Claim {

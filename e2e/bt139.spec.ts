@@ -97,7 +97,8 @@ test('BT-139: a ready win is the same line on both pages; "View ladder" opens th
   await expect(line).toHaveCount(1);
   await page.goto('/ladders');
   await expect(line).toHaveCount(1);
-  await line.getByRole('button', { name: /Dismiss/ }).click();
+  await line.getByRole('button', { name: /^No ladder/ }).click();
+  await line.getByRole('button', { name: 'Keep it as a plain win' }).click();
   await expect(line).toHaveCount(0);
   await page.getByRole('link', { name: 'Bets', exact: true }).click();
   await expect(page.getByTestId('stats')).toBeVisible();

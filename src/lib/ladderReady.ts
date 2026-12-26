@@ -5,11 +5,11 @@
 import { winKey, type WinSource } from './betSource';
 import { dutchName, rolloverName } from './dutchName';
 import type { DutchNotes } from './dutchNotes';
-import { wonSplits } from './ladderMoney';
+import { dutchWin, wonSplits } from './ladderMoney';
 import { ladderFromDutch, ladderFromPP, laddersByWin, type LadderFrom } from './ladderStart';
 import { dutchOneWin, rolloverWin, type BetWin } from './ladderWins';
 import { ticketView, type PPBatch } from './pp';
-import { canStartLadder, chainOrder, chainsOf, ridesOn } from './rollover';
+import { canBank, canStartLadder, chainOrder, chainsOf, newRolloverId, ridesOn } from './rollover';
 import { betLabel } from './dutch';
 import { tidyText, type NameCasing } from './tidy';
 import type { Bet, Money } from './types';
@@ -62,6 +62,16 @@ export function dutchWins(bets: Bet[], notes: DutchNotes = {}, names?: NameCasin
 
 const lastDay = (bets: Bet[]) => bets.map((b) => b.gameDate || b.placedDate).sort().at(-1)!;
 const lastLogged = (bets: Bet[]) => bets.map((b) => b.createdAt).sort().at(-1)!;
+
+/**
+ * BT-238: what "Bank it" changes: each split of the extra win goes to Banked, an entry each (more than one only when three
+ * or more won). Null when there is no extra free, or one of them cannot be banked.
+ */
+export function bankExtra(dutch: Bet[]): { id: string; patch: Pick<Bet, 'rolloverId' | 'banked'> }[] | null {
+  const extra = dutchWin(dutch);
+  if (!extra || !extra.riding.every((x) => canBank(x.bet, [x.bet], dutch))) return null;
+  return extra.riding.map((x) => ({ id: x.bet.id, patch: { rolloverId: newRolloverId(), banked: true } }));
+}
 
 /** Every finished rollover that won, and every dutch won on one side. Never reminded of: a ladder starts from their row or from "New ladder". */
 export function betWins(bets: Bet[], notes: DutchNotes = {}, names?: NameCasing): ReadyWin[] {

@@ -1002,9 +1002,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
           notify((e as Error).message, 'error');
         }
       };
-      history.record({ label: `Dismissed: ladder from ${win.name}`, revert: () => put(!dismissed) });
+      history.record({ label: `${win.key.startsWith('dutch:') ? 'Kept as a plain win:' : 'Dismissed: ladder from'} ${win.name}`, revert: () => put(!dismissed) });
       void put(dismissed);
-      notify('Dismissed. "Start ladder" stays where the win is.');
+      notify(`${win.key.startsWith('dutch:') ? 'Kept as a plain win' : 'Dismissed'}. "Start ladder" stays where the win is.`);
     },
     [write, notify, history],
   );

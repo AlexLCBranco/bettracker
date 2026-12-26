@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-26
+- BT-238 — A dutch that wins both sides banks its normal win, and the extra waits for your answer (v0.291.0)
+  With "Bank it if only one wins" ticked, the normal win goes to Banked and the extra keeps its "Ladder ready" line; "No ladder…" asks what to do with it: bank it, add it to a ladder, or keep it as a plain win.
 - BT-237 — A no brainer as a rollover's next bet: the site asks where the other copy goes (v0.290.0)
   Save a no brainer on a banked win and one copy goes there; then pick another banked bet for the second copy, or keep it as a solo that is banked if it wins (closing the question saves no second copy).
 - BT-236 — Removing a leg: a small ×, and Ctrl+Z brings it back (v0.289.0)

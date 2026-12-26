@@ -362,7 +362,7 @@ function Body() {
           {canTwice && <TwiceTick on={twiceOn} onChange={setTwicePick} />}
           {twiceOn && <TwiceLine stake={numbersOk ? Math.round(total * 100) / 100 : null} money={d.money} what="dutches" />}
           {bankShown && (
-            <label className="flex w-fit items-center gap-1.5 text-sm text-zinc-300" title="When exactly one selection wins and the rest lose, the dutch's return goes to Banked by itself, ready for its next leg">
+            <label className="flex w-fit items-center gap-1.5 text-sm text-zinc-300" title="When one selection wins and the rest lose, the dutch's return goes to Banked by itself, ready for its next leg. If more win, its normal win is banked and the extra waits for your answer">
               <input type="checkbox" checked={bankOn} onChange={(e) => set('bankOnWin', e.target.checked)} aria-label="Bank it if only one wins" />
               Bank it if only one wins
             </label>
