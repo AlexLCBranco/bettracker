@@ -1,12 +1,12 @@
 // BT-213: the Ladders page's climb: its steps and its sentence.
 import { describe, expect, it } from 'vitest';
-import { climbDefault, climbText, ladderClimb } from '@/lib/ladderClimb';
+import { climbDefault, climbText, ladderClimb, stepNames } from '@/lib/ladderClimb';
 import { ladderItems } from '@/lib/ladderLog';
 import { withLadderWins } from '@/lib/ladderMoney';
 import type { LadderSeed } from '@/lib/ladderSeed';
 import { formatMoney } from '@/lib/money';
 import type { Bet, Ladder } from '@/lib/types';
-import { bet, dutchBets } from './helpers';
+import { bet, dutchBets, leg } from './helpers';
 
 const L = (over: Partial<Ladder> = {}): Ladder => ({ goalRungs: null, goalAmount: null, taken: false, ...over });
 const chain = (rungs: Partial<Bet>[], l: Partial<Ladder> = {}, id = 'lad') => rungs.map((r, i) => bet({ rolloverId: id, ladder: L(l), createdAt: `2026-12-0${i + 1}T10:00:00.000Z`, ...r }));
@@ -55,6 +55,19 @@ describe('the climb', () => {
     expect(ladderClimb(item(bonus)).steps.map((s) => s.money)).toEqual(['bonus', 'real', 'real']);
     const dutch = dutchBets('d', [{ stake: 50, odds: 3, result: 'won' }, { stake: 50, odds: 3, result: 'lost' }]).map((b) => ({ ...b, rolloverId: 'lad', ladder: L() }));
     expect(steps(dutch)).toEqual([['start', 100], ['done', 150]]);
+  });
+  it('BT-230: what each step says: a plain rung, a combination and a dutch, and the row it opens', () => {
+    const on = (i: number, over: Partial<Bet>) => bet({ rolloverId: 'lad', ladder: L(), result: 'won', createdAt: `2026-12-0${i}T10:00:00.000Z`, ...over });
+    const rungs = [
+      on(1, { id: 'a', betText: 'Wemby 30 pts', legs: [leg({ sport: 'Basketball', game: 'Spurs vs Knicks', selection: 'Wemby 30 pts' })] }),
+      on(2, { id: 'b', type: 'combination', betText: 'Celtics and Flamengo', legs: [leg({ sport: 'Basketball', game: 'Celtics vs Nets', selection: 'Celtics ML' }), leg({ sport: 'Football', game: 'Flamengo vs Palmeiras', selection: 'Flamengo' })] }),
+      ...['30 pts', '10 ass'].map((x, i) => on(3, { id: `d${i}`, dutchId: 'D', betText: `Acuff ${x}`, createdAt: `2026-12-03T10:00:0${i}.000Z`, legs: [leg({ sport: 'Basketball', game: 'Kings vs Suns', selection: `Acuff ${x}` })] })),
+      on(4, { id: 'e', betText: 'No game', result: 'pending', legs: [leg({ selection: 'No game', game: '' })] }),
+    ];
+    const said = stepNames(item(rungs));
+    expect(said.map((x) => [x.game, x.key])).toEqual([['Spurs @ Knicks', 'bet:a'], ['Celtics @ Nets · Flamengo x Palmeiras', 'bet:b'], ['Kings @ Suns', 'bet:d0'], ['', 'bet:e']]);
+    expect(said.map((x) => x.name)).toEqual(['Wemby 30 pts', 'Celtics and Flamengo', expect.stringMatching(/^Acuff 30 pts or 10 ass$/i), 'No game']);
+    expect(ladderClimb(item(rungs)).steps).toHaveLength(5);
   });
   it('with none selected: the open ladder played last, else the last finished', () => {
     const on = (id: string, day: string, result: Bet['result']) => chain([{ gameDate: day, result }], {}, id);

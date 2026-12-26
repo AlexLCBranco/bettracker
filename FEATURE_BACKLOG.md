@@ -18,16 +18,4 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-230 — "The climb": each step names its bet and game, and opens it in the log
-**In short:** Each step of the climb chart shows the rung's pick and game inside its shaded area, and a click opens that rung in the Bets log, highlighted.
-**Batch:** S
-**Why (owner, 2026-12-25, in Claude chat, on the chart):** "i think the bets and the @ of a bet should appear on that painted area of each step" and "each of those steps should be clickable and direct me to the log of that with a highlight".
-**What:**
-1. Inside each step's shaded area (`src/components/LadderClimb.tsx`): the rung's picks ("Wemby 30 pts") and under them the game ("Spurs @ Knicks"; football: home x away, BT-78). A dutch rung: its name. Text that does not fit wraps or goes smaller; never "…".
-2. The line under the title ("Acuff 30 pts or 10 ass → Wemby 30 pts") goes when every step names itself.
-3. A click on a step opens the Bets log on that rung with the row highlighted (`useOpenRow`, and `useWiden` so the money and period switches never hide it). The "Start" step opens what the ladder started from, when there is a record (`startedFrom`).
-4. Steps show a pointer and a hover state. It fetches nothing new.
-**Tests:** unit: a step's two lines for a plain rung, a dutch rung and a combination. e2e: the texts inside the steps, a click lands on the rung's row with the highlight, nothing cut @size.
-**Estimate:** build ~35 min · suite ~5 min
-
 ## Held (needs the owner's "go"; never built from "build the backlog")

@@ -1,11 +1,15 @@
 // BT-213: "The climb" on the Ladders page: one ladder as steps toward its goal, and one sentence saying where it is. No
 // money rule here: every amount is `chainSummary`'s, `ridesOn`'s or the goal bar's (src/lib/rollover.ts, src/lib/ladderBars.ts).
 
+import { rungNames } from './dutchName';
+import type { DutchNotes } from './dutchNotes';
 import { addedAt } from './ladderAdds';
 import { goalBars } from './ladderBars';
 import { isPlaying, type LadderItem } from './ladderLog';
 import { profitMoney } from './money';
-import { ladderOf, ladderProgress, ridesOn } from './rollover';
+import { chainLegs, ladderOf, ladderProgress, ridesOn } from './rollover';
+import { legGames } from './table';
+import type { NameCasing } from './tidy';
 import type { Money } from './types';
 
 export interface ClimbStep {
@@ -46,6 +50,22 @@ export function ladderClimb({ bets, summary: s }: LadderItem): Climb {
   const goal = goalAmount != null ? { amount: goalAmount, money: profitMoney(s.rungs.at(-1)!.money) } : null;
   return { steps, goal, top: Math.max(goal?.amount ?? 0, ...steps.map((x) => x.amount)) };
 }
+
+/** What a step says of its rung, and the row it opens. */
+export interface StepName {
+  /** The rung's picks; a dutch rung: its name. */
+  name: string;
+  /** "Spurs @ Knicks"; football "Flamengo x Palmeiras"; several joined by " · "; '' when none was entered. */
+  game: string;
+  /** Its row in the Bets log: a dutch rung's first split. */
+  key: string;
+}
+
+/** BT-230: one per rung, in order (a step's `rung` − 1). */
+export const stepNames = ({ summary: s }: LadderItem, notes: DutchNotes = {}, names?: NameCasing): StepName[] => {
+  const said = rungNames(s.bets, notes, names);
+  return chainLegs(s.bets).map((leg, i) => ({ name: said[i]!, game: legGames(leg.flatMap((b) => b.legs), names).join(' · '), key: `bet:${leg[0]!.id}` }));
+};
 
 /** "Rung 2 of a ladder to H$ 20.000,00: H$ 6.407,56 riding, 32% of the way." */
 export function climbText({ bets, summary: s }: LadderItem, money: (n: number, m: Money) => string): string {

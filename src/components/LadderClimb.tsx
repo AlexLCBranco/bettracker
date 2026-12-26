@@ -2,15 +2,65 @@
 
 // BT-213: "The climb": one ladder's money, rung after rung, toward its goal. Drawn from src/lib/ladderClimb.ts.
 
-import { rungNames } from '@/lib/dutchName';
-import { climbText, ladderClimb, type ClimbStep } from '@/lib/ladderClimb';
+import { useRouter } from 'next/navigation';
+import { useLayoutEffect, useRef } from 'react';
+import { climbText, ladderClimb, stepNames, type ClimbStep } from '@/lib/ladderClimb';
+import { startedFrom } from '@/lib/ladderFrom';
 import type { LadderItem } from '@/lib/ladderLog';
 import { formatMoney } from '@/lib/money';
 import type { Money } from '@/lib/types';
 import { useApp } from './AppProvider';
+import { useOpenRow } from './useOpenLadder';
 
 /** More steps than this have no room for an amount each: only the last one has it, the others say it on hover. */
 const LABELLED = 5;
+/** More steps than this are too narrow for words: the rungs are named in one line under the title. */
+const NAMED = 6;
+
+/** The plot's height in px, and how far it grows for the words: first to have them all in the painted areas, then at all. */
+const PLOT = 176;
+const PLOT_INSIDE = 264;
+const PLOT_MOST = 464;
+const SIZES = [11, 10, 9];
+
+/**
+ * BT-230: puts each step's words in its painted area, smaller where they do not fit. A step too low for them has them over
+ * its amount, clear of an amount beside it that is wider than its own step. Nothing is cut: the plot grows until every step
+ * has room. false: no height gives it, and the names go in one line instead.
+ */
+function fitNames(plot: HTMLElement): boolean {
+  const labels = [...plot.querySelectorAll<HTMLElement>('[data-over]')].map((el) => {
+    const { left, right } = el.getBoundingClientRect();
+    return { el, left, right, height: el.offsetHeight, part: Number(el.dataset.over) / 100 };
+  });
+  const steps = [...plot.querySelectorAll<HTMLElement>('[data-part]')].map((el) => {
+    const over = el.parentElement!.querySelector('[data-over]');
+    const { left, right } = el.getBoundingClientRect();
+    return { el, part: Number(el.dataset.part) / 100, label: labels.find((x) => x.el === over)!.height + 6, beside: labels.filter((x) => x.el !== over && x.left < right - 2 && x.right > left + 2) };
+  });
+  const put = (height: number, outside: boolean) =>
+    steps.every(({ el, part, label, beside }) => {
+      for (const [room, bottom] of [[height * part - 4, 2], ...(outside ? [[height * (1 - part) - label, height * part + label]] : [])] as [number, number][])
+        for (const size of SIZES) {
+          el.style.fontSize = `${size}px`;
+          el.style.bottom = `${bottom}px`;
+          el.dataset.inside = String(bottom === 2);
+          const top = bottom + el.offsetHeight;
+          if (el.offsetHeight <= room && beside.every((x) => top <= height * x.part || bottom >= height * x.part + x.height + 6)) return true;
+        }
+      return false;
+    });
+  const tries = (to: number, outside: boolean) => {
+    for (let h = PLOT; h <= to; h += 22) {
+      plot.style.height = `${h}px`;
+      if (put(h, outside)) return true;
+    }
+    return false;
+  };
+  if (tries(PLOT_INSIDE, false) || tries(PLOT_MOST, true)) return true;
+  plot.style.height = `${PLOT}px`;
+  return false;
+}
 
 const LINE: Record<ClimbStep['kind'], string> = { start: 'stroke-indigo-400', done: 'stroke-indigo-400', playing: 'stroke-indigo-300', lost: 'stroke-red-500' };
 
@@ -24,16 +74,59 @@ function stepTitle(s: ClimbStep): string {
 }
 
 export function LadderClimb({ item }: { item: LadderItem }) {
-  const { dutchNotes, names } = useApp();
+  const { bets: all, batches, dutchNotes, names } = useApp();
+  const router = useRouter();
+  const openRow = useOpenRow();
   const { steps, goal, top } = ladderClimb(item);
   const n = steps.length;
   const part = (amount: number) => (top > 0 ? (amount / top) * 100 : 0);
   const added = steps.filter((s) => s.added);
+  const rungs = stepNames(item, dutchNotes, names);
+  const named = n <= NAMED;
+  // BT-230: a click opens the rung in the Bets log; the start, what the ladder was started from (no record of it: nothing)
+  const from = startedFrom(item.bets, { bets: all, batches, dutchNotes, names });
+  const opens = (s: ClimbStep) => {
+    if (s.rung) return () => openRow(rungs[s.rung - 1]!.key, item.bets);
+    return from && (() => (from.row ? openRow(from.row.key, from.row.bets) : router.push(from.path)));
+  };
+  const plot = useRef<HTMLDivElement>(null);
+  const line = useRef<HTMLParagraphElement>(null);
+  useLayoutEffect(() => {
+    const el = plot.current;
+    if (!el) return;
+    if (!named) {
+      el.style.height = `${PLOT}px`;
+      line.current!.hidden = false;
+      return;
+    }
+    const fit = () => {
+      el.removeAttribute('data-unnamed'); // hidden words have no size
+      const fits = fitNames(el);
+      el.toggleAttribute('data-unnamed', !fits);
+      line.current!.hidden = fits;
+    };
+    fit();
+    let width = el.clientWidth;
+    const seen = new ResizeObserver(() => {
+      if (el.clientWidth === width) return;
+      width = el.clientWidth;
+      fit();
+    });
+    seen.observe(el);
+    // the app's font can come in after the first drawing, with other widths
+    let gone = false;
+    void document.fonts.ready.then(() => !gone && fit());
+    return () => {
+      gone = true;
+      seen.disconnect();
+    };
+  });
   return (
     <section className="card p-4" aria-label="The climb" data-testid="ladder-climb" data-ladder={item.id}>
       <h2 className="font-semibold">The climb</h2>
-      <p className="text-xs text-zinc-400 [overflow-wrap:anywhere]" data-testid="climb-name">
-        {rungNames(item.summary.bets, dutchNotes, names).join(' → ')}
+      {/* shown only while the steps do not name themselves */}
+      <p ref={line} className="text-xs text-zinc-400 [overflow-wrap:anywhere]" data-testid="climb-name">
+        {rungs.map((r) => r.name).join(' → ')}
       </p>
       {goal && (
         <p className="mt-3 flex items-center justify-end gap-2 text-xs tabular-nums text-zinc-300" data-testid="climb-goal">
@@ -43,14 +136,14 @@ export function LadderClimb({ item }: { item: LadderItem }) {
       )}
       {/* the room over the plot is for the amount on the highest step */}
       <div className={added.length ? 'pt-9' : 'pt-5'}>
-        <div className="relative h-44 border-b border-zinc-700">
+        <div ref={plot} className="relative h-44 border-b border-zinc-700" data-testid="climb-plot">
           <svg aria-hidden className="absolute inset-0 h-full w-full overflow-visible" viewBox={`0 0 ${n} 100`} preserveAspectRatio="none" fill="none" strokeWidth={2}>
             {steps.map((s, i) => {
               const y = 100 - part(s.amount);
               const from = i ? 100 - part(steps[i - 1]!.amount) : y;
               return (
                 <g key={s.rung}>
-                  {(s.kind === 'start' || s.kind === 'done') && <rect x={i} y={y} width={1} height={100 - y} className="fill-indigo-400/15" />}
+                  {s.kind !== 'lost' && <rect x={i} y={y} width={1} height={100 - y} className={s.kind === 'playing' ? 'fill-indigo-400/10' : 'fill-indigo-400/15'} />}
                   <path d={`M${i} ${from}V${y}H${i + 1}`} vectorEffect="non-scaling-stroke" strokeDasharray={s.kind === 'playing' ? '2 4' : undefined} className={LINE[s.kind]} />
                 </g>
               );
@@ -60,11 +153,29 @@ export function LadderClimb({ item }: { item: LadderItem }) {
           <ol className="absolute inset-0 flex">
             {steps.map((s, i) => {
               const last = i === n - 1;
+              const open = opens(s);
+              const words = s.rung ? rungs[s.rung - 1]! : null;
+              const said = [stepTitle(s), words?.name, words?.game].filter(Boolean).join(' · ');
               const align = i === 0 ? 'left-0' : last ? 'right-0' : 'left-1/2 -translate-x-1/2';
               return (
-                <li key={s.rung} className="relative flex-1 hover:bg-white/5" title={stepTitle(s)} data-testid="climb-step" data-kind={s.kind} data-amount={s.amount}>
-                  <span className="sr-only">{stepTitle(s)}</span>
-                  <span aria-hidden className={`absolute mb-1 whitespace-nowrap text-center text-[11px] leading-4 tabular-nums text-zinc-200 ${align}`} style={{ bottom: `${part(s.amount)}%` }}>
+                <li key={s.rung} className="relative min-w-0 flex-1" data-testid="climb-step" data-kind={s.kind} data-amount={s.amount}>
+                  {open ? (
+                    <button type="button" className="absolute inset-0 cursor-pointer hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-indigo-400" title={`${said} · ${s.rung ? 'open it in the Bets log' : `started from ${from!.name}`}`} onClick={open}>
+                      <span className="sr-only">{said}</span>
+                    </button>
+                  ) : (
+                    <span className="absolute inset-0" title={said}>
+                      <span className="sr-only">{said}</span>
+                    </span>
+                  )}
+                  {/* the words and the amount let the click through to the step under them */}
+                  {named && words && (
+                    <span aria-hidden className="pointer-events-none absolute inset-x-0 block px-0.5 text-center [[data-unnamed]_&]:hidden leading-[1.25] [overflow-wrap:anywhere]" data-part={part(s.amount)} data-testid="climb-words">
+                      <span className="block font-medium text-zinc-100">{words.name}</span>
+                      {words.game && <span className="block text-zinc-400">{words.game}</span>}
+                    </span>
+                  )}
+                  <span aria-hidden data-over={part(s.amount)} className={`pointer-events-none absolute mb-1 whitespace-nowrap text-center text-[11px] leading-4 tabular-nums text-zinc-200 ${align}`} style={{ bottom: `${part(s.amount)}%` }}>
                     {s.added > 0 && (
                       <span className="block text-indigo-200" data-testid="climb-added">
                         {n <= LABELLED || last ? `+${formatMoney(s.added, s.money)}` : '+'}

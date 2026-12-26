@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-26
+- BT-230 — "The climb": each step names its bet and game, and opens it in the log (v0.283.0)
+  On the Ladders page each step of the climb says its pick and game (up to 5 rungs), and a click opens that rung in the Bets log, highlighted; "Start" opens what the ladder started from.
 - Calendar: the Week box holds its four lines on a small laptop (v0.282.1)
   In a six-week month the box beside a week had no room to spare, so its text could run past the edge; its lines now sit closer together.
 - BT-229 — Ladders page: wins put on a ladder and lost are shown (v0.282.0)
