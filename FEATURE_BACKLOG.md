@@ -18,19 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-232 — A dutch fills its own market
-**In short:** The Market box of a dutch starts filled in ("Dutch pts", "Dutch 2H ass", "Dutch + …") from what its selections say.
-**Batch:** A
-**Why (owner, 2026-12-26, in Claude chat):** "if its a dutch bet than the market box should be dynamic its probably a dutch bet by itself or a dutch bet + something" (Log dutch as bets, Market(s) empty, each row's Market "—").
-**What:**
-1. In Log dutch and Edit dutch the Market(s) box and each row's Market start filled, never empty: "Dutch" plus the part of the game when it is not the full game (BT-231) plus the stat the selections share ("Dutch pts", "Dutch 2H ass"); selections with different stats: "Dutch pts / ass".
-2. A dutch whose splits are combinations with a shared leg (the owner's "dutch + something") reads "Dutch pts + ML": the dutch part, then the shared leg's market.
-3. It follows the selections while they are typed, until the owner types in the box; a typed market stays.
-4. The stat is read with the words the form already knows for a selection (pts, ass, reb, ML…). A selection it cannot read gives plain "Dutch".
-5. Market suggestions stay by sport (BT-98).
-**Tests:** unit: the market from sets of selections (same stat, two stats, 2H, shared leg, unreadable). e2e: type two selections, the box fills; type over it, it stays.
-**Estimate:** build ~35 min · suite ~5 min
-
 ### BT-233 — Special game: "Trade between both teams"
 **In short:** The list of special situations gets one more box: a trade between the two teams.
 **Batch:** A

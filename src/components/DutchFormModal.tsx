@@ -27,6 +27,7 @@ import { useDropOriginal } from './DropOriginal';
 import { OvertimePicker } from './OvertimePicker';
 import { PartChips } from './PartChips';
 import { PART_LABEL, PARTS, type GamePart } from '@/lib/part';
+import { dutchMarket, followsSelections, withoutMarkets } from '@/lib/dutchMarket';
 import { FORM_WINDOW, FormBar } from './FormBar';
 import { TwiceLine, TwiceTick } from './TwiceTick';
 import { ReasonsBox } from './ReasonsBox';
@@ -49,8 +50,12 @@ function Body() {
   const { dutchForm, bets, defaults, units, appSettings, suggestFor, createMany, update, remove, closeDutch, notify, notifySaved, undoGroup, shareActuals, nba, saveDutchNote } = useApp();
   /** BT-12: editing a logged dutch: selections, odds and stakes become editable, splits can be added and removed. */
   const edit = dutchForm!.edit;
+  // BT-232: the market is written from the selections until one is typed
+  const [autoMarket, setAutoMarket] = useState(() => followsSelections(dutchForm!.draft));
   // BT-231: an "@4q" typed in the Betting Tool is the split's part of the game
-  const [d, setD] = useState<DutchDraft>(() => cutDraftParts(dutchForm!.draft));
+  const [draft, setD] = useState<DutchDraft>(() => cutDraftParts(autoMarket ? withoutMarkets(dutchForm!.draft) : dutchForm!.draft));
+  const market = autoMarket ? dutchMarket(draft) : '';
+  const d: DutchDraft = autoMarket ? { ...draft, markets: [market] } : draft;
   const cutParts = () => setD(cutDraftParts);
   /** A total in units ("1u") is worth another amount in another money: the splits follow it. */
   const setMoney = (m: Money) => {
@@ -91,6 +96,11 @@ function Body() {
   const setLeg = (i: number, k: number, patch: Partial<DraftLeg>) =>
     setD((x) => ({ ...x, rows: x.rows.map((r, j) => (j === i ? { ...r, legs: r.legs.map((l, m) => (m === k ? { ...l, ...patch } : l)) } : r)) }));
   const setShared = (k: number, patch: Partial<DraftLeg>) => setD((x) => ({ ...x, shared: x.shared.map((l, m) => (m === k ? { ...l, ...patch } : l)) }));
+  /** What is typed in the Market(s) box takes the place of the one filled in; with none left it is filled in again. */
+  const setMarkets = (chips: string[]) => {
+    setAutoMarket(!chips.length);
+    setChips('market', autoMarket ? chips.filter((c) => c !== market) : chips);
+  };
   /** Adding or removing a chip; a removed chip is also taken off the legs that picked it. */
   const setChips = (field: PickField, chips: string[]) =>
     setD((x) => {
@@ -269,7 +279,7 @@ function Body() {
           resolved={legPicks[f]}
           label={`${label} ${f}`}
           suggest={(q) => suggestFor(f as Field, q, d.sport, leg.game || d.games[0])}
-          onPick={(v) => onPick({ [f]: v })}
+          onPick={(v) => onPick({ [f]: f === 'market' && autoMarket && v === market ? '' : v })}
         />
       </td>
     ));
@@ -316,7 +326,7 @@ function Body() {
             <ChipsField chips={d.games} onChange={(c) => setChips('game', c)} suggest={(q) => suggestFor('game', q, d.sport)} label="Game(s)" noun="game" />
           </L>
           <L label="Market(s)" group>
-            <ChipsField chips={d.markets} onChange={(c) => setChips('market', c)} suggest={(q) => suggestFor('market', q, d.sport, d.games[0])} label="Market(s)" noun="market" />
+            <ChipsField chips={d.markets} filled={autoMarket} onChange={setMarkets} suggest={(q) => suggestFor('market', q, d.sport, d.games[0])} label="Market(s)" noun="market" />
           </L>
           <L label="Placed date">
             <DateField value={d.placedDate} onChange={(v) => set('placedDate', v)} aria-label="Placed date" />
@@ -562,7 +572,7 @@ function Body() {
           {totalEditable && 'Set the total stake (money, or units like 10u): each split gets the share that makes every selection return the same. '}
           {edit && 'Saving updates the bets in place: results already set stay. A removed split deletes its bet; an added split is a new pending bet. '}
           Each selection is saved as its own {copied?.results ? '' : 'pending '}bet (a selection with legs as a combination bet at its total odds), linked as one dutch. A book, game or market you pick is copied to the rows below
-          it until you change those. The part of the game is on every split, not on a shared leg, until you change it on one.
+          it until you change those. The part of the game is on every split, not on a shared leg, until you change it on one. The market follows the selections until you type one.
         </p>
 
         <div className="rounded-md border border-zinc-800 p-3">
@@ -649,8 +659,8 @@ function LegResult({ leg, label, onResult, onChange }: { leg: DraftLeg; label: s
   );
 }
 
-/** Several values as chips: Enter or comma adds the typed value, Backspace on an empty box removes the last one. */
-function ChipsField({ chips, onChange, suggest, label, noun }: { chips: string[]; onChange(chips: string[]): void; suggest(q: string): string[]; label: string; noun: string }) {
+/** Several values as chips: Enter or comma adds the typed value, Backspace on an empty box removes the last one. `filled`: written by the app, a typed value takes its place. */
+function ChipsField({ chips, filled, onChange, suggest, label, noun }: { chips: string[]; filled?: boolean; onChange(chips: string[]): void; suggest(q: string): string[]; label: string; noun: string }) {
   const [text, setText] = useState('');
   const add = (vals: string[]) => {
     const next = [...chips];
@@ -664,16 +674,18 @@ function ChipsField({ chips, onChange, suggest, label, noun }: { chips: string[]
           {chips.map((c) => (
             <span key={c} className="inline-flex items-center gap-1 rounded bg-zinc-800 px-2 py-0.5 text-xs text-zinc-200" data-testid="chip">
               {c}
-              <button type="button" className="text-zinc-500 hover:text-white" onClick={() => onChange(chips.filter((x) => x !== c))} aria-label={`Remove ${noun} ${c}`}>
-                ×
-              </button>
+              {!filled && (
+                <button type="button" className="text-zinc-500 hover:text-white" onClick={() => onChange(chips.filter((x) => x !== c))} aria-label={`Remove ${noun} ${c}`}>
+                  ×
+                </button>
+              )}
             </span>
           ))}
         </div>
       )}
       <Autocomplete
         value={text}
-        placeholder={chips.length ? `Add another ${noun}` : `Type a ${noun}, Enter to add`}
+        placeholder={filled ? `Type another ${noun} to replace it` : chips.length ? `Add another ${noun}` : `Type a ${noun}, Enter to add`}
         onChange={(v) => {
           if (v.includes(',')) {
             const parts = v.split(',');
@@ -690,7 +702,7 @@ function ChipsField({ chips, onChange, suggest, label, noun }: { chips: string[]
             e.preventDefault();
             add([text]);
             setText('');
-          } else if (e.key === 'Backspace' && !text && chips.length) {
+          } else if (e.key === 'Backspace' && !text && chips.length && !filled) {
             e.preventDefault();
             onChange(chips.slice(0, -1));
           }

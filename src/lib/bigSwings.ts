@@ -100,7 +100,7 @@ const STATS: [string, RegExp][] = [
 ];
 
 /** The stats a text names, as one key ("pts+reb"), and its own words for them. */
-function statIn(text: string): { key: string; words: string } | null {
+export function statIn(text: string): { key: string; words: string } | null {
   const found = new Map<string, string>();
   for (const w of text.split(/[^\p{L}\p{N}]+/u)) {
     if (/^pra$/i.test(w)) for (const s of ['pts', 'reb', 'ast']) found.set(s, s);

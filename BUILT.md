@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-26
+- BT-232 — Log dutch and Edit dutch: the market fills itself in (v0.285.0)
+  The Market box starts as "Dutch pts", "Dutch 2H ass" or "Dutch pts + ML" (with a shared leg), read from the selections, and follows them until you type your own.
 - BT-231 — Log dutch and Edit dutch: the part of the game is picked once (v0.284.0)
   Pick 2H, 4Q and so on above the selections and every split gets it; one split can still have its own, and keeps it, with its "had coming in" beside it.
 - BT-230 — "The climb": each step names its bet and game, and opens it in the log (v0.283.0)
