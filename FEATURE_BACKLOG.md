@@ -126,18 +126,22 @@ Words the owner uses (keep them in the UI):
 **Tests:** e2e: the box holds "NBA", click it → every sport is listed; click "Football" → the box says Football.
 **Estimate:** build ~25 min · suite ~2 min
 
-### BT-256 — Pregame moneyline: a 20+ point lead wins the bet even when the team loses
-**In short:** A pregame NBA moneyline whose team lost but led by 20 or more at any point is settled Won and says "20+ lead".
+### BT-256 — Pregame moneyline: an early lead wins the bet (NBA 20+ points, football 2 goals)
+**In short:** A pregame moneyline whose team led by 20+ points (NBA) or by 2 goals (football) at any point is settled Won and says why, even when the team did not win.
 **Batch:** I
-**Why (owner, 2026-12-26, in Claude chat):** "pregame ml bets always have the 20+ points thing so if a team loses a game but they got a 20+ point lead at any point then the pregame bet hits DOESNT WORK FOR LIVE MLS".
+**Why (owner, 2026-12-26, in Claude chat):** "pregame ml bets always have the 20+ points thing so if a team loses a game but they got a 20+ point lead at any point then the pregame bet hits DOESNT WORK FOR LIVE MLS"; "soccer has a rule for pregame mls too with where a 2 goal difference wins the bet early".
 **What:**
-1. The rule: a PREGAME moneyline (solo, leg or dutch split) on an NBA game wins when its team wins, or when its team led by 20 points or more at any point. A LIVE moneyline never gets this.
-2. By hand: such a bet's settle menu gets "Won by 20+ lead". It settles Won at full odds and puts a "20+ lead" chip on the row and its card.
-3. Results that come in by themselves (BT-246): a pregame NBA moneyline whose team lost is not marked Lost until the biggest lead is known. Source: the same free box score BT-247 reads; whether it gives a team's largest lead was not checked. Check first. If it does: 20 or more → Won with the chip, less → Lost. If it does not, or BT-247 is not built yet: leave the bet open and list it in the "Results are in" notice as "Lost the game. Did they lead by 20+?" with "Yes, it won" / "No, it lost".
-4. A team that won is settled as today. Spreads, totals and every other sport: unchanged. (NBA only was chosen in chat, not confirmed.)
-5. Analytics counts it as a plain win; the chip is a filter word in the Bets search, nothing more.
-**Tests:** unit: pregame ML lost game + lead 22 → won; lead 19 → lost; live ML lost game + lead 25 → lost; lead unknown → stays open and is asked. e2e: "Won by 20+ lead" from the menu shows the chip.
-**Estimate:** build ~75 min · suite ~4 min
+1. The rule, one place in the code, a line per sport:
+   - NBA: a PREGAME moneyline (solo, leg or dutch split) wins when its team wins, or when its team led by 20 points or more at any point.
+   - Football: a PREGAME moneyline (the team to win) wins when its team wins, or when its team led by 2 goals or more at any point, whatever the final score (a draw or a loss after being 2-0 up is still a win).
+   - A LIVE moneyline never gets either. Spreads, totals, double chance, draw-no-bet and every other market: unchanged. Other sports: unchanged.
+2. By hand: such a bet's settle menu gets "Won by 20+ lead" (NBA) or "Won by 2-goal lead" (football). It settles Won at full odds and puts a "20+ lead" / "2-goal lead" chip on the row and its card.
+3. Results that come in by themselves (BT-246), NBA: a pregame moneyline whose team lost is not marked Lost until the biggest lead is known. Source: the same free box score BT-247 reads; whether it gives a team's largest lead was not checked. Check first. If it does: 20 or more → Won with the chip, less → Lost. If it does not, or BT-247 is not built yet: leave the bet open and list it in the "Results are in" notice as "Lost the game. Did they lead by 20+?" with "Yes, it won" / "No, it lost".
+4. Football: BT-246 reads final scores from the NBA schedule only (as built). If football results do not come in by themselves, nothing is automatic here: the menu item of step 2 is the way. If a later item brings football results in, a pregame moneyline whose team did not win is asked the same way ("Did they lead by 2 goals?") unless the source gives the goals in order, in which case it is worked out; a final score alone can prove a 2-goal lead only when the team won by 2 or more.
+5. A team that won is settled as today.
+6. Analytics counts it as a plain win; the chip is a filter word in the Bets search, nothing more.
+**Tests:** unit: NBA pregame ML lost game + lead 22 → won; lead 19 → lost; live ML lost game + lead 25 → lost; lead unknown → stays open and is asked. Football pregame ML, 2-0 up then 2-2 → won by hand with the chip; live football ML → no menu item. e2e: both menu items show their chip.
+**Estimate:** build ~90 min · suite ~4 min
 
 ### BT-257 — "What happened" says more: shots, percentage, turnovers, team numbers
 **In short:** After a game, a bet's "What happened" also shows the numbers behind it: a scorer's shots and turnovers, and both teams' shooting for a moneyline.
