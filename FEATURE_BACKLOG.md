@@ -75,8 +75,10 @@ Words the owner uses (keep them in the UI):
 1. A ladder that ended dead (`isDead`) is left out of a day's W and L wherever a day's record is shown: the Analytics calendar's day box and its day panel, and the Bets page's day band.
 2. Under the record line the day says "1 ladder death" ("2 ladder deaths"), in the dead ladder's red, on the day the ladder died.
 3. Money does not change: the day's net still has what the ladder lost.
-4. Not changed by this item: Analytics' overall win rate and Type breakdown, and the Ladders page's own record. (Chosen in chat, not confirmed by the owner: he spoke about the day's line only.)
-**Tests:** unit: a day with two lost bets and one dead ladder reads 0W-2L plus "1 ladder death", net unchanged. e2e: the calendar box shows the line.
+4. The same everywhere outside the Ladders page (owner, 2026-12-26, asked whether the death should still be a loss in Analytics' overall win rate: "no ladders are their own thing"): a dead ladder is in no W, L or win rate of the Bets page header, Analytics' Overview and its breakdowns. Where a record is shown, the death is said beside it ("0W / 2L · 1 ladder death"). The bet count still has it, and its money stays in every net.
+5. The Ladders page is the ladders' own record and does not change: there a dead ladder is a lost ladder.
+6. Not decided yet, so not changed here: whether WON and cashed ladders, and the ladders' money, also leave the main record and net. Until he says, they count as today.
+**Tests:** unit: a day with two lost bets and one dead ladder reads 0W-2L plus "1 ladder death", net unchanged; Analytics' overview win rate leaves the death out; the Ladders page record still has it as lost. e2e: the calendar box and the Bets header show the line.
 **Estimate:** build ~45 min · suite ~3 min
 
 ### BT-252 — A bet logged twice shows as two lines, not one "×2" line
