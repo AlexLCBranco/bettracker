@@ -11,6 +11,7 @@ import { isReallySolo } from './quickadd';
 import { everyLeg, nbMark, settleMarks } from './noBrainer';
 import { legMark, type OvertimeMark } from './overtime';
 import { readHad } from './had';
+import { onlyLive } from './onlyLive';
 import { editedFullOdds } from './voidLegs';
 
 export interface LegForm {
@@ -299,6 +300,9 @@ export function nextForm(f: BetForm, sizes: UnitSizes = NO_UNITS): BetForm {
   };
 }
 
+/** BT-254: a form that can only be a live bet; what is on hidden boxes (a Solo's leg rows) does not count. */
+export const formOnlyLive = (f: BetForm): boolean => onlyLive({ part: f.part, betText: f.betText, legs: f.type === 'solo' ? [{ selection: f.selection }] : typedLegs(f.legs) });
+
 /** `sizes`: the unit sizes, so a stake typed in units ("1,5u", BT-38) becomes money; a prefix ("H$2u") picks the money. */
 export function formToBet(f: BetForm, today = todayISO(), sizes: UnitSizes = NO_UNITS): Validated {
   const st = readStake(f.stake, f.money, sizes);
@@ -333,7 +337,7 @@ export function formToBet(f: BetForm, today = todayISO(), sizes: UnitSizes = NO_
     placedDate,
     gameDate,
     type: f.type,
-    situation: f.situation,
+    situation: formOnlyLive(f) ? 'live' : f.situation,
     stake,
     odds,
     result: f.result,

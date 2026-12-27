@@ -2,11 +2,12 @@
 
 // BT-94: "Fix old bets": bets from before the Part of game field whose text has "2h" / "4q" / "more (…)" in it, each
 // offered its value. Nothing changes without a click; Set (one bet) and Set all (every bet listed) are one undo step
-// each. Skip hides a bet from the list in this browser (its text only looked alike).
+// each. BT-254: over them, the bets saved as Pregame on a part of the game that cannot be, with one button for all. Skip hides a bet from the list in this browser (its text only looked alike).
 import { useMemo, useState } from 'react';
 import { useApp } from './AppProvider';
 import { formatDate } from '@/lib/dates';
 import { findOldBets, partTag } from '@/lib/part';
+import { wrongPregame } from '@/lib/onlyLive';
 import { PartTag } from './PartChips';
 
 const SKIPPED = 'bettracker.partFix.skipped';
@@ -25,8 +26,14 @@ export function FixOldBets() {
   const [open, setOpen] = useState(false);
   const [skipped, setSkipped] = useState<Set<string>>(() => (typeof window === 'undefined' ? new Set() : readSkipped()));
   const fixes = useMemo(() => findOldBets(bets).filter((f) => !skipped.has(f.bet.id)), [bets, skipped]);
-  if (!fixes.length) return null;
+  const pregame = useMemo(() => wrongPregame(bets), [bets]);
+  const [openPre, setOpenPre] = useState(false);
+  if (!fixes.length && !pregame.length) return null;
 
+  const makeLive = () => {
+    const said = `Made ${pregame.length} ${pregame.length === 1 ? 'bet' : 'bets'} Live`;
+    void undoGroup(said, undefined, () => Promise.all(pregame.map((b) => update(b.id, { situation: 'live' }, {}).catch(() => undefined)))).then(() => notify(said, 'ok', true));
+  };
   const text = (b: (typeof fixes)[number]['bet']) => b.betText || b.legs.map((l) => l.selection).filter(Boolean).join(' + ');
   const setOne = (f: (typeof fixes)[number]) => {
     void update(f.bet.id, { part: f.part, timeLeft: f.timeLeft }, { label: `Part of game set: ${text(f.bet)}` })
@@ -46,6 +53,35 @@ export function FixOldBets() {
 
   return (
     <div className="mt-4 rounded border border-zinc-800 p-3 text-sm" data-testid="fix-old-bets">
+      {pregame.length > 0 && (
+        <div className={fixes.length ? 'mb-3 border-b border-zinc-800 pb-3' : ''} data-testid="fix-pregame">
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" className="btn text-xs" aria-expanded={openPre} onClick={() => setOpenPre((o) => !o)}>
+              Fix old bets: Pregame ({pregame.length})
+            </button>
+            <span className="text-xs text-zinc-500">Saved as Pregame, on a part of the game that is placed during the game.</span>
+            {openPre && (
+              <button type="button" className="btn btn-primary ml-auto text-xs" onClick={makeLive}>
+                Make these Live
+              </button>
+            )}
+          </div>
+          {openPre && (
+            <ul className="mt-3 divide-y divide-zinc-800">
+              {pregame.map((b) => (
+                <li key={b.id} className="flex items-start gap-3 py-1.5" data-testid="fix-pregame-row">
+                  <span className="w-24 shrink-0 text-xs text-zinc-500">{formatDate(b.placedDate)}</span>
+                  <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{text(b)}</span>
+                  <span className="shrink-0 text-xs">
+                    {[...new Set([partTag(b.part, b.timeLeft), ...b.legs.map((l) => partTag(l.part, l.timeLeft))])].map((t) => t && <PartTag key={t} text={t} />)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+      {fixes.length > 0 && (
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className="btn text-xs" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
           Fix old bets ({fixes.length})
@@ -57,7 +93,8 @@ export function FixOldBets() {
           </button>
         )}
       </div>
-      {open && (
+      )}
+      {open && fixes.length > 0 && (
         <ul className="mt-3 divide-y divide-zinc-800">
           {fixes.map((f) => (
             <li key={f.bet.id} className="flex items-center gap-3 py-1.5" data-testid="fix-row">

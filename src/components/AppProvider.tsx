@@ -39,6 +39,7 @@ import { betChanges, legFromBet, legsTouched, undoChanges } from '@/lib/ppBets';
 import { applyChange, settlePatch, type SettleChange } from '@/lib/settle';
 import { dutchLadders as laddersOfDutches, withLadderWins } from '@/lib/ladderMoney';
 import type { SecondCopy } from '@/lib/secondCopy';
+import { editLive } from '@/lib/onlyLive';
 import { mirrorPatch, twinGroup, twinRow, twinsOf } from '@/lib/twice';
 import { betWins, dutchWins, ppWins, readyWins, type ReadyWin } from '@/lib/ladderReady';
 import { addsWaiting, seedWins, waitingSeeds, waitingWins, type LadderSeed } from '@/lib/ladderSeed';
@@ -695,8 +696,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const update = useCallback(
     async (id: string, raw: Partial<BetInput>, undo: UndoAs = false) => {
       // typed against the shown bet: amounts go back to the stored bet's scale (its units stay what was typed)
-      const shownPatch = tidyPatch(raw, namesRef.current);
       const before = betsRef.current.find((b) => b.id === id);
+      const tidied = tidyPatch(raw, namesRef.current);
+      // BT-254: an undo (no step of its own) puts back exactly what was there
+      const shownPatch = before && undo ? editLive(before, tidied) : tidied;
       const patch = before ? toStoredPatch(shownPatch, before, hypoUnitRef.current) : shownPatch;
       // BT-212: while its twin is the same bet, the edit is the twin's too
       const twinId = before?.pair ? twinsOf(before, nowMarked(), dutchNotesRef.current)?.get(id)?.id : undefined;

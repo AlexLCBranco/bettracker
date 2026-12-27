@@ -4,14 +4,14 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import { autoBankable, tickStarts } from '@/lib/autoBank';
 import { BankOnWinTick } from './BankOnWin';
 import { formatDate, parseDateInput, todayISO } from '@/lib/dates';
-import { blankLeg, defaultStake, editPatch, emptyLeg, formFromBet, formToBet, legChanged, legsOdds, newForm, onePick, nextForm, typedLegs, withMoney, withSizes, overridesLegs, withLegs, withNoBrainer, withPartEnding, withTwoRows, withType, type BetForm, type LegForm } from '@/lib/form';
+import { blankLeg, defaultStake, editPatch, emptyLeg, formFromBet, formOnlyLive, formToBet, legChanged, legsOdds, newForm, onePick, nextForm, typedLegs, withMoney, withSizes, overridesLegs, withLegs, withNoBrainer, withPartEnding, withTwoRows, withType, type BetForm, type LegForm } from '@/lib/form';
 import { ActualHint, PartChips } from './PartChips';
 import { pickText, readHad } from '@/lib/had';
 import { formatMoney, formatOdds, MONEY_SYMBOL, oddsFromText, parseNumber, profitMoney, winReturn } from '@/lib/money';
 import { MONEY_OPTION_LABEL, MONEY_TEXT } from './moneyStyle';
 import { BalanceHint } from './Bankroll';
 import { soloSettle } from '@/lib/actuals';
-import { BET_TYPES, RESULT_LABEL, RESULTS, SITUATIONS, type Bet, type BetInput, type PlannedPick } from '@/lib/types';
+import { BET_TYPES, RESULT_LABEL, RESULTS, type Bet, type BetInput, type PlannedPick } from '@/lib/types';
 import { clashText, teamClashes } from '@/lib/clash';
 import { goalStart, readGoal } from '@/lib/ladderGoal';
 import { quickAddLegs } from '@/lib/quickadd';
@@ -30,6 +30,7 @@ import { PictureStrip, pictureInput, type Thumb } from './Pictures';
 import { picturesIn, shrinkPicture, type Shrunk } from '@/lib/pictures';
 import { SLOT_LABEL, type Slot } from '@/lib/descriptions';
 import { Autocomplete } from './Autocomplete';
+import { SituationSelect } from './SituationSelect';
 import { SkipWhy } from './Skipped';
 import { formToSkip, newSkip } from '@/lib/skipForm';
 import { SKIP_RESULTS, type SkipResult } from '@/lib/skippedBets';
@@ -657,13 +658,7 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
             <Autocomplete value={f.book} onChange={(v) => set('book', v)} getSuggestions={(q) => suggestFor('book', q)} aria-label="Rung book" />
           </L>
           <L label="Situation" className="w-28">
-            <select className="field" value={f.situation} onChange={(e) => set('situation', e.target.value as BetForm['situation'])} aria-label="Rung situation">
-              {SITUATIONS.map((s) => (
-                <option key={s} value={s}>
-                  {s === 'pregame' ? 'Pregame' : 'Live'}
-                </option>
-              ))}
-            </select>
+            <SituationSelect value={formOnlyLive(f) ? 'live' : f.situation} onlyLive={formOnlyLive(f)} onChange={(s) => set('situation', s)} label="Rung situation" />
           </L>
           <L label="Game date" className="w-32">
             <DateField value={f.gameDate} onChange={(v) => set('gameDate', v)} aria-label="Rung game date" />
@@ -965,13 +960,7 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
             </select>
           </L>
           <L label="Situation">
-            <select className="field" value={f.situation} onChange={(e) => set('situation', e.target.value as BetForm['situation'])} aria-label="Situation">
-              {SITUATIONS.map((s) => (
-                <option key={s} value={s}>
-                  {s === 'pregame' ? 'Pregame' : 'Live'}
-                </option>
-              ))}
-            </select>
+            <SituationSelect value={formOnlyLive(f) ? 'live' : f.situation} onlyLive={formOnlyLive(f)} onChange={(s) => set('situation', s)} label="Situation" />
           </L>
           <L label="Placed date">
               <DateField value={f.placedDate} onChange={(v) => set('placedDate', v)} aria-label="Placed date" />

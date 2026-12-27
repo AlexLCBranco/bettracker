@@ -1,6 +1,6 @@
 // BT-204: pregame or live, for a bet counted as a whole: the one rule for Analytics' switch, its Situation breakdown and the
 // Bets page opened from them. A dutch is live when any of its splits is; a rollover or ladder goes by its first bet (one
-// started from a dutch split, by that dutch: the two are one bet).
+// started from a dutch split, by that dutch: the two are one bet). What can never be pregame is src/lib/onlyLive.ts.
 
 import { chainDutchIds } from './dutch';
 import { chainLegs, chainsOf, isLadder } from './rollover';

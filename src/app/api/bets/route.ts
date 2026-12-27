@@ -3,6 +3,7 @@ import { createBets, getUnitSettings, listBets } from '@/lib/server/db';
 import type { BetInput } from '@/lib/types';
 import { validateBet } from '@/lib/validate';
 import { autoBankPatch } from '@/lib/autoBank';
+import { madeLive } from '@/lib/onlyLive';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,7 +24,8 @@ export async function POST(request: Request) {
     // a new bet is never part of a split shot, whatever it was copied from
     delete v.value.splitFrom;
     // BT-87: a bet logged already won, with the tick, is banked at once
-    inputs.push({ ...v.value, ...autoBankPatch(null, v.value) });
+    // BT-254: whatever made it, a bet on a later part of the game is live
+    inputs.push(madeLive({ ...v.value, ...autoBankPatch(null, v.value) }));
   }
   // BT-212: a tie is only kept when both of its bets are made here (a bet copied from one has none)
   const ties = inputs.map((i) => i.pair);

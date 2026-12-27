@@ -101,6 +101,7 @@ import { LadderEnds } from './LadderEnds';
 import { dutchLadderPath, useOpenLadder, useOpenRow } from './useOpenLadder';
 import { startTime } from '@/lib/dayRail';
 import type { GameHead } from '@/lib/dayOrder';
+import { ONLY_LIVE, onlyLive } from '@/lib/onlyLive';
 import { useGameStart, useGameState } from './useGameStart';
 import { dutchQueue, sharedLegOf, type DutchRowAction } from '@/lib/settle';
 import { OvertimeChip } from './OvertimeChip';
@@ -204,15 +205,19 @@ function SituationTag({ bets, situation }: { bets: Bet[]; situation: Situation }
   const { update, undoGroup } = useApp();
   const live = situation === 'live';
   const to: Situation = live ? 'pregame' : 'live';
+  // BT-254: on a later part of the game: it cannot be pregame
+  const stays = live && bets.some(onlyLive);
   return (
     <button
       type="button"
-      className={`${SITUATION_TAG} py-px ${SITUATION_TONE[situation]} ${live ? 'hover:bg-red-500/30 hover:text-red-200' : 'hover:border-zinc-400 hover:text-zinc-200'}`}
-      title={live ? 'Live bet: click to switch to pregame' : 'Pregame bet: click to switch to live'}
-      aria-label={`Switch to ${to}`}
+      aria-disabled={stays || undefined}
+      className={`${SITUATION_TAG} py-px ${SITUATION_TONE[situation]} ${stays ? 'cursor-default' : live ? 'hover:bg-red-500/30 hover:text-red-200' : 'hover:border-zinc-400 hover:text-zinc-200'}`}
+      title={stays ? ONLY_LIVE : live ? 'Live bet: click to switch to pregame' : 'Pregame bet: click to switch to live'}
+      aria-label={stays ? 'Live bet' : `Switch to ${to}`}
       data-testid={live ? 'live-tag' : 'pre-tag'}
       onClick={(e) => {
         e.stopPropagation();
+        if (stays) return;
         void undoGroup(live ? 'Switched to pregame' : 'Switched to live', undefined, () => Promise.all(bets.map((b) => update(b.id, { situation: to }, {}).catch(() => undefined))));
       }}
     >

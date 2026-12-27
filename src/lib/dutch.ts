@@ -11,6 +11,7 @@ import { validateBet } from './validate';
 import { legMark, type OvertimeMark } from './overtime';
 import { cutPartEnding, readPart, type GamePart } from './part';
 import { readHad } from './had';
+import { onlyLive } from './onlyLive';
 import { nbMark } from './noBrainer';
 import type { DutchNotePatch } from './dutchNotes';
 import { inRange, type DateRange } from './period';
@@ -497,6 +498,12 @@ export function resolvedPicks(d: DutchDraft, field: PickField): { rows: Resolved
   return { rows, shared };
 }
 
+/** BT-254: a dutch with a split on a later part of the game is live as a whole. */
+export function draftOnlyLive(typed: DutchDraft): boolean {
+  const d = cutDraftParts(typed);
+  return onlyLive({ legs: [...d.rows.flatMap((r) => r.legs.map((l) => draftPart(d, l))), ...d.shared.map((l) => draftPart(d, l, true))] });
+}
+
 /** One pending bet per row (a combination when it has 2+ legs with the shared ones), all with the same new dutch id. */
 export function draftToBets(typed: DutchDraft, lastBook: string, dutchId: string, today = todayISO()): { ok: true; value: BetInput[] } | { ok: false; error: string } {
   const d = cutDraftParts(typed);
@@ -518,6 +525,7 @@ export function draftToBets(typed: DutchDraft, lastBook: string, dutchId: string
   const typedHad = [...d.rows.flatMap((r) => r.legs.map((l) => ({ l, shared: false }))), ...d.shared.map((l) => ({ l, shared: true }))];
   if (typedHad.some(({ l, shared }) => draftPart(d, l, shared).part !== 'full' && l.had?.trim() && readHad(parseNumber(l.had)) == null)) return { ok: false, error: 'Had coming in must be a number (0 or more)' };
   const books = resolvedBooks(d.rows, lastBook);
+  const situation = draftOnlyLive(d) ? 'live' : d.situation;
   const out: BetInput[] = [];
   for (const [i, r] of d.rows.entries()) {
     const result: Result = r.result ?? 'pending';
@@ -539,7 +547,7 @@ export function draftToBets(typed: DutchDraft, lastBook: string, dutchId: string
       placedDate,
       gameDate,
       type: combo ? 'combination' : 'solo',
-      situation: d.situation,
+      situation,
       stake: r.stake,
       odds: voided ? (reducedOdds(r.odds, made) ?? r.odds) : r.odds,
       ...(voided ? { fullOdds: r.odds } : {}),

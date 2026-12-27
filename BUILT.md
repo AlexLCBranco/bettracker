@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-27
+- BT-254 — A bet on a later part of the game can never be Pregame (v0.307.0)
+  A More, 2Q, 3Q, 4Q, 2H or OT bet is always Live, however it is made; bets saved before as Pregame are listed in Analytics, Part of game, "Fix old bets", with one button "Make these Live".
 - BT-253 — "By game" order: each game gets a small heading (v0.306.0)
   With a day sorted "By game", a thin line over each game says its name, start, LIVE or Final and how many bets are under it; "More than one game" and "No game" come last.
 - BT-252 — A bet logged twice shows as two lines, not one "×2" line (v0.305.0)

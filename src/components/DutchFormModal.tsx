@@ -2,10 +2,10 @@
 
 import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { Field } from '@/lib/autocomplete';
-import { cutDraftParts, draftPart, logDraft, planDutchEdit, resolvedBooks, resolvedPicks, type DraftLeg, type DutchDraft, type DutchDraftRow, type PickField, type ResolvedPick } from '@/lib/dutch';
+import { cutDraftParts, draftOnlyLive, draftPart, logDraft, planDutchEdit, resolvedBooks, resolvedPicks, type DraftLeg, type DutchDraft, type DutchDraftRow, type PickField, type ResolvedPick } from '@/lib/dutch';
 import { outcomeTable, splitTotal } from '@/lib/dutching';
 import { formatMoney, formatOdds, oddsFromText } from '@/lib/money';
-import { RESULT_LABEL, RESULTS, SITUATIONS, type Bet, type BetInput, type Money, type Result } from '@/lib/types';
+import { RESULT_LABEL, RESULTS, type Bet, type BetInput, type Money, type Result } from '@/lib/types';
 import { noteToSave, setCopiedLegResult, setSplitResult } from '@/lib/dutchCopy';
 import type { DutchNotePatch } from '@/lib/dutchNotes';
 import { moneyPreview, parseStakeText, previewText, readStake } from '@/lib/units';
@@ -14,6 +14,7 @@ import { dutchBankable, tickStarts } from '@/lib/autoBank';
 import { parseDateInput, todayISO } from '@/lib/dates';
 import { useApp } from './AppProvider';
 import { Autocomplete } from './Autocomplete';
+import { SituationSelect } from './SituationSelect';
 import { DateField } from './BetFormModal';
 import { MoneySelect } from './Money';
 import { OddsInput } from './OddsInput';
@@ -344,13 +345,7 @@ function Body() {
             <MoneySelect value={d.money} onChange={setMoney} disabled={!!d.rolloverId} />
           </L>
           <L label="Situation">
-            <select className="field" value={d.situation} onChange={(e) => set('situation', e.target.value as DutchDraft['situation'])} aria-label="Situation">
-              {SITUATIONS.map((s) => (
-                <option key={s} value={s}>
-                  {s === 'pregame' ? 'Pregame' : 'Live'}
-                </option>
-              ))}
-            </select>
+            <SituationSelect value={draftOnlyLive(d) ? 'live' : d.situation} onlyLive={draftOnlyLive(d)} onChange={(s) => set('situation', s)} label="Situation" />
           </L>
         </div>
 
