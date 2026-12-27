@@ -18,18 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-252 — A bet logged twice shows as two lines, not one "×2" line
-**In short:** A no brainer logged twice is two rows in the Bets table again, one under the other, instead of one row marked ×2.
-**Batch:** H
-**Why (owner, 2026-12-26, in Claude chat, with a picture of a "×2" row):** "I WANT IT TO SHOW LIKE 2 BETS STILL LIKE 2 LINES OF BETS NOT 1 LINE SAYING 2X".
-**What:**
-1. The Bets table (every tab) and the Ladders page stop drawing twins as one row: `mergeTwins` (`src/lib/twice.ts`, BT-212) is no longer used for the table's rows. The two bets are two full rows, next to each other, each with its own stake, result and buttons.
-2. They stay tied (`pair`): an edit on one is still written on both (`mirrorPatch`), and an action that could split them still asks through `useTwice`. Each row keeps a small "×2" chip so it is clear they are a pair; the chip's hover says "Logged twice: a change here is made on both".
-3. Stake and profit cells show each bet's own amount, never "1u ×2".
-4. Not changed: the whiteboard's and Copy cards' card (still one card with `times`), and split-shot halves (BT-149). (Chosen in chat, not confirmed: he showed the table only.)
-**Tests:** unit: a day with a pair gives two rows. e2e: log a no brainer twice → two rows; mark one Won → both read Won.
-**Estimate:** build ~50 min · suite ~4 min
-
 ### BT-253 — "By game" order: each game gets a small heading
 **In short:** With a day sorted "By game", a small line with the game's name sits over that game's bets.
 **Batch:** H

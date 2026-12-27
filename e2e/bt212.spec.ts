@@ -1,4 +1,4 @@
-// BT-212: a no brainer is logged twice with one save, and drawn as one "×2" row until the two go different ways.
+// BT-212: a no brainer is logged twice with one save, and stays tied until the two go different ways. BT-252: two rows, each with a "×2" chip.
 import { betsTagged, createBet, expect, rowMenu, saved, test } from './helpers';
 import type { Page } from '@playwright/test';
 
@@ -28,7 +28,7 @@ const add = async (page: Page, text: string, odds = '1.5') => {
   return form;
 };
 
-test('one save makes two bets in one "×2" row: settled once, edited once, rolled on one', async ({ page, request, tag }, info) => {
+test('one save makes two bets, two rows with a "×2" chip: settled once, edited once, rolled on one', async ({ page, request, tag }, info) => {
   await open(page, tag);
   const form = await add(page, `${tag} wemby 30 pts`);
   await expect(form.getByLabel('×2: log it twice')).toBeChecked();
@@ -39,9 +39,10 @@ test('one save makes two bets in one "×2" row: settled once, edited once, rolle
   await page.screenshot({ path: info.outputPath('form.png') });
   await form.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(form).toBeHidden();
-  await expect(rows(page)).toHaveCount(1);
-  await expect(rows(page).getByTestId('twice-chip')).toHaveText('×2');
-  await expect(rows(page).getByTestId('stake')).toHaveText(/ ×2$/);
+  await expect(rows(page)).toHaveCount(2);
+  await expect(rows(page).getByTestId('twice-chip')).toHaveText(['×2', '×2']);
+  await expect(rows(page).getByTestId('twice-chip').first()).toHaveAttribute('title', 'Logged twice: a change here is made on both');
+  for (const i of [0, 1]) await expect(rows(page).nth(i).getByTestId('stake')).not.toContainText('×');
   await expect(page.getByTestId('day-totals')).toContainText('2 bets');
   const all = () => betsTagged(request, tag);
   expect(await all()).toHaveLength(2);
@@ -58,8 +59,8 @@ test('one save makes two bets in one "×2" row: settled once, edited once, rolle
 
   // settled once: both; undone once: both
   await row.getByRole('button', { name: 'Mark Won' }).click();
-  await expect(row.getByTestId('result')).toHaveText('Won');
-  await expect(row.getByTestId('twice-chip')).toBeVisible();
+  await expect(rows(page).getByTestId('result')).toHaveText(['Won', 'Won']);
+  await expect(page.getByTestId('twice-chip')).toHaveCount(2);
   await saved(page);
   expect((await all()).map((b) => b.result)).toEqual(['won', 'won']);
   await page.keyboard.press('Control+z');
@@ -68,20 +69,20 @@ test('one save makes two bets in one "×2" row: settled once, edited once, rolle
   expect((await all()).map((b) => b.result)).toEqual(['pending', 'pending']);
   await row.getByRole('button', { name: 'Mark Won' }).click();
 
-  // banked both: still one row, a shot each
+  // banked both: a shot each, still tied
   await row.hover();
   await row.getByTestId('bank').click();
   await answer(page, 'Both');
-  await expect(page.getByTestId('rollover-row')).toHaveCount(1);
-  await expect(page.getByTestId('rollover-row').getByTestId('twice-chip')).toBeVisible();
+  await expect(page.getByTestId('rollover-row')).toHaveCount(2);
+  await expect(page.getByTestId('rollover-row').getByTestId('twice-chip')).toHaveCount(2);
   await saved(page);
   expect(new Set((await all()).map((b) => b.rolloverId)).size).toBe(2);
 
-  // cancelled: nothing; one: two rows from then on
-  await page.getByTestId('add-leg').click();
+  // cancelled: nothing; one: not tied from then on
+  await page.getByTestId('add-leg').first().click();
   await answer(page, 'Cancel');
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await page.getByTestId('add-leg').click();
+  await page.getByTestId('add-leg').first().click();
   await answer(page, 'Only one');
   const leg = page.getByRole('dialog', { name: 'Add rollover leg' });
   await leg.getByLabel('Odds', { exact: true }).fill('1.3');
@@ -93,14 +94,14 @@ test('one save makes two bets in one "×2" row: settled once, edited once, rolle
   await expect(page.getByTestId('twice-chip')).toHaveCount(0);
   await saved(page);
   expect(await all()).toHaveLength(3);
-  // undone: one row again
+  // undone: tied again
   await page.keyboard.press('Control+z');
-  await expect(page.getByTestId('rollover-row')).toHaveCount(1);
-  await expect(page.getByTestId('twice-chip')).toHaveCount(1);
+  await expect(page.getByTestId('rollover-row')).toHaveCount(2);
+  await expect(page.getByTestId('twice-chip')).toHaveCount(2);
   await saved(page);
 
   // on both: one leg each
-  await page.getByTestId('add-leg').click();
+  await page.getByTestId('add-leg').first().click();
   await answer(page, 'Both');
   await leg.getByLabel('Odds', { exact: true }).fill('1.3');
   await leg.getByLabel('Bet text').fill(`${tag} next`);
@@ -108,8 +109,8 @@ test('one save makes two bets in one "×2" row: settled once, edited once, rolle
   await leg.getByLabel('Game date').fill('01/01/2000');
   await leg.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(leg).toBeHidden();
-  await expect(page.getByTestId('rollover-row')).toHaveCount(1);
-  await expect(page.getByTestId('twice-chip')).toHaveCount(1);
+  await expect(page.getByTestId('rollover-row')).toHaveCount(2);
+  await expect(page.getByTestId('twice-chip')).toHaveCount(2);
   await saved(page);
   expect(await all()).toHaveLength(4);
 });
@@ -128,52 +129,52 @@ test('unticked it is one bet; quick add "#nb" makes two; cash-out and delete ask
   await expect(page.getByTestId('twice-line')).toHaveText(/^2 bets of/);
   await page.getByTestId('quick-add').press('Enter');
   const pair = rows(page).filter({ hasText: 'acuff' });
-  await expect(pair).toHaveCount(1);
-  await expect(pair.getByTestId('twice-chip')).toBeVisible();
+  await expect(pair).toHaveCount(2);
+  await expect(pair.getByTestId('twice-chip')).toHaveCount(2);
   await page.getByTestId('quick-add').blur();
 
-  // cashed out on one: two rows
-  await pair.getByRole('button', { name: 'Mark Cash-out' }).click();
+  // cashed out on one: not tied
+  await pair.first().getByRole('button', { name: 'Mark Cash-out' }).click();
   await page.getByLabel('Cash-out amount').fill('12');
   await page.getByLabel('Cash-out amount').press('Enter');
   await answer(page, 'Only one');
-  await expect(pair).toHaveCount(2);
+  await expect(pair.getByTestId('twice-chip')).toHaveCount(0);
   await saved(page);
   expect((await betsTagged(request, tag)).filter((b) => b.betText.includes('acuff')).map((b) => b.result).sort()).toEqual(['cash-out', 'pending']);
   await page.keyboard.press('Control+z');
-  await expect(pair).toHaveCount(1);
-  await expect(pair.getByTestId('twice-chip')).toBeVisible();
+  await expect(pair.getByTestId('twice-chip')).toHaveCount(2);
 
-  await rowMenu(pair, 'Delete');
+  await rowMenu(pair.first(), 'Delete');
   await answer(page, 'Only one');
   await expect(pair).toHaveCount(1);
   await expect(pair.getByTestId('twice-chip')).toHaveCount(0);
   await saved(page);
   await page.keyboard.press('Control+z');
-  await expect(pair.getByTestId('twice-chip')).toBeVisible();
+  await expect(pair.getByTestId('twice-chip')).toHaveCount(2);
   await saved(page);
-  await rowMenu(pair, 'Delete');
+  await rowMenu(pair.first(), 'Delete');
   await answer(page, 'Both');
   await expect(pair).toHaveCount(0);
   await saved(page);
   expect(await betsTagged(request, tag)).toHaveLength(1);
 });
 
-test('two typed by hand stay two rows until "Show with its twin as ×2"', async ({ page, request, tag }) => {
+test('two typed by hand are not tied until "Tie to its twin (×2)"', async ({ page, request, tag }) => {
   const same = { betText: `${tag} typed`, noBrainer: true, legs: [{ selection: `${tag} typed`, odds: 2 }] };
   await createBet(request, same);
   await createBet(request, same);
   await open(page, tag);
   await expect(rows(page)).toHaveCount(2);
-  await rowMenu(rows(page).first(), 'Show with its twin as ×2');
-  await expect(rows(page)).toHaveCount(1);
+  await expect(page.getByTestId('twice-chip')).toHaveCount(0);
+  await rowMenu(rows(page).first(), 'Tie to its twin (×2)');
+  await expect(rows(page).getByTestId('twice-chip')).toHaveCount(2);
   await saved(page);
   await page.reload();
   await page.getByLabel('Search bets').fill(tag);
-  await expect(rows(page).getByTestId('twice-chip')).toBeVisible();
+  await expect(rows(page).getByTestId('twice-chip')).toHaveCount(2);
 });
 
-test('a dutch from the Betting Tool: two dutches, one row, settled and labelled once', async ({ page, request, tag }, info) => {
+test('a dutch from the Betting Tool: two dutches, two rows, settled and labelled once', async ({ page, request, tag }, info) => {
   await page.goto('/betting-tool');
   await page.getByRole('button', { name: 'Clear all' }).click();
   await page.getByLabel('Total stake').fill('1000');
@@ -196,23 +197,23 @@ test('a dutch from the Betting Tool: two dutches, one row, settled and labelled 
   await expect(dialog).toBeHidden();
   await open(page, tag);
   const row = page.getByTestId('dutch-row');
-  await expect(row).toHaveCount(1);
-  await expect(row.getByTestId('twice-chip')).toBeVisible();
+  await expect(row).toHaveCount(2);
+  await expect(row.getByTestId('twice-chip')).toHaveCount(2);
   await expect(page.getByTestId('day-totals')).toContainText('2 bets');
   const all = () => betsTagged(request, tag);
   expect(new Set((await all()).map((b) => b.dutchId)).size).toBe(2);
 
-  await row.getByRole('button', { name: 'Dutch: pick winners' }).click();
+  await row.first().getByRole('button', { name: 'Dutch: pick winners' }).click();
   await page.getByRole('dialog', { name: 'Which splits won' }).getByRole('button', { name: /pick 1 won/ }).click();
-  await expect(row.getByTestId('result')).toHaveText('Won');
-  await expect(row.getByTestId('twice-chip')).toBeVisible();
+  await expect(row.getByTestId('result')).toHaveText(['Won', 'Won']);
+  await expect(row.getByTestId('twice-chip')).toHaveCount(2);
   await saved(page);
   expect((await all()).map((b) => b.result).sort()).toEqual(['lost', 'lost', 'won', 'won']);
   await page.screenshot({ path: info.outputPath('dutch.png') });
 
-  // a split banked on one: two rows
-  await page.locator('[data-nested]').filter({ hasText: 'pick 1' }).hover();
-  await page.locator('[data-nested]').filter({ hasText: 'pick 1' }).getByTestId('bank').click();
+  // a split banked on one: not tied
+  await page.locator('[data-nested]').filter({ hasText: 'pick 1' }).first().hover();
+  await page.locator('[data-nested]').filter({ hasText: 'pick 1' }).first().getByTestId('bank').click();
   await answer(page, 'Only one');
   await expect(row).toHaveCount(2);
   await expect(page.getByTestId('twice-chip')).toHaveCount(0);
@@ -227,7 +228,7 @@ const post = async (page: Page, bets: Record<string, unknown>[]) => {
 const pair = (page: Page, tag: string, over: Record<string, unknown> = {}, splits = 0) =>
   post(page, [1, 2].flatMap((n) => Array.from({ length: splits || 1 }, (_, i) => ({ ...(splits ? { dutchId: `${tag}-d${n}`, odds: 3 + i } : { betText: `${tag} pick` }), legs: [{ selection: `${tag} pick ${i + 1}`, odds: splits ? 3 + i : 2 }], pair: { id: `${tag}-${i}`, n }, ...over }))));
 
-test('a ladder on both is one "×2" row on the Ladders page too; one card on the whiteboard', async ({ page, request, tag }) => {
+test('a ladder on both is two ladders on the Ladders page too; one card on the whiteboard', async ({ page, request, tag }) => {
   await pair(page, tag, { result: 'won' });
   const day = async () => ((await (await request.get('/api/cards?date=2000-01-01')).json()) as { cards: { title: string; times?: number; net: number }[] }).cards.filter((c) => c.title.includes(tag));
   expect(await day()).toMatchObject([{ times: 2, net: 20 }]);
@@ -235,13 +236,14 @@ test('a ladder on both is one "×2" row on the Ladders page too; one card on the
   await rows(page).first().hover();
   await rows(page).first().getByTestId('start-ladder').click();
   await answer(page, 'Both');
-  await expect(page.getByTestId('rollover-row')).toHaveCount(1);
-  await expect(page.getByTestId('twice-chip')).toHaveCount(1);
+  await expect(page.getByTestId('rollover-row')).toHaveCount(2);
+  await expect(page.getByTestId('twice-chip')).toHaveCount(2);
   await saved(page);
   const id = (await betsTagged(request, tag))[0]!.rolloverId;
   expect(new Set((await betsTagged(request, tag)).map((b) => b.rolloverId)).size).toBe(2);
   await page.goto(`/ladders?sel=rollover:${id}`);
   await expect(page.getByTestId('ladders-open').getByTestId('rollover-row').filter({ hasText: tag })).toHaveCount(1);
+  await expect(page.getByTestId('stage-switch').getByRole('button', { name: /Ladder ×1/ }).and(page.locator(`[title*="${tag}"]`))).toHaveCount(2);
   await page.getByTestId('rung-more').click();
   await answer(page, 'Both');
   const leg = page.getByRole('dialog', { name: 'Add ladder rung' });
@@ -254,21 +256,22 @@ test('a ladder on both is one "×2" row on the Ladders page too; one card on the
   await expect(leg).toBeHidden();
   await saved(page);
   expect(await betsTagged(request, tag)).toHaveLength(4);
-  await expect(page.getByTestId('twice-chip')).toHaveCount(1);
+  await expect(page.getByTestId('ladders-open').getByTestId('twice-chip')).toHaveCount(1);
 });
 
 test('an edited or labelled dutch is edited on both; bulk makes a dutch of one of each', async ({ page, request, tag }) => {
   await pair(page, tag, {}, 2);
   await open(page, tag);
-  const row = page.getByTestId('dutch-row');
-  await expect(row).toHaveCount(1);
+  const both = page.getByTestId('dutch-row');
+  const row = both.first();
+  await expect(both).toHaveCount(2);
   await row.hover();
   await row.getByRole('button', { name: 'More dutch actions' }).click();
   await page.getByRole('menuitem', { name: 'Rename dutch' }).click();
   await page.keyboard.press('Control+a');
   await page.keyboard.type(`${tag} mine`);
   await page.keyboard.press('Enter');
-  await expect(row.getByTestId('dutch-name')).toHaveText(`${tag} mine`);
+  await expect(both.getByTestId('dutch-name')).toHaveText([`${tag} mine`, `${tag} mine`]);
   await expect(row.getByTestId('twice-chip')).toBeVisible();
   await saved(page);
 
@@ -283,14 +286,13 @@ test('an edited or labelled dutch is edited on both; bulk makes a dutch of one o
   await form.getByRole('button', { name: 'Save changes' }).click();
   await expect(form).toBeHidden();
   await saved(page);
-  await expect(row).toHaveCount(1);
-  await expect(row.getByTestId('twice-chip')).toBeVisible();
+  await expect(both.getByTestId('twice-chip')).toHaveCount(2);
   expect((await betsTagged(request, tag)).map((b) => b.odds).sort()).toEqual([4, 4, 4, 4, 6, 6]);
 
   await row.getByRole('button', { name: 'More dutch actions' }).click();
   await page.getByRole('menuitem', { name: 'Delete dutch' }).click();
   await answer(page, 'Both');
-  await expect(row).toHaveCount(0);
+  await expect(both).toHaveCount(0);
   await saved(page);
 
   await pair(page, tag, { odds: 3 });
@@ -299,7 +301,31 @@ test('an edited or labelled dutch is edited on both; bulk makes a dutch of one o
   await rows(page).first().locator('[data-col=profit]').click();
   await rows(page).nth(1).locator('[data-col=profit]').click({ modifiers: ['Control'] });
   await page.getByTestId('bulk-bar').getByRole('button', { name: 'Make dutch' }).click();
-  await expect(row).toHaveCount(1);
+  await expect(both).toHaveCount(1);
   await saved(page);
   expect((await betsTagged(request, tag)).filter((b) => b.dutchId)).toHaveLength(2);
+});
+
+test('BT-252: bulk with only one of the two ticked asks "both or one?"', async ({ page, request, tag }) => {
+  for (const n of ['a', 'b']) await pair(page, `${tag}-${n}`, { odds: 3 });
+  await open(page, tag);
+  await expect(rows(page)).toHaveCount(4);
+  const tick = async () => {
+    await rows(page).filter({ hasText: `${tag}-a` }).first().locator('[data-col=profit]').click();
+    await rows(page).filter({ hasText: `${tag}-b` }).first().locator('[data-col=profit]').click({ modifiers: ['Control'] });
+  };
+  await tick();
+  await expect(page.getByTestId('bulk-count')).toHaveText('2 selected');
+  await page.getByTestId('bulk-bar').getByRole('button', { name: 'Make dutch' }).click();
+  await answer(page, 'Both');
+  await expect(page.getByTestId('dutch-row')).toHaveCount(2);
+  await saved(page);
+  expect((await betsTagged(request, tag)).filter((b) => b.dutchId)).toHaveLength(4);
+  await page.keyboard.press('Control+z');
+  await expect(page.getByTestId('dutch-row')).toHaveCount(0);
+  await tick();
+  await page.getByTestId('bulk-bar').getByRole('button', { name: /Delete/ }).click();
+  await answer(page, 'Only one');
+  await expect(rows(page)).toHaveCount(2);
+  await expect(page.getByTestId('twice-chip')).toHaveCount(0);
 });

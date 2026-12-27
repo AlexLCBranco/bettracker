@@ -1,6 +1,6 @@
 // BT-212: a no brainer logged twice with one save. The two bets (or dutches) are ordinary bets, each in every count, total
-// and record; `Bet.pair` only ties each one to its twin. While the two are the same in everything they are drawn as one
-// row and an edit of one is an edit of both; any difference makes them two rows, by itself. Never `splitFrom`: they were
+// and record; `Bet.pair` only ties each one to its twin. They are two rows in the table (BT-252)
+// and one card; while the two are the same in everything an edit of one is an edit of both, and any difference ends that by itself. Never `splitFrom`: they were
 // never one bet.
 
 import type { DutchNotes } from './dutchNotes';
@@ -95,12 +95,18 @@ export function twinsOf(b: Bet | undefined, all: Bet[], notes: DutchNotes = {}):
   const sides: [Bet, Bet][] = [];
   for (const m of mine) {
     const t = twin(m);
-    if (!t || !theirs.includes(t) || m.pair!.n !== b.pair.n || m.splitFrom || t.splitFrom || saysOf(m) !== saysOf(t)) return null;
+    if (!t || !theirs.includes(t) || m.splitFrom || t.splitFrom || saysOf(m) !== saysOf(t)) return null;
     sides.push([m, t]);
   }
-  if (hasPictures(b.pair.n === 1 ? theirs : mine) || !groupsMatch(sides, notes)) return null;
+  if (!groupsMatch(sides, notes)) return null;
   return new Map(sides.map(([m, t]) => [m.id, t]));
 }
+
+/** Of a row and its twin's, the one that stands for both: always one of the two, whichever row its later bets were added from. */
+export const isFirst = (bets: Bet[]): boolean => {
+  const tied = bets.filter((b) => b.pair);
+  return tied.length > 0 && tied.reduce((a, b) => (b.pair!.id < a.pair!.id ? b : a)).pair!.n === 1;
+};
 
 /** The twins of these bets, in their order; null unless every one has one. */
 export function twinRow(bets: Bet[], all: Bet[], notes: DutchNotes = {}): Bet[] | null {
@@ -136,7 +142,7 @@ export function mirrorPatch(before: Bet, twin: Bet, patch: Partial<BetInput>): P
 }
 
 /**
- * "Show with its twin as ×2": another no brainer the same in everything (two typed by hand). What ties them, bet by bet;
+ * "Tie to its twin (×2)": another no brainer the same in everything (two typed by hand). What ties them, bet by bet;
  * null when there is none, or when either is one of two already.
  */
 export function findTwin(b: Bet, all: Bet[], notes: DutchNotes = {}): { id: string; pair: NonNullable<Bet['pair']> }[] | null {

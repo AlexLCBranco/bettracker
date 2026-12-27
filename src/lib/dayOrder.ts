@@ -1,11 +1,11 @@
 // BT-203: the order of a day's bets in the table. Drawing only: what moves is a whole block (a dutch with the shots it
-// started, the parts of a split shot), and no count, total or picture of cards reads the order.
+// started, the parts of a split shot, the two of a bet logged twice), and no count, total or picture of cards reads the order.
 
 import { betGames } from './dayRail';
 import { countRows, rowBets, type BetRow } from './dutch';
 import { gameMatchKey } from './gamesInvolved';
 import type { NbaSchedule } from './boxScore';
-import { blockAt, type DayGroup } from './table';
+import { blockAt, tiedRows, type DayGroup } from './table';
 import type { Bet } from './types';
 
 export const DAY_ORDERS = ['added', 'newest', 'oldest', 'game', 'start', 'wins', 'losses', 'pending', 'nb'] as const;
@@ -38,7 +38,8 @@ function blocks(rows: BetRow[]): BetRow[][] {
     if (i > 0 && (blockAt(rows, i) || (part && part === partOf(rows[i - 1]!)))) out.at(-1)!.push(r);
     else out.push([r]);
   });
-  return out;
+  // BT-252: the two of a bet logged twice are next to each other already, and stay so
+  return out.reduce<BetRow[][]>((all, b) => (all.length && tiedRows(all.at(-1)!, b) ? [...all.slice(0, -1), [...all.at(-1)!, ...b]] : [...all, b]), []);
 }
 
 /** Sorted by a text, '' last; equal ones keep their order. */

@@ -944,16 +944,16 @@ function SplitWas({ text }: { text: string }) {
 
 const halfGoes = (twin: unknown) => (twin ? ' Only the first of its 2 halves goes.' : '');
 
-/** BT-212: "Show with its twin as ×2", on a no brainer typed by hand twice. */
+/** BT-212: "Tie to its twin (×2)", on a no brainer typed by hand twice. */
 function useTwinItem(): (bets: Bet[], key: string) => MenuItem[] {
   const { bets: all, dutchNotes, update, undoGroup, notify } = useApp();
   return (bets, key) => {
     const ties = findTwin(bets[0]!, all, dutchNotes);
     if (!ties) return [];
-    const label = 'Shown with its twin as ×2';
+    const label = 'Tied to its twin (×2)';
     return [
       {
-        label: 'Show with its twin as ×2',
+        label: 'Tie to its twin (×2)',
         icon: '×',
         onClick: () => {
           void undoGroup(label, key, () => Promise.all(ties.map((t) => update(t.id, { pair: t.pair }, {}).catch(() => undefined))));
@@ -1188,7 +1188,8 @@ function DutchGroup({ bets, dutchId, twin, was, day, folds, selected, multi, des
             {pending.length > 0 && bets.some((b) => b.bankOnWin) && !bets.some((b) => b.rolloverId) && <BankOnWinMark bets={bets} />}
             <MissionMark bets={bets} />
             {label && <LabelChip label={label} bets={bets} link={groupLink(dutchNotes[dutchId])} why={whyText(label, dutchNotes[dutchId]?.labelReasons)} />}
-            {twin ? bets[0]!.pair ? <TwiceChip /> : <HalvesChip /> : <PartChip bets={bets} />}
+            {twin ? <HalvesChip /> : <PartChip bets={bets} />}
+            {twice.twins(bets) && <TwiceChip />}
             <DescriptionMark rowKey={key} bets={bets} control={desc} own={dutchTexts(dutchNotes[dutchId])} />
             {isSituation(situation) && <SituationTag bets={bets} situation={situation} />}
           </div>
@@ -1295,7 +1296,7 @@ function DutchGroup({ bets, dutchId, twin, was, day, folds, selected, multi, des
                     icon: '🗑',
                     danger: true,
                     onClick: () => {
-                      if (twin && bets[0]!.pair) return void twice.remove('Delete the dutch', bets, (own) => removeDutch(own[0]!.dutchId!));
+                      if (twice.twins(bets)) return void twice.remove('Delete the dutch', bets, (own) => removeDutch(own[0]!.dutchId!));
                       if (window.confirm(`Delete this dutch and its ${bets.length} bets (${formatMoney(s.stake, money)} in all: ${names})?${halfGoes(twin)} Ctrl+Z undoes it.`)) void removeDutch(dutchId);
                     },
                   },
@@ -1499,7 +1500,7 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, folds, selected,
           for (const b of own) await remove(b.id);
         };
         const said = `Deleted a ${ladder ? 'ladder' : 'rollover'} (${bets.length} bets)`;
-        if (twin && raw[0]!.pair) return void twice.remove(`Delete the ${ladder ? 'ladder' : 'rollover'}`, bets, (own) => undoGroup(said, undefined, () => gone(own)));
+        if (twice.twins(raw)) return void twice.remove(`Delete the ${ladder ? 'ladder' : 'rollover'}`, bets, (own) => undoGroup(said, undefined, () => gone(own)));
         if (window.confirm(`Delete this ${ladder ? 'ladder' : 'rollover'} and its ${bets.length} ${bets.length === 1 ? 'bet' : 'bets'} (${names})?${halfGoes(twin)} Ctrl+Z undoes it.`))
           void undoGroup(said, undefined, () => gone(bets));
       },
@@ -1577,7 +1578,7 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, folds, selected,
                     {ladderLegCount(bets)} legs
                   </span>
                 )}
-                {twin && raw[0]!.pair && <TwiceChip />}
+                {twice.twins(raw) && <TwiceChip />}
                 <button
                   type="button"
                   className={`whitespace-nowrap rounded px-1 text-[10px] font-bold uppercase leading-4 tracking-wide ${progress!.reached ? 'bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/30' : 'bg-indigo-500/15 text-indigo-200 hover:bg-indigo-500/30'}`}
@@ -1604,7 +1605,8 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, folds, selected,
                   </span>
                 </span>
                 <TierChip odds={s.odds} banked={isOpen} />
-                {twin ? raw[0]!.pair ? <TwiceChip /> : <HalvesChip /> : <PartChip bets={raw} />}
+                {twin ? <HalvesChip /> : <PartChip bets={raw} />}
+                {twice.twins(raw) && <TwiceChip />}
                 {whatIfButton}
               </>
             )}
@@ -2326,7 +2328,7 @@ function BetRow({ b, twin, was, day, folds, selected, multi, desc, select, settl
               {soloLeg && <HadNote leg={soloLeg} />}
               {soloLeg && <Actual leg={soloLeg} />}
               {!indent && b.splitFrom && (twin ? <HalvesChip /> : <PartChip bets={[b]} />)}
-              {!indent && b.pair && twin && <TwiceChip />}
+              {!indent && twice.twins([b]) && <TwiceChip />}
               {b.noBrainer && !nested && <NoBrainerChip />}
               {/* BT-221: a plain rung's is on its header line */}
               {!link?.under && <SwingRank bets={[b]} />}
@@ -2532,7 +2534,7 @@ function BetRow({ b, twin, was, day, folds, selected, multi, desc, select, settl
                         icon: '🗑',
                         danger: true,
                         onClick: () => {
-                          if (twin && b.pair) return void twice.remove('Delete', [b], ([x]) => remove(x!.id));
+                          if (twice.twins([b])) return void twice.remove('Delete', [b], ([x]) => remove(x!.id));
                           if (window.confirm(`Delete this bet (${formatMoney(b.stake, b.money)} @${formatOdds(b.odds)} ${text})?${halfGoes(twin)} Ctrl+Z undoes it.`)) void remove(b.id);
                         },
                       },

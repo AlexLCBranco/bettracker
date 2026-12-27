@@ -9,7 +9,7 @@ import { useApp } from './AppProvider';
 
 export function TwiceTick({ on, onChange, compact }: { on: boolean; onChange(on: boolean): void; compact?: boolean }) {
   return (
-    <label className={`flex w-fit shrink-0 items-center gap-1.5 text-amber-200 ${compact ? 'text-xs' : 'text-sm'}`} title="A no brainer is two shots: saving makes two identical bets, each with this stake, shown as one row while they stay the same">
+    <label className={`flex w-fit shrink-0 items-center gap-1.5 text-amber-200 ${compact ? 'text-xs' : 'text-sm'}`} title="A no brainer is two shots: saving makes two identical bets, each with this stake, and a change to one is made on both while they stay the same">
       <input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} aria-label="×2: log it twice" />
       {compact ? '×2' : '×2: log it twice'}
     </label>

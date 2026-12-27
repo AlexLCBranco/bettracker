@@ -54,10 +54,10 @@ export function SplitLine({ group, cols }: { group: string; cols: number }) {
   );
 }
 
-/** BT-212: two identical bets logged with one save, drawn as one row while they stay the same. */
+/** BT-212, BT-252: on each of two identical bets logged with one save, while they stay the same. */
 export function TwiceChip() {
   return (
-    <span className="ml-1 inline-block whitespace-nowrap rounded border border-amber-400/60 bg-amber-400/10 px-1 text-[10px] font-bold leading-4 text-amber-200" title="2 identical bets, each one its own in every count and total; the amounts here are one bet's. A change goes on both; banking, rolling on, a cash-out and a delete ask whether it is both or one" data-testid="twice-chip">
+    <span className="ml-1 inline-block whitespace-nowrap rounded border border-amber-400/60 bg-amber-400/10 px-1 text-[10px] font-bold leading-4 text-amber-200" title="Logged twice: a change here is made on both" data-testid="twice-chip">
       ×2
     </span>
   );

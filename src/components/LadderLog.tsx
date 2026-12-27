@@ -21,8 +21,7 @@ import { TONE_BADGE } from './tone';
 import { formatDate } from '@/lib/dates';
 import { SETTLE_KEYS } from '@/lib/settle';
 import { formatPercent } from '@/lib/stats';
-import { rowKey } from '@/lib/dutch';
-import { mergeHalves, type DayGroup } from '@/lib/table';
+import { type DayGroup } from '@/lib/table';
 import { asUnitBets, formatUnits } from '@/lib/units';
 import { moveKey } from '@/lib/view';
 import { useApp } from './AppProvider';
@@ -60,8 +59,6 @@ export function LadderLog({ openSim }: { openSim(): void }) {
   const anywhere = useMemo(() => items.length > 0 || ladderItems(bets).length > 0, [items, bets]);
   const playing = useMemo(() => items.filter(isPlaying), [items]);
   const finished = useMemo(() => items.filter((x) => !isPlaying(x)), [items]);
-  // BT-212: a ladder drawn in its twin's row is not one the arrows stop on
-  const drawnIn = useMemo(() => new Map(mergeHalves([...asDays(playing), ...asDays(finished)].flatMap((d) => d.rows), bets, dutchNotes).flatMap((x) => (x.twin ? [[rowKey(x.twin), rowKey(x.row)] as const] : []))), [playing, finished, bets, dutchNotes]);
 
   // "View ladder" on a dutch and the mark on a PP open one here: /ladders?sel=rollover:<id>
   const sel = useSearchParams().get('sel');
@@ -70,9 +67,8 @@ export function LadderLog({ openSim }: { openSim(): void }) {
   const picked = pick && (pick.sel === sel || !sel) ? pick.key : sel;
   const setPicked = (key: string | null) => setPick({ sel, key }, 'quiet');
   const find = (key: string | null) => (key ? items.find((x) => keyOf(x) === key || x.bets.some((b) => `bet:${b.id}` === key)) : undefined);
-  const at = find(picked);
-  const current = find((at && drawnIn.get(keyOf(at))) ?? picked);
-  const selected = !current ? null : current === at ? picked : keyOf(current);
+  const current = find(picked);
+  const selected = current ? picked : null;
   // BT-154: a row picked by a right-click is under the mouse: scrolling to it would close its menu
   const stay = useRef<string | null>(null);
   const select = (k: string, here = false) => {
@@ -86,7 +82,7 @@ export function LadderLog({ openSim }: { openSim(): void }) {
 
   // BT-241: the ladder the page is about: the one picked, else the last one picked, else the newest
   const seeds = useMemo(() => startingSeeds(waitingLadders, bets), [waitingLadders, bets]);
-  const alive = useMemo(() => [...playing.filter((x) => !drawnIn.has(keyOf(x))).map((x) => ({ key: keyOf(x), item: x, seed: undefined })), ...seeds.map((s) => ({ key: `rollover:${s.id}`, item: undefined, seed: s }))], [playing, drawnIn, seeds]);
+  const alive = useMemo(() => [...playing.map((x) => ({ key: keyOf(x), item: x, seed: undefined })), ...seeds.map((s) => ({ key: `rollover:${s.id}`, item: undefined, seed: s }))], [playing, seeds]);
   const [last, setLast] = useView<string | null>('ladder-stage', null);
   const pickedKey = current ? keyOf(current) : picked;
   const stage = alive.find((x) => x.key === pickedKey) ?? alive.find((x) => x.key === last) ?? alive[0];
@@ -114,13 +110,10 @@ export function LadderLog({ openSim }: { openSim(): void }) {
   const [typed, setTyped] = useState<(RungPays & { of: string }) | null>(null);
   const stageKey = stage?.key;
   const onPays = useCallback((p: RungPays | null) => setTyped(p && stageKey ? { ...p, of: stageKey } : null), [stageKey]);
-  /** The ladder and, drawn in its row, its twin (BT-212). */
-  const whole = (x: LadderItem) => [x, ...items.filter((y) => drawnIn.get(keyOf(y)) === keyOf(x))];
 
   const [all, setAll] = useView('all-finished', false);
   const showAll = all || (!!current && finished.indexOf(current) >= FINISHED_SHOWN);
-  const listed = finished.filter((x) => !drawnIn.has(keyOf(x)));
-  const shown = showAll ? listed : listed.slice(0, FINISHED_SHOWN);
+  const shown = showAll ? finished : finished.slice(0, FINISHED_SHOWN);
 
   // a settled or undone ladder stays the selected one, wherever it is listed now
   const settle = useSettle({
@@ -215,7 +208,7 @@ export function LadderLog({ openSim }: { openSim(): void }) {
         <div className="min-w-0 space-y-3">
           {stage?.item && (
             <section className="card px-2 pb-2" aria-label="Ladder alive" data-testid="ladders-open">
-              <BetTable {...table} stage days={asDays(whole(stage.item))} />
+              <BetTable {...table} stage days={asDays([stage.item])} />
             </section>
           )}
           {stage?.seed && (
@@ -254,9 +247,9 @@ export function LadderLog({ openSim }: { openSim(): void }) {
         <>
           <section className="card px-2 pb-2" aria-label="Finished ladders" data-testid="ladders-finished">
             <h2 className="px-2 py-3 font-semibold">
-              Finished <span className="text-sm font-normal text-zinc-500">· {listed.length}</span>
+              Finished <span className="text-sm font-normal text-zinc-500">· {finished.length}</span>
             </h2>
-            {!listed.length && <p className="px-2 pb-3 text-sm text-zinc-500">No ladder has finished yet.</p>}
+            {!finished.length && <p className="px-2 pb-3 text-sm text-zinc-500">No ladder has finished yet.</p>}
             <div className="divide-y divide-zinc-900 border-t border-zinc-900">
               {shown.map((x) => {
                 const key = keyOf(x);
@@ -273,7 +266,7 @@ export function LadderLog({ openSim }: { openSim(): void }) {
                     }}
                   >
                     <div className={wide ? 'grid grid-cols-[minmax(0,1416px)_minmax(0,1fr)] items-start gap-3' : 'space-y-3'}>
-                      <BetTable {...table} days={asDays(whole(x))} />
+                      <BetTable {...table} days={asDays([x])} />
                       {/* with no ladder alive the last picked one's climb is at the top */}
                       {(stage || x !== climbed) && <LadderClimb item={x} />}
                     </div>
@@ -281,9 +274,9 @@ export function LadderLog({ openSim }: { openSim(): void }) {
                 );
               })}
             </div>
-            {listed.length > shown.length && (
+            {finished.length > shown.length && (
               <button className="mt-2 px-2 text-xs text-zinc-400 hover:text-white" onClick={() => setAll(true)} data-testid="ladders-show-all">
-                Show all {listed.length}
+                Show all {finished.length}
               </button>
             )}
           </section>

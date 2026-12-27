@@ -29,10 +29,8 @@ export function useDropOriginal(ids: string[], name: string) {
       if (!ticked) return null;
       const to = await twice.ask('Delete the original', bets);
       if (!to) return false;
-      // one of two alone is the undrawn one, as with Delete on the row
-      const own = to.one && bets[0]!.pair?.n === 1 ? twice.twins(bets)! : bets;
       return async () => {
-        await gone(own);
+        await gone(bets);
         if (to.twins) await gone(to.twins);
       };
     },

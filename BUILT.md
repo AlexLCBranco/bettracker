@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-27
+- BT-252 — A bet logged twice shows as two lines, not one "×2" line (v0.305.0)
+  A no brainer logged twice is two rows, one under the other, each with its own amounts and a small "×2" chip; a change to one is still made on both.
 - BT-251 — Ladders are out of the normal record: they have their own (v0.304.0)
   No ladder counts as a win or a loss any more: a day says "1 ladder death" (or "1 ladder won") beside its record, a click opens the ladder, and the ladder box has the ladders' own record.
 - BT-250 — New ladder "From a win": a tick to put in only the winnings (v0.303.0)

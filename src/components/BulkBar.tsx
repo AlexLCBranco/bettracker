@@ -5,6 +5,7 @@ import { useApp } from './AppProvider';
 import { Autocomplete } from './Autocomplete';
 import { useCopyCards } from './CardsCopy';
 import type { Rollover } from './useRollover';
+import { isFirst } from '@/lib/twice';
 import { useTwice } from './useTwice';
 import { joinPlan } from '@/lib/ladderLegs';
 import { dutchJoinPlan } from '@/lib/dutchJoin';
@@ -25,16 +26,18 @@ const SKIP_NOTE = 'dutches, combinations with leg results, rollovers and ladders
  * Every action is ONE undo step (Ctrl+Z, or Undo in the note shown after it).
  */
 export function BulkBar({ rows, rollover, clear, fmt }: { rows: BetRow[]; rollover: Rollover; clear(): void; fmt(n: number, signed?: boolean): string }) {
-  const { update, remove, dropLadderSeed, undoGroup, notify, suggestFor, units } = useApp();
+  const { update, remove, dropLadderSeed, undoGroup, notify, askBoth, suggestFor, units } = useApp();
   const [mode, setMode] = useState<null | 'label' | 'date' | 'book' | 'ladder'>(null);
   const [text, setText] = useState('');
   const [note, setNote] = useState('');
   // the ladder copies the picks and the ticked bets stay
   const [keep, setKeep] = useState(true);
-  // BT-212: a row that is two identical bets is ticked as both; a ladder or a dutch is made of one of each
+  // BT-212: with both of a bet logged twice ticked, a ladder or a dutch is made of one of each
   const twice = useTwice();
   const picked = new Set(rows.flatMap(rowBets).map((b) => b.id));
-  const singles = rows.filter((r) => rowBets(r)[0]!.pair?.n !== 2 || !twice.twins(rowBets(r))?.every((x) => picked.has(x.id)));
+  const singles = rows.filter((r) => isFirst(rowBets(r)) || !twice.twins(rowBets(r))?.every((x) => picked.has(x.id)));
+  // BT-252: the other one of a bet logged twice, when only one of the two is ticked
+  const left = rows.filter((r) => twice.twins(rowBets(r))?.some((x) => !picked.has(x.id)));
   const t = selectionTotals(rows);
   const bets = rows.flatMap(rowBets);
   const settleable = bulkSettleable(rows);
@@ -112,7 +115,12 @@ export function BulkBar({ rows, rollover, clear, fmt }: { rows: BetRow[]; rollov
     const on = p.dutchId ? twice.twins(singles.flatMap(rowBets).filter((b) => b.dutchId === p.dutchId)) : null;
     const others = p.join.map((b) => twice.twins([b])?.[0]);
     const id2 = p.dutchId ? on?.[0]!.dutchId : crypto.randomUUID();
-    const too = id2 && others.every((b) => b) ? (others as Bet[]) : [];
+    let too = id2 && others.every((b) => b) ? (others as Bet[]) : [];
+    if (too.some((b) => !picked.has(b.id))) {
+      const answer = await askBoth('Make dutch');
+      if (!answer) return;
+      if (answer === 'one') too = [];
+    }
     clear();
     await run(p.dutchId ? `Added ${p.join.length} ${p.join.length === 1 ? 'bet' : 'bets'} to the dutch` : `Made a dutch of ${p.size} bets`, () =>
       Promise.all([...p.join.map((b) => ({ id: b.id, dutchId: id })), ...too.map((b) => ({ id: b.id, dutchId: id2! }))].map((x) => update(x.id, { dutchId: x.dutchId }, {}).catch(() => undefined))),
@@ -120,12 +128,16 @@ export function BulkBar({ rows, rollover, clear, fmt }: { rows: BetRow[]; rollov
   };
 
   const del = async () => {
-    if (!window.confirm(`Delete ${t.rows} selected ${t.rows === 1 ? 'row' : 'rows'} (${bets.length} ${bets.length === 1 ? 'bet' : 'bets'})? Ctrl+Z undoes it.`)) return;
+    const answer = left.length ? await askBoth('Delete') : 'one';
+    if (!answer) return;
+    if (!left.length && !window.confirm(`Delete ${t.rows} selected ${t.rows === 1 ? 'row' : 'rows'} (${bets.length} ${bets.length === 1 ? 'bet' : 'bets'})? Ctrl+Z undoes it.`)) return;
+    const gone = [...rows.map((r) => ({ kind: r.kind, bets: rowBets(r) })), ...(answer === 'both' ? left.map((r) => ({ kind: r.kind, bets: twice.twins(rowBets(r))! })) : [])];
+    const all = gone.flatMap((r) => r.bets);
     clear();
-    await run(`Deleted ${t.rows} rows (${bets.length} bets)`, () => {
+    await run(`Deleted ${gone.length} rows (${all.length} bets)`, () => {
       // a whole ladder goes with the money it was started with
-      for (const r of rows) if (r.kind === 'rollover') dropLadderSeed(r.rolloverId);
-      return Promise.all(bets.map((b) => remove(b.id, {})));
+      for (const r of gone) if (r.kind === 'rollover') dropLadderSeed(r.bets[0]!.rolloverId!);
+      return Promise.all(all.map((b) => remove(b.id, {})));
     });
   };
 

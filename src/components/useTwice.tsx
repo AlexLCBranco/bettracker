@@ -1,6 +1,6 @@
 'use client';
 
-// BT-212: what is done to two identical bets drawn as one row. An edit reaches both by itself (`update`); what moves a bet
+// BT-212: what is done to one of two identical bets. An edit reaches both by itself (`update`); what moves a bet
 // on (bank, the next leg, a ladder, a cash-out, a delete) asks "Both or one?" here first.
 import { useEffect, useRef } from 'react';
 import { twinRow, twinsOf } from '@/lib/twice';
@@ -12,7 +12,7 @@ type Run = (bets: Bet[]) => unknown;
 export function useTwice() {
   const { bets: all, dutchNotes, askBoth, update, undoGroup } = useApp();
   const twins = (bets: Bet[]) => twinRow(bets, all, dutchNotes);
-  /** The two are not one row any more, whatever happens to them next. */
+  /** The two are not tied any more, whatever happens to them next. */
   const apart = (bets: Bet[]) => Promise.all([...(twinsOf(bets[0], all, dutchNotes)?.keys() ?? [])].map((id) => update(id, { pair: null }, {}).catch(() => undefined)));
   return {
     twins,
@@ -44,12 +44,11 @@ export function useTwice() {
         await run(two);
       });
     },
-    /** Deletes these or their twins with them; one alone is the undrawn one (the pictures are on the other). `gone`: what was deleted. */
+    /** Deletes these, and their twins with them when he says both. */
     async remove(title: string, bets: Bet[], run: Run): Promise<void> {
       const to = await this.ask(title, bets);
       if (!to) return;
-      const second = to.one && bets[0]!.pair?.n === 1 ? twins(bets)! : bets;
-      if (!to.twins) return void (await run(second));
+      if (!to.twins) return void (await run(bets));
       await undoGroup(title, undefined, async () => {
         await run(bets);
         await run(to.twins!);
@@ -83,7 +82,7 @@ export function BothOrOne() {
     <div className="fixed inset-0 z-[60] flex items-start justify-center bg-black/70 p-4 pt-40" onMouseDown={(e) => e.target === e.currentTarget && ask.answer(null)}>
       <div role="dialog" aria-modal="true" aria-label="Both or one?" className="card w-full max-w-sm space-y-3 p-5" data-testid="both-or-one">
         <h2 className="text-base font-semibold text-zinc-100">{ask.title}: both or one?</h2>
-        <p className="text-sm text-zinc-400">This row is 2 identical bets. Choosing one makes them two rows from then on.</p>
+        <p className="text-sm text-zinc-400">This bet was logged twice. Choosing one unties the two: a change to one is not made on the other from then on.</p>
         <div className="flex flex-wrap gap-2">
           <button ref={first} type="button" className="btn btn-primary" onClick={() => ask.answer('both')}>
             Both

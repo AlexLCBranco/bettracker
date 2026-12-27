@@ -7,7 +7,7 @@ import { ladderEnds, type LadderEnd } from './ladderEnds';
 import { profit, profitMoney } from './money';
 import type { DutchNotes } from './dutchNotes';
 import { sameHalves, togetherParts } from './splitShot';
-import { twinRow } from './twice';
+import { isFirst, twinRow } from './twice';
 import { collapseRollovers } from './rollover';
 import { showGame, tidyGame, tidyNames, type NameCasing } from './tidy';
 import type { Bet, Leg, Money } from './types';
@@ -115,7 +115,7 @@ export function blockAt(rows: BetRow[], i: number): { lead: DutchRow; shots: Sho
   return i <= j + shots.length ? { lead, shots, last: i === j + shots.length } : null;
 }
 
-/** A row as drawn; `twin`: the same row of the other half of a split shot, or of the bet's twin (BT-212), drawn in this one. */
+/** A row as drawn; `twin`: the same row of the other half of a split shot, or (on a card only, BT-252) of the bet's twin, drawn in this one. */
 export interface DrawnRow {
   row: BetRow;
   twin?: BetRow;
@@ -139,8 +139,6 @@ export function mergeHalves(rows: BetRow[], all: Bet[], notes: DutchNotes = {}):
     // a half that is not all on this day is drawn on its own
     if (one.length === two.length && pairs.every(([, t]) => t)) for (const [r, t] of pairs) twins.set(r, t!);
   }
-  // BT-212: and two identical bets logged with one save
-  for (const [r, t] of twinPairs(rows, all, notes)) twins.set(r, t);
   return drawn(rows, twins);
 }
 
@@ -156,7 +154,7 @@ function twinPairs(rows: BetRow[], all: Bet[], notes: DutchNotes): Map<BetRow, B
   const tied = rows.filter((r) => rowBets(r).some((b) => b.pair));
   const place = new Map(tied.map((r) => [byIds(rowBets(r)), r]));
   for (const r of tied) {
-    if (rowBets(r)[0]!.pair?.n !== 1) continue;
+    if (!isFirst(rowBets(r))) continue;
     const two = twinRow(rowBets(r), all, notes);
     const t = two && place.get(byIds(two));
     if (t && t.kind === r.kind) out.set(r, t);
@@ -164,8 +162,29 @@ function twinPairs(rows: BetRow[], all: Bet[], notes: DutchNotes): Map<BetRow, B
   return out;
 }
 
-/** BT-212: rows with each one's twin in it (one card says both); the halves of a split shot stay rows of their own. */
+/** BT-212: rows with each one's twin in it, for cards only (one card says both): the table draws both rows (BT-252). */
 export const mergeTwins = (rows: BetRow[], all: Bet[], notes: DutchNotes = {}): DrawnRow[] => drawn(rows, twinPairs(rows, all, notes));
+
+const pairsOf = (rows: BetRow[]) => new Set(rows.flatMap(rowBets).flatMap((b) => (b.pair ? [`${b.pair.id}:${b.result}`] : [])));
+/** BT-252: whether these rows and those are the two of a bet logged twice, with the same result so far. */
+export const tiedRows = (a: BetRow[], b: BetRow[]): boolean => {
+  const ids = pairsOf(a);
+  return ids.size > 0 && [...pairsOf(b)].some((id) => ids.has(id));
+};
+
+/** BT-252: the two of a bet logged twice are next to each other, each with the shots its dutch started; the rest keep their order. */
+function togetherTwins(rows: BetRow[]): BetRow[] {
+  if (pairsOf(rows).size === 0) return rows;
+  const blocks: BetRow[][] = [];
+  rows.forEach((r, i) => (i > 0 && blockAt(rows, i) ? blocks.at(-1)!.push(r) : blocks.push([r])));
+  const done = new Set<BetRow[]>();
+  return blocks.flatMap((b) => {
+    if (done.has(b)) return [];
+    const both = [b, ...blocks.filter((x) => x !== b && !done.has(x) && tiedRows(b, x))];
+    both.forEach((x) => done.add(x));
+    return both.flat();
+  });
+}
 
 /** Rows cut into runs of one day, in the order given (a new header whenever the date changes); by bet date unless told. */
 export function dayGroups(rows: BetRow[], dateOf: (r: BetRow) => string = rowDate): DayGroup[] {
@@ -179,7 +198,7 @@ export function dayGroups(rows: BetRow[], dateOf: (r: BetRow) => string = rowDat
   // BT-251: a won bet that became a ladder's first rung is a win of its own day, wherever the ladder stands
   const won = wonRungs(rows.flatMap(rowBets));
   for (const g of out) {
-    g.rows = togetherParts(g.rows, rowBets);
+    g.rows = togetherTwins(togetherParts(g.rows, rowBets));
     // a shot under its dutch is the same bet as the dutch
     const mine = out.find((x) => x.date === g.date) === g ? won.filter((b) => gameDay(b) === g.date) : [];
     g.count = g.rows.filter((r, i) => inNormalRecord(r) && !blockAt(g.rows, i)).length + mine.length;
