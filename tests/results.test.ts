@@ -60,7 +60,7 @@ describe('the margin (BT-246)', () => {
 
 describe('results come in (BT-246)', () => {
   it('fills the score from the bet’s side and settles, home or away, won or lost', () => {
-    const bets = [ml('Celtics ML'), ml('Lakers ML'), ml('Heat ML', {}, { game: 'Knicks @ Heat' })];
+    const bets = [ml('Celtics ML'), ml('Lakers ML', { situation: 'live' }), ml('Heat ML', {}, { game: 'Knicks @ Heat' })];
     const notes = planResults(bets, ctx());
     expect(notes.map((n) => [n.kind, n.said, n.lines[0]])).toEqual([
       ['settled', 'Settled: Won', 'Celtics ML → 118-112 · won by 6'],
@@ -99,14 +99,15 @@ describe('results come in (BT-246)', () => {
     expect(after(bets, notes).map((b) => [b.result, b.cashout])).toEqual([['cash-out', 120], ['void', null], ['half-won', null]]);
   });
   it('settles the legs of a combination, and the bet with them', () => {
-    const two = (...sel: [string, string][]) => ml('', { type: 'combination', legs: sel.map(([selection, g]) => leg({ sport: 'NBA', market: 'ML', selection, game: g })) });
+    // live: a pregame one waits for the biggest lead (BT-256)
+    const two = (...sel: [string, string][]) => ml('', { situation: 'live', type: 'combination', legs: sel.map(([selection, g]) => leg({ sport: 'NBA', market: 'ML', selection, game: g })) });
     const bets = [two(['Celtics ML', 'Celtics @ Lakers'], ['Heat ML', 'Knicks @ Heat']), two(['Celtics ML', 'Celtics @ Lakers'], ['Nuggets ML', 'Nuggets @ Warriors']), two(['Lakers ML', 'Celtics @ Lakers'], ['Nuggets ML', 'Nuggets @ Warriors'])];
     const notes = planResults(bets, ctx());
     expect(notes.map((n) => n.said)).toEqual(['Settled: Won', 'Filled in', 'Settled: Lost']);
     expect(after(bets, notes).map((b) => [b.result, ...b.legs.map((l) => l.result)])).toEqual([['won', 'won', 'won'], ['pending', 'won', 'pending'], ['lost', 'lost', 'pending']]);
   });
   it('a dutch is one line, and so are two identical bets', () => {
-    const dutch = [ml('Celtics ML', { dutchId: 'd' }), ml('Lakers ML', { dutchId: 'd' })];
+    const dutch = [ml('Celtics ML', { dutchId: 'd' }), ml('Lakers ML', { dutchId: 'd', situation: 'live' })];
     const pair = ([1, 2] as const).map((n) => ml('Heat ML', { pair: { id: 'p', n } }, { game: 'Knicks @ Heat' }));
     const notes = planResults([...dutch, ...pair], ctx());
     expect(notes.map((n) => [n.key, n.bets.length])).toEqual([['dutch:d', 2], [`bet:${pair[0]!.id}`, 2]]);

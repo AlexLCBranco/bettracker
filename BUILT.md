@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-27
+- BT-256 — Pregame moneyline: an early lead wins the bet, NBA 20+ points, football 2 goals (v0.309.0)
+  A pregame moneyline whose team lost is settled Won with a "20+ lead" chip when the box score says it led by 20 or more; the ⋯ menu has "Won by 20+ lead" and, for football, "Won by 2-goal lead".
 - BT-255 — Sport, Book and Market boxes open their list on a click (v0.308.0)
   A click on the Sport or Book box lists all you have used, and on Market your 8 most used for that sport, whatever the box holds; the one in the box has a ✓.
 - BT-254 — A bet on a later part of the game can never be Pregame (v0.307.0)

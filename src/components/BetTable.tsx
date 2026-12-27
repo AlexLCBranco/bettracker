@@ -57,6 +57,7 @@ import { betResultLine, betsText, blockAt, displayGame, dutchResultLine, legGame
 import { SECTION_LABEL } from '@/lib/view';
 import type { Settler } from './useSettle';
 import { legKey, losingLegs } from '@/lib/actuals';
+import { betLead, canWinByLead, leadOf } from '@/lib/earlyLead';
 import { otherActuals } from '@/lib/sameActual';
 import { CLOSE_BY, legMargin, marginText } from '@/lib/margin';
 import { DUTCH_TYPE_LABEL, dutchLabel, dutchTexts, groupLink, rolloverLabel } from '@/lib/dutchNotes';
@@ -104,6 +105,7 @@ import type { GameHead } from '@/lib/dayOrder';
 import { ONLY_LIVE, onlyLive } from '@/lib/onlyLive';
 import { useGameStart, useGameState } from './useGameStart';
 import { dutchQueue, sharedLegOf, type DutchRowAction } from '@/lib/settle';
+import { LeadChip } from './LeadChip';
 import { OvertimeChip } from './OvertimeChip';
 
 const QUICK_RESULTS: { r: Result; key: string; cls: string }[] = [
@@ -2098,6 +2100,7 @@ function SingleLegRow({ leg: l, n, splits, groupTone: rail, last, selected, onSe
   const onPick = (r: Result) => settle.settleLeg(splits, first, at(first), r);
   const tone = resultTone(l.result);
   const board = boardMark(l, first.gameDate, nba.schedule, nba.teams);
+  const lead = leadOf(first, at(first));
   // lost on another leg, it can still be marked: the "?" is for a bet that is over
   const over = splits.every((b) => b.result !== 'pending') ? first : { ...first, result: 'pending' as const };
   return (
@@ -2133,10 +2136,11 @@ function SingleLegRow({ leg: l, n, splits, groupTone: rail, last, selected, onSe
       <td />
       <td className={CELL} data-col="result">
         <LegResult leg={l} bet={over} n={n} onPick={onPick} />
+        {lead && <LeadChip text={lead.chip} title={lead.hint} className="ml-1 align-middle" />}
         {l.overtime && <OvertimeChip mark={l.overtime} className="ml-1 align-middle" />}
       </td>
       <td className={ACTIONS}>
-        <RowMenu bare label={`Single leg ${n} actions`} onPoint={() => onSelect(true)} items={[...legItems(l, over, onPick), ...hadItem(l, () => setHadOpen(true)), ...watchItems([first], l), { label: l.noBrainer ? 'Remove no brainer' : 'Mark no brainer', icon: '★', onClick: () => void toggleNB() }]} />
+        <RowMenu bare label={`Single leg ${n} actions`} onPoint={() => onSelect(true)} items={[...legItems(l, over, onPick), ...leadItem(first, at(first), () => settle.settleLead(splits, first, at(first))), ...hadItem(l, () => setHadOpen(true)), ...watchItems([first], l), { label: l.noBrainer ? 'Remove no brainer' : 'Mark no brainer', icon: '★', onClick: () => void toggleNB() }]} />
       </td>
     </tr>
   );
@@ -2268,6 +2272,7 @@ function BetRow({ b, twin, was, day, folds, selected, multi, desc, select, settl
   const hits = comboHits(b);
   const leg0 = b.legs[0];
   const pending = b.result === 'pending';
+  const lead = betLead(b);
   const returns = pending ? `Returns ${formatMoney(winReturn(b), profitMoney(b.money))} if it wins` : undefined;
   // BT-27: the label chip (a split shows its own only when it differs from the dutch's), a solo's actual, losing legs
   const chip = b.label && !(nested && normalize(b.label) === normalize(split.sharedLabel) && !b.labelLink && !b.labelWhy && !b.labelReasons?.length) ? b.label : '';
@@ -2437,6 +2442,7 @@ function BetRow({ b, twin, was, day, folds, selected, multi, desc, select, settl
             settle.wouldHave(b, w);
           }} />
           {/* BT-104: inside the fixed-width result column, so no column moves */}
+          {lead && <LeadChip text={lead.chip} title={lead.hint} className="ml-1 align-middle" />}
           {b.overtime && <OvertimeChip mark={b.overtime} className="ml-1 align-middle" />}
         </td>
         <td className={ACTIONS}>
@@ -2595,6 +2601,7 @@ function BetRow({ b, twin, was, day, folds, selected, multi, desc, select, settl
           const legLost = l.result === 'lost' || l.result === 'half-lost';
           // BT-170, BT-242: the leg's game on the whiteboard (its name stays the box that is edited)
           const board = boardMark(l, b.gameDate, nba.schedule, nba.teams);
+          const legLead = leadOf(b, i);
           return (
             <tr key={l.id} className={`group ${ROW} text-xs`} data-no-brainer={(combo && l.noBrainer && !nested) || undefined} data-testid="leg-row" data-leg-of={b.id} data-lost={legLost || undefined} data-tone={lt}>
               <td className={`relative px-1 ${TONE_EDGE[lt]}`}>
@@ -2626,6 +2633,7 @@ function BetRow({ b, twin, was, day, folds, selected, multi, desc, select, settl
               <td />
               <td className={CELL} data-col="result">
                 <LegResult leg={l} bet={b} n={i + 1} onPick={(r) => settle.settleLeg(group, b, i, r)} />
+                {legLead && <LeadChip text={legLead.chip} title={legLead.hint} className="ml-1 align-middle" />}
                 {l.overtime && <OvertimeChip mark={l.overtime} className="ml-1 align-middle" />}
               </td>
               {/* a dutch is marked as a whole, on its own row */}
@@ -2641,6 +2649,7 @@ function BetRow({ b, twin, was, day, folds, selected, multi, desc, select, settl
                   onPoint={() => select(rowId, true)}
                   items={[
                     ...legItems(l, b, (r) => settle.settleLeg(group, b, i, r)),
+                    ...(combo ? leadItem(b, i, () => settle.settleLead(group, b, i)) : []),
                     ...hadItem(l, () => setHadOpen(i)),
                     ...(combo && !nested ? [{ label: l.noBrainer ? 'Remove no brainer' : 'Mark no brainer', icon: '★', onClick: () => toggleLegNB(b, i) }] : []),
                     { label: 'Edit bet', icon: '✎', onClick: () => openEdit(b) },
@@ -3095,15 +3104,23 @@ function DutchNameInput({ value, onDone }: { value: string; onDone(v: string | n
 const RESULT_ICON: Partial<Record<Result, string>> = { won: '✓', lost: '✕', void: '○', 'cash-out': 'C', 'half-won': '½', 'half-lost': '½', pending: '?' };
 
 /** BT-154: a pending bet settled from its menu, by the same code as its buttons. */
-const settleItems = (b: Bet, settle: Settler, group: Bet[]): MenuItem[] =>
-  b.result !== 'pending'
+const settleItems = (b: Bet, settle: Settler, group: Bet[]): MenuItem[] => [
+  ...(b.result !== 'pending'
     ? []
     : (['won', 'lost', 'void', 'cash-out', 'half-won', 'half-lost'] as const).map((r) => ({
         label: RESULT_LABEL[r],
         icon: RESULT_ICON[r]!,
         settle: true,
         onClick: () => (r === 'cash-out' ? settle.startCashout(b.id) : settle.settleBet(b, r, null, group)),
-      }));
+      }))),
+  ...(b.type === 'solo' ? leadItem(b, 0, () => settle.settleLead(group, b, 0)) : []),
+];
+
+/** BT-256: "Won by 20+ lead", on a pregame moneyline only. */
+const leadItem = (b: Bet, i: number, onClick: () => void): MenuItem[] => {
+  const rule = canWinByLead(b, i);
+  return rule ? [{ label: rule.menu, icon: '✓', settle: true, onClick }] : [];
+};
 
 /** BT-154: the same for a dutch: which of its splits won (each by name while they are few; the "Pick W…" button takes any set). */
 function dutchSettleItems(dutchId: string, bets: Bet[], settle: Settler): MenuItem[] {

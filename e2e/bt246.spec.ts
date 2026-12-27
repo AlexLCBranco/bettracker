@@ -21,8 +21,8 @@ test('BT-246: results come in, are said until closed, and each can be undone', a
   await page.clock.setFixedTime(new Date('2026-12-28T12:00:00-03:00'));
   const make = (selection: string, on: string, over = {}) => createBet(request, { book: tag, placedDate: DAY, gameDate: DAY, legs: [{ sport: 'NBA', game: on, market: 'ML', selection, odds: 2 }], ...over });
   const open = await make('Celtics ML', 'Celtics @ Lakers');
-  const wrong = await make('Heat ML', 'Knicks @ Heat', { result: 'won' });
-  const typed = await make('Lakers ML', 'Celtics @ Lakers', { legs: [{ sport: 'NBA', game: 'Celtics @ Lakers', market: 'ML', selection: 'Lakers ML', odds: 2, actual: 'my words' }] });
+  const wrong = await make('Heat ML', 'Knicks @ Heat', { result: 'won', situation: 'live' });
+  const typed = await make('Lakers ML', 'Celtics @ Lakers', { situation: 'live', legs: [{ sport: 'NBA', game: 'Celtics @ Lakers', market: 'ML', selection: 'Lakers ML', odds: 2, actual: 'my words' }] });
   const spread = await make('Celtics -3.5', 'Celtics @ Lakers', { legs: [{ sport: 'NBA', game: 'Celtics @ Lakers', market: 'Spread', selection: 'Celtics -3.5', odds: 2 }] });
   const row = (id: string) => page.locator(`tr[data-bet-id="${id}"]`);
   const notice = page.getByTestId('results-in');

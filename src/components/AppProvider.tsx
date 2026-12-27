@@ -45,8 +45,8 @@ import { betWins, dutchWins, ppWins, readyWins, type ReadyWin } from '@/lib/ladd
 import { addsWaiting, seedWins, waitingSeeds, waitingWins, type LadderSeed } from '@/lib/ladderSeed';
 import { laddersByWin } from '@/lib/ladderStart';
 import { formatMoney } from '@/lib/money';
-import type { BoxScores } from '@/lib/playerBox';
-import { boxesNeeded, planResults, type ResultNote } from '@/lib/results';
+import { BOX_VERSION, type BoxScores } from '@/lib/playerBox';
+import { answerAsk, boxesNeeded, planResults, type Ask, type ResultNote } from '@/lib/results';
 
 /** How a write goes into the undo history: false keeps it out (a step recorded elsewhere covers it). */
 export type UndoAs = false | { label?: string; key?: string };
@@ -243,6 +243,8 @@ interface AppCtx {
   resultNotes: ResultNote[];
   undoResults(ids: string[]): void;
   seeResults(ids: string[]): void;
+  /** BT-256: "Did they lead by 20+?": settles the picks the notice asks about. */
+  answerResult(ask: Ask, yes: boolean): void;
   setLabelTone(label: string, tone: LabelTone): Promise<void>;
   /** Gives the older bets of a money type (no unit size) its current unit size; returns how many changed. */
   applyUnits(money: Money): Promise<number>;
@@ -1348,11 +1350,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     settling.current = true;
     // BT-247: the box scores first, so a night is one notice; without them the moneylines still come in
     const ids = boxesNeeded(betsRef.current, context);
-    const reading: Promise<BoxScores> = ids.length ? fetch(withBase(`/api/box-scores?ids=${ids.join(',')}`)).then((r) => (r.ok ? r.json() : {})).catch(() => ({})) : Promise.resolve({});
+    const reading: Promise<BoxScores | undefined> = ids.length ? fetch(withBase(`/api/box-scores?ids=${ids.join(',')}&v=${BOX_VERSION}`)).then((r) => (r.ok ? r.json() : undefined)).catch(() => undefined) : Promise.resolve({});
     reading
       .then(async (boxes) => {
         const all = betsRef.current;
-        const notes = planResults(all, { ...context, boxes });
+        const notes = planResults(all, { ...context, boxes, asked: ids });
         if (!notes.length) return;
         const changed = await sendResults('POST', { notes });
         // BT-136: like a result marked by hand, offered to the PP batch the bet came from
@@ -1378,6 +1380,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
       });
     },
     [sendResults, notify],
+  );
+  const answerResult = useCallback(
+    (ask: Ask, yes: boolean) => {
+      const changes = answerAsk(ask, betsRef.current, yes);
+      void undoGroup(yes ? 'Won by the lead' : 'Lost, no lead', undefined, () => Promise.all(changes.map((c) => update(c.id, settlePatch(c), {}).catch(() => undefined))));
+    },
+    [undoGroup, update],
   );
   const setLabelTone = useCallback(
     async (label: string, tone: LabelTone) => {
@@ -1631,6 +1640,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     resultNotes,
     undoResults,
     seeResults,
+    answerResult,
     changeSameNames,
     setLabelTone,
     lowestBets,

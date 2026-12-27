@@ -11,6 +11,8 @@ import { readSplitFrom } from './splitShot';
 import { readPair } from './pair';
 import { readAdded, withAdded } from './ladderAdds';
 import { readPlanned, withPlanned } from './ladderPlan';
+import { earlyRule } from './earlyLead';
+import { factsMark, withoutLead } from './facts';
 import { hadMark, readHad } from './had';
 import { reasonsFor } from './labelReasons';
 import { cleanWhy } from './labelWhy';
@@ -106,7 +108,7 @@ export function validateBet(raw: unknown): Validated {
     const lp = readGamePart(lr.part, lr.timeLeft, str(lr.selection), lr.had);
     if (typeof lp === 'string') return { ok: false, error: lp };
     if (lp.cut && !legCut) legCut = { part: lp.part, timeLeft: lp.timeLeft, had: lp.had };
-    legs.push({ sport: str(lr.sport), game: str(lr.game), market: str(lr.market), selection: lp.text, odds: legOdds, result: legResult, actual: str(lr.actual).slice(0, 200), part: lp.part, timeLeft: lp.timeLeft, ...hadMark(lp.had), ...legMark(readOvertime(lr.overtime, legResult)), ...nbMark(lr.noBrainer) });
+    legs.push({ sport: str(lr.sport), game: str(lr.game), market: str(lr.market), selection: lp.text, odds: legOdds, result: legResult, actual: str(lr.actual).slice(0, 200), part: lp.part, timeLeft: lp.timeLeft, ...hadMark(lp.had), ...legMark(readOvertime(lr.overtime, legResult)), ...nbMark(lr.noBrainer), ...factsMark(lr.facts as Leg['facts']) });
   }
 
   const gp = readGamePart(r.part, r.timeLeft, str(r.betText), r.had);
@@ -133,6 +135,8 @@ export function validateBet(raw: unknown): Validated {
   // a combination's mark follows its legs
   const marks = settleMarks(type, r.noBrainer === true || r.noBrainer === 1, legs);
   const tidy = tidyBet({ betText: gp.text, legs: marks.legs });
+  // BT-256: a lead wins a pregame moneyline only, and only while it is won
+  tidy.legs = tidy.legs.map((l, i) => (!l.facts?.lead || (l.result === 'won' && earlyRule({ type, situation, betText: tidy.betText, part: gp.part, legs: tidy.legs as Leg[] }, i)) ? l : withoutLead(l)));
   // BT-136: left out when there is none, so a patch that does not name it never clears it
   const source = readSource(r.source);
   const splitFrom = readSplitFrom(r.splitFrom);

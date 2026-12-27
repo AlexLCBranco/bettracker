@@ -44,6 +44,14 @@ export interface Leg {
   overtime?: OvertimeMark | null;
   /** The leg is a no brainer; missing = no. The bet's own mark follows its legs (src/lib/noBrainer.ts). */
   noBrainer?: boolean;
+  /** BT-256: what became known of it after the game (src/lib/facts.ts); missing / null = nothing. */
+  facts?: LegFacts | null;
+}
+
+/** BT-256: what is known of a leg after its game, beside its result. */
+export interface LegFacts {
+  /** A pregame moneyline won by an early lead (src/lib/earlyLead.ts); only on a leg that is won. */
+  lead?: true;
 }
 
 export interface Bet {

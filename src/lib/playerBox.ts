@@ -26,7 +26,17 @@ export interface BoxPlayer {
   /** Each stat's count per period (overtimes last); null for one whose plays do not add up to `game`. */
   periods: (number[] | null)[];
 }
+/** Raised when more is kept of a game: one saved before is asked for again. */
+export const BOX_VERSION = 2;
+/** What is kept of a team's game. */
+export interface BoxTeam {
+  /** BT-256: its biggest lead, in points; null when ESPN does not say. */
+  lead: number | null;
+}
 export interface BoxScore {
+  v: number;
+  /** The away team, then the home team; null when ESPN has no team numbers. */
+  teams: [away: BoxTeam, home: BoxTeam] | null;
   /** 4, or more with overtime. */
   periods: number;
   players: BoxPlayer[];
@@ -46,6 +56,23 @@ interface EspnPlay {
 interface EspnAthlete {
   athlete?: { id?: string; displayName?: string };
   stats?: string[];
+}
+
+interface EspnTeam {
+  homeAway?: string;
+  statistics?: { name?: string; displayValue?: string }[];
+}
+
+function teamsOf(all: EspnTeam[]): BoxScore['teams'] {
+  const [away, home] = ['away', 'home'].map((side): BoxTeam | null => {
+    const t = all.find((x) => x.homeAway === side);
+    const number = (name: string) => {
+      const said = t?.statistics?.find((s) => s.name === name)?.displayValue;
+      return said && /^\d+$/.test(said) ? Number(said) : null;
+    };
+    return t ? { lead: number('largestLead') } : null;
+  });
+  return away && home ? [away, home] : null;
 }
 
 /** What a play counts for: whose, and which stat. In ESPN's plays the player who assists, blocks or steals is the second one. */
@@ -69,7 +96,7 @@ function countsIn(p: EspnPlay): [who: string | undefined, stat: Stat, n: number]
 export function slimBox(raw: unknown): BoxScore | null {
   const s = raw as {
     header?: { competitions?: { status?: { type?: { completed?: boolean } } }[] };
-    boxscore?: { players?: { statistics?: { keys?: string[]; athletes?: EspnAthlete[] }[] }[] };
+    boxscore?: { teams?: EspnTeam[]; players?: { statistics?: { keys?: string[]; athletes?: EspnAthlete[] }[] }[] };
     plays?: EspnPlay[];
     injuries?: { injuries?: EspnAthlete[] }[];
   } | null;
@@ -112,7 +139,7 @@ export function slimBox(raw: unknown): BoxScore | null {
     const { id, displayName: name } = a.athlete ?? {};
     if (id && name && !players.has(id)) players.set(id, { name, game: null, periods: [] });
   }
-  return { periods, players: [...players.values()] };
+  return { v: BOX_VERSION, teams: teamsOf(s.boxscore?.teams ?? []), periods, players: [...players.values()] };
 }
 
 const wordsOf = (name: string) =>

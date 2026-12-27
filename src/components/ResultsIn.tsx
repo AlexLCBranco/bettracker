@@ -4,14 +4,14 @@
 // the player bets it could not read (BT-247: nothing to undo there). On
 // every page, and on every visit until it is closed. Undo per line, and for all of them.
 
-import { unseen, type NoteKind } from '@/lib/results';
+import { askOpen, unseen, type NoteKind } from '@/lib/results';
 import { useApp } from './AppProvider';
 import { betsOfKey, useOpenRow } from './useOpenLadder';
 
 const TONE: Record<NoteKind, string> = { filled: 'text-zinc-300', settled: 'text-sky-300', corrected: 'text-amber-300', unread: 'text-zinc-400' };
 
 export function ResultsIn() {
-  const { resultNotes, bets, undoResults, seeResults } = useApp();
+  const { resultNotes, bets, undoResults, seeResults, answerResult } = useApp();
   const open = useOpenRow();
   const notes = unseen(resultNotes);
   if (!notes.length) return null;
@@ -32,6 +32,7 @@ export function ResultsIn() {
       <ul className="divide-y divide-zinc-800 overflow-y-auto">
         {notes.map((n) => {
           const rows = betsOfKey(n.key, bets);
+          const asks = (n.asks ?? []).filter((a) => askOpen(a, bets).length > 0);
           return (
             <li key={n.id} className={`flex items-start gap-3 px-4 py-2 ${n.undone ? 'opacity-60' : ''}`} data-testid="result-line" data-kind={n.kind}>
               <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
@@ -42,10 +43,20 @@ export function ResultsIn() {
                 ) : (
                   <span className="font-medium text-zinc-100">{n.name}</span>
                 )}
-                <p className={`text-xs font-semibold ${n.undone ? 'text-zinc-400' : TONE[n.kind]}`}>{n.undone ? 'Undone: as you left it' : n.said}</p>
+                <p className={`text-xs font-semibold ${n.undone ? 'text-zinc-400' : TONE[n.kind]}`}>{n.undone ? 'Undone: as you left it' : n.kind === 'unread' && n.asks?.length && !asks.length ? 'Answered' : n.said}</p>
                 {n.lines.map((l) => (
                   <p key={l} className="text-xs text-zinc-400">
                     {l.startsWith(`${n.name} → `) ? l.slice(n.name.length + 3) : l}
+                  </p>
+                ))}
+                {!n.undone && asks.map((a) => (
+                  <p key={`${a.text}${a.actual}`} className="mt-1 flex gap-2" role="group" aria-label={a.text}>
+                    <button type="button" className="btn px-2 py-0.5 text-xs" onClick={() => answerResult(a, true)}>
+                      Yes, it won
+                    </button>
+                    <button type="button" className="btn px-2 py-0.5 text-xs" onClick={() => answerResult(a, false)}>
+                      No, it lost
+                    </button>
                   </p>
                 ))}
               </div>

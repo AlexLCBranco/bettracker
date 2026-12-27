@@ -1,6 +1,7 @@
 // One undo history for the bets (Ctrl+Z, or Z on the Bets page): adding, editing, deleting, settling, banking,
 // ladder and rollover steps. It lives in the browser only: a reload starts it empty.
 
+import { legsBack } from './facts';
 import type { Bet, BetInput } from './types';
 
 export interface UndoStep {
@@ -102,9 +103,11 @@ export class UndoHistory {
 export function revertPatch(before: Bet, patch: Partial<BetInput>): Partial<BetInput> {
   const out: Record<string, unknown> = {};
   for (const k of Object.keys(patch) as (keyof BetInput)[]) {
-    if (k === 'legs') out.legs = before.legs.map(({ id: _id, ...l }) => (void _id, l));
+    if (k === 'legs') out.legs = legsBack(before.legs.map(({ id: _id, ...l }) => (void _id, l)), patch.legs);
     else out[k] = before[k] ?? null;
   }
+  // BT-256: a result taken away took the lead that won it too
+  if (patch.result && !out.legs && before.legs.some((l) => l.facts?.lead)) out.legs = before.legs.map(({ id: _id, ...l }) => (void _id, l));
   return out as Partial<BetInput>;
 }
 

@@ -4,6 +4,7 @@
 // What the rows say is src/lib/cards.ts, as for the cards (./Cards.tsx).
 
 import { MONEY_TEXT } from '@/components/moneyStyle';
+import { LeadChip } from '@/components/LeadChip';
 import { OvertimeChip } from '@/components/OvertimeChip';
 import { SITUATION_TAG, SITUATION_TEXT, SITUATION_TONE } from '@/components/situationStyle';
 import { TONE_RAIL } from '@/components/tone';
@@ -66,6 +67,7 @@ function Row({ of, card, tones }: { of: BetCard | CardLine; card: BetCard; tones
       <span className={`text-right ${whole ? `font-semibold ${MONEY_TEXT[card.money] || 'text-zinc-300'}` : 'text-zinc-400'}`} data-col="stake">{of.stake}</span>
       <span data-col="result">
         {of.cashout ? <Cashout c={of.cashout} /> : <Pill pill={of.pill} small />}
+        {of.lead && <LeadChip text={of.lead} className="ml-1" />}
         {of.overtime && <OvertimeChip mark={of.overtime} className="ml-1" />}
       </span>
     </div>

@@ -37,7 +37,7 @@ it('settles, keeps the note for the next visit, undoes, and never settles again'
 
   // banked by itself on its win, as when he settles it by hand (BT-87)
   const won = await make('Celtics ML', 'Celtics @ Lakers', { bankOnWin: true, odds: 1.5 });
-  const wrong = await make('Heat ML', 'Knicks @ Heat', { result: 'won' });
+  const wrong = await make('Heat ML', 'Knicks @ Heat', { result: 'won', situation: 'live' });
   const notes = await plan();
   expect(notes).toHaveLength(2);
 

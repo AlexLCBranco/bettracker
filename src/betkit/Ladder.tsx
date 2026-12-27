@@ -6,6 +6,7 @@
 import type { ReactNode } from 'react';
 import { GoalBarLine } from '@/components/GoalBar';
 import { MONEY_TEXT } from '@/components/moneyStyle';
+import { LeadChip } from '@/components/LeadChip';
 import { OvertimeChip } from '@/components/OvertimeChip';
 import { TONE_RAIL } from '@/components/tone';
 import type { LadderCardData, LadderRow } from '@/lib/ladderCard';
@@ -52,6 +53,7 @@ function Row({ row: r }: { row: LadderRow }) {
       <span className={`text-right ${rung ? `font-semibold ${MONEY_TEXT[r.money ?? 'real'] || 'text-zinc-300'}` : 'text-zinc-400'}`} data-col="stake">{r.stake}</span>
       <span data-col="result">
         <Pill pill={r.pill} small />
+        {r.lead && <LeadChip text={r.lead} className="ml-1" />}
         {r.overtime && <OvertimeChip mark={r.overtime} className="ml-1" />}
         {r.cashout && <span className={`block text-[11px] leading-4 ${signTone(r.cashout.net)}`} title={r.cashout.text}>{r.cashout.netText}</span>}
       </span>

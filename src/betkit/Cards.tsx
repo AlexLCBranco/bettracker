@@ -3,6 +3,7 @@
 // gauntlet whiteboard) draw with this one design. What the cards say is src/lib/cards.ts.
 
 import { MONEY_TEXT } from '@/components/moneyStyle';
+import { LeadChip } from '@/components/LeadChip';
 import { OvertimeChip } from '@/components/OvertimeChip';
 import { TONE_BADGE, TONE_EDGE } from '@/components/tone';
 import { cardColumns, CARD_GAP, CARD_WIDTH, tallFirst } from '@/lib/cardLayout';
@@ -68,6 +69,7 @@ function Line({ line }: { line: CardLine }) {
           {line.actual && <span className="text-zinc-400">{line.odds || line.stake ? ' · ' : ''}{line.actual}</span>}
         </span>
         <span className="flex shrink-0 items-center gap-1">
+          {line.lead && <LeadChip text={line.lead} />}
           {line.overtime && <OvertimeChip mark={line.overtime} />}
           <Pill pill={line.pill} small />
         </span>
@@ -94,6 +96,7 @@ export function Card({ card, tones, net, banked }: { card: BetCard; tones: Label
             {card.count && <span className="ml-1 whitespace-nowrap text-[11px] font-normal text-zinc-500">{card.count}</span>}
           </span>
           <span className="flex shrink-0 items-center gap-1">
+            {card.lead && <LeadChip text={card.lead} />}
             {card.overtime && <OvertimeChip mark={card.overtime} />}
             <Pill pill={card.pill} />
           </span>

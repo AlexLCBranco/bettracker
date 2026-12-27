@@ -5,6 +5,8 @@
 import { isLost, legKey, withKnownLegs } from './actuals';
 import { groupRows, isLeg, sharedLegNames } from './dutch';
 import type { Bet, Leg, Result, WouldHave } from './types';
+import { earlyRule } from './earlyLead';
+import { factsMark, legsBack } from './facts';
 import { hadMark } from './had';
 import { nbMark } from './noBrainer';
 import { ownIndexes, singlesOf } from './rungParts';
@@ -102,7 +104,7 @@ const pricesOf = (b: Bet, c: SettleChange | undefined) => (c && (c.odds !== unde
 
 // keeps every field of a leg but its id (BT-94's part / time left, BT-104's overtime mark): a settle changes results only
 const plainLegs = (b: Bet): Omit<Leg, 'id'>[] =>
-  b.legs.map((l) => ({ sport: l.sport, game: l.game, market: l.market, selection: l.selection, odds: l.odds, result: l.result, actual: l.actual, part: l.part, timeLeft: l.timeLeft, ...hadMark(l.had), ...legMark(l.overtime), ...nbMark(l.noBrainer) }));
+  b.legs.map((l) => ({ sport: l.sport, game: l.game, market: l.market, selection: l.selection, odds: l.odds, result: l.result, actual: l.actual, part: l.part, timeLeft: l.timeLeft, ...hadMark(l.had), ...legMark(l.overtime), ...nbMark(l.noBrainer), ...factsMark(l.facts) }));
 const legsAs = (b: Bet, result: (l: Leg) => Result): Omit<Leg, 'id'>[] => plainLegs(b).map((l, i) => ({ ...l, result: result(b.legs[i]!) }));
 
 export interface UndoEntry {
@@ -302,7 +304,7 @@ export function legsForResult(b: Bet, result: Result): Omit<Leg, 'id'>[] | undef
 export function beforeOf(bets: Bet[], changes: SettleChange[]): SettleChange[] {
   return changes.flatMap((c) => {
     const b = bets.find((x) => x.id === c.id);
-    return b ? [{ id: b.id, result: b.result, cashout: b.cashout, ...(c.legs ? { legs: plainLegs(b) } : {}), ...(b.wouldHave ? { wouldHave: b.wouldHave } : {}), ...pricesOf(b, c) }] : [];
+    return b ? [{ id: b.id, result: b.result, cashout: b.cashout, ...(c.legs || b.legs.some((l) => l.facts?.lead) ? { legs: legsBack(plainLegs(b), c.legs) } : {}), ...(b.wouldHave ? { wouldHave: b.wouldHave } : {}), ...pricesOf(b, c) }] : [];
   });
 }
 
@@ -384,6 +386,18 @@ export function legResultChanges(group: Bet[], betId: string, index: number, res
     changes.push({ id: b.id, result: next, cashout: next === b.result ? b.cashout : null, legs });
   }
   return real(group, fillLegs(group, changes));
+}
+
+/** BT-256: a pick won by an early lead: settled as any win, and marked so (on the same leg of the other splits too, where the rule holds). On one already won: the mark only. */
+export function leadChanges(group: Bet[], b: Bet, index: number): SettleChange[] {
+  const own = b.type === 'solo' ? betResultChanges(group, b, 'won') : legResultChanges(group, b.id, index, 'won');
+  const changes: SettleChange[] = own.some((c) => c.id === b.id) ? own : [...own, { id: b.id, result: b.result, cashout: b.cashout }];
+  const key = legKey(b.legs[index]!);
+  return changes.map((c) => {
+    const x = c.id === b.id ? b : group.find((g) => g.id === c.id)!;
+    const legs = (c.legs ?? plainLegs(x)).map((l, i) => ((x === b ? i === index : legKey(x.legs[i]!) === key) && earlyRule(x, i) ? { ...l, facts: { ...l.facts, lead: true as const } } : l));
+    return { ...c, legs };
+  });
 }
 
 /**

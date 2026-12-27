@@ -11,6 +11,7 @@
 
 import { readLeg, sidesOf } from './bigSwings';
 import { findNbaGame, type NbaSchedule } from './boxScore';
+import { earlyRule, leadOf } from './earlyLead';
 import { nameOf } from './cards';
 import { chainDutchIds, groupOutcome, rowKeyOf } from './dutch';
 import { dutchName } from './dutchName';
@@ -21,7 +22,7 @@ import { readPart } from './part';
 import { readPlayer, typedOther, type BoxScores, type PlayerLine } from './playerBox';
 import { findGame, learnTeams, pastLegs, type Known } from './ppBoard';
 import type { SameNames } from './sameNames';
-import { applyChange, betResultChanges, legResultChanges } from './settle';
+import { applyChange, betResultChanges, leadChanges, legResultChanges, type SettleChange } from './settle';
 import { splitGames, tidyText, type NameCasing } from './tidy';
 import { RESULT_LABEL, RESULTS, type Bet, type BetInput, type Result } from './types';
 
@@ -36,7 +37,14 @@ export interface BetState {
   cashout: number | null;
   odds: number;
   fullOdds: number | null;
-  legs: { i: number; selection: string; actual: string; result: Result }[];
+  legs: { i: number; selection: string; actual: string; result: Result; /** BT-256: won by an early lead. */ lead?: true }[];
+}
+
+/** BT-256: what the app could not read and asks: did the team that lost lead by enough. The answer settles these picks. */
+export interface Ask {
+  text: string;
+  actual: string;
+  legs: { bet: string; i: number }[];
 }
 
 export interface NoteBet {
@@ -67,6 +75,7 @@ export interface ResultNote {
   /** "Celtics ML → 118-112 · won by 6". */
   lines: string[];
   bets: NoteBet[];
+  asks?: Ask[];
   seen?: boolean;
   undone?: boolean;
 }
@@ -80,6 +89,8 @@ export interface ResultsContext {
   dutchNotes?: DutchNotes;
   /** The box scores at hand. */
   boxes?: BoxScores;
+  /** The games whose box score was asked for just now: one of these not in `boxes` could not be read. */
+  asked?: string[];
 }
 
 export interface Final {
@@ -106,9 +117,11 @@ interface Read {
   result: 'won' | 'lost' | 'void';
   /** What the notice says after the pick. */
   text: string;
+  /** BT-256: won by an early lead. */
+  lead?: true;
 }
 /** One that is left to him, and why. */
-type Unread = Pick<Read, 'pick' | 'text'> & { actual?: undefined };
+type Unread = Pick<Read, 'pick' | 'text'> & { actual?: undefined; ask?: Pick<Ask, 'text' | 'actual'> };
 
 const isBasketball = (sport: string) => !sport.trim() || /nba|bask|basq/i.test(sport);
 
@@ -126,14 +139,40 @@ function teamFinal(b: Bet, i: number, team: string, c: ResultsContext): Final | 
   return null;
 }
 
-function readMoneyline(b: Bet, i: number, c: ResultsContext): Read | null {
+/** The last day with a final score. */
+const newestDay = (c: ResultsContext) => c.schedule.games.reduce((d, g) => (g[6] && g[1] > d ? g[1] : d), '');
+
+/** What a pregame moneyline's pick ends with once its team lost: read again where BT-246 had it lost by the score alone. */
+const LEAD = 'lead';
+
+function readMoneyline(b: Bet, i: number, c: ResultsContext): Read | Unread | null {
   const team = moneylineTeam(pickOf(b, i));
   const f = team ? teamFinal(b, i, team, c) : null;
   if (!f || f.date < RESULTS_SINCE) return null;
   const [own, other] = f.home === team ? [f.score[1], f.score[0]] : f.score;
   if (own === other) return null;
   const actual = `${own}-${other}${f.overtime ? ' OT' : ''}`;
-  return { pick: `${f.id}|${team}`, actual, result: own > other ? 'won' : 'lost', text: `${actual} · ${marginText(scoreMargin(actual, 'pending')!)}` };
+  const text = `${actual} · ${marginText(scoreMargin(actual, 'pending')!)}`;
+  const pick = `${f.id}|${team}`;
+  const rule = own > other || !OPEN.includes(resultOf(b, i)) ? null : earlyRule(b, i);
+  if (!rule) return { pick, actual, result: own > other ? 'won' : 'lost', text };
+  // BT-256: a pregame one is not lost until the biggest lead is known
+  const box = c.boxes?.[f.id];
+  const lead = box?.teams?.[f.away === team ? 0 : 1].lead;
+  if (lead != null) return { pick: `${pick}|${LEAD}`, actual, result: lead >= rule.by ? 'won' : 'lost', text: `${text}, led by ${lead}`, ...(lead >= rule.by ? { lead: true as const } : {}) };
+  // the box score comes a while after the game: asked only once it says nothing, or is still not there after a later day's games
+  if (resultOf(b, i) !== 'pending' || !(box || (c.asked?.includes(f.id) && newestDay(c) > f.date))) return null;
+  const ask = `Lost the game. Did they lead by ${rule.by}+?`;
+  return { pick: `?${pick}|${LEAD}`, text: `${ask} (${actual})`, ask: { text: ask, actual } };
+}
+
+/** BT-256: the game of a pregame moneyline whose team lost: its biggest lead is needed. */
+function leadGame(b: Bet, i: number, c: ResultsContext): { pick: string; unread: string; games: Final[] } | null {
+  const team = OPEN.includes(resultOf(b, i)) && earlyRule(b, i) && moneylineTeam(pickOf(b, i));
+  const f = team ? teamFinal(b, i, team, c) : null;
+  if (!f || f.date < RESULTS_SINCE || (f.home === team ? f.score[1] >= f.score[0] : f.score[0] >= f.score[1])) return null;
+  const pick = `${f.id}|${team}|${LEAD}`;
+  return { pick, unread: `?${pick}`, games: [f] };
 }
 
 /** At most this many box scores are asked for at once; the rest on the next visit. */
@@ -211,13 +250,13 @@ const CHECK_DAYS = 7;
 export function boxesNeeded(bets: Bet[], c: ResultsContext): string[] {
   const { undone, done } = doneOf(c.notes);
   const shared = sharedOf(bets, c);
-  const newest = c.schedule.games.reduce((d, g) => (g[6] && g[1] > d ? g[1] : d), '');
+  const newest = newestDay(c);
   const recent = (date: string) => (Date.parse(newest) - Date.parse(date)) / 86_400_000 <= CHECK_DAYS;
   const out = new Map<string, string>();
   for (const b of bets) {
     if (undone.has(b.id) || (b.gameDate || b.placedDate) < FIRST_BET_DAY) continue;
     b.legs.forEach((l, i) => {
-      const p = playerPick(b, i, c, shared);
+      const p = leadGame(b, i, c) ?? playerPick(b, i, c, shared);
       if (!p || done.has(`${b.id}|${p.pick}`) || done.has(`${b.id}|${p.unread}`)) return;
       const is = resultOf(b, i);
       const open = (is === 'pending' && OPEN.includes(b.result)) || (!l.actual.trim() && is !== 'void');
@@ -247,7 +286,7 @@ const stateOf = (b: Bet, legs: number[]): BetState => ({
   cashout: b.cashout,
   odds: b.odds,
   fullOdds: b.fullOdds ?? null,
-  legs: legs.map((i) => ({ i, selection: b.legs[i]!.selection, actual: b.legs[i]!.actual, result: b.legs[i]!.result })),
+  legs: legs.map((i) => ({ i, selection: b.legs[i]!.selection, actual: b.legs[i]!.actual, result: b.legs[i]!.result, ...(b.legs[i]!.facts?.lead ? { lead: true as const } : {}) })),
 });
 
 /** Bets that are one line: a dutch's, and two identical ones (BT-212). */
@@ -266,14 +305,19 @@ function unitsOf(bets: Bet[]): Bet[][] {
 const OUTCOME = { ...RESULT_LABEL, even: 'Even' };
 const outcomeOf = (bets: Bet[]) => OUTCOME[bets[0]!.dutchId ? groupOutcome(bets) : bets[0]!.result];
 
+/** A pick's result as the app's own buttons save it. */
+const settled = (group: Bet[], b: Bet, i: number, result: 'won' | 'lost' | 'void', lead?: boolean): SettleChange[] =>
+  lead ? leadChanges(group, b, i) : b.type === 'solo' ? betResultChanges(group, b, result) : legResultChanges(group, b.id, i, result);
+
 /** What to change now that games are over, a note per bet (or dutch); [] when there is nothing. `bets`: every bet, as stored. */
 export function planResults(bets: Bet[], c: ResultsContext): ResultNote[] {
   const { undone, done } = doneOf(c.notes);
   const shared = sharedOf(bets, c);
   const now = new Map(bets.map((b) => [b.id, b]));
-  const touched = new Map<string, { picks: Set<string>; lines: Set<string> }>();
-  const touch = (id: string, read: Pick<Read, 'pick'>, line: string) => {
-    const t = touched.get(id) ?? { picks: new Set<string>(), lines: new Set<string>() };
+  const touched = new Map<string, { picks: Set<string>; lines: Set<string>; asks: Ask[] }>();
+  const touch = (id: string, read: Pick<Read, 'pick'> & { ask?: Unread['ask'] }, line: string, i = 0) => {
+    const t = touched.get(id) ?? { picks: new Set<string>(), lines: new Set<string>(), asks: [] };
+    if (read.ask) t.asks.push({ ...read.ask, legs: [{ bet: id, i }] });
     t.picks.add(read.pick);
     t.lines.add(line);
     touched.set(id, t);
@@ -284,17 +328,19 @@ export function planResults(bets: Bet[], c: ResultsContext): ResultNote[] {
       const b = now.get(id)!;
       const read = readMoneyline(b, i, c) ?? readPlayerPick(b, i, c, shared);
       if (!read || done.has(`${id}|${read.pick}`)) return;
+      // read as lost by BT-246, before the lead counted: only a win by the lead changes that
+      if (read.pick.endsWith(`|${LEAD}`) && done.has(`${id}|${read.pick.slice(0, -LEAD.length - 1)}`) && !(read.actual !== undefined && read.lead && resultOf(b, i) === 'lost')) return;
       const line = `${tidyText(pickOf(b, i).text, c.names)} → ${read.text}`;
-      if (read.actual === undefined) return touch(id, read, line);
+      if (read.actual === undefined) return touch(id, read, line, i);
       if (!b.legs[i]!.actual.trim()) {
         now.set(id, { ...b, legs: b.legs.map((l, j) => (j === i ? { ...l, actual: read.actual } : l)) });
         touch(id, read, line);
       }
       const is = resultOf(b, i);
-      if (is === read.result || !OPEN.includes(is) || !OPEN.includes(b.result)) return;
+      if ((is === read.result && !(read.lead && !leadOf(b, i))) || !OPEN.includes(is) || !OPEN.includes(b.result)) return;
       const cur = now.get(id)!;
       const group = cur.dutchId ? [...now.values()].filter((x) => x.dutchId === cur.dutchId) : [cur];
-      for (const change of cur.type === 'solo' ? betResultChanges(group, cur, read.result) : legResultChanges(group, id, i, read.result)) {
+      for (const change of settled(group, cur, i, read.result, read.lead)) {
         now.set(change.id, applyChange(now.get(change.id)!, change));
         touch(change.id, read, line);
       }
@@ -311,6 +357,11 @@ export function planResults(bets: Bet[], c: ResultsContext): ResultNote[] {
     const moved = unit.filter((b) => now.get(b.id)!.result !== b.result);
     const kind: NoteKind = moved.some((b) => b.result !== 'pending') ? 'corrected' : moved.length ? 'settled' : unit.every((b) => now.get(b.id) === b) ? 'unread' : 'filled';
     const twins = unit.some((b) => b.pair && unit.some((x) => x !== b && x.pair?.id === b.pair!.id));
+    const asks = new Map<string, Ask>();
+    for (const a of unit.flatMap((b) => touched.get(b.id)!.asks)) {
+      const key = `${a.text}|${a.actual}`;
+      asks.set(key, { ...a, legs: [...(asks.get(key)?.legs ?? []), ...a.legs] });
+    }
     return {
       id: crypto.randomUUID(),
       at,
@@ -321,11 +372,34 @@ export function planResults(bets: Bet[], c: ResultsContext): ResultNote[] {
       lines: [...new Set(unit.flatMap((b) => [...touched.get(b.id)!.lines]))],
       bets: unit.map((b) => {
         const next = now.get(b.id)!;
-        const changed = b.legs.flatMap((l, i) => (l.actual !== next.legs[i]!.actual || l.result !== next.legs[i]!.result ? [i] : []));
+        const changed = b.legs.flatMap((l, i) => (l.actual !== next.legs[i]!.actual || l.result !== next.legs[i]!.result || l.facts?.lead !== next.legs[i]!.facts?.lead ? [i] : []));
         return { id: b.id, picks: [...touched.get(b.id)!.picks], stamp: b.updatedAt, was: stateOf(b, changed), now: stateOf(next, changed) };
       }),
+      ...(asks.size ? { asks: [...asks.values()] } : {}),
     };
   });
+}
+
+/** BT-256: the picks of a question still not settled; the bets he answered it for, or settled himself, are out. */
+export const askOpen = (ask: Ask, bets: Bet[]) => ask.legs.filter(({ bet, i }) => bets.some((b) => b.id === bet && b.result === 'pending' && b.legs[i] && resultOf(b, i) === 'pending'));
+
+/** His answer: won by the lead at full odds, or lost; and the score where nothing was typed. */
+export function answerAsk(ask: Ask, bets: Bet[], yes: boolean): SettleChange[] {
+  const now = new Map(bets.map((b) => [b.id, b]));
+  const out = new Map<string, SettleChange>();
+  for (const { bet, i } of askOpen(ask, bets)) {
+    const b = now.get(bet)!;
+    // settled with an earlier split of its dutch
+    if (resultOf(b, i) !== 'pending') continue;
+    const group = b.dutchId ? [...now.values()].filter((x) => x.dutchId === b.dutchId) : [b];
+    for (const c of settled(group, b, i, yes ? 'won' : 'lost', yes)) {
+      const x = applyChange(now.get(c.id)!, c);
+      const next = c.id === bet && !x.legs[i]!.actual.trim() ? { ...x, legs: x.legs.map((l, j) => (j === i ? { ...l, actual: ask.actual } : l)) } : x;
+      now.set(c.id, next);
+      out.set(c.id, { ...out.get(c.id), ...c, legs: next.legs.map(({ id: _id, ...l }) => (void _id, l)) });
+    }
+  }
+  return [...out.values()];
 }
 
 /** The patch that takes a bet from one state to the other, leaving alone whatever is not as `from` says any more (he changed it since); null when nothing is left. */
@@ -336,16 +410,17 @@ export function movePatch(b: Bet, from: BetState, to: BetState): Partial<BetInpu
     const f = from.legs.find((x) => x.i === i && x.selection === l.selection);
     const t = to.legs.find((x) => x.i === i);
     if (!f || !t) return l;
-    return { ...l, actual: l.actual === f.actual ? t.actual : l.actual, result: l.result === f.result ? t.result : l.result };
+    const lead = !!l.facts?.lead === !!f.lead && !!f.lead !== !!t.lead ? { facts: { ...l.facts, lead: t.lead } } : {};
+    return { ...l, actual: l.actual === f.actual ? t.actual : l.actual, result: l.result === f.result ? t.result : l.result, ...lead };
   });
-  if (legs.some((l, i) => l.actual !== b.legs[i]!.actual || l.result !== b.legs[i]!.result)) patch.legs = legs;
+  if (legs.some((l, i) => l.actual !== b.legs[i]!.actual || l.result !== b.legs[i]!.result || !!l.facts?.lead !== !!b.legs[i]!.facts?.lead)) patch.legs = legs;
   if (from.result !== to.result && b.result === from.result) Object.assign(patch, { result: to.result, cashout: to.cashout });
   if ((from.odds !== to.odds || from.fullOdds !== to.fullOdds) && b.odds === from.odds && (b.fullOdds ?? null) === from.fullOdds) Object.assign(patch, { odds: to.odds, fullOdds: to.fullOdds });
   return Object.keys(patch).length ? patch : null;
 }
 
 /** A note once he has seen it: only what must never be done again. */
-export const seenNote = (n: ResultNote): ResultNote => ({ ...n, seen: true, lines: [], bets: n.bets.map(({ id, picks, stamp }) => ({ id, picks, stamp })) });
+export const seenNote = ({ asks: _asks, ...n }: ResultNote): ResultNote => (void _asks, { ...n, seen: true, lines: [], bets: n.bets.map(({ id, picks, stamp }) => ({ id, picks, stamp })) });
 
 /** The notes the notice shows, newest first. */
 export const unseen = (notes: ResultNote[]) => notes.filter((n) => !n.seen).sort((a, b) => b.at.localeCompare(a.at));
@@ -358,7 +433,7 @@ function readState(raw: unknown): BetState | undefined {
   const s = raw as Partial<BetState> | null | undefined;
   const odds = amount(s?.odds);
   if (!s || odds == null || !isResult(s.result) || !Array.isArray(s.legs)) return undefined;
-  const legs = s.legs.flatMap((l) => (l && Number.isInteger(l.i) && typeof l.selection === 'string' && typeof l.actual === 'string' && isResult(l.result) ? [{ i: l.i, selection: l.selection, actual: l.actual, result: l.result }] : []));
+  const legs = s.legs.flatMap((l) => (l && Number.isInteger(l.i) && typeof l.selection === 'string' && typeof l.actual === 'string' && isResult(l.result) ? [{ i: l.i, selection: l.selection, actual: l.actual, result: l.result, ...(l.lead === true ? { lead: true as const } : {}) }] : []));
   return legs.length === s.legs.length ? { result: s.result, cashout: amount(s.cashout), odds, fullOdds: amount(s.fullOdds), legs } : undefined;
 }
 
@@ -372,6 +447,10 @@ export function readNote(raw: unknown): ResultNote | null {
     return [{ id: b.id, picks: b.picks.filter((p) => typeof p === 'string'), stamp: b.stamp, ...(was && now ? { was, now } : {}) }];
   });
   if (bets.length !== n.bets.length) return null;
+  const asks = (Array.isArray(n.asks) ? n.asks : []).flatMap((a): Ask[] => {
+    const legs = Array.isArray(a?.legs) ? a.legs.flatMap((l) => (typeof l?.bet === 'string' && Number.isInteger(l.i) ? [{ bet: l.bet, i: l.i }] : [])) : [];
+    return legs.length && text(a.text, 200) ? [{ text: text(a.text, 200), actual: text(a.actual, 200), legs }] : [];
+  });
   return {
     id: text(n.id, 100),
     at: text(n.at, 40),
@@ -381,6 +460,7 @@ export function readNote(raw: unknown): ResultNote | null {
     said: text(n.said, 100),
     lines: Array.isArray(n.lines) ? n.lines.map((l) => text(l, 400)).filter(Boolean) : [],
     bets,
+    ...(asks.length ? { asks } : {}),
     ...(n.seen === true ? { seen: true } : {}),
     ...(n.undone === true ? { undone: true } : {}),
   };

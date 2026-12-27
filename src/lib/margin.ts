@@ -23,15 +23,15 @@ export function saysWin(rest: string, market: string): boolean {
 // the 30 teams never change with the schedule
 const TEAMS = teamIndex();
 
-type Pick = { text: string; market: string; sport: string; part?: Leg['part'] };
+type PickText = { text: string; market: string; sport: string; part?: Leg['part'] };
 /** A leg's own words and part; a solo's are its bet's. */
-export function pickOf(b: Bet, i: number): Pick {
+export function pickOf(b: Pick<Bet, 'type' | 'legs' | 'betText' | 'part'>, i: number): PickText {
   const l = b.legs[i]!;
   return b.type === 'solo' ? { text: pickText(l.selection, b.betText), market: l.market, sport: l.sport, part: b.part } : { text: l.selection, market: l.market, sport: l.sport, part: l.part };
 }
 
 /** The NBA team a pick has winning its whole game, by its three letters; null for anything else. */
-export function moneylineTeam({ text, market, sport, part }: Pick): string | null {
+export function moneylineTeam({ text, market, sport, part }: PickText): string | null {
   if (isFootball(sport) || readPart(part) !== 'full' || guessPart(`${text} ${market}`)) return null;
   const words = text.trim().split(/\s+/);
   for (let n = Math.min(3, words.length); n > 0; n--) {
@@ -67,9 +67,9 @@ export function scoreMargin(actual: string, result: Result): Margin | null {
 /** "won by 6", "lost by 1", "won by 3 in OT". */
 export const marginText = (m: Margin) => `${m.won ? 'won' : 'lost'} by ${m.by}${m.overtime ? ' in OT' : ''}`;
 
-/** The margin of a leg that is an NBA moneyline with a score. */
-export function legMargin(leg: Pick & { actual: string; result: Result }): Margin | null {
-  return leg.actual && moneylineTeam(leg) ? scoreMargin(leg.actual, leg.result) : null;
+/** The margin of a leg that is an NBA moneyline with a score. Won by an early lead (BT-256), the score alone says who won the game. */
+export function legMargin(leg: PickText & { actual: string; result: Result; facts?: Leg['facts'] }): Margin | null {
+  return leg.actual && moneylineTeam(leg) ? scoreMargin(leg.actual, leg.facts?.lead ? 'pending' : leg.result) : null;
 }
 
 export const CLOSENESS = ['close', 'clear', 'none'] as const;
@@ -78,6 +78,6 @@ export const CLOSENESS_LABEL: Record<Closeness, string> = { close: `Close (${CLO
 
 /** What a bet counts as: close when any of its moneylines was. */
 export function closeness(b: Bet): Closeness {
-  const all = b.legs.flatMap((l, i) => legMargin({ ...pickOf(b, i), actual: l.actual, result: b.type === 'solo' ? b.result : l.result }) ?? []);
+  const all = b.legs.flatMap((l, i) => legMargin({ ...pickOf(b, i), actual: l.actual, facts: l.facts, result: b.type === 'solo' ? b.result : l.result }) ?? []);
   return !all.length ? 'none' : all.some((m) => m.close) ? 'close' : 'clear';
 }

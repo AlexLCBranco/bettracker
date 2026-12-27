@@ -2,7 +2,7 @@ import 'server-only';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { teamIndex, teamOf } from '../boxScore';
-import { slimBox, type BoxScore, type BoxScores } from '../playerBox';
+import { BOX_VERSION, slimBox, type BoxScore, type BoxScores } from '../playerBox';
 import { db } from './db';
 import { nbaSchedule } from './nbaSchedule';
 
@@ -28,7 +28,9 @@ type Board = { events?: { id?: string; competitions?: { competitors?: { homeAway
 
 async function kept(ids: string[]): Promise<BoxScores> {
   const { rows } = await (await db()).execute({ sql: `SELECT id, data FROM box_scores WHERE id IN (${ids.map(() => '?').join(', ')})`, args: ids });
-  return Object.fromEntries(rows.map((r) => [String(r.id), JSON.parse(String(r.data)) as BoxScore]));
+  const all = rows.map((r) => [String(r.id), JSON.parse(String(r.data)) as BoxScore] as const);
+  // BT-256: one kept before its teams' numbers were is asked for once more
+  return Object.fromEntries(all.filter(([, box]) => box.v === BOX_VERSION));
 }
 
 /** The box scores of these NBA games that can be read now. */

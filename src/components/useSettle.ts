@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { betLabel } from '@/lib/dutch';
-import { beforeOf, betResultChanges, legResultChanges, rungSettleChanges, SETTLE_KEYS, settleDutchRow, settlePatch, type DutchRowAction, type SettleChange, type SettleStep } from '@/lib/settle';
+import { beforeOf, betResultChanges, leadChanges, legResultChanges, rungSettleChanges, SETTLE_KEYS, settleDutchRow, settlePatch, type DutchRowAction, type SettleChange, type SettleStep } from '@/lib/settle';
+import { earlyRule } from '@/lib/earlyLead';
 import { dutchRungOf, isLadder } from '@/lib/rollover';
 import { dutchWaiting, singlesOf } from '@/lib/rungParts';
 import { onlyBet } from '@/lib/shotRow';
@@ -16,6 +17,8 @@ export interface Settler {
   settleBet(b: Bet, r: Result, cashout?: number | null, group?: Bet[]): void;
   /** BT-28: a leg's result; the same leg on the other splits and every touched bet follow, in one undo step. */
   settleLeg(group: Bet[], b: Bet, index: number, r: Result): void;
+  /** BT-256: a pick won by an early lead (src/lib/earlyLead.ts). */
+  settleLead(group: Bet[], b: Bet, index: number): void;
   settleDutch(dutchId: string, bets: Bet[], action: DutchRowAction): void;
   undo(): void;
   /** BT-29: adds a change made elsewhere (bank, add leg, close) to the undo history and selects its row. */
@@ -123,6 +126,10 @@ export function useSettle({ settled, restored }: { settled(key: string): void; r
       const moved = changes.filter((c) => c.id !== b.id || c.result !== b.result).length;
       if (changes.length) pushChanges(group, changes, `bet:${b.id}`, `Leg ${RESULT_LABEL[r]}: ${leg?.selection || 'leg'}${moved > 1 ? ` · ${changes.length} bets` : ''}`);
       if (unpriced) notify('The void leg has no odds to take off: type what the bet pays now in its odds, then mark it won', 'error');
+    },
+    settleLead(group, b, index) {
+      const rule = earlyRule(b, index);
+      if (rule) pushChanges(group.some((x) => x.id === b.id) ? group : [...group, b], leadChanges(group, b, index), `bet:${b.id}`, `${rule.menu}: ${b.legs[index]?.selection || b.betText || 'bet'}`);
     },
     settleDutch(dutchId, bets, action) {
       // BT-197: with single legs next to it, the buttons settle the dutch only, the splits it still waits for

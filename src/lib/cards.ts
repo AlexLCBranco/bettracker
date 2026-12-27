@@ -1,6 +1,7 @@
 // BT-75: a day's bets (or the selected rows) as small cards, copied as one picture for the gauntlet whiteboard.
 // Which bets become which cards, and every text on them, is decided here (pure); CardsCopy.tsx only draws them.
 
+import { betLead, leadOf, type EarlyRule } from './earlyLead';
 import { betLabel, dutchSummary, rowBets, type BetRow, type GroupOutcome } from './dutch';
 import { dutchLabel, rolloverLabel, type DutchNotes } from './dutchNotes';
 import { dutchName, dutchTag, dutchType, dutchWord, isDutchIsh, rolloverName } from './dutchName';
@@ -60,6 +61,8 @@ export interface CardLine {
   actual: string;
   /** BT-104: the overtime mark; absent = none. */
   overtime?: OvertimeMark;
+  /** BT-256: "20+ lead": a pregame moneyline won early; absent otherwise. */
+  lead?: string;
   /** BT-117: a cashed-out bet's cash-out; absent otherwise. */
   cashout?: CardCashout;
   /** This leg or bet is a no brainer while the whole card is not; absent otherwise. */
@@ -99,6 +102,8 @@ export interface BetCard {
   actual: string;
   /** BT-104: a single bet's overtime mark; absent = none (a dutch or rollover carries it per line). */
   overtime?: OvertimeMark;
+  /** BT-256: "20+ lead" on a single bet won early; absent otherwise. */
+  lead?: string;
   /** BT-117: a single cashed-out bet's cash-out; absent otherwise (a dutch or rollover carries it per line). */
   cashout?: CardCashout;
   lines: CardLine[];
@@ -194,7 +199,7 @@ function actualOf(b: Bet, names?: NameCasing): string {
 export const isBankedWin = (b: Bet, banked: ReadonlySet<string>) => !!b.rolloverId && banked.has(b.rolloverId) && (bankableResult(b) || b.result === 'half-won');
 
 /** A whole bet as a line (a dutch's split, a shot's bet). */
-export const betLine = (b: Bet, o: CardOptions): CardLine => ({ text: nameOf(b, o.names), game: gameOf([b], o.names), situation: b.situation, result: b.result, ...(o.bankedChains ? { banked: isBankedWin(b, o.bankedChains) } : {}), odds: formatOdds(b.odds), stake: stakeText([b], !!o.unitsView), pill: betPill(b), actual: actualOf(b, o.names), ...ot(overtimeOf(b)), ...co(b, !!o.unitsView) });
+export const betLine = (b: Bet, o: CardOptions): CardLine => ({ text: nameOf(b, o.names), game: gameOf([b], o.names), situation: b.situation, result: b.result, ...(o.bankedChains ? { banked: isBankedWin(b, o.bankedChains) } : {}), odds: formatOdds(b.odds), stake: stakeText([b], !!o.unitsView), pill: betPill(b), actual: actualOf(b, o.names), ...ot(overtimeOf(b)), ...ld(betLead(b)), ...co(b, !!o.unitsView) });
 /** BT-186: a ladder's dutch rung as one line: "Dutch ×2 · its name", the whole stake, the combined odds, what became of it. */
 export function dutchLine(splits: Bet[], o: CardOptions): CardLine {
   const s = dutchSummary(splits);
@@ -211,6 +216,7 @@ export function dutchLine(splits: Bet[], o: CardOptions): CardLine {
     actual: '',
   };
 }
+const ld = (r: EarlyRule | null) => (r ? { lead: r.chip } : {});
 const ot = (m: OvertimeMark | null | undefined) => (m ? { overtime: m } : {});
 
 /** A split of a ladder's dutch rung as a line: the rung's single legs (BT-197) are not said again, and its result is its own part's. */
@@ -218,7 +224,7 @@ export const splitLine = (b: Bet, splits: Bet[], o: CardOptions): CardLine => ({
 
 /** A combination's legs as lines; none for a solo or a combination entered without legs. */
 export const legLines = (b: Bet, names?: NameCasing): CardLine[] =>
-  b.type === 'combination' ? b.legs.map((l, i) => legLine(l, i, b, names)) : [];
+  b.type === 'combination' ? b.legs.map((l, i) => ({ ...legLine(l, i, b, names), ...ld(leadOf(b, i)) })) : [];
 export const legLine = (l: Leg, i: number, b: Pick<Bet, 'situation' | 'noBrainer'>, names?: NameCasing): CardLine => ({ text: legName(l, i, names), game: gameOf([{ legs: [l] }], names), situation: b.situation, result: l.result, odds: formatOdds(l.odds), stake: '', pill: { label: RESULT_LABEL[l.result], tone: resultTone(l.result) }, actual: l.actual.trim(), ...ot(l.overtime), ...(b.noBrainer ? {} : nbMark(l.noBrainer)) });
 
 const tagsOf = (bets: Bet[]) => {
@@ -246,6 +252,7 @@ export function rowCard(r: BetRow, o: CardOptions = {}): BetCard {
       ...tagsOf([b]),
       actual: b.type === 'solo' ? actualOf(b) : '',
       ...ot(b.overtime),
+      ...ld(betLead(b)),
       ...co(b, units),
       lines: legLines(b, o.names),
     };

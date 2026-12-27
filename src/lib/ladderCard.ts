@@ -53,6 +53,8 @@ export interface LadderRow {
   note: string;
   actual: string;
   overtime?: OvertimeMark;
+  /** BT-256: "20+ lead"; absent otherwise. */
+  lead?: string;
   cashout?: CardCashout;
   noBrainer?: boolean;
   /** BT-170: a rung: its bet on the Bets page; a leg: its game's board on the whiteboard. Absent = no link. */
@@ -161,6 +163,7 @@ const lineRow = (kind: 'rung' | 'leg', number: string, l: CardLine, money?: Mone
   note: '',
   actual: l.actual,
   ...(l.overtime ? { overtime: l.overtime } : {}),
+  ...(l.lead ? { lead: l.lead } : {}),
   ...(l.cashout ? { cashout: l.cashout } : {}),
   ...(l.noBrainer ? { noBrainer: true } : {}),
   ...(url ? { url } : {}),
@@ -212,7 +215,7 @@ function rowsOf(id: string, bets: Bet[], o: LaddersInput): LadderRow[] {
           ...(more ? { note: `+ ${formatMoney(more, b.money)} added` } : {}),
         },
         // BT-205: one plain bet: its own line under the rung's, with its game (a combination entered without legs has none)
-        ...(b.type === 'solo' ? [{ ...lineRow('leg', '', { ...line, stake: '', actual: '', cashout: undefined, overtime: undefined, ...(b.noBrainer ? { noBrainer: true } : {}) }, undefined, b.legs[0] && boardMark(b.legs[0], b.gameDate, schedule, teams)?.url), note: line.game }] : []),
+        ...(b.type === 'solo' ? [{ ...lineRow('leg', '', { ...line, stake: '', actual: '', cashout: undefined, overtime: undefined, lead: undefined, ...(b.noBrainer ? { noBrainer: true } : {}) }, undefined, b.legs[0] && boardMark(b.legs[0], b.gameDate, schedule, teams)?.url), note: line.game }] : []),
         ...legs.map((l, j) => lineRow('leg', '', l, undefined, boardMark(b.legs[j]!, b.gameDate, schedule, teams)?.url)),
         ...skipped,
       ];

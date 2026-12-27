@@ -1,0 +1,61 @@
+// BT-256: what became known of a leg after its game, beside "What happened": one JSON column on the leg (`Leg.facts`).
+// A leg sent with no `facts` keeps the ones it had while it is the same pick (`keepFacts`): most code that rebuilds a leg does
+// not know them. `null` takes them off.
+
+import { normalize } from './normalize';
+import { readPart } from './part';
+import type { Bet, Leg, LegFacts } from './types';
+
+/** Facts as sent or stored; undefined for none. */
+export function readFacts(v: unknown): LegFacts | undefined {
+  let raw = v;
+  if (typeof raw === 'string') {
+    try {
+      raw = JSON.parse(raw);
+    } catch {
+      return undefined;
+    }
+  }
+  if (!raw || typeof raw !== 'object') return undefined;
+  const f = raw as Record<string, unknown>;
+  const out: LegFacts = { ...(f.lead === true ? { lead: true as const } : {}) };
+  return Object.keys(out).length ? out : undefined;
+}
+
+/** Facts as a leg carries them: left out when there are none. */
+export const factsMark = (f: LegFacts | null | undefined): { facts?: LegFacts } => {
+  const facts = readFacts(f);
+  return facts ? { facts } : {};
+};
+export const factsJSON = (f: LegFacts | null | undefined) => {
+  const facts = readFacts(f);
+  return facts ? JSON.stringify(facts) : null;
+};
+
+type Sent = Omit<Leg, 'id'>;
+type Whole = Pick<Bet, 'type' | 'betText' | 'gameDate' | 'part' | 'had'>;
+const words = (s: unknown) => normalize(typeof s === 'string' ? s : '');
+/** What makes a leg the pick it is; a solo's part and count are its bet's. */
+const pickKey = (l: Sent, b: Whole) => JSON.stringify([words(l.sport), words(l.game), words(l.market), words(l.selection), b.gameDate, ...(b.type === 'solo' ? [words(b.betText), readPart(b.part), b.had ?? null] : ['', readPart(l.part), l.had ?? null])]);
+
+/** The legs of an edited bet with the facts they had, where the edit does not say and the pick is the same. */
+export function keepFacts(before: Bet, after: Whole, legs: Sent[]): Sent[] {
+  return legs.map((l, i) => {
+    const was = before.legs[i];
+    if (!was || !l || typeof l !== 'object') return l;
+    // the bet's own words changed under a leg sent whole: what was known was of another pick
+    if (l.facts !== undefined) return l.facts && was.facts && JSON.stringify(l.facts) === JSON.stringify(was.facts) && pickKey(l, after) !== pickKey(was, before) ? { ...l, facts: null } : l;
+    return was.facts && pickKey(l, after) === pickKey(was, before) ? { ...l, facts: was.facts } : l;
+  });
+}
+
+/** For an undo: the legs as they were, saying it where the change gave one facts it had none of. */
+export const legsBack = <L extends Sent>(was: L[], given: Sent[] | undefined): L[] => was.map((l, i) => (!l.facts && given?.[i]?.facts ? { ...l, facts: null } : l));
+
+/** The leg without the early lead that won it. */
+export function withoutLead<L extends Sent>(l: L): L {
+  const { facts, ...rest } = l;
+  const { lead: _lead, ...left } = facts ?? {};
+  void _lead;
+  return { ...rest, ...factsMark(left) } as L;
+}

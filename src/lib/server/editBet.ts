@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { autoBankPatch, dutchBankPlan } from '../autoBank';
+import { keepFacts } from '../facts';
 import type { Bet } from '../types';
 import { validateBet } from '../validate';
 import { chainSize, dutchSplits, updateBet } from './db';
@@ -11,7 +12,9 @@ import { chainSize, dutchSplits, updateBet } from './db';
  * (BT-116: a split of the same dutch banked or unbanked).
  */
 export async function editBet(existing: Bet, patch: Record<string, unknown>): Promise<{ ok: true; bet: Bet; also: Bet[] } | { ok: false; error: string }> {
-  const v = validateBet({ ...existing, ...patch });
+  // BT-256: what is known of a leg stays with it, however the edit rebuilt it
+  const sent = { ...existing, ...patch } as Bet;
+  const v = validateBet({ ...sent, legs: Array.isArray(sent.legs) ? keepFacts(existing, sent, sent.legs) : sent.legs });
   if (!v.ok) return v;
   // BT-87: a bet set to bank on a win is banked when it wins (and unbanked when that win is taken back)
   const bank = autoBankPatch(existing, v.value, existing.rolloverId && existing.result === 'won' ? await chainSize(existing.rolloverId) : 0);
