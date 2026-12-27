@@ -218,7 +218,8 @@ Blocked: waits for bettracker BT-247
 **In short:** Every ladder has two buttons side by side, "Board" and "Chat": one opens its board on the whiteboard, the other its messages in SelfChat.
 **Batch:** K
 **Why (owner, 2026-12-26, in Claude chat, with a picture of his "ladders" chat in SelfChat):** "also figure out a way of linking ladders and the ladder boards and the ladder selchat thing".
-**What (the way chosen in chat, not confirmed by the owner):**
+**Owner, 2026-12-26, on this plan:** "the board is the main thing"; "the selchat part is just to complement the board for me to ramble on stuff live". So: the Board button is the main one (first, with the border of a main button); "Chat" is the smaller one after it, for rambling while the games are on.
+**What:**
 1. The ladder's id is the one key for all three places. Board: `ladderBoardUrl` (BT-245, gauntlet GT-137). Chat: `SELFCHAT_URL?ramble=ladder:<ladder id>` (selfchat SC-60 opens it).
 2. A "Chat" button beside the "Board" button, wherever that one is (`src/components/LadderBoardLink.tsx`): the ladder's row, the Ladders page, its finished line. Never in the betkit's `Card`.
 3. `GET /api/ramble?date=` (BT-105) also lists the ladders alive and the ones that ended that app day: `ladders: [{ id, name, status, rung, board }]`, name as the Ladders page writes it; no money, as that feed's rule says. SelfChat reads it for its ladder chips.
