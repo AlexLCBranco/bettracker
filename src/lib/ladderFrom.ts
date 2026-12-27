@@ -12,6 +12,10 @@ import { tidyText, type NameCasing } from './tidy';
 import type { Bet } from './types';
 
 export interface StartedFrom {
+  /** BT-249: the kind of start, in words: "Double dutch win", "Won bet", "Picked bets". */
+  what: string;
+  /** The name alone, without what it is: "AD or Trae". */
+  title: string;
   /** "AD or Trae dutch", "PP 7, Batch 18/12", "Jokic 10+ ast". */
   name: string;
   /** "both won", "won", "cashed out". */
@@ -48,29 +52,43 @@ export const rowPath = (key: string) => `/?sel=${encodeURIComponent(key)}`;
 
 const inLog = (key: string, bets: Bet[]) => ({ row: { key, bets }, path: rowPath(key) });
 
+/** A ladder's bets, or what stands for them; `id`: to know a bet that is on it. */
+type StartChain = (Pick<Bet, 'source' | 'ladder'> & { id?: string })[];
+
 /** What started this ladder; null when it keeps no record of it, or that bet is gone. */
-export function startedFrom(chain: Pick<Bet, 'source' | 'ladder'>[], o: FromInput): StartedFrom | null {
+export function startedFrom(chain: StartChain, o: FromInput): StartedFrom | null {
   const { bets, batches = [], dutchNotes = {}, names } = o;
   const source: BetSource | null = ladderSource(chain);
   if (source?.kind === 'pp-win') {
     const pp = ppOf(source, batches);
-    return pp && { name: pp.name, how: pp.view.result, row: null, path: `/pp/${pp.batch.id}?tab=tickets`, warning: ppWarning(pp.view) };
+    return pp && { what: 'Won PP', title: pp.name, name: pp.name, how: pp.view.result, row: null, path: `/pp/${pp.batch.id}?tab=tickets`, warning: ppWarning(pp.view) };
   }
   if (source?.kind === 'dutch-win') {
     const from = dutchOrigin(chain, bets, dutchNotes, names);
     const splits = from ? chainOrder(bets.filter((b) => b.dutchId === from.dutch)) : [];
-    return from && { name: called(from.name, 'dutch'), how: endedText(splits), ...inLog(`dutch:${from.dutch}`, splits), warning: from.warning };
+    return from && { what: 'Double dutch win', title: from.name, name: called(from.name, 'dutch'), how: endedText(splits), ...inLog(`dutch:${from.dutch}`, splits), warning: from.warning };
   }
   if (source?.kind === 'bet-win') {
     const from = betWinOrigin(chain, bets, dutchNotes, names);
     if (!from) return null;
     const outcome = source.of === 'rollover' ? chainSummary(from.bets, bets).outcome : null;
-    return { name: called(from.name, source.of), how: outcome ? CHAIN_HOW[outcome] : endedText(from.bets), ...inLog(from.key, from.bets), warning: from.warning };
+    return { what: `Won ${source.of}`, title: from.name, name: called(from.name, source.of), how: outcome ? CHAIN_HOW[outcome] : endedText(from.bets), ...inLog(from.key, from.bets), warning: from.warning };
   }
   const ids = chain.find((b) => b.ladder)?.ladder?.from ?? [];
   const own = ids.flatMap((id) => bets.find((b) => b.id === id) ?? []);
   if (!own.length) return null;
-  return { name: own.map((b) => tidyText(b.betText || betLabel(b), names) || 'a bet').join(' + '), how: endedText(own), ...inLog(`bet:${own[0]!.id}`, own), warning: null };
+  const name = own.map((b) => tidyText(b.betText || betLabel(b), names) || 'a bet').join(' + ');
+  // a bet that is on the ladder is its first rung; any other was only copied from
+  const rung = chain.some((b) => b.id === own[0]!.id);
+  const what = !rung ? (own.length > 1 ? 'Picked bets' : 'Picked bet') : own[0]!.result === 'won' ? 'Won bet' : own[0]!.result === 'cash-out' ? 'Cashed-out bet' : 'Bet';
+  return { what, title: name, name, how: endedText(own), ...inLog(`bet:${own[0]!.id}`, own), warning: null };
+}
+
+/** BT-249: the same as the climb says it, the kind first: "Double dutch win: AD or Trae"; `from` null: a typed amount, which opens nothing. */
+export function startLine(chain: StartChain, o: FromInput): { text: string; from: StartedFrom | null } | null {
+  const from = startedFrom(chain, o);
+  if (from) return { text: `${from.what}: ${from.title}${from.warning ? ` (${from.warning})` : ''}`, from };
+  return !ladderSource(chain) && chain.some((b) => b.ladder?.anyAmount) ? { text: 'Any amount', from: null } : null;
 }
 
 /** "AD or Trae" → "AD or Trae dutch"; a name that says it already stays. */

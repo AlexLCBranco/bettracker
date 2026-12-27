@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-27
+- BT-249 — The climb says what started the ladder, and it can be clicked (v0.302.0)
+  The climb's first step says what set the ladder off ("Double dutch win: …", "Won bet: …", "Any amount") and a click opens that bet, dutch, rollover or PP; a ladder with no record of it says nothing.
 - BT-248 — The climb: winning picks in green, losing picks in red (v0.301.0)
   On a ladder's climb each pick has the colour of its own result: in a rung with several picks, the one that won is green and the one that lost is red.
 - BT-247 — Results come in by themselves: the player's number from the box score (v0.300.0)

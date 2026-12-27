@@ -18,18 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-249 — The climb says what started the ladder, and it can be clicked
-**In short:** The climb has a line at its start that says what set the ladder off ("Double dutch win: …") and a click opens that bet.
-**Batch:** G
-**Why (owner, 2026-12-26, in Claude chat, about the climb):** "HERE SAY WHAT THE TRIGGER WAS LIKE DOUBLE DUTCH WIN TRIGGER AND CLICKABLE TO WHAT THAT WAS".
-**What:**
-1. At the foot of the climb's first step (or as one line under its title when there is no room, the rule `fitNames` already has) show what started the ladder, from `startedFrom` (`src/lib/ladderFrom.ts`, BT-170), the one place for it: never a second rule.
-2. Words say the kind of start first: "Double dutch win: <dutch name>", "Won bet: <bet>", "Won PP: <PP>", "Won rollover: <name>", "Picked bets: <names>", "Any amount" (no link).
-3. A click opens that bet, dutch, rollover or PP where `startedFrom`'s link already goes. No record or a deleted bet: no line, never a guess.
-4. Both on the Ladders page and wherever else the climb is drawn.
-**Tests:** unit: the words for each kind of start, and none when the bet is gone. e2e: a ladder from a double dutch win shows the line and the click opens the dutch.
-**Estimate:** build ~40 min · suite ~3 min
-
 ### BT-250 — New ladder "From a win": a tick to put in only the winnings
 **In short:** When a ladder starts from a won bet, a tick box lets it start with just what the bet won, and the stake stays out.
 **Batch:** G

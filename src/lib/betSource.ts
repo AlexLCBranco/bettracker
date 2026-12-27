@@ -93,5 +93,8 @@ export const readFrom = (raw: unknown): { from?: string[] } => {
   return from.length ? { from } : {};
 };
 
+/** BT-249: what a stored or sent ladder says of its start: those bets, or a typed amount. */
+export const readStart = (l: { from?: unknown; anyAmount?: unknown }): { from?: string[]; anyAmount?: true } => ({ ...readFrom(l.from), ...(l.anyAmount === true ? { anyAmount: true } : {}) });
+
 /** As stored; null = none. */
 export const sourceJSON = (s: BetSource | null | undefined): string | null => (s ? JSON.stringify(s) : null);

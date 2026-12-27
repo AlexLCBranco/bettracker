@@ -413,7 +413,7 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
         if (!goal.ok) throw new Error(goal.error);
         const ga = goal.amount;
         const id = startId ?? newRolloverId();
-        const start = () => create({ ...value, ...made, rolloverId: id, banked: false, ladder: withAdded(withPlanned({ goalRungs: ga == null ? (ladderStart?.goalRungs ?? null) : null, goalAmount: ga, taken: false }, handed?.planned ?? []), joined) });
+        const start = () => create({ ...value, ...made, rolloverId: id, banked: false, ladder: withAdded(withPlanned({ goalRungs: ga == null ? (ladderStart?.goalRungs ?? null) : null, goalAmount: ga, taken: false, ...(startId && !startWin ? { anyAmount: true } : {}) }, handed?.planned ?? []), joined) });
         saved = handed
           ? await placing(() =>
               undoGroup('New ladder started with the planned picks', `rollover:${id}`, async () => {

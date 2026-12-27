@@ -6,7 +6,7 @@ import { readConfidence, readConfidenceAt } from './confidence';
 import { isValidISODate } from './dates';
 import { cleanLink } from './labelLink';
 import { readSpecial } from './occasion';
-import { readFrom, readSource } from './betSource';
+import { readSource, readStart } from './betSource';
 import { readSplitFrom } from './splitShot';
 import { readPair } from './pair';
 import { readAdded, withAdded } from './ladderAdds';
@@ -76,7 +76,7 @@ export function validateBet(raw: unknown): Validated {
     if (l.goalRungs != null && l.goalRungs !== '' && (goalRungs == null || !Number.isInteger(goalRungs) || goalRungs < 1 || goalRungs > 100)) return { ok: false, error: 'A ladder goal in rungs must be 1 to 100' };
     const goalAmount = l.goalAmount == null || l.goalAmount === '' ? null : num(l.goalAmount);
     if (l.goalAmount != null && l.goalAmount !== '' && (goalAmount == null || goalAmount <= 0)) return { ok: false, error: 'A ladder goal amount must be above 0' };
-    ladder = withAdded(withPlanned({ goalRungs, goalAmount, taken: l.taken === true, ...readFrom(l.from) }, readPlanned(l.planned)), readAdded(l.added));
+    ladder = withAdded(withPlanned({ goalRungs, goalAmount, taken: l.taken === true, ...readStart(l) }, readPlanned(l.planned)), readAdded(l.added));
   }
   // BT-37: what a cash-out would have done; dropped once the result is anything else
   if (r.wouldHave != null && r.wouldHave !== '' && !WOULD_HAVE.includes(r.wouldHave as WouldHave)) return { ok: false, error: 'Would-have must be won or lost' };

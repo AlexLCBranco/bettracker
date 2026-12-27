@@ -174,6 +174,8 @@ export interface Ladder {
   planned?: PlannedPick[];
   /** BT-170: the plain bets it was started from, by id (a won bet, or the bets its picks were copied from); missing = none, or a ladder from before v0.226.0. */
   from?: string[];
+  /** BT-249: it was started with a typed amount, from no win and no bet; missing = no record of that. */
+  anyAmount?: true;
   /** BT-180: the money added to it, and what its start was joined from, up to this rung (src/lib/ladderAdds.ts); missing = none. */
   added?: LadderAdd[];
 }

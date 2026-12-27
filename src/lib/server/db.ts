@@ -28,7 +28,7 @@ import { confidenceTime, readConfidence } from '../confidence';
 import { isOvertimeMark, legMark } from '../overtime';
 import { readPlanned, withPlanned } from '../ladderPlan';
 import { readSpecial, specialJSON } from '../occasion';
-import { isWinSource, readFrom, readSource, sourceJSON } from '../betSource';
+import { isWinSource, readSource, readStart, sourceJSON } from '../betSource';
 import { pairJSON, readPair } from '../pair';
 import { readSplitFrom, splitFromJSON, type Swap, type SwapPlan } from '../splitShot';
 import { pastWins } from '../ladderReady';
@@ -708,7 +708,7 @@ function readLadder(v: unknown): Bet['ladder'] {
   if (v == null || v === '') return null;
   try {
     const o = JSON.parse(String(v)) as Partial<NonNullable<Bet['ladder']>>;
-    return withAdded(withPlanned({ goalRungs: typeof o.goalRungs === 'number' ? o.goalRungs : null, goalAmount: typeof o.goalAmount === 'number' ? o.goalAmount : null, taken: o.taken === true, ...readFrom(o.from) }, readPlanned(o.planned)), readAdded(o.added));
+    return withAdded(withPlanned({ goalRungs: typeof o.goalRungs === 'number' ? o.goalRungs : null, goalAmount: typeof o.goalAmount === 'number' ? o.goalAmount : null, taken: o.taken === true, ...readStart(o) }, readPlanned(o.planned)), readAdded(o.added));
   } catch {
     return null;
   }

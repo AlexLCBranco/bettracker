@@ -28,7 +28,7 @@ export interface DutchRung {
 
 /** What a dutch put on this ladder now stakes and carries; null when the ladder takes none. `seed`: it still waits for a first bet; `adds`: money waiting for its next rung. */
 export function dutchForLadder(chain: Bet[], seed: LadderSeed | undefined, adds: LadderSeed[] = []): DutchRung | null {
-  if (!chain.length) return seed ? { kind: 'first', stake: seed.amount, money: seed.money, book: seed.book, ladder: withAdded({ goalRungs: seed.goalRungs, goalAmount: seed.goalAmount, taken: false }, seed.added ?? []), source: seed.source } : null;
+  if (!chain.length) return seed ? { kind: 'first', stake: seed.amount, money: seed.money, book: seed.book, ladder: withAdded({ goalRungs: seed.goalRungs, goalAmount: seed.goalAmount, taken: false, ...(seed.source ? {} : { anyAmount: true }) }, seed.added ?? []), source: seed.source } : null;
   if (!isLadder(chain)) return null;
   const s = chainSummary(chain);
   const source = ladderSource(chain);
