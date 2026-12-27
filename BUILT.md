@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-27
+- BT-263 — A ladder links to its board and to its SelfChat talk (v0.314.0)
+  Beside every ladder's "Board" button, now with a border, is a smaller "Chat" that opens that ladder's messages in SelfChat.
 - BT-262 — The Football link names its day in a way footykit will keep reading (v0.313.1)
   Nothing changes on screen: every Football link opens its day in footykit both before and after footykit's own change (FK-148).
 - BT-261 — Tonight panel: a button for the NBA Slate and one for the football Slate (v0.313.0)

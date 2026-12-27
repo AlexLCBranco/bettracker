@@ -11,7 +11,7 @@ import { ladderGroups, ladderItems, ladderRecord, LADDER_FROM_LABEL, isPlaying, 
 import { formatMoney, profitMoney, type MoneyScope } from '@/lib/money';
 import { chainPill } from '@/lib/cards';
 import { rungNames } from '@/lib/dutchName';
-import { LadderBoardLink } from './LadderBoardLink';
+import { LadderLinks } from './LadderLinks';
 import { seedParts, startingSeeds } from '@/lib/ladderSeed';
 import type { RungPays } from '@/lib/nextRung';
 import { ridesNow } from '@/lib/rollover';
@@ -215,7 +215,7 @@ export function LadderLog({ openSim }: { openSim(): void }) {
             <section className="card space-y-1 p-4" aria-label="Ladder waiting" data-testid="stage-waiting">
               <h2 className="font-semibold">
                 Ladder <span className={`ml-1 rounded-full px-2 py-0.5 align-[1px] text-xs font-medium ${TONE_BADGE.pending}`}>Waiting</span>
-                <LadderBoardLink id={stage.seed.id} className="float-right py-0.5 text-xs" />
+                <LadderLinks id={stage.seed.id} className="float-right" />
               </h2>
               <p className={`text-3xl font-bold tabular-nums ${MONEY_TEXT[stage.seed.money] || 'text-zinc-100'}`} data-testid="stage-money">
                 {formatMoney(stage.seed.amount, stage.seed.money)}
@@ -307,7 +307,7 @@ function FinishedLine({ item, open, onClick, children }: { item: LadderItem; ope
         <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${TONE_BADGE[pill.tone]}`}>{pill.label}</span>
         <span className={`whitespace-nowrap text-right font-semibold tabular-nums ${tone(s.profit)}`}>{net}</span>
       </button>
-      <LadderBoardLink id={item.id} className="mr-1 py-0.5 text-xs" />
+      <LadderLinks id={item.id} className="mr-1" />
       </div>
       {open && <div className="pb-3">{children}</div>}
     </div>

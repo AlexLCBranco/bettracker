@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic';
  * the betkit's LadderCard draws it (404 when there is none by that id). Read only, behind the password; the stamp is
  * also the ETag, as on /api/cards. One ladder's legs link to their game's board (BT-170), found in the NBA schedule the
  * server keeps for a day; BT-245: it also has all its board on the whiteboard shows: rungs with bets, legs, games and
- * notes, planned picks, skipped bets. Nothing in bettracker calls this (the gauntlet whiteboard does).
+ * notes, planned picks, skipped bets, and `chat` (BT-263), its messages in SelfChat. Nothing in bettracker calls this (the gauntlet whiteboard does).
  */
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;

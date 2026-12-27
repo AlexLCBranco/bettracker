@@ -24,6 +24,7 @@ import { tonesFor, type LabelTones } from './labelTone';
 import { formatMoney, formatOdds } from './money';
 import type { OvertimeMark } from './overtime';
 import type { PPBatch } from './pp';
+import { rambleLadderUrl, type RambleLadder } from './ramble';
 import { asRung, chainLegs, chainsOf, chainSummary, isLadder, ladderNext, ladderProgress, type ChainOutcome } from './rollover';
 import { singlesOf } from './rungParts';
 import { asBet, SKIP_RESULT_LABEL, skipsByRung, type SkippedBet } from './skippedBets';
@@ -121,8 +122,8 @@ export interface LaddersAnswer {
 }
 export interface LadderAnswer {
   api: number;
-  /** BT-245: `board`: its own page on the whiteboard; `rungs`, `planned` and `skipped` are what that page is made of. */
-  ladder: LadderCardData & LadderBoard & { board: string };
+  /** BT-245: `board`: its own page on the whiteboard; `chat` (BT-263): its messages in SelfChat; `rungs`, `planned` and `skipped` are what that page is made of. */
+  ladder: LadderCardData & LadderBoard & { board: string; chat: string };
   /** The green / grey labels among this ladder's; every other label is red (labelTone.ts). */
   labelTones: LabelTones;
   stamp: string;
@@ -276,6 +277,9 @@ const marked = (o: LaddersInput): LaddersInput => ({ ...o, bets: withWaits(o.bet
 
 const itemOf = ({ id, title, picks, state, status, money, line, url }: LadderCardData): LadderItemCard => ({ id, title, picks, state, status, money, line, url });
 
+/** The game day of its last rung. */
+const lastDay = (x: LadderItem) => x.bets.at(-1)!.gameDate || x.bets.at(-1)!.placedDate;
+
 /** What a search looks in: the ladder's name and its picks, each leg's and split's too. */
 const wordsIn = (x: LadderItem, o: LaddersInput) => normalize([typedName(x.id, o), ...rungNames(x.bets, o.dutchNotes, o.names), ...x.bets.flatMap((b) => [b.betText, ...b.legs.map((l) => l.selection)])].join(' '));
 
@@ -292,11 +296,20 @@ export function listLadders(input: LaddersInput, search = ''): LaddersAnswer {
   const cards = [...items.filter(isPlaying).map((x) => chainCard(x.id, x.bets, o)), ...waitingOf(o).filter((s) => has(normalize(typedName(s.id, o)))).map((s) => seedCard(s, o))];
   const finished = over.slice(0, FINISHED_LISTED).map((x): FinishedLadder => {
     const card = chainCard(x.id, x.bets, o);
-    const last = x.bets.at(-1)!;
-    return { ...itemOf(card), over: true, pill: card.pill, day: last.gameDate || last.placedDate };
+    return { ...itemOf(card), over: true, pill: card.pill, day: lastDay(x) };
   });
   const body = { api: LADDER_API, ladders: cards.map(itemOf), finished, finishedMore: over.length - finished.length };
   return { ...body, stamp: stampOf(JSON.stringify(body)) };
+}
+
+/** BT-263: for SelfChat's ladder chips: the ladders alive now, the ones waiting for a first bet, and the ones whose last rung was on `date`. */
+export function rambleLadders(date: string, input: LaddersInput): RambleLadder[] {
+  const o = marked(input);
+  const say = (c: LadderCardData, rung: number): RambleLadder => ({ id: c.id, name: [c.title, c.picks || c.from?.name].filter(Boolean).join(' · '), status: c.status.state, rung, board: ladderBoardUrl(c.id) });
+  const items = ladderItems(o.bets);
+  const ended = items.filter((x) => !isPlaying(x) && lastDay(x) === date);
+  const chains = (list: LadderItem[]) => list.map((x) => say(chainCard(x.id, x.bets, o), ladderProgress(x.bets).rung));
+  return [...chains(items.filter(isPlaying)), ...waitingOf(o).map((s) => say(seedCard(s, o), 1)), ...chains(ended)];
 }
 
 /** One ladder, playing or over; null when there is none by this id (deleted, or never a ladder). */
@@ -306,7 +319,7 @@ export function oneLadder(id: string, input: LaddersInput): LadderAnswer | null 
   const seed = chain ? undefined : waitingOf(o).find((s) => s.id === id);
   const card = chain && isLadder(chain) ? chainCard(id, chain, o) : seed ? seedCard(seed, o) : null;
   if (!card) return null;
-  const ladder = { ...card, board: ladderBoardUrl(id), ...(chain ? ladderBoard(id, chainSummary(chain, o.bets).bets, o, gameFinder(o.schedule)) : EMPTY_BOARD) };
+  const ladder = { ...card, board: ladderBoardUrl(id), chat: rambleLadderUrl(id), ...(chain ? ladderBoard(id, chainSummary(chain, o.bets).bets, o, gameFinder(o.schedule)) : EMPTY_BOARD) };
   const body = { api: LADDER_API, ladder, labelTones: tonesFor([ladder.label], o.labelTones) };
   return { ...body, stamp: stampOf(JSON.stringify(body)) };
 }

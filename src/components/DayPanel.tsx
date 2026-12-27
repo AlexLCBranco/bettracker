@@ -19,7 +19,7 @@ import type { CalendarDay } from '@/lib/calendar';
 import { CARD_GAP, CARD_WIDTH, drawnCards } from '@/lib/cards';
 import { tallFirst } from '@/lib/cardLayout';
 import { betCountText, cardAmounts, cardHref, panelColumns, panelRows, panelWidth, PANEL_PAD } from '@/lib/dayPanel';
-import { LadderBoardLink } from './LadderBoardLink';
+import { LadderLinks } from './LadderLinks';
 import { LadderEnds } from './LadderEnds';
 import { footballDayUrl, nbaSlateUrl, whiteboardDayUrl } from '@/lib/dayLinks';
 import { formatDayHeader } from '@/lib/dates';
@@ -148,7 +148,7 @@ export function DayPanel({ date, day, bets, fmt, close, step, canStep, open }: P
                 <Card card={c} tones={labelTones} {...cardAmounts(row, all, unitsView, c.times)} />
               </button>
               {/* BT-245: in the gap under the card, so no card grows and nothing is covered */}
-              {row.row.kind === 'rollover' && isLadder(row.row.bets) && <LadderBoardLink id={row.row.rolloverId} className="absolute right-1 top-full text-[11px] leading-4" />}
+              {row.row.kind === 'rollover' && isLadder(row.row.bets) && <LadderLinks id={row.row.rolloverId} tight className="absolute right-1 top-full" />}
               </div>
             ))}
           </div>

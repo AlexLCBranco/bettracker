@@ -6,7 +6,8 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { NextRequest } from 'next/server';
 import { todayISO } from '@/lib/dates';
 import { slimSchedule } from '@/lib/boxScore';
-import { rambleBetUrl, rambleDay, rambleGameUrl, SELFCHAT_URL } from '@/lib/ramble';
+import { rambleLadders } from '@/lib/ladderCard';
+import { rambleBetUrl, rambleDay, rambleGameUrl, rambleLadderUrl, SELFCHAT_URL } from '@/lib/ramble';
 import { rambleKeyOk } from '@/lib/rambleKey';
 import { sessionToken, SESSION_COOKIE } from '@/lib/auth';
 import type { Bet } from '@/lib/types';
@@ -113,6 +114,7 @@ describe('the day\'s list', () => {
     expect(`${bet.origin}/`).toBe(SELFCHAT_URL);
     expect(bet.searchParams.get('ramble')).toBe('bet:abc-1');
     expect(new URL(rambleGameUrl(DAY, 'celtics vs knicks')).searchParams.get('ramble')).toBe(`game:${DAY}:celtics vs knicks`);
+    expect(new URL(rambleLadderUrl('l 1')).searchParams.get('ramble')).toBe('ladder:l 1');
   });
 });
 
@@ -165,7 +167,34 @@ describe('the way in: the ramble key, nothing else', () => {
     expect((await GET(new Request(url, { headers: { 'x-ramble-key': PASSWORD } }))).status).toBe(401);
     const ok = await GET(new Request(url, { headers: { 'x-ramble-key': KEY } }));
     expect(ok.status).toBe(200);
-    expect(await ok.json()).toEqual(await list(DAY));
+    expect(await ok.json()).toEqual({ ...(await list(DAY)), ladders: [] });
     expect((await GET(new Request('http://localhost/api/ramble?date=bad', { headers: { 'x-ramble-key': KEY } }))).status).toBe(400);
+  });
+});
+
+describe('BT-263: the ladders', () => {
+  const ladder = { goalRungs: null, goalAmount: 1000, taken: false };
+  const rung = (rolloverId: string, day: string, betText: string, result: string, over: object = {}) => add({ rolloverId, ladder, placedDate: day, gameDate: day, betText, result, stake: 777, legs: [{ sport: 'Basketball', game: 'Heat @ Bulls', selection: betText }], ...over });
+
+  it('the ones alive whatever their day, one waiting for a bet, and one that died that day; not one over on another day', async () => {
+    await rung('alive', '2026-10-01', 'Jokic 10+ ast', 'won');
+    await rung('alive', '2026-10-02', 'Celtics ML', 'pending');
+    await rung('dead-today', '2026-11-19', 'Heat ML', 'won');
+    await rung('dead-today', DAY, 'Nets ML', 'lost');
+    await rung('older', '2026-11-19', 'Bulls ML', 'lost');
+    await db.saveLadderSeed({ id: 'waits', amount: 777, money: 'real', book: '', source: null, goalRungs: null, goalAmount: null, createdAt: '2026-11-01T12:00:00.000Z' });
+    process.env.RAMBLE_KEY = KEY;
+    const ask = async (date: string) => (await (await GET(new Request(`http://localhost/api/ramble?date=${date}`, { headers: { 'x-ramble-key': KEY } }))).json()).ladders;
+    const alive = { id: 'alive', name: 'Ladder ×2 · Jokic 10+ ast → Celtics ML', status: 'alive', rung: 2, board: 'https://gauntlet-home.vercel.app/?ladder=alive' };
+    const waits = { id: 'waits', name: 'Ladder', status: 'waiting', rung: 1, board: 'https://gauntlet-home.vercel.app/?ladder=waits' };
+    const got = await ask(DAY);
+    expect(got).toEqual([alive, waits, { id: 'dead-today', name: 'Ladder ×2 · Heat ML → Nets ML', status: 'dead', rung: 2, board: 'https://gauntlet-home.vercel.app/?ladder=dead-today' }]);
+    expect(JSON.stringify(got)).not.toMatch(/777|R\$|money|amount|stake/);
+    expect((await ask('2026-11-19')).map((l: { id: string }) => l.id)).toEqual(['alive', 'waits', 'older']);
+  });
+
+  it('a ladder whose rung won waits for the next one: that is its rung', async () => {
+    await rung('won-one', '2026-10-05', 'Suns ML', 'won');
+    expect(rambleLadders(DAY, await db.readLadders()).find((l) => l.id === 'won-one')).toMatchObject({ status: 'alive', rung: 2, name: 'Ladder ×1 · Suns ML' });
   });
 });

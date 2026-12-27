@@ -9,6 +9,7 @@ import { groupOutcome } from './dutch';
 import type { DutchNotes } from './dutchNotes';
 import { gameMatchKey } from './gamesInvolved';
 import { formatOdds } from './money';
+import type { LadderStatus } from './ladderStatus';
 import { displayGame } from './table';
 import { gameTeams, isFootball, type NameCasing } from './tidy';
 import type { Bet } from './types';
@@ -21,6 +22,9 @@ export const rambleBetUrl = (id: string) => `${SELFCHAT_URL}?${new URLSearchPara
 
 /** Opens SelfChat's Bets chat on one game's messages: the day, and the game's key as the list gives it. */
 export const rambleGameUrl = (date: string, game: string) => `${SELFCHAT_URL}?${new URLSearchParams({ ramble: `game:${date}:${game}` })}`;
+
+/** BT-263: opens SelfChat's Ladders chat on one ladder's messages, playing or over (selfchat SC-60). */
+export const rambleLadderUrl = (id: string) => `${SELFCHAT_URL}?${new URLSearchParams({ ramble: `ladder:${id}` })}`;
 
 /** One bet of a game, as the list gives it: no stake, money, book or notes. */
 export interface RambleBet {
@@ -44,6 +48,19 @@ export interface RambleGame {
   /** BT-113: false for a game from the NBA schedule that nobody bet on. */
   hasBet: boolean;
   bets: RambleBet[];
+}
+
+/** BT-263: a ladder alive, or one that ended on the day asked for (`rambleLadders`, src/lib/ladderCard.ts). No money. */
+export interface RambleLadder {
+  /** What SelfChat's `ladder:<id>` carries. */
+  id: string;
+  /** As the Ladders page writes it: "Ladder ×3 · Jokic 10+ ast → Celtics ML"; with no bet yet, what it was started from. */
+  name: string;
+  status: LadderStatus['state'];
+  /** The rung being played, the next one to place, or the last one of a ladder that is over. */
+  rung: number;
+  /** Its board on the whiteboard. */
+  board: string;
 }
 
 export interface RambleDay {

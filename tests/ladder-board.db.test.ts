@@ -45,6 +45,7 @@ const input = { bets, schedule, skippedBets: [skip()], dutchNotes: { d1: { dutch
 it('a dutch rung, a rung being played, a planned pick and a skipped bet', () => {
   const l = oneLadder('l1', input)!.ladder;
   expect(l.board).toBe('https://gauntlet-home.vercel.app/?ladder=l1');
+  expect(l.chat).toBe('https://selfchat.alexlcb.workers.dev/?ramble=ladder%3Al1');
   expect(l.rungs.map((r) => [r.number, r.result, r.day, r.pill.label, r.money, r.bets.map((b) => `${b.id} ${b.result}`)])).toEqual([[1, 'won', D1, 'Lives', 'real', ['a won', 'b lost']], [2, 'pending', D2, 'Pending', 'real', ['c pending']]]);
   expect(l.rungs[0]!.legs.map((x) => [x.bet, x.text, x.game, x.gameIds, x.result])).toEqual([['a', 'Shai 30 pts', 'Thunder @ Nuggets', ['g-okc'], 'won'], ['b', 'Jokic 30 pts', 'Thunder @ Nuggets', ['g-okc'], 'lost']]);
   expect(l.rungs[1]!.legs).toMatchObject([{ bet: 'c', gameIds: ['g-mem'], day: D2, result: 'pending' }]);
