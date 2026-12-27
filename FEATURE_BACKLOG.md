@@ -209,7 +209,7 @@ Blocked: waits for bettracker BT-247
 
 ### BT-261 — Tonight panel: a button for the NBA Slate and one for the football Slate
 **In short:** The panel at the right has two clear buttons, "NBA Slate" and "Football Slate", that open today's games.
-**Batch:** J
+**Batch:** A
 **Why (owner, 2026-12-26, in Claude chat, with a picture of the "Tonight · Nightly · Slate" line):** "i should get a button here for the nba slate and the soccer slate".
 **What:**
 1. Today that line has two grey words, "Nightly" and "Slate" (the second already opens calendarkit's NBA Slate, `nbaSlateUrl`), which read as labels, not buttons.
@@ -220,7 +220,7 @@ Blocked: waits for bettracker BT-247
 
 ### BT-262 — The Football link names its day in a way footykit will keep reading
 **In short:** Nothing changes on screen: the Football button of a day keeps opening that day in footykit after footykit FK-148.
-**Batch:** J
+**Batch:** A
 **Why (2026-12-26, Claude chat):** footykit FK-148 stops reading `date=` from an address on a fresh visit (a bookmark kept opening 14 Nov) and reads `day=` instead.
 **What:**
 1. `footballDayUrl` (`src/lib/dayLinks.ts`) writes both: `?day=<iso>&date=<iso>`. Before FK-148 footykit reads `date=`, after it reads `day=`, so this can ship in any order.
