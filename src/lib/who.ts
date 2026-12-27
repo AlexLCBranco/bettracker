@@ -2,19 +2,18 @@
 // src/components/WhoTab.tsx draws it.
 //
 // Counting is the rail's (src/lib/marketRecord.ts): a bet is on someone when EVERY leg of it is, same sport; a dutch counts
-// once by its splits on them, a rollover or ladder once. Where they are only one of the legs the bet is "Also in": listed,
+// once by its splits on them, a rollover once; a ladder's money is in the money figures, the ladder in no count (BT-251). Where they are only one of the legs the bet is "Also in": listed,
 // in no figure. A team also has the bets "in its games": every leg on one of its games, whoever the pick is on. The app has
 // no rosters, so nothing here says which team a player is on. Kinds of money are never added together.
 
 import { DIMENSION_LABEL, groupKeyFn, type Dimension } from './analytics';
 import { ONE_ON_ONE } from './bigSwings';
 import { nbaTeamName, teamOf } from './boxScore';
-import { countBets } from './dutch';
-import { isOver, netsOf, newestOf, pastBet, rowsOf, whoId, whoOf, type PastBet, type RecordNet } from './marketRecord';
+import { countBets, countRows } from './dutch';
+import { isOver, moneyBets, netsOf, newestOf, pastBet, pastBets, recordRows, rowsOf, whoId, whoOf, type PastBet, type RecordNet } from './marketRecord';
 import { realStake } from './money';
 import { normalize } from './normalize';
 import { PARTS, type GamePart } from './part';
-import { collapseRollovers } from './rollover';
 import type { SameNames } from './sameNames';
 import { displayGame } from './table';
 import { gameTeams, isFootball, splitGames, tidyText, type NameCasing } from './tidy';
@@ -84,7 +83,7 @@ export function whoDirectory(all: Bet[], ctx: WhoContext): Map<string, Who> {
   return out;
 }
 
-/** The bets of one player or team, each rollover and ladder as one bet. */
+/** The bets of one player or team, each rollover and ladder as one bet; in `on` and `games` also the won bets that became a rung (`pastBets`). */
 interface Mine {
   on: Bet[];
   /** They are one of the legs only. */
@@ -101,13 +100,16 @@ export function whoBets(bets: Bet[], ctx: WhoContext): Map<string, Mine> {
     if (!out.has(id)) out.set(id, { on: [], also: [], games: [], gamesAlso: [] });
     return out.get(id)!;
   };
-  for (const b of collapseRollovers(bets)) {
+  for (const b of pastBets(bets)) {
     if (!b.legs.length) continue;
     const picks = b.legs.map((l) => whoOf(l, ctx.teams, ctx.same)?.id ?? null);
     const only = picks.every((p) => p === picks[0]);
-    for (const id of new Set(picks)) if (id) of(id)[only ? 'on' : 'also'].push(b);
+    for (const id of new Set(picks)) if (id && (only || !b.rungOf)) of(id)[only ? 'on' : 'also'].push(b);
     const games = b.legs.map((l, i) => new Set([...sidesOf(l, ctx).map((s) => ctx.same[s.typed] ?? s.typed), ...(picks[i] ? [picks[i]] : [])]));
-    for (const id of new Set(games.flatMap((g) => [...g]))) of(id)[games.every((g) => g.has(id)) ? 'games' : 'gamesAlso'].push(b);
+    for (const id of new Set(games.flatMap((g) => [...g]))) {
+      const all = games.every((g) => g.has(id));
+      if (all || !b.rungOf) of(id)[all ? 'games' : 'gamesAlso'].push(b);
+    }
   }
   return out;
 }
@@ -131,8 +133,14 @@ export interface WhoMoney extends RecordNet {
 }
 
 export interface Figures {
+  /** No ladder in it, nor in the wins and losses (BT-251). */
   bets: number;
+  /** Those settled. */
+  settled: number;
+  /** Every open bet, a ladder too: its stake is in `open`. */
   pending: number;
+  /** Something in it is settled, a ladder too: there is a net. */
+  over: boolean;
   wins: number;
   losses: number;
   winRate: number | null;
@@ -149,15 +157,20 @@ function added(bets: Bet[], of: (b: Bet) => number): Amount {
 }
 
 /** What the rail's record counts, with the pending bets next to it. `raw`: every bet of the page, for whole dutches. */
-export function figures(on: Bet[], raw: Bet[]): Figures {
+export function figures(all: Bet[], raw: Bet[]): Figures {
+  const on = moneyBets(all);
   const rows = rowsOf(on, raw);
   const over = rows.filter(isOver);
   const settled = over.flatMap(([, g]) => g);
-  const c = countBets(settled);
+  const record = recordRows(all, raw);
+  const done = record.filter(isOver);
+  const c = countBets(done.flatMap(([, g]) => g));
   const nets = netsOf(settled);
   return {
-    bets: rows.length,
+    bets: record.length,
+    settled: done.length,
     pending: rows.length - over.length,
+    over: over.length > 0,
     wins: c.wins,
     losses: c.losses,
     winRate: c.wins + c.losses ? c.wins / (c.wins + c.losses) : null,
@@ -168,7 +181,7 @@ export function figures(on: Bet[], raw: Bet[]): Figures {
       const stake = settled.filter((b) => b.money === money).reduce((s, b) => s + realStake(b), 0);
       return [{ ...net, wagered: added(mine, (b) => b.stake), open: added(mine.filter((b) => b.result === 'pending'), (b) => b.stake), roi: stake > 0 ? net.profit / stake : null }];
     }),
-    last: on.length ? newestOf(on).slice(0, 10) : '',
+    last: all.length ? newestOf(all).slice(0, 10) : '',
   };
 }
 
@@ -185,7 +198,7 @@ export type WhoSort = 'name' | 'bets' | 'record' | 'wins' | 'losses' | 'winRate'
 /** What "Net" sorts by: units when every line has them, else money; the first kind of money a line has. */
 function netValue(lines: WhoLine[]): (l: WhoLine) => number | null {
   const units = lines.every((l) => !l.money[0] || l.money[0].units != null);
-  return (l) => (l.bets > l.pending && l.money[0] ? (units ? l.money[0].units : l.money[0].profit) : null);
+  return (l) => (l.over && l.money[0] ? (units ? l.money[0].units : l.money[0].profit) : null);
 }
 
 /** The figure a line has in a column, as it is sorted and as the leaders are picked; null: none. */
@@ -242,7 +255,7 @@ const LEADERS: [string, WhoSort, boolean][] = [
 
 /** Who leads a list, by the figures of its own columns. A box nobody has a figure for (no loss yet) is not there. */
 export function leaders(lines: WhoLine[]): Leader[] {
-  const settled = lines.filter((l) => l.bets > l.pending);
+  const settled = lines.filter((l) => l.over);
   if (settled.length < LEADERS_FROM) return [];
   // kinds of money are never compared: the net boxes are of the first kind there is
   const money = MONEY.find((m) => settled.some((l) => l.money[0]?.money === m));
@@ -264,10 +277,10 @@ export function whoLists(bets: Bet[], people: Map<string, Who>, ctx: WhoContext)
   for (const [id, m] of whoBets(bets, ctx)) {
     const who = people.get(id);
     if (!who) continue;
-    const count = (list: Bet[]) => rowsOf(list, bets).length;
-    const line: WhoLine = { ...who, ...figures(m.on, bets), also: count(m.also), games: who.kind === 'team' ? count(m.games) : 0 };
+    const count = (list: Bet[]) => rowsOf(moneyBets(list), bets).length;
+    const line: WhoLine = { ...who, ...figures(m.on, bets), also: count(m.also), games: who.kind === 'team' ? recordRows(m.games, bets).length : 0 };
     // a team with nothing but one leg of a combination in one of its games: nothing to say of it
-    if (!line.bets && !line.also && !line.games) continue;
+    if (!m.on.length && !line.also && !line.games) continue;
     sports.set(sportIn(id), [...(sports.get(sportIn(id)) ?? []), line]);
   }
   const size = (ls: WhoLine[]) => ls.reduce((n, l) => n + l.bets, 0);
@@ -294,7 +307,7 @@ export interface WhoRow extends PastBet {
 
 /** The bets as lines, newest first, by the row each opens on the Bets page. */
 function whoRows(list: Bet[], raw: Bet[], { names }: WhoContext, not: ReadonlySet<string> = new Set()): WhoRow[] {
-  return rowsOf(list, raw)
+  return rowsOf(moneyBets(list), raw)
     .filter(([key]) => !not.has(key))
     .sort(newestFirst)
     .map((r) => toRow(r, names));
@@ -326,9 +339,15 @@ function tableGroups(on: Bet[], raw: Bet[], by: Dimension): Map<string, { label:
   return groups;
 }
 
+/** The Ladder line of the Type table: its counts are the ladders' own (BT-251), as in Analytics. */
+function ownRecord(ladders: Bet[]): Pick<Figures, 'bets' | 'settled' | 'wins' | 'losses' | 'winRate'> {
+  const c = countRows(ladders);
+  return { bets: c.count, settled: c.count - c.pending, wins: c.wins, losses: c.losses, winRate: c.wins + c.losses ? c.wins / (c.wins + c.losses) : null };
+}
+
 function whoTables(on: Bet[], raw: Bet[]): WhoTable[] {
   return TABLES.map((by) => {
-    const rows = [...tableGroups(on, raw, by)].map(([key, g]) => ({ key, label: g.label, ...figures(g.bets, raw) }));
+    const rows = [...tableGroups(on, raw, by)].map(([key, g]) => ({ key, label: g.label, ...figures(g.bets, raw), ...(by === 'type' && key === 'ladder' ? ownRecord(g.bets) : {}) }));
     return { by, rows: rows.sort((a, b) => (by === 'part' ? PARTS.indexOf(a.key as GamePart) - PARTS.indexOf(b.key as GamePart) : b.bets - a.bets || a.label.localeCompare(b.label))) };
   });
 }
@@ -370,23 +389,30 @@ const stakesOf = (f: Figures, open: boolean): BehindLine['stake'] => f.money.map
 function behind(who: Who, on: Bet[], raw: Bet[], { figure, line, games }: WhoPick, { names }: WhoContext): Behind | null {
   const group = line && tableGroups(on, raw, line.by).get(line.key);
   if (line && !group) return null;
-  let rows = rowsOf(group?.bets ?? on, raw).sort(newestFirst);
+  const mine = group?.bets ?? on;
+  // the record has no ladder, and the won bets that became a rung; every other list has the ladders with their money, said apart (BT-251)
+  const counted = figure === 'record' || figure === 'winRate';
+  let rows = (counted ? recordRows(mine, raw).map(([k, g]): [string, Bet[]] => [k, g.map((b) => ({ ...b, rungOf: undefined }))]) : rowsOf(moneyBets(mine), raw)).sort(newestFirst);
   let neither = 0;
   if (figure === 'pending') rows = rows.filter((r) => !isOver(r));
   else if (figure !== 'bets' && figure !== 'wagered') rows = rows.filter(isOver);
   // a bonus stake has no ROI
   if (figure === 'roi') rows = rows.map(([k, g]): [string, Bet[]] => [k, g.filter((b) => b.money !== 'bonus')]).filter(([, g]) => g.length);
   if (figure === 'record' || figure === 'winRate') {
-    const counted = rows.map((r) => ({ r, c: countBets(r[1]) }));
-    const [won, lost] = [counted.filter((x) => x.c.wins), counted.filter((x) => x.c.losses)];
+    const judged = rows.map((r) => ({ r, c: countBets(r[1]) }));
+    const [won, lost] = [judged.filter((x) => x.c.wins), judged.filter((x) => x.c.losses)];
     neither = rows.length - won.length - lost.length;
     rows = [...won, ...lost].map((x) => x.r);
   }
   const all = figures(rows.flatMap(([, g]) => g), raw);
   const open = figure === 'pending';
+  const left = rows.filter((r) => !isOver(r)).length;
+  const ladders = rows.filter(([, g]) => g.some((b) => b.ladder)).length;
+  const n = figure === 'bets' ? recordRows(mine, raw).length : rows.length - ladders;
+  const size = [(n > 0 || !ladders) && `${n} ${n === 1 ? 'bet' : 'bets'}`, ladders > 0 && `${ladders} ${ladders === 1 ? 'ladder' : 'ladders'}`].filter(Boolean).join(' + ');
   const what = [games && 'Bets in its games', line ? `${DIMENSION_LABEL[line.by]}: ${group!.label}` : FIGURE_LABEL[figure]].filter(Boolean).join(': ');
   return {
-    title: [who.name, what, `${all.bets} ${all.bets === 1 ? 'bet' : 'bets'}${all.pending && !open ? ` (${all.pending} pending)` : ''}`, neither && `${neither} neither won nor lost, not counted`].filter(Boolean).join(' · '),
+    title: [who.name, what, `${size}${left && !open ? ` (${left} pending)` : ''}`, neither && `${neither} neither won nor lost, not counted`].filter(Boolean).join(' · '),
     lines: rows.map((r) => ({ ...toRow(r, names), stake: stakesOf(figures(r[1], raw), open), ids: r[1].map((b) => b.id), chains: [...new Set(r[1].flatMap((b) => (b.rolloverId ? [b.rolloverId] : [])))] })),
     all,
     stake: stakesOf(all, open),
@@ -412,7 +438,7 @@ export function whoPage(who: Who, bets: Bet[], ctx: WhoContext): WhoPage {
   const team = who.kind === 'team';
   const rows = whoRows(m.on, bets, ctx);
   const games = team ? whoRows(m.games, bets, ctx) : [];
-  const ids = new Set(m.on.map((b) => b.id));
+  const ids = new Set(moneyBets(m.on).map((b) => b.id));
   const chains = new Set(m.on.flatMap((b) => (b.rolloverId ? [b.rolloverId] : [])));
   return {
     on: figures(m.on, bets),

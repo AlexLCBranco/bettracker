@@ -119,4 +119,5 @@ export function dayButtons(bets: number, hasNote: boolean): DayButton[] {
   return out;
 }
 
-export const betCountText = (n: number) => `${n} ${n === 1 ? 'bet' : 'bets'}`;
+/** "3 bets"; a day with nothing but ladders says those (BT-251: a ladder is not in the count). */
+export const betCountText = (n: number, ladders = 0) => (n || !ladders ? `${n} ${n === 1 ? 'bet' : 'bets'}` : `${ladders} ${ladders === 1 ? 'ladder' : 'ladders'}`);

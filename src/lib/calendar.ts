@@ -4,8 +4,10 @@
 // table's day headers. The wins banked on a day are said beside its net and record, in neither (BT-195, bankedDays.ts). Months and days are local "YYYY-MM-DD" strings, never Date maths in UTC.
 
 import { addDays } from './dates';
-import { countBets, groupRows, rowBets } from './dutch';
+import { countBets, groupRows, inNormalRecord, recordBets, rowBets, wonRungs } from './dutch';
+import { ladderEnds, type LadderEnd } from './ladderEnds';
 import { bankedWinsByDay, type BankedWin } from './bankedDays';
+import { inRange } from './period';
 import { bankedItems, collapseRollovers } from './rollover';
 import { summarize, summarizeUnits } from './stats';
 import { rowDate, weekStart } from './table';
@@ -19,8 +21,12 @@ export interface CalendarDay {
   /** False for the days of the weeks' ends that belong to the month before or after. */
   inMonth: boolean;
   isToday: boolean;
-  /** Bets, a dutch counted once; 0 = a day with no bets. */
+  /** Bets, a dutch counted once; no ladder (BT-251: `ladders`). */
   bets: number;
+  /** The ladders in its rows, however they stand; with `bets`, 0 = a day with nothing on it. */
+  ladders: number;
+  /** BT-251: how the ladders that ended this day did, in no win or loss here. */
+  ends: LadderEnd[];
   /** Net of the settled bets; null when nothing that day is settled. */
   net: number | null;
   wins: number;
@@ -45,6 +51,8 @@ export interface CalendarWeek {
   wins: number;
   losses: number;
   bets: number;
+  ladders: number;
+  ends: LadderEnd[];
   /** The wins banked on its days (BT-195). */
   banked: BankedWin[];
 }
@@ -56,6 +64,7 @@ export interface CalendarMonth {
   net: number | null;
   wins: number;
   losses: number;
+  ends: LadderEnd[];
   greenDays: number;
   redDays: number;
   /** The wins banked on the month's own days (BT-195). */
@@ -80,9 +89,12 @@ export const monthTitle = (month: string) => `${MONTH_NAMES[Number(month.slice(5
 
 const hasSettled = (bets: Bet[]) => collapseRollovers(bets).some((b) => b.result !== 'pending');
 
-function figures(bets: Bet[], units: boolean) {
+/** `won`: the first rungs of ladders won on these days (`wonRungs`): wins here, wherever their ladder stands. */
+function figures(bets: Bet[], units: boolean, won: Bet[]) {
   const s = (units && summarizeUnits(bets)) || summarize(bets);
-  return { bets: s.betCount, net: hasSettled(bets) ? s.netProfit : null, wins: s.wins, losses: s.losses, pending: s.pendingCount, wagered: s.totalWagered, roi: s.roi };
+  const c = countBets([...recordBets(bets).filter((b) => !b.rungOf), ...won]);
+  const ladders = groupRows(bets).filter((r) => !inNormalRecord(r)).length;
+  return { bets: c.count, ladders, ends: ladderEnds(bets), net: hasSettled(bets) ? s.netProfit : null, wins: c.wins, losses: c.losses, pending: s.pendingCount, wagered: s.totalWagered, roi: s.roi };
 }
 
 /**
@@ -107,6 +119,8 @@ export function calendarMonth(bets: Bet[], month: string, today: string, units =
     if (d < start || d > end) continue;
     byDay.set(d, [...(byDay.get(d) ?? []), ...rowBets(r)]);
   }
+  const rungs = wonRungs(bets);
+  const wonIn = (from: string, to: string) => rungs.filter((b) => inRange(b.gameDate || b.placedDate, { from, to }));
   // every bet of a banked shot is settled: taken out of its shot, none is pending (nor is the dutch it came from)
   const pendingOf = (day: Bet[]) => countBets(day.map((b) => (b.rolloverId && open.has(b.rolloverId) ? { ...b, rolloverId: null } : b))).pending;
 
@@ -121,14 +135,14 @@ export function calendarMonth(bets: Bet[], month: string, today: string, units =
         day: Number(date.slice(8)),
         inMonth: date.slice(0, 7) === month,
         isToday: date === today,
-        ...figures(own, !!u),
+        ...figures(own, !!u, wonIn(date, date)),
         pending: pendingOf(own),
         banked: banked(date),
         strength: 0,
       });
     }
-    const w = figures(days.flatMap((d) => byDay.get(d.date) ?? []), !!u);
-    weeks.push({ from: mon, to: addDays(mon, 6), days, net: w.net, wins: w.wins, losses: w.losses, bets: w.bets, banked: days.flatMap((d) => d.banked) });
+    const w = figures(days.flatMap((d) => byDay.get(d.date) ?? []), !!u, wonIn(mon, addDays(mon, 6)));
+    weeks.push({ from: mon, to: addDays(mon, 6), days, net: w.net, wins: w.wins, losses: w.losses, bets: w.bets, ladders: w.ladders, ends: w.ends, banked: days.flatMap((d) => d.banked) });
   }
 
   const inMonth = weeks.flatMap((w) => w.days).filter((d) => d.inMonth);
@@ -137,13 +151,14 @@ export function calendarMonth(bets: Bet[], month: string, today: string, units =
     if (!d.net || biggest === 0) continue;
     d.strength = Math.min(4, Math.max(1, Math.ceil((Math.abs(d.net) / biggest) * 4))) as CalendarDay['strength'];
   }
-  const m = figures(inMonth.flatMap((d) => byDay.get(d.date) ?? []), !!u);
+  const m = figures(inMonth.flatMap((d) => byDay.get(d.date) ?? []), !!u, wonIn(first, last));
   return {
     month,
     weeks,
     net: m.net,
     wins: m.wins,
     losses: m.losses,
+    ends: m.ends,
     greenDays: inMonth.filter((d) => (d.net ?? 0) > 0).length,
     redDays: inMonth.filter((d) => (d.net ?? 0) < 0).length,
     banked: inMonth.flatMap((d) => d.banked),

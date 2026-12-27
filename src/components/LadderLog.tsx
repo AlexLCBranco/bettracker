@@ -50,7 +50,7 @@ const keyOf = (x: LadderItem) => `rollover:${x.id}`;
 
 /** Ladders as the bet table takes them: one group with no day heading, so each rung shows its own date. */
 const asDays = (items: LadderItem[]): DayGroup[] =>
-  items.length ? [{ date: '', flat: true, rows: items.map((x) => ({ kind: 'rollover', rolloverId: x.id, bets: x.bets })), count: 0, nets: [], record: { wins: 0, losses: 0, pending: 0 } }] : [];
+  items.length ? [{ date: '', flat: true, rows: items.map((x) => ({ kind: 'rollover', rolloverId: x.id, bets: x.bets })), count: 0, nets: [], record: { wins: 0, losses: 0, pending: 0 }, ends: [] }] : [];
 
 export function LadderLog({ openSim }: { openSim(): void }) {
   const { bets, dutchNotes, names, loaded, form, dutchForm, moneyForm, notify, waitingLadders } = useApp();

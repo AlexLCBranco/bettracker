@@ -24,6 +24,9 @@ export interface DateRange {
   to: string;
 }
 
+/** No range, or no bound on a side: every date. */
+export const inRange = (date: string, r?: DateRange) => !r || ((!r.from || date >= r.from) && (!r.to || date <= r.to));
+
 const lastOfMonth = (iso: string) => addDays(`${nextMonth(iso)}-01`, -1);
 const nextMonth = (iso: string) => {
   const y = Number(iso.slice(0, 4));

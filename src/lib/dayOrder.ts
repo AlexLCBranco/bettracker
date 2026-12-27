@@ -2,7 +2,7 @@
 // started, the parts of a split shot), and no count, total or picture of cards reads the order.
 
 import { betGames } from './dayRail';
-import { countBets, rowBets, type BetRow } from './dutch';
+import { countRows, rowBets, type BetRow } from './dutch';
 import { gameMatchKey } from './gamesInvolved';
 import type { NbaSchedule } from './boxScore';
 import { blockAt, type DayGroup } from './table';
@@ -83,11 +83,11 @@ export function orderRows(rows: BetRow[], order: DayOrder, date: string, ctx: Or
         return [...[...games.values()].flat(), ...none];
       }
       case 'wins':
-        return first((b) => countBets(b.bets).wins > 0);
+        return first((b) => countRows(b.bets).wins > 0);
       case 'losses':
-        return first((b) => countBets(b.bets).losses > 0);
+        return first((b) => countRows(b.bets).losses > 0);
       case 'pending':
-        return first((b) => countBets(b.bets).pending > 0);
+        return first((b) => countRows(b.bets).pending > 0);
       case 'nb':
         // only a pick played this day: a rollover's no brainer of another day does not count here
         return first((b) => b.bets.some((x) => played(x) && (x.noBrainer || x.legs.some((l) => l.noBrainer))));

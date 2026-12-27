@@ -1,12 +1,13 @@
 // BT-178: under a bet's notes in the rail: how he has done so far on each market the bet is on, and on the player or team
 // it names. Pure; src/components/MarketRecord.tsx draws it, from the bets already on the page.
 //
-// A bet is on a market when every leg of it is, and counts as in Analytics (a dutch once, a rollover or ladder once). The
+// A bet is on a market when every leg of it is, and counts as in Analytics (a dutch once, a rollover once; BT-251: a ladder's
+// money is in the net, the ladder in no count). The
 // open bet is left out with its whole dutch, chain or split shot. Kinds of money are never added together.
 
 import { legValue } from './analytics';
 import { teamOf } from './boxScore';
-import { chainDutchIds, countBets, groupOutcome, rowBets, type BetRow } from './dutch';
+import { chainDutchIds, countBets, groupOutcome, rowBets, wonRungs, type BetRow } from './dutch';
 import { playerOf } from './dutchName';
 import { profit, profitMoney } from './money';
 import { normalize } from './normalize';
@@ -46,7 +47,7 @@ export interface MarketRecord {
   who?: string;
   /** "MORE ASS · NBA". */
   label: string;
-  /** Settled bets, a dutch or a rollover counted once. */
+  /** Settled bets, a dutch or a rollover counted once; no ladder. */
   bets: number;
   wins: number;
   losses: number;
@@ -110,6 +111,14 @@ export function rowsOf(on: Bet[], raw: Bet[]): [string, Bet[]][] {
   return [...groups];
 }
 
+/**
+ * BT-251: bets as money sees them, and after them the won bets that became a ladder's first rung (`rungOf`): those are for the
+ * record only, as a ladder is for the money only (`recordRows`, `moneyBets`).
+ */
+export const pastBets = (raw: Bet[]): Bet[] => [...collapseRollovers(raw), ...wonRungs(raw)];
+export const recordRows = (on: Bet[], raw: Bet[]) => rowsOf(on.filter((b) => !b.ladder), raw);
+export const moneyBets = (on: Bet[]) => on.filter((b) => !b.rungOf);
+
 export const isOver = ([, bets]: [string, Bet[]]) => bets.every((b) => b.result !== 'pending');
 const when = (b: Bet) => `${b.gameDate || b.placedDate}|${b.createdAt}`;
 export const newestOf = (g: Bet[]) => g.map(when).sort().at(-1)!;
@@ -132,9 +141,8 @@ export const pastBet = ([key, g]: [string, Bet[]], names: NameCasing): PastBet =
 });
 
 function record(kind: MarketRecord['kind'], key: string, label: string, on: Bet[], first: boolean, raw: Bet[], names: NameCasing): MarketRecord {
-  const settled = rowsOf(on, raw).filter(isOver);
-  const bets = settled.flatMap(([, g]) => g);
-  const c = countBets(bets);
+  const settled = recordRows(on, raw).filter(isOver);
+  const c = countBets(settled.flatMap(([, g]) => g));
   return {
     key,
     kind,
@@ -143,7 +151,7 @@ function record(kind: MarketRecord['kind'], key: string, label: string, on: Bet[
     wins: c.wins,
     losses: c.losses,
     winRate: c.wins + c.losses ? c.wins / (c.wins + c.losses) : null,
-    net: netsOf(bets),
+    net: netsOf(rowsOf(moneyBets(on), raw).filter(isOver).flatMap(([, g]) => g)),
     last: settled
       .sort(([, a], [, b]) => newestOf(b).localeCompare(newestOf(a)))
       .slice(0, LAST)
@@ -162,7 +170,7 @@ export function marketRecords(row: BetRow, shown: Bet[], all: Bet[], index: Map<
   const [own, dutches, chains, splits] = [ids((b) => b.id), ids((b) => b.dutchId), ids((b) => b.rolloverId), ids((b) => b.splitFrom?.id)];
   const isOther = (b: Bet) => !own.has(b.id) && !dutches.has(b.dutchId!) && !chains.has(b.rolloverId!) && !splits.has(b.splitFrom?.id as string);
   const raw = shown.filter(isOther);
-  const past = collapseRollovers(raw);
+  const past = pastBets(raw);
   const others = all.filter(isOther).flatMap((b) => b.legs);
   const out = new Map<string, MarketRecord>();
   const legs = open.flatMap((b) => b.legs);
@@ -180,7 +188,7 @@ export function marketRecords(row: BetRow, shown: Bet[], all: Bet[], index: Map<
     if (!who || out.has(key)) continue;
     const on = past.filter((b) => b.legs.length > 0 && b.legs.every((x) => whoOf(x, index, same)?.id === who.id));
     const r = record('subject', key, withSport(tidyText(who.name, names), l), on, false, raw, names);
-    if (r.bets) out.set(key, { ...r, who: who.id });
+    if (r.bets || r.net.length) out.set(key, { ...r, who: who.id });
   }
   return [...out.values()];
 }

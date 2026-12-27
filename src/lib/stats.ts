@@ -1,4 +1,5 @@
 import { countBets, type OtherCounts } from './dutch';
+import type { DateRange } from './period';
 import { bonusSpentOf, ownProfit, profit, realStake } from './money';
 import { chainSummary, chainsOf, collapseRollovers } from './rollover';
 import type { Bet } from './types';
@@ -15,6 +16,7 @@ export interface Summary {
   winRate: number | null;
   wins: number;
   losses: number;
+  /** Every open bet, a ladder too (see countBets). */
   pendingCount: number;
   /** The bets that are neither a win, a loss nor pending, per result (see countBets). */
   other: OtherCounts;
@@ -47,7 +49,8 @@ export function ridingAmount(bets: Bet[]): number {
   return round2(total);
 }
 
-export function summarize(bets: Bet[]): Summary {
+/** `range`: the dates the bets were picked by, for the counts (`countBets`). */
+export function summarize(bets: Bet[], range?: DateRange): Summary {
   let netProfit = 0;
   let settledStake = 0;
   let totalWagered = 0;
@@ -71,7 +74,7 @@ export function summarize(bets: Bet[]): Summary {
       bonusWon += ownProfit(b);
     }
   }
-  const { count, pending: pendingCount, wins, losses, other } = countBets(bets);
+  const { count, pending: pendingCount, wins, losses, other } = countBets(bets, range);
   return {
     netProfit: round2(netProfit),
     roi: settledStake > 0 ? netProfit / settledStake : null,
@@ -94,11 +97,11 @@ export function summarize(bets: Bet[]): Summary {
 const AMOUNTS = ['netProfit', 'totalWagered', 'pendingAmount', 'settledStake', 'bonusSpent', 'bonusWon', 'bonusPending'] as const;
 
 /** BT-190: the same with its amounts in units; the counts are the money's own. Null when the bets cannot be counted in units. */
-export function summarizeUnits(bets: Bet[]): Summary | null {
+export function summarizeUnits(bets: Bet[], range?: DateRange): Summary | null {
   const u = asUnitBets(bets);
   if (!u) return null;
-  const s = perUnit(summarize(u.bets), u.per, AMOUNTS);
-  const { betCount, winRate, wins, losses, pendingCount, other } = u.bets === bets ? s : summarize(bets);
+  const s = perUnit(summarize(u.bets, range), u.per, AMOUNTS);
+  const { betCount, winRate, wins, losses, pendingCount, other } = u.bets === bets ? s : summarize(bets, range);
   return { ...s, betCount, winRate, wins, losses, pendingCount, other };
 }
 

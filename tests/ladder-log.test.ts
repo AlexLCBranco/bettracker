@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { breakdown } from '@/lib/analytics';
 import { chainPill } from '@/lib/cards';
-import { countBets } from '@/lib/dutch';
+import { countRows } from '@/lib/dutch';
 import { inLadders, isPlaying, ladderGroups, ladderItems, ladderLine, ladderRecord } from '@/lib/ladderLog';
 import { withLadderWins } from '@/lib/ladderMoney';
 import { chainSummary, ladderProgress, ladderReport } from '@/lib/rollover';
@@ -105,7 +105,7 @@ describe('the record', () => {
   it("agrees with Analytics' Type breakdown", () => {
     const row = breakdown(byMoney(all, 'real'), 'type').find((x) => x.key === 'ladder')!;
     expect([row.bets, row.pending, row.wins, row.losses, row.profit]).toEqual([r.started, r.playing, r.won, r.lost, r.netProfit]);
-    expect(countBets(ladderItems(all, 'real').flatMap((x) => x.bets))).toMatchObject({ wins: r.won, losses: r.lost, pending: r.playing });
+    expect(countRows(ladderItems(all, 'real').flatMap((x) => x.bets))).toMatchObject({ wins: r.won, losses: r.lost, pending: r.playing });
   });
   it('"All" shows real and hypothetical side by side, never added', () => {
     const groups = ladderGroups(ladderItems(all), 'both');

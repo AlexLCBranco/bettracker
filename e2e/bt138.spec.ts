@@ -104,14 +104,15 @@ test('BT-138: both sides win: the line, the ladder from it, +50 with "View ladde
     await expect(row).toHaveAttribute('data-selected', 'true');
   }
 
-  // lost: a ladder loss at 0, the totals read +50
+  // lost: a ladder death at 0, in no win rate (BT-251), the totals read +50
   await page.getByLabel('Search bets').fill(tag);
   await ladder.getByRole('button', { name: 'Mark Lost' }).click();
   await expect(ladder.getByTestId('result')).toHaveText('Dead');
   await expect(ladder.getByTestId('profit')).toContainText(/R\$\s0,00/);
   await expect(page.getByTestId('stat-net-value')).toHaveText(/\+R\$\s50,00/);
   await expect(page.getByTestId('stat-wagered-value')).toHaveText(/R\$\s100,00/);
-  await expect(page.getByTestId('stat-winrate-value')).toHaveText(/^50/);
+  await expect(page.getByTestId('stat-winrate-value')).toHaveText(/^100/);
+  await expect(page.getByTestId('stat-winrate').getByTestId('ladder-ends')).toHaveText('1 ladder death');
   await saved(page);
 
   // the ladder deleted: the dutch has its full win and its line again

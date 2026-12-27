@@ -5,7 +5,7 @@ import { breakdown } from '@/lib/analytics';
 import { rowCard } from '@/lib/cards';
 import { withNotes } from '@/lib/cardNotes';
 import { chainIfWon } from '@/lib/dayRail';
-import { countBets, draftToBets, groupRows, newDutchDraft } from '@/lib/dutch';
+import { countRows, draftToBets, groupRows, newDutchDraft } from '@/lib/dutch';
 import { dutchForLadder, dutchOnRung, firstSplitPatch } from '@/lib/ladderDutch';
 import { dutch } from '@/lib/dutching';
 import { dutchStats } from '@/lib/dutchStats';
@@ -121,7 +121,7 @@ describe('a ladder with a bet, a dutch and a bet', () => {
     const s = chainSummary(c);
     expect(s).toMatchObject({ outcome: 'won', stake: 1000, profit: r2(r2(both * 1.5) - 1000) });
     expect(summarize(c).netProfit).toBe(s.profit);
-    expect(countBets(c)).toMatchObject({ count: 1, wins: 1, losses: 0 });
+    expect(countRows(c)).toMatchObject({ count: 1, wins: 1, losses: 0 });
     expect(groupRows(c).map((r) => r.kind)).toEqual(['rollover']);
   });
 

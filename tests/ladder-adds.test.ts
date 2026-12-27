@@ -13,6 +13,7 @@ import { planFromLadder, DEFAULT_PLAN } from '@/lib/ladderSim';
 import { laddersByWin, laddersFrom, winNames } from '@/lib/ladderStart';
 import { formatMoney } from '@/lib/money';
 import { chainAsBet, chainSummary, chainWouldPay, collapseRollovers, detachPlan, ladderNext, ladderOf, ladderProgress, ladderStrip } from '@/lib/rollover';
+import { countRows } from '@/lib/dutch';
 import { summarize } from '@/lib/stats';
 import { buildExport, parseImport } from '@/lib/transfer';
 import type { Bet, LadderAdd } from '@/lib/types';
@@ -109,7 +110,7 @@ describe('money added to a running ladder', () => {
     for (const over of [{ result: 'lost' as const }, { result: 'won' as const, ...taken }, { result: 'void' as const, ...taken }]) {
       const all = two(over);
       const sum = summarize(all);
-      expect([sum.netProfit, sum.settledStake, sum.betCount]).toEqual([chainSummary(all).profit, 150, 1]);
+      expect([sum.netProfit, sum.settledStake, countRows(all).count]).toEqual([chainSummary(all).profit, 150, 1]);
       expect(ladderRecord(ladderItems(all)).netProfit).toBe(chainSummary(all).profit);
       const once = collapseRollovers(all);
       expect(collapseRollovers(once)).toEqual(once);

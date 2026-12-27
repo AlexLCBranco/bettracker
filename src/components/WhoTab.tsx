@@ -273,7 +273,7 @@ function Page({ who, bets, everyPeriod, people, ctx, units, showAll }: { who: Wh
           </p>
         )}
         {kind === 'team' && <h3 className="font-semibold">Bets on the team</h3>}
-        {f.bets === 0 ? (
+        {!f.bets && !f.money.length ? (
           <p className="text-sm text-zinc-500">{kind === 'team' ? 'No bet on just this team here.' : 'No bet on just this player here.'}</p>
         ) : (
           <>
@@ -286,7 +286,7 @@ function Page({ who, bets, everyPeriod, people, ctx, units, showAll }: { who: Wh
           </>
         )}
       </section>
-      {f.bets > 0 && (
+      {(f.bets > 0 || f.money.length > 0) && (
         <>
           {lineReport(page.saved).total > 0 && <LineHits bets={page.saved} />}
           {kind === 'player' && <BigSwings bets={page.saved} units={units} />}
@@ -330,7 +330,7 @@ const Figure = ({ opens, children }: { opens: Opens; children: ReactNode }) => (
 );
 
 function Tiles({ f, opens }: { f: Figures; opens: OpensOf }) {
-  const over = f.bets - f.pending;
+  const over = f.settled;
   const roi = f.money.filter((m) => m.roi != null);
   const open = f.money.filter((m) => m.open.amount > 0);
   const stakes = (of: 'wagered' | 'open', from = f.money) => <Amounts of={from.map((m) => ({ money: m.money, paid: m.money, amount: m[of] }))} />;

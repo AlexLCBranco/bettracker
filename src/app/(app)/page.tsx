@@ -34,7 +34,7 @@ import { chainDutchIds, countBets, rowKey, rowKeyOf } from '@/lib/dutch';
 import { useDescriptionControl } from '@/components/Description';
 import { filterBets, NO_FILTERS, type Filters } from '@/lib/filters';
 import { filterChips, withoutChip, type FilterChip } from '@/lib/filterChips';
-import { applyGroups, GROUP_LABEL, groupHref, hasDateGroup, matchGroup, parseGroups, withoutGroup, withoutGroups } from '@/lib/groupFilter';
+import { applyGroups, dateGroupRange, GROUP_LABEL, groupHref, hasDateGroup, matchGroup, parseGroups, withoutGroup, withoutGroups } from '@/lib/groupFilter';
 import { daysWithGame } from '@/lib/gamesInvolved';
 import { betStart } from '@/lib/boxScore';
 import { orderDays } from '@/lib/dayOrder';
@@ -195,8 +195,13 @@ function Bets() {
   // BT-55: the headline tiles count the period and the filters (the game filter too), never the tab
   const [unitsView] = useUnitsView();
   const headBets = useMemo(() => (gameFilter ? tabBets(daysWithGame(tabDays(filtered, 'all', today), gameFilter.key)) : filtered), [filtered, gameFilter, today]);
-  const head = useMemo(() => headline(headBets, scope, unitsView), [headBets, scope, unitsView]);
-  const headCount = countBets(headBets).count;
+  // BT-251: a won bet that became a ladder's first rung counts on its own day, so the record needs the dates too
+  const recordRange = useMemo(() => {
+    const g = groups.find((x) => x.kind === 'day' || x.kind === 'week');
+    return (g && dateGroupRange(g)) ?? range;
+  }, [groups, range]);
+  const head = useMemo(() => headline(headBets, scope, unitsView, recordRange), [headBets, scope, unitsView, recordRange]);
+  const headCount = countBets(headBets, recordRange).count;
   const totalCount = countBets(scoped).count;
 
   // selection: a row key, or a dutch split's "bet:<id>"; nothing until a click, an arrow key or a link picks one (BT-155)

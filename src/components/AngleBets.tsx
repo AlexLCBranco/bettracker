@@ -1,6 +1,8 @@
 import { angleBlocks, isSmallSample, type AngleRow } from '@/lib/analytics';
+import type { DateRange } from '@/lib/period';
 import { formatPercent } from '@/lib/stats';
 import type { Bet } from '@/lib/types';
+import { LadderEnds } from './LadderEnds';
 import { OnlyTag } from './OnlySituation';
 import { SMALL_TITLE, SmallMark } from './SmallSample';
 
@@ -8,8 +10,8 @@ const PAD = ['pr-3 font-semibold text-zinc-100', 'pl-6 pr-3 text-zinc-300', 'pl-
 const tone = (n: number) => (n === 0 ? 'text-zinc-400' : n > 0 ? 'text-emerald-400' : 'text-red-400');
 
 /** BT-185: Analytics' "Angle bets": what each choice of the whiteboard's Angle card made, and whether the reason held. Not drawn without one. */
-export function AngleBets({ bets, fmt }: { bets: Bet[]; fmt(n: number, signed?: boolean): string }) {
-  const blocks = angleBlocks(bets);
+export function AngleBets({ bets, range, fmt }: { bets: Bet[]; range: DateRange; fmt(n: number, signed?: boolean): string }) {
+  const blocks = angleBlocks(bets, range);
   if (!blocks.length) return null;
   return (
     <section className="card p-5" data-testid="angle-bets">
@@ -56,7 +58,10 @@ function Line({ r, fmt }: { r: AngleRow; fmt(n: number, signed?: boolean): strin
   const small = isSmallSample(r);
   return (
     <tr className={`border-b border-zinc-900 ${small ? 'opacity-60' : ''}`} title={small ? SMALL_TITLE : undefined} data-testid="angle-row" data-row={r.key}>
-      <td className={`py-1.5 ${PAD[r.depth]}`}>{r.label}</td>
+      <td className={`py-1.5 ${PAD[r.depth]}`}>
+        {r.label}
+        <LadderEnds ends={r.ends} className="ml-2 text-xs font-normal" />
+      </td>
       <td className="px-3 py-1.5 text-right tabular-nums">
         {r.bets}
         {r.pending > 0 && (

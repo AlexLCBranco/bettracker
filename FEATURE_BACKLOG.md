@@ -18,21 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-251 — Ladders are out of the normal record: they have their own
-**In short:** No ladder counts as a win or a loss in the normal record any more: a day says "1 ladder death" (or "1 ladder won") under its record, and ladders are counted only in the ladder record.
-**Batch:** G
-**Why (owner, 2026-12-26, in Claude chat, with a picture of a calendar day reading "-2u · 0W-3L · 2 banked"):** "if its a ladder death just say ladder death under that line it shouldnt count as a win or a loss"; asked about Analytics' win rate: "no ladders are their own thing"; "not in the normal record just on a separate ladder record".
-**Seen on a local run (v0.299.0, 2026-12-26):** a won bet (1W, +1.020) made rung 1 of a ladder whose rung 2 lost turned the whole record into 0W / 1L, -1.000, on the Bets header, the day band, Analytics' Overview and the calendar.
-**What:**
-1. The normal record is W, L, win rate and the bet count, wherever they are shown outside the Ladders page: the Bets page header and day bands, the week line, the calendar's day box and day panel, Analytics' Overview and every breakdown. No ladder is in it, whatever its end: dead, won, cashed or still alive. (Analytics' Type breakdown keeps its Ladder row, marked "own record", so the page still adds up; it is in no total row.)
-2. Beside each record that had a ladder, a quiet line says so: "1 ladder death", "1 ladder won", "1 ladder cashed", on the day the ladder ended, the death in the dead ladder's red. A click opens that ladder on the Ladders page.
-3. The ladder record is the Ladders page's own (`src/lib/ladderLog.ts`), unchanged: there a dead ladder is a lost ladder. The Bets header's and Analytics' ladder box gets that record under its money ("Ladders: 3 won · 5 dead · 1 cashed").
-4. A plain bet that a ladder was started from (BT's "From a win": the won bet made rung 1) was a normal bet when he won it: it stays ONE WIN in the normal record, on its own day, whatever the ladder does later. Only its record: see step 5 for the money. (Chosen in chat, not confirmed by the owner.)
-5. Money does not change in this item: every net, ROI and wagered figure is what it is today, ladders included (BT-138's rule, `src/lib/ladderMoney.ts`, is not touched). Whether the ladders' money also leaves the main net was not decided.
-6. One place for the rule (a function beside `countBets` that says whether a row is in the normal record), read by every count above: never a second rule per page.
-**Tests:** unit: a day with two lost bets and one dead ladder reads 0W-2L plus "1 ladder death", net unchanged; a won ladder adds no W; a ladder from a won bet that died: the day reads 1W-0L plus "1 ladder death"; Analytics' overview win rate has no ladder; the Ladders page record is the same before and after. e2e: the calendar box, the Bets header and the day band show the line.
-**Estimate:** build ~90 min · suite ~5 min
-
 ### BT-252 — A bet logged twice shows as two lines, not one "×2" line
 **In short:** A no brainer logged twice is two rows in the Bets table again, one under the other, instead of one row marked ×2.
 **Batch:** H

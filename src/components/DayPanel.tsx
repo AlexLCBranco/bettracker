@@ -18,8 +18,9 @@ import { Card } from '@/betkit/Cards';
 import type { CalendarDay } from '@/lib/calendar';
 import { CARD_GAP, CARD_WIDTH, drawnCards } from '@/lib/cards';
 import { tallFirst } from '@/lib/cardLayout';
-import { cardAmounts, cardHref, panelColumns, panelRows, panelWidth, PANEL_PAD } from '@/lib/dayPanel';
+import { betCountText, cardAmounts, cardHref, panelColumns, panelRows, panelWidth, PANEL_PAD } from '@/lib/dayPanel';
 import { LadderBoardLink } from './LadderBoardLink';
+import { LadderEnds } from './LadderEnds';
 import { footballDayUrl, nbaSlateUrl, whiteboardDayUrl } from '@/lib/dayLinks';
 import { formatDayHeader } from '@/lib/dates';
 import { BigDayChip } from './BigDay';
@@ -95,15 +96,16 @@ export function DayPanel({ date, day, bets, fmt, close, step, canStep, open }: P
             ×
           </button>
         </div>
-        {day && (day.bets > 0 || day.banked.length > 0) && (
+        {day && (day.bets > 0 || day.ladders > 0 || day.banked.length > 0) && (
           <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs tabular-nums text-zinc-400" data-testid="panel-figures">
             <span className={`text-base font-bold ${netTone(day.net)}`} data-testid="panel-net">
               {day.net == null ? '-' : fmt(day.net, true)}
             </span>
             {day.wins + day.losses > 0 && <span className="text-zinc-300" data-testid="panel-record">{`${day.wins}W-${day.losses}L`}</span>}
+            <LadderEnds ends={day.ends} />
             <span data-testid="panel-wagered">Wagered {fmt(day.wagered)}</span>
             <span data-testid="panel-count">
-              {day.bets} {day.bets === 1 ? 'bet' : 'bets'}
+              {betCountText(day.bets, day.ladders)}
               {day.pending ? ` · ${day.pending} pending` : ''}
             </span>
             <BankedLine wins={day.banked} all testId="panel-banked" />
@@ -129,7 +131,7 @@ export function DayPanel({ date, day, bets, fmt, close, step, canStep, open }: P
       <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden" style={{ padding: PANEL_PAD, scrollbarGutter: 'stable' }} data-testid="panel-scroll">
         {cards.length === 0 ? (
           <p className="py-6 text-center text-sm text-zinc-500" data-testid="panel-empty">
-            {day?.banked.length ? 'What was banked this day is listed on the day of its newest bet' : `No bets on ${label}`}
+            {day?.banked.length ? 'What was banked this day is listed on the day of its newest bet' : day?.bets ? 'The bet won this day became the first rung of a ladder: it is listed on that ladder’s day' : `No bets on ${label}`}
           </p>
         ) : (
           <div className="grid" style={{ gridTemplateColumns: `repeat(${columns}, ${CARD_WIDTH}px)`, columnGap: CARD_GAP, rowGap: CARD_GAP / 2 }} data-testid="panel-cards">

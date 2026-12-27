@@ -25,6 +25,8 @@ import { DUTCH_TYPE_LABEL, DUTCH_TYPES, type DutchType } from '@/lib/dutchNotes'
 import { formatMoney, formatOdds, type MoneyScope } from '@/lib/money';
 import { byMoney } from '@/lib/scope';
 import { onlyDutchSituation, onlySituation, SITUATION_VIEW_LABEL, type SituationView } from '@/lib/situation';
+import { LadderEnds } from '@/components/LadderEnds';
+import { ladderEnds } from '@/lib/ladderEnds';
 import { OnlyTag, situationGroups, SituationProvider, SituationSwitch } from '@/components/OnlySituation';
 import { useMoneyScope, useUnitsView } from '@/components/Money';
 import { asUnitBets, formatUnits } from '@/lib/units';
@@ -107,11 +109,12 @@ function Analytics() {
   // BT-85: the Dutches block's tiles and tables for one type only (null = every dutch)
   const [dutchKind, setDutchKind] = useView<DutchType | null>('dutch-type', null);
   const today = todayISO();
-  const money = useMemo(() => filterBets(scoped, { ...NO_FILTERS, ...periodRange(period, today) }), [scoped, period, today]);
+  const range = useMemo(() => periodRange(period, today), [period, today]);
+  const money = useMemo(() => filterBets(scoped, { ...NO_FILTERS, ...range }), [scoped, range]);
   // BT-146
   const skips = useMemo(() => skipsShown(skippedBets, scope, { ...NO_FILTERS, ...periodRange(period, today), situation: view === 'all' ? '' : view }), [skippedBets, scope, period, today, view]);
-  const prevRange = previousRange(period, today);
-  const previous = useMemo(() => (prevRange ? filterBets(scoped, { ...NO_FILTERS, ...prevRange }) : null), [scoped, prevRange?.from, prevRange?.to]); // eslint-disable-line react-hooks/exhaustive-deps
+  const prevRange = useMemo(() => previousRange(period, today), [period, today]);
+  const previous = useMemo(() => (prevRange ? filterBets(scoped, { ...NO_FILTERS, ...prevRange }) : null), [scoped, prevRange]);
   // BT-38: the units view counts every amount in units (ROI and win rate do not change), when all bets have a unit size
   const [unitsView] = useUnitsView();
   const unitBets = useMemo(() => (unitsView ? asUnitBets(money) : null), [unitsView, money]);
@@ -128,7 +131,7 @@ function Analytics() {
   const [dim, setDim] = useView<Dimension>('by', 'sport');
   const [sort, setSort] = useView<SortKey>('sort', 'natural');
 
-  const rows = useMemo(() => breakdown(bets, dim, dutchNotes, watched), [bets, dim, dutchNotes, watched]);
+  const rows = useMemo(() => breakdown(bets, dim, dutchNotes, watched, range), [bets, dim, dutchNotes, watched, range]);
   // BT-229: the Ladder row's hover: the Ladders page's second net
   const ladderHint = useMemo(() => {
     if (dim !== 'type') return '';
@@ -138,7 +141,7 @@ function Analytics() {
   // missing ROI / win rate ("-") always last; BT-61: Shot's sub-rows stay under it
   const sorted = useMemo(() => sortRows(rows, sort), [rows, sort]);
   // BT-140: Part of game has one block per sport (with one sport only, the plain table); the bars share one scale
-  const blocks = useMemo(() => (dim === 'part' ? partBySport(bets) : []), [bets, dim]);
+  const blocks = useMemo(() => (dim === 'part' ? partBySport(bets, range) : []), [bets, dim, range]);
   const split = blocks.length > 1;
   const maxAbsProfit = Math.max(...(split ? blocks.flatMap((b) => b.rows) : rows.filter((r) => !r.parent)).map((r) => Math.abs(r.profit)), 0);
   const combos = useMemo(() => comboReport(bets), [bets]);
@@ -161,15 +164,15 @@ function Analytics() {
     () =>
       moneyGroups(money, scope).map((g) => {
         const u = unitsView ? asUnitBets(g.bets) : null;
-        const { best, worst } = bestWorst(u?.bets ?? g.bets, dutchNotes);
+        const { best, worst } = bestWorst(u?.bets ?? g.bets, dutchNotes, range);
         const inUnits = (s: typeof best) => (s && u ? { ...s, profit: s.profit / u.per } : s);
         // BT-63: the same money type over the previous period, counted the same way (none without settled bets)
         const prevBets = previous ? moneyGroups(previous, scope).find((p) => p.money === g.money)?.bets ?? [] : [];
-        const prevUnits = unitsView ? summarizeUnits(prevBets) : null;
+        const prevUnits = unitsView ? summarizeUnits(prevBets, prevRange ?? undefined) : null;
         const comparable = prevBets.some((b) => b.result !== 'pending') && !!prevUnits === !!u;
-        return { money: g.money, units: !!u, summary: (u && summarizeUnits(g.bets)) ?? summarize(g.bets), curve: cumulativeProfit(u?.bets ?? g.bets).map((p) => p.cumulative), boxes: netBoxes(g.bets, !!u), best: inUnits(best), worst: inUnits(worst), previous: comparable ? (prevUnits ?? summarize(prevBets)) : null };
+        return { money: g.money, units: !!u, summary: (u && summarizeUnits(g.bets, range)) ?? summarize(g.bets, range), ends: ladderEnds(g.bets, range), curve: cumulativeProfit(u?.bets ?? g.bets).map((p) => p.cumulative), boxes: netBoxes(g.bets, !!u), best: inUnits(best), worst: inUnits(worst), previous: comparable ? (prevUnits ?? summarize(prevBets, prevRange ?? undefined)) : null };
       }),
-    [money, previous, scope, unitsView, dutchNotes],
+    [money, previous, scope, unitsView, dutchNotes, range, prevRange],
   );
 
   if (!loaded || moved) return <p className="py-10 text-center text-sm text-zinc-500">Loading…</p>;
@@ -323,7 +326,7 @@ function Analytics() {
             {dim === 'special' && rows.length > 0 && <p className="mt-3 text-xs text-zinc-500">A bet on two occasions counts in both lines.</p>}
           </section>
           {/* BT-185 */}
-          <AngleBets bets={bets} fmt={(n, signed) => fmt(n, signed, profitScope)} />
+          <AngleBets bets={bets} range={range} fmt={(n, signed) => fmt(n, signed, profitScope)} />
         </>
       )}
       {tab === 'calendar' && (
@@ -607,6 +610,9 @@ function BreakdownRow({ r, maxAbsProfit, scope, fmt, per, open, hint, extra, nam
         ) : (
           r.label
         )}
+        {/* BT-251 */}
+        {r.own && <span className="ml-2 text-xs text-zinc-500" title="The ladders' own record: in no other count here" data-testid="own-record">own record</span>}
+        <LadderEnds ends={r.ends} className="ml-2 text-xs" />
       </td>
       <td className="px-3 py-2 text-right tabular-nums" data-testid="cell-bets">
         {r.bets}

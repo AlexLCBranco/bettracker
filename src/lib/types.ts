@@ -135,6 +135,8 @@ export interface Bet {
   fromWin?: number;
   /** BT-180: worked out too, never saved: on a running ladder's last rung, the money added that waits for its next one (src/lib/ladderSeed.ts). */
   waits?: number;
+  /** BT-251: worked out too, never saved: the ladder a won bet became the first rung of, on the copy of it that the normal record counts (`recordBets`, src/lib/dutch.ts). */
+  rungOf?: string;
   /** BT-111: how many pictures each description slot holds (read from the database, never written with the bet); missing = none. */
   pictures?: PictureCounts;
   /** ISO timestamps, used for "most recent" ordering. */
@@ -236,7 +238,7 @@ export const PICK_RESULTS = ['won', 'lost', 'void'] as const;
 export type PickResult = (typeof PICK_RESULTS)[number];
 
 /** What a client sends to create a bet. */
-export type BetInput = Omit<Bet, 'id' | 'createdAt' | 'updatedAt' | 'legs' | 'pictures' | 'toLadder' | 'fromWin' | 'waits'> & { legs: Omit<Leg, 'id'>[] };
+export type BetInput = Omit<Bet, 'id' | 'createdAt' | 'updatedAt' | 'legs' | 'pictures' | 'toLadder' | 'fromWin' | 'waits' | 'rungOf'> & { legs: Omit<Leg, 'id'>[] };
 
 export const RESULT_LABEL: Record<Result, string> = {
   pending: 'Pending',

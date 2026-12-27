@@ -108,7 +108,7 @@ export function behindLabel(line: LabelLine, bets: Bet[], notes: DutchNotes, nam
   return {
     title: `${LABEL_LINE[line].name} · ${s.bets} ${s.bets === 1 ? 'bet' : 'bets'}`,
     lines,
-    all: { ...all, bets: s.bets, pending: s.pending, wins: s.won, losses: s.lost, winRate: s.won + s.lost ? s.won / (s.won + s.lost) : null, money: all.money.map((m) => ({ ...m, ...nets.find((n) => n.money === m.money) })) },
+    all: { ...all, bets: s.bets, settled: s.bets - s.pending, pending: s.pending, wins: s.won, losses: s.lost, winRate: s.won + s.lost ? s.won / (s.won + s.lost) : null, money: all.money.map((m) => ({ ...m, ...nets.find((n) => n.money === m.money) })) },
     stake: all.money.map((m) => ({ money: m.money, amount: m.wagered })),
   };
 }

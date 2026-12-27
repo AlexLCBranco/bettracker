@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-27
+- BT-251 — Ladders are out of the normal record: they have their own (v0.304.0)
+  No ladder counts as a win or a loss any more: a day says "1 ladder death" (or "1 ladder won") beside its record, a click opens the ladder, and the ladder box has the ladders' own record.
 - BT-250 — New ladder "From a win": a tick to put in only the winnings (v0.303.0)
   When a won bet is picked in "New ladder", "Only the winnings" starts the ladder with what the bet won: the bet stays a plain won bet, its stake stays yours, and the winnings are counted in the ladder only.
 - BT-249 — The climb says what started the ladder, and it can be clicked (v0.302.0)

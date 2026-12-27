@@ -139,7 +139,7 @@ export function withSkips(days: DayGroup[], skips: SkippedBet[], tab: Tab, today
       continue;
     }
     const at = out.findIndex((d) => rank(d) > rank(p) || (rank(d) === rank(p) && (tab === 'open' ? d.date > p.date : d.date < p.date)));
-    out.splice(at < 0 ? out.length : at, 0, { ...p, rows: [], count: 0, nets: [], record: { wins: 0, losses: 0, pending: 0 }, skipped: [s] });
+    out.splice(at < 0 ? out.length : at, 0, { ...p, rows: [], count: 0, nets: [], record: { wins: 0, losses: 0, pending: 0 }, ends: [], skipped: [s] });
   }
   return out;
 }

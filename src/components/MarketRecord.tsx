@@ -43,7 +43,7 @@ export function MarketRecords({ row, bets, onOpen }: { row: BetRow; bets: Bet[];
               r.label
             )}
           </h3>
-          {r.bets === 0 ? (
+          {r.bets === 0 && !r.net.length ? (
             <p className="text-xs text-zinc-500">{r.first ? 'First bet on this market' : `No settled${scope === 'both' ? '' : ` ${MONEY_SCOPE_LABEL[scope]}`} bet on just this market yet`}</p>
           ) : (
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs tabular-nums text-zinc-400">

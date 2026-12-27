@@ -112,7 +112,7 @@ describe("the owner's example: 100 at 1.50, both win, 150 goes to a ladder", () 
     expect(movedText(dutch)).toEqual({ text: "Second split's win went to a ladder", amount: 150, money: 'real' });
     expect(chainSummary(chain)).toMatchObject({ stake: 150, given: 150, profit: ladderNet, outcome: name === 'open' ? 'pending' : name === 'lost' ? 'lost' : 'won' });
     const s = summarize(all);
-    expect(s).toMatchObject({ netProfit: total, totalWagered: 100, wins: name === 'taken at 600' ? 2 : 1, losses: name === 'lost' ? 1 : 0 });
+    expect(s).toMatchObject({ netProfit: total, totalWagered: 100, wins: 1, losses: 0 });
     expect(ridingAmount(all)).toBe(name === 'open' ? 150 : 0);
     // never more or less than what the bets really made (an open ladder's 150 is not made yet, nor lost)
     expect(total).toBe(name === 'open' ? real([...two(), ...ladder]) - 150 : real([...two(), ...ladder]));
@@ -198,18 +198,18 @@ describe('dutch plus ladder is what the bets really made, in every total', () =>
     const [a, b] = [nets(all.slice(0, 2)), nets(all.slice(2))];
     for (const k of Object.keys(a)) expect([a[k], b[k]], k).toEqual([50, 600]);
   });
-  it('the lost ladder is one loss at 0 and the dutch one win, in the groups too', () => {
+  it('the lost ladder is no loss of the record (BT-251) and the dutch one win, in the groups too', () => {
     const all = withLadderWins([...two(), ...lost()]);
     const rows = breakdown(all, 'book');
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ wins: 1, losses: 1, profit: 50, wagered: 100 });
-    expect(headline(all, 'real', false)[0]!.summary).toMatchObject({ wins: 1, losses: 1 });
+    expect(rows[0]).toMatchObject({ wins: 1, losses: 0, profit: 50, wagered: 100 });
+    expect(headline(all, 'real', false)[0]!.summary).toMatchObject({ wins: 1, losses: 0 });
   });
   it('a double win stays a win even when what it keeps is under its stake', () => {
     // 200 in, pays 150 and 150: without the extra, -50
     const all = withLadderWins([...two([{ stake: 50, odds: 3 }, { stake: 150, odds: 1 }]), ...lost()]);
     expect(dutchSummary(all.slice(0, 2))).toMatchObject({ profit: -50, outcome: 'won' });
-    expect(summarize(all)).toMatchObject({ wins: 1, losses: 1, netProfit: real(all) });
+    expect(summarize(all)).toMatchObject({ wins: 1, losses: 0, netProfit: real(all) });
   });
   it('dutch figures, injuries and overtime follow', () => {
     const raw = [...two([{ label: 'injury' }, { label: 'injury' }]), ...lost().map((b) => ({ ...b, label: 'injury' }))];
@@ -269,8 +269,8 @@ it('with no such ladder every total is exactly what it was: the list itself come
   const realOnes = mixed.filter((b) => b.money !== 'hypothetical');
   expect(summarize(realOnes).netProfit).toBe(200 + (100 - 100) + 100 + 100 - 100 + 100 + 30 - 100);
   expect(summarize(realOnes).totalWagered).toBe(100 + 200 + 100 + 100 + 100 + 100);
-  // the dutch, the dutch with its shot, the PP ladder, the bonus bet
-  expect(summarize(realOnes)).toMatchObject({ wins: 4, losses: 2 });
+  // the dutch, the dutch with its shot, the bonus bet; the ladders are in no record (BT-251)
+  expect(summarize(realOnes)).toMatchObject({ wins: 3, losses: 0 });
 });
 
 describe('the list of ready wins', () => {

@@ -11,6 +11,7 @@ import { useApp } from './AppProvider';
 import { BankedLine, BankedList } from './BankedDay';
 import { BigDayChip } from './BigDay';
 import { DayPanel } from './DayPanel';
+import { LadderEnds } from './LadderEnds';
 import { useView } from './useView';
 import { useFillHeight } from './useFillHeight';
 import { betCountText, betDays, dayButtons, stepDay, type DayButton } from '@/lib/dayPanel';
@@ -114,6 +115,7 @@ export function CalendarView({ bets, units, month, today, setMonth, fmt, openHre
         </span>
         <span className="text-sm tabular-nums text-zinc-400" data-testid="cal-month-record">
           {record(cal.wins, cal.losses) || 'no settled bets'}
+          <LadderEnds ends={cal.ends} lead=" · " />
         </span>
         <span className="text-sm tabular-nums text-zinc-400" data-testid="cal-month-days">
           <span className="text-emerald-400">{cal.greenDays}</span> green · <span className="text-red-400">{cal.redDays}</span> red
@@ -148,11 +150,11 @@ export function CalendarView({ bets, units, month, today, setMonth, fmt, openHre
                 <DayCell key={d.date} d={d} fmt={fmt} open={() => toggleDay(d.date)} show={() => setOpen(d.date)} note={dayNotes[d.date] ?? ''} isOpen={d.date === open} tipUp={wi >= cal.weeks.length - 2} listUp={wi >= cal.weeks.length / 2} first={di === 0} />
               ))}
               <button
-                className={`ml-1 flex min-h-0 flex-col items-end justify-center rounded-md border border-zinc-800 bg-zinc-950 px-1.5 text-right ${w.bets ? 'hover:border-zinc-600' : 'cursor-default'}`}
-                onClick={w.bets ? () => openWeek(w.from) : undefined}
-                disabled={!w.bets}
+                className={`ml-1 flex min-h-0 flex-col items-end justify-center rounded-md border border-zinc-800 bg-zinc-950 px-1.5 text-right ${w.bets + w.ladders ? 'hover:border-zinc-600' : 'cursor-default'}`}
+                onClick={w.bets + w.ladders ? () => openWeek(w.from) : undefined}
+                disabled={!(w.bets + w.ladders)}
                 aria-label={`Week of ${formatDayHeader(w.from)}`}
-                title={w.bets ? 'Show this week’s bets' : undefined}
+                title={w.bets + w.ladders ? 'Show this week’s bets' : undefined}
                 data-testid="cal-week"
                 data-week={w.from}
               >
@@ -162,8 +164,9 @@ export function CalendarView({ bets, units, month, today, setMonth, fmt, openHre
                 </span>
                 <span className="flex flex-wrap items-baseline justify-end gap-x-1.5 leading-4">
                   <span className="whitespace-nowrap text-xs tabular-nums text-zinc-500">{record(w.wins, w.losses)}</span>
-                  {w.bets > 0 && <span className="whitespace-nowrap text-[11px] leading-4 tabular-nums text-zinc-600">{betCountText(w.bets)}</span>}
+                  {w.bets + w.ladders > 0 && <span className="whitespace-nowrap text-[11px] leading-4 tabular-nums text-zinc-600">{betCountText(w.bets, w.ladders)}</span>}
                 </span>
+                <LadderEnds ends={w.ends} className="text-right text-[11px] leading-[14px]" />
                 <BankedLine wins={w.banked} sum className="text-right text-[11px] leading-[14px]" testId="cal-week-banked" />
               </button>
             </div>
@@ -241,7 +244,7 @@ function DayCell({ d, fmt, open, show, note, isOpen, tipUp, listUp, first }: Cel
   const [listing, setListing] = useState(false);
   const label = formatDayHeader(d.date);
   const dm = label.replace(/^\w+, /, '');
-  const buttons = dayButtons(d.bets, !!note);
+  const buttons = dayButtons(d.bets + d.ladders, !!note);
   const href: Record<'nba' | 'football' | 'board', { url: string; title: string }> = {
     nba: { url: nbaSlateUrl(d.date), title: `NBA Slate, ${dm}` },
     football: { url: footballDayUrl(d.date), title: `Football, ${dm}` },
@@ -279,11 +282,12 @@ function DayCell({ d, fmt, open, show, note, isOpen, tipUp, listUp, first }: Cel
         )}
         {/* BT-195: the wins banked that day, beside the record and never in it */}
         <span className="max-w-full text-center text-[11px] leading-[14px]">
-          {settled && d.wins + d.losses > 0 && (
+          {d.wins + d.losses > 0 && (
             <span className="mr-0.5 whitespace-nowrap text-xs tabular-nums text-zinc-400" data-testid="cal-record">
               {record(d.wins, d.losses)}
             </span>
           )}{' '}
+          <LadderEnds ends={d.ends} />{' '}
           <BankedLine wins={d.banked} className="text-[11px]" testId="cal-banked" onPoint={setListing} />
         </span>
       </button>
@@ -291,8 +295,8 @@ function DayCell({ d, fmt, open, show, note, isOpen, tipUp, listUp, first }: Cel
         <div className="pointer-events-none absolute inset-x-1 bottom-1 flex items-center gap-0.5 overflow-hidden" data-testid="cal-buttons">
           {buttons.map((b) =>
             b === 'bets' ? (
-              <button key={b} type="button" className={`${btn} ml-auto text-[11px] tabular-nums`} onClick={open} title={`Show the cards of ${dm}`} aria-label={`${betCountText(d.bets)}, ${dm}: show the cards`} data-testid="cal-btn-bets">
-                {betCountText(d.bets)}
+              <button key={b} type="button" className={`${btn} ml-auto text-[11px] tabular-nums`} onClick={open} title={`Show the cards of ${dm}`} aria-label={`${betCountText(d.bets, d.ladders)}, ${dm}: show the cards`} data-testid="cal-btn-bets">
+                {betCountText(d.bets, d.ladders)}
               </button>
             ) : b === 'note' ? (
               <button key={b} type="button" className={`${btn} text-amber-300/90`} onClick={show} title={`Note: ${firstLine(note)}`} aria-label={`Note of ${dm}`} data-testid="cal-btn-note">
@@ -316,7 +320,7 @@ function DayCell({ d, fmt, open, show, note, isOpen, tipUp, listUp, first }: Cel
           <BankedList wins={d.banked} fmt={fmt} />
         </div>
       )}
-      {d.bets > 0 && !listing && (
+      {d.bets + d.ladders > 0 && !listing && (
         <div
           className={`pointer-events-none absolute left-1/2 z-20 hidden w-52 -translate-x-1/2 rounded-md border border-zinc-700 bg-zinc-900 p-2 text-xs shadow-lg peer-hover:block ${tipUp ? 'bottom-full mb-1' : 'top-full mt-1'}`}
           role="tooltip"

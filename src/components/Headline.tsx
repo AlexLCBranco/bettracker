@@ -4,7 +4,7 @@
 
 import Link from 'next/link';
 import { useMemo, useState, type ReactNode } from 'react';
-import { inLadders } from '@/lib/ladderLog';
+import { inLadders, ladderItems, ladderRecord, recordLine } from '@/lib/ladderLog';
 import { ladderBox, otherParts, sparkPath, type HeadlineGroup } from '@/lib/headline';
 import type { CountedKind } from '@/lib/dutch';
 import { formatMoney } from '@/lib/money';
@@ -12,6 +12,7 @@ import { formatPercent } from '@/lib/stats';
 import { formatUnits } from '@/lib/units';
 import { OnlyTag } from './OnlySituation';
 import { useApp } from './AppProvider';
+import { LadderEnds } from './LadderEnds';
 import { BankrollBar, HeadlineUnitSize, useBankrollSet } from './Bankroll';
 import { MONEY_TEXT } from './moneyStyle';
 import { segmentText, type Segment } from '@/lib/bestWorst';
@@ -147,6 +148,8 @@ const Sign = ({ children }: { children: string }) => (
 function LadderAliveBox({ g }: { g: Pick<HeadlineGroup, 'money' | 'units'> }) {
   const { bets, waitingLadders, units } = useApp();
   const box = useMemo(() => ladderBox(inLadders(bets, waitingLadders, g.money), (m) => (g.units ? units.unitSizes[m] : null)), [bets, waitingLadders, g.money, g.units, units]);
+  // BT-251: and their own record, all time: the page's W and L have no ladder in them
+  const record = useMemo(() => recordLine(ladderRecord(ladderItems(bets, g.money))), [bets, g.money]);
   const [first, ...rest] = box.figures;
   const color = (m: keyof typeof MONEY_TEXT) => MONEY_TEXT[m] || 'text-zinc-100';
   return (
@@ -168,6 +171,11 @@ function LadderAliveBox({ g }: { g: Pick<HeadlineGroup, 'money' | 'units'> }) {
         </>
       ) : (
         <span className="mt-2 block text-sm text-zinc-500">{box.label}</span>
+      )}
+      {record && (
+        <span className="mt-1.5 block text-xs text-zinc-400" data-testid="ladder-record">
+          {record}
+        </span>
       )}
     </Link>
   );
@@ -244,6 +252,7 @@ function NetGroup({ g, many, other }: { g: HeadlineGroup; many: boolean; other?:
             {formatPercent(s.winRate)}
           </b>{' '}
           <WinLoss s={s} testId={many ? undefined : 'stat-record'} other={other} />
+          <LadderEnds ends={g.ends} lead=" · " />
         </span>
         <span data-testid={many ? undefined : 'stat-wagered-line'}>
           Wagered{' '}
@@ -341,6 +350,8 @@ export function Headline({ groups, betCount, totalCount, toSettle, openSettle, u
 
 /** BT-62: one money group's figures for the Analytics headline. */
 export interface AnalyticsGroup {
+  /** BT-251: how the period's ladders ended. */
+  ends: HeadlineGroup['ends'];
   money: HeadlineGroup['money'];
   units: boolean;
   summary: HeadlineGroup['summary'];
@@ -395,6 +406,7 @@ export function AnalyticsHeadline({ groups, vs }: { groups: AnalyticsGroup[]; vs
             </span>
             <p className="mt-1 text-xs text-zinc-500">
               {g.summary.wins}W / {g.summary.losses}L
+              <LadderEnds ends={g.ends} lead=" · " />
             </p>
             {vs?.(g, 'winRate')}
           </>

@@ -3,7 +3,7 @@
 
 import { formatDate, parseDateInput, todayISO } from './dates';
 import { ownProfit, parseNumber, profit } from './money';
-import { chainAsBet, chainPending, chainsOf, chainSummary } from './rollover';
+import { chainAsBet, chainPending, chainsOf, chainSummary, isLadder } from './rollover';
 import type { Bet, BetInput, Ladder, Leg, Money, Result, Situation } from './types';
 import type { BetSource } from './betSource';
 import { NO_UNITS, type UnitSizes } from './units';
@@ -13,6 +13,7 @@ import { cutPartEnding, readPart, type GamePart } from './part';
 import { readHad } from './had';
 import { nbMark } from './noBrainer';
 import type { DutchNotePatch } from './dutchNotes';
+import { inRange, type DateRange } from './period';
 import { isVoid, reducedOdds } from './voidLegs';
 
 export type BetRow = { kind: 'bet'; bet: Bet } | { kind: 'dutch'; dutchId: string; bets: Bet[] } | { kind: 'rollover'; rolloverId: string; bets: Bet[] };
@@ -145,6 +146,7 @@ export function dutchSummary(bets: Bet[]): DutchSummary {
 export interface Counts {
   /** Bets, a dutch counted once. */
   count: number;
+  /** Still open, the ladders being played too: what is open is not a record. */
   pending: number;
   wins: number;
   losses: number;
@@ -186,20 +188,46 @@ export type CountedKind = OtherKind | 'won' | 'lost';
 
 /** The bets countBets counts as `kind`, each with the whole of its dutch or shot. */
 export function countedAs(bets: Bet[], kind: CountedKind): Bet[] {
-  const chains = chainsOf(bets);
-  const inChain = chainDutchIds(bets);
-  const hit = groupRows(bets)
-    .filter((r) => rowOutcome(r, chains, inChain) === kind)
-    .flatMap((r) => (r.kind === 'bet' ? [r.bet] : r.bets));
-  return withWholeGroups(bets, hit);
+  const record = recordBets(bets);
+  const chains = chainsOf(record);
+  const inChain = chainDutchIds(record);
+  const hit = new Set(groupRows(record).filter((r) => rowOutcome(r, chains, inChain) === kind).flatMap(rowBets).map((b) => b.id));
+  return withWholeGroups(bets, bets.filter((b) => hit.has(b.id)));
 }
+
+/** BT-251: THE rule: a ladder is in no normal record (W, L, win rate, bet count), however it ended: it has its own, on the Ladders page. */
+export const inNormalRecord = (r: BetRow) => r.kind !== 'rollover' || !isLadder(r.bets);
+
+/**
+ * BT-251: the bets the normal record counts: all but the ladders. A won bet that was made rung 1 of a ladder was a normal
+ * bet when it won: it is here as that bet (`rungOf`), on its own day, whatever the ladder did; `range`: only when that day is in it.
+ */
+export function recordBets(bets: Bet[], range?: DateRange): Bet[] {
+  const ladders = new Set(bets.flatMap((b) => (b.ladder && b.rolloverId ? [b.rolloverId] : [])));
+  if (!ladders.size) return bets;
+  return bets.flatMap((b): Bet[] => {
+    if (!b.rolloverId || !ladders.has(b.rolloverId)) return [b];
+    return b.ladder?.from?.includes(b.id) && inRange(b.gameDate || b.placedDate, range) ? [{ ...b, rolloverId: null, ladder: null, banked: false, rungOf: b.rolloverId }] : [];
+  });
+}
+
+/** BT-251: the first rungs the normal record counts as the bets they were (`recordBets`). For counts only: their money is their ladder's. */
+export const wonRungs = (bets: Bet[], range?: DateRange): Bet[] => recordBets(bets, range).filter((b) => b.rungOf);
 
 /**
  * Counts with a dutch as one bet. A plain bet is a win only when its result is won, a loss only when lost (half
  * results, void and cash-out are neither), as before. A dutch is a win when its net profit is above 0, a loss when
- * below 0, neither at exactly 0, and pending while any of its bets is pending.
+ * below 0, neither at exactly 0, and pending while any of its bets is pending. BT-251: the normal record, so no ladder is
+ * in it but in `pending`; `range`: the dates the bets were picked by (see `recordBets`).
  */
-export function countBets(bets: Bet[]): Counts {
+export function countBets(bets: Bet[], range?: DateRange): Counts {
+  const record = recordBets(bets, range);
+  const c = countRows(record);
+  return record === bets ? c : { ...c, pending: countRows(bets).pending };
+}
+
+/** Every row counted, a ladder as one bet too: for what is no record (the ladders' own row, what is open, the bets on a day). */
+export function countRows(bets: Bet[]): Counts {
   const c: Counts = { count: 0, pending: 0, wins: 0, losses: 0, implied: 0, other: {} };
   const other = (k: keyof OtherCounts) => (c.other[k] = (c.other[k] ?? 0) + 1);
   const chains = chainsOf(bets);

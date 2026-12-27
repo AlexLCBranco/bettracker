@@ -97,6 +97,7 @@ import { winKey } from '@/lib/betSource';
 import { useStartLadder } from './LadderReady';
 import { GoalBox } from './GoalBox';
 import { readGoal } from '@/lib/ladderGoal';
+import { LadderEnds } from './LadderEnds';
 import { dutchLadderPath, useOpenLadder, useOpenRow } from './useOpenLadder';
 import { useGameStart } from './useGameStart';
 import { dutchQueue, sharedLegOf, type DutchRowAction } from '@/lib/settle';
@@ -690,15 +691,17 @@ function Table({ days, selected, select, settle, annotating, annotate, rollover,
                       {/* BT-58: the day's record */}
                       <span className="leading-4">
                         <span data-testid="day-count">
-                          {betsText(d.count)}
+                          {/* BT-251: a day with nothing but ladders has no bet to count */}
+                          {(d.count > 0 || !d.rows.length) && betsText(d.count)}
                           {recordText(d.record) && (
                             <>
-                              {' · '}
+                              {d.count > 0 && ' · '}
                               <span className="text-zinc-300" data-testid="day-record">
                                 {recordText(d.record)}
                               </span>
                             </>
                           )}
+                          <LadderEnds ends={d.ends} lead={d.count > 0 || recordText(d.record) ? ' · ' : ''} />
                         </span>
                         {/* BT-97 */}
                         <SwingTotal bets={d.rows.flatMap(rowBets)} testId="day-swing" className="ml-2" />
@@ -749,7 +752,7 @@ function Table({ days, selected, select, settle, annotating, annotate, rollover,
                 );
               })}
               {d.skipped?.map((s) => <SkippedRow key={s.id} s={s} day={d.date} />)}
-              {!!weeks?.get(di)?.count && (() => {
+              {!!(weeks?.get(di)?.count || weeks?.get(di)?.record.pending || weeks?.get(di)?.ends.length) && (() => {
                 const w = weeks.get(di)!;
                 return (
                   <tr className="border-b border-zinc-800 bg-zinc-950" data-testid="week-subtotal" data-week={w.from}>
@@ -761,6 +764,7 @@ function Table({ days, selected, select, settle, annotating, annotate, rollover,
                         <span className="flex items-baseline gap-1.5 tabular-nums" data-testid="week-totals">
                           {betsText(w.count)}
                           {recordText(w.record) && <>{' · '}<span className="text-zinc-300">{recordText(w.record)}</span></>}
+                          <LadderEnds ends={w.ends} lead=" · " />
                           {w.nets.map((n) => (
                             <Fragment key={n.money}>
                               {' · '}

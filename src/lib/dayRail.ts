@@ -2,7 +2,7 @@
 // one bet's row in full. Pure; src/components/DayRail.tsx draws it, from what the page already loaded.
 
 import { findNbaGame, markGameKey, teamOf, type NbaGame, type NbaSchedule } from './boxScore';
-import { countBets, type BetRow } from './dutch';
+import { countRows, type BetRow } from './dutch';
 import { gameMatchKey } from './gamesInvolved';
 import { ownProfit, ownStake, profit, winReturn } from './money';
 import { matchOf, type SlateMatch } from './mySlate';
@@ -149,7 +149,7 @@ export function railGames(date: string, bets: Bet[], schedule: NbaSchedule, inde
       name: g.name,
       start: match?.start ?? startOf(nba, schedule),
       sport: football || match ? 'Football' : nba ? 'NBA' : null,
-      bets: g.hasBet ? countBets(mine.filter((b) => b.legs.some((l) => gameMatchKey(l.game) === g.key))).count : 0,
+      bets: g.hasBet ? countRows(mine.filter((b) => b.legs.some((l) => gameMatchKey(l.game) === g.key))).count : 0,
       nba: nbaOf(nba, g.name, schedule, index),
     };
   });

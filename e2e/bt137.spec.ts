@@ -122,15 +122,15 @@ test('BT-137: win a PP, start its ladder, lose it: both figures, the same totals
   await page.getByLabel('Search bets').fill(`${tag} rung`);
   const net = page.getByTestId('stat-net-value');
   await expect(net).toHaveText(/-R\$\s1\.000,00/);
-  // (the "of 2 bets" beside it is every bet there is)
+  // a ladder is in no bet count (BT-251); the "of 2 bets" beside it is every bet there is
   const counted = async () => ((await page.getByTestId('stat-wagered').textContent()) ?? '').replace(/ of .*/, '');
-  expect(await counted()).toBe('1');
+  expect(await counted()).toBe('0');
   const hand = await request.post('/api/bets', { data: { stake: 1000, odds: 2, result: 'lost', money: 'real', placedDate: '2000-01-02', gameDate: '2000-01-02', book: `${tag} hand`, betText: `${tag} byhand`, legs: [], rolloverId: `${tag}-hand`, ladder: { goalRungs: null, goalAmount: null, taken: false } } });
   expect(hand.status()).toBe(201);
   await page.reload();
   await page.getByLabel('Search bets').fill(`${tag} byhand`);
   await expect(net).toHaveText(/-R\$\s1\.000,00/);
-  expect(await counted()).toBe('1');
+  expect(await counted()).toBe('0');
   await expect(page.getByTestId('ladder-origin')).toHaveCount(0);
 
   // the bankroll is down the two PPs' stakes only (PP 7's and PP 9's 0.50)

@@ -124,6 +124,12 @@ function tally(items: LadderItem[]): LadderTally {
   };
 }
 
+/** BT-251: "Ladders: 3 won · 5 dead · 1 cashed", under the ladders' money on the Bets and Analytics pages; '' with none over. */
+export function recordLine({ won, lost, cashed, even }: LadderTally): string {
+  const said = [won && `${won} won`, lost && `${lost} dead`, cashed && `${cashed} cashed`, even && `${even} even`].filter(Boolean);
+  return said.length ? `Ladders: ${said.join(' · ')}` : '';
+}
+
 export interface LadderRecord extends LadderTally {
   /** The figures Analytics' Ladders tab had (BT-35). */
   report: LadderReport;

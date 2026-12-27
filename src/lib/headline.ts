@@ -2,6 +2,8 @@
 // and hypothetical money together: scope "All" gives one group per money type, side by side.
 
 import type { MoneyScope } from './money';
+import { ladderEnds, type LadderEnd } from './ladderEnds';
+import type { DateRange } from './period';
 import { bankedMade } from './rollover';
 import { cumulativeProfit, summarize, summarizeUnits, type Summary } from './stats';
 import { asUnitBets, formatUnits } from './units';
@@ -61,6 +63,8 @@ export interface HeadlineGroup {
   /** The money its figures are in: "real" (real + bonus bets, as the Real scope counts), "bonus" or "hypothetical". */
   money: Exclude<MoneyScope, 'both'>;
   summary: Summary;
+  /** BT-251: how its ladders ended, in no win or loss of `summary`. */
+  ends: LadderEnd[];
   /** Cumulative profit by game date, for the sparkline. */
   curve: number[];
   /** True when the figures are units (BT-38): every bet has a unit size and one money type. */
@@ -78,15 +82,15 @@ export function moneyGroups(bets: Bet[], scope: MoneyScope): { money: HeadlineGr
   return [{ money: 'real' as const, bets: real }, ...(hypo.length ? [{ money: 'hypothetical' as const, bets: hypo }] : [])];
 }
 
-/** The tiles' figures per money group; in the units view a group falls back to money when it cannot be counted in units. */
-export function headline(bets: Bet[], scope: MoneyScope, unitsView: boolean): HeadlineGroup[] {
+/** `range`: the dates the bets were picked by. The tiles' figures per money group; in the units view a group falls back to money when it cannot be counted in units. */
+export function headline(bets: Bet[], scope: MoneyScope, unitsView: boolean, range?: DateRange): HeadlineGroup[] {
   return moneyGroups(bets, scope).map(({ money, bets: g }) => {
     // 2026-11-28: hypothetical money is always counted in units (when every bet has a unit size), money beside it
     const hypo = money === 'hypothetical';
     const u = unitsView || hypo ? asUnitBets(g) : null;
-    const summary = (u && summarizeUnits(g)) ?? summarize(g);
+    const summary = (u && summarizeUnits(g, range)) ?? summarize(g, range);
     const moneySummary = hypo && u ? summarize(g) : null;
-    return { money, summary, curve: cumulativeProfit(u?.bets ?? g).map((p) => p.cumulative), units: !!u, moneySummary, boxes: netBoxes(g, !!u) };
+    return { money, summary, ends: ladderEnds(g, range), curve: cumulativeProfit(u?.bets ?? g).map((p) => p.cumulative), units: !!u, moneySummary, boxes: netBoxes(g, !!u) };
   });
 }
 

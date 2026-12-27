@@ -4,7 +4,9 @@
 import type { DutchNotes } from './dutchNotes';
 import { angleSide } from './angle';
 import { normalize } from './autocomplete';
-import { betLabel, countBets } from './dutch';
+import { betLabel, countBets, countRows, wonRungs } from './dutch';
+import { ladderEnds, type LadderEnd } from './ladderEnds';
+import type { DateRange } from './period';
 import { profit, realStake } from './money';
 import { groupNoBrainer } from './noBrainer';
 import { groupTags, SPECIAL_LABEL } from './occasion';
@@ -111,7 +113,18 @@ export interface Row {
   needs: number | null;
   /** BT-61: a sub-row (Shot's finer ranges): its parent row's key. Sub-rows sort with their parent. */
   parent?: string;
+  /** BT-251: how the ladders in it ended: their money is in the row, they are in none of its counts. */
+  ends?: LadderEnd[];
+  /** BT-251: the Type breakdown's Ladder row: its counts are the ladders' own record. */
+  own?: true;
 }
+
+/** BT-251: what a row's counts need besides its bets: the won bets that became a ladder's first rung, and how the ladders ended. */
+interface Beside {
+  won: Bet[];
+  ends: LadderEnd[];
+}
+const besideOf = (bets: Bet[], range?: DateRange): Beside => ({ won: wonRungs(bets, range), ends: ladderEnds(bets, range) });
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -173,6 +186,8 @@ function occasionsOf(b: Bet, g: Groups): { key: string; label: string }[] {
   return tags.length ? tags.map((label) => ({ key: normalize(label), label })) : [NOT_SPECIAL];
 }
 
+const LADDER = { key: 'ladder', label: 'Ladder' };
+
 function groupOf(b: Bet, d: Dimension, g: Groups, notes: DutchNotes, watched: Watched): { key: string; label: string } {
   switch (d) {
     // BT-64: a dutch or chain by its own mark (X marks the whole dutch; a chain is one when all its bets are)
@@ -192,7 +207,7 @@ function groupOf(b: Bet, d: Dimension, g: Groups, notes: DutchNotes, watched: Wa
     case 'type':
       if (b.dutchId) return { key: 'dutch', label: 'Dutch' };
       // BT-35: a ladder next to the rollover shots
-      if (b.ladder) return { key: 'ladder', label: 'Ladder' };
+      if (b.ladder) return LADDER;
       if (b.rolloverId) return { key: 'rollover', label: 'Rollover' };
       return { key: b.type, label: b.type === 'solo' ? 'Solo' : 'Combination' };
     case 'situation': {
@@ -217,11 +232,11 @@ function groupOf(b: Bet, d: Dimension, g: Groups, notes: DutchNotes, watched: Wa
   }
 }
 
-/** One row per group of (already collapsed) bets. */
-function aggregate(collapsed: Bet[], keyOf: (b: Bet) => { key: string; label: string }): Row[] {
+/** One row per group of (already collapsed) bets. A row's counts are the normal record's (BT-251), its money all its bets'. */
+function aggregate(collapsed: Bet[], keyOf: (b: Bet) => { key: string; label: string }, { won, ends }: Beside): Row[] {
   const rows = new Map<string, Row>();
   const members = new Map<string, Bet[]>();
-  for (const b of collapsed) {
+  for (const b of [...collapsed, ...won]) {
     const g = keyOf(b);
     let r = rows.get(g.key);
     if (!r) {
@@ -230,6 +245,7 @@ function aggregate(collapsed: Bet[], keyOf: (b: Bet) => { key: string; label: st
       members.set(g.key, []);
     }
     members.get(g.key)!.push(b);
+    if (b.rungOf) continue;
     r.wagered += realStake(b);
     if (b.result === 'pending') continue;
     r.settledStake += realStake(b);
@@ -237,9 +253,14 @@ function aggregate(collapsed: Bet[], keyOf: (b: Bet) => { key: string; label: st
   }
   // counts: a dutch is one bet within each row it has bets in (judged by those bets)
   return [...rows.values()].map((r) => {
-    const c = countBets(members.get(r.key)!);
+    const mine = members.get(r.key)!;
+    const own = mine.every((b) => b.ladder) && r.key === LADDER.key;
+    const c = own ? countRows(mine) : countBets(mine);
+    const over = own ? [] : ends.filter((e) => mine.some((b) => b.ladder && b.rolloverId === e.id));
     return {
       ...r,
+      ...(own ? { own: true as const } : {}),
+      ...(over.length ? { ends: over } : {}),
       bets: c.count,
       pending: c.pending,
       wins: c.wins,
@@ -257,21 +278,27 @@ function aggregate(collapsed: Bet[], keyOf: (b: Bet) => { key: string; label: st
 /**
  * One row per group. Bets are expected newest first (as the app holds them), so a group's label is its
  * most recent spelling. Rows are sorted by number of bets, then label; odds bands keep their natural order, with
- * Shot's sub-rows right after it.
+ * Shot's sub-rows right after it. `range`: the dates the bets were picked by (see `recordBets`, src/lib/dutch.ts).
  */
-export function breakdown(bets: Bet[], d: Dimension, notes: DutchNotes = {}, watched: Watched = {}): Row[] {
+export function breakdown(bets: Bet[], d: Dimension, notes: DutchNotes = {}, watched: Watched = {}, range?: DateRange): Row[] {
+  return rowsBy(bets, d, notes, watched, besideOf(bets, range));
+}
+
+function rowsBy(bets: Bet[], d: Dimension, notes: DutchNotes, watched: Watched, beside: Beside): Row[] {
+  const wonOf = (keep: (b: Bet) => boolean): Beside => ({ ...beside, won: beside.won.filter(keep) });
   // BT-29: a rollover shot is one bet, grouped by its first bet (book, situation) and its legs, at its total odds
   const collapsed = collapseRollovers(bets);
   if (d === 'odds') {
     const order = ODDS_BANDS.map((x) => x.key);
     const subOrder = SHOT_SUBS.map((x) => `${TOP.name}:${x.label}`);
     const out: Row[] = [];
-    for (const row of aggregate(collapsed, (b) => oddsBand(b.odds)).sort((x, y) => order.indexOf(x.key) - order.indexOf(y.key))) {
+    for (const row of aggregate(collapsed, (b) => oddsBand(b.odds), beside).sort((x, y) => order.indexOf(x.key) - order.indexOf(y.key))) {
       out.push(row);
       if (row.key !== TOP.name) continue;
       const subs = aggregate(
         collapsed.filter((b) => oddsBand(b.odds).key === TOP.name),
         (b) => shotSub(b.odds),
+        wonOf((b) => oddsBand(b.odds).key === TOP.name),
       ).sort((x, y) => subOrder.indexOf(x.key) - subOrder.indexOf(y.key));
       out.push(...subs.map((x) => ({ ...x, parent: row.key })));
     }
@@ -280,15 +307,18 @@ export function breakdown(bets: Bet[], d: Dimension, notes: DutchNotes = {}, wat
   const g = groupsOf(bets);
   if (d === 'special') {
     // a bet on two occasions is in both rows
-    const on = collapsed.map((b) => ({ b, all: occasionsOf(b, g) }));
+    const on = [...collapsed, ...beside.won].map((b) => ({ b, all: occasionsOf(b, g) }));
     const kinds = new Map(on.flatMap(({ all }) => all.map((o) => [o.key, o] as const)).reverse());
     const last = (r: Row) => (r.key === NOT_SPECIAL.key ? 1 : 0);
     return [...kinds.values()]
-      .flatMap((k) => aggregate(on.filter(({ all }) => all.some((o) => o.key === k.key)).map(({ b }) => b), () => k))
+      .flatMap((k) => {
+        const mine = on.filter(({ all }) => all.some((o) => o.key === k.key)).map(({ b }) => b);
+        return aggregate(mine.filter((b) => !b.rungOf), () => k, { ...beside, won: mine.filter((b) => b.rungOf) });
+      })
       .sort((x, y) => last(x) - last(y) || y.bets - x.bets || x.label.localeCompare(y.label));
   }
-  const rows = aggregate(collapsed, (b) => groupOf(b, d, g, notes, watched));
-  if (d === 'market') return rows.sort((x, y) => y.bets - x.bets || x.label.localeCompare(y.label)).flatMap((r) => [r, ...closeRows(collapsed, r)]);
+  const rows = aggregate(collapsed, (b) => groupOf(b, d, g, notes, watched), beside);
+  if (d === 'market') return rows.sort((x, y) => y.bets - x.bets || x.label.localeCompare(y.label)).flatMap((r) => [r, ...closeRows(collapsed, r, beside)]);
   if (d === 'watched') return rows.sort((x, y) => WATCH_STATES.indexOf(x.key as WatchState) - WATCH_STATES.indexOf(y.key as WatchState));
   if (d === 'part') return rows.sort((x, y) => PARTS.indexOf(x.key as GamePart) - PARTS.indexOf(y.key as GamePart));
   if (d === 'noBrainer') return rows.sort((x, y) => (x.key === 'nb' ? -1 : 1) - (y.key === 'nb' ? -1 : 1));
@@ -298,11 +328,12 @@ export function breakdown(bets: Bet[], d: Dimension, notes: DutchNotes = {}, wat
 }
 
 /** BT-246: under a moneyline market, its bets by how close the game was; nothing while no bet in it has a score. */
-function closeRows(collapsed: Bet[], market: Row): Row[] {
+function closeRows(collapsed: Bet[], market: Row, beside: Beside): Row[] {
   if (!isMoneyline(market.label)) return [];
-  const mine = collapsed.filter((b) => legValue(b, 'market').key === market.key);
+  const here = (b: Bet) => legValue(b, 'market').key === market.key;
+  const mine = collapsed.filter(here);
   if (!mine.some((b) => closeness(b) !== 'none')) return [];
-  return CLOSENESS.flatMap((c) => aggregate(mine.filter((b) => closeness(b) === c), () => ({ key: `${market.key}:${c}`, label: CLOSENESS_LABEL[c] }))).map((r) => ({ ...r, parent: market.key }));
+  return CLOSENESS.flatMap((c) => aggregate(mine.filter((b) => closeness(b) === c), () => ({ key: `${market.key}:${c}`, label: CLOSENESS_LABEL[c] }), { ...beside, won: beside.won.filter((b) => here(b) && closeness(b) === c) })).map((r) => ({ ...r, parent: market.key }));
 }
 
 /** The market and how close, of a key such a sub-row has; null for a market's own. */
@@ -323,15 +354,13 @@ export interface SportBlock {
  * BT-140: "Part of game" split by sport, so an NBA 2H is never added to a football 2H. Most bets first. The total is
  * counted from the bets, not from its rows: a dutch with splits on two parts is in both rows and once in the total.
  */
-export function partBySport(bets: Bet[]): SportBlock[] {
+export function partBySport(bets: Bet[], range?: DateRange): SportBlock[] {
   const collapsed = collapseRollovers(bets);
-  return breakdown(bets, 'sport').map((total) => ({
-    total,
-    rows: breakdown(
-      collapsed.filter((b) => legValue(b, 'sport').key === total.key),
-      'part',
-    ),
-  }));
+  const beside = besideOf(bets, range);
+  return rowsBy(bets, 'sport', {}, {}, beside).map((total) => {
+    const here = (b: Bet) => legValue(b, 'sport').key === total.key;
+    return { total, rows: rowsBy(collapsed.filter(here), 'part', {}, {}, { ...beside, won: beside.won.filter(here) }) };
+  });
 }
 
 /** BT-185: a line of the "Angle bets" section; `depth` is how far in it is drawn. */
@@ -358,16 +387,19 @@ const HELD = [
  * everywhere here: a dutch once, a rollover or ladder once, by how it ended, with the first angle in it. Lines with no
  * bet are left out.
  */
-export function angleBlocks(bets: Bet[]): AngleBlock[] {
+export function angleBlocks(bets: Bet[], range?: DateRange): AngleBlock[] {
   const idOf = (b: Bet) => (b.rolloverId ? `rollover:${b.rolloverId}` : b.id);
   const angles = new Map<string, { angle: BetAngle; side: 'ML' | 'Edge' }>();
   for (const b of chainOrder(bets)) if (b.angle && !angles.has(idOf(b))) angles.set(idOf(b), { angle: b.angle, side: angleSide(b, b.angle) });
   if (!angles.size) return [];
+  const beside = besideOf(bets, range);
+  // a won bet that became a rung is counted by its own angle, not its ladder's
+  for (const b of beside.won) if (b.angle) angles.set(b.id, { angle: b.angle, side: angleSide(b, b.angle) });
   const of = (b: Bet) => angles.get(idOf(b));
-  const on = collapseRollovers(bets).filter(of);
+  const on = [...collapseRollovers(bets), ...beside.won].filter(of);
   const lines = (part: Bet[], key: string, label: string, depth: AngleRow['depth'], pair: boolean): AngleRow[] => {
     if (!part.length) return [];
-    const one = (list: Bet[], k: string, l: string, d: AngleRow['depth']): AngleRow[] => aggregate(list, () => ({ key: k, label: l })).map((r) => ({ ...r, depth: d }));
+    const one = (list: Bet[], k: string, l: string, d: AngleRow['depth']): AngleRow[] => aggregate(list.filter((b) => !b.rungOf), () => ({ key: k, label: l }), { ...beside, won: list.filter((b) => b.rungOf) }).map((r) => ({ ...r, depth: d }));
     const sides = pair ? (['ML', 'Edge'] as const).flatMap((s) => one(part.filter((b) => of(b)!.side === s), `${key}:${s}`, `${s} bet`, (depth + 1) as AngleRow['depth'])) : [];
     return [...one(part, key, label, depth), ...sides];
   };

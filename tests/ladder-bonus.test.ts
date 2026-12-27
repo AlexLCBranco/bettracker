@@ -7,6 +7,7 @@ import { planFromLadder, DEFAULT_PLAN } from '@/lib/ladderSim';
 import { formatMoney } from '@/lib/money';
 import { chainAsBet, chainSummary, chainTotalOdds, chainWouldPay, goalText, ladderProgress, ladderStrip } from '@/lib/rollover';
 import { byMoney } from '@/lib/scope';
+import { countRows } from '@/lib/dutch';
 import { ridingAmount, summarize } from '@/lib/stats';
 import type { Bet, Ladder } from '@/lib/types';
 import { bet } from './helpers';
@@ -33,7 +34,8 @@ describe('a ladder started on bonus money', () => {
   it('lost, on either rung: a lost ladder that cost no real money', () => {
     for (const c of [chain({ ...first, result: 'lost' }), chain(first, { money: 'real', stake: 200, odds: 2, result: 'lost' })]) {
       expect(chainSummary(c)).toMatchObject({ outcome: 'lost' });
-      expect(summarize(c)).toMatchObject({ losses: 1, bonusSpent: 100 });
+      expect(countRows(c).losses).toBe(1);
+      expect(summarize(c)).toMatchObject({ losses: 0, bonusSpent: 100 });
       expect(Math.abs(summarize(c).netProfit)).toBe(0);
     }
     const c = chain(first, { money: 'real', stake: 200, odds: 2, result: 'lost' });

@@ -1,8 +1,9 @@
 // BT-23: what the bet table shows, as plain data (tested without a browser): rows grouped by day with a total per
 // day, the Result column's one sub-line, and games written "Away @ Home".
 
-import { countBets, groupRows, rowBets, type BetRow } from './dutch';
+import { countBets, groupRows, inNormalRecord, recordBets, rowBets, wonRungs, type BetRow } from './dutch';
 import { comboHits, dutchHits } from './hits';
+import { ladderEnds, type LadderEnd } from './ladderEnds';
 import { profit, profitMoney } from './money';
 import type { DutchNotes } from './dutchNotes';
 import { sameHalves, togetherParts } from './splitShot';
@@ -28,12 +29,14 @@ export interface DayNet {
 export interface DayGroup {
   date: string;
   rows: BetRow[];
-  /** Bets, a dutch counted once (with the shots its splits started, see newestFirst). */
+  /** Bets, a dutch counted once (with the shots its splits started, see newestFirst); no ladder (BT-251). */
   count: number;
   /** Net profit of the settled bets, per money scope present (real first); none while nothing is settled. */
   nets: DayNet[];
-  /** BT-58: won / lost / pending, a dutch, rollover or ladder counted once (as summarize counts). */
+  /** BT-58: won / lost / pending, a dutch or rollover counted once (as summarize counts). */
   record: DayRecord;
+  /** BT-251: how the ladders in its rows ended. */
+  ends: LadderEnd[];
   /** BT-95: on the Open tab, which group the day is in ("Ready to settle" or "Later"); BT-114: "Finishing today" on Today. */
   section?: 'ready' | 'later' | 'finishing';
   /** BT-203: the rows before the order picked for the table: what the day's cards and games are made from. */
@@ -55,6 +58,7 @@ export interface WeekTotal {
   to: string;
   count: number;
   record: DayRecord;
+  ends: LadderEnd[];
   nets: DayNet[];
 }
 
@@ -169,16 +173,20 @@ export function dayGroups(rows: BetRow[], dateOf: (r: BetRow) => string = rowDat
   for (const r of rows) {
     const date = dateOf(r);
     let g = out[out.length - 1];
-    if (!g || g.date !== date) out.push((g = { date, rows: [], count: 0, nets: [], record: { wins: 0, losses: 0, pending: 0 } }));
+    if (!g || g.date !== date) out.push((g = { date, rows: [], count: 0, nets: [], record: { wins: 0, losses: 0, pending: 0 }, ends: [] }));
     g.rows.push(r);
   }
+  // BT-251: a won bet that became a ladder's first rung is a win of its own day, wherever the ladder stands
+  const won = wonRungs(rows.flatMap(rowBets));
   for (const g of out) {
     g.rows = togetherParts(g.rows, rowBets);
     // a shot under its dutch is the same bet as the dutch
-    g.count = g.rows.filter((_, i) => !blockAt(g.rows, i)).length;
-    const bets = g.rows.flatMap((r) => (r.kind === 'bet' ? [r.bet] : r.bets));
+    const mine = out.find((x) => x.date === g.date) === g ? won.filter((b) => gameDay(b) === g.date) : [];
+    g.count = g.rows.filter((r, i) => inNormalRecord(r) && !blockAt(g.rows, i)).length + mine.length;
+    const bets = g.rows.flatMap(rowBets);
     g.nets = netsOf(bets);
-    g.record = recordOf(bets);
+    g.record = recordOf(bets, mine);
+    g.ends = ladderEnds(bets);
   }
   return out;
 }
@@ -196,9 +204,10 @@ function netsOf(all: Bet[]): DayNet[] {
     });
 }
 
-const recordOf = (bets: Bet[]): DayRecord => {
-  const c = countBets(bets);
-  return { wins: c.wins, losses: c.losses, pending: c.pending };
+/** The record of a day's or a week's rows; `won`: the first rungs of ladders that are its wins (`wonRungs`), wherever their ladder stands. */
+export const recordOf = (bets: Bet[], won: Bet[]): DayRecord => {
+  const c = countBets([...recordBets(bets).filter((b) => !b.rungOf), ...won]);
+  return { wins: c.wins, losses: c.losses, pending: countBets(bets).pending };
 };
 
 /** "3W 1L", with "2 pending" when any; "" when nothing is settled or pending. */
@@ -222,6 +231,7 @@ export function weekStart(iso: string): string {
  */
 export function weekTotals(days: DayGroup[]): Map<number, WeekTotal> {
   const out = new Map<number, WeekTotal>();
+  const won = wonRungs(days.flatMap((d) => d.rows.flatMap(rowBets)));
   let i = 0;
   while (i < days.length) {
     const from = weekStart(days[i]!.date);
@@ -231,11 +241,14 @@ export function weekTotals(days: DayGroup[]): Map<number, WeekTotal> {
     const bets = [...new Map(week.flatMap((d) => d.rows.flatMap((r) => (r.kind === 'bet' ? [r.bet] : r.bets))).map((b) => [b.id, b])).values()];
     const [y, m, d] = from.split('-').map(Number) as [number, number, number];
     const sun = new Date(y, m - 1, d + 6, 12);
+    const to = `${sun.getFullYear()}-${String(sun.getMonth() + 1).padStart(2, '0')}-${String(sun.getDate()).padStart(2, '0')}`;
+    const mine = won.filter((b) => gameDay(b) >= from && gameDay(b) <= to);
     out.set(j, {
       from,
-      to: `${sun.getFullYear()}-${String(sun.getMonth() + 1).padStart(2, '0')}-${String(sun.getDate()).padStart(2, '0')}`,
-      count: week.reduce((n, x) => n + x.count, 0),
-      record: recordOf(bets),
+      to,
+      count: week.reduce((n, x) => n + x.count, 0) + mine.filter((b) => !week.some((d) => d.date === gameDay(b))).length,
+      record: recordOf(bets, mine),
+      ends: ladderEnds(bets),
       nets: netsOf(bets),
     });
     i = j + 1;

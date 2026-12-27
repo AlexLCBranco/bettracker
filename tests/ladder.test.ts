@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { breakdown } from '@/lib/analytics';
 import { bankroll, type MoneyEntry } from '@/lib/bankroll';
-import { countBets } from '@/lib/dutch';
+import { countBets, countRows } from '@/lib/dutch';
 import { formatMoney } from '@/lib/money';
 import { parseQuickAdd } from '@/lib/quickadd';
 import { canBank, canStartLadder, chainSummary, collapseRollovers, goalText, isLadder, ladderOf, ladderProgress, ladderReport, ladderStrip, needsText } from '@/lib/rollover';
@@ -68,7 +68,7 @@ describe('ladder outcomes', () => {
   });
   it('BT-228: a cash-out ends it for every count too; a bet cashed out before the ladder was started on it does not', () => {
     const c = ladder('l1', [{ stake: 100, odds: 2, result: 'won' }, { stake: 200, odds: 2, result: 'cash-out', cashout: 150 }]);
-    expect(countBets(c)).toMatchObject({ count: 1, pending: 0, wins: 1 });
+    expect(countRows(c)).toMatchObject({ count: 1, pending: 0, wins: 1 });
     expect(summarize(c)).toMatchObject({ netProfit: 50, pendingAmount: 0 });
     // counted once more as one bet, it is still over
     expect(collapseRollovers(collapseRollovers(c))).toEqual(collapseRollovers(c));
@@ -113,16 +113,20 @@ describe('counting and Analytics', () => {
   const lost = ladder('b', [{ stake: 50, odds: 2, result: 'won' }, { stake: 100, odds: 2, result: 'lost' }]);
   const open = ladder('c', [{ stake: 10, odds: 3, result: 'won' }]);
   const all = [...won, ...lost, ...open, bet({ stake: 20, result: 'won' })];
-  it('one bet each in counts and win rate: won when closed above the first stake, lost when a rung loses, pending while open', () => {
-    expect(countBets(all)).toMatchObject({ count: 4, pending: 1, wins: 2, losses: 1 });
+  it('one row each, in no record (BT-251): won when closed above the first stake, lost when a rung loses, pending while open', () => {
+    expect(countRows(all)).toMatchObject({ count: 4, pending: 1, wins: 2, losses: 1 });
+    // open is open, whatever it is
+    expect(countBets(all)).toMatchObject({ count: 1, pending: 1, wins: 1, losses: 0 });
     expect(summarize(all)).toMatchObject({ totalWagered: 180, netProfit: 300 - 50 + 20, pendingAmount: 30 });
   });
   // the breakdown tables read the collapsed chain, which kept only the first rung's mark: "open", so pending
-  it('a taken ladder of two or more rungs is a win in the breakdown tables, with the same money', () => {
+  it('a taken ladder of two or more rungs is a win in its own row of the Type breakdown only, with the same money in all of them', () => {
     for (const d of ['type', 'book', 'market'] as const) {
       const [row] = breakdown(won, d);
-      expect(row).toMatchObject({ bets: 1, pending: 0, wins: 1, losses: 0, winRate: 1, wagered: 100, settledStake: 100, profit: 300 });
-      expect(row!.needs).toBeCloseTo(1 / 4);
+      const own = d === 'type';
+      expect(row).toMatchObject({ bets: own ? 1 : 0, pending: 0, wins: own ? 1 : 0, losses: 0, winRate: own ? 1 : null, wagered: 100, settledStake: 100, profit: 300 });
+      if (own) expect(row!.needs).toBeCloseTo(1 / 4);
+      else expect(row!.needs).toBeNull();
     }
     const even = ladder('v', [{ stake: 100, odds: 2, result: 'void' }, { stake: 100, odds: 2, result: 'void', ladder: L({ taken: true }) }]);
     expect(breakdown(even, 'type')[0]).toMatchObject({ bets: 1, pending: 0, wins: 0, losses: 0, wagered: 100, profit: 0 });
