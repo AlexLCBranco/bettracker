@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-27
+- BT-248 — The climb: winning picks in green, losing picks in red (v0.301.0)
+  On a ladder's climb each pick has the colour of its own result: in a rung with several picks, the one that won is green and the one that lost is red.
 - BT-247 — Results come in by themselves: the player's number from the box score (v0.300.0)
   After an NBA game, a player bet gets what he really had ("34 pts", or "18 pts" for a 4Q bet) and is settled or corrected in the same "Results are in" notice; a pick the app cannot read for sure is listed there as "Left to you", with why, and is not touched.
 

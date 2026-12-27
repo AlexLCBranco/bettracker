@@ -69,6 +69,32 @@ describe('the climb', () => {
     expect(said.map((x) => x.name)).toEqual(['Wemby 30 pts', 'Celtics and Flamengo', expect.stringMatching(/^Acuff 30 pts or 10 ass$/i), 'No game']);
     expect(ladderClimb(item(rungs)).steps).toHaveLength(5);
   });
+  describe('BT-248: each pick in the tone of its own result', () => {
+    const tones = (...rung: Partial<Bet>[]) => stepNames(item(rung.map((r, i) => bet({ id: `t${i}`, rolloverId: 'lad', ladder: L(), createdAt: `2026-12-01T10:00:0${i}.000Z`, ...r }))))[0]!.pieces.map((p) => [p.text, p.tone]);
+    const split = (betText: string, result: Bet['result'], over: Partial<Bet> = {}): Partial<Bet> => ({ dutchId: 'D', betText, result, odds: 3, legs: [leg({ selection: betText, result })], ...over });
+    const combo = (result: Bet['result'], legs: [string, Bet['result']][], over: Partial<Bet> = {}): Partial<Bet> => ({ type: 'combination', result, betText: legs.map((l) => l[0]).join(' + '), legs: legs.map(([selection, r]) => leg({ selection, result: r })), ...over });
+    it('a plain rung', () => {
+      for (const [result, tone] of [['won', 'won'], ['lost', 'lost'], ['pending', null], ['void', null], ['cash-out', null]] as const) expect(tones({ betText: 'Wemby 30 pts', result })).toEqual([['Wemby 30 pts', tone]]);
+    });
+    it('a dutch: the side that won and the one that lost', () => {
+      expect(tones(split('Blazers ML', 'lost'), split('Grizzlies ML', 'won'))).toEqual([['Blazers ML', 'lost'], [' / ', null], ['Grizzlies ML', 'won']]);
+      expect(tones(split('Acuff 30 pts', 'won'), split('Acuff 10 ast', 'pending'))).toEqual([['Acuff 30 pts', 'won'], [' or ', null], ['10 ast', null]]);
+      expect(tones(split('Acuff 30 pts', 'lost'), split('Acuff 10 ast', 'lost'))).toEqual([['Acuff 30 pts or 10 ast', 'lost']]);
+    });
+    it('a combination: each leg, a lost one worked out as everywhere', () => {
+      expect(tones(combo('lost', [['Blazers ML', 'lost'], ['Grizzlies ML', 'won']]))).toEqual([['Blazers ML', 'lost'], [' + ', null], ['Grizzlies ML', 'won']]);
+      expect(tones(combo('pending', [['Blazers ML', 'pending'], ['Grizzlies ML', 'won']]))).toEqual([['Blazers ML', null], [' + ', null], ['Grizzlies ML', 'won']]);
+      expect(tones(combo('won', [['Blazers ML', 'pending'], ['Grizzlies ML', 'pending']]))).toEqual([['Blazers ML + Grizzlies ML', 'won']]);
+    });
+    it('a pick is found as whole words, and a name that says none of them has the rung\'s result', () => {
+      expect(tones(combo('lost', [['Over 2', 'won'], ['Over 25', 'lost']], { betText: 'Over 25 and Over 2' }))).toEqual([['Over 25', 'lost'], [' and ', null], ['Over 2', 'won']]);
+      expect(tones(combo('lost', [['Blazers ML', 'lost'], ['Grizzlies ML', 'won']], { betText: 'Late night' }))).toEqual([['Late night', 'lost']]);
+    });
+    it('a dutch plus a single: the single once, by its own result', () => {
+      const s = (own: string, r: Bet['result']) => combo('lost', [[own, r], ['Celtics ML', 'lost']], { dutchId: 'D' });
+      expect(tones(s('Blazers ML', 'lost'), s('Grizzlies ML', 'won'))).toEqual([['Blazers ML', 'lost'], [' / ', null], ['Grizzlies ML', 'won'], [' + ', null], ['Celtics ML', 'lost']]);
+    });
+  });
   it('with none selected: the open ladder played last, else the last finished', () => {
     const on = (id: string, day: string, result: Bet['result']) => chain([{ gameDate: day, result }], {}, id);
     const all = [...on('old', '2026-12-01', 'pending'), ...on('new', '2026-12-03', 'pending'), ...on('over', '2026-12-09', 'lost'), ...on('before', '2026-12-08', 'lost')];

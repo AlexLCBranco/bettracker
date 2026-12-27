@@ -3,8 +3,8 @@
 // BT-213: "The climb": one ladder's money, rung after rung, toward its goal. Drawn from src/lib/ladderClimb.ts.
 
 import { useRouter } from 'next/navigation';
-import { useLayoutEffect, useRef } from 'react';
-import { climbText, ladderClimb, stepNames, type ClimbStep } from '@/lib/ladderClimb';
+import { Fragment, useLayoutEffect, useRef } from 'react';
+import { climbText, ladderClimb, stepNames, type ClimbStep, type NamePiece } from '@/lib/ladderClimb';
 import { startedFrom } from '@/lib/ladderFrom';
 import type { LadderItem } from '@/lib/ladderLog';
 import { formatMoney } from '@/lib/money';
@@ -73,6 +73,14 @@ function stepTitle(s: ClimbStep): string {
   return s.added ? `${what} · ${formatMoney(s.added, s.money)} added` : what;
 }
 
+/** BT-248: a rung's name, a pick that won in green and one that lost in red. */
+const Name = ({ pieces }: { pieces: NamePiece[] }) =>
+  pieces.map((p, i) => (
+    <span key={i} className={p.tone === 'won' ? 'text-emerald-400' : p.tone === 'lost' ? 'text-red-400' : undefined} data-tone={p.tone ?? undefined}>
+      {p.text}
+    </span>
+  ));
+
 /** `typed`: what the rung being typed beside it would pay (BT-241). */
 export function LadderClimb({ item, typed = null }: { item: LadderItem; typed?: { amount: number; money: Money } | null }) {
   const { bets: all, batches, dutchNotes, names } = useApp();
@@ -128,7 +136,12 @@ export function LadderClimb({ item, typed = null }: { item: LadderItem; typed?: 
       <h2 className="font-semibold">The climb</h2>
       {/* shown only while the steps do not name themselves */}
       <p ref={line} className="text-xs text-zinc-400 [overflow-wrap:anywhere]" data-testid="climb-name">
-        {rungs.map((r) => r.name).join(' → ')}
+        {rungs.map((r, i) => (
+          <Fragment key={r.key}>
+            {i > 0 && ' → '}
+            <Name pieces={r.pieces} />
+          </Fragment>
+        ))}
       </p>
       {goal && (
         <p className="mt-3 flex items-center justify-end gap-2 text-xs tabular-nums text-zinc-300" data-testid="climb-goal">
@@ -173,7 +186,9 @@ export function LadderClimb({ item, typed = null }: { item: LadderItem; typed?: 
                   {/* the words and the amount let the click through to the step under them */}
                   {named && words && (
                     <span aria-hidden className="pointer-events-none absolute inset-x-0 block px-0.5 text-center [[data-unnamed]_&]:hidden leading-[1.25] [overflow-wrap:anywhere]" data-part={part(s.amount)} data-testid="climb-words">
-                      <span className="block font-medium text-zinc-100">{words.name}</span>
+                      <span className="block font-medium text-zinc-100">
+                        <Name pieces={words.pieces} />
+                      </span>
                       {words.game && <span className="block text-zinc-400">{words.game}</span>}
                     </span>
                   )}

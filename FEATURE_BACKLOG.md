@@ -18,18 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-248 — The climb: winning picks in green, losing picks in red
-**In short:** On a ladder's climb, the name of a pick that won is green and one that lost is red, each part of a rung by itself.
-**Batch:** G
-**Why (owner, 2026-12-26, in Claude chat, with a picture of the climb):** "MAKE IT GREEN TEXT FOR THE WINNING SPLITS AND RED FOR THE LOSING SPLITS BUT LETS SAY ON THAT LAST ONE IF GRIZZLIES ML ENDS UP WINNING THAT TEXT WILL BE GREEN WITH THE BLAZERS ML TEXT BEING RED".
-**What:**
-1. In the climb (`src/components/LadderClimb.tsx`, names from `stepNames`, BT-230) every pick's name takes the colour of its own result: won green, lost red, still to play as now, void or cash-out as now.
-2. A rung with more than one part (a dutch's splits, a combination's legs, "Blazers ML + Grizzlies ML") colours each part alone: Grizzlies ML won is green while Blazers ML lost is red, in the same step.
-3. The game line under a name keeps its grey. The step's own colours (the red drop of a dead ladder, "Lost") do not change.
-4. Results are read from the rung's own splits and legs (`chainSummary().rungs`), never worked out again.
-**Tests:** unit: the tone of each part for a plain rung, a dutch rung with one side won, a combination with one leg lost, a pending rung. e2e: a dead ladder's last step shows one green and one red name.
-**Estimate:** build ~40 min · suite ~3 min
-
 ### BT-249 — The climb says what started the ladder, and it can be clicked
 **In short:** The climb has a line at its start that says what set the ladder off ("Double dutch win: …") and a click opens that bet.
 **Batch:** G
