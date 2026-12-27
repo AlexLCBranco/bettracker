@@ -12,7 +12,9 @@ import { nbaSlateUrl, nightlyUrl } from '@/lib/dayLinks';
 import { betGames, betsOfDay, dayMoney, railGames, railLines, rowOfKey, shownGames, startTime, toWin, type MoneyAmounts } from '@/lib/dayRail';
 import { notesOf, SLOT_FIELD, SLOT_LABEL, type Texts } from '@/lib/descriptions';
 import { betLabel, rowBets, type BetRow } from '@/lib/dutch';
+import { distinctLegs } from '@/lib/actuals';
 import { dutchIfs } from '@/lib/dutchIfs';
+import { boxCheck, ownLeg } from '@/lib/extras';
 import { dutchLabel, dutchTexts, groupLink, rolloverLabel } from '@/lib/dutchNotes';
 import { linksForBets } from '@/lib/gameLinks';
 import { formatMoney, ownProfit, profitMoney } from '@/lib/money';
@@ -40,6 +42,7 @@ import { ConfidenceMark } from './Confidence';
 import { DayNoteBlock } from './DayNote';
 import { plannedOdds } from './LadderPlan';
 import { AngleLines } from './AngleLines';
+import { BoxCheckMark, Extras } from './Extras';
 import { BigDayChip } from './BigDay';
 import { useUnitsView } from './Money';
 import { useHiddenSports } from './useHiddenSports';
@@ -323,6 +326,8 @@ function BetDetail({ row, bets: shown, onClose, onOpen }: { row: BetRow; bets: B
       </dl>
       {state && <p className="text-xs text-sky-300">{state}</p>}
 
+      <Happened bets={bets} />
+
       <AngleLines bets={bets} />
 
       {group ? <Notes notes={dutchTexts(note)} save={(patch) => void saveDutchNote(group.id, patch, group.kind)} /> : <Notes notes={notesOf(bets[0]!)} save={saveBet(bets[0]!.id)} />}
@@ -338,6 +343,31 @@ function BetDetail({ row, bets: shown, onClose, onOpen }: { row: BetRow; bets: B
 
       <MarketRecords row={row} bets={shown} onOpen={onOpen} />
     </div>
+  );
+}
+
+/** BT-257: what happened on each pick, with the numbers behind it. */
+function Happened({ bets }: { bets: Bet[] }) {
+  const { names } = useApp();
+  const legs = distinctLegs(bets).map(({ betId, index }) => ({ at: { bet: betId, i: index }, leg: ownLeg(bets.find((b) => b.id === betId)!, index) })).filter(({ leg }) => leg.actual.trim() || leg.facts?.box?.length);
+  if (!legs.length) return null;
+  return (
+    <section data-testid="rail-happened">
+      <h3 className={H}>What happened</h3>
+      <ul className="mt-0.5 space-y-1">
+        {legs.map(({ at, leg }) => {
+          const check = boxCheck(leg);
+          return (
+            <li key={leg.id} className="[overflow-wrap:anywhere]">
+              <span className="text-zinc-300">{tidyText(leg.selection, names)}</span>
+              {leg.actual.trim() && <span className="text-zinc-400"> → {leg.actual}</span>}
+              {check && <BoxCheckMark check={check} at={at} />}
+              <Extras leg={leg} at={at} />
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 

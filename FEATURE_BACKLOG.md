@@ -18,27 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-257 — "What happened" says more: shots, percentage, turnovers, team numbers
-**In short:** After a game, a bet's "What happened" also shows the numbers behind it: a scorer's shots and turnovers, and both teams' shooting for a moneyline.
-**Batch:** I
-Blocked: waits for bettracker BT-247
-**Why (owner, 2026-12-26, in Claude chat, with a picture of the What happened box):** "on the what happened i want more information dynamically like points i wanna know attempts and percentage and turnovers - assists i wanna know potential assists(only manually i already know) mls i wanna know all the team stats like fgs and 3s and team turnovers for both sides".
-**What:**
-1. "What happened" keeps its short number ("24 pts"). Under it, on the row's second line, in the bet's panel at the right and on its card, a quieter line with the extras, read from the box score BT-247 already fetched (no new source, no new request per bet):
-   - points bets: field goals made-tried and the percentage, threes made-tried, free throws made-tried, turnovers ("9-17 FG · 53% · 2-5 3P · 4-4 FT · 3 TO");
-   - assists bets: turnovers and minutes, plus a box "Potential assists" he types by hand (never fetched, never guessed);
-   - rebounds and other player bets: minutes and the stat's own split where the box score has one (offensive / defensive rebounds);
-   - moneylines, spreads and totals: for BOTH teams, field goals, threes, free throws, turnovers and rebounds, one line per team.
-2. Bets on part of a game get the extras only if the source gives them per quarter (the same check BT-247 asks for); else none, never the full game's.
-3. The extras are kept with the leg once read (like `actual`), never written over what he typed, and in no total.
-4. A number he typed that the box score disagrees with (owner, 2026-12-26: "what if typed a stat wrong will the app correct it or tell me somehow"): the app TELLS him and never corrects by itself.
-   - The row shows a small amber mark beside "What happened": "You typed 24 pts · box score says 26", with two buttons: "Use 26" and "Keep 24". "Keep" is remembered for that pick, so it is not asked again.
-   - When the two numbers would give a different result (typed 24 on a 25+ line = lost, box score 26 = won), it is also listed at the top of the "Results are in" notice as "Check this one", and the bet's result is not changed until he answers.
-   - "Use 26" writes the number on every bet on the same pick that holds the typed one (the rule of BT-224) and re-settles through `src/lib/settle.ts`, one undo step.
-   - Only for numbers the box score has (the stat's own number, full game; a part of the game only with per-quarter numbers). Never for "Potential assists" or anything else typed by hand that the source does not have.
-**Tests:** unit: typed 24 vs box score 26 → a mismatch, flagged as result-changing on a 25+ line and not on a 20+ line; "Keep" silences it; "Use" updates every bet on the pick. Also, unit from a saved box score: the line for a points bet, an assists bet with a typed potential-assists number, a moneyline with both teams. e2e: a settled points bet shows the extras line.
-**Estimate:** build ~90 min · suite ~4 min
-
 ### BT-258 — Betting tool "Copy picture": small, tight and clear
 **In short:** The picture copied from the Betting tool is a compact card that reads well when pasted on the whiteboard or in SelfChat.
 **Batch:** J

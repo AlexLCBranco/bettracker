@@ -58,6 +58,7 @@ import { SECTION_LABEL } from '@/lib/view';
 import type { Settler } from './useSettle';
 import { legKey, losingLegs } from '@/lib/actuals';
 import { betLead, canWinByLead, leadOf } from '@/lib/earlyLead';
+import { boxCheck } from '@/lib/extras';
 import { otherActuals } from '@/lib/sameActual';
 import { CLOSE_BY, legMargin, marginText } from '@/lib/margin';
 import { DUTCH_TYPE_LABEL, dutchLabel, dutchTexts, groupLink, rolloverLabel } from '@/lib/dutchNotes';
@@ -105,6 +106,7 @@ import type { GameHead } from '@/lib/dayOrder';
 import { ONLY_LIVE, onlyLive } from '@/lib/onlyLive';
 import { useGameStart, useGameState } from './useGameStart';
 import { dutchQueue, sharedLegOf, type DutchRowAction } from '@/lib/settle';
+import { BoxCheckMark, Extras } from './Extras';
 import { LeadChip } from './LeadChip';
 import { OvertimeChip } from './OvertimeChip';
 
@@ -315,11 +317,12 @@ function HadNote({ leg }: { leg: Leg }) {
 const OtherActuals = createContext<Map<string, string>>(new Map());
 
 /** What happened on a leg, with the number that was not typed when it can be told (BT-207), or an NBA moneyline's margin (BT-246). A solo's leg comes with its bet's own text, part and result. */
-function Actual({ leg }: { leg: Leg }) {
+function Actual({ leg, at }: { leg: Leg; at: { bet: string; i: number } }) {
   const differs = useContext(OtherActuals).get(leg.id);
   if (!leg.actual) return null;
   const other = otherCount(leg);
   const margin = legMargin({ ...leg, text: leg.selection });
+  const check = boxCheck(leg);
   return (
     <span className="text-zinc-400" data-testid="actual">
       {' → '}
@@ -337,6 +340,7 @@ function Actual({ leg }: { leg: Leg }) {
           (another bet on this has {differs})
         </span>
       )}
+      {check && <BoxCheckMark check={check} at={at} />}
     </span>
   );
 }
@@ -2116,7 +2120,7 @@ function SingleLegRow({ leg: l, n, splits, groupTone: rail, last, selected, onSe
           <div className="min-w-0 flex-1 [overflow-wrap:anywhere]" data-testid="bet-text">
             <Cell bare flow kind="text" field="selection" sport={l.sport} game={l.game} value={l.selection} display={tidyText(l.selection, names)} label={`Single leg ${n} selection`} extraClass={TEXT} onSave={(v) => v.trim() && save({ selection: v })} />
             <HadNote leg={l} />
-            <Actual leg={l} />
+            <Actual leg={l} at={{ bet: first.id, i: at(first) }} />
             {board && <GameLinkMarks links={[board]} />}
             {l.noBrainer && <NoBrainerChip />}
           </div>
@@ -2130,6 +2134,7 @@ function SingleLegRow({ leg: l, n, splits, groupTone: rail, last, selected, onSe
             partOf(l),
           ]}
         />
+        <Extras leg={l} at={{ bet: first.id, i: at(first) }} />
       </td>
       <td />
       <Cell kind="odds" testId="odds" value={formatOdds(l.odds)} label={`Single leg ${n} odds`} onSave={(v) => save({ odds: v.trim() ? (oddsFromText(v) ?? l.odds) : null })} right />
@@ -2360,7 +2365,7 @@ function BetRow({ b, twin, was, day, folds, selected, multi, desc, select, settl
                 <Cell bare flow={flow} kind="text" field="betText" value={b.betText} display={text} label="Bet" extraClass={TEXT} empty="(no text)" onSave={(v) => save({ betText: v })} />
               )}
               {soloLeg && <HadNote leg={soloLeg} />}
-              {soloLeg && <Actual leg={soloLeg} />}
+              {soloLeg && <Actual leg={soloLeg} at={{ bet: b.id, i: 0 }} />}
               {!indent && b.splitFrom && (twin ? <HalvesChip /> : <PartChip bets={[b]} />)}
               {!indent && twice.twins([b]) && <TwiceChip />}
               {b.noBrainer && !nested && <NoBrainerChip />}
@@ -2419,6 +2424,7 @@ function BetRow({ b, twin, was, day, folds, selected, multi, desc, select, settl
               resultLinePart(betResultLine(b)),
             ]}
           />
+          {soloLeg && <Extras leg={soloLeg} at={{ bet: b.id, i: 0 }} />}
           {!shot && was && <SplitWas text={`Split shot ${was}`} />}
           {shot && (
             <div className="text-[12px] leading-5 text-sky-300 [overflow-wrap:anywhere]" data-testid={shot.lineId}>
@@ -2613,7 +2619,7 @@ function BetRow({ b, twin, was, day, folds, selected, multi, desc, select, settl
                   <div className="min-w-0 flex-1 [overflow-wrap:anywhere]" data-testid="bet-text">
                     <Cell bare flow={!!l.actual || l.had != null || !!board} kind="text" field="selection" sport={l.sport} game={l.game} value={l.selection} display={tidyText(l.selection, names)} label={`Leg ${i + 1} selection`} extraClass="text-zinc-200" onSave={(v) => saveLeg(i, { selection: v })} />
                     <HadNote leg={l} />
-                    <Actual leg={l} />
+                    <Actual leg={l} at={{ bet: b.id, i }} />
                     {board && <GameLinkMarks links={[board]} />}
                     {combo && l.noBrainer && !nested && <NoBrainerChip />}
                   </div>
@@ -2627,6 +2633,7 @@ function BetRow({ b, twin, was, day, folds, selected, multi, desc, select, settl
                     partOf(l),
                   ]}
                 />
+                <Extras leg={l} at={{ bet: b.id, i }} />
               </td>
               <td />
               <Cell kind="odds" value={formatOdds(l.odds)} label={`Leg ${i + 1} odds`} onSave={(v) => saveLeg(i, { odds: v.trim() ? (oddsFromText(v) ?? l.odds) : null })} right />

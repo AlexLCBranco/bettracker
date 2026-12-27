@@ -76,7 +76,7 @@ describe('a player’s number comes in (BT-247)', () => {
   it('corrects a bet marked the other way, but never against a number he typed', () => {
     expect(said(pick('Brunson 30+ pts', {}, { result: 'lost' }))![0]).toBe('Corrected: Lost → Won');
     expect(said(pick('Brunson 30+ pts', { actual: '32' }, { result: 'won' }))).toBeNull();
-    expect(said(pick('Brunson 30+ pts', { actual: '29 pts' }, { result: 'lost' }))).toEqual(['Left to you', '32 pts in the box score, not what you typed (29 pts)', '']);
+    expect(said(pick('Brunson 30+ pts', { actual: '29 pts' }, { result: 'lost' }))).toEqual(['Check this one', 'You typed 29 pts · box score says 32 pts', '']);
   });
   it('a bet on part of the game takes the part’s number', () => {
     expect(said(pick('Wembanyama 15+ pts', {}, { part: '4q' }))).toEqual(['Settled: Won', '18 pts in the 4Q', '18 pts']);
@@ -127,7 +127,9 @@ describe('a player’s number comes in (BT-247)', () => {
 describe('which box scores are asked for (BT-247)', () => {
   it('only the ones a bet waits for', () => {
     expect(boxesNeeded([pick('Brunson 30+ pts'), pick('Tatum 30+ pts', OT), pick('Jokic 30+ pts', { game: 'Nuggets @ Warriors' })], ctx())).toEqual([SPURS, CELTICS]);
-    expect(boxesNeeded([pick('Spurs ML', { market: 'ML' }), pick('over 220.5 pts'), pick('Knicks over 110 pts'), pick('Brunson 30+ pts', { sport: 'Football' }), pick('Brunson 30+ pts', {}, { gameDate: '2026-12-20', placedDate: '2026-12-20' })], ctx())).toEqual([]);
+    // a team's bet and a game's total have both teams' numbers under them (BT-257)
+    for (const b of [pick('Spurs ML', { market: 'ML' }), pick('Spurs -3.5', { market: 'Spread' }), pick('over 220.5 pts'), pick('Knicks over 110 pts')]) expect(boxesNeeded([b], ctx())).toEqual([SPURS]);
+    expect(boxesNeeded([pick('Spurs ML', { market: 'ML' }, { part: '1h' }), pick('Brunson 30+ pts', { sport: 'Football' }), pick('Brunson 30+ pts', {}, { gameDate: '2026-12-20', placedDate: '2026-12-20' })], ctx())).toEqual([]);
   });
   it('a bet he settled with its number is checked for a week only', () => {
     const own = pick('Brunson 30+ pts', { actual: '32 pts' }, { result: 'won' });

@@ -19,7 +19,7 @@ import { bet, leg } from './helpers';
 const DAY = '2026-12-26';
 const G = '0022600901';
 const schedule: NbaSchedule = { teams: [], games: [[G, DAY, 'BOS', 'LAL', '', '', '118-112'], ['0022600902', '2026-12-27', 'NYK', 'MIA', '', '', '100-90']] };
-const lead = (away: number | null, home: number | null): BoxScores => ({ [G]: { v: BOX_VERSION, teams: [{ lead: away }, { lead: home }], periods: 4, players: [] } });
+const lead = (away: number | null, home: number | null): BoxScores => ({ [G]: { v: BOX_VERSION, teams: [{ lead: away, line: '' }, { lead: home, line: '' }], periods: 4, players: [] } });
 const ctx = (over: object = {}) => ({ schedule, teams: teamIndex(), notes: [] as ResultNote[], ...over });
 const ml = (selection: string, over: Partial<Bet> = {}, on: Partial<Leg> = {}) => bet({ betText: '', gameDate: DAY, placedDate: DAY, legs: [leg({ sport: 'NBA', game: 'Celtics @ Lakers', market: 'ML', selection, ...on })], ...over });
 const foot = (selection: string, over: Partial<Bet> = {}, on: Partial<Leg> = {}) => ml(selection, over, { sport: 'Football', game: 'Arsenal x Chelsea', ...on });
@@ -109,10 +109,9 @@ describe('results that come in', () => {
     const [l] = planResults([b], ctx({ boxes: lead(6, 19) }));
     expect([l!.said, l!.lines[0]]).toEqual(['Settled: Lost', 'Lakers ML → 112-118 · lost by 6, led by 19']);
   });
-  it('a live one is lost whatever the lead, and one that won needs no box score', () => {
+  it('a live one is lost whatever the lead, and one that won does not wait for a box score', () => {
     expect(planResults([ml('Lakers ML', { situation: 'live' })], ctx({ boxes: lead(6, 25) }))[0]!.said).toBe('Settled: Lost');
     expect(planResults([ml('Celtics ML')], ctx())[0]!.said).toBe('Settled: Won');
-    expect(boxesNeeded([ml('Celtics ML'), ml('Lakers ML', { situation: 'live' })], ctx())).toEqual([]);
     expect(boxesNeeded([ml('Lakers ML')], ctx())).toEqual([G]);
   });
   it('not known: left open and asked, once', () => {

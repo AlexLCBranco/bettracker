@@ -52,6 +52,9 @@ function CashoutLine({ c }: { c: CardCashout }) {
   );
 }
 
+/** BT-257: the numbers behind what happened, a line each. */
+export const Extras = ({ of }: { of: { extras?: string[] } }) => of.extras?.map((l) => <span key={l} className="block w-full text-[11px] font-normal leading-4 text-zinc-500" data-testid="card-extras">{l}</span>);
+
 /** BT-186: a card's lines as drawn: a ladder's dutch rung above its splits. */
 export const drawnLines = (card: BetCard) => card.lines.flatMap((l) => (l.rung ? [l.rung, l] : [l]));
 
@@ -67,6 +70,7 @@ function Line({ line }: { line: CardLine }) {
         <span className="text-[11px] leading-4 tabular-nums text-zinc-500 [overflow-wrap:anywhere]">
           {[line.odds && `@ ${line.odds}`, line.stake].filter(Boolean).join(' · ')}
           {line.actual && <span className="text-zinc-400">{line.odds || line.stake ? ' · ' : ''}{line.actual}</span>}
+          <Extras of={line} />
         </span>
         <span className="flex shrink-0 items-center gap-1">
           {line.lead && <LeadChip text={line.lead} />}
@@ -116,6 +120,7 @@ export function Card({ card, tones, net, banked }: { card: BetCard; tones: Label
         <Marks card={card} tones={tones} />
         {card.cashout && <CashoutLine c={card.cashout} />}
         {card.actual && <span className="text-xs leading-4 text-zinc-300 [overflow-wrap:anywhere]">→ {card.actual}</span>}
+        <Extras of={card} />
         {banked && <span className="ml-auto whitespace-nowrap text-xs font-semibold leading-4 text-sky-300" data-testid="card-banked">{banked}</span>}
       </div>
       {card.lines.length > 0 && <ul className="mt-2 min-h-[82px]">{drawnLines(card).map((l, i) => <Line key={i} line={l} />)}</ul>}

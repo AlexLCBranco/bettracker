@@ -42,6 +42,18 @@ function subjectsOf(bets: Bet[], all: Bet[], teams: Map<string, string>, same: S
 /** A leg that names no game is on the one its player had that day. */
 const sameGame = (a: Subject, b: Subject) => a.key === b.key && (!a.games.length || !b.games.length || a.games.some((g) => b.games.includes(g)));
 
+/** The leg a pick is, and every other leg on the same thing with the same number typed (whatever its line). */
+export function sameTyped(bets: Bet[], betId: string, index: number, teams: Map<string, string>, same: SameNames = {}): { bet: Bet; index: number }[] {
+  const at = bets.find((b) => b.id === betId);
+  const id = at?.legs[index]?.id;
+  if (!at || !id) return [];
+  const all = subjectsOf(bets.filter((b) => b === at || b.legs.some((l) => l.actual.trim())), bets, teams, same);
+  const own = all.find((s) => s.leg.id === id);
+  const typed = own && countsOf(own.leg)?.part;
+  if (!own || typed == null) return [{ bet: at, index }];
+  return all.filter((s) => s.leg.id === id || (sameGame(s, own) && countsOf(s.leg)?.part === typed)).map((s) => ({ bet: s.bet, index: s.bet.legs.findIndex((l) => l.id === s.leg.id) }));
+}
+
 /** The number as another bet on the same part takes it: "28 total" is this bet's own way to say it. Null when only the whole game's is known. */
 function carried(leg: Leg): string | null {
   const text = leg.actual.trim();

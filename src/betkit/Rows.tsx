@@ -11,7 +11,7 @@ import { TONE_RAIL } from '@/components/tone';
 import type { BetCard, CardCashout, CardLine } from '@/lib/cards';
 import type { LabelTones } from '@/lib/labelTone';
 import type { Situation } from '@/lib/types';
-import { CardTag, drawnLines, Marks, NoBrainer, Pill, signTone } from './Cards';
+import { CardTag, drawnLines, Extras, Marks, NoBrainer, Pill, signTone } from './Cards';
 
 /** The columns' widths and a row's least height (two lines of text), in CSS px. */
 const COLUMNS = '36px 330px 200px 60px 108px 164px';
@@ -53,6 +53,7 @@ function Row({ of, card, tones }: { of: BetCard | CardLine; card: BetCard; tones
         {whole ? card.title : (of as CardLine).text}
         {whole && card.count && <span className="ml-1 whitespace-nowrap text-[11px] font-normal text-zinc-500">{card.count}</span>}
         {of.actual && <span className="font-normal text-zinc-400">{` → ${of.actual}`}</span>}
+        <Extras of={of} />
         {whole ? (
           <span className="ml-1.5 inline-flex flex-wrap gap-1 align-middle">
             {card.tag && <CardTag text={card.tag} />}

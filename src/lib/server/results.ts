@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { movePatch, readNote, seenNote, type NoteBet, type ResultNote } from '../results';
+import { movePatch, readNote, seenNote, withFound, type FactFound, type NoteBet, type ResultNote } from '../results';
 import type { Bet } from '../types';
 import { db, getBet } from './db';
 import { editBet } from './editBet';
@@ -58,6 +58,22 @@ export async function applyNotes(notes: ResultNote[]): Promise<ResultsAnswer> {
   return { bets: latest(bets), notes: saved };
 }
 
+const bare = (b: Bet) => b.legs.map(({ id: _id, ...l }) => (void _id, l));
+
+/** BT-257: what the box scores say, kept on the legs: once each, and only on the pick it was read for. */
+export async function applyFound(found: FactFound[]): Promise<Bet[]> {
+  const out: Bet[] = [];
+  for (const id of new Set(found.map((f) => f.bet))) {
+    const bet = await getBet(id);
+    const next = bet && withFound([bet], found)[0]!;
+    if (!bet || !next || next === bet) continue;
+    const r = await editBet(bet, { legs: bare(next) });
+    if (!r.ok) throw new Error(r.error);
+    out.push(...r.also, r.bet);
+  }
+  return out;
+}
+
 /** Undo: the bets as they were, and never touched again. */
 export async function undoNotes(ids: string[]): Promise<ResultsAnswer> {
   const mine = (await listResultNotes()).filter((n) => ids.includes(n.id) && !n.undone && !n.seen && n.kind !== 'unread');
@@ -66,6 +82,14 @@ export async function undoNotes(ids: string[]): Promise<ResultsAnswer> {
   await save(notes);
   const bets: Bet[] = [];
   for (const n of mine) bets.push(...(await move(n.bets, true)));
+  // BT-257: nor said what the box score has of them
+  for (const id of new Set(mine.flatMap((n) => n.bets.map((b) => b.id)))) {
+    const bet = await getBet(id);
+    if (!bet?.legs.some((l) => l.facts?.box)) continue;
+    const r = await editBet(bet, { legs: bare(bet).map(({ facts, ...l }) => ({ ...l, facts: { ...facts, box: undefined, says: undefined } })) });
+    if (!r.ok) throw new Error(r.error);
+    bets.push(r.bet);
+  }
   return { bets: latest(bets), notes };
 }
 

@@ -52,6 +52,14 @@ export interface Leg {
 export interface LegFacts {
   /** A pregame moneyline won by an early lead (src/lib/earlyLead.ts); only on a leg that is won. */
   lead?: true;
+  /** BT-257: the numbers behind it, from the box score, a line each (src/lib/extras.ts); [] = read, nothing to say; missing = not read. */
+  box?: string[];
+  /** BT-257: the box score's own number, as "What happened" says it ("26 pts"). */
+  says?: string;
+  /** BT-257: the number he typed and kept against that one: not asked about again. */
+  kept?: number;
+  /** BT-257: potential assists, typed by hand, never fetched. */
+  pot?: number;
 }
 
 export interface Bet {

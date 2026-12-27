@@ -13,11 +13,27 @@ import { guessPart, PART_LABEL, readPart, type GamePart } from './part';
 import type { Leg } from './types';
 
 /** The stats read, in the order a sum is said, with his words for them (the keys are `statIn`'s). */
+const sum = (ns: number[]) => ns.reduce((s, n) => s + n, 0);
+
 const STATS = ['pts', 'reb', 'ast', 'stl', 'blk', 'tov', '3pm'] as const;
 type Stat = (typeof STATS)[number];
 const WORD: Record<Stat, string> = { pts: 'pts', reb: 'reb', ast: 'ass', stl: 'stl', blk: 'blk', tov: 'tov', '3pm': '3pm' };
 /** Where each one is in ESPN's box score. */
 const ESPN_KEY: Record<Stat, string> = { pts: 'points', reb: 'rebounds', ast: 'assists', stl: 'steals', blk: 'blocks', tov: 'turnovers', '3pm': 'threePointFieldGoalsMade-threePointFieldGoalsAttempted' };
+
+/** BT-257: what is said beside them ("9-17 FG · 53%"), never read as a pick's number: the count, and where ESPN has it ("9-17": made, then tried). */
+const MORE = ['fgm', 'fga', '3pa', 'ftm', 'fta', 'oreb', 'dreb', 'min'] as const;
+type More = (typeof MORE)[number];
+const MORE_KEY: Record<More, [key: string, at: 0 | 1]> = {
+  fgm: ['fieldGoalsMade-fieldGoalsAttempted', 0],
+  fga: ['fieldGoalsMade-fieldGoalsAttempted', 1],
+  '3pa': ['threePointFieldGoalsMade-threePointFieldGoalsAttempted', 1],
+  ftm: ['freeThrowsMade-freeThrowsAttempted', 0],
+  fta: ['freeThrowsMade-freeThrowsAttempted', 1],
+  oreb: ['offensiveRebounds', 0],
+  dreb: ['defensiveRebounds', 0],
+  min: ['minutes', 0],
+};
 
 export interface BoxPlayer {
   name: string;
@@ -25,13 +41,17 @@ export interface BoxPlayer {
   game: number[] | null;
   /** Each stat's count per period (overtimes last); null for one whose plays do not add up to `game`. */
   periods: (number[] | null)[];
+  /** BT-257: the same two for MORE; a null is a number ESPN does not have (minutes by quarter never are). */
+  more?: { game: (number | null)[]; periods: (number[] | null)[] };
 }
 /** Raised when more is kept of a game: one saved before is asked for again. */
-export const BOX_VERSION = 2;
+export const BOX_VERSION = 3;
 /** What is kept of a team's game. */
 export interface BoxTeam {
   /** BT-256: its biggest lead, in points; null when ESPN does not say. */
   lead: number | null;
+  /** BT-257: "40-88 FG · 45% · 12-30 3P · 15-18 FT · 12 TO · 44 REB"; '' when ESPN has none of it. */
+  line: string;
 }
 export interface BoxScore {
   v: number;
@@ -51,12 +71,16 @@ interface EspnPlay {
   scoringPlay?: boolean;
   shootingPlay?: boolean;
   scoreValue?: number;
+  pointsAttempted?: number;
   participants?: { athlete?: { id?: string } }[];
 }
 interface EspnAthlete {
   athlete?: { id?: string; displayName?: string };
   stats?: string[];
 }
+
+/** "9-17 FG", "53%". */
+const shot = (made: number, tried: number, word: string, pct = false) => [`${made}-${tried} ${word}`, ...(pct && tried ? [`${Math.round((made / tried) * 100)}%`] : [])];
 
 interface EspnTeam {
   homeAway?: string;
@@ -70,17 +94,27 @@ function teamsOf(all: EspnTeam[]): BoxScore['teams'] {
       const said = t?.statistics?.find((s) => s.name === name)?.displayValue;
       return said && /^\d+$/.test(said) ? Number(said) : null;
     };
-    return t ? { lead: number('largestLead') } : null;
+    const pair = (name: string) => /^(\d+)-(\d+)$/.exec(t?.statistics?.find((s) => s.name === name)?.displayValue ?? '')?.slice(1).map(Number);
+    const [fg, three, ft] = [MORE_KEY.fgm[0], MORE_KEY['3pa'][0], MORE_KEY.ftm[0]].map(pair);
+    const [to, reb] = [number('totalTurnovers') ?? number('turnovers'), number('totalRebounds')];
+    const line = [...(fg ? shot(fg[0]!, fg[1]!, 'FG', true) : []), ...(three ? shot(three[0]!, three[1]!, '3P') : []), ...(ft ? shot(ft[0]!, ft[1]!, 'FT') : []), ...(to == null ? [] : [`${to} TO`]), ...(reb == null ? [] : [`${reb} REB`])].join(' · ');
+    return t ? { lead: number('largestLead'), line } : null;
   });
   return away && home ? [away, home] : null;
 }
 
 /** What a play counts for: whose, and which stat. In ESPN's plays the player who assists, blocks or steals is the second one. */
-function countsIn(p: EspnPlay): [who: string | undefined, stat: Stat, n: number][] {
+function countsIn(p: EspnPlay): [who: string | undefined, stat: Stat | More, n: number][] {
   const [first, second] = (p.participants ?? []).map((x) => x.athlete?.id);
   const [type, text] = [p.type?.text ?? '', p.text ?? ''];
-  const out: [string | undefined, Stat, number][] = [];
-  if (/rebound/i.test(type)) out.push([first, 'reb', 1]);
+  const out: [string | undefined, Stat | More, number][] = [];
+  if (/rebound/i.test(type)) out.push([first, 'reb', 1], [first, /offensive/i.test(type) ? 'oreb' : 'dreb', 1]);
+  if (p.shootingPlay) {
+    const free = /free throw/i.test(type);
+    out.push([first, free ? 'fta' : 'fga', 1]);
+    if (p.scoringPlay) out.push([first, free ? 'ftm' : 'fgm', 1]);
+    if (!free && (p.pointsAttempted === 3 || p.scoreValue === 3)) out.push([first, '3pa', 1]);
+  }
   if (p.shootingPlay && p.scoringPlay && p.scoreValue) {
     out.push([first, 'pts', p.scoreValue]);
     if (p.scoreValue === 3) out.push([first, '3pm', 1]);
@@ -122,15 +156,17 @@ export function slimBox(raw: unknown): BoxScore | null {
       // "2-6" made of tried: the first number is the one that counts
       const game = STATS.map((k) => Number.parseInt(a.stats?.[keys.indexOf(ESPN_KEY[k])] ?? '', 10));
       if (!a.stats?.length || game.some(Number.isNaN)) players.set(id, { name, game: null, periods: [] });
-      else
-        players.set(id, {
-          name,
-          game,
-          periods: STATS.map((k, i) => {
-            const by = counted.get(`${id}|${k}`) ?? Array<number>(periods).fill(0);
-            return by.reduce((x, n) => x + n, 0) === game[i] ? by : null;
-          }),
+      else {
+        const byPeriod = (k: Stat | More, all: number | null) => {
+          const by = counted.get(`${id}|${k}`) ?? Array<number>(periods).fill(0);
+          return all != null && sum(by) === all ? by : null;
+        };
+        const more = MORE.map((k) => {
+          const n = Number.parseInt(a.stats?.[keys.indexOf(MORE_KEY[k][0])]?.split('-')[MORE_KEY[k][1]] ?? '', 10);
+          return Number.isNaN(n) ? null : n;
         });
+        players.set(id, { name, game, periods: STATS.map((k, i) => byPeriod(k, game[i]!)), more: { game: more, periods: MORE.map((k, i) => (k === 'min' ? null : byPeriod(k, more[i]!))) } });
+      }
     }
   }
   if (![...players.values()].some((p) => p.game)) return null;
@@ -194,9 +230,28 @@ function isPlain(rest: string): boolean {
   return others.filter((w) => NUMBER.test(w)).length === 1 && others.every((w) => NUMBER.test(w) || OTHER_WORDS.test(w));
 }
 
-const sum = (ns: number[]) => ns.reduce((s, n) => s + n, 0);
+/** `extras`: the numbers behind it (BT-257), '' for none. */
+export type PlayerRead = { extras: string; actual: string; result: 'won' | 'lost' | 'void'; text: string; value: number } | { why: string };
 
-export type PlayerRead = { actual: string; result: 'won' | 'lost' | 'void'; text: string; value: number } | { why: string };
+/**
+ * BT-257: the numbers behind a player's, by what the pick is on: his shots and turnovers for points, turnovers and minutes for
+ * assists, the split of the rebounds, minutes for the rest. `periods`: only these, each number only where ESPN has it for them.
+ */
+function extrasOf(player: BoxPlayer, stats: string[], periods: [from: number, to: number] | null): string {
+  const of = (all: (number | null)[], by: (number[] | null)[], i: number) => (!periods ? (all[i] ?? null) : by[i] ? sum(by[i]!.slice(periods[0] - 1, periods[1])) : null);
+  const stat = (k: Stat) => of(player.game!, player.periods, STATS.indexOf(k));
+  const more = (k: More) => (player.more ? of(player.more.game, player.more.periods, MORE.indexOf(k)) : null);
+  const pair = (made: number | null, tried: number | null, word: string, pct = false) => (made == null || tried == null ? [] : shot(made, tried, word, pct));
+  const one = (n: number | null, word: string) => (n == null ? [] : [`${n} ${word}`]);
+  const scorer = stats.includes('pts') || stats.includes('3pm');
+  const boards = stats.includes('reb');
+  return [
+    ...(scorer ? [...pair(more('fgm'), more('fga'), 'FG', true), ...pair(stat('3pm'), more('3pa'), '3P'), ...pair(more('ftm'), more('fta'), 'FT')] : []),
+    ...(scorer || stats.includes('ast') ? one(stat('tov'), 'TO') : []),
+    ...(!scorer || stats.length > 1 ? one(more('min'), 'min') : []),
+    ...(boards ? [...one(more('oreb'), 'off'), ...one(more('dreb'), 'def')] : []),
+  ].join(' · ');
+}
 
 /** What a player's line came to, or why it cannot be said. `boxes`: the game it is on (or every one it can be). */
 export function readPlayer(line: PlayerLine, boxes: BoxScore[]): PlayerRead {
@@ -219,10 +274,11 @@ export function readPlayer(line: PlayerLine, boxes: BoxScore[]): PlayerRead {
   };
   const words = at.map((i) => WORD[STATS[i]!]).join('+');
   let value: number | null;
+  // the periods it counts; null: the whole game. After the bet ("More") nothing else is known
+  const on: [number, number] | null = part === 'full' || part === 'more' ? null : part === 'ot' ? [5, box.periods] : part === '1h' ? [1, 2] : part === '2h' ? [3, 4] : [Number(part[0]), Number(part[0])];
   if (part === 'full') value = game;
   else if (part === 'more') value = line.had == null ? null : game - line.had;
-  else if (part === 'ot') value = box.periods > 4 ? inPeriods(5, box.periods) : null;
-  else value = part === '1h' ? inPeriods(1, 2) : part === '2h' ? inPeriods(3, 4) : inPeriods(Number(part[0]), Number(part[0]));
+  else value = on && (part !== 'ot' || box.periods > 4) ? inPeriods(...on) : null;
   if (value == null || value < 0) return { why: `no sure number for ${part === 'more' ? 'after the bet' : `the ${PART_LABEL[part]}`}` };
   // some books count overtime in the 2H, some do not
   if (part === '2h' && box.periods > 4 && inPeriods(5, box.periods) !== 0) return { why: 'the game went to overtime: whether it counts in a 2H is the book’s rule' };
@@ -231,7 +287,7 @@ export function readPlayer(line: PlayerLine, boxes: BoxScore[]): PlayerRead {
   const actual = part === 'more' ? `${game} total` : `${value} ${words}`;
   const result = inferLeg({ selection: line.text, part, ...(line.had == null ? {} : { had: line.had }) }, actual);
   if (result !== 'won' && result !== 'lost' && result !== 'void') return { why: 'the pick says no line the app can settle' };
-  return { actual, result, value, text: part === 'full' ? actual : part === 'more' ? `${value} ${words} after the bet, ${game} in the game` : `${actual} in the ${PART_LABEL[part]}` };
+  return { extras: part === 'more' ? '' : extrasOf(player, line.stat.split('+'), on), actual, result, value, text: part === 'full' ? actual : part === 'more' ? `${value} ${words} after the bet, ${game} in the game` : `${actual} in the ${PART_LABEL[part]}` };
 }
 
 /** The number he typed himself is not the box score's. */

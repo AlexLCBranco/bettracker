@@ -6,6 +6,8 @@ import { normalize } from './normalize';
 import { readPart } from './part';
 import type { Bet, Leg, LegFacts } from './types';
 
+const count = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 999;
+
 /** Facts as sent or stored; undefined for none. */
 export function readFacts(v: unknown): LegFacts | undefined {
   let raw = v;
@@ -18,7 +20,13 @@ export function readFacts(v: unknown): LegFacts | undefined {
   }
   if (!raw || typeof raw !== 'object') return undefined;
   const f = raw as Record<string, unknown>;
-  const out: LegFacts = { ...(f.lead === true ? { lead: true as const } : {}) };
+  const out: LegFacts = {
+    ...(f.lead === true ? { lead: true as const } : {}),
+    ...(Array.isArray(f.box) ? { box: f.box.filter((x): x is string => typeof x === 'string' && !!x).slice(0, 4).map((x) => x.slice(0, 160)) } : {}),
+    ...(typeof f.says === 'string' && f.says ? { says: f.says.slice(0, 60) } : {}),
+    ...(count(f.kept) ? { kept: f.kept } : {}),
+    ...(count(f.pot) ? { pot: f.pot } : {}),
+  };
   return Object.keys(out).length ? out : undefined;
 }
 

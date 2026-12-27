@@ -55,7 +55,7 @@ test('BT-256: the lead not known: the notice asks, and the answer settles it', a
   test.skip(!!process.env.E2E_BASE_URL, 'the live schedule and the live bets are not the test’s');
   const DAY = '2026-12-26';
   await page.route('**/api/nba-schedule', (r) => r.fulfill({ json: { teams: [], games: [['0022600901', DAY, 'BOS', 'LAL', `${DAY}T23:30:00Z`, '', '118-112']] } }));
-  await page.route('**/api/box-scores**', (r) => r.fulfill({ json: { '0022600901': { v: 2, teams: null, periods: 4, players: [] } } }));
+  await page.route('**/api/box-scores**', (r) => r.fulfill({ json: { '0022600901': { v: 3, teams: null, periods: 4, players: [] } } }));
   await page.route('**/bets/api/bets', async (route) => {
     if (route.request().method() !== 'GET') return route.fallback();
     const res = await route.fetch();

@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-27
+- BT-257 — "What happened" says more: shots, percentage, turnovers, team numbers (v0.310.0)
+  Under the number of a finished NBA bet are the shots, turnovers or both teams' numbers behind it, a "Potential assists" box on assists bets, and "You typed 24 pts · box score says 26" with "Use 26" and "Keep 24" when they differ.
 - BT-256 — Pregame moneyline: an early lead wins the bet, NBA 20+ points, football 2 goals (v0.309.0)
   A pregame moneyline whose team lost is settled Won with a "20+ lead" chip when the box score says it led by 20 or more; the ⋯ menu has "Won by 20+ lead" and, for football, "Won by 2-goal lead".
 - BT-255 — Sport, Book and Market boxes open their list on a click (v0.308.0)

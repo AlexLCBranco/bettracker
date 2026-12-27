@@ -15,7 +15,7 @@ import type { Bet, BetInput, Ladder, LadderAdd, Money, PlannedBet, PlannedPick }
 import { bankroll as computeBankroll, type Bankroll, type EntryInput, type MoneyEntry } from '@/lib/bankroll';
 import { todayISO } from '@/lib/dates';
 import { withTone, type LabelTone, type LabelTones } from '@/lib/labelTone';
-import { actualFills } from '@/lib/sameActual';
+import { actualFills, sameTyped } from '@/lib/sameActual';
 import { changesBack, withChanges, type SameNames } from '@/lib/sameNames';
 import { withWatched, type Watched, type WatchedChanges } from '@/lib/watched';
 import { NO_SETTINGS, type AppSettings } from '@/lib/appSettings';
@@ -46,7 +46,7 @@ import { addsWaiting, seedWins, waitingSeeds, waitingWins, type LadderSeed } fro
 import { laddersByWin } from '@/lib/ladderStart';
 import { formatMoney } from '@/lib/money';
 import { BOX_VERSION, type BoxScores } from '@/lib/playerBox';
-import { answerAsk, boxesNeeded, planResults, type Ask, type ResultNote } from '@/lib/results';
+import { answerAsk, boxesNeeded, keepTyped, planFacts, planResults, takeBox, type Ask, type ResultNote } from '@/lib/results';
 
 /** How a write goes into the undo history: false keeps it out (a step recorded elsewhere covers it). */
 export type UndoAs = false | { label?: string; key?: string };
@@ -245,6 +245,10 @@ interface AppCtx {
   seeResults(ids: string[]): void;
   /** BT-256: "Did they lead by 20+?": settles the picks the notice asks about. */
   answerResult(ask: Ask, yes: boolean): void;
+  /** BT-257: the number typed on a leg is not the box score's: take that one, or keep his; on every bet on the same thing with the same number. */
+  answerBox(betId: string, index: number, use: boolean): void;
+  /** BT-257: potential assists, on the same bets; null takes it off. */
+  setPotential(betId: string, index: number, pot: number | null): void;
   setLabelTone(label: string, tone: LabelTone): Promise<void>;
   /** Gives the older bets of a money type (no unit size) its current unit size; returns how many changed. */
   applyUnits(money: Money): Promise<number>;
@@ -1355,8 +1359,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       .then(async (boxes) => {
         const all = betsRef.current;
         const notes = planResults(all, { ...context, boxes, asked: ids });
-        if (!notes.length) return;
-        const changed = await sendResults('POST', { notes });
+        // BT-257: what the box scores say of each leg, kept on it (the server takes 500 at once; the rest on the next visit)
+        const found = planFacts(all, { ...context, boxes }).slice(0, 500);
+        if (!notes.length && !found.length) return;
+        const changed = await sendResults('POST', { notes, found });
         // BT-136: like a result marked by hand, offered to the PP batch the bet came from
         const refs = changed.flatMap((b) => {
           const was = all.find((x) => x.id === b.id);
@@ -1387,6 +1393,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
       void undoGroup(yes ? 'Won by the lead' : 'Lost, no lead', undefined, () => Promise.all(changes.map((c) => update(c.id, settlePatch(c), {}).catch(() => undefined))));
     },
     [undoGroup, update],
+  );
+  const answerBox = useCallback(
+    (betId: string, index: number, use: boolean) => {
+      const names = { teams: nba.teams, sameNames };
+      const plan = (use ? takeBox : keepTyped)(betsRef.current, betId, index, names);
+      void undoGroup(use ? 'Number taken from the box score' : 'Typed number kept', `bet:${betId}`, () => Promise.all(plan.map((p) => update(p.id, p.patch, {}).catch(() => undefined))));
+    },
+    [undoGroup, update, nba, sameNames],
+  );
+  const setPotential = useCallback(
+    (betId: string, index: number, pot: number | null) => {
+      const on = sameTyped(betsRef.current, betId, index, nba.teams, sameNames);
+      const ids = [...new Set(on.map((x) => x.bet.id))];
+      void undoGroup('Potential assists saved', `bet:${betId}`, () =>
+        Promise.all(ids.map((id) => update(id, { legs: on.find((x) => x.bet.id === id)!.bet.legs.map((l, i) => (on.some((x) => x.bet.id === id && x.index === i) ? { ...l, facts: { ...l.facts, pot: pot ?? undefined } } : l)) }, {}).catch(() => undefined))),
+      );
+    },
+    [undoGroup, update, nba, sameNames],
   );
   const setLabelTone = useCallback(
     async (label: string, tone: LabelTone) => {
@@ -1641,6 +1665,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     undoResults,
     seeResults,
     answerResult,
+    answerBox,
+    setPotential,
     changeSameNames,
     setLabelTone,
     lowestBets,
