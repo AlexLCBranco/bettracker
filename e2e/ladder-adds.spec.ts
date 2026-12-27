@@ -46,7 +46,7 @@ test('the two lines of H$ 1.747,52 become one of H$ 3.495,04, go into a running 
   await expect(lines).toContainText(/H\$\s3\.495,04/);
 
   // removed, each part is back where it came from
-  await lines.getByRole('button', { name: 'Remove' }).click();
+  await lines.getByRole('button', { name: 'Cancel ladder' }).click();
   await expect(lines).toHaveCount(0);
   await expect(ready).toHaveCount(2);
   await page.keyboard.press('Control+z');
@@ -85,7 +85,7 @@ test('the two lines of H$ 1.747,52 become one of H$ 3.495,04, go into a running 
   await expect(row.getByTestId('profit')).toContainText(/-H\$\s100,00/);
   await expect(typed).toHaveCount(0);
   const own = page.getByTestId('ladder-waiting').filter({ hasText: /51,37/ });
-  await own.getByRole('button', { name: 'Remove' }).click();
+  await own.getByRole('button', { name: 'Cancel ladder' }).click();
   await expect(own).toHaveCount(0);
   await saved(page);
   const second = (await betsTagged(request, tag)).find((b) => b.betText.includes('rung two'))!;

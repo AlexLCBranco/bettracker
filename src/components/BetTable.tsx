@@ -90,6 +90,8 @@ import { SwingContext, SwingLine, SwingSwitch, SwingTotal, type SwingControl } f
 import { rambleBetUrl, rambleGameUrl } from '@/lib/ramble';
 import { ppLegsOf } from '@/lib/ppBets';
 import { startedFrom } from '@/lib/ladderFrom';
+import { canCancel, startBet } from '@/lib/ladderCancel';
+import { CANCEL_TITLE, CancelledChip } from './CancelledLadders';
 import { ladderOrigin } from '@/lib/ladderStart';
 import { ladderFromKind, ladderLine, winLost } from '@/lib/ladderLog';
 import { joinedAdds, sumAdds } from '@/lib/ladderAdds';
@@ -1225,6 +1227,7 @@ function DutchGroup({ bets, dutchId, twin, was, day, folds, selected, multi, des
             {label && <LabelChip label={label} bets={bets} link={groupLink(dutchNotes[dutchId])} why={whyText(label, dutchNotes[dutchId]?.labelReasons)} />}
             {twin ? <HalvesChip /> : <PartChip bets={bets} />}
             {twice.twins(bets) && <TwiceChip />}
+            <CancelledChip bets={bets} />
             <DescriptionMark rowKey={key} bets={bets} control={desc} own={dutchTexts(dutchNotes[dutchId])} />
             {isSituation(situation) && <SituationTag bets={bets} situation={situation} />}
           </div>
@@ -1432,6 +1435,9 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, folds, selected,
   // BT-35: a ladder: rungs, no odds target, no Shot / Mini / Semi / Pepsi chip
   const ladder = isLadder(bets);
   const now = stage ? ridesNow(s) : null;
+  // BT-264
+  const cancellable = ladder && canCancel(bets);
+  const startedOn = startBet(bets);
   // BT-146: the bets skipped on it, each after the rung it would have followed
   const skips = ladder ? skipsByRung(skippedBets, rolloverId, bets) : null;
   // BT-180: the money added to it, on the rung each piece went on, and what waits for the next one
@@ -1525,6 +1531,7 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, folds, selected,
     ...(ladderLog ? [{ label: 'Show in Bets', icon: '↗', onClick: () => openRow(key, raw) }] : []),
     // BT-36: plan the remaining rungs in the Sim
     ...(ladder && chainPending(s.outcome) ? [{ label: 'Open in sim', icon: '↗', onClick: () => router.push(`/ladders?tab=sim&ladder=${encodeURIComponent(rolloverId)}`) }] : []),
+    ...(cancellable ? [{ label: 'Cancel ladder', icon: '↺', onClick: () => rollover.cancelLadder(bets) }] : []),
     {
       label: ladder ? 'Delete ladder' : 'Delete rollover',
       icon: '🗑',
@@ -1536,7 +1543,7 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, folds, selected,
         };
         const said = `Deleted a ${ladder ? 'ladder' : 'rollover'} (${bets.length} bets)`;
         if (twice.twins(raw)) return void twice.remove(`Delete the ${ladder ? 'ladder' : 'rollover'}`, bets, (own) => undoGroup(said, undefined, () => gone(own)));
-        if (window.confirm(`Delete this ${ladder ? 'ladder' : 'rollover'} and its ${bets.length} ${bets.length === 1 ? 'bet' : 'bets'} (${names})?${halfGoes(twin)} Ctrl+Z undoes it.`))
+        if (window.confirm(`Delete this ${ladder ? 'ladder' : 'rollover'} and its ${bets.length} ${bets.length === 1 ? 'bet' : 'bets'} (${names})?${startedOn ? ` This also deletes the won bet it started from (${tidyText(startedOn.betText || betLabel(startedOn), nameCasing)}).` : ''}${halfGoes(twin)} Ctrl+Z undoes it.`))
           void undoGroup(said, undefined, () => gone(bets));
       },
     },
@@ -1811,6 +1818,19 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, folds, selected,
                   Take {formatMoney(s.banked - s.waits, s.bankedMoney)}
                 </button>
               </>
+            )}
+            {cancellable && !stage && (
+              <button
+                className="whitespace-nowrap rounded px-1.5 py-0.5 text-xs text-zinc-300 hover:bg-zinc-800 hover:text-white"
+                title={CANCEL_TITLE}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  rollover.cancelLadder(bets);
+                }}
+                data-testid="cancel-ladder"
+              >
+                Cancel ladder
+              </button>
             )}
             {isOpen && !ladder && (
               <>
@@ -2368,6 +2388,7 @@ function BetRow({ b, twin, was, day, folds, selected, multi, desc, select, settl
               {soloLeg && <Actual leg={soloLeg} at={{ bet: b.id, i: 0 }} />}
               {!indent && b.splitFrom && (twin ? <HalvesChip /> : <PartChip bets={[b]} />)}
               {!indent && twice.twins([b]) && <TwiceChip />}
+              {!nested && <CancelledChip bets={[b]} />}
               {b.noBrainer && !nested && <NoBrainerChip />}
               {/* BT-221: a plain rung's is on its header line */}
               {!link?.under && <SwingRank bets={[b]} />}

@@ -310,6 +310,8 @@ interface AppCtx {
   removeLadderSeed(seed: LadderSeed): void;
   /** With a whole ladder deleted: the money it was started with goes back too, instead of waiting for a new first bet. */
   dropLadderSeed(ladderId: string): void;
+  /** BT-264: cancels a ladder still waiting for its first bet: its money goes back, and it stays on the list of cancelled ones. */
+  cancelLadderSeed(seed: LadderSeed): void;
   /** BT-142: the planned bets, and their form on the Bets page. Each change is one undo step; `was`: the one being changed. */
   plannedBets: PlannedBet[];
   savePlannedBet(p: PlannedBet, was?: PlannedBet): void;
@@ -968,6 +970,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
       notify(label);
     },
     [history, ladderSeeds, write, notify],
+  );
+  const cancelLadderSeed = useCallback(
+    ({ into: _i, ...seed }: LadderSeed) => {
+      void _i;
+      changeLadderSeeds(`Ladder cancelled: ${formatMoney(seed.amount, seed.money)} is back`, [{ ...seed, cancelled: todayISO() }], []);
+    },
+    [changeLadderSeeds],
   );
   // BT-142: `now` in place of `was` (undefined: not there); put back if the server refuses
   const putPlanned = useCallback(
@@ -1689,6 +1698,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     saveLadderSeed,
     removeLadderSeed,
     dropLadderSeed,
+    cancelLadderSeed,
     plannedBets,
     savePlannedBet,
     removePlannedBet,

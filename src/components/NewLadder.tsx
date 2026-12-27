@@ -24,6 +24,7 @@ import { GoalBox } from './GoalBox';
 import { useNamesApart } from './LadderMoney';
 import { MoneySelect } from './Money';
 import { MONEY_TEXT } from './moneyStyle';
+import { CANCEL_TITLE } from './CancelledLadders';
 import { dutchLadderPath } from './useOpenLadder';
 import type { Rollover } from './useRollover';
 import { useTwice } from './useTwice';
@@ -312,7 +313,7 @@ const Label = ({ text, children }: { text: string; children: ReactNode }) => (
 
 /** The ladders waiting for their first bet, in any money: the money filter never hides them. `sel`: the row "View ladder" asked for. */
 export function WaitingLadders({ sel }: { sel: string | null }) {
-  const { waitingLadders, removeLadderSeed, changeLadderSeeds, loaded, bets, names } = useApp();
+  const { waitingLadders, cancelLadderSeed, changeLadderSeeds, loaded, bets, names } = useApp();
   const firstBet = useFirstBet();
   const router = useRouter();
   const namesOf = useNamesApart();
@@ -404,8 +405,8 @@ export function WaitingLadders({ sel }: { sel: string | null }) {
               Add dutch
             </button>
             {buttons}
-            <button type="button" className="rounded px-1.5 py-0.5 text-xs text-zinc-400 hover:bg-zinc-800 hover:text-white" title="The money goes back where it came from" onClick={() => removeLadderSeed(s)}>
-              Remove
+            <button type="button" className="rounded px-1.5 py-0.5 text-xs text-zinc-400 hover:bg-zinc-800 hover:text-white" title={CANCEL_TITLE} onClick={() => cancelLadderSeed(s)}>
+              Cancel ladder
             </button>
           </span>
           {list}

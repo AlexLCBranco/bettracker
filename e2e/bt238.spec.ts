@@ -88,7 +88,7 @@ test('two doubles: two offers; one starts a ladder, the other goes into it or st
   // the whole of it undone in one step, then into a ladder that is playing
   await page.keyboard.press('Control+z');
   await page.goto('/ladders');
-  await waitingLadder(page, tag).getByRole('button', { name: 'Remove' }).click();
+  await waitingLadder(page, tag).getByRole('button', { name: 'Cancel ladder' }).click();
   await createBet(request, { betText: `${tag} rung`, stake: 100, odds: 2, money: 'real', rolloverId: `ro-${tag}`, ladder: { goalRungs: null, goalAmount: null, taken: false } });
   await page.reload();
   await expect(line(page, tag)).toHaveCount(2);

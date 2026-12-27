@@ -10,6 +10,8 @@ import { climbDefault } from '@/lib/ladderClimb';
 import { ladderGroups, ladderItems, ladderRecord, LADDER_FROM_LABEL, isPlaying, type LadderItem, type LadderTally } from '@/lib/ladderLog';
 import { formatMoney, profitMoney, type MoneyScope } from '@/lib/money';
 import { chainPill } from '@/lib/cards';
+import { canCancel } from '@/lib/ladderCancel';
+import { CANCEL_TITLE, CancelledList } from './CancelledLadders';
 import { rungNames } from '@/lib/dutchName';
 import { LadderLinks } from './LadderLinks';
 import { seedParts, startingSeeds } from '@/lib/ladderSeed';
@@ -45,6 +47,9 @@ import { settleBetKey, settleChainKey, useSettle } from './useSettle';
 /** Finished ladders shown before "Show all", so the record under them stays in reach. */
 const FINISHED_SHOWN = 10;
 
+/** BT-264: beside "Take". */
+const CANCEL = 'shrink-0 rounded-lg border border-zinc-600 px-4 py-2 text-sm font-semibold text-zinc-200 hover:border-zinc-400 hover:text-white';
+
 const keyOf = (x: LadderItem) => `rollover:${x.id}`;
 
 /** Ladders as the bet table takes them: one group with no day heading, so each rung shows its own date. */
@@ -52,7 +57,7 @@ const asDays = (items: LadderItem[]): DayGroup[] =>
   items.length ? [{ date: '', flat: true, rows: items.map((x) => ({ kind: 'rollover', rolloverId: x.id, bets: x.bets })), count: 0, nets: [], record: { wins: 0, losses: 0, pending: 0 }, ends: [] }] : [];
 
 export function LadderLog({ openSim }: { openSim(): void }) {
-  const { bets, dutchNotes, names, loaded, form, dutchForm, moneyForm, notify, waitingLadders } = useApp();
+  const { bets, dutchNotes, names, loaded, form, dutchForm, moneyForm, notify, waitingLadders, cancelLadderSeed } = useApp();
   const namesOf = useNamesApart();
   const [scope] = useMoneyScope();
   const items = useMemo(() => ladderItems(bets, scope), [bets, scope]);
@@ -221,6 +226,9 @@ export function LadderLog({ openSim }: { openSim(): void }) {
                 {formatMoney(stage.seed.amount, stage.seed.money)}
               </p>
               <p className="text-xs text-zinc-400">Started from: {namesOf([seedParts(stage.seed)])[0]}</p>
+              <button type="button" className={CANCEL} title={CANCEL_TITLE} onClick={() => cancelLadderSeed(stage.seed!)} data-testid="cancel-ladder">
+                Cancel ladder
+              </button>
             </section>
           )}
           {climbed ? (
@@ -236,9 +244,16 @@ export function LadderLog({ openSim }: { openSim(): void }) {
             )
           )}
           {stage?.item && summary?.outcome === 'open' && (
-            <button type="button" className="w-full rounded-lg border border-emerald-500/60 bg-emerald-600/20 py-3 text-lg font-semibold text-emerald-200 hover:bg-emerald-600/35" title="Take the money: close the ladder as won at this amount" onClick={() => (setPicked(stage.key), rollover.take(stage.item!.bets))} data-testid="take">
+            <div className="flex gap-2">
+            <button type="button" className="min-w-0 flex-1 rounded-lg border border-emerald-500/60 bg-emerald-600/20 py-3 text-lg font-semibold text-emerald-200 hover:bg-emerald-600/35" title="Take the money: close the ladder as won at this amount" onClick={() => (setPicked(stage.key), rollover.take(stage.item!.bets))} data-testid="take">
               Take {formatMoney(summary.banked - summary.waits, summary.bankedMoney)}
             </button>
+            {canCancel(stage.item.bets) && (
+              <button type="button" className={CANCEL} title={CANCEL_TITLE} onClick={() => rollover.cancelLadder(stage.item!.bets)} data-testid="cancel-ladder">
+                Cancel ladder
+              </button>
+            )}
+            </div>
           )}
         </div>
         <NextRung item={stage?.item} seed={stage?.seed} rollover={rollover} onPays={onPays} onNew={() => setAdding(true)} />
@@ -283,6 +298,7 @@ export function LadderLog({ openSim }: { openSim(): void }) {
           <Record items={items} scope={scope} />
         </>
       )}
+      <CancelledList scope={scope} />
     </div>
   );
 }

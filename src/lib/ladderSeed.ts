@@ -7,6 +7,7 @@
 // that is over, or gone, takes nothing: the money is then a line of its own again. `added`: several joined into one.
 
 import { isWinSource, readSource, winKey, type WinSource } from './betSource';
+import { isValidISODate } from './dates';
 import { readAdded, sumAdds } from './ladderAdds';
 import { chainOrder, chainsOf, chainSummary, isLadder, ladderOf, ridesOn } from './rollover';
 import { MONEY, type Bet, type LadderAdd, type Money } from './types';
@@ -26,6 +27,8 @@ export interface LadderSeed {
   added?: LadderAdd[];
   /** The running ladder it is put into; missing = it waits for a first bet of its own. */
   into?: string;
+  /** BT-264: the day it was cancelled: it holds no money any more, and is kept only to say so. */
+  cancelled?: string;
 }
 
 const ID = /^[A-Za-z0-9_-]{1,100}$/;
@@ -53,6 +56,7 @@ export function readSeed(raw: unknown): LadderSeed | null {
     createdAt: typeof r.createdAt === 'string' && !Number.isNaN(Date.parse(r.createdAt)) ? r.createdAt : new Date().toISOString(),
     ...(added.length ? { added } : {}),
     ...(typeof r.into === 'string' && ID.test(r.into) ? { into: r.into } : {}),
+    ...(typeof r.cancelled === 'string' && isValidISODate(r.cancelled) ? { cancelled: r.cancelled } : {}),
   };
 }
 
@@ -98,7 +102,7 @@ export function winLadders(bets: Bet[]): Map<string, string> {
 export function waitingSeeds(seeds: LadderSeed[], bets: Bet[], started: ReadonlyMap<string, string>): LadderSeed[] {
   if (!seeds.length) return [];
   const used = new Set(bets.flatMap((b) => (b.rolloverId ? [b.rolloverId, ...(b.ladder?.added ?? []).map((a) => a.id)] : [])));
-  return seeds.filter((s) => !used.has(s.id) && !seedWins(s).some((k) => started.has(k))).sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id));
+  return seeds.filter((s) => !s.cancelled && !used.has(s.id) && !seedWins(s).some((k) => started.has(k))).sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id));
 }
 
 /**

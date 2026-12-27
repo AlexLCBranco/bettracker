@@ -18,28 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-264 — "Cancel ladder": undo a ladder that never really got going
-**In short:** A ladder with no bet placed on it yet, or whose first bet was cashed out about even, gets a "Cancel ladder" button that puts everything back as plain bets.
-**Batch:** L
-**Why (owner, 2026-12-26, in Claude chat):** "and what happens if i wanted to cancel this ladder"; "what would happen if i deleted the ladder would this morant bet also be deleted"; "i should be able to cancel a ladder that doesnt have a shot logged or if i get an even cash out in that first bet shit like that".
-**What:**
-1. Today (run on a local copy, v0.299.0, and read in the code): the only ways out are "Take" (ends it as cashed) and "Delete ladder", which deletes every bet of the ladder, also the won bet it was started from, because that bet is rung 1.
-2. "Cancel ladder" is offered, in the ladder's menu and beside "Take" on the Ladders page, only in these two cases:
-   - no bet has been placed for the ladder since it was started: it is still waiting for its first bet, or it was started from a won bet and has no rung after that one;
-   - the first bet placed for the ladder ended in a cash-out that is "Even" or "Even-ish" (the rule of BT-125 / BT-161, within 20% of its stake), and nothing was placed after it.
-   Once a rung placed for the ladder has won or lost, there is no Cancel: the ladder is real.
-3. What Cancel does, in one undo step: the ladder is gone as a ladder. Its bets stay, as plain bets: the won bet it started from is a plain won bet again, in every count as before the ladder; the cashed-out bet is a plain cash-out bet with the stake it had. Nothing is deleted. The ladder is in no record of the Ladders page (not won, lost or cashed).
-4. A ladder that came from a double dutch's win, a PP or a rollover: the win is free again and its "Ladder ready" line comes back. One started from "Any amount": the amount goes back as money never put in. Money added to it (BT-180) becomes a waiting line again, as when a ladder ends.
-5. "Delete ladder" stays, and its question now names what it deletes in words: "This also deletes the won bet it started from (Morant 4 4q pts)."
-6. The cancel leaves a trace, so he always knows where money (or missing money) came from (owner, 2026-12-26: "just make sure to log the evenish somewhere somehow so i know where the money or absense of money came from"):
-   - every bet that was in the cancelled ladder keeps a small chip "Cancelled ladder" (kept on the bet, like `source`: it only links, no total reads it). Its hover and the bet's panel at the right say the whole story in one line, with the real amounts: "Was a ladder started from Morant 4 4q pts (won, paid R$ 2.020,00). Its first bet was cashed out Even-ish: R$ 2.020,00 in, R$ 1.800,00 back, -R$ 220,00. Cancelled 26/12/2026." A click on a name opens that bet.
-   - the cashed-out bet keeps its "Even" / "Even-ish" word and its own +/- as today, so the -R$ 220,00 (or the +) is on its row and in the day's net, never hidden.
-   - the Ladders page gets one quiet line under its record: "Cancelled: 1" that opens a list of them (date, what it started from, how it ended, the money in and back). Cancelled ladders are in no other figure there.
-   - "Cancelled ladder" is a filter word in the Bets search.
-7. No total may move by a cent other than through the bets' own results: a test adds up every figure before the ladder and after the cancel and they must be the same.
-**Tests:** unit: who is offered Cancel (waiting; from a win with no rung 2; first bet cashed at 100%, at 85%, at 70% → not offered; rung 2 lost → not offered); the bets and totals after a cancel equal those before the ladder. e2e: start from a win → Cancel → the bet is a plain Won row and the Ladders page has no ladder; Ctrl+Z brings the ladder back.
-**Estimate:** build ~75 min · suite ~4 min
-
 A batch from the owner (2026-12-27, Claude chat, 23 numbered notes with pictures of the live app). His words are in quotes. Pictures are not in the repo: what they showed is written in each item.
 
 ### BT-265 — "Copy from a bet…" fills the next empty leg, never a filled one

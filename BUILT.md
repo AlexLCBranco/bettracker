@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-27
+- BT-264 — "Cancel ladder": undo a ladder that never really got going (v0.315.0)
+  A ladder with no bet placed yet, or whose first bet was cashed out about even, has "Cancel ladder": its bets stay as plain bets with a "Cancelled ladder" chip that tells the story, and the Ladders page lists them under "Cancelled: 1".
 - BT-263 — A ladder links to its board and to its SelfChat talk (v0.314.0)
   Beside every ladder's "Board" button, now with a border, is a smaller "Chat" that opens that ladder's messages in SelfChat.
 - BT-262 — The Football link names its day in a way footykit will keep reading (v0.313.1)

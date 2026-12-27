@@ -142,6 +142,8 @@ export interface Bet {
   splitFrom?: SplitFrom | null;
   /** BT-212: one of two identical bets logged with one save, and which (src/lib/twice.ts); missing / null = a bet by itself. */
   pair?: Pair | null;
+  /** BT-264: the ladders it was in that were cancelled (src/lib/ladderCancel.ts), oldest first; missing / null = none. It only links: no total reads it. */
+  cancelled?: CancelledLadder[] | null;
   /**
    * BT-138: worked out from all the bets, never saved (src/lib/ladderMoney.ts). `toLadder`: on a won dutch split (BT-250: or a plain won bet), how much
    * of its payout went to a ladder; `fromWin`: on that ladder's first rung (BT-180: or the rung it was added to), how much of its stake came from there.
@@ -158,6 +160,21 @@ export interface Bet {
   /** ISO timestamps, used for "most recent" ordering. */
   createdAt: string;
   updatedAt: string;
+}
+
+/** BT-264: a cancelled ladder, as each bet that was in it keeps it. */
+export interface CancelledLadder {
+  ladder: string;
+  /** The day it was cancelled. */
+  on: string;
+  /** What started it, as its rungs said it: the win, or the plain bets, or a typed amount. */
+  source?: WinSource;
+  from?: string[];
+  anyAmount?: true;
+  /** What started it in words, for when that is deleted. */
+  name?: string;
+  /** A bet had been placed for it. */
+  placed?: true;
 }
 
 /** BT-212: the tie between a bet and its twin: the same `id` on both. Every split of a dutch has its own. */

@@ -45,7 +45,7 @@ export function filterBets(bets: Bet[], f: Filters): Bet[] {
       (!f.situation || b.situation === f.situation) &&
       (!f.result || b.result === f.result) &&
       (!f.money || b.money === f.money) &&
-      (!text || [b.betText, b.preAnalysis, b.liveAnalysis, b.postAnalysis, ...b.legs.flatMap((l) => [l.game, l.market, l.selection]), betLead(b)?.chip ?? ''].some((s) => normalize(s).includes(text))),
+      (!text || [b.betText, b.preAnalysis, b.liveAnalysis, b.postAnalysis, ...b.legs.flatMap((l) => [l.game, l.market, l.selection]), betLead(b)?.chip ?? '', b.cancelled?.length ? 'Cancelled ladder' : ''].some((s) => normalize(s).includes(text))),
   );
   const whole = withWholeGroups(bets, matched);
   return f.other ? countedAs(whole, f.other) : whole;

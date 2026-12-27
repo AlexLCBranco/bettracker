@@ -30,6 +30,7 @@ import { LabelChip } from './Annotator';
 import { twinRow } from '@/lib/twice';
 import { TwiceChip } from './SplitShot';
 import { useApp } from './AppProvider';
+import { CancelledStories } from './CancelledLadders';
 import { ProfitText } from './BetTable';
 import { GameLinkMarks } from './GameLinkMarks';
 import { MarketRecords } from './MarketRecord';
@@ -339,6 +340,7 @@ function BetDetail({ row, bets: shown, onClose, onOpen }: { row: BetRow; bets: B
         )}
       </dl>
       {state && <p className="text-xs text-sky-300">{state}</p>}
+      <CancelledStories bets={bets} />
 
       <Happened bets={bets} />
 

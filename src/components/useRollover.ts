@@ -12,6 +12,8 @@ import { withAdded } from '@/lib/ladderAdds';
 import { addsFor as addsOf } from '@/lib/ladderSeed';
 import { goalDefault } from '@/lib/ladderGoal';
 import { ladderSource } from '@/lib/ladderStart';
+import { canCancel, cancelPlan } from '@/lib/ladderCancel';
+import { startedFrom } from '@/lib/ladderFrom';
 import { canBank, canBeRungOne, payoutOf, canStartLadder, chainLegs, chainOrder, chainSummary, detachPlan, isLadder, ladderOf, newRolloverId, ridesOn } from '@/lib/rollover';
 import { pickForm } from '@/lib/planForm';
 import { placedText, plannedOf, splitPlan, toPlay, withPlanned } from '@/lib/ladderPlan';
@@ -59,12 +61,14 @@ export interface Rollover {
   /** Closes an open ladder as won at the amount banked. */
   take(chain: Bet[]): void;
   setGoal(chain: Bet[], goal: Pick<Ladder, 'goalRungs' | 'goalAmount'>): void;
+  /** BT-264: undoes a ladder that never got going (`canCancel`): its bets stay, as plain bets. */
+  cancelLadder(chain: Bet[]): void;
   /** Takes a bet out of its ladder or rollover: it stays, as a plain bet. */
   detach(b: Bet): void;
 }
 
 export function useRollover(settle: Settler): Rollover {
-  const { bets, createMany, update, remove, openNew, notify, undoGroup, units, appSettings, defaults, ladderAdds, askBoth } = useApp();
+  const { bets, createMany, update, remove, openNew, notify, undoGroup, units, appSettings, defaults, ladderAdds, askBoth, ladderSeeds, changeLadderSeeds, savePlannedBet, batches, dutchNotes, names } = useApp();
   // BT-212: a row that is two identical bets
   const twice = useTwice();
   const hidden = useHiddenLadder();
@@ -334,6 +338,21 @@ export function useRollover(settle: Settler): Rollover {
       const before = last.ladder;
       save(last.id, { ladder: { ...ladderOf(chain), taken: true } });
       settle.record(`rollover:${last.rolloverId}`, `Taken: ${formatMoney(s.banked - s.waits, s.bankedMoney)}${s.waits ? ` · the ${formatMoney(s.waits, s.bankedMoney)} added since waits on its own again` : ''}`, () => save(last.id, { ladder: before }));
+    },
+    cancelLadder(chain) {
+      if (!canCancel(chain)) return notify('Only a ladder with no bet placed yet, or whose first bet was cashed out about even, can be cancelled', 'error');
+      void twice.each('Cancel the ladder', chain, (own) => {
+        const plan = cancelPlan(own, ladderSeeds, todayISO(), startedFrom(own, { bets, batches, dutchNotes, names })?.name);
+        return undoGroup('Ladder cancelled', `rollover:${own[0]!.rolloverId}`, async () => {
+          // all at once, so its money is never seen waiting for a moment
+          const writes = plan.patches.map((p) => update(p.id, p.patch, {}).catch(() => undefined));
+          if (plan.gone.length) changeLadderSeeds('Ladder cancelled', [], plan.gone);
+          // the picks he still meant to add stay planned, for no ladder
+          for (const p of toPlay(plannedOf(own))) savePlannedBet({ ...p, createdAt: new Date().toISOString() });
+          notify(own.length === 1 ? 'Ladder cancelled: its bet is a plain bet again' : 'Ladder cancelled: its bets are plain bets again');
+          await Promise.all(writes);
+        });
+      });
     },
     detach(b) {
       if (!detachPlan(chainOf(b), b).length) return;

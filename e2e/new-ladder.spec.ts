@@ -31,7 +31,7 @@ test('any amount, bet later, in H$: it waits whatever the filter, then its first
     await expect(line).toContainText(/goal H\$\s9\.000,00/);
 
     // removed, undone, and still there after a reload
-    await line.getByRole('button', { name: 'Remove' }).click();
+    await line.getByRole('button', { name: 'Cancel ladder' }).click();
     await expect(line).toHaveCount(0);
     await page.keyboard.press('Control+z');
     await expect(line).toBeVisible();
@@ -122,7 +122,7 @@ test('from wins: a cash-out becomes rung 1 and opens rung 2; a won rollover star
   await w.getByLabel('Search your wins').fill(tag);
   await expect(w.getByRole('option')).toHaveCount(0);
   await page.keyboard.press('Escape');
-  await line.getByRole('button', { name: 'Remove' }).click();
+  await line.getByRole('button', { name: 'Cancel ladder' }).click();
   await expect(line).toHaveCount(0);
   await saved(page);
 

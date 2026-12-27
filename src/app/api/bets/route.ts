@@ -23,6 +23,8 @@ export async function POST(request: Request) {
     if (!v.ok) return NextResponse.json({ error: many ? `Bet ${i + 1}: ${v.error}` : v.error }, { status: 400 });
     // a new bet is never part of a split shot, whatever it was copied from
     delete v.value.splitFrom;
+    // BT-264: nor was it in a cancelled ladder
+    delete v.value.cancelled;
     // BT-87: a bet logged already won, with the tick, is banked at once
     // BT-254: whatever made it, a bet on a later part of the game is live
     inputs.push(madeLive({ ...v.value, ...autoBankPatch(null, v.value) }));
