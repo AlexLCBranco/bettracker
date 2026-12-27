@@ -118,16 +118,17 @@ Words the owner uses (keep them in the UI):
 **Tests:** unit: the rule for every part; a combination with one "More" leg is Live. e2e: pick 4Q → Pregame is off and the row says LIVE.
 **Estimate:** build ~45 min · suite ~3 min
 
-### BT-255 — The Sport box shows every sport on a click
-**In short:** Clicking the Sport box opens the whole list of sports at once, without deleting what is typed in it.
+### BT-255 — Sport, Book and Market boxes open their list on a click
+**In short:** Clicking the Sport or Book box opens its whole list at once, and the Market box opens your most used markets for that sport, without deleting what is typed.
 **Batch:** H
-**Why (owner, 2026-12-26, in Claude chat, with a picture of the Sport box holding "NBA"):** "this button should give me the autocomplete at any click here cause there aint that many sport options i shouldnt have to delete every letter".
+**Why (owner, 2026-12-26, in Claude chat, with a picture of the Sport box holding "NBA"):** "this button should give me the autocomplete at any click here cause there aint that many sport options i shouldnt have to delete every letter". Asked whether it makes sense for other boxes, he took the suggestion ("ur suggestions fine"): Book the same as Sport, Market with its most used ones.
 **What:**
-1. A click or focus on the Sport box (bet form, dutch form, PP leg form: `Autocomplete` with `suggestFor('sport', …)`) opens the full list of sports he has used, whatever the box holds; the one in the box is marked. Typing narrows it as today.
-2. One click on a sport replaces the box's text. Esc closes the list and keeps the text.
-3. Done as a switch on `Autocomplete` ("show all on open"), so other short lists can use it later; no other box changes in this item.
-**Tests:** e2e: the box holds "NBA", click it → every sport is listed; click "Football" → the box says Football.
-**Estimate:** build ~25 min · suite ~2 min
+1. Sport and Book: a click or focus on the box (bet form, dutch form, PP leg form, and the Book box wherever it is an `Autocomplete`) opens the full list he has used, whatever the box holds; the one in the box is marked. Typing narrows it as today.
+2. Market: a click or focus opens his 8 most used markets for the sport picked in the form (the list `suggestFor('market', …)` already narrows by sport, BT-98), most used first, the current one marked. Typing narrows the FULL list as today, not only those 8. No sport picked: the 8 most used over all.
+3. One click on an entry replaces the box's text. Esc closes the list and keeps the text.
+4. Done as switches on `Autocomplete` ("show all on open", "show top N on open"), so other boxes can use them later. No other box changes in this item: Game, Selection and Bet text stay as they are, and Part of game is already buttons.
+**Tests:** e2e: the Sport box holds "NBA", click it → every sport is listed; click "Football" → the box says Football. Same for Book. Market: with NBA picked and 10 markets used, a click lists the 8 most used in order; typing a letter of the 9th finds it.
+**Estimate:** build ~40 min · suite ~3 min
 
 ### BT-256 — Pregame moneyline: an early lead wins the bet (NBA 20+ points, football 2 goals)
 **In short:** A pregame moneyline whose team led by 20+ points (NBA) or by 2 goals (football) at any point is settled Won and says why, even when the team did not win.
