@@ -80,6 +80,11 @@ export interface RolloverAdd {
   source?: BetSource | null;
   /** BT-212: the same shot or ladder of its twin: the bet is made on both (the second of `onSaved`'s bets). */
   twin?: Pick<RolloverAdd, 'rolloverId' | 'ladder' | 'source'>;
+  /** BT-260: the other banked shots the same bet goes on, each with its own stake and money (src/lib/manyShots.ts). */
+  also?: RolloverAdd[];
+  /** What the shot is called in that list, and the book its money is at. */
+  name?: string;
+  book?: string;
   onSaved?(bet: Bet, twin?: Bet): void;
 }
 

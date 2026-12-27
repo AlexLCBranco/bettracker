@@ -42,7 +42,7 @@ import { toneOf, type LabelTone } from '@/lib/labelTone';
 import { labelContext } from '@/lib/autocomplete';
 import { MoneySelect } from './Money';
 import { OddsInput } from './OddsInput';
-import { WhatIfPreview } from './WhatIf';
+import { ManyShots, WhatIfPreview } from './WhatIf';
 import { moneyPreview, previewText, readStake } from '@/lib/units';
 import { OvertimePicker } from './OvertimePicker';
 import { OVERTIME_HINT } from '@/lib/overtime';
@@ -67,6 +67,7 @@ import { pairInputs, tied } from '@/lib/twice';
 import { angleOf } from '@/lib/angle';
 import { legsText, openBetsFrom, settleSource, sharesGame } from '@/lib/ppBets';
 import { betLabel } from '@/lib/dutch';
+import { bookOf, onEachShot } from '@/lib/manyShots';
 
 /** The full bet form, as a modal. New bets, edits and duplicates. */
 export function BetFormModal() {
@@ -116,6 +117,9 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
   const editing: Bet | null = req?.mode === 'edit' ? req.bet : null;
   // BT-29: adding the next bet of a rollover shot: stake and money are fixed (a different stake is not a rollover)
   const rollover = req?.mode === 'new' ? req.rollover : undefined;
+  // BT-260: every banked shot this one bet goes on, when they are several
+  const shots = rollover?.also?.length ? [rollover, ...rollover.also] : null;
+  const shotsBook = rollover?.book ?? '';
   // BT-146: a bet he did not place, and why; `skipWas`: the one being changed (it stays a skipped bet)
   const skipWas = req?.mode === 'new' ? req.skip?.was : undefined;
   const [skipTick, setSkipOn] = useState(!!skipWas);
@@ -189,14 +193,14 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
       .map((p) => ({ key: p.id, src: pictureUrl(p.id), width: p.width, height: p.height, onRemove: () => setDropped((d) => [...d, p.id]) })),
     ...pending.filter((p) => p.slot === slot).map((p) => ({ key: p.key, src: p.shot.data, width: p.shot.width, height: p.shot.height, pending: true, onRemove: () => setPending((x) => x.filter((y) => y.key !== p.key)) })),
   ];
-  const savePictures = async (betId: string) => {
+  const savePictures = async (...betIds: string[]) => {
     for (const id of dropped) {
       const p = editing ? (pictures[editing.id] ?? []).find((x) => x.id === id) : undefined;
       if (p) await removePicture(p);
     }
     for (const slot of ['pre', 'live', 'post'] as const) {
       const shots = pending.filter((p) => p.slot === slot).map((p) => p.shot);
-      if (shots.length) await addPictures(betId, slot, shots);
+      if (shots.length) for (const id of betIds) await addPictures(id, slot, shots);
     }
     setPending([]);
     setDropped([]);
@@ -321,7 +325,7 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
   const canTwice = !editing && !rollover && !ladderOn && !skipOn && from?.source.kind !== 'pp-legs' && f.noBrainer;
   const twiceOn = canTwice && (twicePick ?? true);
   // BT-237: as a rollover's next bet one copy takes the banked win, and where the other goes is asked after the save
-  const canSecond = !editing && !!rollover && !rollover.ladder && !rollover.twin && f.noBrainer;
+  const canSecond = !editing && !!rollover && !rollover.ladder && !rollover.twin && !shots && f.noBrainer;
   const secondOn = canSecond && (twicePick ?? true);
 
   const save = async (another: boolean) => {
@@ -350,7 +354,7 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
     const fromWin = isWinSource(from?.source);
     const made = source ? { source } : {};
     // BT-165: read before the save, which forgets the boxes
-    const what = rollover ? (rollover.ladder ? 'Rung added' : 'Leg added') : 'Bet added';
+    const what = rollover ? (rollover.ladder ? 'Rung added' : shots ? `Added to ${shots.length} banked bets` : 'Leg added') : 'Bet added';
     const said = offPlan.said(what);
     // BT-183: what the pick said stays on the bet (its game and confidence are in the form already)
     const angle = planned && angleOf(planned);
@@ -384,6 +388,8 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
       let saved: Bet;
       // BT-212: the other of two identical bets, made by the same save
       let second: Bet | undefined;
+      // BT-260: the copies on the other shots
+      let copies: Bet[] = [];
       let other: BetInput | undefined;
       if (editing) {
         const patch = editPatch(editing, v.value, units.unitSizes, bankTick ? bankOn : undefined);
@@ -402,12 +408,19 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
         if (secondOn) other = input;
         // the rollover records its own undo step ("Rung added")
         const add = async () => {
+          if (shots) {
+            const all = await createMany(onEachShot(input, shots, shotsBook), false);
+            shots.forEach((s, i) => s.onSaved?.(all[i]!));
+            copies = all.slice(1);
+            return all[0]!;
+          }
           const made = rollover.twin ? await createMany(tied(input, { ...input, rolloverId: rollover.twin.rolloverId, ladder: rollover.twin.ladder ?? null, ...(rollover.twin.source ? { source: rollover.twin.source } : {}) }), false) : [await create(input, false)];
           rollover.onSaved?.(made[0]!, made[1]);
           return made[0]!;
         };
         const key = `rollover:${rollover.rolloverId}`;
-        saved = await sharing(what, key, () => (planned ? takeOff([planned], `${what} · ${offPlanText([planned])}`, add, key) : replacing(() => offPlan.take(what, add, key), key)));
+        const put = () => sharing(what, key, () => (planned ? takeOff([planned], `${what} · ${offPlanText([planned])}`, add, key) : replacing(() => offPlan.take(what, add, key), key)));
+        saved = await (shots ? undoGroup(what, key, put) : put());
       }
       else if (ladderOn) {
         const goal = readGoal(goalText, v.value.money, units.unitSizes);
@@ -444,10 +457,11 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
       if (ladderOn) setStartId(undefined);
       from?.onSaved?.(saved);
       setFrom(undefined);
-      await savePictures(saved.id);
+      await savePictures(saved.id, ...copies.map((b) => b.id));
       if (tonePick && f.label.trim() && tonePick !== toneOf(labelTones, f.label)) void setLabelTone(f.label, tonePick);
       setTonePick(null);
       if (editing) notify('Bet updated');
+      else if (shots) notify(said ?? what);
       // BT-123: a new bet's notice offers "Copy card"
       else if (!rollover && !hiddenLadder(saved, said)) notifySaved(second ? [saved, second] : [saved], handed?.note, said);
       if (another && !editing && !rollover) {
@@ -717,7 +731,7 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
       <form
         role="dialog"
         aria-modal="true"
-        aria-label={editing ? 'Edit bet' : skipWas ? 'Edit skipped bet' : rollover ? (rollover.ladder ? 'Add ladder rung' : 'Add rollover leg') : 'New bet'}
+        aria-label={editing ? 'Edit bet' : skipWas ? 'Edit skipped bet' : rollover ? (rollover.ladder ? 'Add ladder rung' : shots ? `Add to ${shots.length} banked bets` : 'Add rollover leg') : 'New bet'}
         className={`card w-full space-y-4 p-5 ${wide ? 'max-w-[1640px]' : 'max-w-3xl'}`}
         onKeyDown={onKeyDown}
         onSubmit={(e) => {
@@ -726,7 +740,7 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
         }}
       >
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold">{editing ? 'Edit bet' : skipWas ? 'Edit skipped bet' : rollover ? (rollover.ladder ? 'Add ladder rung' : 'Add rollover leg') : 'New bet'}</h2>
+          <h2 className="text-lg font-semibold">{editing ? 'Edit bet' : skipWas ? 'Edit skipped bet' : rollover ? (rollover.ladder ? 'Add ladder rung' : shots ? `Add to ${shots.length} banked bets` : 'Add rollover leg') : 'New bet'}</h2>
           <span className="text-xs text-zinc-500">Enter saves · Ctrl+Shift+Enter saves and adds another · Esc closes</span>
         </div>
 
@@ -799,10 +813,10 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
         )}
 
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <L label={`Stake (${MONEY_SYMBOL[f.money]})${skipOn ? '' : ' *'}`}>
+          <L label={shots ? 'Stake' : `Stake (${MONEY_SYMBOL[f.money]})${skipOn ? '' : ' *'}`}>
             <span className="relative flex flex-col">
-              <input ref={stakeRef} className="field" inputMode="decimal" value={f.stake} readOnly={!!rollover} title={rollover ? 'The banked payout: the whole of it rolls on' : 'An amount, or units: "1u", "0,5u"'} onChange={(e) => set('stake', e.target.value)} aria-label="Stake" />
-              {unitHint && (
+              <input ref={stakeRef} className="field" inputMode="decimal" value={shots ? 'Each its own' : f.stake} readOnly={!!rollover} title={shots ? 'What each shot has banked: the list below' : rollover ? 'The banked payout: the whole of it rolls on' : 'An amount, or units: "1u", "0,5u"'} onChange={(e) => set('stake', e.target.value)} aria-label="Stake" />
+              {unitHint && !shots && (
                 <span className={`pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 truncate rounded bg-zinc-900 px-1 text-[11px] tabular-nums ${unitHint.ok ? 'text-sky-300' : 'text-amber-300'}`} style={{ maxWidth: '90%' }} title={unitHint.text} data-testid="unit-preview">
                   {unitHint.text}
                 </span>
@@ -823,7 +837,7 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
                   </button>
                 ))}
             </span>
-            {rollover?.shot && <WhatIfPreview shot={rollover.shot} odds={f.odds} money={rollover.money} unitSize={rollover.shot.unitSize} />}
+            {rollover?.shot && !shots && <WhatIfPreview shot={rollover.shot} odds={f.odds} money={rollover.money} unitSize={rollover.shot.unitSize} />}
           </L>
           <L label={skipOn ? 'Woulda' : 'Result *'}>
             <select className="field" value={f.result} onChange={(e) => set('result', e.target.value as BetForm['result'])} aria-label="Result">
@@ -835,10 +849,10 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
             </select>
           </L>
           {f.result === 'cash-out' ? (
-            <L label="Cash-out amount *">
+            <L label={shots ? `Cash-out amount * (on the first, ${formatMoney(rollover!.stake, rollover!.money)}; the others in proportion)` : 'Cash-out amount *'}>
               <input className="field" inputMode="decimal" value={f.cashout} onChange={(e) => set('cashout', e.target.value)} aria-label="Cash-out amount" />
             </L>
-          ) : (
+          ) : shots ? null : (
             <div className="flex flex-col justify-end">
               <span className="text-xs text-zinc-500">Potential return</span>
               <span className="text-lg font-semibold text-emerald-400" data-testid="potential-return">
@@ -850,9 +864,15 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
 
         {/* BT-33: the balance of this money + book, and what the stake leaves (a warning, never a block) */}
         {twiceOn && <TwiceLine stake={stake} money={f.money} />}
-        {!editing && !skipOn && <BalanceHint money={f.money} book={f.book} stake={rollover ? 0 : (stake ?? 0) * (twiceOn ? 2 : 1)} ladder={ladderOn ? startId : undefined} />}
+        {!editing && !skipOn && !shots && <BalanceHint money={f.money} book={f.book} stake={rollover ? 0 : (stake ?? 0) * (twiceOn ? 2 : 1)} ladder={ladderOn ? startId : undefined} />}
 
-        {rollover && (
+        {shots && (
+          <div className="space-y-2 rounded-md border border-sky-500/40 bg-sky-500/10 px-3 py-2 text-sm text-sky-200">
+            <p>One bet on each of these, with all it has banked:</p>
+            <ManyShots shots={shots} odds={f.odds} bookFor={(i) => bookOf(shots[i]!, f.book, shotsBook)} />
+          </div>
+        )}
+        {rollover && !shots && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-sky-500/40 bg-sky-500/10 px-3 py-2 text-sm text-sky-200">
           <p data-testid="rollover-note">
             {rollover.ladder ? (
@@ -941,7 +961,7 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
           <L label="Money">
             {moneyLocked ? (
               <span className={`field ${MONEY_TEXT[f.money]}`} title="Set by the rollover or ladder it is in" data-testid="money-locked">
-                {MONEY_OPTION_LABEL[f.money]}
+                {shots?.some((s) => s.money !== f.money) ? 'Each its own' : MONEY_OPTION_LABEL[f.money]}
               </span>
             ) : (
               <MoneySelect value={f.money} onChange={(m) => setF((x) => withMoney(x, m, units.unitSizes))} />

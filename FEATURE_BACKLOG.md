@@ -18,18 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-260 — One closer for several banked bets at once
-**In short:** In "Add to a banked bet" several banked wins can be ticked, and the same closing bet is added to each of them in one go.
-**Batch:** J
-**Why (owner, 2026-12-26, in Claude chat, with a picture of the banked list under the odds box):** "i should be able to add the same closer for multiple banked bets here to complete or continue the rollover".
-**What:**
-1. The list under "Add to a banked bet" (BT-124) gets a tick box on each line. One click on a line still adds to that one, as today.
-2. With lines ticked, a button at the foot: "Add to 3 banked bets". It opens the bet window once; saving makes one copy of the bet per ticked banked shot, each staking that shot's own banked money, each shown with its new total odds in a list before the save.
-3. One undo step for all of them. Each copy is its own bet in every count (they are separate shots). The copies are NOT tied as a "×2" pair.
-4. Planned picks, the "off plan" rule and the tick for banking again are applied per copy, through the usual save (`useRollover.ts`), never a second way to save.
-**Tests:** unit: three banked shots + one closer → three bets with the right stakes and odds. e2e: tick two lines, save once → both rollovers have the new leg; Ctrl+Z takes both off.
-**Estimate:** build ~70 min · suite ~4 min
-
 ### BT-261 — Tonight panel: a button for the NBA Slate and one for the football Slate
 **In short:** The panel at the right has two clear buttons, "NBA Slate" and "Football Slate", that open today's games.
 **Batch:** A

@@ -50,6 +50,31 @@ export function WhatIfPreview({ shot, odds, money, unitSize }: { shot: ShotNow; 
   );
 }
 
+/** BT-260: the banked shots one bet is added to: what each stakes, and what it would be with the odds typed. */
+export function ManyShots({ shots, odds, bookFor }: { shots: { rolloverId: string; name?: string; stake: number; money: Money; shot?: ShotNow & { unitSize: number | null } }[]; odds: string; bookFor(i: number): string }) {
+  const next = oddsFromText(odds);
+  const books = shots.map((_, i) => bookFor(i));
+  const apart = new Set(books).size > 1;
+  return (
+    <ul className="space-y-1" data-testid="many-shots">
+      {shots.map((s, i) => (
+        <li key={s.rolloverId} className="flex flex-wrap items-baseline gap-x-3" data-testid="many-shot" data-rollover-id={s.rolloverId}>
+          <span className="min-w-0 flex-1 basis-60 text-zinc-100 [overflow-wrap:anywhere]">{s.name || 'Banked bet'}</span>
+          {apart && <span className="text-zinc-400">{books[i] || 'no book'}</span>}
+          <span className="tabular-nums">
+            stakes <b data-testid="many-stake">{formatMoney(s.stake, s.money)}</b>
+          </span>
+          {s.shot && next != null && (
+            <span>
+              → <WhatIfResult r={whatIf(s.shot, next)} money={s.money} unitSize={s.shot.unitSize} showNext={false} />
+            </span>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** The "what if" box: odds in, one result line per odd typed. */
 export function WhatIfPanel({ shot, needs, money, unitSize, onPlace, onClose }: { shot: ShotNow; needs: number | null; money: Money; unitSize: number | null; onPlace(next: number): void; onClose(): void }) {
   const [text, setText] = useState('');

@@ -29,6 +29,8 @@ export interface Rollover {
   bank(b: Bet): void;
   /** Adds the next bet of an open shot, or the next rung of an open ladder; `odds` prefills its odds (BT-49). A ladder still playing opens its "add a leg" box. */
   addLeg(chain: Bet[], odds?: number, picks?: PlannedPick[], typed?: { form: Partial<BetForm>; carried: Carried }): void;
+  /** BT-260: the same next bet on several open shots, typed once: a bet of its own on each, one undo step. */
+  addToMany(chains: Bet[][], odds: number): void;
   /** BT-241: the next rung as the bet window has it, for the one typed on the Ladders page. */
   nextRung(chain: Bet[]): RolloverAdd;
   /** The same as it is saved: with the planned picks on it, and on its twin when he says so (BT-212); null = he closed that question. */
@@ -92,6 +94,8 @@ export function useRollover(settle: Settler): Rollover {
         more: s.waits,
         picked: picks.length > 0,
         source: ladderSource(chain),
+        name: s.bets.at(-1)!.betText || betLabel(s.bets.at(-1)!),
+        book: s.bets.at(-1)!.book,
         shot: ladder ? undefined : { odds: s.odds, banked: s.banked, stake: s.stake, unitSize: first.unitSize ?? units.unitSizes[first.money] },
         onSaved: (bet, twin) => {
           const held = picks.length ? chain.filter((b) => b.ladder) : [];
@@ -154,6 +158,14 @@ export function useRollover(settle: Settler): Rollover {
       }
       if (chainSummary(chain, bets).outcome !== 'open') return notify(ladder ? 'The next rung comes once this one has won' : 'Add a leg to an open shot: bank a won bet first', 'error');
       void twice.ask(ladder ? 'Next rung' : 'Next leg', chain).then((to) => to && openLeg(chain, to, odds, picks, typed));
+    },
+    addToMany(chains, odds) {
+      const open = chains.filter((c) => c.length && !isLadder(c) && chainSummary(c, bets).outcome === 'open');
+      if (open.length < chains.length) notify(open.length ? `${chains.length - open.length} of the ticked bets ${chains.length - open.length === 1 ? 'is' : 'are'} not waiting for a bet any more` : 'None of the ticked bets is waiting for a bet any more', 'error');
+      if (!open.length) return;
+      // which ones was ticked: one of two identical shots is not asked about, and the two are not tied after it (BT-212)
+      const [first, ...also] = open.map((c) => legAdd(c, { twins: null, one: !!twice.twins(c) }));
+      openNew({ book: first!.book, odds: String(odds) }, { ...first!, also });
     },
     close(chain) {
       const ordered = chainOrder(chain);

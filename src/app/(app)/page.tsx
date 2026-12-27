@@ -270,12 +270,14 @@ function Bets() {
   // BT-49: the top bar's Banked list places a leg here: ?tab=banked&sel=rollover:<id>&leg=<odds> opens "+ Add leg"
   // BT-155: `sel` and `leg` are used once, then leave the address (no reload, no request), so a reload or a bookmark selects nothing
   const legParam = params.get('leg');
+  // BT-260: `also`: the other ticked shots the same leg goes on
+  const alsoParam = params.get('also');
   const legDone = useRef<string | null>(null);
   const widen = useWiden();
   useEffect(() => {
     if (!selParam && !legParam) legDone.current = null;
     if (!loaded || (!selParam && !legParam)) return;
-    const mark = `${selParam}|${legParam}`;
+    const mark = `${selParam}|${legParam}|${alsoParam}`;
     if (legDone.current === mark) return;
     legDone.current = mark;
     if (selParam) setPicked(selParam);
@@ -285,13 +287,18 @@ function Bets() {
     if (legParam && selParam?.startsWith('rollover:')) {
       const chain = all.filter((b) => b.rolloverId === selParam.slice(9));
       const odds = Number(legParam);
-      if (chain.length && odds > 1) rollover.addLeg(chain, odds);
+      const others = (alsoParam ?? '').split(',').filter(Boolean).map((id) => all.filter((b) => b.rolloverId === id));
+      if (chain.length && odds > 1) {
+        if (others.length) rollover.addToMany([chain, ...others], odds);
+        else rollover.addLeg(chain, odds);
+      }
     }
     const q = new URLSearchParams(params.toString());
     q.delete('sel');
     q.delete('leg');
+    q.delete('also');
     window.history.replaceState(null, '', `${window.location.pathname}${q.size ? `?${q}` : ''}`);
-  }, [loaded, legParam, selParam, tabParam, all, rollover, params, setPicked, widen]);
+  }, [loaded, legParam, alsoParam, selParam, tabParam, all, rollover, params, setPicked, widen]);
 
   // BT-171: "Place" on the whiteboard's planned picks: /?place=<id> opens the bet window with that pick, once
   const placeParam = params.get('place');

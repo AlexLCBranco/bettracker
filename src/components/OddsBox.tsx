@@ -7,6 +7,7 @@
 // is saved until the form is.
 // BT-124: "Add to a banked bet" beside it lists the banked shots with the total odds each would reach; a pick opens that
 // shot's next leg ("+ Add leg") with the typed odds filled in. Esc or a click outside closes the list.
+// BT-260: a tick on several of them, then "Add to 3 banked bets": the same bet on each, typed once.
 
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -40,6 +41,8 @@ export function OddsBox() {
   const next = readout?.ok ? Number(placeOdds(text)) : null;
   const choices = useMemo(() => (loaded && next != null && next > 1 ? bankChoices(bets, next) : []), [bets, loaded, next]);
   const [picking, setPicking] = useState(false);
+  const [ticks, setTicks] = useState<string[]>([]);
+  const ticked = choices.map((c) => c.item.rolloverId).filter((id) => ticks.includes(id));
   const wrap = useRef<HTMLDivElement>(null);
   const showPick = picking && choices.length > 0;
   useEffect(() => {
@@ -58,11 +61,12 @@ export function OddsBox() {
       document.removeEventListener('keydown', esc, true);
     };
   }, [showPick]);
-  const bankInto = (rolloverId: string, odds: number) => {
+  const bankInto = ([first, ...also]: string[], odds: number) => {
     setPicking(false);
+    setTicks([]);
     setText('');
     ref.current?.blur();
-    router.push(`/?tab=banked&sel=${encodeURIComponent(`rollover:${rolloverId}`)}&leg=${odds}`);
+    router.push(`/?tab=banked&sel=${encodeURIComponent(`rollover:${first}`)}&leg=${odds}${also.length ? `&also=${encodeURIComponent(also.join(','))}` : ''}`);
   };
   // BT-79: the New bet form with these odds; from another page, on the Bets page
   const place = () => {
@@ -82,6 +86,7 @@ export function OddsBox() {
         onChange={(e) => {
           setText(e.target.value);
           setPicking(false);
+          setTicks([]);
         }}
         onKeyDown={(e) => {
           if (e.key === 'Enter') {
@@ -124,9 +129,12 @@ export function OddsBox() {
             <button
               type="button"
               className={`rounded px-1.5 py-0.5 font-semibold ${showPick ? 'bg-sky-500/30 text-sky-100' : 'bg-sky-600/20 text-sky-300 hover:bg-sky-600/40 hover:text-sky-100'}`}
-              onClick={() => setPicking((p) => !p)}
+              onClick={() => {
+                setTicks([]);
+                setPicking((p) => !p);
+              }}
               aria-expanded={showPick}
-              title="Put these odds on a banked bet as its next leg: pick one from the list"
+              title="Put these odds on a banked bet as its next leg: pick one from the list, or tick several"
               data-testid="odds-bank"
             >
               Add to a banked bet
@@ -139,13 +147,21 @@ export function OddsBox() {
           <p className="px-1 pb-2 text-zinc-400">
             Banked, newest first · @ {formatOdds(next!, 2)} as the next leg
           </p>
-          <ul className="space-y-1">
+          <ul className="max-h-[60vh] space-y-1 overflow-y-auto">
             {choices.map(({ item, label, result }) => (
-              <li key={item.rolloverId}>
+              <li key={item.rolloverId} className="flex items-center gap-1">
+                <input
+                  type="checkbox"
+                  className="ml-1 shrink-0"
+                  checked={ticks.includes(item.rolloverId)}
+                  onChange={(e) => setTicks((t) => (e.target.checked ? [...t, item.rolloverId] : t.filter((x) => x !== item.rolloverId)))}
+                  aria-label={`Tick ${label || 'banked bet'}`}
+                  title="Tick several, then add the same bet to all of them with the button below"
+                />
                 <button
                   type="button"
-                  className="flex w-full items-baseline gap-2 rounded px-1.5 py-1 text-left hover:bg-zinc-800 focus:bg-zinc-800 focus:outline-none"
-                  onClick={() => bankInto(item.rolloverId, result.next)}
+                  className="flex min-w-0 flex-1 items-baseline gap-2 rounded px-1.5 py-1 text-left hover:bg-zinc-800 focus:bg-zinc-800 focus:outline-none"
+                  onClick={() => bankInto([item.rolloverId], result.next)}
                   title="Opens this bet's next leg with these odds filled in. Nothing is saved until you save the form."
                   data-testid="odds-bank-item"
                   data-rollover-id={item.rolloverId}
@@ -164,6 +180,11 @@ export function OddsBox() {
               </li>
             ))}
           </ul>
+          {ticked.length > 0 && (
+            <button type="button" className="btn btn-primary mt-2 w-full justify-center" onClick={() => bankInto(ticked, next!)} title="Opens the bet window once: saving puts the bet on each ticked one, with its own banked money" data-testid="odds-bank-many">
+              Add to {ticked.length} banked {ticked.length === 1 ? 'bet' : 'bets'}
+            </button>
+          )}
         </div>
       )}
     </div>

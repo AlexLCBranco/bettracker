@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-27
+- BT-260 — One closer for several banked bets at once (v0.312.0)
+  In "Add to a banked bet" tick several banked wins and press "Add to 3 banked bets": the bet is typed once and saved on each with its own banked money, and one Ctrl+Z takes them all off.
 - BT-259 — Bug: "If this many win" shows R$ when the dutch is in H$ (v0.311.1)
   Every amount on the Betting tool, in its copied picture and in the log window is in the money of the dutch: H$ for hypothetical money.
 - BT-258 — Betting tool "Copy picture": small, tight and clear (v0.311.0)
