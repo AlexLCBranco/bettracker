@@ -8,7 +8,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { gameMarks } from '@/lib/boxScore';
 import { rowCard } from '@/lib/cards';
 import { formatDayHeader, todayISO } from '@/lib/dates';
-import { nbaSlateUrl, nightlyUrl } from '@/lib/dayLinks';
+import { footballDayUrl, nbaSlateUrl, nightlyUrl } from '@/lib/dayLinks';
 import { betGames, betsOfDay, dayMoney, railGames, railLines, rowOfKey, shownGames, startTime, toWin, type MoneyAmounts } from '@/lib/dayRail';
 import { notesOf, SLOT_FIELD, SLOT_LABEL, type Texts } from '@/lib/descriptions';
 import { betLabel, rowBets, type BetRow } from '@/lib/dutch';
@@ -104,14 +104,19 @@ function Day({ bets, game, onGame }: { bets: Bet[]; game: string | null; onGame(
       <section data-testid="rail-money">
         <div className="flex items-baseline gap-2">
           <h2 className="text-base font-semibold text-zinc-100">Tonight</h2>
-          <a className="shrink-0 rounded px-1 text-[11px] font-semibold text-zinc-500 hover:bg-zinc-800 hover:text-white" href={nightlyUrl(today) ?? undefined} target="_blank" rel="noopener noreferrer" title="NBA Nightly: tonight's games" data-testid="rail-nightly">
-            Nightly
-          </a>
-          <a className="shrink-0 rounded px-1 text-[11px] font-semibold text-zinc-500 hover:bg-zinc-800 hover:text-white" href={nbaSlateUrl(today)} target="_blank" rel="noopener noreferrer" title="Tonight's games on calendarkit's Slate" data-testid="rail-slate">
-            Slate
-          </a>
           <span className="ml-auto shrink-0 text-xs text-zinc-500">{formatDayHeader(today)}</span>
           <BigDayChip date={today} />
+        </div>
+        <div className="mt-2 flex flex-wrap gap-1.5" data-testid="rail-links">
+          <DayButton href={nbaSlateUrl(today)} title="Today's games on calendarkit's NBA Slate" testId="rail-slate">
+            NBA Slate
+          </DayButton>
+          <DayButton href={footballDayUrl(today)} title="Today's football games on footykit" testId="rail-football">
+            Football Slate
+          </DayButton>
+          <DayButton href={nightlyUrl(today) ?? undefined} title="NBA Nightly: tonight's games" testId="rail-nightly">
+            Nightly
+          </DayButton>
         </div>
         {money.length === 0 && <p className="mt-1 text-xs text-zinc-500">No bets on today&apos;s games.</p>}
         {money.map((m) => {
@@ -219,6 +224,15 @@ function Day({ bets, game, onGame }: { bets: Bet[]; game: string | null; onGame(
         </section>
       )}
     </div>
+  );
+}
+
+/** BT-261: today in one of the owner's other apps, in a new tab. */
+function DayButton({ href, title, testId, children }: { href: string | undefined; title: string; testId: string; children: ReactNode }) {
+  return (
+    <a className="whitespace-nowrap rounded-md border border-zinc-600 px-2 py-1 text-xs font-semibold text-zinc-200 hover:border-zinc-400 hover:bg-zinc-800 hover:text-white" href={href} target="_blank" rel="noopener noreferrer" title={title} data-testid={testId}>
+      {children} <span className="text-zinc-400" aria-hidden>↗</span>
+    </a>
   );
 }
 

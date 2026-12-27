@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-27
+- BT-261 — Tonight panel: a button for the NBA Slate and one for the football Slate (v0.313.0)
+  The panel at the right has three bordered buttons under "Tonight", "NBA Slate ↗", "Football Slate ↗" and "Nightly ↗", each opening today's games in a new tab.
 - BT-260 — One closer for several banked bets at once (v0.312.0)
   In "Add to a banked bet" tick several banked wins and press "Add to 3 banked bets": the bet is typed once and saved on each with its own banked money, and one Ctrl+Z takes them all off.
 - BT-259 — Bug: "If this many win" shows R$ when the dutch is in H$ (v0.311.1)

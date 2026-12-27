@@ -18,17 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-261 — Tonight panel: a button for the NBA Slate and one for the football Slate
-**In short:** The panel at the right has two clear buttons, "NBA Slate" and "Football Slate", that open today's games.
-**Batch:** A
-**Why (owner, 2026-12-26, in Claude chat, with a picture of the "Tonight · Nightly · Slate" line):** "i should get a button here for the nba slate and the soccer slate".
-**What:**
-1. Today that line has two grey words, "Nightly" and "Slate" (the second already opens calendarkit's NBA Slate, `nbaSlateUrl`), which read as labels, not buttons.
-2. Make them buttons with a border and "↗": "NBA Slate" (calendarkit's Slate for today, the private one, BT-243), "Football Slate" (footykit's day for today, `footballDayUrl`), then "Nightly".
-3. New tabs, as today. No new request: they are links.
-**Tests:** e2e: both buttons are there with today's addresses.
-**Estimate:** build ~15 min · suite ~2 min
-
 ### BT-262 — The Football link names its day in a way footykit will keep reading
 **In short:** Nothing changes on screen: the Football button of a day keeps opening that day in footykit after footykit FK-148.
 **Batch:** A

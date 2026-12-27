@@ -15,7 +15,7 @@ test('BT-210: "Nightly" is on today’s band only, also at 03:00', async ({ page
   const band = (date: string) => page.locator(`[data-testid=day-header][data-date="${date}"]`);
   const link = band(TODAY).getByTestId('day-link-nightly');
   for (const a of [link, page.getByTestId('rail-nightly')]) {
-    await expect(a).toHaveText('Nightly');
+    await expect(a).toHaveText(/^Nightly( ↗)?$/);
     await expect(a).toHaveAttribute('href', URL);
     await expect(a).toHaveAttribute('target', '_blank');
     await expect(a).toHaveAttribute('rel', 'noopener noreferrer');
