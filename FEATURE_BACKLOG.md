@@ -4,6 +4,8 @@ Planned work only, nothing built. Shipped items move to `BUILT.md` (rules: CLAUD
 Item IDs are BT-1 and up: a new item takes the highest BT number written anywhere in this file (its Dropped line too) or in BUILT.md, plus 1, so no number is skipped (never reused; BT is this repo's prefix, unique across the owner's repos).
 Items are grouped in batches (`**Batch:**` line, set in Claude chat): one Claude Code session builds one batch, top batch first (rules: CLAUDE.md, "Batches").
 
+Dropped: BT-282 (2026-12-27, owner: his bets and whiteboard marks do not have to appear on Hoop Rotations too, so the site does not move to gauntlet-home.vercel.app/rotations), BT-283 (2026-12-27, owner: his bets and whiteboard marks do not have to appear on Hoop Rotations too, so the site does not move to gauntlet-home.vercel.app/rotations)
+
 ## Ready
 
 Words the owner uses (keep them in the UI):
@@ -231,29 +233,5 @@ Blocked: waits for gauntlet GT-145
 3. A match the app cannot find: no button, as with the other links.
 **Tests:** unit: the address for a found match; none for an unknown one. e2e: "Coventry x Chelsea" has SS, FM, BOARD.
 **Estimate:** build ~30 min · suite ~2 min
-
-For Hoop Rotations' private site (owner, 2026-12-27, Claude chat: "go all out here this isnt a public version", then "all ur suggestions are fine" to a list with "your bets on his page").
-
-### BT-282 — Every "HR" link goes to Hoop Rotations' new address
-**In short:** Nothing changes on screen: the HR button opens the same game at gauntlet-home.vercel.app/rotations.
-**Batch:** R
-Blocked: waits for rotationkit RK-65
-**What:**
-1. The one place that builds Hoop Rotations links (`src/lib/dayLinks.ts` / the HR mark in `src/lib/boxScore.ts`) uses gauntlet-home.vercel.app/rotations, with the game's address as rotationkit RK-65's report gives it.
-2. A test scans for the old address (rotationkit.vercel.app) in the code.
-**Tests:** unit: the HR address of a game.
-**Estimate:** build ~15 min · suite ~3 min
-
-### BT-283 — A player's bets, for Hoop Rotations
-**In short:** Nothing changes on screen here: Hoop Rotations can ask which bets you had on one player, to mark them on his games.
-**Batch:** R
-**What:**
-1. `GET /api/player-bets?name=<player>&team=<NBA tricode>` behind the password, like `/api/cards` (the browser's own login; no key). It answers every bet with a leg on that player, found by the app's own rule for who a leg is on (`whoOf`, `src/lib/marketRecord.ts`, with the joined names of `src/lib/sameNames.ts` and BT-276's nicknames once built), never a second rule.
-2. Per bet: its id and address (`?sel=`), the game's day and the NBA game id when the schedule knows it, the pick's words, the part of the game, how it ended in the app's words and tone ("Won", "Lost", "Lost by 1" where `margin.ts` says so, "Cashed out", pending), and whether it was one leg of a bigger bet.
-3. `record`: the count, W-L and units for bets wholly on him, as "Players & teams" shows them (`src/lib/who.ts`), one line per kind of money; and `page`, his address in "Players & teams".
-4. No stake or money amount other than the units of `record`; no notes; ladders say only the rung the pick was on.
-5. Its own number, `PLAYER_BETS_API`, in the answer. Nothing in bettracker calls it.
-**Tests:** unit: a solo, a leg of a combination, a dutch split, a ladder rung, a joined name, a player with no bet; the record equals "Players & teams".
-**Estimate:** build ~70 min · suite ~3 min
 
 ## Held (needs the owner's "go"; never built from "build the backlog")
