@@ -7,7 +7,7 @@ const PICTURE_WIDTH = 760;
 const TONE = { up: 'text-emerald-400', down: 'text-red-400' };
 
 /** BT-258: what "Copy picture" draws: one column, no text under 14px, nothing cut. */
-export function ToolPicture({ title, facts, boxes, rows, note, outcomes }: ToolPictureData) {
+export function ToolPicture({ title, facts, boxes, rows, note, outcomes, money }: ToolPictureData) {
   const amounts = rows.some((r) => r.amounts);
   const num = 'whitespace-nowrap py-1.5 pl-4 text-right tabular-nums';
   return (
@@ -64,7 +64,7 @@ export function ToolPicture({ title, facts, boxes, rows, note, outcomes }: ToolP
         </tbody>
       </table>
       {note && <p className="text-amber-300">{note}</p>}
-      {outcomes.length > 0 && <OutcomeTable rows={outcomes} look="picture" />}
+      {outcomes.length > 0 && <OutcomeTable rows={outcomes} money={money} look="picture" />}
     </div>
   );
 }

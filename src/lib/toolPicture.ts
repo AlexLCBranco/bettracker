@@ -2,11 +2,9 @@
 // It is drawn by src/components/ToolPicture.tsx, to be pasted on the whiteboard or in SelfChat.
 
 import { formatAmerican, type DutchResult, type OutcomeRow } from './dutching';
-import { formatOdds } from './money';
+import { formatMoney, formatOdds } from './money';
 import { formatPercent } from './stats';
-
-/** An amount as the page shows it, in the tool's kind of money. */
-type Fmt = (n: number, signed?: boolean) => string;
+import type { Money } from './types';
 
 export interface PictureBox {
   label: string;
@@ -33,6 +31,7 @@ export interface ToolPictureData {
   /** Why there are no amounts, or that the odds lose whichever wins. */
   note?: string;
   outcomes: OutcomeRow[];
+  money: Money;
 }
 
 export interface ToolPictureInput {
@@ -42,7 +41,7 @@ export interface ToolPictureInput {
   rung?: { n: number; ladder?: string };
   /** NaN or 0: none typed. */
   stake: number;
-  fmt: Fmt;
+  money: Money;
   /** Odds in the order of the rows; null: not known yet. */
   rows: { name: string; odds: number | null; mark?: string }[];
   /** The stakes, one per row; null: not worked out, `why` says why. */
@@ -56,7 +55,8 @@ export interface ToolPictureInput {
 const tone = (n: number): PictureBox['tone'] => (n > 0 ? 'up' : n < 0 ? 'down' : undefined);
 
 export function toolPicture(x: ToolPictureInput): ToolPictureData {
-  const { fmt, result: r, target } = x;
+  const { result: r, target } = x;
+  const fmt = (n: number, signed = false) => formatMoney(n, x.money, signed);
   // the centavos of rounding are not worth a line
   const upTo = (lo: number, hi: number, signed = false) => (hi - lo >= 1 ? { sub: `up to ${fmt(hi, signed)}` } : {});
   const boxes: PictureBox[] = [];
@@ -86,5 +86,6 @@ export function toolPicture(x: ToolPictureInput): ToolPictureData {
     })),
     ...((x.why ?? loses) ? { note: x.why ?? loses } : {}),
     outcomes: x.outcomes ?? [],
+    money: x.money,
   };
 }

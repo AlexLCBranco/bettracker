@@ -1,7 +1,8 @@
 'use client';
 
 import type { OutcomeRow } from '@/lib/dutching';
-import { formatBRL } from '@/lib/money';
+import { formatMoney } from '@/lib/money';
+import type { Money } from '@/lib/types';
 import { formatPercent } from '@/lib/stats';
 
 const tone = (n: number) => (n > 0 ? 'text-emerald-400' : n < 0 ? 'text-red-400' : 'text-zinc-400');
@@ -18,7 +19,8 @@ function Range({ lo, hi, same, fmt }: { lo: number; hi: number; same: boolean; f
 }
 
 /** "If this many win": returns, profit and ROI for 0, 1, 2 … every selection winning (BT-7). `look`: compact in the log form; in the copied picture as tight, with no text under 14px (BT-258). */
-export function OutcomeTable({ rows, look }: { rows: OutcomeRow[]; look?: 'compact' | 'picture' }) {
+export function OutcomeTable({ rows, money, look }: { rows: OutcomeRow[]; money: Money; look?: 'compact' | 'picture' }) {
+  const fmt = (n: number, signed = false) => formatMoney(n, money, signed);
   const compact = look === 'compact';
   const small = look === 'picture' ? 'text-[14px]' : 'text-xs';
   const pad = look ? 'py-1' : 'py-2';
@@ -50,10 +52,10 @@ export function OutcomeTable({ rows, look }: { rows: OutcomeRow[]; look?: 'compa
             >
               <td className={`${pad} pl-2 pr-3 text-zinc-200`}>{r.wins === 'shared' ? 'Shared leg loses' : r.wins}</td>
               <td className={`${pad} px-3 text-right tabular-nums`} data-testid="outcome-returns">
-                {r.minReturn === r.maxReturn ? formatBRL(r.minReturn) : `${formatBRL(r.minReturn)} – ${formatBRL(r.maxReturn)}`}
+                {r.minReturn === r.maxReturn ? fmt(r.minReturn) : `${fmt(r.minReturn)} – ${fmt(r.maxReturn)}`}
               </td>
               <td className={`${pad} px-3 text-right tabular-nums`} data-testid="outcome-profit">
-                <Range same={r.minProfit === r.maxProfit} lo={r.minProfit} hi={r.maxProfit} fmt={(n) => formatBRL(n, true)} />
+                <Range same={r.minProfit === r.maxProfit} lo={r.minProfit} hi={r.maxProfit} fmt={(n) => fmt(n, true)} />
               </td>
               <td className={`${pad} pl-3 text-right tabular-nums`}>
                 <Range same={r.minProfit === r.maxProfit} lo={r.minRoi} hi={r.maxRoi} fmt={(n) => formatPercent(n, true)} />

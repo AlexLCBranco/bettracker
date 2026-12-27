@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-27
+- BT-259 — Bug: "If this many win" shows R$ when the dutch is in H$ (v0.311.1)
+  Every amount on the Betting tool, in its copied picture and in the log window is in the money of the dutch: H$ for hypothetical money.
 - BT-258 — Betting tool "Copy picture": small, tight and clear (v0.311.0)
   The copied picture is one narrow card: the total stake, odds and ladder rung in its first line, the three boxes, each selection once, and "If this many win", ready to paste at reading size.
 - BT-257 — "What happened" says more: shots, percentage, turnovers, team numbers (v0.310.0)

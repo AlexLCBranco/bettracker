@@ -17,7 +17,7 @@ import { DUTCH_PLAYING, playingDutch } from '@/lib/ladderLegs';
 import { startingSeeds } from '@/lib/ladderSeed';
 import { tidyText } from '@/lib/tidy';
 import { combinedOdds, dutch, DUTCH_START_STAKE, formatAmerican, outcomeTable, solveTarget, type DutchError } from '@/lib/dutching';
-import { formatBRL, formatMoney, formatOdds, MONEY_SYMBOL, ODDS_FORMAT_LABEL, ODDS_FORMATS, parseOdds, type OddsFormat } from '@/lib/money';
+import { formatMoney, formatOdds, MONEY_SYMBOL, ODDS_FORMAT_LABEL, ODDS_FORMATS, parseOdds, type OddsFormat } from '@/lib/money';
 import { previewText, readStake, startStakeText } from '@/lib/units';
 import { sharedUsed, showsLegs, splitCalc, type LegText, type SplitText } from '@/lib/splits';
 import { formatPercent } from '@/lib/stats';
@@ -136,7 +136,9 @@ function Tool() {
   const stakeText = s.stake ?? startStakeText(money, units.unitSizes, DUTCH_START_STAKE);
   const typed = ro ? null : readStake(stakeText, money, units.unitSizes);
   const stake = ro ? ro.banked : typed?.ok ? typed.amount : NaN;
-  const fmt = (n: number, signed = false) => formatMoney(n, typed?.money ?? money, signed);
+  // BT-259: the kind of money every amount here is in: the one typed ("H$2u"), else the one the dutch is logged in
+  const shownMoney = typed?.money ?? money;
+  const fmt = (n: number, signed = false) => formatMoney(n, shownMoney, signed);
   const unitHint = typed && (!typed.ok ? { ok: false, text: typed.error } : typed.units != null ? { ok: true, text: previewText(typed.units, typed.amount, typed.money, formatMoney) } : null);
   const result = dutch(stake, oddsValues, ro ? 0.01 : s.step);
   const byId = new Map(used.map((r, i) => [r.id, i]));
@@ -253,6 +255,7 @@ function Tool() {
                 step={s.step}
                 rows={targetRows.map((r) => ({ id: r.id, name: splitName(r), solved: r === missing }))}
                 odds={withMissing(foundP?.decimal ?? solved.needed)}
+                fmt={fmt}
               />
             )}</>
     ) : (
@@ -310,7 +313,7 @@ function Tool() {
               </table>
               <p className="text-xs text-zinc-500">Lower odds get more of the stake. Rounding can make returns differ by a few centavos.</p>
               <div className="border-t border-zinc-800 pt-4">
-                <OutcomeTable rows={outcomes} />
+                <OutcomeTable rows={outcomes} money={shownMoney} />
               </div>
             </>
           )}</>
@@ -329,7 +332,7 @@ function Tool() {
       name: copied?.name,
       rung: onLadder && rolloverId ? { n: rungsOf(chain).length + (rung ? 0 : 1), ladder: dutchNotes[rolloverId]?.name ?? undefined } : undefined,
       stake,
-      fmt,
+      money: shownMoney,
       rows: rows.map((r) => (r === missing ? { name: splitName(r), odds: missingOdds, mark: solved ? (foundP ? 'found' : 'needed') : undefined } : { name: splitName(r), odds: (target ? ownOdds : oddsValues)[byId.get(r.id)!]! })),
       result: split && !('error' in split) ? split : null,
       why: target ? (targetMessage ?? undefined) : ok ? undefined : ERROR_TEXT[(result as { error: DutchError }).error],
@@ -482,7 +485,7 @@ function Tool() {
             </div>
           )}
           <div className="grid grid-cols-2 gap-3">
-            <Label text={onLadder ? 'Total stake (all that rides)' : ro ? 'Total stake (the banked payout)' : `Total stake (${MONEY_SYMBOL[money]})`}>
+            <Label text={onLadder ? 'Total stake (all that rides)' : ro ? 'Total stake (the banked payout)' : `Total stake (${MONEY_SYMBOL[shownMoney]})`}>
               <span className="relative flex flex-col">
                 {ro ? (
                   <input className="field text-sky-200" value={fmt(ro.banked)} readOnly aria-label="Total stake" title={onLadder ? 'A ladder rung stakes all that rides' : 'A rollover leg stakes the whole banked payout'} />
@@ -509,8 +512,8 @@ function Tool() {
                 }
                 aria-label="Round stakes to"
               >
-                <option value={0.01}>R$ 0,01</option>
-                <option value={1}>R$ 1</option>
+                <option value={0.01}>{MONEY_SYMBOL[shownMoney]} 0,01</option>
+                <option value={1}>{MONEY_SYMBOL[shownMoney]} 1</option>
               </select>
             </Label>
           </div>
@@ -657,8 +660,8 @@ function Tool() {
 
 /** BT-40: the needed odds; with a total stake, the stake per split and the equal return; with "what I found", the
  *  real combined odds next to the target and the stakes for those real odds. `odds` is per row, solved one filled. */
-function TargetResult(props: { needed: number; target: number; found: number | null; stake: number; step: 0.01 | 1; rows: { id: number; name: string; solved: boolean }[]; odds: number[] }) {
-  const { needed, target, found, odds } = props;
+function TargetResult(props: { needed: number; target: number; found: number | null; stake: number; step: 0.01 | 1; rows: { id: number; name: string; solved: boolean }[]; odds: number[]; fmt(n: number): string }) {
+  const { needed, target, found, odds, fmt } = props;
   const real = found != null ? combinedOdds(odds) : null;
   const d = props.stake > 0 ? dutch(props.stake, odds, props.step) : null;
   const split = d && !('error' in d) ? d : null;
@@ -683,7 +686,7 @@ function TargetResult(props: { needed: number; target: number; found: number | n
         </Tile>
         {split && (
           <Tile label="Every split returns" testId="target-return" sub="± a few centavos of rounding">
-            {formatBRL(Math.round(props.stake * combinedOdds(odds) * 100) / 100)}
+            {fmt(Math.round(props.stake * combinedOdds(odds) * 100) / 100)}
           </Tile>
         )}
       </div>
@@ -707,10 +710,10 @@ function TargetResult(props: { needed: number; target: number; found: number | n
                 </td>
                 <td className="px-3 py-2 text-right tabular-nums">{formatOdds(odds[i], 2)}</td>
                 <td className="px-3 py-2 text-right font-semibold tabular-nums text-white" data-testid="target-stake">
-                  {formatBRL(split.stakes[i]!)}
+                  {fmt(split.stakes[i]!)}
                 </td>
                 <td className="px-3 py-2 text-right tabular-nums text-zinc-400">{formatPercent(split.stakes[i]! / props.stake)}</td>
-                <td className="py-2 pl-3 text-right tabular-nums">{formatBRL(split.returns[i]!)}</td>
+                <td className="py-2 pl-3 text-right tabular-nums">{fmt(split.returns[i]!)}</td>
               </tr>
             ))}
           </tbody>

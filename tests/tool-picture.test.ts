@@ -4,14 +4,13 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { ToolPicture } from '@/components/ToolPicture';
 import { dutch, outcomeTable, type DutchResult } from '@/lib/dutching';
-import { formatMoney } from '@/lib/money';
 import { toolPicture, type ToolPictureInput } from '@/lib/toolPicture';
 
 const odds = [3, 1.8];
 const result = dutch(100, odds) as DutchResult;
 const input = (x: Partial<ToolPictureInput> = {}): ToolPictureInput => ({
   stake: 100,
-  fmt: (n, signed) => formatMoney(n, 'hypothetical', signed),
+  money: 'hypothetical',
   rows: [
     { name: 'Celtics ML', odds: 3 },
     { name: 'Lakers ML', odds: 1.8 },
@@ -42,6 +41,13 @@ describe('toolPicture', () => {
     expect(html).not.toContain('Lower odds get more');
     expect(html).not.toMatch(/text-xs|text-sm|truncate/);
     expect(times(html, '<table')).toBe(2);
+  });
+
+  it('BT-259: an H$ dutch has no R$ anywhere, a real one has', () => {
+    const html = (money: ToolPictureInput['money']) => renderToStaticMarkup(createElement(ToolPicture, toolPicture(input({ money }))));
+    expect(html('hypothetical')).not.toContain('R$');
+    expect(html('real')).not.toContain('H$');
+    expect(html('real')).toContain('R$');
   });
 
   it('says the name and the rung', () => {

@@ -579,7 +579,7 @@ function Body() {
         </p>
 
         <div className="rounded-md border border-zinc-800 p-3">
-          <OutcomeTable rows={outcomes} look="compact" />
+          <OutcomeTable rows={outcomes} money={d.money} look="compact" />
         </div>
 
         {copied && (

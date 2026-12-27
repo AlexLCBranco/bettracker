@@ -18,16 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-259 — Bug: "If this many win" shows R$ when the dutch is in H$
-**In short:** The last table of the Betting tool uses the same money sign as the rest of the page (H$ for hypothetical money).
-**Batch:** J
-**Why (owner, 2026-12-26, in Claude chat, with a picture):** "the last part of this should use hs not rs".
-**What:**
-1. Cause seen in the code: `src/components/OutcomeTable.tsx` formats with `formatBRL`, which always writes R$. Give it the tool's kind of money and format with `formatMoney`, like the rest of the page.
-2. Same in the copied picture. Look for any other `formatBRL` on that page and fix it the same way.
-**Tests:** unit / e2e: an H$ dutch shows no "R$" anywhere on the Betting tool page.
-**Estimate:** build ~15 min · suite ~2 min
-
 ### BT-260 — One closer for several banked bets at once
 **In short:** In "Add to a banked bet" several banked wins can be ticked, and the same closing bet is added to each of them in one go.
 **Batch:** J
