@@ -239,7 +239,12 @@ Blocked: waits for bettracker BT-247
 3. What Cancel does, in one undo step: the ladder is gone as a ladder. Its bets stay, as plain bets: the won bet it started from is a plain won bet again, in every count as before the ladder; the cashed-out bet is a plain cash-out bet with the stake it had. Nothing is deleted. The ladder is in no record of the Ladders page (not won, lost or cashed).
 4. A ladder that came from a double dutch's win, a PP or a rollover: the win is free again and its "Ladder ready" line comes back. One started from "Any amount": the amount goes back as money never put in. Money added to it (BT-180) becomes a waiting line again, as when a ladder ends.
 5. "Delete ladder" stays, and its question now names what it deletes in words: "This also deletes the won bet it started from (Morant 4 4q pts)."
-6. No total may move by a cent other than through the bets' own results: a test adds up every figure before the ladder and after the cancel and they must be the same.
+6. The cancel leaves a trace, so he always knows where money (or missing money) came from (owner, 2026-12-26: "just make sure to log the evenish somewhere somehow so i know where the money or absense of money came from"):
+   - every bet that was in the cancelled ladder keeps a small chip "Cancelled ladder" (kept on the bet, like `source`: it only links, no total reads it). Its hover and the bet's panel at the right say the whole story in one line, with the real amounts: "Was a ladder started from Morant 4 4q pts (won, paid R$ 2.020,00). Its first bet was cashed out Even-ish: R$ 2.020,00 in, R$ 1.800,00 back, -R$ 220,00. Cancelled 26/12/2026." A click on a name opens that bet.
+   - the cashed-out bet keeps its "Even" / "Even-ish" word and its own +/- as today, so the -R$ 220,00 (or the +) is on its row and in the day's net, never hidden.
+   - the Ladders page gets one quiet line under its record: "Cancelled: 1" that opens a list of them (date, what it started from, how it ended, the money in and back). Cancelled ladders are in no other figure there.
+   - "Cancelled ladder" is a filter word in the Bets search.
+7. No total may move by a cent other than through the bets' own results: a test adds up every figure before the ladder and after the cancel and they must be the same.
 **Tests:** unit: who is offered Cancel (waiting; from a win with no rung 2; first bet cashed at 100%, at 85%, at 70% → not offered; rung 2 lost → not offered); the bets and totals after a cancel equal those before the ladder. e2e: start from a win → Cancel → the bet is a plain Won row and the Ladders page has no ladder; Ctrl+Z brings the ladder back.
 **Estimate:** build ~75 min · suite ~4 min
 
