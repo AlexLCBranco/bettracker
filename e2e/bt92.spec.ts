@@ -39,7 +39,7 @@ test('BT-92: a day with bets has Slate, whiteboard and count buttons; they never
 
   // shown all the time, not only on hover; an empty day has none
   await expect(cell.getByTestId('cal-btn-nba')).toHaveAttribute('href', /layout=slate&on=2000-01-12/);
-  await expect(cell.getByTestId('cal-btn-football')).toHaveAttribute('href', /football\?date=2000-01-12/);
+  await expect(cell.getByTestId('cal-btn-football')).toHaveAttribute('href', /football\?day=2000-01-12&date=2000-01-12$/);
   await expect(cell.getByTestId('cal-btn-board')).toHaveAttribute('href', /\?date=2000-01-12/);
   await expect(cell.getByTestId('cal-btn-nba')).toHaveAttribute('title', 'NBA Slate, 12 Jan 2000');
   await expect(cell.getByTestId('cal-btn-bets')).toHaveText('2 bets');
