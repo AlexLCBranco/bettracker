@@ -173,6 +173,23 @@ A batch from the owner (2026-12-27, Claude chat, 23 numbered notes with pictures
 **Tests:** unit: the amount for a solo, a combination and a dutch rung; the sentence. e2e: the dotted step is over the lost rung.
 **Estimate:** build ~40 min · suite ~3 min
 
+### BT-280 — The climb: each rung's odds, picks centred and bigger, a dutch and a combination drawn apart
+**In short:** On the climb every rung shows its odds once, its picks sit centred and larger in the step, a combination is one box with "Combined 1.55" and a dutch is plain lines with "and/or" and "Dutch odds 1.55".
+**Batch:** O
+**Why (owner, 2026-12-27, picture of the climb of a 3-rung ladder: a solo, a dutch, a 3-leg combination):** "the odds for each rung should appear here somehow end centralizethe text of the rung and make it bigger according to the size of the ladder gimme some visuals". On the drawings shown in Claude chat: "B but dutch bets and combinations have to be different rung 2 is a dutch bet and rung 3 is a combination and they look the same"; "yeah 2 for combinations as long as the full combined odds show somewhere but for dutches i like \"and or\""; "A dont say numbers twice here".
+**What:**
+1. Where: `src/lib/ladderClimb.ts` (`stepNames`, `fitNames`), `src/components/LadderClimb.tsx`. The rules of BT-230 stay: the words are in the painted area, over the amount where that is too low, never cut.
+2. Centred and bigger: a rung's picks are centred in the width of its step, one pick per line. The type grows with fewer rungs and shrinks with more (the largest that fits every step of that ladder, one size for the whole chart, never under the app's smallest text size). The dim line of game names under the picks leaves the chart and goes into the step's hover.
+3. A combination rung is one bordered box: one line per leg, the pick at the left in its result's colour (BT-248), that leg's odds at the right; a thin line; last row "Combined" at the left and the rung's total odds at the right, in bold. The total is what the book paid (the bet's own total odds), never the legs multiplied.
+4. A dutch rung has no box: each split on its own line, pick at the left in its colour, the split's odds at the right, and the small words "and/or" on a line between the splits; under them "Dutch odds" and the dutch's total odds in bold. A dutch with single legs on the rung (BT-197): the singles as lines under the splits, each with "+" in front and its odds.
+5. A rung with one plain bet: the pick with its odds at its right, on one line.
+6. No number twice: a rung's odds are written only there, never also under "Rung n" at the bottom nor on the rise.
+7. The dotted next step (a planned or typed rung) is drawn the same way from what is typed.
+8. More than 5 rungs (where the chart names no rung today): unchanged, the hover of a step shows the rung drawn as above.
+**Chosen in Claude chat, not yet confirmed by the owner:** point 5 (where a one-bet rung's odds go), the game names moving to the hover, and point 8.
+**Tests:** unit: the lines of a solo, a dutch, a dutch with a single, a combination; the type size for 2, 3 and 5 rungs; no odds text under the rung names. e2e: the picture's ladder: rung 2 says "and/or" and "Dutch odds", rung 3 is a box ending in "Combined".
+**Estimate:** build ~90 min · suite ~4 min
+
 ### BT-275 — Analytics: the rows with result dots can be clicked
 **In short:** A click on a row like "MORE ASS · NBA — 7 bets 2–5" opens the list of those bets, and a click on one of its dots opens that bet.
 **Batch:** O
