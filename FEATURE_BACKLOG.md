@@ -106,7 +106,7 @@ A batch from the owner (2026-12-27, Claude chat, 23 numbered notes with pictures
 
 ### BT-272 — Tonight panel: pointing at "1 bet" shows the bets in small
 **In short:** Hovering the green "1 bet" / "3 bets" chip of a game opens a small pop-up with those bets.
-**Batch:** N
+**Batch:** A
 **Why (owner, 2026-12-27, picture of "Grizzlies @ Clippers" with the "1 bet" chip):** "hovering these bets should give me a mini version of the bets".
 **What:**
 1. Where: `src/components/DayRail.tsx`. The pop-up lists each bet on that game, one compact block each: the pick (for a combination, a ladder or a dutch: this game's leg first and bright, the others dim), its tag (Ladder rung 3, Dutch, Rollover, ×2), odds, stake, LIVE or PRE, and the result in its colour once it has one.
@@ -117,7 +117,7 @@ A batch from the owner (2026-12-27, Claude chat, 23 numbered notes with pictures
 
 ### BT-273 — "Ladder alive" box: no "Ladders: 3 dead" line
 **In short:** The box that says how much is riding on live ladders no longer counts the dead ones.
-**Batch:** N
+**Batch:** A
 **Why (owner, 2026-12-27, picture of the box "LADDER ALIVE 3,13u H$ 3.132,58 · Ladders: 3 dead"):** "dont show the dead ladders on this box".
 **What:**
 1. Find the box (the "Ladder alive" tile of the Bets page's header) and take the "Ladders: n dead" line out of it. Nothing takes its place; the box keeps its height in the row of boxes.
