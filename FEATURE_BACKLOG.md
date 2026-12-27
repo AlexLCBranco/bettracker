@@ -18,15 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-262 — The Football link names its day in a way footykit will keep reading
-**In short:** Nothing changes on screen: the Football button of a day keeps opening that day in footykit after footykit FK-148.
-**Batch:** A
-**Why (2026-12-26, Claude chat):** footykit FK-148 stops reading `date=` from an address on a fresh visit (a bookmark kept opening 14 Nov) and reads `day=` instead.
-**What:**
-1. `footballDayUrl` (`src/lib/dayLinks.ts`) writes both: `?day=<iso>&date=<iso>`. Before FK-148 footykit reads `date=`, after it reads `day=`, so this can ship in any order.
-**Tests:** unit: the address has both.
-**Estimate:** build ~10 min · suite ~1 min
-
 ### BT-263 — A ladder links to its board and to its SelfChat talk
 **In short:** Every ladder has two buttons side by side, "Board" and "Chat": one opens its board on the whiteboard, the other its messages in SelfChat.
 **Batch:** K

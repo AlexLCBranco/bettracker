@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-27
+- BT-262 — The Football link names its day in a way footykit will keep reading (v0.313.1)
+  Nothing changes on screen: every Football link opens its day in footykit both before and after footykit's own change (FK-148).
 - BT-261 — Tonight panel: a button for the NBA Slate and one for the football Slate (v0.313.0)
   The panel at the right has three bordered buttons under "Tonight", "NBA Slate ↗", "Football Slate ↗" and "Nightly ↗", each opening today's games in a new tab.
 - BT-260 — One closer for several banked bets at once (v0.312.0)

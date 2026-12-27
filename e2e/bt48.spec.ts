@@ -10,7 +10,7 @@ test('day header: NBA and Football marks with the day in their address', async (
   const nba = header.getByTestId('day-link-nba');
   const football = header.getByTestId('day-link-football');
   await expect(nba).toHaveAttribute('href', 'https://gauntlet-home.vercel.app/calendar?view=league&layout=slate&on=2000-01-02');
-  await expect(football).toHaveAttribute('href', 'https://gauntlet-home.vercel.app/football?date=2000-01-02');
+  await expect(football).toHaveAttribute('href', 'https://gauntlet-home.vercel.app/football?day=2000-01-02&date=2000-01-02');
   for (const a of [nba, football]) {
     await expect(a).toHaveAttribute('target', '_blank');
     await expect(a).toHaveAttribute('rel', 'noopener noreferrer');

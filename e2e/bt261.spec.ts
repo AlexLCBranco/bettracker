@@ -9,7 +9,7 @@ test('BT-261: "NBA Slate", "Football Slate" and "Nightly" are buttons with today
   await page.goto('/');
   const links = page.getByTestId('rail-links').getByRole('link');
   await expect(links).toHaveText(['NBA Slate ↗', 'Football Slate ↗', 'Nightly ↗']);
-  const urls = ['https://gauntlet-home.vercel.app/calendar?view=league&layout=slate&on=2026-10-22', 'https://gauntlet-home.vercel.app/football?date=2026-10-22', 'https://nba-nightly.vercel.app/'];
+  const urls = ['https://gauntlet-home.vercel.app/calendar?view=league&layout=slate&on=2026-10-22', 'https://gauntlet-home.vercel.app/football?day=2026-10-22&date=2026-10-22', 'https://nba-nightly.vercel.app/'];
   const tops = new Set<number>();
   for (const [i, url] of urls.entries()) {
     const a = links.nth(i);
