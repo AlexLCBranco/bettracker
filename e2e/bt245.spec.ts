@@ -31,7 +31,8 @@ test('BT-245: the Board button opens that ladder\'s board, playing or finished',
   await (await viewMenu(page)).getByRole('radio', { name: 'Real R$' }).click();
   await page.keyboard.press('Escape');
   await page.goto('/analytics?tab=calendar&month=2000-01');
-  await page.locator('[data-testid=cal-day][data-date="2000-01-05"]').click();
+  // the middle of the day is "1 ladder death", which opens the ladder (BT-251)
+  await page.locator('[data-testid=cal-day][data-date="2000-01-05"]').getByTestId('cal-net').click();
   const cards = page.getByTestId('panel-cards');
   await expect(cards.getByTestId('panel-card')).toHaveCount(3);
   await expect(cards.getByTestId('ladder-board')).toHaveCount(2);
