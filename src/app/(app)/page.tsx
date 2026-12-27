@@ -90,7 +90,7 @@ const scrollToDay = (date: string) => {
  * settle of the selected row the next one is selected.
  */
 function Bets() {
-  const { bets: all, loaded, suggestFor, form, dutchForm, moneyForm, lastUndo, dutchNotes, nba, skippedBets, watched, plannedBets, openNew, notify } = useApp();
+  const { bets: all, loaded, suggestFor, form, dutchForm, moneyForm, lastUndo, dutchNotes, nba, names, skippedBets, watched, plannedBets, openNew, notify } = useApp();
   // BT-114: a bet's NBA tip-off, to order the Today tab's "Finishing today" rows
   const startOf = useCallback((b: Bet) => betStart(b, nba.schedule, nba.teams), [nba]);
   const [scope] = useMoneyScope();
@@ -183,8 +183,8 @@ function Bets() {
   const order = useDayOrder();
   const days = useMemo(() => {
     const d = tabDays(filtered, tab, today, startOf);
-    return orderDays(gameFilter ? daysWithGame(d, gameFilter.key) : d, order.order, nba);
-  }, [filtered, tab, today, gameFilter, startOf, order.order, nba]);
+    return orderDays(gameFilter ? daysWithGame(d, gameFilter.key) : d, order.order, { ...nba, names });
+  }, [filtered, tab, today, gameFilter, startOf, order.order, nba, names]);
   const shown = useMemo(() => tabBets(days), [days]);
   const allKeys = useMemo(() => rowKeys(days), [days]);
   // BT-149: the half of a split shot drawn in the other half's row: the arrows skip it, and picking that row picks both

@@ -5,6 +5,7 @@ import { countBets, groupRows, inNormalRecord, recordBets, rowBets, wonRungs, ty
 import { comboHits, dutchHits } from './hits';
 import { ladderEnds, type LadderEnd } from './ladderEnds';
 import { profit, profitMoney } from './money';
+import type { GameHead } from './dayOrder';
 import type { DutchNotes } from './dutchNotes';
 import { sameHalves, togetherParts } from './splitShot';
 import { isFirst, twinRow } from './twice';
@@ -43,6 +44,8 @@ export interface DayGroup {
   asAdded?: BetRow[];
   /** BT-108: drawn without its day heading (the Today tab). */
   flat?: boolean;
+  /** BT-253: with the order on "By game", the line drawn over a game's first row; drawing only. */
+  heads?: ReadonlyMap<BetRow, GameHead>;
 }
 
 export interface DayRecord {

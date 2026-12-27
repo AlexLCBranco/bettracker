@@ -1,7 +1,7 @@
 // BT-203: the order of a day's bets in the table.
 import { describe, expect, it } from 'vitest';
 import { teamIndex, type NbaSchedule } from '@/lib/boxScore';
-import { DAY_ORDERS, orderDays, orderRows, readOrder, type DayOrder } from '@/lib/dayOrder';
+import { DAY_ORDERS, gameState, orderDays, orderRows, readOrder, type DayOrder } from '@/lib/dayOrder';
 import { rowKey } from '@/lib/dutch';
 import type { Bet, Leg } from '@/lib/types';
 import { rowKeys, tabDays } from '@/lib/view';
@@ -56,6 +56,42 @@ describe('the order of a day', () => {
     const mixed = [bet('a', { game: LATE }), bet('b', { game: EARLY }), bet('c', { game: LATE }), bet('d', { game: EARLY })];
     expect(orderRows(day(mixed).rows, 'game', DAY, same).map(rowKey)).toEqual(['bet:d', 'bet:b', 'bet:c', 'bet:a']);
     expect(orderRows(day(mixed).rows, 'start', DAY, same).map(rowKey)).toEqual(['bet:d', 'bet:c', 'bet:b', 'bet:a']);
+  });
+
+  it('BT-253: a heading per game with its start and its bets, then more than one game, then no game', () => {
+    const legs = [EARLY, LATE].map((game, i) => ({ id: `c${i}`, selection: 'x', game, sport: 'NBA', market: '', odds: 2, result: 'pending' }) as unknown as Leg);
+    const bets = [
+      bet('none'),
+      bet('combo', { type: 'combination', legs }),
+      bet('late', { game: LATE }),
+      bet('early', { game: EARLY }),
+      bet('early2', { game: '76ers vs Cavs' }),
+      bet('across1', { placedDate: BEFORE, gameDate: BEFORE, game: LATE, rolloverId: 'x', banked: true, result: 'won' }),
+      bet('across2', { game: EARLY, rolloverId: 'x' }),
+      bet('unknown', { game: 'Arsenal x Chelsea' }),
+    ];
+    const over = { ...ctx, schedule: { ...schedule, games: schedule.games.map((g) => (g[0] === '1' ? [...g, '', '112-118'] : g)) as NbaSchedule['games'] } };
+    const [d] = orderDays([day(bets)], 'game', over);
+    const heads = [...d!.heads!].map(([r, h]) => [h.name, h.start, h.final, h.count, rowKey(r)]);
+    expect(heads).toEqual([
+      ['76ers @ Cavs', '2026-11-20T23:00:00Z', true, 2, 'bet:early2'],
+      [LATE, '2026-11-21T01:30:00Z', false, 1, 'bet:late'],
+      ['Arsenal @ Chelsea', '', false, 1, 'bet:unknown'],
+      ['More than one game', '', false, 2, 'rollover:x'],
+      ['No game', '', false, 1, 'bet:none'],
+    ]);
+    expect(d!.rows.map(rowKey)).toEqual(['bet:early2', 'bet:early', 'bet:late', 'bet:unknown', 'rollover:x', 'bet:combo', 'bet:none']);
+    // one bet has its heading too; no other order has any
+    expect(orderDays([day([bet('a', { game: LATE })])], 'game', ctx)[0]!.heads!.size).toBe(1);
+    for (const o of DAY_ORDERS) if (o !== 'game') expect(orderDays([day(bets)], o, ctx)[0]!.heads, o).toBeUndefined();
+  });
+
+  it('BT-253: live only while it surely is; then "started" until there is a final score', () => {
+    const start = '2026-11-20T23:00:00Z';
+    const at = (h: number) => Date.parse(start) + h * 3_600_000;
+    expect([-1, 0, 1.9, 2, 30].map((h) => gameState({ start, final: false }, at(h)))).toEqual(['', 'live', 'live', 'started', 'started']);
+    expect(gameState({ start, final: true }, at(1))).toBe('final');
+    expect(gameState({ start: '', final: false }, at(1))).toBe('');
   });
 
   it('by start time: a start not known goes last', () => {

@@ -4,6 +4,7 @@
 
 import { useSyncExternalStore } from 'react';
 import { betGames, firstStart, hasStarted, startText } from '@/lib/dayRail';
+import { gameState, type GameHead } from '@/lib/dayOrder';
 import type { Bet } from '@/lib/types';
 import { useApp } from './AppProvider';
 
@@ -20,6 +21,14 @@ const watchClock = (cb: () => void) => {
     timer = undefined;
   };
 };
+
+/** BT-253: what a game's heading says of it, which turns by itself. */
+export const useGameState = (g: Pick<GameHead, 'start' | 'final'>) =>
+  useSyncExternalStore(
+    watchClock,
+    () => gameState(g, Date.now()),
+    () => '' as const,
+  );
 
 /** Null when no start is known. A row is drawn again only when its game starts. */
 export function useGameStart(bets: Bet[]): { text: string; title: string } | null {

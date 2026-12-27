@@ -18,18 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-253 — "By game" order: each game gets a small heading
-**In short:** With a day sorted "By game", a small line with the game's name sits over that game's bets.
-**Batch:** H
-**Why (owner, 2026-12-26, in Claude chat, with a picture of the order menu):** "order could be by game and the game gets a mini header".
-**What:**
-1. With the day order on "By game" (`src/lib/dayOrder.ts`, BT-203), each game's block starts with a thin heading row: the game as the rows write it ("Blazers @ Wizards"), its start time and LIVE / final when known, and the number of bets under it. Lower and quieter than the day band; it does not stick.
-2. Bets on more than one game (a combination, a rollover or ladder across games) go under a last heading "More than one game". Bets with no game: "No game".
-3. Drawing only: counts, totals, the arrow keys and Copy cards skip the heading rows. Every other order has no headings.
-4. The table's layer and width rules hold (BT-150, BT-151): the heading is one fixed height and is never cut.
-**Tests:** unit: the blocks and headings for a day with two games, a two-game combination and a bet with no game. e2e: pick "By game" → headings appear; pick "As added" → none.
-**Estimate:** build ~50 min · suite ~3 min
-
 ### BT-254 — A bet on a later part of the game can never be Pregame
 **In short:** A "More", 2nd-half or later-quarter bet is always Live: the form will not save it as Pregame.
 **Batch:** H

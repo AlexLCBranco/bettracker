@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-27
+- BT-253 — "By game" order: each game gets a small heading (v0.306.0)
+  With a day sorted "By game", a thin line over each game says its name, start, LIVE or Final and how many bets are under it; "More than one game" and "No game" come last.
 - BT-252 — A bet logged twice shows as two lines, not one "×2" line (v0.305.0)
   A no brainer logged twice is two rows, one under the other, each with its own amounts and a small "×2" chip; a change to one is still made on both.
 - BT-251 — Ladders are out of the normal record: they have their own (v0.304.0)
