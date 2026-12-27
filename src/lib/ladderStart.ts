@@ -127,11 +127,12 @@ export function dutchOrigin(chain: Pick<Bet, 'source' | 'ladder'>[], bets: Bet[]
   return { dutch: dutch[0]!.dutchId!, name: dutchName(notes[dutch[0]!.dutchId!], dutch, names), warning };
 }
 
-/** The name of the rollover or the one-sided dutch win a source points at; null when it is gone. */
+/** The name of the bet, the rollover or the one-sided dutch win a source points at; null when it is gone. */
 export function betWinName(source: BetSource | null | undefined, bets: Bet[], notes: DutchNotes, names?: NameCasing): string | null {
   if (source?.kind !== 'bet-win') return null;
   const of = chainOrder(betsOfWin(source, bets));
   if (!of.length) return null;
+  if (source.of === 'bet') return tidyText(of[0]!.betText || betLabel(of[0]!), names) || 'a bet';
   return source.of === 'rollover' ? rolloverName(notes[source.id], of, notes, names) : dutchName(notes[source.id], of, names);
 }
 
@@ -196,7 +197,7 @@ export function winNames(parts: { source: WinSource | null }[], o: NameInput, na
 export interface WinInfo {
   /** "PP 7, Batch 18/12", or the dutch's name. */
   name: string;
-  what: 'PP' | 'dutch' | 'rollover';
+  what: 'PP' | 'dutch' | 'rollover' | 'bet';
   /** What can ride. */
   paid: number;
   money: Money;

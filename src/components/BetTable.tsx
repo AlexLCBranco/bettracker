@@ -2335,7 +2335,7 @@ function BetRow({ b, twin, was, day, folds, selected, multi, desc, select, settl
               {shot ? shot.marks : <DescriptionMark rowKey={key} bets={[b]} control={desc} byHand={nested || !!link} />}
               <WouldaChip bet={b} fmt={inUnits} />
               {b.toLadder && (
-                <span className="ml-1.5 whitespace-nowrap rounded bg-indigo-500/15 px-1 align-[1px] text-[10px] font-bold leading-4 text-indigo-200" title={`${formatMoney(b.toLadder.amount, profitMoney(b.money))} of what this split paid went to a ladder: it counts there, not in the dutch`} data-testid="to-ladder">
+                <span className="ml-1.5 whitespace-nowrap rounded bg-indigo-500/15 px-1 align-[1px] text-[10px] font-bold leading-4 text-indigo-200" title={`${formatMoney(b.toLadder.amount, profitMoney(b.money))} of what this ${b.dutchId ? 'split' : 'bet'} ${b.dutchId ? 'paid' : 'won'} went to a ladder: it counts there, not in ${b.dutchId ? 'the dutch' : 'this bet'}`} data-testid="to-ladder">
                   → ladder
                 </span>
               )}

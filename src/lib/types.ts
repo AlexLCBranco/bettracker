@@ -127,7 +127,7 @@ export interface Bet {
   /** BT-212: one of two identical bets logged with one save, and which (src/lib/twice.ts); missing / null = a bet by itself. */
   pair?: Pair | null;
   /**
-   * BT-138: worked out from all the bets, never saved (src/lib/ladderMoney.ts). `toLadder`: on a won dutch split, how much
+   * BT-138: worked out from all the bets, never saved (src/lib/ladderMoney.ts). `toLadder`: on a won dutch split (BT-250: or a plain won bet), how much
    * of its payout went to a ladder; `fromWin`: on that ladder's first rung (BT-180: or the rung it was added to), how much of its stake came from there.
    * `profit` counts them, so the money is in one place only. Missing = none.
    */

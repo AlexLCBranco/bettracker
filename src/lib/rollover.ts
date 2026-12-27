@@ -502,8 +502,8 @@ export const ladderOf = (bets: Bet[]): Ladder => {
   return { goalRungs: l?.goalRungs ?? null, goalAmount: l?.goalAmount ?? null, taken: bets.some((b) => b.ladder?.taken), ...(l?.planned?.length ? { planned: l.planned } : {}), ...(l?.from?.length ? { from: l.from } : {}), ...(l?.anyAmount ? { anyAmount: true } : {}), ...(added.length ? { added } : {}) };
 };
 
-/** A won bet, or one cashed out in profit (not in a dutch or a chain), can become rung 1 of a new ladder. */
-export const canStartLadder = (b: Bet) => bankableResult(b) && !b.dutchId && !b.rolloverId;
+/** A won bet, or one cashed out in profit (not in a dutch or a chain, nor with its winnings on a ladder already: BT-250), can become rung 1 of a new ladder. */
+export const canStartLadder = (b: Bet) => bankableResult(b) && !b.dutchId && !b.rolloverId && !b.toLadder;
 
 /** The same, or a bet still pending: it is rung 1, being played. */
 export const canBeRungOne = (b: Bet) => canStartLadder(b) || (b.result === 'pending' && !b.dutchId && !b.rolloverId);

@@ -28,7 +28,7 @@ import { confidenceTime, readConfidence } from '../confidence';
 import { isOvertimeMark, legMark } from '../overtime';
 import { readPlanned, withPlanned } from '../ladderPlan';
 import { readSpecial, specialJSON } from '../occasion';
-import { isWinSource, readSource, readStart, sourceJSON } from '../betSource';
+import { isWinSource, movesMoney, readSource, readStart, sourceJSON } from '../betSource';
 import { pairJSON, readPair } from '../pair';
 import { readSplitFrom, splitFromJSON, type Swap, type SwapPlan } from '../splitShot';
 import { pastWins } from '../ladderReady';
@@ -774,27 +774,30 @@ export async function readDay(date: string): Promise<{ bets: Bet[]; ladderSeeds:
   const groups = (key: 'dutch_id' | 'rollover_id') => [...new Set(rows.map((r) => s(r[key])).filter(Boolean))];
   let dutches = groups('dutch_id');
   let chains = groups('rollover_id');
-  // BT-138: a dutch and the ladder its extra win started are read together, whichever is on the day: the money is shared
-  const links = (await c.execute(`SELECT DISTINCT rollover_id, source, ladder FROM bets WHERE rollover_id IS NOT NULL AND (source LIKE '%"dutch-win"%' OR ladder LIKE '%"dutch-win"%')`)).rows.flatMap((r) =>
+  // BT-138: a dutch and the ladder its extra win started are read together, whichever is on the day: the money is shared.
+  // BT-250: so are a won bet (`bet`) and the ladder its winnings started
+  const links = (await c.execute(`SELECT DISTINCT rollover_id, source, ladder FROM bets WHERE rollover_id IS NOT NULL AND (source LIKE '%"dutch-win"%' OR ladder LIKE '%"dutch-win"%' OR source LIKE '%"of":"bet"%' OR ladder LIKE '%"of":"bet"%')`)).rows.flatMap((r) =>
     // BT-180: the dutches whose win was joined or added to it too
-    [readSource(r.source), ...(readLadder(r.ladder)?.added ?? []).map((a) => a.source)].flatMap((from) => (from?.kind === 'dutch-win' ? [{ dutch: from.dutch, chain: s(r.rollover_id) }] : [])),
+    [readSource(r.source), ...(readLadder(r.ladder)?.added ?? []).map((a) => a.source)].flatMap((from) => (movesMoney(from) ? [{ dutch: from.kind === 'dutch-win' ? from.dutch : '', bet: from.kind === 'bet-win' ? from.id : '', chain: s(r.rollover_id) }] : [])),
   );
   // the parts of a split dutch too: a ladder its extra win started took from each
   for (const r of (await c.execute("SELECT DISTINCT dutch_id, split_from FROM bets WHERE dutch_id IS NOT NULL AND split_from LIKE '%\"dutch\"%'")).rows) {
     const whole = readSplitFrom(r.split_from)?.dutch;
-    if (whole) links.push(...links.filter((l) => l.dutch === whole && s(r.dutch_id) !== whole).map((l) => ({ dutch: s(r.dutch_id), chain: l.chain })));
+    if (whole) links.push(...links.filter((l) => l.dutch === whole && s(r.dutch_id) !== whole).map((l) => ({ dutch: s(r.dutch_id), bet: '', chain: l.chain })));
   }
-  for (let known = 0; dutches.length + chains.length > known; ) {
-    known = dutches.length + chains.length;
-    const linked = links.filter((l) => dutches.includes(l.dutch) || chains.includes(l.chain));
-    dutches = [...new Set([...dutches, ...linked.map((l) => l.dutch)])];
+  let own = rows.map((r) => s(r.id)).filter((id) => links.some((l) => l.bet === id));
+  for (let known = 0; dutches.length + chains.length + own.length > known; ) {
+    known = dutches.length + chains.length + own.length;
+    const linked = links.filter((l) => dutches.includes(l.dutch) || own.includes(l.bet) || chains.includes(l.chain));
+    dutches = [...new Set([...dutches, ...linked.map((l) => l.dutch)])].filter(Boolean);
+    own = [...new Set([...own, ...linked.map((l) => l.bet)])].filter(Boolean);
     chains = [...new Set([...chains, ...linked.map((l) => l.chain)])];
-    const where = [onDay, dutches.length && `dutch_id IN (${marks(dutches.length)})`, chains.length && `rollover_id IN (${marks(chains.length)})`].filter(Boolean).join(' OR ');
-    rows = (await c.execute({ sql: `SELECT * FROM bets WHERE ${where} ORDER BY ${BET_ORDER}`, args: [date, date, ...dutches, ...chains] })).rows;
+    const where = [onDay, dutches.length && `dutch_id IN (${marks(dutches.length)})`, chains.length && `rollover_id IN (${marks(chains.length)})`, own.length && `id IN (${marks(own.length)})`].filter(Boolean).join(' OR ');
+    rows = (await c.execute({ sql: `SELECT * FROM bets WHERE ${where} ORDER BY ${BET_ORDER}`, args: [date, date, ...dutches, ...chains, ...own] })).rows;
     dutches = groups('dutch_id');
     chains = groups('rollover_id');
   }
-  return { ladderSeeds: dutches.length + chains.length ? await listLadderSeeds() : [], ...(await withTexts(c, rows, [...dutches, ...chains])) };
+  return { ladderSeeds: rows.length ? await listLadderSeeds() : [], ...(await withTexts(c, rows, [...dutches, ...chains])) };
 }
 
 /**
@@ -811,7 +814,7 @@ export async function readLadders(): Promise<{ bets: Bet[]; batches: PPBatch[]; 
   const once = (ids: string[]) => [...new Set(ids)];
   const dutches = once(sources.flatMap((x) => (x.kind === 'dutch-win' ? [x.dutch] : x.kind === 'bet-win' && x.of === 'dutch' ? [x.id] : [])));
   const shots = once(sources.flatMap((x) => (x.kind === 'bet-win' && x.of === 'rollover' ? [x.id] : [])));
-  const own = once(rows.flatMap((r) => readLadder(r.ladder)?.from ?? []));
+  const own = once([...rows.flatMap((r) => readLadder(r.ladder)?.from ?? []), ...sources.flatMap((x) => (x.kind === 'bet-win' && x.of === 'bet' ? [x.id] : []))]);
   if (dutches.length + shots.length + own.length) {
     const also = [['dutch_id', dutches], ['rollover_id', shots], ['id', own]] as const;
     const where = [ladders, ...also.flatMap(([col, ids]) => (ids.length ? [`${col} IN (${marks(ids.length)})`] : []))].join(' OR ');

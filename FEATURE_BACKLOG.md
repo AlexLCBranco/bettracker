@@ -18,18 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-250 — New ladder "From a win": a tick to put in only the winnings
-**In short:** When a ladder starts from a won bet, a tick box lets it start with just what the bet won, and the stake stays out.
-**Batch:** G
-**Why (owner, 2026-12-26, in Claude chat, with a picture of the New ladder window):** "i should get the option of starting a ladder with just the winning of a bet as like a checkable box somehwere in here".
-**What:**
-1. In "New ladder" → "From a win" (`src/components/NewLadder.tsx`), under "Starts with": a tick box "Only the winnings (H$ 1.020,00)", off by default. On: "Starts with" becomes the bet's profit (2.020 paid on 1.000 → 1.020) and the line under reads "Only what this bet won goes on rung 2. Its H$ 1.000,00 stake stays yours."
-2. With the tick on, the won bet does NOT become rung 1: it stays a plain won bet in every count, and the ladder only links to it (source `bet-win`, as a won rollover does today), waiting for its first bet with the winnings as its money.
-3. The money rule must not count anything twice: the winnings move to the ladder the way a double dutch's extra win does (`src/lib/ladderMoney.ts`, BT-138). Build it on that rule; if it cannot hold this case without a new rule, stop and say so in the report instead of inventing one.
-4. A typed "Starts with" still wins over both, as today. Bonus-money wins: the winnings are already all that rides (`ridesOn`), so the tick is hidden there.
-**Tests:** unit: the amounts with the tick on and off, the bet's own counts unchanged with it on, no total moves twice. e2e: start a ladder with the tick on; the bet stays a plain won row and the ladder waits with the winnings.
-**Estimate:** build ~75 min · suite ~4 min
-
 ### BT-251 — Ladders are out of the normal record: they have their own
 **In short:** No ladder counts as a win or a loss in the normal record any more: a day says "1 ladder death" (or "1 ladder won") under its record, and ladders are counted only in the ladder record.
 **Batch:** G

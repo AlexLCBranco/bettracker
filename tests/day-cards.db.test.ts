@@ -172,3 +172,20 @@ describe('GET /api/cards', () => {
     for (const q of ['', '?date=20/11/2026', '?date=2026-02-31', `?date=${D1}&money=euros`]) expect((await get(q)).status).toBe(400);
   });
 });
+
+describe('BT-250: a won bet and the ladder its winnings started, on different days', () => {
+  it('are read together, whichever is on the day', async () => {
+    const [A, B, C] = ['2026-09-01', '2026-09-02', '2026-09-03'];
+    const won = await add({ betText: 'Won one', stake: 100, odds: 3, result: 'won', placedDate: A, gameDate: A });
+    const source = { kind: 'bet-win', of: 'bet', id: won.id };
+    await add({ betText: 'Rung', stake: 200, result: 'lost', rolloverId: 'ro-winnings', ladder: { goalRungs: null, goalAmount: null, taken: false }, source, placedDate: B, gameDate: B });
+    const nets = async (day: string) => dayCards(day, await db.readDay(day)).cards.map((c) => c.net);
+    // 200 won, moved to the ladder, lost there: it is off one day only
+    expect([await nets(A), await nets(B)]).toEqual([[0], [0]]);
+    // waiting for its first bet
+    const other = await add({ betText: 'Won two', stake: 100, odds: 3, result: 'won', placedDate: C, gameDate: C });
+    expect(await nets(C)).toEqual([200]);
+    await db.saveLadderSeed({ id: 'ro-w2', amount: 200, money: 'real', book: '', source: { kind: 'bet-win', of: 'bet', id: other.id }, goalRungs: null, goalAmount: null, createdAt: '2026-09-04T00:00:00.000Z' });
+    expect(await nets(C)).toEqual([0]);
+  });
+});

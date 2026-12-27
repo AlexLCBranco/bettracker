@@ -94,7 +94,7 @@ export interface PickWin extends Pick<ReadyWin, 'key' | 'amount' | 'name' | 'dat
   bet?: Bet;
 }
 
-const whatOf = (s: WinSource) => (s.kind === 'pp-win' ? 'PP' : s.kind === 'dutch-win' ? 'Double dutch' : s.of === 'rollover' ? 'Rollover' : 'Dutch');
+const whatOf = (s: WinSource) => (s.kind === 'pp-win' ? 'PP' : s.kind === 'dutch-win' ? 'Double dutch' : s.of === 'rollover' ? 'Rollover' : s.of === 'dutch' ? 'Dutch' : 'Bet');
 
 /** Every win a ladder can start from now, newest first. `wins`: the ones `readyWins` keeps. */
 export function pickWins(wins: ReadyWin[], bets: Bet[], names?: NameCasing): PickWin[] {

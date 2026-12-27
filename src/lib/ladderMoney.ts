@@ -9,13 +9,15 @@
 // marks, so every total follows, also when a filter shows only one of the two. The marks are never saved: they are
 // worked out again from the bets as they are, so a win that is gone, or a ladder that is deleted, moves nothing.
 // A ladder started with no bet in it yet (`LadderSeed`) has its money already: it is off the dutch from that moment.
+// BT-250: a plain won bet whose winnings only start a ladder is the same case: its stake is the part kept, its winnings the
+// extra. The marks, and so every total, are the dutch's.
 // The bankroll follows the real money and reads the bets without them (`unmarked`).
 
-import { profitMoney, winReturn } from './money';
-import { winKey } from './betSource';
+import { ownProfit, profitMoney, winReturn } from './money';
+import { movesMoney, winKey, type WinSource } from './betSource';
 import { joinedAdds } from './ladderAdds';
 import { seedParts, waitingSeeds, waitingWins, winLadders, withWaits, type LadderSeed } from './ladderSeed';
-import { asRung, chainLegs, chainOrder } from './rollover';
+import { asRung, bankableResult, chainLegs, chainOrder } from './rollover';
 import type { Bet, LadderAdd, Money } from './types';
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -77,23 +79,30 @@ export function dutchWin(dutch: Bet[]): DutchExtra | null {
   return dutch.some((b) => b.rolloverId && (b !== kept || b.ladder)) ? null : dutchExtra(dutch);
 }
 
-/** A dutch's win on a ladder: how much of that ladder's money it is, and the rung it went on, all its splits when that is a dutch (null: it still waits for one). */
+/** BT-250: what a won bet, or one cashed out in profit, won, when that alone starts a ladder; null for any other. A bonus one has nothing to split: its winnings are all it pays. */
+export function betWinnings(b: Bet | undefined): DutchExtra | null {
+  if (!b || !bankableResult(b) || b.money === 'bonus') return null;
+  const amount = ownProfit(b);
+  return amount > 0 ? { riding: [{ bet: b, amount }], amount, kept: b.stake, money: b.money, book: b.book } : null;
+}
+
+/** A dutch's (or a bet's, BT-250) win on a ladder: how much of that ladder's money it is, and the rung it went on, all its splits when that is a dutch (null: it still waits for one). */
 interface Claim {
-  dutch: string;
+  source: WinSource;
   ladder: string;
   amount: number;
   money: Money;
   rung: Bet[] | null;
 }
 
-/** What the ladders' rungs have of dutches' wins: their first stake, and what was joined or added to it (BT-180); oldest ladder first. */
-function dutchClaims(bets: Bet[]): Claim[] {
-  // the dutch a ladder started from; null: only money put in since is from one
-  const from = new Map<string, string | null>();
+/** What the ladders' rungs have of wins that are moved: their first stake, and what was joined or added to it (BT-180); oldest ladder first. */
+function winClaims(bets: Bet[]): Claim[] {
+  // the win a ladder started from; null: only money put in since is from one
+  const from = new Map<string, WinSource | null>();
   for (const b of bets) {
     if (!b.rolloverId || !b.ladder) continue;
-    if (b.source?.kind === 'dutch-win') from.set(b.rolloverId, from.get(b.rolloverId) ?? b.source.dutch);
-    else if (!from.has(b.rolloverId) && b.ladder.added?.some((a) => a.source?.kind === 'dutch-win')) from.set(b.rolloverId, null);
+    if (movesMoney(b.source)) from.set(b.rolloverId, from.get(b.rolloverId) ?? b.source);
+    else if (!from.has(b.rolloverId) && b.ladder.added?.some((a) => movesMoney(a.source))) from.set(b.rolloverId, null);
   }
   if (!from.size) return [];
   const rungs = new Map<string, Bet[]>();
@@ -105,7 +114,7 @@ function dutchClaims(bets: Bet[]): Claim[] {
     const start = from.get(ladder);
     const joined = first.ladder?.added ?? [];
     const claim = (add: LadderAdd, amount: number, at: number): Claim[] =>
-      add.source?.kind === 'dutch-win' && amount > 0 ? [{ dutch: add.source.dutch, ladder, amount, money: r[at]!.money, rung: legs[at]! }] : [];
+      movesMoney(add.source) && amount > 0 ? [{ source: add.source, ladder, amount, money: r[at]!.money, rung: legs[at]! }] : [];
     // a first stake typed smaller than what was joined holds only that much
     let left = first.stake;
     const joinedIn = joined.flatMap((a) => {
@@ -114,7 +123,7 @@ function dutchClaims(bets: Bet[]): Claim[] {
       return claim(a, amount, 0);
     });
     return [
-      ...(start ? [{ dutch: start, ladder, amount: left, money: first.money, rung: legs[0]! }] : []),
+      ...(start ? [{ source: start, ladder, amount: left, money: first.money, rung: legs[0]! }] : []),
       ...joinedIn,
       ...joinedAdds(r).flatMap((x) => claim(x.add, x.add.amount, x.at)),
     ];
@@ -124,7 +133,7 @@ function dutchClaims(bets: Bet[]): Claim[] {
 /** Dutch id -> the ladder started from it (the oldest one, should there ever be two). */
 export function dutchLadders(bets: Bet[]): Map<string, string> {
   const m = new Map<string, string>();
-  for (const c of dutchClaims(bets)) if (!m.has(c.dutch)) m.set(c.dutch, c.ladder);
+  for (const c of winClaims(bets)) if (c.source.kind === 'dutch-win' && !m.has(c.source.dutch)) m.set(c.source.dutch, c.ladder);
   return m;
 }
 
@@ -145,7 +154,7 @@ export function unmarked<T extends Pick<Bet, 'toLadder' | 'fromWin' | 'waits'>>(
  * (one whose ladder, or another from its win, has a bet is left out here). BT-180: and what waits for a running ladder's
  * next rung is marked on its last one (`waits`).
  */
-export const withLadderWins = (raw: Bet[], seeds: LadderSeed[] = []): Bet[] => withWaits(withDutchWins(unmarked(raw), seeds), seeds);
+export const withLadderWins = (raw: Bet[], seeds: LadderSeed[] = []): Bet[] => withWaits(withMovedWins(unmarked(raw), seeds), seeds);
 
 /** BT-186: a dutch rung's part of the win, over its splits by their stakes, to the cent. */
 function shareOut(rung: Bet[], amount: number): [string, number][] {
@@ -158,14 +167,14 @@ function shareOut(rung: Bet[], amount: number): [string, number][] {
   });
 }
 
-function withDutchWins(bets: Bet[], seeds: LadderSeed[]): Bet[] {
+function withMovedWins(bets: Bet[], seeds: LadderSeed[]): Bet[] {
   const waiting = waitingSeeds(seeds, bets, winLadders(bets));
   const goesTo = new Map(waitingWins(waiting, bets));
   const held = (s: LadderSeed) =>
-    seedParts(s).flatMap((p): Claim[] => (p.source?.kind === 'dutch-win' ? [{ dutch: p.source.dutch, ladder: goesTo.get(winKey(p.source))!, amount: p.amount, money: s.money, rung: null }] : []));
-  const all = [...dutchClaims(bets), ...waiting.flatMap(held)];
+    seedParts(s).flatMap((p): Claim[] => (movesMoney(p.source) ? [{ source: p.source, ladder: goesTo.get(winKey(p.source))!, amount: p.amount, money: s.money, rung: null }] : []));
+  const all = [...winClaims(bets), ...waiting.flatMap(held)];
   if (!all.length) return bets;
-  const wanted = new Set(all.map((c) => c.dutch));
+  const wanted = new Set(all.flatMap((c) => (c.source.kind === 'dutch-win' ? [c.source.dutch] : [])));
   // a dutch whose shot was split since (src/lib/splitShot.ts) is several: the ladder's money came from every part
   const dutches = new Map<string, Map<string, Bet[]>>();
   for (const b of bets) {
@@ -174,10 +183,12 @@ function withDutchWins(bets: Bet[], seeds: LadderSeed[]): Bet[] {
     const parts = dutches.get(of) ?? new Map<string, Bet[]>();
     dutches.set(of, parts.set(b.dutchId!, [...(parts.get(b.dutchId!) ?? []), b]));
   }
+  const extrasOf = (s: WinSource): DutchExtra[] =>
+    s.kind === 'dutch-win' ? [...(dutches.get(s.dutch)?.values() ?? [])].flatMap((d) => dutchExtra(d) ?? []) : [betWinnings(bets.find((b) => s.kind === 'bet-win' && b.id === s.id)) ?? []].flat();
   const out = new Map<string, { amount: number; ladder: string }>();
   const onRung = new Map<string, { rung: Bet[]; amount: number }>();
-  for (const { dutch, ladder, amount: start, money, rung } of all) {
-    const extras = [...(dutches.get(dutch)?.values() ?? [])].flatMap((d) => dutchExtra(d) ?? []);
+  for (const { source, ladder, amount: start, money, rung } of all) {
+    const extras = extrasOf(source);
     const extra = extras[0] && { money: extras[0].money, riding: extras.flatMap((e) => e.riding) };
     if (!extra || money !== extra.money) continue;
     let left = start;

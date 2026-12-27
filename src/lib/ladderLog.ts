@@ -18,7 +18,8 @@ export const LADDER_FROM_LABEL: Record<LadderFromKind, string> = { dutch: 'Doubl
 const KIND: Record<WinSource['kind'], LadderFromKind> = { 'dutch-win': 'dutch', 'pp-win': 'pp', 'bet-win': 'win' };
 export const ladderFromKind = (chain: Bet[]): LadderFromKind => {
   const s = ladderSource(chain);
-  return s ? KIND[s.kind] : 'bet';
+  // BT-250: a won bet's winnings only: a plain bet all the same
+  return s && !(s.kind === 'bet-win' && s.of === 'bet') ? KIND[s.kind] : 'bet';
 };
 
 export interface LadderItem {

@@ -769,7 +769,7 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
         {win && (
           <div className="space-y-1 rounded-md border border-indigo-500/40 bg-indigo-500/10 px-3 py-2 text-sm text-indigo-200" data-testid="from-win">
             <p>
-              From {win.name}: {win.kept != null ? 'its extra win' : 'it'} paid <b className={MONEY_TEXT[win.money] || 'text-white'}>{formatMoney(win.paid, win.money)}</b>.{' '}
+              From {win.name}: {win.what === 'bet' ? 'it won' : win.kept != null ? 'its extra win paid' : 'it paid'} <b className={MONEY_TEXT[win.money] || 'text-white'}>{formatMoney(win.paid, win.money)}</b>.{' '}
               {ladderOn && joined.length > 0 && (
                 <span data-testid="win-joined">
                   With <b className={MONEY_TEXT[win.money] || 'text-white'}>{formatMoney(sumAdds(joined), win.money)}</b> from {joinedFrom(joined)}.{' '}

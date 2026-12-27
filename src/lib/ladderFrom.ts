@@ -52,6 +52,8 @@ export const rowPath = (key: string) => `/?sel=${encodeURIComponent(key)}`;
 
 const inLog = (key: string, bets: Bet[]) => ({ row: { key, bets }, path: rowPath(key) });
 
+const wonBet = (b: Bet) => (b.result === 'won' ? 'Won bet' : b.result === 'cash-out' ? 'Cashed-out bet' : 'Bet');
+
 /** A ladder's bets, or what stands for them; `id`: to know a bet that is on it. */
 type StartChain = (Pick<Bet, 'source' | 'ladder'> & { id?: string })[];
 
@@ -72,7 +74,7 @@ export function startedFrom(chain: StartChain, o: FromInput): StartedFrom | null
     const from = betWinOrigin(chain, bets, dutchNotes, names);
     if (!from) return null;
     const outcome = source.of === 'rollover' ? chainSummary(from.bets, bets).outcome : null;
-    return { what: `Won ${source.of}`, title: from.name, name: called(from.name, source.of), how: outcome ? CHAIN_HOW[outcome] : endedText(from.bets), ...inLog(from.key, from.bets), warning: from.warning };
+    return { what: source.of === 'bet' ? wonBet(from.bets[0]!) : `Won ${source.of}`, title: from.name, name: source.of === 'bet' ? from.name : called(from.name, source.of), how: outcome ? CHAIN_HOW[outcome] : endedText(from.bets), ...inLog(from.key, from.bets), warning: from.warning };
   }
   const ids = chain.find((b) => b.ladder)?.ladder?.from ?? [];
   const own = ids.flatMap((id) => bets.find((b) => b.id === id) ?? []);
@@ -80,7 +82,7 @@ export function startedFrom(chain: StartChain, o: FromInput): StartedFrom | null
   const name = own.map((b) => tidyText(b.betText || betLabel(b), names) || 'a bet').join(' + ');
   // a bet that is on the ladder is its first rung; any other was only copied from
   const rung = chain.some((b) => b.id === own[0]!.id);
-  const what = !rung ? (own.length > 1 ? 'Picked bets' : 'Picked bet') : own[0]!.result === 'won' ? 'Won bet' : own[0]!.result === 'cash-out' ? 'Cashed-out bet' : 'Bet';
+  const what = !rung ? (own.length > 1 ? 'Picked bets' : 'Picked bet') : wonBet(own[0]!);
   return { what, title: name, name, how: endedText(own), ...inLog(`bet:${own[0]!.id}`, own), warning: null };
 }
 

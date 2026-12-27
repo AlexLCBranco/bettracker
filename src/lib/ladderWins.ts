@@ -1,9 +1,10 @@
 // The wins that start a ladder besides a double dutch win and a PP: a finished rollover that won, and a dutch won on one
 // side. Their payout is his own money already counted where it was won, so the ladder only links to it (like a PP's):
 // its first stake is a stake like any other. A won single bet or combination needs none of this: it becomes rung 1.
+// BT-250: unless only its winnings start the ladder: then it stays a plain bet, and they are moved (src/lib/ladderMoney.ts).
 
 import type { BetWinSource } from './betSource';
-import { dutchExtra } from './ladderMoney';
+import { betWinnings, dutchExtra } from './ladderMoney';
 import { ownProfit } from './money';
 import { bankableResult, chainLegs, chainSummary, isLadder, ridesOn } from './rollover';
 import type { Bet, Money } from './types';
@@ -37,7 +38,7 @@ export function dutchOneWin(dutch: Bet[]): BetWin | null {
 }
 
 /** The bets a source of this kind points at. */
-export const betsOfWin = (s: BetWinSource, bets: Bet[]) => bets.filter((b) => (s.of === 'rollover' ? b.rolloverId : b.dutchId) === s.id);
+export const betsOfWin = (s: BetWinSource, bets: Bet[]) => bets.filter((b) => (s.of === 'bet' ? b.id : s.of === 'rollover' ? b.rolloverId : b.dutchId) === s.id);
 
 /** The win as it is now; null when it is gone. */
-export const betWin = (s: BetWinSource, bets: Bet[]): BetWin | null => (s.of === 'rollover' ? rolloverWin : dutchOneWin)(betsOfWin(s, bets));
+export const betWin = (s: BetWinSource, bets: Bet[]): BetWin | null => s.of === 'bet' ? betWinnings(betsOfWin(s, bets)[0]) : (s.of === 'rollover' ? rolloverWin : dutchOneWin)(betsOfWin(s, bets));

@@ -23,7 +23,7 @@ export function useStartLadder() {
   return (from: LadderFrom) => {
     // BT-212: won by one of two identical dutches or shots
     const s = from.source;
-    const id = s.kind === 'dutch-win' ? s.dutch : s.kind === 'bet-win' ? s.id : null;
+    const id = s.kind === 'dutch-win' ? s.dutch : s.kind === 'bet-win' && s.of !== 'bet' ? s.id : null;
     const other = id && twinGroup(id, bets, dutchNotes);
     const twin = other ? ladderWins.get(winKey(s.kind === 'dutch-win' ? { ...s, dutch: other } : { ...s, id: other } as typeof s))?.from : undefined;
     const won = bets.filter((b) => (s.kind === 'bet-win' && s.of === 'rollover' ? b.rolloverId : b.dutchId) === id);

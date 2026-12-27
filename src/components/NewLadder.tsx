@@ -16,6 +16,7 @@ import { goalStart, readGoal } from '@/lib/ladderGoal';
 import { joinPlan, pendingStarts } from '@/lib/ladderLegs';
 import { tidyText } from '@/lib/tidy';
 import type { Bet, Money } from '@/lib/types';
+import { betWinnings } from '@/lib/ladderMoney';
 import { readStake } from '@/lib/units';
 import type { BetForm } from '@/lib/form';
 import { useApp, type BetFrom, type LadderStart } from './AppProvider';
@@ -25,6 +26,7 @@ import { MoneySelect } from './Money';
 import { MONEY_TEXT } from './moneyStyle';
 import { dutchLadderPath } from './useOpenLadder';
 import type { Rollover } from './useRollover';
+import { useTwice } from './useTwice';
 
 /** Wins listed before typing in the search box narrows them. */
 const SHOWN = 50;
@@ -45,6 +47,7 @@ function useFirstBet() {
 export function NewLadder({ rollover, onClose }: { rollover: Rollover; onClose(): void }) {
   const { bets, ladderWins, waitingLadders, names, units, appSettings, saveLadderSeed } = useApp();
   const firstBet = useFirstBet();
+  const twice = useTwice();
   const wins = useMemo(
     () => pickWins(readyWins([...ladderWins.values()], bets, waitingLadders.flatMap(seedWins)), bets, names),
     [ladderWins, bets, waitingLadders, names],
@@ -56,6 +59,8 @@ export function NewLadder({ rollover, onClose }: { rollover: Rollover; onClose()
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const [search, setSearch] = useState('');
   const [key, setKey] = useState<string | null>(null);
+  // BT-250: only what the won bet won goes in: the bet stays a plain one
+  const [onlyWon, setOnlyWon] = useState(false);
   const [amount, setAmount] = useState('');
   const [money, setMoney] = useState<Money>('real');
   // null until typed: the default goal, in units of the ladder's money (BT-188)
@@ -81,14 +86,16 @@ export function NewLadder({ rollover, onClose }: { rollover: Rollover; onClose()
     setTicked(next);
     setError('');
   };
+  const winnings = betWinnings(picked?.bet);
+  const apart = onlyWon ? winnings : null;
   // a won bet is rung 1 itself: all it paid rides
-  const bet = picked?.bet;
+  const bet = apart ? undefined : picked?.bet;
   const moneyNow = picked ? picked.money : (chosen[0]?.money ?? (how === 'pending' ? 'real' : money));
   const goal = goalPick ?? goalStart(appSettings.goalUnits, moneyNow, units.unitSizes);
   const read = plan?.ok ? readStake(amount, plan.money, units.unitSizes) : null;
   const pick = (w: PickWin) => {
     setKey(w.key);
-    setAmount(String(w.amount));
+    setAmount(String((onlyWon && betWinnings(w.bet)?.amount) || w.amount));
     setError('');
   };
   const go = (now: boolean) => {
@@ -116,7 +123,16 @@ export function NewLadder({ rollover, onClose }: { rollover: Rollover; onClose()
     if (picked && typed.money !== picked.money) return setError(`That win paid in ${MONEY_SYMBOL[picked.money]}`);
     const from = picked?.win?.from;
     const seed: LadderSeed = { id: newRolloverId(), amount: typed.amount, money: typed.money, book: from?.prefill.book ?? '', source: from?.source ?? null, ...goals, createdAt: new Date().toISOString() };
-    if (now) firstBet(seed);
+    if (apart) {
+      // BT-212: won twice: each one's winnings are a ladder of its own; the form is for the first
+      let first = true;
+      void twice.each('Start a ladder', [picked!.bet!], ([x]) => {
+        const own: LadderSeed = { ...seed, id: newRolloverId(), book: x!.book, source: { kind: 'bet-win', of: 'bet', id: x!.id } };
+        if (now && first) firstBet(own);
+        else saveLadderSeed(own);
+        first = false;
+      });
+    } else if (now) firstBet(seed);
     else saveLadderSeed(seed);
     onClose();
   };
@@ -236,6 +252,20 @@ export function NewLadder({ rollover, onClose }: { rollover: Rollover; onClose()
             </Label>
           </div>
         )}
+        {winnings && (
+          <label className="flex w-fit items-center gap-1.5 text-sm text-zinc-300" title="On: the bet stays a plain won bet, and the ladder starts with what it won. Off: the bet becomes rung 1.">
+            <input
+              type="checkbox"
+              checked={onlyWon}
+              onChange={(e) => {
+                setOnlyWon(e.target.checked);
+                setAmount(String(e.target.checked ? winnings.amount : picked!.amount));
+                setError('');
+              }}
+            />
+            Only the winnings ({formatMoney(winnings.amount, winnings.money)})
+          </label>
+        )}
         {chosen.length > 0 && (
           <label className="flex w-fit items-center gap-1.5 text-sm text-zinc-300" title="On: the ladder is a copy of the picks, with its own stake. Off: the bets become the ladder and leave the log.">
             <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />
@@ -247,6 +277,7 @@ export function NewLadder({ rollover, onClose }: { rollover: Rollover; onClose()
             {!plan.ok ? plan.error : `${plan.legs} ${plan.legs === 1 ? 'leg' : 'legs'} @ ${formatOdds(plan.odds, 2)}${read?.ok && read.amount > 0 ? `: ${formatMoney(read.amount, plan.money)} pays ${formatMoney(Math.round(read.amount * (plan.odds - (plan.money === 'bonus' ? 1 : 0)) * 100) / 100, profitMoney(plan.money))}` : ''}. One miss ends it.`}
           </p>
         )}
+        {apart && <p className="text-sm text-zinc-400">Only what this bet won goes on rung 1. Its {formatMoney(apart.kept, apart.money)} stake stays yours.</p>}
         {bet && <p className="text-sm text-zinc-400">This bet becomes rung 1. All it paid goes on rung 2.</p>}
         {moneyNow === 'bonus' && <p className="text-sm text-amber-300">Bonus money: when rung 1 wins, only its winnings go on, as R$.</p>}
         {error && (
