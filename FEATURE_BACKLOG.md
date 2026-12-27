@@ -199,7 +199,7 @@ A batch from the owner (2026-12-27, Claude chat, 23 numbered notes with pictures
 2. A click on the row opens its bets with the app's usual list of bets for a breakdown line; if that list has no pop-up yet, it opens the Bets page filtered to them.
 3. Each dot is its own target: the hover says the bet (pick · odds · result · day) and a click opens that bet.
 4. The row shows it is clickable (pointer, a light hover tint), with no change to its size.
-**Chosen in Claude chat, not yet confirmed by the owner:** what the click opens (he only said "clickable").
+**Owner, 2026-12-27, on what the clicks open (row → its bets, dot → that bet):** "ok".
 **Tests:** e2e: click a row → its bets, the same count as the row says; click the last dot → that bet.
 **Estimate:** build ~40 min · suite ~3 min
 
@@ -217,7 +217,21 @@ A batch from the owner (2026-12-27, Claude chat, 23 numbered notes with pictures
 **Tests:** unit: the nickname table, a same-names pair, a taught name; "Wemby" with two Wembanyamas in the box → still asks. e2e: teach one name, the three lines are read.
 **Estimate:** build ~60 min · suite ~3 min
 
-### BT-277 — A game after midnight belongs to the day before, everywhere (and the day turns at 6:00)
+### BT-281 — A live bet shows the minutes the player played after it was placed
+**In short:** A bet on a later part of the game says how long the player was on the floor after you placed it, like "played 9 min after the bet".
+**Batch:** P
+**Why (owner, 2026-12-27, in Claude chat):** "i wanna see the time played after i placed the bet too"; asked what he meant: "players minutes after i placed the bet dont know how to make the more bets automatic i usually plcae the bet while the player is out of the game but it varies maybe those have to be manual".
+**What:**
+1. Where it shows: beside "had 25 → needs 29" on the row, in the bet's panel at the right, and in the numbers behind "What happened" (BT-257, `src/lib/extras.ts`): "played 9 min after the bet". A player's bets only.
+2. By itself, for a bet on a whole period placed before it started (1Q to 4Q, 1H, 2H, OT): the player's minutes in those periods, from the box score, only where the box score has minutes by period (`src/lib/playerBox.ts`; say in the report whether ESPN gives them). Not there: nothing is shown, never a guess.
+3. A "More" bet (placed in the middle of a period): by hand. Next to "Had coming in" (BT-207) a small box "Min coming in": the minutes the player had when he placed it. The app then says his final minutes minus that. The "@more …" ending takes it too ("@more 5 min left in 3q had 18 min 24"; pick the shortest form that cannot be misread and say it in the form's hint). Empty box: nothing is shown.
+4. Look once at what ESPN's play list gives: if every play has a time of day and the substitutions are in it, the box can be filled by itself from the time the bet was saved, shown as "estimated" and his to change. If either is missing or unsure, leave it by hand and say so in the report; do not build a guess.
+5. Like "had": kept on the leg (and on a solo bet), copied by "Copy from a bet…" only with a settled bet, read by no total or money figure.
+6. Analytics, "Part of game": no new figure now.
+**Tests:** unit: minutes after for a 4Q bet with and without minutes by period; a More bet with and without "Min coming in". e2e: type "Min coming in" 24 on a More bet whose player ended on 33 → "played 9 min after the bet".
+**Estimate:** build ~70 min · suite ~3 min
+
+### BT-277 — A game after midnight belongs to the day before, everywhere
 **In short:** A game that starts at 00:30 counts as the night before in the Tonight panel and in the bet's Game date, as the rest of the app already counts it.
 **Batch:** P
 **Why (owner, 2026-12-27, picture of the Tonight panel of Sun 27 Dec listing "00:30 Grizzlies @ Clippers · 1 bet" over the 27th's games):** "same time rules for this day ends/starts at 6am this grizzlies clippers game is from yesterday".
@@ -226,9 +240,8 @@ A batch from the owner (2026-12-27, Claude chat, 23 numbered notes with pictures
 2. Rule: a game's day is the app day of its start (`appDay`, `src/lib/ramble.ts`). When a leg's game is found on the NBA schedule or the football slate, the form's Game date is set to that app day by itself; under the box, small: "starts 00:30 on 27 Dec, counts as 26 Dec". He can still change it.
 3. The Tonight panel, the day's heading in the table, the calendar and "By game" all put a bet on its game's app day.
 4. Bets already saved one day late (game found on the schedule, start before the day's turn, Game date the calendar day): listed under "Fix old bets" with one button "Move these to their night"; nothing is moved without that click.
-5. The hour: he says 6:00 here; the app has 5:00 since BT-43 (`DAY_START_HOUR` in `src/lib/dates.ts`). Make it 6:00 for the whole app, and check that nothing else writes "5".
-**Chosen in Claude chat, not yet confirmed by the owner:** moving the whole app's day turn from 5:00 to 6:00 on the strength of "6am" in this note.
-**Tests:** unit: the app day of 00:30, 05:59, 06:00; the Game date set from a schedule game; the fix list. e2e: a bet on a 00:30 game is in the night before's Tonight list, not the next day's.
+5. The hour stays 5:00 (`DAY_START_HOUR`, BT-43). His note said "6am"; asked, he answered "5am my mistake".
+**Tests:** unit: the app day of 00:30, 04:59, 05:00; the Game date set from a schedule game; the fix list. e2e: a bet on a 00:30 game is in the night before's Tonight list, not the next day's.
 **Estimate:** build ~60 min · suite ~4 min
 
 ### BT-278 — The feed for the Slate says a bet logged twice as two bets
