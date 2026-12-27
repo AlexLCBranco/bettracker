@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-27
+- BT-258 — Betting tool "Copy picture": small, tight and clear (v0.311.0)
+  The copied picture is one narrow card: the total stake, odds and ladder rung in its first line, the three boxes, each selection once, and "If this many win", ready to paste at reading size.
 - BT-257 — "What happened" says more: shots, percentage, turnovers, team numbers (v0.310.0)
   Under the number of a finished NBA bet are the shots, turnovers or both teams' numbers behind it, a "Potential assists" box on assists bets, and "You typed 24 pts · box score says 26" with "Use 26" and "Keep 24" when they differ.
 - BT-256 — Pregame moneyline: an early lead wins the bet, NBA 20+ points, football 2 goals (v0.309.0)

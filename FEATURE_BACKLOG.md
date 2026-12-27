@@ -18,23 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-258 — Betting tool "Copy picture": small, tight and clear
-**In short:** The picture copied from the Betting tool is a compact card that reads well when pasted on the whiteboard or in SelfChat.
-**Batch:** J
-**Why (owner, 2026-12-26, in Claude chat, with the copied picture and the screenshot he pasted on the whiteboard instead):** "the copied dutch or bet or rung whatever this is sucks cause like most of the time im pasting this into either the gauntlet or selfchat i need this to be as clear as possible but with spacing in mind".
-**What:**
-1. Today "Copy picture" (BT-122, `src/app/(app)/betting-tool/page.tsx`) draws the selections at the left AND the results at the right, about 1900px wide with large empty areas; the selections are then written twice. He took his own screenshot of the right side instead.
-2. New picture, one column, about 760px wide, no empty band:
-   - one heading line: the dutch's name (or "Dutch"), total stake, combined odds, and "rung 2 of <ladder>" when it is for a ladder;
-   - the three boxes (every selection returns · profit if 1 wins · combined odds) in one row, tight;
-   - the table Selection · Odds · Stake · Share · Returns;
-   - "If this many win" under it.
-   No left column, no notes line ("Lower odds get more of the stake…"), padding of 12px.
-3. Text never smaller than 14px at that width, so it stays readable when the whiteboard scales it down. Nothing is cut with "…".
-4. The page on screen does not change; only the picture.
-**Tests:** unit: the picture's content for a 2-selection dutch (no selection listed twice). e2e: Copy picture → the PNG is at most 800px wide.
-**Estimate:** build ~50 min · suite ~3 min
-
 ### BT-259 — Bug: "If this many win" shows R$ when the dutch is in H$
 **In short:** The last table of the Betting tool uses the same money sign as the rest of the page (H$ for hypothetical money).
 **Batch:** J

@@ -8,6 +8,7 @@ import { CopyFromBet } from '@/components/CopyFromBet';
 import { OutcomeTable } from '@/components/OutcomeTable';
 import { copyPng } from '@/components/copyAsImage';
 import { drawPng, PICTURE_COPIED } from '@/components/picture';
+import { ToolPicture } from '@/components/ToolPicture';
 import { useHiddenLadder, useOpenLadder } from '@/components/useOpenLadder';
 import { betLabel, newDutchDraft } from '@/lib/dutch';
 import { copiedText, editLine, INITIAL_TOOL, loadTool, saveTool, toolWithDutch, withCopied, type ToolState } from '@/lib/dutchCopy';
@@ -22,7 +23,8 @@ import { sharedUsed, showsLegs, splitCalc, type LegText, type SplitText } from '
 import { formatPercent } from '@/lib/stats';
 import { lineNav, type NavBox } from '@/lib/lineNav';
 import { RESULT_LABEL } from '@/lib/types';
-import { chainSummary, isLadder, tierOf } from '@/lib/rollover';
+import { chainSummary, isLadder, rungsOf, tierOf } from '@/lib/rollover';
+import { toolPicture } from '@/lib/toolPicture';
 
 const blank = (id: number, format: OddsFormat = 'auto'): SplitText => ({
   id,
@@ -235,7 +237,7 @@ function Tool() {
 
   const shared = s.shared ?? [];
 
-  /** The results side, on screen and in the picture (BT-122). */
+  /** The results side. */
   const resultView =
     mode === 'target' ? (
       <>{targetMessage || !solved || !missing ? (
@@ -314,35 +316,29 @@ function Tool() {
           )}</>
     );
 
-  // ---- BT-122: "Copy picture": the filled-in selections and the results side as one PNG ----
+  // ---- BT-122, BT-258: "Copy picture": the dutch as one small PNG (src/lib/toolPicture.ts) ----
   const [copying, setCopying] = useState(false);
   const canPicture = used.length > 0;
-  const pictureRows = s.rows.filter((r) => calcs.get(r.id)!.used || r === missing);
   const copyPicture = async () => {
     if (copying || !canPicture) return;
-    const selections: PictureSelection[] = pictureRows.map((r) => {
-      const c = calcs.get(r.id)!;
-      const n = s.rows.indexOf(r) + 1;
-      const needs = r === missing ? (solved ? `needs ${formatOdds(solved.needed, 2)}` : 'solving') : null;
-      const legs = (r.legs ?? []).filter((l) => l.name.trim() || l.odds.trim());
-      return {
-        name: r.name.trim() || `Selection ${n}`,
-        odds: !c.combo && needs ? needs : shownOdds(r.odds, r.format),
-        legs: legs.map((l, k) => ({ name: l.name.trim() || `Leg ${k + 2}`, odds: shownOdds(l.odds, l.format) })),
-        total: c.combo ? (needs ?? `${Number.isFinite(c.odds) ? formatOdds(c.odds, 2) : '?'}${c.estimated ? ' (estimated)' : ''}`) : undefined,
-      };
+    const target = mode === 'target';
+    const rows = s.rows.filter((r) => calcs.get(r.id)!.used || r === missing);
+    const missingOdds = solved ? (foundP?.decimal ?? solved.needed) : null;
+    const split = target ? (solved && stake > 0 ? dutch(stake, withMissing(missingOdds!), s.step) : null) : ok;
+    const picture = toolPicture({
+      name: copied?.name,
+      rung: onLadder && rolloverId ? { n: rungsOf(chain).length + (rung ? 0 : 1), ladder: dutchNotes[rolloverId]?.name ?? undefined } : undefined,
+      stake,
+      fmt,
+      rows: rows.map((r) => (r === missing ? { name: splitName(r), odds: missingOdds, mark: solved ? (foundP ? 'found' : 'needed') : undefined } : { name: splitName(r), odds: (target ? ownOdds : oddsValues)[byId.get(r.id)!]! })),
+      result: split && !('error' in split) ? split : null,
+      why: target ? (targetMessage ?? undefined) : ok ? undefined : ERROR_TEXT[(result as { error: DutchError }).error],
+      outcomes: target ? [] : outcomes,
+      target: target ? { odds: targetP?.decimal ?? null, needed: solved?.needed, real: solved && foundP ? combinedOdds(withMissing(foundP.decimal)) : undefined } : undefined,
     });
-    const sharedShown = sharedUsed(s.shared).map((l, k) => ({ name: l.name.trim() || `Shared leg ${k + 1}`, odds: shownOdds(l.odds, l.format) }));
-    const stakeLine = Number.isFinite(stake) && stake > 0 ? `Total stake ${fmt(stake)}` : null;
     setCopying(true);
     try {
-      await copyPng(() =>
-        drawPng(
-          <ToolPicture title={mode === 'target' ? `Target odds${targetP ? ` ${formatOdds(targetP.decimal, 2)}` : ''}` : 'Dutch'} stake={stakeLine} shared={sharedShown} selections={selections}>
-            {resultView}
-          </ToolPicture>,
-        ),
-      );
+      await copyPng(() => drawPng(<ToolPicture {...picture} />, 1));
       notify(PICTURE_COPIED);
     } catch (e) {
       notify(`Could not copy the picture: ${(e as Error).message}`, 'error');
@@ -655,73 +651,6 @@ function Tool() {
           </section>
         )}
       </div>
-    </div>
-  );
-}
-
-/** Odds as typed, with the decimal they read as when typed in another format ("+220 = 3.20"). */
-function shownOdds(text: string, format: OddsFormat | undefined): string {
-  const t = text.trim();
-  const p = t ? parseOdds(t, format ?? 'auto') : null;
-  return !p || p.plain ? t : `${t} = ${formatOdds(p.decimal)}`;
-}
-
-interface PictureLeg {
-  name: string;
-  odds: string;
-}
-interface PictureSelection extends PictureLeg {
-  legs: PictureLeg[];
-  /** A combination's total odds, with "(estimated)" when it is the legs multiplied. */
-  total?: string;
-}
-
-/** BT-122: what "Copy picture" draws: the filled-in selections beside the results side, on the app's background. */
-function ToolPicture({ title, stake, shared, selections, children }: { title: string; stake: string | null; shared: PictureLeg[]; selections: PictureSelection[]; children: ReactNode }) {
-  return (
-    <div className="grid w-[960px] grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-6 p-6 text-zinc-100" style={{ background: 'var(--background)', fontFamily: 'var(--font-geist-sans), system-ui, sans-serif' }} data-testid="tool-picture">
-      <div className="space-y-3">
-        <div>
-          <div className="text-lg font-bold">{title}</div>
-          {stake && <div className="text-sm tabular-nums text-zinc-400">{stake}</div>}
-        </div>
-        {shared.length > 0 && (
-          <div className="rounded-md border border-zinc-800 p-2 text-sm">
-            <div className="text-xs text-zinc-400">Shared legs (part of every selection)</div>
-            {shared.map((l, k) => (
-              <PictureLine key={k} leg={l} />
-            ))}
-          </div>
-        )}
-        <div className="space-y-2">
-          {selections.map((r, k) => (
-            <div key={k} className="rounded-md border border-zinc-800 p-2 text-sm" data-testid="picture-selection">
-              <PictureLine leg={r} strong />
-              {r.legs.map((l, j) => (
-                <div key={j} className="pl-4">
-                  <PictureLine leg={l} />
-                </div>
-              ))}
-              {r.total && (
-                <div className="mt-1 flex justify-between text-xs text-zinc-400">
-                  <span>Total odds</span>
-                  <span className="tabular-nums">{r.total}</span>
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-      </div>
-      <div className="card space-y-4 p-5">{children}</div>
-    </div>
-  );
-}
-
-function PictureLine({ leg, strong }: { leg: PictureLeg; strong?: boolean }) {
-  return (
-    <div className="flex items-baseline justify-between gap-3">
-      <span className={strong ? 'font-medium text-zinc-100' : 'text-zinc-300'}>{leg.name}</span>
-      <span className="shrink-0 tabular-nums text-zinc-200">{leg.odds}</span>
     </div>
   );
 }

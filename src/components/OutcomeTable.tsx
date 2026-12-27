@@ -17,21 +17,23 @@ function Range({ lo, hi, same, fmt }: { lo: number; hi: number; same: boolean; f
   );
 }
 
-/** "If this many win": returns, profit and ROI for 0, 1, 2 … every selection winning (BT-7). */
-export function OutcomeTable({ rows, compact }: { rows: OutcomeRow[]; compact?: boolean }) {
-  const pad = compact ? 'py-1' : 'py-2';
+/** "If this many win": returns, profit and ROI for 0, 1, 2 … every selection winning (BT-7). `look`: compact in the log form; in the copied picture as tight, with no text under 14px (BT-258). */
+export function OutcomeTable({ rows, look }: { rows: OutcomeRow[]; look?: 'compact' | 'picture' }) {
+  const compact = look === 'compact';
+  const small = look === 'picture' ? 'text-[14px]' : 'text-xs';
+  const pad = look ? 'py-1' : 'py-2';
   const be = rows.find((r) => r.breakEven);
   return (
-    <div className={compact ? 'space-y-1' : 'space-y-2'} data-testid="outcome-table">
+    <div className={look ? 'space-y-1' : 'space-y-2'} data-testid="outcome-table">
       <div className="flex items-baseline justify-between">
-        <h3 className={`font-semibold ${compact ? 'text-xs text-zinc-400' : 'text-sm'}`}>If this many win</h3>
-        <span className="text-xs text-zinc-500" data-testid="outcome-break-even">
+        <h3 className={`font-semibold ${compact ? 'text-xs text-zinc-400' : look ? small : 'text-sm'}`}>If this many win</h3>
+        <span className={`${small} ${look === 'picture' ? 'text-zinc-400' : 'text-zinc-500'}`} data-testid="outcome-break-even">
           {be ? `break-even from ${be.wins} win${be.wins === 1 ? '' : 's'}` : 'no count is sure to profit'}
         </span>
       </div>
-      <table className={`w-full ${compact ? 'text-xs' : 'text-sm'}`} aria-label="If this many win">
+      <table className={`w-full ${look ? small : 'text-sm'}`} aria-label="If this many win">
         <thead>
-          <tr className="border-b border-zinc-800 text-left text-xs text-zinc-400">
+          <tr className={`border-b border-zinc-800 text-left ${small} text-zinc-400`}>
             <th className={`${pad} pl-2 pr-3 font-medium`}>Wins</th>
             <th className={`${pad} px-3 text-right font-medium`}>Returns</th>
             <th className={`${pad} px-3 text-right font-medium`}>Profit</th>
