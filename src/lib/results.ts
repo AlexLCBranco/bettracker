@@ -3,16 +3,23 @@
 // (src/lib/settle.ts). Pure: AppProvider plans it when the bets and the schedule are loaded, /api/results saves it, and
 // src/components/ResultsIn.tsx says it ("Results are in"), until he has seen it.
 //
+// BT-247: a player's number too, from the game's box score (src/lib/playerBox.ts, asked for by /api/box-scores for the games
+// `boxesNeeded` names). What could not be read is a line of the notice too, once, and changes nothing.
+//
 // Every change is kept as a note (table `auto_results`): what each bet was and became, so Undo puts it back. A pick with a
 // note is never looked at again, and a bet he undid is not either. What he typed in "What happened" is never written over.
 
+import { readLeg, sidesOf } from './bigSwings';
 import { findNbaGame, type NbaSchedule } from './boxScore';
 import { nameOf } from './cards';
 import { chainDutchIds, groupOutcome, rowKeyOf } from './dutch';
 import { dutchName } from './dutchName';
 import type { DutchNotes } from './dutchNotes';
 import { marginText, moneylineTeam, pickOf, scoreMargin } from './margin';
-import { findGame } from './ppBoard';
+import { whoId } from './marketRecord';
+import { readPart } from './part';
+import { readPlayer, typedOther, type BoxScores, type PlayerLine } from './playerBox';
+import { findGame, learnTeams, pastLegs, type Known } from './ppBoard';
 import type { SameNames } from './sameNames';
 import { applyChange, betResultChanges, legResultChanges } from './settle';
 import { splitGames, tidyText, type NameCasing } from './tidy';
@@ -43,7 +50,8 @@ export interface NoteBet {
   now?: BetState;
 }
 
-export const NOTE_KINDS = ['filled', 'settled', 'corrected'] as const;
+/** 'unread' (BT-247): nothing changed, the bet is left to him. */
+export const NOTE_KINDS = ['filled', 'settled', 'corrected', 'unread'] as const;
 export type NoteKind = (typeof NOTE_KINDS)[number];
 
 /** One line of the notice: a bet, or a dutch as the one bet it is (its twin with it, BT-212). */
@@ -70,6 +78,8 @@ export interface ResultsContext {
   names?: NameCasing;
   sameNames?: SameNames;
   dutchNotes?: DutchNotes;
+  /** The box scores at hand. */
+  boxes?: BoxScores;
 }
 
 export interface Final {
@@ -97,6 +107,8 @@ interface Read {
   /** What the notice says after the pick. */
   text: string;
 }
+/** One that is left to him, and why. */
+type Unread = Pick<Read, 'pick' | 'text'> & { actual?: undefined };
 
 const isBasketball = (sport: string) => !sport.trim() || /nba|bask|basq/i.test(sport);
 
@@ -122,6 +134,110 @@ function readMoneyline(b: Bet, i: number, c: ResultsContext): Read | null {
   if (own === other) return null;
   const actual = `${own}-${other}${f.overtime ? ' OT' : ''}`;
   return { pick: `${f.id}|${team}`, actual, result: own > other ? 'won' : 'lost', text: `${actual} · ${marginText(scoreMargin(actual, 'pending')!)}` };
+}
+
+/** At most this many box scores are asked for at once; the rest on the next visit. */
+export const MAX_BOXES = 20;
+const NO_NAMES: NameCasing = new Map();
+
+/** A player's line on a finished game. */
+interface PlayerPick {
+  /** What a note keeps of it once read, and once it could not be: with the names joined to it, so that joining one has it read again. */
+  pick: string;
+  unread: string;
+  line: PlayerLine;
+  /** The games it can be on; `waits`: one of them is not over. */
+  games: Final[];
+  waits: boolean;
+}
+
+/** What is worked out once for all the bets. */
+interface Shared {
+  sides: Set<string>;
+  known: () => Known;
+}
+function sharedOf(bets: Bet[], c: ResultsContext): Shared {
+  let known: Known | null = null;
+  return { sides: sidesOf(bets), known: () => (known ??= learnTeams(pastLegs(bets, []), c, c.sameNames ?? {})) };
+}
+
+/** The games a player's pick can be on: the leg's own, else his team's that day, else (the sport said) any of that day. */
+function playerGames(b: Bet, i: number, c: ResultsContext, shared: Shared): string[] {
+  const leg = b.legs[i]!;
+  const day = b.gameDate || b.placedDate;
+  const idOf = (text: string) => findNbaGame(c.schedule, c.teams, text, day)?.id ?? [];
+  const typed = splitGames(leg.game);
+  if (typed.length) return typed.flatMap(idOf);
+  const sure = findGame(pickOf(b, i).text, day, c, shared.known(), c.sameNames ?? {});
+  if (sure) return [idOf(sure)].flat();
+  return leg.sport.trim() ? c.schedule.games.flatMap((g) => (g[1] === day ? [g[0]] : [])) : [];
+}
+
+function playerPick(b: Bet, i: number, c: ResultsContext, shared: Shared): PlayerPick | null {
+  const leg = b.legs[i]!;
+  if (!isBasketball(leg.sport)) return null;
+  const said = readLeg(b, leg, 'pending', c.teams, shared.sides, NO_NAMES);
+  if (!said || said.team) return null;
+  const part = b.type === 'solo' ? b.part : leg.part;
+  // "5 more" with nothing said of what he had: only he knows from when it counts
+  if (readPart(part) === 'more' && said.had == null) return null;
+  const ids = playerGames(b, i, c, shared);
+  const games = ids.flatMap((id) => finalOf(c.schedule, id) ?? []);
+  if (!games.length || games.some((g) => g.date < RESULTS_SINCE)) return null;
+  const same = c.sameNames ?? {};
+  const typed = whoId(leg.sport, said.who.key);
+  const joined = same[typed] ?? typed;
+  const names = [...new Set([typed, joined, ...Object.keys(same).filter((k) => same[k] === joined)].map((id) => id.slice(id.indexOf('|') + 1)))].sort();
+  const pick = [splitGames(leg.game).length ? ids.join('+') : b.gameDate || b.placedDate, said.who.key, said.stat, readPart(part)].join('|');
+  return {
+    pick,
+    unread: `?${pick}|${names.join('+')}`,
+    line: { names, text: said.text, rest: said.text.slice(said.who.name.length), market: leg.market, stat: said.stat, part, had: said.had },
+    games,
+    waits: games.length < ids.length,
+  };
+}
+
+/** The picks the notes already have, and the bets he undid. */
+const doneOf = (notes: ResultNote[]) => ({
+  undone: new Set(notes.flatMap((n) => (n.undone ? n.bets.map((b) => b.id) : []))),
+  done: new Set(notes.flatMap((n) => n.bets.flatMap((b) => b.picks.map((p) => `${b.id}|${p}`)))),
+});
+const resultOf = (b: Bet, i: number) => (b.type === 'solo' ? b.result : b.legs[i]!.result);
+/** A result he gave himself is held against the box score for this long. */
+const CHECK_DAYS = 7;
+
+/** BT-247: the finished games whose box score has something to say, newest first. */
+export function boxesNeeded(bets: Bet[], c: ResultsContext): string[] {
+  const { undone, done } = doneOf(c.notes);
+  const shared = sharedOf(bets, c);
+  const newest = c.schedule.games.reduce((d, g) => (g[6] && g[1] > d ? g[1] : d), '');
+  const recent = (date: string) => (Date.parse(newest) - Date.parse(date)) / 86_400_000 <= CHECK_DAYS;
+  const out = new Map<string, string>();
+  for (const b of bets) {
+    if (undone.has(b.id) || (b.gameDate || b.placedDate) < FIRST_BET_DAY) continue;
+    b.legs.forEach((l, i) => {
+      const p = playerPick(b, i, c, shared);
+      if (!p || done.has(`${b.id}|${p.pick}`) || done.has(`${b.id}|${p.unread}`)) return;
+      const is = resultOf(b, i);
+      const open = (is === 'pending' && OPEN.includes(b.result)) || (!l.actual.trim() && is !== 'void');
+      for (const g of p.games) if (open || recent(g.date)) out.set(g.id, g.date);
+    });
+  }
+  return [...out].sort((x, y) => y[1].localeCompare(x[1]) || x[0].localeCompare(y[0])).slice(0, MAX_BOXES).map(([id]) => id);
+}
+
+function readPlayerPick(b: Bet, i: number, c: ResultsContext, shared: Shared): Read | Unread | null {
+  const p = c.boxes ? playerPick(b, i, c, shared) : null;
+  const boxes = p?.games.flatMap((g) => c.boxes![g.id] ?? []) ?? [];
+  // a box score that did not come: the next visit looks again
+  if (!p || boxes.length < p.games.length) return null;
+  const read = readPlayer(p.line, boxes);
+  const leg = b.legs[i]!;
+  const is = resultOf(b, i);
+  if ('why' in read) return p.waits || is === 'void' || (leg.actual.trim() && is !== 'pending') ? null : { pick: p.unread, text: `could not read: ${read.why}` };
+  if (typedOther({ selection: p.line.text, actual: leg.actual, part: p.line.part, had: p.line.had ?? undefined, result: is }, read.value)) return { pick: p.unread, text: `${read.text} in the box score, not what you typed (${leg.actual.trim()})` };
+  return { pick: p.pick, actual: read.actual, result: read.result, text: read.text };
 }
 
 /** The results the app may settle or correct; a cash-out, a void or a half is his own word. */
@@ -152,11 +268,11 @@ const outcomeOf = (bets: Bet[]) => OUTCOME[bets[0]!.dutchId ? groupOutcome(bets)
 
 /** What to change now that games are over, a note per bet (or dutch); [] when there is nothing. `bets`: every bet, as stored. */
 export function planResults(bets: Bet[], c: ResultsContext): ResultNote[] {
-  const undone = new Set(c.notes.flatMap((n) => (n.undone ? n.bets.map((b) => b.id) : [])));
-  const done = new Set(c.notes.flatMap((n) => n.bets.flatMap((b) => b.picks.map((p) => `${b.id}|${p}`))));
+  const { undone, done } = doneOf(c.notes);
+  const shared = sharedOf(bets, c);
   const now = new Map(bets.map((b) => [b.id, b]));
   const touched = new Map<string, { picks: Set<string>; lines: Set<string> }>();
-  const touch = (id: string, read: Read, line: string) => {
+  const touch = (id: string, read: Pick<Read, 'pick'>, line: string) => {
     const t = touched.get(id) ?? { picks: new Set<string>(), lines: new Set<string>() };
     t.picks.add(read.pick);
     t.lines.add(line);
@@ -166,14 +282,15 @@ export function planResults(bets: Bet[], c: ResultsContext): ResultNote[] {
     if (undone.has(id) || (gameDate || placedDate) < FIRST_BET_DAY) continue;
     legs.forEach((_, i) => {
       const b = now.get(id)!;
-      const read = readMoneyline(b, i, c);
+      const read = readMoneyline(b, i, c) ?? readPlayerPick(b, i, c, shared);
       if (!read || done.has(`${id}|${read.pick}`)) return;
       const line = `${tidyText(pickOf(b, i).text, c.names)} → ${read.text}`;
+      if (read.actual === undefined) return touch(id, read, line);
       if (!b.legs[i]!.actual.trim()) {
         now.set(id, { ...b, legs: b.legs.map((l, j) => (j === i ? { ...l, actual: read.actual } : l)) });
         touch(id, read, line);
       }
-      const is = b.type === 'solo' ? b.result : b.legs[i]!.result;
+      const is = resultOf(b, i);
       if (is === read.result || !OPEN.includes(is) || !OPEN.includes(b.result)) return;
       const cur = now.get(id)!;
       const group = cur.dutchId ? [...now.values()].filter((x) => x.dutchId === cur.dutchId) : [cur];
@@ -192,7 +309,7 @@ export function planResults(bets: Bet[], c: ResultsContext): ResultNote[] {
     const all = dutchId ? bets.filter((b) => b.dutchId === dutchId) : [unit[0]!];
     const [before, after] = [outcomeOf(all), outcomeOf(all.map((b) => now.get(b.id)!))];
     const moved = unit.filter((b) => now.get(b.id)!.result !== b.result);
-    const kind: NoteKind = moved.some((b) => b.result !== 'pending') ? 'corrected' : moved.length ? 'settled' : 'filled';
+    const kind: NoteKind = moved.some((b) => b.result !== 'pending') ? 'corrected' : moved.length ? 'settled' : unit.every((b) => now.get(b.id) === b) ? 'unread' : 'filled';
     const twins = unit.some((b) => b.pair && unit.some((x) => x !== b && x.pair?.id === b.pair!.id));
     return {
       id: crypto.randomUUID(),
@@ -200,7 +317,7 @@ export function planResults(bets: Bet[], c: ResultsContext): ResultNote[] {
       kind,
       key: rowKeyOf(unit[0]!, inChain),
       name: `${dutchId ? dutchName(c.dutchNotes?.[dutchId], all, c.names) : nameOf(all[0]!, c.names) || 'Bet'}${twins ? ' ×2' : ''}`,
-      said: kind === 'filled' ? 'Filled in' : kind === 'settled' ? (after === OUTCOME.pending ? 'Partly settled' : `Settled: ${after}`) : before === after ? 'Corrected' : `Corrected: ${before} → ${after}`,
+      said: kind === 'unread' ? 'Left to you' : kind === 'filled' ? 'Filled in' : kind === 'settled' ? (after === OUTCOME.pending ? 'Partly settled' : `Settled: ${after}`) : before === after ? 'Corrected' : `Corrected: ${before} → ${after}`,
       lines: [...new Set(unit.flatMap((b) => [...touched.get(b.id)!.lines]))],
       bets: unit.map((b) => {
         const next = now.get(b.id)!;

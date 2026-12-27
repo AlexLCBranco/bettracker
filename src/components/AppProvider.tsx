@@ -44,7 +44,8 @@ import { betWins, dutchWins, ppWins, readyWins, type ReadyWin } from '@/lib/ladd
 import { addsWaiting, seedWins, waitingSeeds, waitingWins, type LadderSeed } from '@/lib/ladderSeed';
 import { laddersByWin } from '@/lib/ladderStart';
 import { formatMoney } from '@/lib/money';
-import { planResults, type ResultNote } from '@/lib/results';
+import type { BoxScores } from '@/lib/playerBox';
+import { boxesNeeded, planResults, type ResultNote } from '@/lib/results';
 
 /** How a write goes into the undo history: false keeps it out (a step recorded elsewhere covers it). */
 export type UndoAs = false | { label?: string; key?: string };
@@ -1337,12 +1338,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // once the bets and the schedule are here, and again when it has new scores; never on an edit
   useEffect(() => {
     if (!loaded || !schedule.games.length || settling.current) return;
-    const all = betsRef.current;
-    const notes = planResults(all, { ...nba, notes: resultNotes, names: namesRef.current, sameNames, dutchNotes: dutchNotesRef.current });
-    if (!notes.length) return;
+    const context = { ...nba, notes: resultNotes, names: namesRef.current, sameNames, dutchNotes: dutchNotesRef.current };
     settling.current = true;
-    sendResults('POST', { notes })
-      .then((changed) => {
+    // BT-247: the box scores first, so a night is one notice; without them the moneylines still come in
+    const ids = boxesNeeded(betsRef.current, context);
+    const reading: Promise<BoxScores> = ids.length ? fetch(withBase(`/api/box-scores?ids=${ids.join(',')}`)).then((r) => (r.ok ? r.json() : {})).catch(() => ({})) : Promise.resolve({});
+    reading
+      .then(async (boxes) => {
+        const all = betsRef.current;
+        const notes = planResults(all, { ...context, boxes });
+        if (!notes.length) return;
+        const changed = await sendResults('POST', { notes });
         // BT-136: like a result marked by hand, offered to the PP batch the bet came from
         const refs = changed.flatMap((b) => {
           const was = all.find((x) => x.id === b.id);

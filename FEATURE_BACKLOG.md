@@ -18,19 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-247 — Results come in by themselves: the player's number from the box score
-**In short:** A player bet fills in what the player really had ("34 pts") after the game, and settles like BT-246.
-**Batch:** F
-**Why (owner, 2026-12-26, in Claude chat):** "could it show the final score or final lines of players automatically"; "by lines i mean the final score like 24 points in the box score not betting lines of course".
-**What:**
-1. After BT-246. For a player bet or leg on an NBA game (pts, ass, reb and the other stats the form knows), once the game is final: "What happened" gets the player's number from the box score ("34 pts"), the row's "needed 30 · had 34" reading follows, and BT-246's settling and "Results are in" notice cover it.
-2. Source: a free box score. gauntlet's Stats card reads ESPN's public data without a key; bettracker reads no box score today, it only links to them. Use the same source, from the server, cached per finished game.
-3. Bets on a part of the game ("2h", "4q", "had 26 coming in"): fill them only if the source gives the player's numbers per quarter. Not checked whether it does: check first, and if it does not, leave those bets to him and say so in the report (no guess from the full-game number).
-4. A player the site cannot match to the box score by name (BT-209's joined names help) is left alone and listed in the notice as "could not read".
-5. One result typed for a pick still fills every bet on that pick (his rule of 2026-12-25).
-**Tests:** unit from a saved box score: full-game pts / ass / reb; an unmatched name; a part-of-game bet with and without per-quarter numbers. e2e: the notice after a saved final.
-**Estimate:** build ~90 min · suite ~5 min
-
 ### BT-248 — The climb: winning picks in green, losing picks in red
 **In short:** On a ladder's climb, the name of a pick that won is green and one that lost is red, each part of a rung by itself.
 **Batch:** G

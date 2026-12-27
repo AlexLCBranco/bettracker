@@ -1,0 +1,73 @@
+import 'server-only';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { teamIndex, teamOf } from '../boxScore';
+import { slimBox, type BoxScore, type BoxScores } from '../playerBox';
+import { db } from './db';
+import { nbaSchedule } from './nbaSchedule';
+
+// BT-247: the box scores of finished NBA games, from ESPN's public data (no key; the source gauntlet's cards read). ESPN has its
+// own game ids: the game is found by its day and teams on the day's scoreboard. A finished game never changes, so each one is
+// asked for once and kept in the database. One that cannot be read is left out of the answer, and tried again later.
+// BOX_SCORES_DIR: saved ESPN answers read instead, "<NBA game id>.json" (the e2e run makes no live request).
+
+const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba';
+const TIMEOUT_MS = 8000;
+const RETRY_MS = 10 * 60 * 1000;
+const AT_ONCE = 4;
+
+const failed = new Map<string, number>();
+
+async function get(url: string): Promise<unknown> {
+  const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(TIMEOUT_MS) });
+  if (!res.ok) throw new Error(`ESPN: ${res.status}`);
+  return res.json();
+}
+
+type Board = { events?: { id?: string; competitions?: { competitors?: { homeAway?: string; team?: { abbreviation?: string } }[] }[] }[] };
+
+async function kept(ids: string[]): Promise<BoxScores> {
+  const { rows } = await (await db()).execute({ sql: `SELECT id, data FROM box_scores WHERE id IN (${ids.map(() => '?').join(', ')})`, args: ids });
+  return Object.fromEntries(rows.map((r) => [String(r.id), JSON.parse(String(r.data)) as BoxScore]));
+}
+
+/** The box scores of these NBA games that can be read now. */
+export async function boxScores(ids: string[]): Promise<BoxScores> {
+  if (!ids.length) return {};
+  const dir = process.env.BOX_SCORES_DIR;
+  if (dir) {
+    const read = await Promise.all(ids.map((id) => readFile(join(dir, `${id}.json`), 'utf8').then((t) => slimBox(JSON.parse(t)), () => null)));
+    return Object.fromEntries(ids.flatMap((id, i) => (read[i] ? [[id, read[i]]] : [])));
+  }
+  const out = await kept(ids);
+  const missing = ids.filter((id) => !out[id] && Date.now() - (failed.get(id) ?? 0) > RETRY_MS);
+  if (!missing.length) return out;
+
+  const { games, teams } = await nbaSchedule();
+  const index = teamIndex(teams);
+  const boards = new Map<string, Promise<Board>>();
+  const load = async (id: string) => {
+    const g = games.find((x) => x[0] === id);
+    if (!g) throw new Error('not in the schedule');
+    const [, date, away, home] = g;
+    if (!boards.has(date)) boards.set(date, get(`${ESPN}/scoreboard?dates=${date.replaceAll('-', '')}`) as Promise<Board>);
+    const event = ((await boards.get(date)!).events ?? []).find((e) => {
+      const side = (at: string) => teamOf(index, e.competitions?.[0]?.competitors?.find((c) => c.homeAway === at)?.team?.abbreviation ?? '');
+      return side('away') === away && side('home') === home;
+    });
+    const box = event?.id ? slimBox(await get(`${ESPN}/summary?event=${encodeURIComponent(event.id)}`)) : null;
+    if (!box) throw new Error('no box score yet');
+    out[id] = box;
+    await (await db()).execute({ sql: 'INSERT INTO box_scores (id, data) VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET data = excluded.data', args: [id, JSON.stringify(box)] });
+  };
+  for (let i = 0; i < missing.length; i += AT_ONCE)
+    await Promise.all(
+      missing.slice(i, i + AT_ONCE).map((id) =>
+        load(id).catch((e: Error) => {
+          failed.set(id, Date.now());
+          console.warn(`box score ${id}: ${e.message}`);
+        }),
+      ),
+    );
+  return out;
+}

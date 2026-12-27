@@ -60,7 +60,7 @@ export async function applyNotes(notes: ResultNote[]): Promise<ResultsAnswer> {
 
 /** Undo: the bets as they were, and never touched again. */
 export async function undoNotes(ids: string[]): Promise<ResultsAnswer> {
-  const mine = (await listResultNotes()).filter((n) => ids.includes(n.id) && !n.undone && !n.seen);
+  const mine = (await listResultNotes()).filter((n) => ids.includes(n.id) && !n.undone && !n.seen && n.kind !== 'unread');
   const notes = mine.map((n): ResultNote => ({ ...n, undone: true }));
   // the mark first: a bet put back without it would be settled again
   await save(notes);

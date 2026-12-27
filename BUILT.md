@@ -2,6 +2,10 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
+## 2026-12-27
+- BT-247 — Results come in by themselves: the player's number from the box score (v0.300.0)
+  After an NBA game, a player bet gets what he really had ("34 pts", or "18 pts" for a 4Q bet) and is settled or corrected in the same "Results are in" notice; a pick the app cannot read for sure is listed there as "Left to you", with why, and is not touched.
+
 ## 2026-12-26
 - BT-246 — Results come in by themselves: a moneyline's score and margin, and "close" (v0.299.0)
   After an NBA game ends, your moneyline bets on it get the score ("118-112 · won by 6", with a "close" mark at 8 or less) and are settled or corrected; "Results are in" lists each one with Undo until you press "Got it", and Analytics' moneyline line splits into close and not close. Only games from 25 December on.

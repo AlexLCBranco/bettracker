@@ -1,20 +1,21 @@
 'use client';
 
-// BT-246: "Results are in": what the app filled in, settled or corrected once the games were over (src/lib/results.ts). On
+// BT-246: "Results are in": what the app filled in, settled or corrected once the games were over (src/lib/results.ts), and
+// the player bets it could not read (BT-247: nothing to undo there). On
 // every page, and on every visit until it is closed. Undo per line, and for all of them.
 
 import { unseen, type NoteKind } from '@/lib/results';
 import { useApp } from './AppProvider';
 import { betsOfKey, useOpenRow } from './useOpenLadder';
 
-const TONE: Record<NoteKind, string> = { filled: 'text-zinc-300', settled: 'text-sky-300', corrected: 'text-amber-300' };
+const TONE: Record<NoteKind, string> = { filled: 'text-zinc-300', settled: 'text-sky-300', corrected: 'text-amber-300', unread: 'text-zinc-400' };
 
 export function ResultsIn() {
   const { resultNotes, bets, undoResults, seeResults } = useApp();
   const open = useOpenRow();
   const notes = unseen(resultNotes);
   if (!notes.length) return null;
-  const left = notes.filter((n) => !n.undone);
+  const left = notes.filter((n) => !n.undone && n.kind !== 'unread');
   return (
     <section aria-label="Results are in" className="fixed right-4 top-16 z-40 flex max-h-[min(70vh,36rem)] w-[26rem] max-w-[calc(100vw-2rem)] flex-col rounded-lg border border-sky-700 bg-zinc-900 text-sm shadow-2xl" data-testid="results-in">
       <header className="flex items-center gap-3 border-b border-zinc-800 px-4 py-2.5">
@@ -48,7 +49,7 @@ export function ResultsIn() {
                   </p>
                 ))}
               </div>
-              {!n.undone && (
+              {!n.undone && n.kind !== 'unread' && (
                 <button type="button" className="text-xs font-semibold text-amber-300 hover:text-amber-200" aria-label={`Undo: ${n.name}`} onClick={() => undoResults([n.id])}>
                   Undo
                 </button>

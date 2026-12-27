@@ -276,6 +276,11 @@ const SCHEMA = [
     id TEXT PRIMARY KEY,
     data TEXT NOT NULL
   )`,
+  // BT-247: the box scores of finished NBA games (src/lib/playerBox.ts), by NBA game id, each as JSON
+  `CREATE TABLE IF NOT EXISTS box_scores (
+    id TEXT PRIMARY KEY,
+    data TEXT NOT NULL
+  )`,
 ];
 
 export async function db(): Promise<Client> {
