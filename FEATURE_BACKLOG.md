@@ -31,4 +31,204 @@ Words the owner uses (keep them in the UI):
 **Tests:** unit from a saved box score: full-game pts / ass / reb; an unmatched name; a part-of-game bet with and without per-quarter numbers. e2e: the notice after a saved final.
 **Estimate:** build ~90 min · suite ~5 min
 
+### BT-248 — The climb: winning picks in green, losing picks in red
+**In short:** On a ladder's climb, the name of a pick that won is green and one that lost is red, each part of a rung by itself.
+**Batch:** G
+**Why (owner, 2026-12-26, in Claude chat, with a picture of the climb):** "MAKE IT GREEN TEXT FOR THE WINNING SPLITS AND RED FOR THE LOSING SPLITS BUT LETS SAY ON THAT LAST ONE IF GRIZZLIES ML ENDS UP WINNING THAT TEXT WILL BE GREEN WITH THE BLAZERS ML TEXT BEING RED".
+**What:**
+1. In the climb (`src/components/LadderClimb.tsx`, names from `stepNames`, BT-230) every pick's name takes the colour of its own result: won green, lost red, still to play as now, void or cash-out as now.
+2. A rung with more than one part (a dutch's splits, a combination's legs, "Blazers ML + Grizzlies ML") colours each part alone: Grizzlies ML won is green while Blazers ML lost is red, in the same step.
+3. The game line under a name keeps its grey. The step's own colours (the red drop of a dead ladder, "Lost") do not change.
+4. Results are read from the rung's own splits and legs (`chainSummary().rungs`), never worked out again.
+**Tests:** unit: the tone of each part for a plain rung, a dutch rung with one side won, a combination with one leg lost, a pending rung. e2e: a dead ladder's last step shows one green and one red name.
+**Estimate:** build ~40 min · suite ~3 min
+
+### BT-249 — The climb says what started the ladder, and it can be clicked
+**In short:** The climb has a line at its start that says what set the ladder off ("Double dutch win: …") and a click opens that bet.
+**Batch:** G
+**Why (owner, 2026-12-26, in Claude chat, about the climb):** "HERE SAY WHAT THE TRIGGER WAS LIKE DOUBLE DUTCH WIN TRIGGER AND CLICKABLE TO WHAT THAT WAS".
+**What:**
+1. At the foot of the climb's first step (or as one line under its title when there is no room, the rule `fitNames` already has) show what started the ladder, from `startedFrom` (`src/lib/ladderFrom.ts`, BT-170), the one place for it: never a second rule.
+2. Words say the kind of start first: "Double dutch win: <dutch name>", "Won bet: <bet>", "Won PP: <PP>", "Won rollover: <name>", "Picked bets: <names>", "Any amount" (no link).
+3. A click opens that bet, dutch, rollover or PP where `startedFrom`'s link already goes. No record or a deleted bet: no line, never a guess.
+4. Both on the Ladders page and wherever else the climb is drawn.
+**Tests:** unit: the words for each kind of start, and none when the bet is gone. e2e: a ladder from a double dutch win shows the line and the click opens the dutch.
+**Estimate:** build ~40 min · suite ~3 min
+
+### BT-250 — New ladder "From a win": a tick to put in only the winnings
+**In short:** When a ladder starts from a won bet, a tick box lets it start with just what the bet won, and the stake stays out.
+**Batch:** G
+**Why (owner, 2026-12-26, in Claude chat, with a picture of the New ladder window):** "i should get the option of starting a ladder with just the winning of a bet as like a checkable box somehwere in here".
+**What:**
+1. In "New ladder" → "From a win" (`src/components/NewLadder.tsx`), under "Starts with": a tick box "Only the winnings (H$ 1.020,00)", off by default. On: "Starts with" becomes the bet's profit (2.020 paid on 1.000 → 1.020) and the line under reads "Only what this bet won goes on rung 2. Its H$ 1.000,00 stake stays yours."
+2. With the tick on, the won bet does NOT become rung 1: it stays a plain won bet in every count, and the ladder only links to it (source `bet-win`, as a won rollover does today), waiting for its first bet with the winnings as its money.
+3. The money rule must not count anything twice: the winnings move to the ladder the way a double dutch's extra win does (`src/lib/ladderMoney.ts`, BT-138). Build it on that rule; if it cannot hold this case without a new rule, stop and say so in the report instead of inventing one.
+4. A typed "Starts with" still wins over both, as today. Bonus-money wins: the winnings are already all that rides (`ridesOn`), so the tick is hidden there.
+**Tests:** unit: the amounts with the tick on and off, the bet's own counts unchanged with it on, no total moves twice. e2e: start a ladder with the tick on; the bet stays a plain won row and the ladder waits with the winnings.
+**Estimate:** build ~75 min · suite ~4 min
+
+### BT-251 — A ladder that dies is a "Ladder death", not a win or a loss
+**In short:** On a day's box in the calendar, a dead ladder is no longer in the wins and losses: a line under them says "1 ladder death".
+**Batch:** G
+**Why (owner, 2026-12-26, in Claude chat, with a picture of a calendar day reading "-2u · 0W-3L · 2 banked"):** "if its a ladder death just say ladder death under that line it shouldnt count as a win or a loss".
+**What:**
+1. A ladder that ended dead (`isDead`) is left out of a day's W and L wherever a day's record is shown: the Analytics calendar's day box and its day panel, and the Bets page's day band.
+2. Under the record line the day says "1 ladder death" ("2 ladder deaths"), in the dead ladder's red, on the day the ladder died.
+3. Money does not change: the day's net still has what the ladder lost.
+4. Not changed by this item: Analytics' overall win rate and Type breakdown, and the Ladders page's own record. (Chosen in chat, not confirmed by the owner: he spoke about the day's line only.)
+**Tests:** unit: a day with two lost bets and one dead ladder reads 0W-2L plus "1 ladder death", net unchanged. e2e: the calendar box shows the line.
+**Estimate:** build ~45 min · suite ~3 min
+
+### BT-252 — A bet logged twice shows as two lines, not one "×2" line
+**In short:** A no brainer logged twice is two rows in the Bets table again, one under the other, instead of one row marked ×2.
+**Batch:** H
+**Why (owner, 2026-12-26, in Claude chat, with a picture of a "×2" row):** "I WANT IT TO SHOW LIKE 2 BETS STILL LIKE 2 LINES OF BETS NOT 1 LINE SAYING 2X".
+**What:**
+1. The Bets table (every tab) and the Ladders page stop drawing twins as one row: `mergeTwins` (`src/lib/twice.ts`, BT-212) is no longer used for the table's rows. The two bets are two full rows, next to each other, each with its own stake, result and buttons.
+2. They stay tied (`pair`): an edit on one is still written on both (`mirrorPatch`), and an action that could split them still asks through `useTwice`. Each row keeps a small "×2" chip so it is clear they are a pair; the chip's hover says "Logged twice: a change here is made on both".
+3. Stake and profit cells show each bet's own amount, never "1u ×2".
+4. Not changed: the whiteboard's and Copy cards' card (still one card with `times`), and split-shot halves (BT-149). (Chosen in chat, not confirmed: he showed the table only.)
+**Tests:** unit: a day with a pair gives two rows. e2e: log a no brainer twice → two rows; mark one Won → both read Won.
+**Estimate:** build ~50 min · suite ~4 min
+
+### BT-253 — "By game" order: each game gets a small heading
+**In short:** With a day sorted "By game", a small line with the game's name sits over that game's bets.
+**Batch:** H
+**Why (owner, 2026-12-26, in Claude chat, with a picture of the order menu):** "order could be by game and the game gets a mini header".
+**What:**
+1. With the day order on "By game" (`src/lib/dayOrder.ts`, BT-203), each game's block starts with a thin heading row: the game as the rows write it ("Blazers @ Wizards"), its start time and LIVE / final when known, and the number of bets under it. Lower and quieter than the day band; it does not stick.
+2. Bets on more than one game (a combination, a rollover or ladder across games) go under a last heading "More than one game". Bets with no game: "No game".
+3. Drawing only: counts, totals, the arrow keys and Copy cards skip the heading rows. Every other order has no headings.
+4. The table's layer and width rules hold (BT-150, BT-151): the heading is one fixed height and is never cut.
+**Tests:** unit: the blocks and headings for a day with two games, a two-game combination and a bet with no game. e2e: pick "By game" → headings appear; pick "As added" → none.
+**Estimate:** build ~50 min · suite ~3 min
+
+### BT-254 — A bet on a later part of the game can never be Pregame
+**In short:** A "More", 2nd-half or later-quarter bet is always Live: the form will not save it as Pregame.
+**Batch:** H
+**Why (owner, 2026-12-26, in Claude chat):** "if its a more bet or a quarter bet or a 2h bet than it cant be a pregame bet man".
+**What:**
+1. Parts that only exist once the game is going: More, 2Q, 3Q, 4Q, 2H, OT. Picking one of them in the bet form, the dutch form or a leg row sets the bet to Live and greys out "Pregame" with the hover "A bet on this part of the game is placed during the game".
+2. Full game, 1Q and 1H stay free to be either (a 1st-quarter or 1st-half bet can be placed before tip-off). (Chosen in chat, not confirmed: "a quarter bet" was read as the quarters after the first.)
+3. Bets already saved as Pregame with one of those parts: listed once in "Fix old bets" (`src/components/FixOldBets.tsx`) with one button "Make these Live"; never changed silently.
+4. The rule lives in one place beside `src/lib/situation.ts` and every way to make a bet reads it (quick add, copy from a bet, a ladder's rung, the whiteboard's picks).
+**Tests:** unit: the rule for every part; a combination with one "More" leg is Live. e2e: pick 4Q → Pregame is off and the row says LIVE.
+**Estimate:** build ~45 min · suite ~3 min
+
+### BT-255 — The Sport box shows every sport on a click
+**In short:** Clicking the Sport box opens the whole list of sports at once, without deleting what is typed in it.
+**Batch:** H
+**Why (owner, 2026-12-26, in Claude chat, with a picture of the Sport box holding "NBA"):** "this button should give me the autocomplete at any click here cause there aint that many sport options i shouldnt have to delete every letter".
+**What:**
+1. A click or focus on the Sport box (bet form, dutch form, PP leg form: `Autocomplete` with `suggestFor('sport', …)`) opens the full list of sports he has used, whatever the box holds; the one in the box is marked. Typing narrows it as today.
+2. One click on a sport replaces the box's text. Esc closes the list and keeps the text.
+3. Done as a switch on `Autocomplete` ("show all on open"), so other short lists can use it later; no other box changes in this item.
+**Tests:** e2e: the box holds "NBA", click it → every sport is listed; click "Football" → the box says Football.
+**Estimate:** build ~25 min · suite ~2 min
+
+### BT-256 — Pregame moneyline: a 20+ point lead wins the bet even when the team loses
+**In short:** A pregame NBA moneyline whose team lost but led by 20 or more at any point is settled Won and says "20+ lead".
+**Batch:** I
+**Why (owner, 2026-12-26, in Claude chat):** "pregame ml bets always have the 20+ points thing so if a team loses a game but they got a 20+ point lead at any point then the pregame bet hits DOESNT WORK FOR LIVE MLS".
+**What:**
+1. The rule: a PREGAME moneyline (solo, leg or dutch split) on an NBA game wins when its team wins, or when its team led by 20 points or more at any point. A LIVE moneyline never gets this.
+2. By hand: such a bet's settle menu gets "Won by 20+ lead". It settles Won at full odds and puts a "20+ lead" chip on the row and its card.
+3. Results that come in by themselves (BT-246): a pregame NBA moneyline whose team lost is not marked Lost until the biggest lead is known. Source: the same free box score BT-247 reads; whether it gives a team's largest lead was not checked. Check first. If it does: 20 or more → Won with the chip, less → Lost. If it does not, or BT-247 is not built yet: leave the bet open and list it in the "Results are in" notice as "Lost the game. Did they lead by 20+?" with "Yes, it won" / "No, it lost".
+4. A team that won is settled as today. Spreads, totals and every other sport: unchanged. (NBA only was chosen in chat, not confirmed.)
+5. Analytics counts it as a plain win; the chip is a filter word in the Bets search, nothing more.
+**Tests:** unit: pregame ML lost game + lead 22 → won; lead 19 → lost; live ML lost game + lead 25 → lost; lead unknown → stays open and is asked. e2e: "Won by 20+ lead" from the menu shows the chip.
+**Estimate:** build ~75 min · suite ~4 min
+
+### BT-257 — "What happened" says more: shots, percentage, turnovers, team numbers
+**In short:** After a game, a bet's "What happened" also shows the numbers behind it: a scorer's shots and turnovers, and both teams' shooting for a moneyline.
+**Batch:** I
+Blocked: waits for bettracker BT-247
+**Why (owner, 2026-12-26, in Claude chat, with a picture of the What happened box):** "on the what happened i want more information dynamically like points i wanna know attempts and percentage and turnovers - assists i wanna know potential assists(only manually i already know) mls i wanna know all the team stats like fgs and 3s and team turnovers for both sides".
+**What:**
+1. "What happened" keeps its short number ("24 pts"). Under it, on the row's second line, in the bet's panel at the right and on its card, a quieter line with the extras, read from the box score BT-247 already fetched (no new source, no new request per bet):
+   - points bets: field goals made-tried and the percentage, threes made-tried, free throws made-tried, turnovers ("9-17 FG · 53% · 2-5 3P · 4-4 FT · 3 TO");
+   - assists bets: turnovers and minutes, plus a box "Potential assists" he types by hand (never fetched, never guessed);
+   - rebounds and other player bets: minutes and the stat's own split where the box score has one (offensive / defensive rebounds);
+   - moneylines, spreads and totals: for BOTH teams, field goals, threes, free throws, turnovers and rebounds, one line per team.
+2. Bets on part of a game get the extras only if the source gives them per quarter (the same check BT-247 asks for); else none, never the full game's.
+3. The extras are kept with the leg once read (like `actual`), never written over what he typed, and in no total.
+**Tests:** unit from a saved box score: the line for a points bet, an assists bet with a typed potential-assists number, a moneyline with both teams. e2e: a settled points bet shows the extras line.
+**Estimate:** build ~90 min · suite ~4 min
+
+### BT-258 — Betting tool "Copy picture": small, tight and clear
+**In short:** The picture copied from the Betting tool is a compact card that reads well when pasted on the whiteboard or in SelfChat.
+**Batch:** J
+**Why (owner, 2026-12-26, in Claude chat, with the copied picture and the screenshot he pasted on the whiteboard instead):** "the copied dutch or bet or rung whatever this is sucks cause like most of the time im pasting this into either the gauntlet or selfchat i need this to be as clear as possible but with spacing in mind".
+**What:**
+1. Today "Copy picture" (BT-122, `src/app/(app)/betting-tool/page.tsx`) draws the selections at the left AND the results at the right, about 1900px wide with large empty areas; the selections are then written twice. He took his own screenshot of the right side instead.
+2. New picture, one column, about 760px wide, no empty band:
+   - one heading line: the dutch's name (or "Dutch"), total stake, combined odds, and "rung 2 of <ladder>" when it is for a ladder;
+   - the three boxes (every selection returns · profit if 1 wins · combined odds) in one row, tight;
+   - the table Selection · Odds · Stake · Share · Returns;
+   - "If this many win" under it.
+   No left column, no notes line ("Lower odds get more of the stake…"), padding of 12px.
+3. Text never smaller than 14px at that width, so it stays readable when the whiteboard scales it down. Nothing is cut with "…".
+4. The page on screen does not change; only the picture.
+**Tests:** unit: the picture's content for a 2-selection dutch (no selection listed twice). e2e: Copy picture → the PNG is at most 800px wide.
+**Estimate:** build ~50 min · suite ~3 min
+
+### BT-259 — Bug: "If this many win" shows R$ when the dutch is in H$
+**In short:** The last table of the Betting tool uses the same money sign as the rest of the page (H$ for hypothetical money).
+**Batch:** J
+**Why (owner, 2026-12-26, in Claude chat, with a picture):** "the last part of this should use hs not rs".
+**What:**
+1. Cause seen in the code: `src/components/OutcomeTable.tsx` formats with `formatBRL`, which always writes R$. Give it the tool's kind of money and format with `formatMoney`, like the rest of the page.
+2. Same in the copied picture. Look for any other `formatBRL` on that page and fix it the same way.
+**Tests:** unit / e2e: an H$ dutch shows no "R$" anywhere on the Betting tool page.
+**Estimate:** build ~15 min · suite ~2 min
+
+### BT-260 — One closer for several banked bets at once
+**In short:** In "Add to a banked bet" several banked wins can be ticked, and the same closing bet is added to each of them in one go.
+**Batch:** J
+**Why (owner, 2026-12-26, in Claude chat, with a picture of the banked list under the odds box):** "i should be able to add the same closer for multiple banked bets here to complete or continue the rollover".
+**What:**
+1. The list under "Add to a banked bet" (BT-124) gets a tick box on each line. One click on a line still adds to that one, as today.
+2. With lines ticked, a button at the foot: "Add to 3 banked bets". It opens the bet window once; saving makes one copy of the bet per ticked banked shot, each staking that shot's own banked money, each shown with its new total odds in a list before the save.
+3. One undo step for all of them. Each copy is its own bet in every count (they are separate shots). The copies are NOT tied as a "×2" pair.
+4. Planned picks, the "off plan" rule and the tick for banking again are applied per copy, through the usual save (`useRollover.ts`), never a second way to save.
+**Tests:** unit: three banked shots + one closer → three bets with the right stakes and odds. e2e: tick two lines, save once → both rollovers have the new leg; Ctrl+Z takes both off.
+**Estimate:** build ~70 min · suite ~4 min
+
+### BT-261 — Tonight panel: a button for the NBA Slate and one for the football Slate
+**In short:** The panel at the right has two clear buttons, "NBA Slate" and "Football Slate", that open today's games.
+**Batch:** J
+**Why (owner, 2026-12-26, in Claude chat, with a picture of the "Tonight · Nightly · Slate" line):** "i should get a button here for the nba slate and the soccer slate".
+**What:**
+1. Today that line has two grey words, "Nightly" and "Slate" (the second already opens calendarkit's NBA Slate, `nbaSlateUrl`), which read as labels, not buttons.
+2. Make them buttons with a border and "↗": "NBA Slate" (calendarkit's Slate for today, the private one, BT-243), "Football Slate" (footykit's day for today, `footballDayUrl`), then "Nightly".
+3. New tabs, as today. No new request: they are links.
+**Tests:** e2e: both buttons are there with today's addresses.
+**Estimate:** build ~15 min · suite ~2 min
+
+### BT-262 — The Football link names its day in a way footykit will keep reading
+**In short:** Nothing changes on screen: the Football button of a day keeps opening that day in footykit after footykit FK-148.
+**Batch:** J
+**Why (2026-12-26, Claude chat):** footykit FK-148 stops reading `date=` from an address on a fresh visit (a bookmark kept opening 14 Nov) and reads `day=` instead.
+**What:**
+1. `footballDayUrl` (`src/lib/dayLinks.ts`) writes both: `?day=<iso>&date=<iso>`. Before FK-148 footykit reads `date=`, after it reads `day=`, so this can ship in any order.
+**Tests:** unit: the address has both.
+**Estimate:** build ~10 min · suite ~1 min
+
+### BT-263 — A ladder links to its board and to its SelfChat talk
+**In short:** Every ladder has two buttons side by side, "Board" and "Chat": one opens its board on the whiteboard, the other its messages in SelfChat.
+**Batch:** K
+**Why (owner, 2026-12-26, in Claude chat, with a picture of his "ladders" chat in SelfChat):** "also figure out a way of linking ladders and the ladder boards and the ladder selchat thing".
+**What (the way chosen in chat, not confirmed by the owner):**
+1. The ladder's id is the one key for all three places. Board: `ladderBoardUrl` (BT-245, gauntlet GT-137). Chat: `SELFCHAT_URL?ramble=ladder:<ladder id>` (selfchat SC-60 opens it).
+2. A "Chat" button beside the "Board" button, wherever that one is (`src/components/LadderBoardLink.tsx`): the ladder's row, the Ladders page, its finished line. Never in the betkit's `Card`.
+3. `GET /api/ramble?date=` (BT-105) also lists the ladders alive and the ones that ended that app day: `ladders: [{ id, name, status, rung, board }]`, name as the Ladders page writes it; no money, as that feed's rule says. SelfChat reads it for its ladder chips.
+4. `GET /api/ladders?id=` (BT-147) adds `chat`, the same address, so the whiteboard's ladder board can show the link (gauntlet GT-142).
+**Tests:** unit: the feed's `ladders` for an alive, a dead-today and an older ladder; the address. e2e: the Chat button is beside Board with the right address.
+**Estimate:** build ~50 min · suite ~3 min
+
 ## Held (needs the owner's "go"; never built from "build the backlog")
+
+### BT-264 — "Delete ladder" on a ladder started from a won bet: keep the bet
+**In short:** Deleting a ladder that began with a won bet would ask whether to delete that bet too or only undo the ladder.
+Blocked: owner, do you want this? Today "Delete ladder" on a ladder started "From a win" deletes the won bet itself, because that bet is rung 1 (seen in the code, 2026-12-26: the menu deletes every bet of the ladder). The change: two choices, "Undo the ladder, keep the bet" (the bet is a plain won bet again) and "Delete the ladder and its bets".
+**Why (owner, 2026-12-26, in Claude chat):** "what would happen if i deleted the ladder would this morant bet also be deleted".
