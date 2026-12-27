@@ -112,7 +112,7 @@ Words the owner uses (keep them in the UI):
 **Why (owner, 2026-12-26, in Claude chat):** "if its a more bet or a quarter bet or a 2h bet than it cant be a pregame bet man".
 **What:**
 1. Parts that only exist once the game is going: More, 2Q, 3Q, 4Q, 2H, OT. Picking one of them in the bet form, the dutch form or a leg row sets the bet to Live and greys out "Pregame" with the hover "A bet on this part of the game is placed during the game".
-2. Full game, 1Q and 1H stay free to be either (a 1st-quarter or 1st-half bet can be placed before tip-off). (Chosen in chat, not confirmed: "a quarter bet" was read as the quarters after the first.)
+2. Full game, 1Q and 1H stay free to be either (a 1st-quarter or 1st-half bet can be placed before tip-off). (Owner, 2026-12-26: "yeah i meant quarters after the first one whenever i bet stuff live during the first quarter i will obviously use the more option". His picture of the bug: a row tagged "PRE" beside "More · 3ish left 3Q".)
 3. Bets already saved as Pregame with one of those parts: listed once in "Fix old bets" (`src/components/FixOldBets.tsx`) with one button "Make these Live"; never changed silently.
 4. The rule lives in one place beside `src/lib/situation.ts` and every way to make a bet reads it (quick add, copy from a bet, a ladder's rung, the whiteboard's picks).
 **Tests:** unit: the rule for every part; a combination with one "More" leg is Live. e2e: pick 4Q → Pregame is off and the row says LIVE.
