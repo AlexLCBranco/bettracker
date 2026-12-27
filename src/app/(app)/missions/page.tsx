@@ -202,7 +202,7 @@ function MissionCard({ m, p, today, onEdit }: { m: Mission; p: MissionProgress<B
 const TARGET_LABEL: Record<TargetKind, string> = { stake: 'Amount staked (R$)', bets: 'Number of bets' };
 
 function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void }) {
-  const { saveMission, suggestFor, defaults, notify } = useApp();
+  const { saveMission, suggestFor, listFor, defaults, notify } = useApp();
   const today = todayISO();
   const [book, setBook] = useState(edit?.book ?? defaults.book ?? '');
   const [task, setTask] = useState(edit?.task ?? '');
@@ -266,7 +266,7 @@ function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void }) {
         <h2 className="text-lg font-semibold">{title}</h2>
         <div className="grid grid-cols-2 gap-3">
           <L label="Book *">
-            <Autocomplete value={book} onChange={setBook} getSuggestions={(q) => suggestFor('book', q)} aria-label="Book" autoFocus={!edit} />
+            <Autocomplete value={book} onChange={setBook} openList={() => listFor('book')} getSuggestions={(q) => suggestFor('book', q)} aria-label="Book" autoFocus={!edit} />
           </L>
           <L label="Reward *">
             <div className="flex gap-2">

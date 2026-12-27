@@ -2972,7 +2972,7 @@ type CellProps = {
  * focused. Enter or blur saves, Esc cancels.
  */
 function Cell(props: CellProps) {
-  const { suggestFor } = useApp();
+  const { suggestFor, listFor } = useApp();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(props.value);
   const done = useRef(false);
@@ -3035,7 +3035,7 @@ function Cell(props: CellProps) {
   return wrap(
     <span className={props.inline ? 'inline-block w-48 align-middle' : 'block'} onClick={(e) => e.stopPropagation()}>
       {props.kind === 'text' ? (
-        <Autocomplete autoFocus className={`${cls} w-full`} value={draft} onChange={setDraft} getSuggestions={(q) => suggestFor(props.field, q, props.sport, props.game)} onBlur={commit} onKeyDown={keys} aria-label={props.label} />
+        <Autocomplete autoFocus className={`${cls} w-full`} value={draft} onChange={setDraft} openList={props.field === 'book' ? () => listFor('book') : undefined} getSuggestions={(q) => suggestFor(props.field, q, props.sport, props.game)} onBlur={commit} onKeyDown={keys} aria-label={props.label} />
       ) : props.kind === 'select' ? (
         <select
           autoFocus

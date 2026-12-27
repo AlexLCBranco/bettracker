@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildIndex, lastUsed, stakePresets, suggest } from '@/lib/autocomplete';
+import { buildIndex, lastUsed, openAll, openTop, stakePresets, suggest } from '@/lib/autocomplete';
 import { bet, leg } from './helpers';
 
 const NOW = Date.parse('2026-11-22T12:00:00Z');
@@ -71,6 +71,21 @@ describe('sport-aware suggestions', () => {
   });
 
   it('book and bet text ignore the sport', () => expect(suggest(idx, 'book', '', { sport: 'Tennis', now: NOW })).toEqual(['Bet365']));
+});
+
+describe('BT-255: what a box opens with on a click', () => {
+  const on = (sport: string, market: string, n: number, daysAgo: number) => Array.from({ length: n }, () => bet({ createdAt: at(daysAgo), legs: [leg({ sport, market, game: `${sport} A @ ${sport} B` })] }));
+  const idx = buildIndex([...Array.from({ length: 10 }, (_, i) => on('NBA', `M${i}`, 10 - i, i)).flat(), ...on('NBA', 'Tie', 10, 20), ...on('Football', 'Corners', 12, 30), ...Array.from({ length: 12 }, (_, i) => bet({ book: `Book ${i}`, legs: [], createdAt: at(i) }))]);
+  it('every sport and every book, with no limit, the last used first', () => {
+    expect(openAll(idx, 'sport')).toEqual(['NBA', 'Football']);
+    expect(openAll(idx, 'book').filter((b) => b.startsWith('Book'))).toEqual(Array.from({ length: 12 }, (_, i) => `Book ${i}`));
+  });
+  it('the 8 most used markets of the sport, most used first; the game says the sport when none is picked; neither: over all', () => {
+    expect(openTop(idx, 'market', 8, { sport: 'nba' })).toEqual(['M0', 'Tie', 'M1', 'M2', 'M3', 'M4', 'M5', 'M6']);
+    expect(openTop(idx, 'market', 8, { game: 'Football A x Football B' })).toEqual(['Corners']);
+    expect(openTop(idx, 'market', 2)).toEqual(['Corners', 'M0']);
+    expect(openTop(idx, 'market', 8, { sport: 'Tennis' })).toEqual([]);
+  });
 });
 
 describe('stake presets and last-used defaults', () => {

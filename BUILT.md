@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-27
+- BT-255 — Sport, Book and Market boxes open their list on a click (v0.308.0)
+  A click on the Sport or Book box lists all you have used, and on Market your 8 most used for that sport, whatever the box holds; the one in the box has a ✓.
 - BT-254 — A bet on a later part of the game can never be Pregame (v0.307.0)
   A More, 2Q, 3Q, 4Q, 2H or OT bet is always Live, however it is made; bets saved before as Pregame are listed in Analytics, Part of game, "Fix old bets", with one button "Make these Live".
 - BT-253 — "By game" order: each game gets a small heading (v0.306.0)

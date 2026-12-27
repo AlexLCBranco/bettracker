@@ -26,7 +26,7 @@ const SKIP_NOTE = 'dutches, combinations with leg results, rollovers and ladders
  * Every action is ONE undo step (Ctrl+Z, or Undo in the note shown after it).
  */
 export function BulkBar({ rows, rollover, clear, fmt }: { rows: BetRow[]; rollover: Rollover; clear(): void; fmt(n: number, signed?: boolean): string }) {
-  const { update, remove, dropLadderSeed, undoGroup, notify, askBoth, suggestFor, units } = useApp();
+  const { update, remove, dropLadderSeed, undoGroup, notify, askBoth, suggestFor, listFor, units } = useApp();
   const [mode, setMode] = useState<null | 'label' | 'date' | 'book' | 'ladder'>(null);
   const [text, setText] = useState('');
   const [note, setNote] = useState('');
@@ -204,7 +204,7 @@ export function BulkBar({ rows, rollover, clear, fmt }: { rows: BetRow[]; rollov
               )}
             </span>
           ) : mode === 'book' ? (
-            <Autocomplete autoFocus className="field w-40 py-0.5 text-xs" value={text} onChange={setText} getSuggestions={(q) => suggestFor('book', q)} aria-label="Bulk book" />
+            <Autocomplete autoFocus className="field w-40 py-0.5 text-xs" value={text} onChange={setText} openList={() => listFor('book')} getSuggestions={(q) => suggestFor('book', q)} aria-label="Bulk book" />
           ) : (
             <input
               autoFocus

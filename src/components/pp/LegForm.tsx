@@ -20,7 +20,7 @@ const blankPart = (prev?: PartText): PartText => ({ sport: prev?.sport ?? '', da
  * void and out of the estimate. `name`, `action`, `tier`: the Replace window's own heading, button and starting tier.
  */
 export function LegForm({ batch, leg, onSave, onCancel, name, action, tier }: { batch: Pick<PPBatch, 'tiers'>; leg?: PPLeg; onSave(l: PPLeg): void; onCancel?(): void; name?: string; action?: string; tier?: string }) {
-  const { suggestFor } = useApp();
+  const { suggestFor, listFor } = useApp();
   const blank = { sport: '', game: '', market: '', selection: '', odds: '', tier: tier ?? batch.tiers[0]?.id ?? '', note: '' };
   const [f, setF] = useState(leg ? { sport: leg.sport, game: leg.game, market: leg.market, selection: leg.selection, odds: String(leg.odds), tier: leg.tier, note: leg.note } : blank);
   const [combo, setCombo] = useState(!!leg?.parts.length);
@@ -98,13 +98,13 @@ export function LegForm({ batch, leg, onSave, onCancel, name, action, tier }: { 
       ) : (
         <>
           <L label="Sport">
-            <Autocomplete value={f.sport} onChange={(v) => set('sport', v)} getSuggestions={(q) => suggestFor('sport', q)} aria-label="Leg sport" />
+            <Autocomplete value={f.sport} onChange={(v) => set('sport', v)} openList={() => listFor('sport')} getSuggestions={(q) => suggestFor('sport', q)} aria-label="Leg sport" />
           </L>
           <L label="Game">
             <Autocomplete value={f.game} onChange={(v) => set('game', v)} getSuggestions={(q) => suggestFor('game', q, f.sport)} aria-label="Leg game" />
           </L>
           <L label="Market">
-            <Autocomplete value={f.market} onChange={(v) => set('market', v)} getSuggestions={(q) => suggestFor('market', q, f.sport, f.game)} aria-label="Leg market" />
+            <Autocomplete value={f.market} onChange={(v) => set('market', v)} openList={() => listFor('market', f.sport, f.game)} getSuggestions={(q) => suggestFor('market', q, f.sport, f.game)} aria-label="Leg market" />
           </L>
           <L label="Selection *">
             <Autocomplete ref={sel} value={f.selection} onChange={(v) => set('selection', v)} getSuggestions={(q) => suggestFor('selection', q, f.sport, f.game)} aria-label="Leg selection" />
@@ -158,10 +158,10 @@ export function LegForm({ batch, leg, onSave, onCancel, name, action, tier }: { 
           {parts.map((x, i) => (
             <div key={i} className="grid grid-cols-[3.5rem_minmax(0,0.7fr)_7rem_repeat(3,minmax(0,1fr))_6rem_2rem] items-center gap-2">
               <span className="text-xs text-zinc-500">{x.void ? <s title="Void: it no longer counts">Part {i + 1}</s> : <>Part {i + 1}</>}</span>
-              <Autocomplete value={x.sport} onChange={(v) => setPart(i, 'sport', v)} getSuggestions={(q) => suggestFor('sport', q)} aria-label={`Part ${i + 1} sport`} placeholder="sport" />
+              <Autocomplete value={x.sport} onChange={(v) => setPart(i, 'sport', v)} openList={() => listFor('sport')} getSuggestions={(q) => suggestFor('sport', q)} aria-label={`Part ${i + 1} sport`} placeholder="sport" />
               <DateField value={x.date} onChange={(v) => setPart(i, 'date', v)} aria-label={`Part ${i + 1} date`} />
               <Autocomplete value={x.game} onChange={(v) => setPart(i, 'game', v)} getSuggestions={(q) => suggestFor('game', q, x.sport)} aria-label={`Part ${i + 1} game`} placeholder="game" />
-              <Autocomplete value={x.market} onChange={(v) => setPart(i, 'market', v)} getSuggestions={(q) => suggestFor('market', q, x.sport, x.game)} aria-label={`Part ${i + 1} market`} placeholder="market" />
+              <Autocomplete value={x.market} onChange={(v) => setPart(i, 'market', v)} openList={() => listFor('market', x.sport, x.game)} getSuggestions={(q) => suggestFor('market', q, x.sport, x.game)} aria-label={`Part ${i + 1} market`} placeholder="market" />
               <Autocomplete value={x.selection} onChange={(v) => setPart(i, 'selection', v)} getSuggestions={(q) => suggestFor('selection', q, x.sport, x.game)} aria-label={`Part ${i + 1} selection`} placeholder="selection *" />
               <OddsInput value={x.odds} onChange={(v) => setPart(i, 'odds', v)} aria-label={`Part ${i + 1} odds`} placeholder="odds *" />
               {parts.length > 2 ? (

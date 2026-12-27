@@ -92,7 +92,7 @@ export default function PPPage() {
 
 /** A new batch: name, date, book, size (BT-133) with its stake per PP, target odds, money, a cost ceiling if wanted (BT-132). It opens in edit mode to add legs. */
 function NewBatch({ onClose }: { onClose(): void }) {
-  const { batches, saveBatch, suggestFor, defaults, lowestBets, setLowestBet } = useApp();
+  const { batches, saveBatch, suggestFor, listFor, defaults, lowestBets, setLowestBet } = useApp();
   const router = useRouter();
   const today = todayISO();
   const [name, setName] = useState('');
@@ -185,7 +185,7 @@ function NewBatch({ onClose }: { onClose(): void }) {
             setBook(v);
             setLowDraft(null);
           }}
-          getSuggestions={(q) => suggestFor('book', q)}
+          openList={() => listFor('book')} getSuggestions={(q) => suggestFor('book', q)}
           aria-label="Book"
         />
       </F>

@@ -1,5 +1,6 @@
 'use client';
 
+import { normalize } from '@/lib/normalize';
 import { forwardRef, useId, useState, type InputHTMLAttributes, type KeyboardEvent } from 'react';
 
 type Props = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'> & {
@@ -7,6 +8,8 @@ type Props = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'> &
   onChange(value: string): void;
   /** Suggestions for the query; an empty query means "show recent". */
   getSuggestions(query: string): string[];
+  /** BT-255: what a click or focus opens, whatever the box holds (every entry, or the most used); typing goes on with `getSuggestions`. Without it the box opens with the matches of what it holds. */
+  openList?(): string[];
   /** What part of the value is the query (default: all of it). */
   toQuery?(value: string): string;
   /** The new value when a suggestion is accepted (default: the suggestion). */
@@ -16,19 +19,27 @@ type Props = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'> &
 };
 
 /**
- * Text input with suggestions. Focus shows recent entries; typing filters. Arrow keys move, Enter or Tab accepts
+ * Text input with suggestions. Focus shows recent entries (or `openList`); typing filters. Arrow keys move, Enter or Tab accepts
  * the highlighted one, Esc closes the list. Nothing is highlighted until an arrow key is pressed, so Enter on a typed
  * value submits it as typed.
  */
 export const Autocomplete = forwardRef<HTMLInputElement, Props>(function Autocomplete(
-  { value, onChange, getSuggestions, toQuery = (v) => v, applySuggestion = (_v, s) => s, onAccept, onKeyDown, onFocus, onBlur, className, ...rest },
+  { value, onChange, getSuggestions, openList, toQuery = (v) => v, applySuggestion = (_v, s) => s, onAccept, onKeyDown, onFocus, onBlur, onMouseDown, className, ...rest },
   ref,
 ) {
   const [open, setOpen] = useState(false);
   const [hi, setHi] = useState(-1);
+  // typed since the list was opened: the matches, not the whole list
+  const [typed, setTyped] = useState(false);
   const listId = useId();
-  const items = open ? getSuggestions(toQuery(value)) : [];
+  const items = !open ? [] : openList && !typed ? openList() : getSuggestions(toQuery(value));
   const shown = items.length > 0;
+  const current = openList ? normalize(value) : '';
+  const show = () => {
+    setOpen(true);
+    setTyped(false);
+    setHi(-1);
+  };
 
   const accept = (s: string) => {
     const v = applySuggestion(value, s);
@@ -82,12 +93,17 @@ export const Autocomplete = forwardRef<HTMLInputElement, Props>(function Autocom
         onChange={(e) => {
           onChange(e.target.value);
           setOpen(true);
+          setTyped(true);
           setHi(-1);
         }}
         onFocus={(e) => {
-          setOpen(true);
-          setHi(-1);
+          show();
           onFocus?.(e);
+        }}
+        // the press, not the click: a <label> around the box clicks it again after an entry was picked
+        onMouseDown={(e) => {
+          if (openList) show();
+          onMouseDown?.(e);
         }}
         onBlur={(e) => {
           setOpen(false);
@@ -104,7 +120,8 @@ export const Autocomplete = forwardRef<HTMLInputElement, Props>(function Autocom
               id={`${listId}-${i}`}
               role="option"
               aria-selected={i === hi}
-              className={`cursor-pointer truncate px-3 py-1.5 ${i === hi ? 'bg-emerald-600/30 text-white' : 'text-zinc-300 hover:bg-zinc-800'}`}
+              data-current={(!!current && normalize(s) === current) || undefined}
+              className={`cursor-pointer truncate px-3 py-1.5 data-[current]:font-semibold data-[current]:text-emerald-300 data-[current]:after:float-right data-[current]:after:content-['✓'_/_''] ${i === hi ? 'bg-emerald-600/30 text-white' : 'text-zinc-300 hover:bg-zinc-800'}`}
               onMouseDown={(e) => {
                 e.preventDefault();
                 accept(s);

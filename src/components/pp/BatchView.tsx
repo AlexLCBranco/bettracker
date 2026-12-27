@@ -381,7 +381,7 @@ function BatchSystem({ batch }: { batch: PPBatch }) {
 }
 
 function Header({ batch, editing, save }:{ batch: PPBatch; editing: boolean; save(p: Partial<BatchInput>): unknown }) {
-  const { suggestFor, lowestBets, batches, notify } = useApp();
+  const { suggestFor, listFor, lowestBets, batches, notify } = useApp();
   const size = sizeOf(batch);
   // BT-133: a size has its own ceiling: say so when picking one changes it
   const changeSize = (next: PPSize) => {
@@ -407,7 +407,7 @@ function Header({ batch, editing, save }:{ batch: PPBatch; editing: boolean; sav
         <div className="card grid grid-cols-2 items-end gap-3 p-3 md:grid-cols-4 xl:grid-cols-8" data-testid="batch-fields">
           <Commit key={`Name-${batch.name}`} label="Name" value={batch.name} onSave={(v) => save({ name: v || batch.name })} />
           <Commit key={`Placed date-${formatDate(batch.placedDate)}`} label="Placed date" value={formatDate(batch.placedDate)} date onSave={(v) => save({ placedDate: parseDateInput(v) ?? batch.placedDate })} />
-          <Commit key={`Book-${batch.book}`} label="Book" value={batch.book} suggest={(q) => suggestFor('book', q)} onSave={(v) => save(moveBook(batch, v, lowestBets))} />
+          <Commit key={`Book-${batch.book}`} label="Book" value={batch.book} openList={() => listFor('book')} suggest={(q) => suggestFor('book', q)} onSave={(v) => save(moveBook(batch, v, lowestBets))} />
           <label className="flex min-w-0 flex-col gap-1">
             <span className="text-xs text-zinc-400">Size</span>
             <SizeSelect value={size} onChange={changeSize} />
@@ -491,13 +491,13 @@ function Header({ batch, editing, save }:{ batch: PPBatch; editing: boolean; sav
 }
 
 /** A field that saves when it loses focus or on Enter. */
-function Commit({ label, value, onSave, suggest, date }: { label: string; value: string; onSave(v: string): unknown; suggest?(q: string): string[]; date?: boolean }) {
+function Commit({ label, value, onSave, suggest, openList, date }: { label: string; value: string; onSave(v: string): unknown; suggest?(q: string): string[]; openList?(): string[]; date?: boolean }) {
   const [v, setV] = useState(value);
   const commit = () => v.trim() !== value.trim() && onSave(v.trim());
   return (
     <label className="flex min-w-0 flex-col gap-1" onBlur={commit} onKeyDown={(e) => e.key === 'Enter' && commit()}>
       <span className="text-xs text-zinc-400">{label}</span>
-      {suggest ? <Autocomplete value={v} onChange={setV} getSuggestions={suggest} aria-label={label} /> : date ? <DateField value={v} onChange={setV} aria-label={label} /> : <input className="field" value={v} onChange={(e) => setV(e.target.value)} aria-label={label} />}
+      {suggest ? <Autocomplete value={v} onChange={setV} openList={openList} getSuggestions={suggest} aria-label={label} /> : date ? <DateField value={v} onChange={setV} aria-label={label} /> : <input className="field" value={v} onChange={(e) => setV(e.target.value)} aria-label={label} />}
     </label>
   );
 }

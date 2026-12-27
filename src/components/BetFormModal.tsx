@@ -103,7 +103,7 @@ export const RungForm = (p: RungProps) => <FormBody req={p.req} rung={p} />;
 const markedForm = (f: BetForm): BetForm => ({ ...f, ...settleMarks(f.type, f.noBrainer, f.legs) });
 
 function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
-  const { bets, batches, defaults, presets, suggestFor, create, createMany, update, closeForm: closeWindow, undoGroup, shareActuals, notify, notifySaved, units, appSettings, labelTones, setLabelTone, pictures, loadPictures, addPictures, removePicture, nba, dutchNotes, names, removePlannedBet, saveSkippedBet, waitingLadders, saveLadderSeed, setSecondCopy } = useApp();
+  const { bets, batches, defaults, presets, suggestFor, listFor, create, createMany, update, closeForm: closeWindow, undoGroup, shareActuals, notify, notifySaved, units, appSettings, labelTones, setLabelTone, pictures, loadPictures, addPictures, removePicture, nba, dutchNotes, names, removePlannedBet, saveSkippedBet, waitingLadders, saveLadderSeed, setSecondCopy } = useApp();
   const router = useRouter();
   const closeForm = () => (rung ? rung.keep(null) : closeWindow());
   // the label's tone, once picked here (null: the label's own)
@@ -555,13 +555,13 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
       <div className="min-w-0 flex-1 space-y-1">
         <div className="flex flex-wrap items-end gap-2">
           <L label={`Leg ${i + 1} sport`} className={LEG_BOX.sport}>
-            <Autocomplete value={l.sport} onChange={(v) => setLeg(i, { sport: v })} getSuggestions={(q) => suggestFor('sport', q)} aria-label={`Leg ${i + 1} sport`} />
+            <Autocomplete value={l.sport} onChange={(v) => setLeg(i, { sport: v })} openList={() => listFor('sport')} getSuggestions={(q) => suggestFor('sport', q)} aria-label={`Leg ${i + 1} sport`} />
           </L>
           <L label="Game" className={LEG_BOX.game}>
             <Autocomplete value={l.game} onChange={(v) => setLeg(i, { game: v })} getSuggestions={(q) => suggestFor('game', q, l.sport)} aria-label={`Leg ${i + 1} game`} />
           </L>
           <L label="Market" className={LEG_BOX.market}>
-            <Autocomplete value={l.market} onChange={(v) => setLeg(i, { market: v })} getSuggestions={(q) => suggestFor('market', q, l.sport, l.game)} aria-label={`Leg ${i + 1} market`} />
+            <Autocomplete value={l.market} onChange={(v) => setLeg(i, { market: v })} openList={() => listFor('market', l.sport, l.game)} getSuggestions={(q) => suggestFor('market', q, l.sport, l.game)} aria-label={`Leg ${i + 1} market`} />
           </L>
           <L label="Selection" className={LEG_BOX.selection}>
             <Autocomplete value={l.selection} onChange={(v) => setLeg(i, { selection: v })} getSuggestions={(q) => suggestFor('selection', q, l.sport, l.game)} aria-label={`Leg ${i + 1} selection`} onBlur={() => {
@@ -655,7 +655,7 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
             <OddsInput inputRef={oddsRef} value={f.odds} onChange={setTotalOdds} placeholder="2.10, -114" aria-label="Rung odds" />
           </L>
           <L label="Book" className="w-36">
-            <Autocomplete value={f.book} onChange={(v) => set('book', v)} getSuggestions={(q) => suggestFor('book', q)} aria-label="Rung book" />
+            <Autocomplete value={f.book} onChange={(v) => set('book', v)} openList={() => listFor('book')} getSuggestions={(q) => suggestFor('book', q)} aria-label="Rung book" />
           </L>
           <L label="Situation" className="w-28">
             <SituationSelect value={formOnlyLive(f) ? 'live' : f.situation} onlyLive={formOnlyLive(f)} onChange={(s) => set('situation', s)} label="Rung situation" />
@@ -948,7 +948,7 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
             )}
           </L>
           <L label="Book">
-            <Autocomplete value={f.book} onChange={(v) => set('book', v)} getSuggestions={(q) => suggestFor('book', q)} aria-label="Book" />
+            <Autocomplete value={f.book} onChange={(v) => set('book', v)} openList={() => listFor('book')} getSuggestions={(q) => suggestFor('book', q)} aria-label="Book" />
           </L>
           <L label="Type">
             <select className="field" value={f.type} onChange={(e) => setType(e.target.value as BetForm['type'])} aria-label="Type">
@@ -978,13 +978,13 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
         {f.type === 'solo' ? (
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             <L label="Sport">
-              <Autocomplete value={f.sport} onChange={(v) => set('sport', v)} getSuggestions={(q) => suggestFor('sport', q)} aria-label="Sport" />
+              <Autocomplete value={f.sport} onChange={(v) => set('sport', v)} openList={() => listFor('sport')} getSuggestions={(q) => suggestFor('sport', q)} aria-label="Sport" />
             </L>
             <L label="Game">
               <Autocomplete value={f.game} onChange={(v) => set('game', v)} getSuggestions={(q) => suggestFor('game', q, f.sport)} aria-label="Game" />
             </L>
             <L label="Market">
-              <Autocomplete value={f.market} onChange={(v) => set('market', v)} getSuggestions={(q) => suggestFor('market', q, f.sport, f.game)} aria-label="Market" />
+              <Autocomplete value={f.market} onChange={(v) => set('market', v)} openList={() => listFor('market', f.sport, f.game)} getSuggestions={(q) => suggestFor('market', q, f.sport, f.game)} aria-label="Market" />
             </L>
             <L label="Selection">
               <Autocomplete value={f.selection} onChange={(v) => set('selection', v)} getSuggestions={(q) => suggestFor('selection', q, f.sport, f.game)} aria-label="Selection" />

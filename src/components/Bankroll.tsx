@@ -201,7 +201,7 @@ export function MoneyFormModal() {
 }
 
 function MoneyForm() {
-  const { moneyForm, saveEntry, closeMoney, suggestFor, notify } = useApp();
+  const { moneyForm, saveEntry, closeMoney, suggestFor, listFor, notify } = useApp();
   const edit = moneyForm?.edit;
   const pre = moneyForm?.prefill ?? {};
   const [money, setMoney] = useState<Money>(() => edit?.money ?? pre.money ?? (MONEY.find((m) => m === localStorage.getItem(LAST_TYPE)) || 'real'));
@@ -295,7 +295,7 @@ function MoneyForm() {
             <input ref={amountRef} className="field" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="Amount" />
           </L>
           <L label={money === 'hypothetical' ? 'Book (optional)' : 'Book *'}>
-            <Autocomplete value={book} onChange={setBook} getSuggestions={(q) => suggestFor('book', q)} aria-label="Book" />
+            <Autocomplete value={book} onChange={setBook} openList={() => listFor('book')} getSuggestions={(q) => suggestFor('book', q)} aria-label="Book" />
           </L>
           <L label="Date">
             <DateField value={date} onChange={setDate} aria-label="Date" />

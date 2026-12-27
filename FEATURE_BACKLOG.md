@@ -18,18 +18,6 @@ Words the owner uses (keep them in the UI):
   works in volume. Before, it was done in Excalidraw with AIs inventing the scheme per batch, the history lived only
   in the bookmaker's app and vanished, and both building and following 100 PPs was the part that broke.
 
-### BT-255 — Sport, Book and Market boxes open their list on a click
-**In short:** Clicking the Sport or Book box opens its whole list at once, and the Market box opens your most used markets for that sport, without deleting what is typed.
-**Batch:** H
-**Why (owner, 2026-12-26, in Claude chat, with a picture of the Sport box holding "NBA"):** "this button should give me the autocomplete at any click here cause there aint that many sport options i shouldnt have to delete every letter". Asked whether it makes sense for other boxes, he took the suggestion ("ur suggestions fine"): Book the same as Sport, Market with its most used ones.
-**What:**
-1. Sport and Book: a click or focus on the box (bet form, dutch form, PP leg form, and the Book box wherever it is an `Autocomplete`) opens the full list he has used, whatever the box holds; the one in the box is marked. Typing narrows it as today.
-2. Market: a click or focus opens his 8 most used markets for the sport picked in the form (the list `suggestFor('market', …)` already narrows by sport, BT-98), most used first, the current one marked. Typing narrows the FULL list as today, not only those 8. No sport picked: the 8 most used over all.
-3. One click on an entry replaces the box's text. Esc closes the list and keeps the text.
-4. Done as switches on `Autocomplete` ("show all on open", "show top N on open"), so other boxes can use them later. No other box changes in this item: Game, Selection and Bet text stay as they are, and Part of game is already buttons.
-**Tests:** e2e: the Sport box holds "NBA", click it → every sport is listed; click "Football" → the box says Football. Same for Book. Market: with NBA picked and 10 markets used, a click lists the 8 most used in order; typing a letter of the 9th finds it.
-**Estimate:** build ~40 min · suite ~3 min
-
 ### BT-256 — Pregame moneyline: an early lead wins the bet (NBA 20+ points, football 2 goals)
 **In short:** A pregame moneyline whose team led by 20+ points (NBA) or by 2 goals (football) at any point is settled Won and says why, even when the team did not win.
 **Batch:** I

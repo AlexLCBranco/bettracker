@@ -49,7 +49,7 @@ export function DutchFormModal() {
 const CHIPS: Record<PickField, 'games' | 'markets'> = { game: 'games', market: 'markets' };
 
 function Body() {
-  const { dutchForm, bets, defaults, units, appSettings, suggestFor, createMany, update, remove, closeDutch, notify, notifySaved, undoGroup, shareActuals, nba, saveDutchNote } = useApp();
+  const { dutchForm, bets, defaults, units, appSettings, suggestFor, listFor, createMany, update, remove, closeDutch, notify, notifySaved, undoGroup, shareActuals, nba, saveDutchNote } = useApp();
   /** BT-12: editing a logged dutch: selections, odds and stakes become editable, splits can be added and removed. */
   const edit = dutchForm!.edit;
   // BT-232: the market is written from the selections until one is typed
@@ -285,6 +285,7 @@ function Body() {
           pick={leg[f] ?? ''}
           resolved={legPicks[f]}
           label={`${label} ${f}`}
+          openList={f === 'market' ? () => listFor('market', d.sport, leg.game || d.games[0]) : undefined}
           suggest={(q) => suggestFor(f as Field, q, d.sport, leg.game || d.games[0])}
           onPick={(v) => onPick({ [f]: f === 'market' && autoMarket && v === market ? '' : v })}
         />
@@ -327,13 +328,13 @@ function Body() {
 
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
           <L label="Sport">
-            <Autocomplete ref={first} value={d.sport} onChange={(v) => set('sport', v)} getSuggestions={(q) => suggestFor('sport', q)} aria-label="Sport" />
+            <Autocomplete ref={first} value={d.sport} onChange={(v) => set('sport', v)} openList={() => listFor('sport')} getSuggestions={(q) => suggestFor('sport', q)} aria-label="Sport" />
           </L>
           <L label="Game(s)" group>
             <ChipsField chips={d.games} onChange={(c) => setChips('game', c)} suggest={(q) => suggestFor('game', q, d.sport)} label="Game(s)" noun="game" />
           </L>
           <L label="Market(s)" group>
-            <ChipsField chips={d.markets} filled={autoMarket} onChange={setMarkets} suggest={(q) => suggestFor('market', q, d.sport, d.games[0])} label="Market(s)" noun="market" />
+            <ChipsField chips={d.markets} filled={autoMarket} onChange={setMarkets} openList={() => listFor('market', d.sport, d.games[0])} suggest={(q) => suggestFor('market', q, d.sport, d.games[0])} label="Market(s)" noun="market" />
           </L>
           <L label="Placed date">
             <DateField value={d.placedDate} onChange={(v) => set('placedDate', v)} aria-label="Placed date" />
@@ -442,7 +443,7 @@ function Body() {
                             rows: x.rows.map((row, j) => (j === i ? { ...row, book: v } : row)),
                           }))
                         }
-                        getSuggestions={(q) => suggestFor('book', q)}
+                        openList={() => listFor('book')} getSuggestions={(q) => suggestFor('book', q)}
                         aria-label={`Selection ${i + 1} book`}
                       />
                     </td>
@@ -662,7 +663,7 @@ function LegResult({ leg, label, onResult, onChange }: { leg: DraftLeg; label: s
 }
 
 /** Several values as chips: Enter or comma adds the typed value, Backspace on an empty box removes the last one. `filled`: written by the app, a typed value takes its place. */
-function ChipsField({ chips, filled, onChange, suggest, label, noun }: { chips: string[]; filled?: boolean; onChange(chips: string[]): void; suggest(q: string): string[]; label: string; noun: string }) {
+function ChipsField({ chips, filled, onChange, suggest, openList, label, noun }: { openList?(): string[]; chips: string[]; filled?: boolean; onChange(chips: string[]): void; suggest(q: string): string[]; label: string; noun: string }) {
   const [text, setText] = useState('');
   const add = (vals: string[]) => {
     const next = [...chips];
@@ -715,6 +716,7 @@ function ChipsField({ chips, filled, onChange, suggest, label, noun }: { chips: 
             setText('');
           }
         }}
+        openList={openList && (() => openList().filter((s) => !chips.includes(s)))}
         getSuggestions={(q) => suggest(q).filter((s) => !chips.includes(s))}
         aria-label={label}
       />
@@ -743,7 +745,7 @@ function PartCell(props: { part: GamePart; timeLeft: string; own: boolean; had?:
 const OTHER = '\u0000other';
 
 /** A leg's game or market: one of the chips, "Other…" to type one, or nothing (the leg above's, or the only chip). */
-function PickCell(props: { field: PickField; chips: string[]; pick: string; resolved: ResolvedPick; label: string; suggest(q: string): string[]; onPick(v: string): void }) {
+function PickCell(props: { field: PickField; chips: string[]; pick: string; resolved: ResolvedPick; label: string; suggest(q: string): string[]; openList?(): string[]; onPick(v: string): void }) {
   const { chips, pick, resolved, label } = props;
   const [other, setOther] = useState(false);
   const missing = resolved.value == null;
@@ -755,6 +757,7 @@ function PickCell(props: { field: PickField; chips: string[]; pick: string; reso
         value={pick}
         onChange={props.onPick}
         onBlur={() => setOther(false)}
+        openList={props.openList}
         getSuggestions={props.suggest}
         aria-label={label}
         placeholder={`Type a ${props.field}`}

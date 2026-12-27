@@ -118,6 +118,21 @@ export function suggest(index: SuggestIndex, field: Field, query: string, opts: 
   return run('');
 }
 
+/** BT-255: everything he has used in a field, the last used first: what a Sport or Book box opens with. */
+export const openAll = (index: SuggestIndex, field: Field): string[] => rank([...index[field].values()], '', '', 0);
+
+/** BT-255: the `n` he used most (ties: the last used first), for the sport picked, else the game's; with neither, over all of them. */
+export function openTop(index: SuggestIndex, field: Field, n: number, opts: Pick<SuggestOptions, 'sport' | 'game'> = {}): string[] {
+  const sport = normalize(opts.sport ?? '') || gameSport(index, opts.game ?? '');
+  return [...index[field].values()]
+    .map((e) => ({ value: e.value, uses: sport ? e.uses.filter((u) => u.sport === sport) : e.uses }))
+    .filter((e) => e.uses.length)
+    .map((e) => ({ ...e, last: Math.max(...e.uses.map((u) => u.t)) }))
+    .sort((a, b) => b.uses.length - a.uses.length || b.last - a.last)
+    .slice(0, n)
+    .map((e) => e.value);
+}
+
 /** BT-98: the sport (normalized) a game was last used with; '' when the game is new or never had a sport. */
 export function gameSport(index: SuggestIndex, game: string): string {
   const uses = index.game.get(normalize(tidyGame(game)))?.uses.filter((u) => u.sport) ?? [];

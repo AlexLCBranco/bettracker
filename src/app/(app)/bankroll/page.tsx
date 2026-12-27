@@ -16,7 +16,7 @@ import { formatMoney } from '@/lib/money';
 import { MONEY, type Money } from '@/lib/types';
 
 export default function BankrollPage() {
-  const { entries, loaded, openMoney, removeEntry, suggestFor, notify, form, dutchForm, moneyForm } = useApp();
+  const { entries, loaded, openMoney, removeEntry, suggestFor, listFor, notify, form, dutchForm, moneyForm } = useApp();
   const [type, setType] = useView<Money | ''>('type', '');
   const [book, setBook] = useView('book', '');
   const [undo, setUndo] = useState<{ restore: () => Promise<void>; label: string } | null>(null);
@@ -73,7 +73,7 @@ export default function BankrollPage() {
         </label>
         <label className="flex w-56 flex-col gap-0.5">
           <span className="text-[11px] text-zinc-500">Book</span>
-          <Autocomplete value={book} onChange={(v) => setBook(v, 'typing:book')} getSuggestions={(q) => suggestFor('book', q)} aria-label="Filter book" />
+          <Autocomplete value={book} onChange={(v) => setBook(v, 'typing:book')} openList={() => listFor('book')} getSuggestions={(q) => suggestFor('book', q)} aria-label="Filter book" />
         </label>
         {undo && (
           <button className="btn ml-auto text-amber-300" onClick={() => void doUndo()} title="Put the deleted entry back (Z)">

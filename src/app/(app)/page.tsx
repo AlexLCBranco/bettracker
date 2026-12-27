@@ -90,7 +90,7 @@ const scrollToDay = (date: string) => {
  * settle of the selected row the next one is selected.
  */
 function Bets() {
-  const { bets: all, loaded, suggestFor, form, dutchForm, moneyForm, lastUndo, dutchNotes, nba, names, skippedBets, watched, plannedBets, openNew, notify } = useApp();
+  const { bets: all, loaded, suggestFor, listFor, form, dutchForm, moneyForm, lastUndo, dutchNotes, nba, names, skippedBets, watched, plannedBets, openNew, notify } = useApp();
   // BT-114: a bet's NBA tip-off, to order the Today tab's "Finishing today" rows
   const startOf = useCallback((b: Bet) => betStart(b, nba.schedule, nba.teams), [nba]);
   const [scope] = useMoneyScope();
@@ -494,7 +494,7 @@ function Bets() {
               </F>
             </div>
             <F label="Book" w="min-w-0">
-              <Autocomplete value={f.book} onChange={(v) => set('book', v, 'typing:book')} getSuggestions={(q) => suggestFor('book', q)} aria-label="Filter book" />
+              <Autocomplete value={f.book} onChange={(v) => set('book', v, 'typing:book')} openList={() => listFor('book')} getSuggestions={(q) => suggestFor('book', q)} aria-label="Filter book" />
             </F>
             <F label="Sport" w="min-w-0">
               <Autocomplete value={f.sport} onChange={(v) => set('sport', v, 'typing:sport')} getSuggestions={(q) => suggestFor('sport', q)} aria-label="Filter sport" />

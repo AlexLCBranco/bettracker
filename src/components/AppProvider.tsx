@@ -3,7 +3,7 @@
 import { stripBase, withBase } from '@/lib/base';
 import { parseImport } from '@/lib/transfer';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { betNames, buildIndex, lastUsed, stakePresets, suggest, type Field, type SuggestIndex } from '@/lib/autocomplete';
+import { betNames, buildIndex, lastUsed, openAll, openTop, stakePresets, suggest, type Field, type SuggestIndex } from '@/lib/autocomplete';
 import { betLabel, chainDutchIds, rowKeyOf, type DutchDraft } from '@/lib/dutch';
 import type { BetForm } from '@/lib/form';
 import { latestGate } from '@/lib/latest';
@@ -193,6 +193,8 @@ interface AppCtx {
   names: NameCasing;
   /** BT-109: a label takes the bet's sport and market (game unused). */
   suggestFor(field: Field, query: string, sport?: string, game?: string, market?: string): string[];
+  /** BT-255: what a box opens with on a click, whatever it holds: every sport or book used, or the 8 most used markets. */
+  listFor(field: 'sport' | 'book' | 'market', sport?: string, game?: string): string[];
   defaults: ReturnType<typeof lastUsed>;
   presets: number[];
   form: FormRequest | null;
@@ -1246,6 +1248,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const index = useMemo(() => buildIndex(bets), [bets]);
   // BT-73: a label typed on a dutch is suggested like any other
+  const listFor = useCallback((field: 'sport' | 'book' | 'market', sport?: string, game?: string) => (field === 'market' ? openTop(index, field, 8, { sport, game }) : openAll(index, field)), [index]);
   const suggestFor = useCallback(
     (field: Field, query: string, sport?: string, game?: string, market?: string) => {
       const out = suggest(index, field, query, { sport, game, market });
@@ -1680,6 +1683,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     index,
     names,
     suggestFor,
+    listFor,
     defaults,
     presets,
     form,
