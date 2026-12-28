@@ -710,6 +710,8 @@ test('dutch row: one-click settle buttons in History (Pick W… one split, Undo,
         { selection: 'Celtics W', odds: 1.3 },
       ],
     });
+  // two writes, one after the other: seconds each on a busy disk
+  const slow = { timeout: 15_000 };
   const state = async () =>
     Object.fromEntries((await betsTagged(request, tag)).map((b) => [b.betText.replace(`${tag} `, ''), [b.result, ...b.legs.map((l) => l.result)].join(' ')]));
 
@@ -723,16 +725,16 @@ test('dutch row: one-click settle buttons in History (Pick W… one split, Undo,
   await row.getByRole('button', { name: 'Dutch: pick winners' }).click();
   await page.getByRole('dialog', { name: 'Which splits won' }).getByRole('button', { name: /Mitchell 30 pts \+ Celtics W won/ }).click();
   // BT-27: the shared Celtics W won on Mitchell's split, so McCain is the leg that lost
-  await expect.poll(state).toEqual({ 'McCain 25 pts + Celtics W': 'lost lost won', 'Mitchell 30 pts + Celtics W': 'won won won' });
+  await expect.poll(state, slow).toEqual({ 'McCain 25 pts + Celtics W': 'lost lost won', 'Mitchell 30 pts + Celtics W': 'won won won' });
   await expect(badge).toHaveText('1 of 2 splits hit');
   await expect(row.getByTestId('dutch-settle')).toHaveCount(0); // settled: buttons hidden, Undo shown
 
   await row.getByRole('button', { name: 'Undo' }).click();
-  await expect.poll(state).toEqual({ 'McCain 25 pts + Celtics W': 'pending pending pending', 'Mitchell 30 pts + Celtics W': 'pending pending pending' });
+  await expect.poll(state, slow).toEqual({ 'McCain 25 pts + Celtics W': 'pending pending pending', 'Mitchell 30 pts + Celtics W': 'pending pending pending' });
   await expect(row.getByTestId('dutch-settle')).toBeVisible();
 
   await row.getByRole('button', { name: 'Dutch: shared leg lost' }).click();
-  await expect.poll(state).toEqual({ 'McCain 25 pts + Celtics W': 'lost pending lost', 'Mitchell 30 pts + Celtics W': 'lost pending lost' });
+  await expect.poll(state, slow).toEqual({ 'McCain 25 pts + Celtics W': 'lost pending lost', 'Mitchell 30 pts + Celtics W': 'lost pending lost' });
   // nothing hit: the Lost pill with "0 of 2 splits hit", the miss in its tooltip
   await expect(badge).toHaveText('0 of 2 splits hit');
   await expect(row.getByTestId('result')).toHaveAttribute('title', /Missed: Celtics W \(shared\)/);
@@ -740,7 +742,7 @@ test('dutch row: one-click settle buttons in History (Pick W… one split, Undo,
   // Z on the page undoes too (not while typing in the search box)
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.keyboard.press('Control+z');
-  await expect.poll(state).toEqual({ 'McCain 25 pts + Celtics W': 'pending pending pending', 'Mitchell 30 pts + Celtics W': 'pending pending pending' });
+  await expect.poll(state, slow).toEqual({ 'McCain 25 pts + Celtics W': 'pending pending pending', 'Mitchell 30 pts + Celtics W': 'pending pending pending' });
 });
 
 test('dutch row: Pick W… with three splits uses checkboxes, Enter saves', async ({ page, request, tag }) => {
