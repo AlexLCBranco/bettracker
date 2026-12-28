@@ -134,7 +134,8 @@ test('a slow server: delete a bet and press Ctrl+Z at once, it comes back and st
   await expect(row).toBeHidden();
   await page.locator('body').click({ position: { x: 5, y: 300 } });
   await page.keyboard.press('Control+z');
-  await expect(row).toBeVisible();
+  // 1.5 s of delay, then the delete and the restore: seconds more on a disk other tests are writing to
+  await expect(row).toBeVisible({ timeout: 15_000 });
   await saved(page);
   expect((await betsTagged(request, tag)).map((x) => x.id)).toEqual([b.id]);
 });
