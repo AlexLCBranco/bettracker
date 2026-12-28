@@ -176,6 +176,152 @@ A batch from the owner (2026-12-28, Claude chat, 24 numbered notes with pictures
 **Tests:** unit: with the tick, a cash-out is out and the same bet pending is in; added by hand it is in. e2e: a mission of R$ 50 reaches Done on a bet, the bet is cashed out, the card is Active again at R$ 0.
 **Estimate:** build ~30 min · suite ~3 min
 
+A batch from the owner (2026-12-28, Claude chat): missions he described one by one, all hypothetical ("its all hypotheticals man let me just go through scenarios and u add dtuff to the backlog"), then a list of other kinds of missions books run, written by Claude from general knowledge and not checked against his books, to which he said "add all these in". His words are in quotes. Every new condition and target below is off / absent on the missions already saved, and the hand (bets put on or taken off a mission) still wins over every rule.
+
+### BT-297 — A mission's minimum stake per bet
+**In short:** A new condition, "Minimum stake per bet": a bet under it does not count toward the mission.
+**Batch:** W
+**Why (owner):** "some of these have a fixed amount of bets that u gotta make like 1 or 2 or 3 … one case for the second one would be the mision explicitly saying make 3 bets of 10 bucks". Today "Number of bets" counts a 50-cent bet as one.
+**What:**
+1. Where: `src/lib/missions.ts` (`Mission`, `validateMission`, `matchesMission`, `conditionsText`), the `missions` table (`src/lib/server/db.ts`), `MissionForm` in `src/app/(app)/missions/page.tsx`, the import and backup of missions. Same places for BT-298 to BT-300.
+2. `minStake` (null = none), a box in the Conditions row. A bet counts only when its stake is that or more; the parts of a split shot (`splitFrom`) are judged by their stakes added up.
+3. "3 bets of 10" is then: Number of bets 3, minimum stake 10.
+4. The card's "Only:" line says "R$ 10,00 or more a bet".
+**Chosen in Claude chat, not yet confirmed by the owner:** "of 10 bucks" read as at least 10, not exactly 10.
+**Tests:** unit: under, at and over the minimum; split halves. e2e: a 3-bet mission with minimum 10 ignores a bet of 5.
+**Estimate:** build ~25 min · suite ~3 min
+
+### BT-298 — Mission conditions on a combination: how many legs, and each leg's odds
+**In short:** Two new conditions: "At least N selections" and "Each selection at odds X or more".
+**Batch:** W
+**Why (Claude's list, owner: "add all these in"):** "Combination size: a combo with 3+ selections, each at 1.4+".
+**What:**
+1. `minLegs` (whole number, 2 or more; null = none): the bet counts only with that many legs not void.
+2. `minLegOdds` (decimal above 1; null = none): every leg not void has odds of that or more. A leg with no odds typed: the bet does not count by the rule (it can be put on by hand).
+3. Both sit in the Conditions row and in the "Only:" line ("3+ selections · each 1.4 or more"). The existing "Minimum odds" stays the bet's total odds; its label becomes "Minimum total odds".
+**Tests:** unit: each condition alone and together, a void leg, a leg with no odds.
+**Estimate:** build ~25 min · suite ~3 min
+
+### BT-299 — Mission conditions: live or pregame, market, game
+**In short:** Three new conditions: only live or only pregame bets, only one market, only one game.
+**Batch:** W
+**Why (Claude's list, owner: "add all these in"):** "Live or pregame only", "Specific market: bet on player props", "Specific game or event: bet on the Lakers game".
+**What:**
+1. `situation` ("" = any, pregame, live): read by the app's one rule for a bet, `src/lib/situation.ts` (BT-204, BT-254), never a second rule.
+2. `market` (text, with the form's Market suggestions): every leg's market is that one, compared as Sport is (`normalize`).
+3. `game` (text, with a "Game date" beside it): every leg is on that game, compared by its teams the way `watchKey` (`src/lib/watched.ts`) does, however typed.
+4. All three in the Conditions row (it wraps to a second line) and in the "Only:" line.
+**Chosen in Claude chat, not yet confirmed by the owner:** market and game ask for EVERY leg of a combination, as Sport does today (not "at least one leg").
+**Tests:** unit: each condition; a combination with one leg off the market / game does not count.
+**Estimate:** build ~35 min · suite ~3 min
+
+### BT-300 — Which money counts toward a mission
+**In short:** A choice on the mission: real-money bets (as today), bonus-money bets, or both.
+**Batch:** W
+**Why (Claude's list, owner: "add all these in"):** "Bonus rollover: wager the bonus 5× at odds 1.5+ before withdrawing": a rollover is often played with the bonus itself, and today only real-money bets count.
+**What:**
+1. `counts` on the mission: `real` (default, and every mission already saved), `bonus`, `both`. Hypothetical money never counts.
+2. `matchesMission` reads it in place of its fixed "real money only". The form: a small select "Bets that count" beside the Book; the page's sentence "from your real-money bets" follows the choice.
+3. A rollover is typed as: Amount staked = the bonus × the times, minimum total odds, bets that count = bonus (or both).
+4. CLAUDE.md's Missions line is updated in the same commit.
+**Tests:** unit: the three choices over a real, a bonus and a hypothetical bet.
+**Estimate:** build ~20 min · suite ~3 min
+
+### BT-302 — A mission whose target is bets won
+**In short:** A third target type, "Bets won": only the counting bets that won move the bar.
+**Batch:** X
+**Why (Claude's list, owner: "add all these in"):** "Win-based: win 3 bets this week". Today a mission counts bets placed, never results.
+**What:**
+1. Where: `TARGET_KINDS`, `missionProgress`, `progressText` (`src/lib/missions.ts`), `TARGET_LABEL` in the form. Same places for BT-303 and BT-304.
+2. `won`: the value is the number of counting bets whose result is won (a split shot's parts are one bet, as in "Number of bets"). Pending, lost, half results and cash-outs do not add.
+3. The card: "2 of 3 bets won", and the list of counting bets shows each one's result.
+**Chosen in Claude chat, not yet confirmed by the owner:** a half-won bet and a cash-out in profit are not a win here.
+**Tests:** unit: won, lost, pending, half-won and cash-out over a target of 2.
+**Estimate:** build ~25 min · suite ~3 min
+
+### BT-303 — A mission whose target is days in a row
+**In short:** A target type "Days in a row": the bar counts the longest run of days with a counting bet.
+**Batch:** X
+**Why (Claude's list, owner: "add all these in"):** "Streaks: bet 3 days in a row".
+**What:**
+1. `streak` (whole number): the value is the longest run of consecutive app days (the bet's placed day, as the app counts days) inside the mission's dates with at least one counting bet.
+2. The card: "2 of 3 days in a row", and while active "bet today to keep it" when yesterday is in the run and today is not yet.
+**Chosen in Claude chat, not yet confirmed by the owner:** the longest run inside the dates completes it, wherever it falls.
+**Tests:** unit: a gap breaks the run; two bets on one day are one day; a run that meets the target then breaks stays Done.
+**Estimate:** build ~25 min · suite ~3 min
+
+### BT-304 — A mission whose target is a deposit
+**In short:** A target type "Amount deposited": the bar fills from the real money put into that book in the Bankroll.
+**Batch:** X
+**Why (Claude's list, owner: "add all these in"):** "Deposit: deposit 100, get 50". Today targets are stake or number of bets only.
+**What:**
+1. `deposit` (R$): the value is the sum of the bankroll's real-money entries going in at the mission's book, dated inside the mission's dates (`src/lib/bankroll.ts`). Left out: a mission's own claim (`claimEntryId`) and every entry the app makes by itself (read `bankroll.ts` for them first): only money he inserted.
+2. Such a mission has no conditions and no list of bets: those boxes and the "bets count" line are not drawn. The page needs the bankroll's entries, already in `useApp`.
+3. The card: "R$ 100,00 of R$ 100,00 deposited".
+**Tests:** unit: an entry before, inside and after the dates; another book; a claim's entry. e2e: insert R$ 100 at the book → Done.
+**Estimate:** build ~30 min · suite ~3 min
+
+### BT-301 — A league on football picks, and "only this league" on a mission
+**In short:** A pick gets an optional League box, and a mission a League condition, so "Premier League only" counts by itself.
+**Batch:** Y
+**Why (owner):** "lets say the mision is to bet 50 bucks total on the premier league where every bet has to be odds 3 or higher and it has to be combinations so no singles". A leg has sport, game, market and selection, no league, so today the other football bets are taken off by hand.
+**What:**
+1. `league` on a leg (optional text; `Leg` in `src/lib/types.ts`, the bet form's leg row and the Solo form, the dutch form, the CSV and backup). Suggestions: the leagues typed before.
+2. It is filled by itself only when sure: when the game typed is found among footykit's matches already read for the rail (`src/lib/mySlate.ts`, BT-191) and that data names its competition. Check what the snapshot holds first; if it has no competition, the box is typed only. Never guessed.
+3. Mission condition `league`: every leg's league is that one (`normalize`). In the "Only:" line.
+4. Bets already saved have no league: they do not count toward a league mission by the rule, and can be put on by hand.
+**Chosen in Claude chat, not yet confirmed by the owner:** a typed box (with the automatic fill where sure) rather than working the league out from the teams' names; the box is offered for every sport but is of use in football.
+**Tests:** unit: the condition; a combination with one leg of another league. e2e: a Premier League mission counts a bet with the league typed and not one without.
+**Estimate:** build ~45 min · suite ~3 min
+
+### BT-305 — A loss-back mission
+**In short:** A kind of mission with no target: its reward is a percentage of what he lost on the counting bets, worked out when it ends.
+**Batch:** Y
+**Why (Claude's list, owner: "add all these in"):** "Loss-back: lose this week, get 10% back". Today the reward is a fixed amount.
+**What:**
+1. Where: `src/lib/missions.ts`, the form (a switch at the top: "Bet to earn" / "Loss-back"), the card.
+2. Loss-back has: book, dates, conditions, "Back %", an optional "Up to R$", and the reward's money. No target.
+3. While running, the card shows the net of the counting bets so far (settled only, by `ownProfit`) and "would pay R$ x now". After the end date, with no counting bet still pending: Done with the reward worked out (0 when he is not down: then it says "nothing to claim" and goes with the finished ones); a bet still pending keeps it "Waiting for results".
+4. Claim inserts the worked-out amount, once, as today; the amount claimed is kept on the mission so a later edit of a bet never changes a claim made.
+**Chosen in Claude chat, not yet confirmed by the owner:** the whole shape: net loss over the counting bets, settled only, percentage with an optional cap.
+**Tests:** unit: down, up, exactly even, the cap, a pending bet at the end. e2e: lose R$ 100 on a 10% mission, pass the end, Claim puts R$ 10 in.
+**Estimate:** build ~50 min · suite ~3 min
+
+### BT-306 — A mission's system builder: Anchor, Round robin, All in
+**In short:** From a mission's card, "Build" takes his picks and makes the mission's combinations in one of three systems, with the stakes worked out, then logs them as bets.
+**Batch:** Z
+**Why (owner):** "i would also need the website to help me log the system im using or help me build a system". "i currently have 2 systems for those: i either get one major major (combines with everything) and whatever amount of majors … so 5 bets of 10 bucks where it goes mjmj + mj 1 --- mjmj + mj 2... or i make every bet combined with every bet so 1 combined with 2 3 4 and 2 combined with 3 4 and it keeps going … or i just make 1 singular combination of bet 1 and bet 2 for the full amount so 3 systems". On more than one major-major: "it could be 1 or 2 or 3 mjms where like barcelona ml combined with the 4 mjs and then real madrid ml combined with those same 4 mjs". On triples: "doing triples by hand was way too complicated for me". On stakes: "i wanna make the payout of each the same or relatively close so mjmj is lets say 2 and that combines with everything but some mjs will be 1,7 some of them will be 1,6 some of them 2 it varies"; equal stakes when the book has "a rule of like every bet should have the same stake". Names: "whatever round robin it is"; "All in" for "the one with the full stake all or nothing".
+**What:**
+1. Where: a new `src/lib/missionSystem.ts` (the combinations and stakes, pure, tested) and `src/components/MissionBuilder.tsx`, opened by "Build" on an active mission's card (`src/app/(app)/missions/page.tsx`). Only for a mission whose target is an amount staked.
+2. The picks: a list of rows, each a leg as in the bet form (sport, game, market, selection, odds; `Autocomplete` as there) plus its tier, **Major-major** or **Major**, chosen by him. The app never decides or suggests a tier (the PP board's rule).
+3. The three systems (the words on screen):
+   - **Anchor**: each major-major with each major, a two-leg combination each. 1 to 3 major-majors: 1 with 4 majors = 4 bets, 2 with 4 = 8, 3 with 4 = 12.
+   - **Round robin**: every pick with every other, tiers ignored. Size "Pairs" (4 picks = 6 bets) or "Triples" (4 picks = 4 bets).
+   - **All in**: every pick in one combination, for the whole amount.
+4. Each combination's odds are its legs multiplied, shown "estimated", and the book's price can be typed over each (the app's rule for a combination's total).
+5. Stakes: the amount to split starts at what the mission still lacks and can be typed. "Same payout" (default): stakes in proportion to 1 / odds, to the cent, adding up to the amount exactly (the cent left over goes on the largest stake). "Same stake": the amount divided evenly, same rule for the cent. The table shows each bet's stake and what it pays.
+6. A combination that would not count for the mission (`matchesMission` on the bet as it would be saved: total odds, bet type, sport, and the conditions of BT-297 to BT-301 where built) is marked with its reason, and "Log the bets" waits until none is.
+7. "Log the bets" makes them as ordinary pending bets (`POST /api/bets`, real money or what the mission counts, the mission's book, today), one undo step. Each bet says where it came from: `source` of a new kind `mission` (`src/lib/betSource.ts`) with the mission's id and the system; the mission's card then says "Anchor · 8 bets" and lists them. No total reads it; nothing is cleaned up on a delete.
+8. The picks typed are kept on the mission until logged (a JSON column), so the window can be closed and opened again.
+9. Never a PP batch: PP batches are out of the Bets log, and a mission counts bets.
+**Chosen in Claude chat, not yet confirmed by the owner:** the name "Anchor"; "Same payout" as the default with "Same stake" a switch in the builder (not a rule saved on the mission); All in takes every pick typed, not only two; the builder is for stake-amount missions only.
+**Tests:** unit: the bets of each system for 1, 2 and 3 major-majors, pairs and triples; same-payout stakes add up to the cent and pay within a cent of each other (2.0 with 1.7, 1.6, 2.0 on R$ 50: 17.17, 18.24, 14.59); a combination under the minimum odds is refused with its reason. e2e: build an Anchor of 2 + 4 on a R$ 50 mission, log, the card is Done with 8 bets and Ctrl+Z takes all 8 away.
+**Estimate:** build ~110 min · suite ~4 min
+
+### BT-307 — The builder offers the systems that fit the mission
+**In short:** With the picks typed, the builder shows every system side by side, priced, and only lets him take one that passes the mission's rules.
+**Batch:** Z
+**Why (owner):** "the website has to help me figure out the system too like with the pps".
+**What:**
+1. Where: `src/lib/missionSystem.ts`, `src/components/MissionBuilder.tsx`, after BT-306. As with PP setups (`src/lib/ppSetups.ts`): every offer is made and priced first, and one that does not fit is never offered as if it did.
+2. A line per setup the picks allow: Anchor, Round robin pairs, Round robin triples, All in; each in the stake mode chosen. Per line: how many bets, the smallest and largest stake, what a winning bet pays, what comes back if every pick wins, and what is left if exactly one pick loses (the worst such pick).
+3. A setup with any bet the mission would not count (minimum total odds, minimum stake per bet, a fixed number of bets, the other conditions) is greyed, says why in a few words ("3 of 8 under odds 3.00", "stakes under R$ 10,00"), and cannot be taken.
+4. Taking a line opens its table (BT-306), where prices can still be typed; a price that breaks a rule greys it again.
+5. No setup is marked as the best: the figures are shown, the choice is his.
+**Chosen in Claude chat, not yet confirmed by the owner:** which figures a line shows.
+**Tests:** unit: the lines for 1 major-major and 4 majors on a mission with minimum odds 3; the reasons. e2e: a setup that does not fit cannot be taken.
+**Estimate:** build ~60 min · suite ~3 min
+
 ## Held (needs the owner's "go"; never built from "build the backlog")
 
 ### BT-294 — A mission's target and reward in units
