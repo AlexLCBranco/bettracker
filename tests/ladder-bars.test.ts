@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { goalBars, goalBarText, rungBar } from '@/lib/ladderBars';
+import { barText, dutchBar, goalBars, goalBarText, rungBar } from '@/lib/ladderBars';
 import type { Bet, Ladder, Result } from '@/lib/types';
 import { bet, leg } from './helpers';
 
@@ -17,6 +17,19 @@ describe('a rung by its legs', () => {
     expect(rungBar(bet())).toEqual({ marks: ['open'], done: 0 });
     expect(rungBar(combo([], { result: 'won' }))).toEqual({ marks: ['won'], done: 1 });
     expect(rungBar(combo(['won', 'pending'], { result: 'cash-out', cashout: 150 }))).toEqual({ marks: ['won'], done: 1 });
+  });
+});
+
+describe('BT-270: one leg has no bar', () => {
+  it('a plain bet, settled or not, a combination of one, a cash-out and a split of one pick have none; two legs do', () => {
+    for (const b of [bet(), bet({ result: 'won' }), combo(['won'], { result: 'won' }), bet({ dutchId: 'd', result: 'lost' }), combo(['won', 'pending'], { result: 'cash-out', cashout: 150 })]) expect(barText(rungBar(b))).toBeNull();
+    expect(barText(rungBar(combo(['won', 'pending'])))).toBe('1 of 2 legs done');
+    expect(barText(rungBar(combo(['won', 'pending'], { dutchId: 'd' })))).toBe('1 of 2 legs done');
+  });
+  it('a dutch rung with a single leg next to it is two', () => {
+    const single = { sport: 'NBA', game: '', market: '', selection: 'Both', odds: 1.2 };
+    const splits = ['A', 'B'].map((selection) => bet({ dutchId: 'd', rolloverId: 'l', type: 'combination', legs: [leg({ selection }), leg(single)] }));
+    expect(barText(dutchBar(splits))).toBe('0 of 2 legs done');
   });
 });
 

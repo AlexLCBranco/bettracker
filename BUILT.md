@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-27
+- BT-270 — No progress bar on a bet with one leg (v0.320.1)
+  The bar and "1 of 1 leg done" are gone from rungs and splits with a single leg; with two legs or more the bar is as before.
 - BT-269 — Bets table: a ladder shows only the rung in play (v0.320.0)
   A ladder is its head line and the rung being played (or the one it ended on); "2 rungs won ›" opens the earlier ones, and "All rungs ↗" goes to the ladder on the Ladders page.
 - The date in a narrow date box is never cut, on any computer's font (v0.319.1)

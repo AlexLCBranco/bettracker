@@ -22,6 +22,9 @@ export function rungBar(b: Bet): { marks: LegMark[]; done: number } {
   return barOf(marks);
 }
 
+/** BT-270: the words next to a rung's bar; null with one leg, which has no bar at all: its result says it. */
+export const barText = ({ marks, done }: { marks: LegMark[]; done: number }): string | null => (marks.length > 1 ? `${done} of ${marks.length} legs done` : null);
+
 export interface GoalBar {
   kind: 'rungs' | 'amount';
   value: number;

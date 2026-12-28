@@ -22,17 +22,6 @@ Words the owner uses (keep them in the UI):
 
 A batch from the owner (2026-12-27, Claude chat, 23 numbered notes with pictures of the live app). His words are in quotes. Pictures are not in the repo: what they showed is written in each item.
 
-### BT-270 — No progress bar on a bet with one leg
-**In short:** The green or red bar and "1 of 1 leg done" are gone from bets and splits that have only one leg.
-**Batch:** N
-**Why (owner, 2026-12-27, picture of "Rung 1 Morant 4 4q pts" with a full bar and "1 of 1 leg done"):** "completion bars for 1of1 situations makes no sense".
-**What:**
-1. A bet, a rung, a dutch's split with exactly one leg: no bar and no "n of n legs done" words, pending or settled. Its result is already said by the pill at the right.
-2. Two or more legs: the bar as today.
-3. The row's height without the bar is the height of a plain single bet's row, so rows stay aligned.
-**Tests:** unit: the rule for 1, 2 legs and a split. e2e: the picture's row has no bar; a 3-leg combination has one.
-**Estimate:** build ~20 min · suite ~2 min
-
 ### BT-271 — A pending bet says its game's day beside the start time
 **In short:** A row that today says only "17:30" says "Sun 27 Dec · 17:30".
 **Batch:** N

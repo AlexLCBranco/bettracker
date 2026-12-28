@@ -1,16 +1,17 @@
 'use client';
 
-import { dutchBar, goalBars, goalBarText, rungBar, type LegMark } from '@/lib/ladderBars';
+import { barText, dutchBar, goalBars, goalBarText, rungBar, type LegMark } from '@/lib/ladderBars';
 import { formatMoney } from '@/lib/money';
 import type { Bet } from '@/lib/types';
 import { GoalBarLine } from './GoalBar';
 
 const MARK: Record<LegMark, string> = { won: 'bg-emerald-500', lost: 'bg-red-500', void: 'bg-zinc-500', open: 'bg-zinc-800' };
 
-/** A rung's legs: one piece each, coloured as it settles. Given a dutch's `splits` (BT-197), the dutch is one of them. */
+/** A rung's legs: one piece each, coloured as it settles. Given a dutch's `splits` (BT-197), the dutch is one of them. Nothing for a single leg (BT-270). */
 export function RungBar({ bet, splits }: { bet: Bet; splits?: Bet[] }) {
-  const { marks, done } = splits ? dutchBar(splits) : rungBar(bet);
-  return <div data-rung-more><MarkBar marks={marks} label="Rung progress" text={`${done} of ${marks.length} ${marks.length === 1 ? 'leg' : 'legs'} done`} testId="rung-bar" /></div>;
+  const bar = splits ? dutchBar(splits) : rungBar(bet);
+  const text = barText(bar);
+  return text && <div data-rung-more><MarkBar marks={bar.marks} label="Rung progress" text={text} testId="rung-bar" /></div>;
 }
 
 /** One piece per mark, with the words next to it. */
