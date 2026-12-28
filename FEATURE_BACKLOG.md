@@ -220,7 +220,7 @@ A batch from the owner (2026-12-28, Claude chat): missions he described one by o
 **Batch:** W
 **Why (Claude's list, owner: "add all these in"):** "Bonus rollover: wager the bonus 5× at odds 1.5+ before withdrawing": a rollover is often played with the bonus itself, and today only real-money bets count.
 **What:**
-1. `counts` on the mission: `real` (default, and every mission already saved), `bonus`, `both`. Hypothetical money never counts.
+1. `counts` on the mission: `real` (default, and every mission already saved), `bonus`, `both`. Hypothetical money: BT-312.
 2. `matchesMission` reads it in place of its fixed "real money only". The form: a small select "Bets that count" beside the Book; the page's sentence "from your real-money bets" follows the choice.
 3. A rollover is typed as: Amount staked = the bonus × the times, minimum total odds, bets that count = bonus (or both).
 4. CLAUDE.md's Missions line is updated in the same commit.
@@ -335,7 +335,7 @@ A batch from the owner (2026-12-28, Claude chat): missions he described one by o
 6. Per book: missions, claimed, bonus claimed, net with the bonus.
 7. The graph: one point per mission, oldest first: the hit rate of each tier (two lines, as the PP chart), and under it the running "Net with the bonus". Pointing at a point names the mission; a click opens its card.
 8. A finished mission's card (claimed or expired) keeps its system, picks and results, so one can be looked at again later; finished cards fold under a "Finished" heading with the newest first.
-9. Mission bets stay ordinary bets: in the Bets log and in every total and record as today. This tab adds nothing to Analytics and takes nothing out of it; CLAUDE.md's Missions line says so.
+9. Real-money and bonus mission bets stay ordinary bets: in the Bets log and in every total and record as today (the H$ ones are out of the log, BT-312, and are counted here in H$, apart). This tab adds nothing to Analytics and takes nothing out of it; CLAUDE.md's Missions line says so.
 **Chosen in Claude chat, not yet confirmed by the owner:** the tier, lost-by-one and per-book tables (taken from the PP stats); a claimed bonus counted at its face value in the plus/minus, one kind of money never added to another; that mission bets stay in the normal W/L record (he was asked "stay in, or out like ladders" and answered only that he wants its own graph like the PPs).
 **Tests:** unit: each table over two missions of different systems; a pick's hit rate against its implied chance; lost by one; nothing settled gives "-". e2e: log an Anchor mission, settle its bets, the Stats tab shows its line and a point on the graph.
 **Estimate:** build ~90 min · suite ~3 min
@@ -379,6 +379,21 @@ A batch from the owner (2026-12-28, Claude chat): missions he described one by o
 **Chosen in Claude chat, not yet confirmed by the owner:** the whole design: the limit as part of the reward, the reminder by day only, tying the bonus bet by a question after its save.
 **Tests:** unit: the claim's entry (expiry, mission id), the reminder's day, which bet is offered the tie. e2e: a game mission done and claimed, a live bonus bet on that game tied, the card shows what it paid.
 **Estimate:** build ~70 min · suite ~3 min
+
+### BT-312 — Hypothetical missions, kept out of the bet log
+**In short:** A mission can be in H$ ("bet H$ 1000 on the NBA by Friday for H$ 1000 of bonus"), and the H$ bets made for it count nowhere in the Bets log, its record or Analytics.
+**Why (owner, 2026-12-28):** "hypotheticals gotta work too here cause ill log some shit as example once this gets built so the mission will be like bet H$1000 on the nba by friday to get 1000 in hyupothetical bonus money so the hypothetical money wagered on these missions doesnt count on the actual bet log for the shots". His shots are logged in H$, so a mission's H$ bets must never mix with them.
+**What:**
+1. Needs BT-300 (which money counts): its choice gets a fourth value, `hypothetical`. The reward can already be H$; a hypothetical mission's reward is H$ and its claim goes to the H$ side of the bankroll only (a rehearsal, as a PP batch's bonus in H$: no real or bonus balance moves).
+2. A hypothetical mission never counts a bet by the rule alone: his H$ shots on the same sport and days are not the mission's. Only bets made FOR it count: the builder's (BT-306, `source` of kind `mission`), a bet saved with the bet form's new select "For mission…" (the active missions whose money the bet is in; it sets the same `source`), and a bet put on by hand on the card, which is asked "Take it out of the bet log?" (yes sets the source too). The conditions still say which of those fit: one that breaks a condition is listed on the card with its reason and does not move the bar.
+3. Out of the log: a bet whose `source` is a hypothetical mission is in no row of the Bets page, no count, record, net, wagered, open amount, banked list, day card, calendar day, Analytics figure, swing, feed for the whiteboard or CSV. One place decides it: AppProvider gives `bets` without them and `missionBets` apart (as PP batches are apart), so no total has to know; `/api/cards` and the other server answers leave them out the same way. The JSON backup keeps them.
+4. They are seen, settled, edited and deleted on the mission's card (its list of bets gets W / L / V and the row's menu) and counted in the Missions stats (BT-308), H$ never added to real money.
+5. Taking the mission off a bet ("Not for this mission" in its menu) puts it back in the log as an ordinary bet; deleting the mission asks whether its bets go back to the log or are deleted with it.
+6. Real-money and bonus missions do not change: their bets stay ordinary bets in the log and its totals (BT-308's point 9), counted by the rule as today; "For mission…" on such a bet only ties it (the stats, the system) and takes nothing out.
+7. CLAUDE.md's Missions line says all of this.
+**Chosen in Claude chat, not yet confirmed by the owner:** only H$ mission bets leave the log, real-money ones stay; a hypothetical mission counts only bets made for it, never his other H$ bets by the rule; they are settled on the mission's card.
+**Tests:** unit: a bet for an H$ mission is in `missionBets` and in none of the log's totals or counts (bet count, record, net, wagered, open); the rule alone never counts an H$ bet. e2e: an H$ mission, a bet saved "For mission…": the Bets page and its header do not change, the card's bar moves, W on the card completes it, Claim adds H$ only.
+**Estimate:** build ~110 min · suite ~4 min
 
 ## Held (needs the owner's "go"; never built from "build the backlog")
 
