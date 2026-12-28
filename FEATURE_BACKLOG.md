@@ -43,17 +43,6 @@ A batch from the owner (2026-12-27, Claude chat, 23 numbered notes with pictures
 **Tests:** e2e: with dead ladders and one alive, the box has no "dead".
 **Estimate:** build ~10 min · suite ~2 min
 
-### BT-278 — The feed for the Slate says a bet logged twice as two bets
-**In short:** A bet logged twice (BT-252) is two entries in what the whiteboard's Slate reads, so "Your bets" there can show both.
-**Batch:** Q
-**Why (owner, 2026-12-27, picture of the Slate card menu of Jazz @ Kings: count "1" and one line "Acuff 30 pts or 10 ass 1.59 H$ 1.000,00"):** "HERE THE ACUFF BET SHOULD APPEAR TWICE TOO".
-**What:**
-1. Read what the day feed the gauntlet uses gives for a bet logged twice (the cards of `/api/…` behind `src/betkit`): one card or two. If one: give two, each with its own key, amounts and result, and a `twice: true` mark, as the table shows two rows.
-2. If it already gives two, change nothing here, say so in the report and close the item: the fix is then only gauntlet GT-144.
-3. The count of bets on a game counts both.
-**Tests:** unit: the feed for a twice-logged bet has two entries with different keys.
-**Estimate:** build ~25 min · suite ~2 min
-
 ### BT-279 — "BOARD" on football bets too
 **In short:** A football bet gets the same BOARD button as an NBA bet, opening that match's board on the whiteboard.
 **Batch:** Q

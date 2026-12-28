@@ -228,10 +228,11 @@ const post = async (page: Page, bets: Record<string, unknown>[]) => {
 const pair = (page: Page, tag: string, over: Record<string, unknown> = {}, splits = 0) =>
   post(page, [1, 2].flatMap((n) => Array.from({ length: splits || 1 }, (_, i) => ({ ...(splits ? { dutchId: `${tag}-d${n}`, odds: 3 + i } : { betText: `${tag} pick` }), legs: [{ selection: `${tag} pick ${i + 1}`, odds: splits ? 3 + i : 2 }], pair: { id: `${tag}-${i}`, n }, ...over }))));
 
-test('a ladder on both is two ladders on the Ladders page too; one card on the whiteboard', async ({ page, request, tag }) => {
+test('a ladder on both is two ladders on the Ladders page too; two cards for the whiteboard', async ({ page, request, tag }) => {
   await pair(page, tag, { result: 'won' });
-  const day = async () => ((await (await request.get('/api/cards?date=2000-01-01')).json()) as { cards: { title: string; times?: number; net: number }[] }).cards.filter((c) => c.title.includes(tag));
-  expect(await day()).toMatchObject([{ times: 2, net: 20 }]);
+  const day = async () => ((await (await request.get('/api/cards?date=2000-01-01')).json()) as { cards: { key: string; title: string; twice?: boolean; net: number }[] }).cards.filter((c) => c.title.includes(tag));
+  expect(await day()).toMatchObject([{ twice: true, net: 10 }, { twice: true, net: 10 }]);
+  expect(new Set((await day()).map((c) => c.key)).size).toBe(2);
   await open(page, tag);
   await rows(page).first().hover();
   await rows(page).first().getByTestId('start-ladder').click();

@@ -165,15 +165,34 @@ describe('two typed by hand', () => {
 });
 
 describe('cards', () => {
-  it('one card with ×2; the day’s answer adds up both', () => {
+  it('one card with ×2 in the app', () => {
     const all = made(pairInputs([input(nb({ result: 'won', gameDate: '2026-12-24' }))]));
     const cards = betCards(groupRows(all), { all });
     expect(cards).toMatchObject([{ times: 2, stake: formatMoney(100, 'real') }]);
-    const day = dayCards('2026-12-24', { bets: all });
-    expect(day.cards).toMatchObject([{ times: 2, net: 120 }]);
-    expect(day.cards[0]!.net).toBeCloseTo(all.reduce((s, b) => s + profit(b), 0));
     const row = panelRows(all, '2026-12-24', all)[0]!;
     expect(cardAmounts(row, all, false, 2).net!.text.replace(/ /g, ' ')).toBe('+R$ 60,00 ×2');
+  });
+  it('BT-278: two in the day’s answer, each with its own key, amounts, result and legs', () => {
+    const all = made(pairInputs([input(nb({ result: 'won', gameDate: '2026-12-24' }))]));
+    const { cards } = dayCards('2026-12-24', { bets: all });
+    expect(cards.map((c) => c.key).sort()).toEqual(all.map((b) => `bet:${b.id}`).sort());
+    const one = { twice: true, stake: formatMoney(100, 'real'), settled: true, net: 60, pill: { label: 'Won' } };
+    expect(cards).toMatchObject([one, one]);
+    expect(cards.map((c) => c.times)).toEqual([undefined, undefined]);
+    for (const c of cards) expect(c.legs.map((l) => `bet:${l.bet}`)).toEqual([c.key]);
+    expect(cards.reduce((s, c) => s + c.net, 0)).toBeCloseTo(all.reduce((s, b) => s + profit(b), 0));
+    // once they differ: two still, with no mark
+    expect(dayCards('2026-12-24', { bets: change(all, all[1]!.id, { label: 'x' }) }).cards.map((c) => c.twice)).toEqual([undefined, undefined]);
+  });
+  it('BT-278: a dutch logged twice is two as well, and a shot that went on is two under its first day', () => {
+    const two = made(pairInputs(dutchBets('d', [{ noBrainer: true, gameDate: '2026-12-24' }, { noBrainer: true, odds: 3, gameDate: '2026-12-24' }]).map(input)));
+    const day = dayCards('2026-12-24', { bets: two });
+    expect(day.cards.map((c) => [c.kind, c.twice, c.lines.length])).toEqual([['dutch', true, 2], ['dutch', true, 2]]);
+    expect(new Set(day.cards.map((c) => c.key)).size).toBe(2);
+    const first = made(pairInputs([input(nb({ result: 'won', gameDate: '2026-12-24' }))])).map((b, i) => ({ ...b, rolloverId: `r${i}`, banked: true }));
+    const next = made(tied(input(nb({ rolloverId: 'r0', stake: 160, gameDate: '2026-12-25' })), input(nb({ rolloverId: 'r1', stake: 160, gameDate: '2026-12-25' }))));
+    const { movedOn } = dayCards('2026-12-24', { bets: [...first, ...next] });
+    expect(movedOn.map((c) => [c.key, c.twice]).sort()).toEqual([['rollover:r0', true], ['rollover:r1', true]]);
   });
   it('two that differ are two cards with no mark', () => {
     const all = made(pairInputs([input(nb())]));

@@ -165,6 +165,9 @@ function twinPairs(rows: BetRow[], all: Bet[], notes: DutchNotes): Map<BetRow, B
   return out;
 }
 
+/** BT-278: the rows among these that are one of a bet logged twice, with the other one here too. */
+export const twiceRows = (rows: BetRow[], all: Bet[], notes: DutchNotes = {}): Set<BetRow> => new Set([...twinPairs(rows, all, notes)].flat());
+
 /** BT-212: rows with each one's twin in it, for cards only (one card says both): the table draws both rows (BT-252). */
 export const mergeTwins = (rows: BetRow[], all: Bet[], notes: DutchNotes = {}): DrawnRow[] => drawn(rows, twinPairs(rows, all, notes));
 

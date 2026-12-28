@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-28
+- BT-278 — The feed for the Slate gives a bet logged twice as two bets (v0.328.0)
+  The whiteboard now gets both bets, each with its own stake and result and a "×2" mark, so its Bets widget lists two rows and a game's count can say 2.
 - BT-277 — A game after midnight belongs to the day before, everywhere (v0.327.0)
   The bet form sets the Game date to the game's night by itself and says why ("starts 00:30 on 27 Dec, counts as 26 Dec"), Tonight lists the game on that night, and "Fix old bets" moves the ones saved a day late with one button.
 - BT-281 — A live bet shows the minutes the player played after it was placed (v0.326.0)

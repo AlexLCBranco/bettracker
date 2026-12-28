@@ -1,11 +1,11 @@
 // BT-81: one day's bet cards as one small answer, for the gauntlet whiteboard's widget. The cards are the ones "Copy
-// cards" (BT-75) builds for that day: the All tab's rows of the day (view.ts) through betCards (cards.ts). Pure: the
+// cards" (BT-75) builds for that day, but a bet logged twice is two of them here (BT-278): the All tab's rows of the day (view.ts) through betCards (cards.ts). Pure: the
 // server reads only what this needs (readDay in server/db.ts) and the route answers it.
 
 import { DAY_CARDS_API } from '../betkit/api';
 import type { NbaSchedule } from './boxScore';
 import { withNotes, type WithNotes } from './cardNotes';
-import { drawnCards, gameOf, isBankedWin, type BetCard } from './cards';
+import { gameOf, isBankedWin, rowCards, type BetCard } from './cards';
 import { chainDutchIds, dutchSummary, dutchWithShots, type BetRow } from './dutch';
 import type { DutchNotes } from './dutchNotes';
 import { gameFinder, plannedOn, rowLegs, type DayPlan, type GameLeg, type PlannedOnDay } from './gameLegs';
@@ -37,7 +37,7 @@ export interface DayCard extends WithNotes {
    * What it won (+) or lost (−), in the card's `money`, as the Bets table's profit; 0 while not settled. A bonus card's
    * net is its real winnings (BT-33: a loss costs no real money). A dutch whose splits started rollover shots carries
    * the whole block (dutch + shots, the table's "one bet" row); those shots' own cards carry 0, so the day adds up once.
-   * BT-212: a card of two identical bets (`times`) carries what both made.
+   * BT-278: a bet logged twice is two cards (`twice`), each with its own.
    */
   net: number;
   /** BT-239: a ladder's own status and, per game, its bet there; absent on every other card. The card's `pill` says the status too, for a reader from before it. */
@@ -140,12 +140,9 @@ export function dayCards(date: string, input: DayCardsInput): DayCards {
   const options = { unitsView, names: o.names, dutchNotes: o.dutchNotes, all: o.bets, bankedChains };
   const ladderOf = (r: BetRow): { ladder?: LadderStatus } => (r.kind === 'rollover' && isLadder(r.bets) ? { ladder: ladderStatus(chainSummary(r.bets, o.bets), o.names, unitsView) } : {});
   const nba = gameFinder(o.schedule);
-  const cards: DayCard[] = drawnCards(rows, options).map(({ card, row, twin }) => {
-    const r = rowResult(row, o.bets);
-    return { ...withNotes(card, row, o.bets, o.dutchNotes), ...r, ...(twin ? { net: Math.round((r.net + rowResult(twin, o.bets).net) * 100) / 100 } : {}), banked: rowBanked(row, bankedChains), ...ladderOf(row), legs: rowLegs(row, nba, o.names) };
-  });
+  const cards: DayCard[] = rowCards(rows, options).map(({ card, row }) => ({ ...withNotes(card, row, o.bets, o.dutchNotes), ...rowResult(row, o.bets), banked: rowBanked(row, bankedChains), ...ladderOf(row), legs: rowLegs(row, nba, o.names) }));
   const moved = movedRows(shown, date);
-  const movedOn: MovedCard[] = drawnCards(moved, options).map(({ card, row }) => ({ ...card, game: gameOf(onDay(row, date), o.names), settled: rowResult(row, o.bets).settled, banked: rowBanked(row, bankedChains), ...ladderOf(row), legs: rowLegs(row, nba, o.names) }));
+  const movedOn: MovedCard[] = rowCards(moved, options).map(({ card, row }) => ({ ...card, game: gameOf(onDay(row, date), o.names), settled: rowResult(row, o.bets).settled, banked: rowBanked(row, bankedChains), ...ladderOf(row), legs: rowLegs(row, nba, o.names) }));
   const labelTones = tonesFor(cards.map((c) => c.label), o.labelTones);
   const planned = o.plan ? plannedOn(date, o.plan, nba, o.names) : [];
   const body = { api: DAY_CARDS_API, date, unitsView, money, cards, movedOn, planned, labelTones };
