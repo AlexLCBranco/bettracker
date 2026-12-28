@@ -2,7 +2,8 @@
 
 // BT-226: the pop-up of the marks in the "Tonight" list, as on calendarkit (its src/slate/tooltip.tsx and tooltip.css,
 // whose colours these are): one at a time, over the panel and never inside it, so nothing of it is cut and no line moves.
-// A hover shows it, a click keeps it until a click elsewhere, Escape or a second click.
+// A hover shows it, a click keeps it until a click elsewhere, Escape or a second click. BT-272: a game's bets too (its
+// "1 bet" chip), never kept: a click there is the row's.
 
 import { createContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -19,13 +20,13 @@ const BAR = 60;
 /** The way from the mark to the pop-up. */
 const TRAVEL_MS = 300;
 
-/** "around": a team's name (BT-243), its games around this one. */
-export type MarkKind = 'nights' | 'rest' | 'tv' | 'around';
+/** "around": a team's name (BT-243), its games around this one. "bets": the bets on the game (BT-272). */
+export type MarkKind = 'nights' | 'rest' | 'tv' | 'around' | 'bets';
 /** A name is passed on the way to other things: its row waits this long. */
 const NAME_MS = 200;
 
 interface MarkOf {
-  /** The NBA's id of the game the mark is on. */
+  /** The NBA's id of the game the mark is on; for "bets" the list's own key of it. */
   game: string;
   team: string;
   kind: MarkKind;
@@ -43,7 +44,8 @@ interface Open {
   pinned: boolean;
 }
 
-export function MarkPopups({ children }: { children: ReactNode }) {
+/** `bets`: what a game's "bets" pop-up holds. */
+export function MarkPopups({ children, bets }: { children: ReactNode; bets(game: string): ReactNode }) {
   const [open, setOpen] = useState<Open | null>(null);
   const closing = useRef<ReturnType<typeof setTimeout>>(undefined);
   const opening = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -81,18 +83,30 @@ export function MarkPopups({ children }: { children: ReactNode }) {
   return (
     <MarkContext.Provider value={actions}>
       {children}
-      {open && <Popup open={open} keep={actions.keep} leave={actions.leave} close={actions.close} />}
+      {open && <Popup open={open} keep={actions.keep} leave={actions.leave} close={actions.close} bets={bets} />}
     </MarkContext.Provider>
   );
 }
 
-/** Over the mark, or under it where there is no room (`beside`: at the panel's left, so it covers no game of the list); false once the mark is gone or scrolled out of the panel. */
-function place(box: HTMLElement, el: HTMLElement, beside: boolean): boolean {
+/** Over the mark, or under it where there is no room ("around": at the panel's left, so it covers no game of the list; "bets": under its game's line, or over that where there is more room); false once the mark is gone or scrolled out of the panel. */
+function place(box: HTMLElement, el: HTMLElement, kind: MarkKind): boolean {
   const at = el.getBoundingClientRect();
   const panel = el.closest('.rail')?.getBoundingClientRect();
   if (!el.isConnected || (panel && (at.bottom < panel.top || at.top > panel.bottom))) return false;
+  if (kind === 'bets') {
+    box.style.maxHeight = '';
+    // clear of the game's whole line, not of the chip alone
+    const line = (el.closest('button') ?? el).getBoundingClientRect();
+    const under = window.innerHeight - line.bottom - 8;
+    const over = line.top - BAR;
+    const below = box.offsetHeight <= under || under >= over;
+    box.style.maxHeight = `${below ? under : over}px`;
+    box.style.left = `${Math.max(8, Math.min(at.right, document.body.clientWidth - 8) - box.offsetWidth)}px`;
+    box.style.top = `${below ? line.bottom : line.top - box.offsetHeight}px`;
+    return true;
+  }
   const { offsetWidth: w, offsetHeight: h } = box;
-  if (beside && panel) {
+  if (kind === 'around' && panel) {
     box.style.left = `${Math.max(8, panel.left - GAP - w)}px`;
     box.style.top = `${Math.max(BAR, Math.min(at.top + at.height / 2 - h / 2, window.innerHeight - h - 8))}px`;
     return true;
@@ -103,25 +117,29 @@ function place(box: HTMLElement, el: HTMLElement, beside: boolean): boolean {
   return true;
 }
 
-function Popup({ open, keep, leave, close }: { open: Open; keep(): void; leave(): void; close(): void }) {
+function Popup({ open, keep, leave, close, bets }: { open: Open; keep(): void; leave(): void; close(): void; bets(game: string): ReactNode }) {
   const { nba } = useApp();
   const box = useRef<HTMLDivElement>(null);
   const { el, of, pinned } = open;
-  const beside = of.kind === 'around';
+  const { kind } = of;
   const around = useMemo(() => (of.kind === 'around' ? gamesAround(nba.schedule, of.game, of.team) : []), [nba.schedule, of]);
-  const tip = useMemo(() => (of.kind === 'around' ? null : of.kind === 'tv' ? tvTip(nba.schedule, of.game) : nightsTip(nba.schedule, of.game, of.team, of.kind)), [nba.schedule, of]);
+  const tip = useMemo(() => (of.kind === 'around' || of.kind === 'bets' ? null : of.kind === 'tv' ? tvTip(nba.schedule, of.game) : nightsTip(nba.schedule, of.game, of.team, of.kind)), [nba.schedule, of]);
   // after every drawing: the list under it can have changed
   useLayoutEffect(() => {
-    if (box.current && !place(box.current, el, beside)) close();
+    if (box.current && !place(box.current, el, kind)) close();
   });
   useEffect(() => {
     // a kept one follows its mark, one that is only hovered closes
-    const moved = () => {
-      if (!pinned || !box.current || !place(box.current, el, beside)) close();
+    const moved = (e: Event) => {
+      // a long list of bets scrolls inside it
+      if (e.target instanceof Node && box.current?.contains(e.target)) return;
+      if (!pinned || !box.current || !place(box.current, el, kind)) close();
     };
     const key = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       e.stopPropagation();
+      // back to the game's line it was opened from
+      if (box.current?.contains(document.activeElement)) el.closest('button')?.focus();
       close();
     };
     const away = (e: PointerEvent) => {
@@ -138,19 +156,23 @@ function Popup({ open, keep, leave, close }: { open: Open; keep(): void; leave()
       document.removeEventListener('keydown', key, true);
       document.removeEventListener('pointerdown', away, true);
     };
-  }, [el, pinned, beside, close]);
-  if (!tip && !around.length) return null;
+  }, [el, pinned, kind, close]);
+  if (!tip && !around.length && kind !== 'bets') return null;
   // with no squares there is nothing to click in it: the marks it lies over still take the pointer
   return createPortal(
     <div
       ref={box}
-      role="tooltip"
-      className={`fixed left-0 top-0 z-20 w-max max-w-[calc(100vw-16px)] rounded-[5px] border border-[#2a2f3a] bg-[#05070a] px-2 py-[3px] text-xs font-medium leading-[1.45] text-[#e6e8ec] shadow-2xl ${tip && !tip.days.length ? 'pointer-events-none' : ''}`}
+      role={kind === 'bets' ? 'dialog' : 'tooltip'}
+      aria-label={kind === 'bets' ? 'Bets on this game' : undefined}
+      className={`fixed left-0 top-0 z-20 w-max max-w-[calc(100vw-16px)] rounded-[5px] border border-[#2a2f3a] bg-[#05070a] px-2 py-[3px] text-xs font-medium leading-[1.45] text-[#e6e8ec] shadow-2xl ${tip && !tip.days.length ? 'pointer-events-none' : ''} ${kind === 'bets' ? 'overflow-y-auto overscroll-contain' : ''}`}
       onMouseEnter={keep}
       onMouseLeave={leave}
+      onFocus={keep}
+      onBlur={leave}
       data-testid="mark-popup"
       data-pinned={pinned || undefined}
     >
+      {kind === 'bets' && bets(of.game)}
       {tip && <Words tip={tip} />}
       {around.length > 0 && <Around games={around} />}
       {!!tip?.days.length && (

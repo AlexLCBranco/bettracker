@@ -4,7 +4,7 @@
 // day (at stake, the games, today's planned picks, the day's note), or the bet clicked in the table with its Pre and Post
 // notes to read and write. It asks the server for nothing: everything is already on the page.
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { gameMarks } from '@/lib/boxScore';
 import { rowCard } from '@/lib/cards';
 import { formatDayHeader, todayISO } from '@/lib/dates';
@@ -36,7 +36,8 @@ import { ProfitText } from './BetTable';
 import { GameLinkMarks } from './GameLinkMarks';
 import { MarketRecords } from './MarketRecord';
 import { RAIL, useRailTop } from './railRoom';
-import { MarkPopups } from './MarkPopups';
+import { GameBets } from './GameBets';
+import { MarkContext, MarkPopups } from './MarkPopups';
 import { RailTeams } from './RailTeams';
 import { WatchButtons } from './Watched';
 import { watchGames, watchKey } from '@/lib/watched';
@@ -85,7 +86,7 @@ export function DayRail({ bets, open, onClose, onOpen, game, onGame }: { bets: B
   return (
     <aside ref={box} className={`card ${RAIL} p-4 text-sm`} aria-label={row ? 'Bet' : 'Today'} data-testid="day-rail">
       {row ? <BetDetail key={open} row={row} bets={bets} onClose={onClose} onOpen={onOpen} /> : (
-        <MarkPopups>
+        <MarkPopups bets={(g) => <GameBets bets={bets} date={todayISO()} game={g} onOpen={onOpen} />}>
           <Day bets={bets} game={game} onGame={onGame} />
         </MarkPopups>
       )}
@@ -95,6 +96,7 @@ export function DayRail({ bets, open, onClose, onOpen, game, onGame }: { bets: B
 
 function Day({ bets: saved, game, onGame }: { bets: Bet[]; game: string | null; onGame(g: GamePick | null): void }) {
   const { nba, names, plannedBets, dayNotes, openNew } = useApp();
+  const popups = useContext(MarkContext);
   const today = todayISO();
   // BT-277: one saved a day late is on its game's night here
   const bets = useMemo(() => onTheirNights(saved, nba.schedule, nba.teams), [saved, nba]);
@@ -185,13 +187,26 @@ function Day({ bets: saved, game, onGame }: { bets: Bet[]; game: string | null; 
                   aria-pressed={on}
                   title={on ? 'Show every bet again' : `Show only the bets on ${g.name}`}
                   onClick={() => onGame(on ? null : { key: g.key, game: g.name })}
+                  // BT-272: the keyboard's way to the chip's pop-up, and with ↓ into it
+                  onFocus={(e) => {
+                    const chip = e.currentTarget.querySelector<HTMLElement>('[data-testid=rail-game-bets]');
+                    if (chip && e.currentTarget.matches(':focus-visible')) popups?.show(chip, { game: g.key, team: '', kind: 'bets' });
+                  }}
+                  onBlur={() => popups?.leave()}
+                  onKeyDown={(e) => {
+                    const first = e.key === 'ArrowDown' && document.querySelector<HTMLElement>('[data-testid=game-bet]');
+                    if (!first) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    first.focus();
+                  }}
                   data-testid="rail-game"
                   data-game={g.key}
                 >
                   <span className="w-10 shrink-0 text-xs tabular-nums text-zinc-500">{startTime(g.start)}</span>
                   <RailTeams lines={railLines(g)} name={g.name} className={g.bets ? 'text-zinc-100' : 'text-zinc-400'} />
                   {g.bets > 0 && (
-                    <span className="shrink-0 rounded-full bg-emerald-500/20 px-1.5 text-xs font-semibold text-emerald-200" data-testid="rail-game-bets">
+                    <span className="shrink-0 rounded-full bg-emerald-500/20 px-1.5 text-xs font-semibold text-emerald-200" title="" data-mark="" onMouseEnter={(e) => popups?.show(e.currentTarget, { game: g.key, team: '', kind: 'bets' })} onMouseLeave={() => popups?.leave()} data-testid="rail-game-bets">
                       {g.bets} {g.bets === 1 ? 'bet' : 'bets'}
                     </span>
                   )}

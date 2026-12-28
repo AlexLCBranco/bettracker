@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-28
+- BT-272 — Tonight panel: pointing at "1 bet" shows the bets in small (v0.329.0)
+  Pointing at a game's green "2 bets" chip lists those bets under its line, this game's leg first and bright, and a click on one opens it in the table.
 - BT-278 — The feed for the Slate gives a bet logged twice as two bets (v0.328.0)
   The whiteboard now gets both bets, each with its own stake and result and a "×2" mark, so its Bets widget lists two rows and a game's count can say 2.
 - BT-277 — A game after midnight belongs to the day before, everywhere (v0.327.0)

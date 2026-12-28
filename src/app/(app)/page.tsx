@@ -240,7 +240,10 @@ function Bets() {
     const onSelect = (e: Event) => {
       const key = (e as CustomEvent<string>).detail;
       const d = tabDays(filterBets(scoped, { ...f, money: '', from: custom ? range.from : '', to: custom ? range.to : '' }), 'all', today);
-      if (!rowKeys(gameFilter ? daysWithGame(d, gameFilter.key) : d).includes(key)) {
+      // a rung's or a split's own key: its ladder's or dutch's row is the one in the list
+      const b = key.startsWith('bet:') ? betsOfKey(key, scoped)[0] : undefined;
+      const rows = rowKeys(gameFilter ? daysWithGame(d, gameFilter.key) : d);
+      if (!rows.includes(key) && !(b && rows.includes(rowKeyOf(b, chainDutchIds(scoped))))) {
         setF(NO_FILTERS);
         setFromText('');
         setToText('');
