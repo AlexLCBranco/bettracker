@@ -5,7 +5,7 @@
 // The final number typed on such a bet is the part's ("2" in the 4Q); "28 total" says it is the whole game's. With the
 // count coming in the other one is worked out.
 
-import { finalNumber, meets, partLine, type Line } from './line';
+import { finalNumber, meets, partLine, STAT, type Line } from './line';
 import { PART_LABEL, readPart, type GamePart } from './part';
 import type { Leg } from './types';
 
@@ -32,12 +32,41 @@ export function gameLine(selection: string, of: Counted): Line | null {
   return of.had == null ? null : { side: line.side, needed: round(line.needed + of.had) };
 }
 
-/** "had 26 → needs 30", grey after the pick; "had 26" when its text is no line; '' without the count. */
-export function hadText(selection: string, of: Counted): string {
-  if (of.had == null || readPart(of.part) === 'full') return '';
-  const line = gameLine(selection, of);
-  return `had ${of.had}${line ? ` → needs ${line.needed}${line.side === 'under' ? ' or fewer' : ''}` : ''}`;
+type Picked = Pick<Leg, 'selection' | 'actual'> & Counted & Partial<Pick<Leg, 'result'>>;
+
+/** BT-288: "got 1 of 4 · 11 → 12": what he made in the part of what the pick asks for there, then what he had coming in and ended on. '' when it is not known, or the pick is no line. */
+export function gotText(leg: Picked): string {
+  if (readPart(leg.part) === 'full') return '';
+  const line = partLine(leg.selection);
+  const got = line && countsOf(leg);
+  // less than nothing: the count or the number is wrong
+  if (!got || got.part == null || got.part < 0) return '';
+  // a number that does not go with the result is not the part's: left as he typed it
+  if ((leg.result === 'won' || leg.result === 'lost') && meets(line, got.part) !== (leg.result === 'won')) return '';
+  const { side, needed } = line;
+  return `got ${got.part}${side === 'under' ? `, max ${needed}` : ` of ${needed}`}${leg.had == null ? '' : ` · ${leg.had} → ${got.game}`}`;
 }
+
+/** The grey words after a pick on part of a game: `gotText`, or before that is known "needs 4 · has 11" ("needed", "had" once it is over). '' without the count. */
+export function hadText(leg: Picked): string {
+  const got = gotText(leg);
+  if (got || leg.had == null || readPart(leg.part) === 'full') return got;
+  const over = !!leg.actual.trim() || (!!leg.result && leg.result !== 'pending');
+  const line = partLine(leg.selection);
+  const asks = !line ? '' : line.side === 'under' ? `max ${line.needed} · ` : `${over ? 'needed' : 'needs'} ${line.needed} · `;
+  return `${asks}${over ? 'had' : 'has'} ${leg.had}`;
+}
+
+/** What was typed for what happened, where `gotText` does not say it all: "2 pts, fouled out", or any without it. */
+export function restOfActual(leg: Picked): string {
+  const text = leg.actual.trim();
+  if (!gotText(leg)) return text;
+  const words = text.replace(/-?\d+(?:[.,]\d+)?/, ' ').split(/[\s+/&]+/).filter(Boolean);
+  return words.every((w) => STAT.test(w) || /^(?:total|more)$/i.test(w)) ? '' : text;
+}
+
+/** What happened as a card says it, on one line. */
+export const saidActual = (leg: Picked): string => [gotText(leg), restOfActual(leg)].filter(Boolean).join(' · ');
 
 export interface Counts {
   /** What he did in the part the bet is on (the whole game on a full game bet). */

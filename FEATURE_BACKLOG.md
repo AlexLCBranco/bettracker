@@ -36,20 +36,6 @@ Blocked: waits for gauntlet GT-145
 
 A batch from the owner (2026-12-28, Claude chat, 24 numbered notes with pictures of his live apps; the bettracker ones are below). His words are in quotes. Pictures are not in the repo: what they showed is written in each item.
 
-### BT-288 — "got 1 of 4 · 11 → 12": a shorter line after a bet on part of a game
-**In short:** The grey line after a bet on part of a game says what he got out of what he needed, then where he started and ended: "got 1 of 4 · 11 → 12".
-**Batch:** S
-**Why (owner, 2026-12-28, picture of "NAW 4 4Q pts · had 11 → needs 15 → 1 pts (12 in the game)"):** "i think that the had 11 -> needs 15 -> 1pts could be better gimme some options". Shown three wordings in Claude chat, he picked "Got X of Y first".
-**What:**
-1. Where: `src/lib/had.ts` (the "had 26 → needs 30" text of BT-207) and where the row adds the result to it (`src/components/BetTable.tsx`, about line 311; `src/lib/playerBox.ts`).
-2. Once the number is known: "got 1 of 4 · 11 → 12": what he made in that part, of what the pick asked for in that part, then what he had coming in → what he ended on. The picture's other bet: "Zion 7 more pts · got 11 of 7 · 18 → 29".
-3. Before the number is known (pending, live): "needs 4 · has 11" (what the pick asks for in that part, what he had coming in).
-4. An under: "got 6, max 4 · 11 → 17". No "had" on the bet: only "got 1 of 4".
-5. The same words everywhere that text shows today: the row, a leg, a split, the whiteboard's card (`src/lib/cards.ts`).
-**Chosen in Claude chat, not yet confirmed by the owner:** the pending wording of step 3 and the under of step 4.
-**Tests:** unit: the two picture lines exactly; pending; under; no "had". e2e: a settled 4Q bet shows "got 1 of 4 · 11 → 12".
-**Estimate:** build ~35 min · suite ~3 min
-
 ### BT-290 — "14 min post (est)" and the moment of the bet, in a few words
 **In short:** The line after a bet placed during a game says "14 min post (est)" and when in the game it was placed, in place of the long sentence.
 **Batch:** S

@@ -22,7 +22,7 @@ test('BT-281: the minutes played after the bet', async ({ page, request, tag }) 
     await page.goto('/');
     await page.getByRole('tab', { name: /^All/ }).click();
     const row = (text: string) => page.getByTestId('bet-row').filter({ hasText: text });
-    await expect(row('Wembanyama 15').getByTestId('had')).toHaveText(/^ ?· played \d+ min after the bet$/);
+    await expect(row('Wembanyama 15').getByTestId('had')).toHaveText(/^ ?· got 18 of 15 · played \d+ min after the bet$/);
     await saved(page);
     await page.getByTestId('results-in').getByRole('button', { name: 'Got it' }).click();
     // not known when it was placed: nothing said
@@ -45,10 +45,10 @@ test('BT-281: the minutes played after the bet', async ({ page, request, tag }) 
     await dialog.getByLabel('Part of game: had coming in').fill('25');
     if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-281b.png` });
     await dialog.getByRole('button', { name: 'Save changes', exact: true }).click();
-    await expect(row('Hart').getByTestId('had')).toHaveText('· had 25 → needs 30 · played 9 min after the bet');
+    await expect(row('Hart').getByTestId('had')).toHaveText('· needs 5 · has 25 · played 9 min after the bet');
     await saved(page);
     await page.reload();
-    await expect(row('Hart').getByTestId('had')).toHaveText('· had 25 → needs 30 · played 9 min after the bet');
+    await expect(row('Hart').getByTestId('had')).toHaveText('· needs 5 · has 25 · played 9 min after the bet');
     // with what he had, it is read once more and left to him: closed here, or it covers the next tests' buttons
     await page.getByTestId('results-in').getByRole('button', { name: 'Got it' }).click();
     await saved(page);

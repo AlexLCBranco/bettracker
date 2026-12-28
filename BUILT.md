@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-28
+- BT-288 — "got 1 of 4 · 11 → 12": a shorter line after a bet on part of a game (v0.332.0)
+  A bet on a quarter, a half or "More" says what he got out of what he needed, then where he started and ended; before that, "needs 4 · has 11".
 - BT-293 — Pointing at any odds shows them both ways (v0.331.0)
   Hovering any odds in the Bets table or in the Tonight panel's bet, or reaching them with Tab, shows a small pop-up with the decimal and the American number, like "1.76 · -132".
 - BT-286 — A dutch's odds if both sides win, under its normal odds (v0.330.0)

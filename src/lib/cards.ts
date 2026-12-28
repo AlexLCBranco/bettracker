@@ -1,7 +1,8 @@
 // BT-75: a day's bets (or the selected rows) as small cards, copied as one picture for the gauntlet whiteboard.
 // Which bets become which cards, and every text on them, is decided here (pure); CardsCopy.tsx only draws them.
 
-import { extraLines } from './extras';
+import { extraLines, ownLeg } from './extras';
+import { saidActual } from './had';
 import { betLead, leadOf, type EarlyRule } from './earlyLead';
 import { betLabel, dutchSummary, rowBets, type BetRow, type GroupOutcome } from './dutch';
 import { dutchLabel, rolloverLabel, type DutchNotes } from './dutchNotes';
@@ -198,8 +199,9 @@ const situationOf = (bets: Bet[]): BetCard['situation'] => (bets.every((b) => b.
 
 /** What happened on a bet: a solo's actual; a combination's legs that have one, "Jokic 12+ ass 11 · Celtics ML 111-112". */
 function actualOf(b: Bet, names?: NameCasing): string {
-  if (b.type === 'solo') return b.legs[0]?.actual.trim() ?? '';
-  return b.legs.flatMap((l, i) => (l.actual.trim() ? [`${legName(l, i, names)} ${l.actual.trim()}`] : [])).join(' · ');
+  // BT-288: on part of a game, "got 1 of 4 · 11 → 12"
+  if (b.type === 'solo') return b.legs[0] ? saidActual(ownLeg(b, 0)) : '';
+  return b.legs.flatMap((l, i) => (l.actual.trim() ? [`${legName(l, i, names)} ${saidActual(l)}`] : [])).join(' · ');
 }
 
 /** BT-145: a bet that won and whose money waits in one of these banked shots (what bankedCard.ts lists as won). */
@@ -236,7 +238,7 @@ export const splitLine = (b: Bet, splits: Bet[], o: CardOptions): CardLine => ({
 /** A combination's legs as lines; none for a solo or a combination entered without legs. */
 export const legLines = (b: Bet, names?: NameCasing): CardLine[] =>
   b.type === 'combination' ? b.legs.map((l, i) => ({ ...legLine(l, i, b, names), ...ld(leadOf(b, i)) })) : [];
-export const legLine = (l: Leg, i: number, b: Pick<Bet, 'situation' | 'noBrainer'>, names?: NameCasing): CardLine => ({ text: legName(l, i, names), game: gameOf([{ legs: [l] }], names), situation: b.situation, result: l.result, odds: formatOdds(l.odds), stake: '', pill: { label: RESULT_LABEL[l.result], tone: resultTone(l.result) }, actual: l.actual.trim(), ...ex(l), ...ot(l.overtime), ...(b.noBrainer ? {} : nbMark(l.noBrainer)) });
+export const legLine = (l: Leg, i: number, b: Pick<Bet, 'situation' | 'noBrainer'>, names?: NameCasing): CardLine => ({ text: legName(l, i, names), game: gameOf([{ legs: [l] }], names), situation: b.situation, result: l.result, odds: formatOdds(l.odds), stake: '', pill: { label: RESULT_LABEL[l.result], tone: resultTone(l.result) }, actual: saidActual(l), ...ex(l), ...ot(l.overtime), ...(b.noBrainer ? {} : nbMark(l.noBrainer)) });
 
 const tagsOf = (bets: Bet[]) => {
   const tags = groupTags(bets);

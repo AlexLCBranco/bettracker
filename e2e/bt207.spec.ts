@@ -1,5 +1,5 @@
 // BT-207: "Had coming in" beside the part of the game: typed in the form and on the quick-add line, shown after the pick
-// with the game total it needed, and filled afterwards from the row's menu.
+// with what it needs and what he got (BT-288), and filled afterwards from the row's menu.
 import { betsTagged, createBet, expect, rowMenu, saved, test } from './helpers';
 
 test('BT-207: a 4Q bet with 26 coming in shows what it needed; it can be filled afterwards', async ({ page, request, tag }) => {
@@ -36,18 +36,18 @@ test('BT-207: a 4Q bet with 26 coming in shows what it needed; it can be filled 
   await page.getByLabel('Search bets').fill(tag);
   await page.getByLabel('Search bets').blur();
   const row = (text: string) => page.getByTestId('bet-row').filter({ hasText: text });
-  await expect(row('Acuff 4').getByTestId('had')).toHaveText('· had 26 → needs 30');
-  await expect(row('Acuff 4').getByTestId('actual')).toContainText('2 (28 in the game)');
-  await expect(row('Quick').getByTestId('had')).toHaveText('· had 9 → needs 21');
+  await expect(row('Acuff 4').getByTestId('had')).toHaveText('· got 2 of 4 · 26 → 28');
+  await expect(row('Acuff 4').getByTestId('actual')).toHaveCount(0);
+  await expect(row('Quick').getByTestId('had')).toHaveText('· needs 12 · has 9');
 
   // afterwards, from the menu; Ctrl+Z takes it back
   await expect(row('Later').getByTestId('had')).toHaveCount(0);
   await rowMenu(row('Later'), 'Had coming in…');
   await row('Later').getByLabel('Had coming in').fill('26');
-  await expect(row('Later').getByTestId('had-editor')).toContainText('needs 30');
+  await expect(row('Later').getByTestId('had-editor')).toContainText('needs 4 · has 26');
   await page.keyboard.press('Enter');
   await expect(row('Later').getByTestId('had-editor')).toHaveCount(0);
-  await expect(row('Later').getByTestId('had')).toHaveText('· had 26 → needs 30');
+  await expect(row('Later').getByTestId('had')).toHaveText('· needs 4 · has 26');
   await saved(page);
   expect((await betsTagged(request, tag)).find((b) => b.betText.includes('Later'))!.had).toBe(26);
   await page.keyboard.press('Control+z');
@@ -59,5 +59,5 @@ test('BT-207: a 4Q bet with 26 coming in shows what it needed; it can be filled 
   await rowMenu(legRow, 'Had coming in…', legRow.locator('[data-col=result]'));
   await legRow.getByLabel('Had coming in').fill('14');
   await page.keyboard.press('Enter');
-  await expect(legRow.getByTestId('had')).toHaveText('· had 14 → needs 22');
+  await expect(legRow.getByTestId('had')).toHaveText('· needs 8 · has 14');
 });

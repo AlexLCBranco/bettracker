@@ -27,7 +27,7 @@ const NUM = /-?\d+(?:[.,]\d+)?/;
 const num = (s: string) => Number(s.replace(',', '.'));
 
 /** Stat words a bare line ends with ("25 pts", "8 assists"). */
-const STAT = /^(?:pts?|points?|reb|rebs|rebounds?|ast|asts|ass|assists?|stl|stls|steals?|blk|blks|blocks?|tov|turnovers?|pra|3pm|threes|sog|goals?)$/i;
+export const STAT = /^(?:pts?|points?|reb|rebs|rebounds?|ast|asts|ass|assists?|stl|stls|steals?|blk|blks|blocks?|tov|turnovers?|pra|3pm|threes|sog|goals?)$/i;
 
 /**
  * Owner, 2026-12-11: a line with no "+", "over" or "under" is a "+" line: "Morant 25 pts" = 25+. The line is the

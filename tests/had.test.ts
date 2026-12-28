@@ -1,11 +1,12 @@
 // BT-207: "Had coming in": the game total a bet on part of a game needed, and the final number read as the part's or the game's.
 import { describe, expect, it } from 'vitest';
 import { knownLegResults, planActuals, soloSettle } from '@/lib/actuals';
+import { rowCard } from '@/lib/cards';
 import { copyLegs, copyOf } from '@/lib/copyBet';
 import { draftToBets, editDutchDraft, planDutchEdit, type DutchDraft } from '@/lib/dutch';
 import { formFromBet, formToBet, newForm, onePick } from '@/lib/form';
 import { applyGames, gameFields } from '@/lib/games';
-import { countsOf, gameLine, hadText, otherCount } from '@/lib/had';
+import { countsOf, gameLine, gotText, hadText, otherCount, restOfActual, saidActual } from '@/lib/had';
 import { lineReport } from '@/lib/lineHits';
 import { cutPartEnding } from '@/lib/part';
 import { parseQuickAdd } from '@/lib/quickadd';
@@ -28,13 +29,45 @@ describe('the game total', () => {
     expect(gameLine('Acuff 8 more pts', {})).toBeNull();
     expect(gameLine('Kings to win the 4q', q4)).toBeNull();
   });
-  it('is said in grey after the pick', () => {
-    expect(hadText('Acuff 4 4q pts', q4)).toBe('had 26 → needs 30');
-    expect(hadText('Acuff 4 4q pts', { part: '4q', had: 0 })).toBe('had 0 → needs 4');
-    expect(hadText('Acuff under 4.5 4q pts', q4)).toBe('had 26 → needs 30 or fewer');
-    expect(hadText('Kings 4q', q4)).toBe('had 26');
-    expect(hadText('Acuff 4 4q pts', { part: '4q', had: null })).toBe('');
-    expect(hadText('Acuff 30 pts', { part: 'full', had: 26 })).toBe('');
+});
+
+describe('the grey words after the pick (BT-288)', () => {
+  const on = (selection: string, over: object = {}) => ({ selection, actual: '', ...q4, ...over });
+  it('the two bets of the picture', () => {
+    const naw = on('NAW 4 4Q pts', { had: 11, actual: '1 pts', result: 'lost' });
+    const zion = on('Zion 7 more pts', { part: 'more', had: 18, actual: '29 total', result: 'won' });
+    expect([naw, zion].map(hadText)).toEqual(['got 1 of 4 · 11 → 12', 'got 11 of 7 · 18 → 29']);
+    expect([naw, zion].map(restOfActual)).toEqual(['', '']);
+  });
+  it('before the number is known', () => {
+    expect(hadText(on('NAW 4 4Q pts', { had: 11 }))).toBe('needs 4 · has 11');
+    expect(hadText(on('Acuff 4 4q pts', { had: 0, result: 'pending' }))).toBe('needs 4 · has 0');
+    expect(hadText(on('Acuff 4 4q pts', { result: 'lost' }))).toBe('needed 4 · had 26');
+    expect(hadText(on('Kings 4q'))).toBe('has 26');
+    expect(hadText(on('Acuff 4 4q pts', { had: null }))).toBe('');
+    expect(hadText(on('Acuff 30 pts', { part: 'full' }))).toBe('');
+  });
+  it('an under', () => {
+    const under = on('NAW under 4.5 4q pts', { had: 11 });
+    expect(hadText(under)).toBe('max 4 · has 11');
+    expect(hadText({ ...under, actual: '6' })).toBe('got 6, max 4 · 11 → 17');
+  });
+  it('with no "had": only what he made', () => {
+    expect(hadText(on('NAW 4 4Q pts', { had: null, actual: '1 pts' }))).toBe('got 1 of 4');
+    // the whole game's number says nothing of the part
+    expect(gotText(on('NAW 4 4Q pts', { had: null, actual: '12 total' }))).toBe('');
+    expect(gotText(on('NAW 4 4Q pts', { had: null, actual: '28', result: 'lost' }))).toBe('');
+  });
+  it('never on the full game, and other words typed stay', () => {
+    expect(saidActual({ selection: 'Acuff 30 pts', actual: '28 pts' })).toBe('28 pts');
+    expect(saidActual(on('Kings 4q', { actual: '28-20' }))).toBe('28-20');
+    expect(saidActual(on('NAW 4 4Q pts', { had: 11, actual: '1 pts, fouled out' }))).toBe('got 1 of 4 · 11 → 12 · 1 pts, fouled out');
+  });
+  it('on the whiteboard’s cards: a solo, a leg', () => {
+    const solo = bet({ betText: 'NAW 4 4Q pts', part: '4q', had: 11, result: 'lost', legs: [leg({ selection: 'NAW 4 4Q pts', actual: '1 pts', result: 'lost' })] });
+    expect(rowCard({ kind: 'bet', bet: solo }).actual).toBe('got 1 of 4 · 11 → 12');
+    const combo = bet({ type: 'combination', result: 'lost', legs: [leg({ selection: 'NAW 4 4Q pts', part: '4q', had: 11, actual: '1 pts', result: 'lost' }), leg({ selection: 'Kings ML' })] });
+    expect(rowCard({ kind: 'bet', bet: combo }).lines[0]!.actual).toBe('got 1 of 4 · 11 → 12');
   });
 });
 

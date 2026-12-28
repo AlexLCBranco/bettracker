@@ -55,6 +55,9 @@ function CashoutLine({ c }: { c: CardCashout }) {
 /** BT-257: the numbers behind what happened, a line each. */
 export const Extras = ({ of }: { of: { extras?: string[] } }) => of.extras?.map((l) => <span key={l} className="block w-full text-[11px] font-normal leading-4 text-zinc-500" data-testid="card-extras">{l}</span>);
 
+/** What happened, after the pick: BT-288's "got 1 of 4 · 11 → 12" has an arrow of its own. */
+export const afterPick = (actual: string, before = '') => (/^got \d/.test(actual) ? `${before}${actual}` : `→ ${actual}`);
+
 /** BT-186: a card's lines as drawn: a ladder's dutch rung above its splits. */
 export const drawnLines = (card: BetCard) => card.lines.flatMap((l) => (l.rung ? [l.rung, l] : [l]));
 
@@ -124,7 +127,7 @@ export function Card({ card, tones, net, banked, when }: { card: BetCard; tones:
         {card.tag && <CardTag text={card.tag} />}
         <Marks card={card} tones={tones} />
         {card.cashout && <CashoutLine c={card.cashout} />}
-        {card.actual && <span className="text-xs leading-4 text-zinc-300 [overflow-wrap:anywhere]">→ {card.actual}</span>}
+        {card.actual && <span className="text-xs leading-4 text-zinc-300 [overflow-wrap:anywhere]">{afterPick(card.actual)}</span>}
         <Extras of={card} />
         {banked && <span className="ml-auto whitespace-nowrap text-xs font-semibold leading-4 text-sky-300" data-testid="card-banked">{banked}</span>}
       </div>

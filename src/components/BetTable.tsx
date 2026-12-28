@@ -84,7 +84,7 @@ import { asRung, canBeRungOne, chainLegs, chainPending, chainSummary, chainTotal
 import type { Rollover } from './useRollover';
 import { CopyCardsButton, useCopyCards } from './CardsCopy';
 import { partTag, type GamePart } from '@/lib/part';
-import { hadText, otherCount, pickText, readHad } from '@/lib/had';
+import { gotText, hadText, otherCount, pickText, readHad, restOfActual } from '@/lib/had';
 import { hasMinutes, MIN_ERROR, MIN_TITLE, minutesText, readMinIn } from '@/lib/minutes';
 import { PartTag } from './PartChips';
 import { useWatchItems, WatchedMark } from './Watched';
@@ -309,9 +309,9 @@ function partOf(x: { part?: GamePart; timeLeft?: string }): Part {
   return t ? { text: t, node: <PartTag text={t} /> } : null;
 }
 
-/** BT-207: grey after a pick on part of a game: "· had 26 → needs 30", and BT-281's "· played 9 min after the bet". */
+/** BT-207: grey after a pick on part of a game: "· got 1 of 4 · 11 → 12" (BT-288), and BT-281's "· played 9 min after the bet". */
 function HadNote({ leg }: { leg: Leg }) {
-  const text = [hadText(leg.selection, leg), minutesText(leg)].filter(Boolean).join(' · ');
+  const text = [hadText(leg), minutesText(leg)].filter(Boolean).join(' · ');
   return text ? (
     <span className="text-zinc-500" data-testid="had">
       {' · '}
@@ -327,13 +327,15 @@ const OtherActuals = createContext<Map<string, string>>(new Map());
 function Actual({ leg, at }: { leg: Leg; at: { bet: string; i: number } }) {
   const differs = useContext(OtherActuals).get(leg.id);
   if (!leg.actual) return null;
-  const other = otherCount(leg);
+  // BT-288: the number is in the words before this one already, with the other one
+  const typed = restOfActual(leg);
+  const other = gotText(leg) ? '' : otherCount(leg);
   const margin = legMargin({ ...leg, text: leg.selection });
   const check = boxCheck(leg);
+  if (!typed && !margin && !differs && !check) return null;
   return (
     <span className="text-zinc-400" data-testid="actual">
-      {' → '}
-      {leg.actual}
+      {typed && ` → ${typed}`}
       {other && <span className="text-zinc-500"> ({other})</span>}
       {margin && <span data-testid="margin"> · {marginText(margin)}</span>}
       {margin?.close && (
@@ -395,7 +397,7 @@ function HadEditor({ leg, onSave, onClose }: { leg: Leg; onSave(is: CameIn): voi
       <button type="submit" className="btn py-0.5 text-xs">
         Save
       </button>
-      <span className={bad ? 'text-amber-300' : 'text-zinc-500'}>{badMin ? MIN_ERROR : bad ? 'A number, 0 or more' : [hadText(leg.selection, { ...leg, had }), minutesText({ ...leg, minIn })].filter(Boolean).join(' · ')}</span>
+      <span className={bad ? 'text-amber-300' : 'text-zinc-500'}>{badMin ? MIN_ERROR : bad ? 'A number, 0 or more' : [hadText({ ...leg, had }), minutesText({ ...leg, minIn })].filter(Boolean).join(' · ')}</span>
     </form>
   );
 }

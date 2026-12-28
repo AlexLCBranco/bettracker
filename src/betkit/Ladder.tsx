@@ -11,7 +11,7 @@ import { OvertimeChip } from '@/components/OvertimeChip';
 import { TONE_RAIL } from '@/components/tone';
 import type { LadderCardData, LadderRow } from '@/lib/ladderCard';
 import type { LabelTones } from '@/lib/labelTone';
-import { Marks, NoBrainer, Pill, signTone } from './Cards';
+import { afterPick, Marks, NoBrainer, Pill, signTone } from './Cards';
 import { ROW_HEIGHT, When } from './Rows';
 
 /** Rung, bet, LIVE or PRE, odds, stake, result, in CSS px. */
@@ -42,7 +42,7 @@ function Row({ row: r }: { row: LadderRow }) {
       <span className="whitespace-nowrap text-[11px] font-semibold text-zinc-300" data-col="number">{r.number && `Rung ${r.number}`}</span>
       <span className={rung ? 'text-[13px] font-semibold' : r.kind === 'leg' ? 'ml-2 border-l border-zinc-600 pl-3 text-zinc-300' : 'text-zinc-300'} data-col="bet">
         {r.url ? <A href={r.url} id={`ladder-${r.kind}`}>{r.text}</A> : r.text}
-        {r.actual && <span className="font-normal text-zinc-400">{` → ${r.actual}`}</span>}
+        {r.actual && <span className="font-normal text-zinc-400">{` ${afterPick(r.actual, '· ')}`}</span>}
         {r.noBrainer && <NoBrainer />}
         {r.note && <span className="block text-[11px] leading-4 text-zinc-400">{r.note}</span>}
       </span>
