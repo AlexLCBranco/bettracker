@@ -6,9 +6,26 @@ import { actualHint, otherCount } from '@/lib/had';
 import type { Leg } from '@/lib/types';
 import { PART_LABEL, PARTS, readPart, type GamePart } from '@/lib/part';
 
-export function PartChips({ part, timeLeft, onChange, had, onHad, label = 'Part of game', small }: { had?: string; onHad?(had: string): void; part: GamePart | undefined; timeLeft: string | undefined; onChange(part: GamePart, timeLeft: string): void; label?: string; small?: boolean }) {
+/** `fromLegs` (BT-267): the bet's row while it has legs: it says what they are on, and is not clicked. */
+export function PartChips({ part, timeLeft, onChange, had, onHad, label = 'Part of game', small, fromLegs }: { fromLegs?: { mixed: string }; had?: string; onHad?(had: string): void; part: GamePart | undefined; timeLeft: string | undefined; onChange(part: GamePart, timeLeft: string): void; label?: string; small?: boolean }) {
   const p = readPart(part);
   const size = small ? 'px-1.5 py-0 text-[11px]' : 'px-2 py-0.5 text-xs';
+  if (fromLegs)
+    return (
+      <div className="flex flex-wrap items-center gap-1" role="group" aria-label={label} data-testid="part-chips" title="Set by the chips on the legs above">
+        {fromLegs.mixed ? (
+          <span className="text-xs text-zinc-200" data-testid="part-mixed">Mixed: {fromLegs.mixed}</span>
+        ) : (
+          PARTS.map((x) => (
+            <button key={x} type="button" disabled aria-pressed={p === x} className={`rounded border ${size} ${p === x ? 'border-emerald-500 bg-emerald-500/15 text-white' : 'border-zinc-800 text-zinc-600'}`}>
+              {PART_LABEL[x]}
+            </button>
+          ))
+        )}
+        {p === 'more' && timeLeft && <span className="ml-1 text-xs text-zinc-300">{timeLeft}</span>}
+        <span className="ml-1 text-xs text-zinc-500">from the legs</span>
+      </div>
+    );
   return (
     <div className="flex flex-wrap items-center gap-1" role="group" aria-label={label} data-testid="part-chips">
       {PARTS.map((x) => (

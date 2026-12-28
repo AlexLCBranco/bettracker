@@ -16,7 +16,7 @@ import { LabelLines } from '@/components/LabelLines';
 import { SkippedBox } from '@/components/Skipped';
 import { skipsShown } from '@/lib/skippedBets';
 import { overtimeSummary } from '@/lib/overtimeSummary';
-import { breakdown, vsNeeds, comboReport, DIMENSION_LABEL, DIMENSIONS, isSmallSample, partBySport, sortRows, type Dimension, type Row, type SortKey } from '@/lib/analytics';
+import { breakdown, vsNeeds, comboReport, DIMENSION_LABEL, DIMENSIONS, isSmallSample, onMixedParts, partBySport, sortRows, type Dimension, type Row, type SortKey } from '@/lib/analytics';
 import { formatDate } from '@/lib/dates';
 import { dutchHitReport } from '@/lib/hits';
 import { dutchSituationRows, dutchStats, dutchTypeRows, onlyDutchType, type TypeRow } from '@/lib/dutchStats';
@@ -323,6 +323,7 @@ function Analytics() {
             )}
             {/* BT-94: old bets whose text names a half, a quarter or "more (…)" */}
             {dim === 'part' && <FixOldBets />}
+            {dim === 'part' && bets.some(onMixedParts) && <p className="mt-3 text-xs text-zinc-500" data-testid="mixed-note">A bet with legs on different parts is in none of these lines as a bet: each leg counts in its own, won or lost, with no money.</p>}
             {dim === 'special' && rows.length > 0 && <p className="mt-3 text-xs text-zinc-500">A bet on two occasions counts in both lines.</p>}
           </section>
           {/* BT-185 */}

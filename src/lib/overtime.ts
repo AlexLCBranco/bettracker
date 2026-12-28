@@ -55,3 +55,9 @@ export function overtimeOf(b: Pick<Bet, 'overtime' | 'legs' | 'result'>): Overti
 
 /** A leg's mark as stored on the leg: left out when there is none. */
 export const legMark = (m: OvertimeMark | null | undefined) => (m ? { overtime: m } : {});
+
+/** BT-267: the overtime of a bet with legs, in words: the mark all share, or each one once in leg order. */
+export function overtimeOfLegs(legs: { overtime?: OvertimeMark | null }[]): string {
+  const said = [...new Set(legs.map((l) => (l.overtime ? OVERTIME_LABEL[l.overtime] : 'No OT')))];
+  return said.length > 1 ? `Mixed: ${said.join(' · ')}` : (said[0] ?? '');
+}

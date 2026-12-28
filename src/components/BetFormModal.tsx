@@ -4,8 +4,9 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import { autoBankable, tickStarts } from '@/lib/autoBank';
 import { BankOnWinTick } from './BankOnWin';
 import { formatDate, parseDateInput, todayISO } from '@/lib/dates';
-import { autoText, blankLeg, defaultStake, editPatch, emptyLeg, formFromBet, formOnlyLive, formToBet, legChanged, legsOdds, newForm, onePick, nextForm, typedLegs, withAutoText, withMoney, withSizes, overridesLegs, withLegs, withNoBrainer, withPartEnding, withTwoRows, withType, type BetForm, type LegForm } from '@/lib/form';
+import { autoText, blankLeg, defaultStake, editPatch, emptyLeg, formFromBet, formOnlyLive, formToBet, legChanged, legsOdds, newForm, onePick, nextForm, typedLegs, withAutoText, withMoney, withSizes, overridesLegs, withLegs, withNoBrainer, withPartEnding, withPartOnLegs, withTextEnding, withTwoRows, withType, type BetForm, type LegForm } from '@/lib/form';
 import { ActualHint, PartChips } from './PartChips';
+import { partOfLegs } from '@/lib/part';
 import { pickText, readHad } from '@/lib/had';
 import { formatMoney, formatOdds, MONEY_SYMBOL, oddsFromText, parseNumber, profitMoney, winReturn } from '@/lib/money';
 import { MONEY_OPTION_LABEL, MONEY_TEXT } from './moneyStyle';
@@ -45,7 +46,7 @@ import { OddsInput } from './OddsInput';
 import { ManyShots, WhatIfPreview } from './WhatIf';
 import { moneyPreview, previewText, readStake } from '@/lib/units';
 import { OvertimePicker } from './OvertimePicker';
-import { OVERTIME_HINT } from '@/lib/overtime';
+import { OVERTIME_HINT, overtimeOfLegs } from '@/lib/overtime';
 import { footballBet, specialChoices } from '@/lib/occasion';
 import { nationalTv } from '@/lib/boxScore';
 import { OccasionTicks, SpecialList } from './Occasion';
@@ -133,8 +134,8 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
   };
   const [f, setF] = useState<BetForm>(() =>
     // what rides may have changed since it was typed
-    rung?.draft ? { ...rung.draft.f, ...(rollover ? { stake: String(rollover.stake), money: rollover.money } : {}) } : withAutoText(withTwoRows(
-      editing ? formFromBet(editing) : skipWas ? { ...newForm(defaults), ...(req?.mode === 'new' ? req.prefill : {}) } : markedForm({ ...newFormWithStake(req?.mode === 'new' ? req.prefill : {}), ...(rollover ? { stake: String(rollover.stake), money: rollover.money } : {}), ...(rung ? { type: 'combination' as const } : {}) }),
+    rung?.draft ? { ...rung.draft.f, ...(rollover ? { stake: String(rollover.stake), money: rollover.money } : {}) } : withAutoText(withTwoRows(withPartOnLegs(
+      editing ? formFromBet(editing) : skipWas ? { ...newForm(defaults), ...(req?.mode === 'new' ? req.prefill : {}) } : markedForm({ ...newFormWithStake(req?.mode === 'new' ? req.prefill : {}), ...(rollover ? { stake: String(rollover.stake), money: rollover.money } : {}), ...(rung ? { type: 'combination' as const } : {}) })),
       defaults.sport,
     )),
   );
@@ -239,7 +240,7 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
   // a combination's total odds follow its legs (multiplied, "estimated") until the book's price is typed over them
   // (the book's price: typed while every leg has odds; a saved bet whose total differs from its legs keeps its own)
   const [oddsOverride, setOddsOverride] = useState(() => overridesLegs(f.odds, f.legs));
-  const setLegs = (fn: (legs: LegForm[]) => LegForm[]) => setF((x) => (rung ? withRungLegs : withLegs)(x, fn(x.legs), oddsOverride));
+  const setLegs = (fn: (legs: LegForm[]) => LegForm[]) => setF((x) => withPartOnLegs((rung ? withRungLegs : withLegs)(x, fn(x.legs), oddsOverride)));
   const setTotalOdds = (v: string) => {
     const legs = rung ? rungOdds(f.legs) : null;
     setOddsOverride(rung ? legs != null && !!v.trim() && oddsFromText(v) !== legs : overridesLegs(v, f.legs));
@@ -557,6 +558,9 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
   const potential = stake && odds ? winReturn({ stake, odds, money: f.money }) : 0;
   // BT-22: a team in two games on the game date (this bet's games and every other bet's)
   const filled = typedLegs(f.legs);
+  // BT-267: with legs, the bet's part and its overtime are theirs (a mark set on the bet alone, before, can still be changed)
+  const partLegs = f.type !== 'solo' && filled.length ? partOfLegs(filled) : null;
+  const otLegs = partLegs && (!f.overtime || filled.some((l) => l.overtime)) ? overtimeOfLegs(filled) : '';
   // BT-235: leg rows need the room; a ladder's rung does not change width with its type
   const wide = f.type === 'combination' || !!rollover?.ladder;
   const gameDateISO = (f.gameDate.trim() ? parseDateInput(f.gameDate) : null) ?? (f.placedDate.trim() ? parseDateInput(f.placedDate) : null);
@@ -1056,14 +1060,13 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
           <Autocomplete value={f.betText || (textEmptied ? '' : textNow)} onChange={(v) => (set('betText', v), setTextEmptied(!v))} getSuggestions={(q) => suggestFor('betText', q)} aria-label="Bet text" placeholder='ends with "@2h", "@4q", "@more 5 min left in 3q"? it sets Part of game' onBlur={() => {
             setTextEmptied(false);
             // BT-94: an "@2h" ending moves into the chips below
-            const cut = withPartEnding(f.betText, f.timeLeft, f.had);
-            if (cut) setF((x) => ({ ...x, betText: cut.text, part: cut.part, timeLeft: cut.timeLeft, had: cut.had }));
+            setF(withTextEnding);
           }} />
         </L>
         {/* not a <label>: a click on its caption would press the first chip */}
         <div className="flex min-w-0 flex-col gap-1">
           <span className="text-xs text-zinc-400">Part of game</span>
-          <PartChips part={f.part} timeLeft={f.timeLeft} onChange={(part, timeLeft) => setF((x) => ({ ...x, part, timeLeft }))} had={f.had} onHad={onePick(f) ? (had) => set('had', had) : undefined} />
+          <PartChips {...(partLegs ? { ...partLegs, fromLegs: partLegs } : { part: f.part, timeLeft: f.timeLeft })} onChange={(part, timeLeft) => setF((x) => ({ ...x, part, timeLeft }))} had={f.had} onHad={onePick(f) ? (had) => set('had', had) : undefined} />
         </div>
 
         {/* BT-27: a label chip and what actually happened (a combination's actuals are on its legs) */}
@@ -1101,8 +1104,16 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
         </div>
         {/* BT-104: the game went to overtime (next to "What happened") */}
         <div className="-mt-1 flex items-center gap-2 text-xs text-zinc-500">
-          <OvertimePicker value={f.overtime ?? null} result={f.result} onChange={(overtime) => set('overtime', overtime)} />
-          {f.overtime && <span>{OVERTIME_HINT[f.overtime]}</span>}
+          {otLegs ? (
+            <span data-testid="ot-from-legs" title="Set by the OT marks on the legs above">
+              <b className="font-semibold text-zinc-300">{otLegs}</b> · from the legs
+            </span>
+          ) : (
+            <>
+              <OvertimePicker value={f.overtime ?? null} result={f.result} onChange={(overtime) => set('overtime', overtime)} />
+              {f.overtime && <span>{OVERTIME_HINT[f.overtime]}</span>}
+            </>
+          )}
         </div>
 
         {/* BT-52: the three notes, as in the table */}

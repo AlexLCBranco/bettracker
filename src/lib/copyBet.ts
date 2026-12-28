@@ -7,7 +7,7 @@ import { formatDate, parseDateInput } from './dates';
 import { betLabel, dutchSummary } from './dutch';
 import { dutchName } from './dutchName';
 import type { DutchNotes } from './dutchNotes';
-import { duplicateForm, emptyLeg, formFromBet, withAutoText, withLegs, withTwoRows, type BetForm, type LegForm } from './form';
+import { duplicateForm, emptyLeg, formFromBet, withAutoText, withLegs, withPartOnLegs, withTwoRows, type BetForm, type LegForm } from './form';
 import { asLegs, type NewLeg } from './ladderLegs';
 import { oddsFromText } from './money';
 import { asRows, rungOdds } from './nextRung';
@@ -156,7 +156,7 @@ export function fillRows<T>(rows: T[], add: T[], isFree: (row: T) => boolean): T
 /** A source as leg rows of the form. A combination logged with no legs gives none. */
 function rowsOf(from: PickSource, blank: BetForm): LegForm[] {
   const { id } = copiedFrom(from);
-  const f = { ...blank, ...copyOf(from) };
+  const f = withPartOnLegs({ ...blank, ...copyOf(from) });
   // a quick-added bet has its pick in the text only
   const rows = asRows(f.type === 'solo' ? { ...f, selection: f.selection || f.betText } : f).legs;
   return rows.map((l) => ({ ...l, copied: id, ...(from.kind === 'settled' ? { result: wentOf(from.bet, f.type === 'solo' ? from.bet.result : l.result) } : {}) }));
@@ -182,7 +182,7 @@ export function copyInto(f: BetForm, from: PickSource, base: BetForm, blank: Bet
   const legs = rowsOf(from, blank);
   if (f.type === 'solo') {
     const { form, typed } = withCopy(f, copy, base, blank);
-    return { form: withAutoText(withTwoRows(form.type === 'solo' || !legs.length ? { ...form, copied: id } : { ...form, copied: undefined, legs }, sport)), typed, added: false };
+    return { form: withAutoText(withTwoRows(form.type === 'solo' || !legs.length ? { ...form, copied: id } : withPartOnLegs({ ...form, copied: undefined, legs }), sport)), typed, added: false };
   }
   // a combination copied with no legs of its own is a leg once another joins it
   const rows = f.copied && f.legs.every(free) ? fillRows(f.legs, [{ ...emptyLeg(sport), selection: f.betText, odds: f.odds, copied: f.copied }], free) : f.legs;
@@ -192,7 +192,7 @@ export function copyInto(f: BetForm, from: PickSource, base: BetForm, blank: Bet
     if (copy.type === 'solo') for (const k of ['sport', 'game', 'market', 'selection', 'part', 'timeLeft', 'had', 'actual', 'overtime'] as const) delete said[k];
     // rows with none of the four typed are no loss
     const { form, typed } = withCopy({ ...f, legs: base.legs }, { ...said, type: 'combination', legs: fillRows(rows, legs, free) }, base, blank);
-    return { form: withAutoText(withTwoRows({ ...form, copied: legs.length ? undefined : id }, sport)), typed, added: false };
+    return { form: withAutoText(withTwoRows({ ...withPartOnLegs(form), copied: legs.length ? undefined : id }, sport)), typed, added: false };
   }
   const mine = (k: (typeof COPIED)[number]) => !same(k, f[k], base[k]);
   const all = fillRows(rows, legs.length ? legs : [{ ...emptyLeg(sport), selection: copy.betText ?? '', odds: copy.odds ?? '', copied: id }], free);

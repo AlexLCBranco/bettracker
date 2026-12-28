@@ -22,19 +22,6 @@ Words the owner uses (keep them in the UI):
 
 A batch from the owner (2026-12-27, Claude chat, 23 numbered notes with pictures of the live app). His words are in quotes. Pictures are not in the repo: what they showed is written in each item.
 
-### BT-267 — The whole bet's "Part of game" comes from its legs
-**In short:** In a bet with legs, the Part of game row under Bet text is set by the legs' own chips instead of being picked a second time.
-**Batch:** M
-**Why (owner, 2026-12-27, picture of 3 legs each on "Full game" and a second Part of game row for the whole bet):** "AND THE PART OF THE GAME FOR THE FUILL BET SHOULD BE BASD ON THE SPLIT SELECTIONS".
-**What:**
-1. A bet with legs: every leg has the same part → the bet's part is that one, shown picked and not clickable, with the small words "from the legs". Legs with different parts → the row says "Mixed: 4Q · Full game" (each part once, in leg order) and no chip is picked.
-2. Changing a leg's chip changes the row at once. The bet-level OT chip follows the legs the same way.
-3. Read first how Analytics' "Part of game" counts a bet with legs today, and keep its numbers the same for bets whose legs already agree with the bet; for a "Mixed" bet each leg counts under its own part and the bet under none. Say in the report what was found.
-4. Old bets with legs whose bet-level part differs from all its legs: listed in Analytics › Part of game › "Fix old bets" (BT-254's list) with one button "Use the legs' part".
-5. A bet with no legs: the row works as today.
-**Tests:** unit: same parts, different parts, one leg, a change of one leg; the Analytics count of a mixed bet. e2e: set leg 2 to 4Q, the row says "Mixed".
-**Estimate:** build ~45 min · suite ~3 min
-
 ### BT-268 — Every date box has a "‹" and a "›" for the day before and after
 **In short:** Beside each date box there are two small arrows: one click moves the date one day back or forward.
 **Batch:** M

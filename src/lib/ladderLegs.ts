@@ -3,6 +3,7 @@
 // logged are put together (`joinPlan`), or a leg is typed onto the rung being played (`withLeg`). Once a rung is won,
 // the next leg is the next rung with the whole payout (src/lib/rollover.ts).
 
+import { wholePart } from './part';
 import { betLabel, type BetRow } from './dutch';
 import { hadMark } from './had';
 import { everyLeg, nbMark } from './noBrainer';
@@ -103,8 +104,7 @@ function onDutch(splits: Bet[], add: Added): RungPatches {
       odds: b.result === 'void' ? add.odds : round2(b.odds * add.odds),
       fullOdds: legs.some(isVoid) ? round2((b.fullOdds ?? b.odds) * (add.full ?? add.odds)) : null,
       betText: [textOf(b), add.text].filter(Boolean).join(' + '),
-      part: 'full',
-      timeLeft: '',
+      ...wholePart(legs),
       overtime: null,
       gameDate: [b.gameDate, add.gameDate].sort().at(-1)!,
       ...(result !== b.result ? { result } : {}),
@@ -169,8 +169,7 @@ export function withNewLegs(rung: Bet, added: NewLeg[]): Pick<BetInput, 'type' |
     fullOdds: joinedFull([rung, ...added.map(priceOf)]),
     ...(added.some((l) => l.result === 'lost') ? { result: 'lost' as const } : {}),
     betText: [textOf(rung), ...added.map((l) => l.selection.trim())].filter(Boolean).join(' + '),
-    part: 'full',
-    timeLeft: '',
+    ...wholePart(legs),
     overtime: null,
     // the rung is over when its last game is
     gameDate: [rung.gameDate, ...added.map((l) => l.date ?? '')].sort().at(-1)!,
@@ -278,7 +277,7 @@ export function joinPlan(rows: BetRow[], keep = false): JoinPlan {
     tvGame: all.some((b) => b.tvGame),
     special: specials.length ? [...new Set(specials.flat())] : null,
     // each leg has its own
-    ...(legs.length > 1 && !alone ? { part: 'full' as const, timeLeft: '', overtime: null } : {}),
+    ...(legs.length > 1 && !alone ? { ...wholePart(legs), overtime: null } : {}),
     bankOnWin: false,
     ...(chain ? { ladder } : { ladder, banked: false }),
   };

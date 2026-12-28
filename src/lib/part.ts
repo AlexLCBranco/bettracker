@@ -39,6 +39,37 @@ export function partTag(part: GamePart | undefined, timeLeft?: string): string |
   return PART_LABEL[p];
 }
 
+export interface OnPart {
+  part?: GamePart;
+  timeLeft?: string;
+}
+
+/**
+ * BT-267: THE rule for a bet with legs: it is on the part all of them are on; on different ones it is on none, saved as
+ * Full game, and `mixed` names each once, in leg order ("4Q · Full game"). The time left is said when they all say the same.
+ */
+export function partOfLegs(legs: OnPart[]): { part: GamePart; timeLeft: string; mixed: string } {
+  const parts = [...new Set(legs.map((l) => readPart(l.part)))];
+  if (parts.length > 1) return { part: 'full', timeLeft: '', mixed: parts.map((p) => PART_LABEL[p]).join(' · ') };
+  const left = [...new Set(legs.map((l) => l.timeLeft?.trim() ?? ''))];
+  return { part: parts[0] ?? 'full', timeLeft: left.length === 1 ? left[0]! : '', mixed: '' };
+}
+/** What is saved on the bet itself. */
+export const wholePart = (legs: OnPart[]): { part: GamePart; timeLeft: string } => {
+  const { part, timeLeft } = partOfLegs(legs);
+  return { part, timeLeft };
+};
+
+type WithLegs = OnPart & { type?: string; legs: OnPart[] };
+/** BT-267: bets saved on a part none of their legs is on: "Fix old bets" gives them their legs'. */
+export const offTheirLegs = <T extends WithLegs>(bets: T[]): PartFix<T>[] =>
+  bets.flatMap((bet) => {
+    const own = readPart(bet.part);
+    if (bet.type !== 'combination' || !bet.legs.length || bet.legs.some((l) => readPart(l.part) === own)) return [];
+    const whole = partOfLegs(bet.legs);
+    return whole.part === own ? [] : [{ bet, part: whole.part, timeLeft: whole.timeLeft, ...(whole.mixed ? { mixed: whole.mixed } : {}) }];
+  });
+
 /**
  * The `@` ending of a typed text: "Shai 12 pts @2h" → "Shai 12 pts" + 2H; "Jokic 5 pts @more 5 min left in 3q" →
  * "Jokic 5 pts" + More, "5 min left in 3Q". BT-207: "@4q had 26" also says what he had coming in. Only at the end of the text; null when there is none.
@@ -75,15 +106,27 @@ export interface PartFix<B> {
   bet: B;
   part: GamePart;
   timeLeft: string;
+  /** The legs are on different parts: which. */
+  mixed?: string;
 }
 
-/** The "Fix old bets" list: bets still on Full game whose text suggests a part. */
-export function findOldBets<B extends { betText: string; legs: { selection: string }[]; part?: GamePart }>(bets: B[]): PartFix<B>[] {
+/** The "Fix old bets" list: bets still on Full game whose text suggests a part (a bet whose legs say one already has it from them, BT-267). */
+export function findOldBets<B extends { type?: string; betText: string; legs: (OnPart & { selection: string })[]; part?: GamePart }>(bets: B[]): PartFix<B>[] {
   const out: PartFix<B>[] = [];
   for (const b of bets) {
-    if (readPart(b.part) !== 'full') continue;
+    if (readPart(b.part) !== 'full' || (b.type === 'combination' && b.legs.some((l) => readPart(l.part) !== 'full'))) continue;
     const g = guessPart(textOf(b));
     if (g) out.push({ bet: b, ...g });
   }
   return out;
+}
+
+/** What "Set" saves: a combination's legs get the part, the ones whose own text says it, or all of them when none does; the bet follows. */
+export function fixPatch<L extends OnPart & { selection: string }>(f: PartFix<{ type?: string; legs: L[] }>): OnPart & { legs?: L[] } {
+  const { part, timeLeft } = f;
+  if (f.bet.type !== 'combination' || !f.bet.legs.length) return { part, timeLeft };
+  const says = (l: L) => guessPart(l.selection)?.part === part;
+  const some = f.bet.legs.some(says);
+  const legs = f.bet.legs.map((l) => (some && !says(l) ? l : { ...l, part, timeLeft }));
+  return { ...wholePart(legs), legs };
 }

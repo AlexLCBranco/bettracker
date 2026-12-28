@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-27
+- BT-267 — The whole bet's "Part of game" comes from its legs (v0.318.0)
+  In a bet with legs the Part of game row is set by the legs' own chips ("Mixed: 4Q · Full game" when they differ), Analytics counts each leg of a mixed bet under its own part, and "Fix old bets" lists the bets that say another part than their legs.
 - BT-266 — "Bet text" writes itself from the legs (v0.317.0)
   With legs typed, the Bet text box says them ("Chelsea G + Rockets ML") and follows them until you type your own; emptying it brings the automatic text back.
 - BT-265 — "Copy from a bet…" fills the next empty leg, never a filled one (v0.316.0)

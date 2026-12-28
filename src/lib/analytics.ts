@@ -17,7 +17,7 @@ import { CHOICES, type Bet, type BetAngle, type Leg, type Result } from './types
 import { WATCH_LABEL, WATCH_STATES, watchState, type Watched, type WatchState } from './watched';
 import { closeness, CLOSENESS, CLOSENESS_LABEL } from './margin';
 import { isMoneyline } from './labelStarters';
-import { PART_LABEL, PARTS, readPart, type GamePart } from './part';
+import { partOfLegs, PART_LABEL, PARTS, readPart, type GamePart } from './part';
 
 export const DIMENSIONS = ['sport', 'book', 'market', 'odds', 'type', 'situation', 'part', 'watched', 'special', 'noBrainer', 'label'] as const;
 export type Dimension = (typeof DIMENSIONS)[number];
@@ -224,13 +224,42 @@ function groupOf(b: Bet, d: Dimension, g: Groups, notes: DutchNotes, watched: Wa
       const all = occasionsOf(b, g);
       return { key: all.map((o) => o.key).join('\n'), label: all.map((o) => o.label).join('\n') };
     }
-    // BT-94: no value is Full game; More is one row, whatever time was left
+    // BT-94: no value is Full game; More is one row, whatever time was left. BT-267: a mixed bet is in each of its legs' rows
     case 'part': {
+      if (onMixedParts(b)) {
+        const on = PARTS.filter((p) => b.legs.some((l) => readPart(l.part) === p));
+        return { key: on.join('\n'), label: on.map((p) => PART_LABEL[p]).join('\n') };
+      }
       const p = readPart(b.part);
       return { key: p, label: PART_LABEL[p] };
     }
   }
 }
+
+/** BT-267: a bet of its own (no dutch, rollover or ladder) whose legs are on different parts of the game. */
+export const onMixedParts = (b: Bet) => b.type === 'combination' && !b.dutchId && !b.rolloverId && !!partOfLegs(b.legs).mixed;
+
+/**
+ * BT-267: for "Part of game", such a bet is its legs: each counts under its own part by how it went, and the bet's money
+ * is in no row. A leg of a settled bet that was never marked won with it, else counts as neither.
+ */
+const byLegs = (b: Bet): Bet[] =>
+  !onMixedParts(b)
+    ? [b]
+    : b.legs.map((l) => ({
+        ...b,
+        id: `${b.id}#${l.id}`,
+        type: 'solo',
+        legs: [l],
+        part: readPart(l.part),
+        stake: 0,
+        cashout: null,
+        toLadder: undefined,
+        fromWin: undefined,
+        // no price of its own: an even share of the bet's
+        odds: l.odds ?? b.odds ** (1 / b.legs.length),
+        result: l.result !== 'pending' || b.result === 'pending' ? l.result : b.result === 'won' ? 'won' : 'void',
+      }));
 
 /** One row per group of (already collapsed) bets. A row's counts are the normal record's (BT-251), its money all its bets'. */
 function aggregate(collapsed: Bet[], keyOf: (b: Bet) => { key: string; label: string }, { won, ends }: Beside): Row[] {
@@ -317,7 +346,7 @@ function rowsBy(bets: Bet[], d: Dimension, notes: DutchNotes, watched: Watched, 
       })
       .sort((x, y) => last(x) - last(y) || y.bets - x.bets || x.label.localeCompare(y.label));
   }
-  const rows = aggregate(collapsed, (b) => groupOf(b, d, g, notes, watched), beside);
+  const rows = d === 'part' ? aggregate(collapsed.flatMap(byLegs), (b) => groupOf(b, d, g, notes, watched), { ...beside, won: beside.won.flatMap(byLegs) }) : aggregate(collapsed, (b) => groupOf(b, d, g, notes, watched), beside);
   if (d === 'market') return rows.sort((x, y) => y.bets - x.bets || x.label.localeCompare(y.label)).flatMap((r) => [r, ...closeRows(collapsed, r, beside)]);
   if (d === 'watched') return rows.sort((x, y) => WATCH_STATES.indexOf(x.key as WatchState) - WATCH_STATES.indexOf(y.key as WatchState));
   if (d === 'part') return rows.sort((x, y) => PARTS.indexOf(x.key as GamePart) - PARTS.indexOf(y.key as GamePart));
@@ -428,7 +457,7 @@ export function groupKeyFn(bets: Bet[], d: Dimension, notes: DutchNotes = {}, wa
 
 /** BT-66: does a collapsed bet belong to a row's key? A Shot sub-row key ("Shot:2.00–2.99") is inside the Shot row. */
 export function inGroup(fn: (b: Bet) => { key: string }, d: Dimension, key: string, b: Bet): boolean {
-  if (d === 'special') return fn(b).key.split('\n').includes(key);
+  if (d === 'special' || d === 'part') return fn(b).key.split('\n').includes(key);
   const split = d === 'market' ? closeKey(key) : null;
   if (split) return fn(b).key === split.market && closeness(b) === split.close;
   if (d !== 'odds') return fn(b).key === key;

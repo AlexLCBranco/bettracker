@@ -2,11 +2,12 @@
 
 // BT-94: "Fix old bets": bets from before the Part of game field whose text has "2h" / "4q" / "more (…)" in it, each
 // offered its value. Nothing changes without a click; Set (one bet) and Set all (every bet listed) are one undo step
-// each. BT-254: over them, the bets saved as Pregame on a part of the game that cannot be, with one button for all. Skip hides a bet from the list in this browser (its text only looked alike).
+// each. BT-267: and the bets on a part none of their legs is on. BT-254: over them, the bets saved as Pregame on a part of the game that cannot be, with one button for all. Skip hides a bet from the list in this browser (its text only looked alike).
 import { useMemo, useState } from 'react';
 import { useApp } from './AppProvider';
 import { formatDate } from '@/lib/dates';
-import { findOldBets, partTag } from '@/lib/part';
+import { findOldBets, fixPatch, offTheirLegs, PART_LABEL, partTag, readPart } from '@/lib/part';
+import type { Bet } from '@/lib/types';
 import { wrongPregame } from '@/lib/onlyLive';
 import { PartTag } from './PartChips';
 
@@ -28,7 +29,18 @@ export function FixOldBets() {
   const fixes = useMemo(() => findOldBets(bets).filter((f) => !skipped.has(f.bet.id)), [bets, skipped]);
   const pregame = useMemo(() => wrongPregame(bets), [bets]);
   const [openPre, setOpenPre] = useState(false);
-  if (!fixes.length && !pregame.length) return null;
+  const offLegs = useMemo(() => offTheirLegs(bets), [bets]);
+  const [openLegs, setOpenLegs] = useState(false);
+  if (!fixes.length && !pregame.length && !offLegs.length) return null;
+
+  const patchOf = (f: (typeof fixes)[number]) => {
+    const { legs, ...patch } = fixPatch<Bet['legs'][number]>(f);
+    return { ...patch, ...(legs ? { legs: legs.map(({ id: _id, ...l }) => (void _id, l)) } : {}) };
+  };
+  const useLegs = () => {
+    const said = `Legs' part used on ${offLegs.length} ${offLegs.length === 1 ? 'bet' : 'bets'}`;
+    void undoGroup(said, undefined, () => Promise.all(offLegs.map((f) => update(f.bet.id, { part: f.part, timeLeft: f.timeLeft }, {}).catch(() => undefined)))).then(() => notify(said, 'ok', true));
+  };
 
   const makeLive = () => {
     const said = `Made ${pregame.length} ${pregame.length === 1 ? 'bet' : 'bets'} Live`;
@@ -36,13 +48,13 @@ export function FixOldBets() {
   };
   const text = (b: (typeof fixes)[number]['bet']) => b.betText || b.legs.map((l) => l.selection).filter(Boolean).join(' + ');
   const setOne = (f: (typeof fixes)[number]) => {
-    void update(f.bet.id, { part: f.part, timeLeft: f.timeLeft }, { label: `Part of game set: ${text(f.bet)}` })
+    void update(f.bet.id, patchOf(f), { label: `Part of game set: ${text(f.bet)}` })
       .then(() => notify(`Part of game set: ${partTag(f.part, f.timeLeft)}`, 'ok', true))
       .catch(() => undefined);
   };
   const setAll = () => {
     const all = fixes;
-    void undoGroup(`Part of game set on ${all.length} bets`, undefined, () => Promise.all(all.map((f) => update(f.bet.id, { part: f.part, timeLeft: f.timeLeft }, {}).catch(() => undefined))))
+    void undoGroup(`Part of game set on ${all.length} bets`, undefined, () => Promise.all(all.map((f) => update(f.bet.id, patchOf(f), {}).catch(() => undefined))))
       .then(() => notify(`Part of game set on ${all.length} bets`, 'ok', true));
   };
   const skip = (id: string) => {
@@ -54,7 +66,7 @@ export function FixOldBets() {
   return (
     <div className="mt-4 rounded border border-zinc-800 p-3 text-sm" data-testid="fix-old-bets">
       {pregame.length > 0 && (
-        <div className={fixes.length ? 'mb-3 border-b border-zinc-800 pb-3' : ''} data-testid="fix-pregame">
+        <div className={fixes.length || offLegs.length ? 'mb-3 border-b border-zinc-800 pb-3' : ''} data-testid="fix-pregame">
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" className="btn text-xs" aria-expanded={openPre} onClick={() => setOpenPre((o) => !o)}>
               Fix old bets: Pregame ({pregame.length})
@@ -74,6 +86,34 @@ export function FixOldBets() {
                   <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{text(b)}</span>
                   <span className="shrink-0 text-xs">
                     {[...new Set([partTag(b.part, b.timeLeft), ...b.legs.map((l) => partTag(l.part, l.timeLeft))])].map((t) => t && <PartTag key={t} text={t} />)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+      {offLegs.length > 0 && (
+        <div className={fixes.length ? 'mb-3 border-b border-zinc-800 pb-3' : ''} data-testid="fix-legs">
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" className="btn text-xs" aria-expanded={openLegs} onClick={() => setOpenLegs((o) => !o)}>
+              Fix old bets: legs ({offLegs.length})
+            </button>
+            <span className="text-xs text-zinc-500">The bet is on a part of the game that none of its legs is on.</span>
+            {openLegs && (
+              <button type="button" className="btn btn-primary ml-auto text-xs" onClick={useLegs}>
+                Use the legs&apos; part
+              </button>
+            )}
+          </div>
+          {openLegs && (
+            <ul className="mt-3 divide-y divide-zinc-800">
+              {offLegs.map((f) => (
+                <li key={f.bet.id} className="flex items-start gap-3 py-1.5" data-testid="fix-legs-row">
+                  <span className="w-24 shrink-0 text-xs text-zinc-500">{formatDate(f.bet.placedDate)}</span>
+                  <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{text(f.bet)}</span>
+                  <span className="shrink-0 text-xs text-zinc-300">
+                    {PART_LABEL[readPart(f.bet.part)]} → {f.mixed ? `Mixed: ${f.mixed}` : PART_LABEL[f.part]}
                   </span>
                 </li>
               ))}

@@ -2,6 +2,7 @@
 // waiting, the next rung of one that is open (all that rides), or new selections on the rung being played, whose legs then
 // go on every split. How a dutch rung is read afterwards: `asRung` (src/lib/rollover.ts).
 
+import { wholePart } from './part';
 import { betLabel } from './dutch';
 import { withAdded } from './ladderAdds';
 import { asLegs, playingRung } from './ladderLegs';
@@ -55,9 +56,8 @@ export function dutchOnRung(rung: Bet, splits: BetInput[], own: (number | null)[
     return {
       ...x,
       type: 'combination',
-      // the split's part of the game is on its own legs, not on the whole rung
-      part: 'full',
-      timeLeft: '',
+      // the split's part of the game is on its own legs; the whole is on one when they all are (BT-267)
+      ...wholePart(legs),
       had: null,
       legs,
       noBrainer: everyLeg(legs),
@@ -74,4 +74,4 @@ export function dutchOnRung(rung: Bet, splits: BetInput[], own: (number | null)[
 }
 
 /** What the rung's own bet becomes: the first split, with its notes, pictures, label and place in the ladder kept. */
-export const firstSplitPatch = ({ type, legs, noBrainer, odds, fullOdds, betText, gameDate, stake, book, dutchId, result }: BetInput): Partial<BetInput> => ({ ...(result === 'pending' ? {} : { result }), type, legs, noBrainer, odds, fullOdds, betText, gameDate, stake, book, dutchId, part: 'full', timeLeft: '', overtime: null });
+export const firstSplitPatch = ({ type, legs, noBrainer, odds, fullOdds, betText, gameDate, stake, book, dutchId, result, part, timeLeft }: BetInput): Partial<BetInput> => ({ ...(result === 'pending' ? {} : { result }), type, legs, noBrainer, odds, fullOdds, betText, gameDate, stake, book, dutchId, part, timeLeft, overtime: null });

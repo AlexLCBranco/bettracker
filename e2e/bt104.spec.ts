@@ -59,7 +59,7 @@ test('BT-104: mark a won bet "OT won it" in the T editor → green OT chip, colu
   expect(await otWon(page)).toBe(wonBefore + 1);
 });
 
-test('BT-104: the bet form sets the mark on a pending bet and on a combination leg', async ({ page, request, tag }) => {
+test('BT-104, BT-267: the bet form sets the mark on a combination leg, and the bet follows its legs', async ({ page, request, tag }) => {
   const b = await createBet(request, {
     betText: `${tag} a + b`,
     type: 'combination',
@@ -77,17 +77,16 @@ test('BT-104: the bet form sets the mark on a pending bet and on a combination l
   await row.getByRole('button', { name: 'Edit', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Edit bet' });
   // pending: all three offered
-  await dialog.getByRole('button', { name: 'Overtime', exact: true }).click();
-  const group = dialog.getByRole('group', { name: 'Overtime', exact: true });
-  await expect(group.getByRole('button')).toHaveText(['OT won it', 'OT lost it', 'OT, already decided', 'No OT']);
-  await group.getByRole('button', { name: 'OT, already decided' }).click();
   await dialog.getByRole('button', { name: 'Overtime (leg 2)' }).click();
-  await dialog.getByRole('group', { name: 'Overtime (leg 2)' }).getByRole('button', { name: 'OT lost it' }).click();
+  const group = dialog.getByRole('group', { name: 'Overtime (leg 2)' });
+  await expect(group.getByRole('button')).toHaveText(['OT won it', 'OT lost it', 'OT, already decided', 'No OT']);
+  await group.getByRole('button', { name: 'OT lost it' }).click();
+  await expect(dialog.getByTestId('ot-from-legs')).toContainText('Mixed: No OT · OT lost it');
   await dialog.getByRole('button', { name: 'Save changes' }).click();
   await expect(dialog).toBeHidden();
   await saved(page);
   const stored = (await betsTagged(request, tag))[0]!;
-  expect(stored.overtime).toBe('decided');
+  expect(stored.overtime ?? null).toBeNull();
   expect(stored.legs.map((l) => l.overtime ?? null)).toEqual([null, 'lost']);
-  await expect(row.getByTestId('ot-chip').first()).toHaveAttribute('data-ot', 'decided');
+  await expect(row.getByTestId('ot-chip').first()).toHaveAttribute('data-ot', 'lost');
 });
