@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { formatDate, formatDayMonth, parseDateInput, todayISO } from '@/lib/dates';
-import { plannedOf, planOutlook } from '@/lib/ladderPlan';
+import { isAnglePick, pickWhy } from '@/lib/angle';
+import { plannedOf, planOutlook, WHY_MAX } from '@/lib/ladderPlan';
 import { formatMoney, formatOdds, oddsFromText } from '@/lib/money';
-import type { Bet, PlannedPick } from '@/lib/types';
+import type { Bet, PickAngle, PlannedPick } from '@/lib/types';
 import { useApp } from './AppProvider';
 import { Autocomplete } from './Autocomplete';
 import { DateField } from './DateField';
@@ -84,6 +85,7 @@ export function LadderPlan({ chain, state, rollover, onGoal }: { chain: Bet[]; s
                 ✕
               </button>
             </span>
+            <PlannedWhy p={p} />
             {skipping === p.id && <SkipAsk onSkip={(why) => skipPlanned(p, why)} onClose={() => setSkipping(null)} />}
           </div>
         ),
@@ -143,6 +145,14 @@ export function LadderPlan({ chain, state, rollover, onGoal }: { chain: Bet[]; s
   );
 }
 
+/** BT-291: why he likes it, whole, on a line of its own under the pick. */
+export const PlannedWhy = ({ p }: { p: PlannedPick }) =>
+  p.why ? (
+    <span className="basis-full text-zinc-400 [overflow-wrap:anywhere]" data-testid="planned-why">
+      {p.why}
+    </span>
+  ) : null;
+
 export const PlannedOdds = ({ p }: { p: PlannedPick }) => (p.odds == null ? 'no odds yet' : <>@ <Odds text={formatOdds(p.odds, 2)} /></>);
 
 /** A planned pick's game day, amber once it has passed (not when its result is in). */
@@ -158,7 +168,7 @@ export function PlannedDay({ date, settled = false }: { date: string; settled?: 
 }
 
 /** `stay`: it empties for the next pick after each one; Esc closes it. `startDay`: a new pick's game day, dd/mm/yyyy. `add`: the button's words for a new pick. `skip` (BT-146): it is a skipped bet: asks why, and whether it was a no brainer. `line` (BT-181): it is always there: it takes the cursor only when `focus` is on (and calls `onClose` to turn it off), Esc empties it, and nothing closes it. */
-export function PlanForm({ pick, onSave, onClose, stay = false, startDay = '', add = 'Plan it', skip = false, line = false, focus = false }: { pick?: PlannedPick; onSave(p: PlannedPick, why?: string, noBrainer?: boolean): void; onClose(): void; stay?: boolean; startDay?: string; add?: string; skip?: boolean; line?: boolean; focus?: boolean }) {
+export function PlanForm({ pick, onSave, onClose, stay = false, startDay = '', add = 'Plan it', skip = false, line = false, focus = false }: { pick?: PlannedPick & PickAngle; onSave(p: PlannedPick & PickAngle, why?: string, noBrainer?: boolean): void; onClose(): void; stay?: boolean; startDay?: string; add?: string; skip?: boolean; line?: boolean; focus?: boolean }) {
   const { suggestFor } = useApp();
   const [text, setText] = useState(pick?.selection ?? '');
   const [price, setPrice] = useState(pick?.odds == null ? '' : formatOdds(pick.odds));
@@ -166,11 +176,15 @@ export function PlanForm({ pick, onSave, onClose, stay = false, startDay = '', a
   const [dayTyped, setDay] = useState<string | null>(pick ? (pick.date ? formatDate(pick.date) : '') : null);
   const day = dayTyped ?? startDay;
   const [why, setWhy] = useState('');
+  // BT-291: on an angle pick these words are its reason
+  const angle = !!pick && isAnglePick(pick);
+  const [words, setWords] = useState(pick ? pickWhy(pick) : '');
   const [noBrainer, setNoBrainer] = useState(false);
   const box = useRef<HTMLFormElement>(null);
   const empty = () => {
     setText('');
     setPrice('');
+    setWords('');
     setDay(null);
   };
   useEffect(() => {
@@ -200,7 +214,7 @@ export function PlanForm({ pick, onSave, onClose, stay = false, startDay = '', a
       onSubmit={(e) => {
         e.preventDefault();
         if (!ready) return;
-        onSave({ id: pick?.id ?? crypto.randomUUID(), selection: text.trim(), odds, date: date ?? '', ...(pick?.result ? { result: pick.result } : {}) }, why, noBrainer);
+        onSave({ id: pick?.id ?? crypto.randomUUID(), selection: text.trim(), odds, date: date ?? '', ...(skip ? {} : { [angle ? 'reason' : 'why']: words.trim() || undefined }), ...(pick?.result ? { result: pick.result } : {}) }, why, noBrainer);
         if (!stay) return;
         empty();
         box.current?.querySelector('input')?.focus();
@@ -210,6 +224,7 @@ export function PlanForm({ pick, onSave, onClose, stay = false, startDay = '', a
       <span className="w-32">
         <OddsInput className="field py-0.5 text-xs" value={price} onChange={setPrice} placeholder="odds (optional)" aria-label={skip ? 'Skipped odds' : 'Planned odds'} />
       </span>
+      {!skip && <input className="field min-w-48 max-w-md flex-1 py-0.5 text-xs" value={words} onChange={(e) => setWords(e.target.value)} maxLength={WHY_MAX} placeholder="why (optional)" title="A few words on why: they go in the bet's Pre note when you place it" aria-label="Planned why" />}
       <DayInput value={day} onChange={setDay} label={skip ? 'Skipped game day' : 'Planned game day'} />
       {skip && (
         <>

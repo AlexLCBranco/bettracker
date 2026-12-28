@@ -4,6 +4,7 @@
 
 import { PLANNED_API } from '../betkit/api';
 import { withBase } from './base';
+import { pickWhy } from './angle';
 import type { CardPill } from './cards';
 import { rowPath } from './ladderFrom';
 import { betLabel } from './dutch';
@@ -26,6 +27,8 @@ export interface PlannedLine {
   odds: string;
   /** Why it was skipped; '' on the others. */
   why: string;
+  /** BT-291: why he likes it; '' = not said. */
+  reason: string;
   /** A placed one: its bet on the Bets page (a path on this site). */
   url?: string;
   /** One still waiting: opens bettracker's bet window for it. */
@@ -61,7 +64,7 @@ const LABEL: Record<PlannedState, string> = { waiting: 'Planned', placed: 'Place
 export function plannedDay(date: string, today: string, o: PlannedDayInput): PlannedDay {
   const line = (p: PlannedBet, state: PlannedState, more: Partial<PlannedLine> = {}) => ({
     at: p.createdAt,
-    line: { id: p.id, text: tidyText(p.selection, o.names), state, pill: { label: LABEL[state], tone: state === 'waiting' ? 'pending' : 'neutral' } as CardPill, odds: formatOdds(p.odds), why: '', ...more },
+    line: { id: p.id, text: tidyText(p.selection, o.names), state, pill: { label: LABEL[state], tone: state === 'waiting' ? 'pending' : 'neutral' } as CardPill, odds: formatOdds(p.odds), why: '', reason: pickWhy(p), ...more },
   });
   const onPlan = new Set(o.planned.map((p) => p.id));
   const picks = [

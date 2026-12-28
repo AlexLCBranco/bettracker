@@ -31,6 +31,8 @@ export function useOffPlan(bets: Named[], day: string, on = true) {
   const matches = on ? planMatches(plannedBets, bets, day) : [];
   const off = matches.filter((p) => !kept.includes(p.id));
   return {
+    /** The ticked picks. */
+    off,
     /** The notice after saving: "Bet added · 'zion pts' off the plan"; undefined when nothing comes off. */
     said: (what: string) => (off.length ? `${what} · ${offPlanText(off)}` : undefined),
     /** BT-183: the bets as saved: with what the ticked picks say. */

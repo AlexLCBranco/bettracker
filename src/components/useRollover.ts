@@ -7,6 +7,7 @@ import { todayISO } from '@/lib/dates';
 import { tied } from '@/lib/twice';
 import { betLabel } from '@/lib/dutch';
 import { asLegs, legsOnRung, playingDutch, playingRung, rungAfter, type JoinPlan, type NewLeg } from '@/lib/ladderLegs';
+import { dutchTexts } from '@/lib/dutchNotes';
 import { formatMoney, formatOdds } from '@/lib/money';
 import { withAdded } from '@/lib/ladderAdds';
 import { addsFor as addsOf } from '@/lib/ladderSeed';
@@ -16,7 +17,7 @@ import { canCancel, cancelPlan } from '@/lib/ladderCancel';
 import { startedFrom } from '@/lib/ladderFrom';
 import { canBank, canBeRungOne, payoutOf, canStartLadder, chainLegs, chainOrder, chainSummary, detachPlan, isLadder, ladderOf, newRolloverId, ridesOn } from '@/lib/rollover';
 import { pickForm } from '@/lib/planForm';
-import { placedText, plannedOf, splitPlan, toPlay, withPlanned } from '@/lib/ladderPlan';
+import { placedText, plannedOf, planNote, splitPlan, toPlay, withPlanned } from '@/lib/ladderPlan';
 import type { Bet, BetInput, Ladder, Money, PlannedPick } from '@/lib/types';
 import type { BetForm } from '@/lib/form';
 import { useApp, type Carried, type RolloverAdd } from './AppProvider';
@@ -68,7 +69,7 @@ export interface Rollover {
 }
 
 export function useRollover(settle: Settler): Rollover {
-  const { bets, createMany, update, remove, openNew, notify, undoGroup, units, appSettings, defaults, ladderAdds, askBoth, ladderSeeds, changeLadderSeeds, savePlannedBet, batches, dutchNotes, names } = useApp();
+  const { bets, createMany, update, remove, openNew, notify, undoGroup, units, appSettings, defaults, ladderAdds, askBoth, ladderSeeds, changeLadderSeeds, savePlannedBet, batches, dutchNotes, saveDutchNote, names } = useApp();
   // BT-212: a row that is two identical bets
   const twice = useTwice();
   const hidden = useHiddenLadder();
@@ -120,6 +121,12 @@ export function useRollover(settle: Settler): Rollover {
           if (picks.length > 1) notify(placedText(picks.length, rest));
         },
     };
+  };
+  /** BT-291: the why of picks placed next to a dutch goes on the dutch, when it has no Pre note. */
+  const noteOnDutch = async (chain: Bet[], added: { selection: string; why?: string }[]) => {
+    const id = playingDutch(chain)?.[0]?.dutchId;
+    const note = planNote(added, true);
+    if (id && note && !dutchTexts(dutchNotes[id]).preAnalysis.trim()) await saveDutchNote(id, { preAnalysis: note });
   };
   const openLeg = (chain: Bet[], to: { twins: Bet[] | null; one: boolean }, odds?: number, picks: PlannedPick[] = [], typed?: { form: Partial<BetForm>; carried: Carried }) =>
     openNew(
@@ -224,12 +231,13 @@ export function useRollover(settle: Settler): Rollover {
       const rung = playingDutch(chain)?.[0] ?? playingRung(chain);
       if (!rung) return outcome === 'open' ? self.addLeg(chain, undefined, ready) : self.startFromPlan(chain, ready);
       const sport = asLegs(rung).at(-1)!.sport;
-      const on = legsOnRung(chain, ready.map((p) => ({ selection: p.selection, odds: p.odds!, sport, date: p.date })));
+      const on = legsOnRung(chain, ready.map((p) => ({ selection: p.selection, odds: p.odds!, sport, date: p.date, why: p.why })));
       if (!on.ok) return notify(on.error, 'error');
       const patchOf = (b: Bet) => on.patches.find((p) => p.id === b.id)?.patch;
       // BT-212: on its twin's rung too, the same as every edit
       void undoGroup(`Planned picks placed: ${ready.map((p) => p.selection).join(', ')}`, `rollover:${rung.rolloverId}`, async () => {
         await Promise.all(chain.filter((b) => b.ladder).map((b) => update(b.id, { ...patchOf(b), ladder: withPlanned(b.ladder!, waiting) }, {}).catch(() => undefined)));
+        await noteOnDutch(chain, ready);
       });
       // the box was asking for the odds of one of them
       if (legPick) {
@@ -254,11 +262,12 @@ export function useRollover(settle: Settler): Rollover {
         void undoGroup(label, key, async () => {
           void first();
           await Promise.all(chain.filter((b) => b.ladder).map((b) => update(b.id, { ...patchOf(b), ladder: withPlanned(b.ladder!, rest) }, {}).catch(() => undefined)));
+          await noteOnDutch(chain, legs);
         });
         setLegPick(null);
         setLegFor(null);
       } else if (on.patches.length === 1 && !to.one) void update(on.patches[0]!.id, on.patches[0]!.patch, { label, key }).catch(() => undefined);
-      else void undoGroup(label, key, () => Promise.all([first(), ...on.patches.map((p) => update(p.id, p.patch, {}).catch(() => undefined))]));
+      else void undoGroup(label, key, () => Promise.all([first(), ...on.patches.map((p) => update(p.id, p.patch, {}).catch(() => undefined)), noteOnDutch(chain, legs)]));
       notify(`${added}: ${legs.map((l) => l.selection).join(', ')} · now @ ${formatOdds(rungAfter(chain, on.patches).odds, 2)}`);
       return true;
     },

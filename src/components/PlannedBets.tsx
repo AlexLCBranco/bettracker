@@ -79,10 +79,10 @@ export function usePlannedRows(list: boolean, text: string, cols: number): { row
                 <ConfidenceMark bet={p} />
                 {p.board && <GameLinkMarks links={[boardLinkMark(p.board)]} />}
               </span>
-              {/* BT-183: what a pick from the whiteboard's Angle card says */}
-              {(p.game || angleText(p)) && (
+              {/* BT-183: what a pick from the whiteboard's Angle card says; BT-291: the why typed here */}
+              {(p.game || angleText(p) || p.why) && (
                 <div className="mt-0.5 text-xs text-zinc-500 [overflow-wrap:anywhere]" data-testid="planned-reason">
-                  {[p.game, angleText(p)].filter(Boolean).join(' · ')}
+                  {[p.game, angleText(p), p.why].filter(Boolean).join(' · ')}
                 </div>
               )}
               {skipping === p.id && <SkipAsk over={over} onSkip={(why, result) => skip(p, why, result)} onClose={() => setSkipping(null)} />}

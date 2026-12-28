@@ -36,20 +36,6 @@ Blocked: waits for gauntlet GT-145
 
 A batch from the owner (2026-12-28, Claude chat, 24 numbered notes with pictures of his live apps; the bettracker ones are below). His words are in quotes. Pictures are not in the repo: what they showed is written in each item.
 
-### BT-291 — A description for a planned pick
-**In short:** "Plan it" gets a small box for a few words on why, shown with the pick and carried to the bet when it is placed.
-**Batch:** T
-**Why (owner, 2026-12-28, picture of the plan line: the pick box "chelsea g", "odds (optional)", the date, "Plan it", "Close"):** "i should get a little description box for the planned thing".
-**What:**
-1. Where: `PlanForm` (`src/components/LadderPlan.tsx`), `src/lib/plannedBets.ts`, `src/lib/ladderPlan.ts`. One more optional box after the odds: "why (optional)". The line wraps before a box gets too small to read.
-2. The words show under the pick on the Planned tab and on a ladder's planned picks, whole, never cut.
-3. Placing the pick puts them in the bet's Pre note when that note is empty (`src/lib/planForm.ts`); a note already typed is left alone.
-4. An angle pick already has its reason (BT-183): this box is that same reason there, not a second one.
-5. The whiteboard's answer for planned picks (`src/lib/plannedDay.ts`) carries it.
-**Chosen in Claude chat, not yet confirmed by the owner:** the words going into the bet's Pre note when placed.
-**Tests:** unit: saved, shown, carried to the Pre note only when empty. e2e: plan a pick with a why, place it, the bet has the note.
-**Estimate:** build ~35 min · suite ~3 min
-
 ### BT-292 — The "Tonight" panel: arrows and a date picker
 **In short:** The panel at the right gets "‹" and "›" and a date box, so it can show any day's games and bets, one day at a time.
 **Batch:** T

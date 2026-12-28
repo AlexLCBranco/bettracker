@@ -23,6 +23,7 @@ export function Planned({ picks }: { picks: PlannedLine[] }) {
         >
           <span className="text-[13px] font-semibold" data-col="bet">
             {p.url ? <A href={p.url} id="planned-bet">{p.text}</A> : p.text}
+            {p.reason && <span className="block text-[11px] font-normal leading-4 text-zinc-300" data-testid="planned-why">{p.reason}</span>}
             {p.why && <span className="block text-[11px] font-normal leading-4 text-zinc-400">{p.why}</span>}
           </span>
           <span className="text-right text-zinc-400" data-col="odds">{p.odds}</span>

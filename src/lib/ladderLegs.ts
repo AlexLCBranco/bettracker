@@ -6,6 +6,7 @@
 import { wholePart } from './part';
 import { betLabel, type BetRow } from './dutch';
 import { hadMark } from './had';
+import { planNote } from './ladderPlan';
 import { everyLeg, nbMark } from './noBrainer';
 import { legKey } from './actuals';
 import { asRung, canBeRungOne, chainLegs, chainSummary, isLadder, dutchRungOf, ladderOf } from './rollover';
@@ -130,6 +131,8 @@ export interface NewLeg {
   result?: Result;
   actual?: string;
   overtime?: OvertimeMark | null;
+  /** BT-291: a planned pick's why: the rung's Pre note when it has none. */
+  why?: string;
 }
 
 /** What a new leg does to the price: a void one pays nothing, its odds are in the full price only. */
@@ -157,11 +160,12 @@ export function rungAfter(chain: Bet[], patches: { id: string; patch: Partial<Be
 }
 
 /** The rung with these legs on it too (BT-141: a whole plan at once). */
-export function withNewLegs(rung: Bet, added: NewLeg[]): Pick<BetInput, 'type' | 'legs' | 'noBrainer' | 'odds' | 'fullOdds' | 'betText' | 'part' | 'timeLeft' | 'overtime' | 'gameDate'> & { result?: Result } {
+export function withNewLegs(rung: Bet, added: NewLeg[]): Pick<BetInput, 'type' | 'legs' | 'noBrainer' | 'odds' | 'fullOdds' | 'betText' | 'part' | 'timeLeft' | 'overtime' | 'gameDate'> & { result?: Result; preAnalysis?: string } {
   const legs: LegInput[] = [
     ...asLegs(rung),
     ...added.map(typedLeg),
   ];
+  const note = rung.preAnalysis.trim() ? '' : planNote(added, true);
   return {
     type: 'combination',
     legs,
@@ -169,6 +173,7 @@ export function withNewLegs(rung: Bet, added: NewLeg[]): Pick<BetInput, 'type' |
     odds: joinedOdds([rung, ...added.map(priceOf)]),
     fullOdds: joinedFull([rung, ...added.map(priceOf)]),
     ...(added.some((l) => l.result === 'lost') ? { result: 'lost' as const } : {}),
+    ...(note ? { preAnalysis: note } : {}),
     betText: [textOf(rung), ...added.map((l) => l.selection.trim())].filter(Boolean).join(' + '),
     ...wholePart(legs),
     overtime: null,

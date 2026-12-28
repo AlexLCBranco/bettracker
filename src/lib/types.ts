@@ -291,6 +291,8 @@ export interface PlannedPick {
   odds: number | null;
   /** Its game day, "YYYY-MM-DD"; empty = not given. */
   date: string;
+  /** BT-291: why he likes it, for a pick made by hand (an angle pick has its `reason`); the bet's Pre note once placed. */
+  why?: string;
   /** On a ladder that is over: how the pick did, never placed (src/lib/ladderAfter.ts); missing = not known yet. */
   result?: PickResult;
 }

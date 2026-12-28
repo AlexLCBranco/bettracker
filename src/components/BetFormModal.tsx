@@ -22,7 +22,7 @@ import { loadTool, saveTool, toolWithDutch } from '@/lib/dutchCopy';
 import { fullFrom } from '@/lib/voidLegs';
 import { offPlanText } from '@/lib/plannedBets';
 import { sumAdds, withAdded } from '@/lib/ladderAdds';
-import { withPlanned } from '@/lib/ladderPlan';
+import { planNote, withPlanned, withPlanNote } from '@/lib/ladderPlan';
 import { newRolloverId } from '@/lib/rollover';
 import { nbMark, settleMarks } from '@/lib/noBrainer';
 import { asBetForm, drawnLegs, nextPays, picksOn, rungOdds, togglePick, withRungLegs, type RungPays } from '@/lib/nextRung';
@@ -400,7 +400,9 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
     const placedAt = copied.some((c) => c.bet && c.bet.result !== 'pending') ? fullFrom(v.value.odds, v.value.legs) : null;
     // the page's rung has no box for the text: one leg is named by its pick
     const named = rung && v.value.type === 'solo' && !v.value.betText ? { ...v.value, betText: v.value.legs[0]!.selection } : v.value;
-    const typedBet = placedAt != null ? { ...named, fullOdds: placedAt } : named;
+    // BT-291: a pick copied in or clicked on the page's rung brings its why ("Place" had it in the box already)
+    const noted = withPlanNote(named, planNote([...copied.flatMap((c) => c.pick ?? []), ...used], named.legs.length > 1));
+    const typedBet = placedAt != null ? { ...noted, fullOdds: placedAt } : noted;
     const value = planned.length ? { ...typedBet, ...(angle ? { angle } : {}) } : offPlan.mark([typedBet])[0]!;
     /** Saves, and deletes the original in the same undo step. */
     const replacing = (fn: () => Promise<Bet>, key?: string) =>
@@ -765,7 +767,7 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
           <button type="submit" className="btn btn-primary flex-1 justify-center py-3 text-lg font-semibold" disabled={saving} data-testid="place-rung">
             Place rung {rung.n}
           </button>
-          <button type="button" className="btn" title="The whole bet window, with what is typed here: notes, label, confidence and the rest" onClick={() => rung.more({ ...asBetForm(f), tvGame: tvShown }, used, { copied, cashed, dateHeld })} data-testid="rung-more">
+          <button type="button" className="btn" title="The whole bet window, with what is typed here: notes, label, confidence and the rest" onClick={() => rung.more({ ...withPlanNote(asBetForm(f), planNote(used, filled.length > 1)), tvGame: tvShown }, used, { copied, cashed, dateHeld })} data-testid="rung-more">
             More…
           </button>
         </div>

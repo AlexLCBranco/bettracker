@@ -8,6 +8,7 @@ import { loadTool, saveTool, toolWithDutch } from '@/lib/dutchCopy';
 import { formatMoney, formatOdds, oddsFromText } from '@/lib/money';
 import { playingPays, type RungPays } from '@/lib/nextRung';
 import { formatDate, parseDateInput } from '@/lib/dates';
+import { sharedWords } from '@/lib/pickWords';
 import { offPlanText } from '@/lib/plannedBets';
 import { RESULT_LABEL, type Bet, type PlannedPick, type Result } from '@/lib/types';
 import { useApp } from './AppProvider';
@@ -44,7 +45,7 @@ const typedOf = (rows: Draft[], day: string) => JSON.stringify([rows.map((d) => 
 export function AddLeg({ chain, rung, pick, onAdd, onClose, onPays }: { chain: Bet[]; rung: Bet; pick?: PlannedPick | null; onAdd(legs: NewLeg[]): Promise<boolean>; onClose(): void; onPays?(pays: RungPays | null): void }) {
   const { suggestFor, notify, undoGroup, dutchNotes } = useApp();
   const router = useRouter();
-  const [rows, setRows] = useState<Draft[]>([{ ...EMPTY, text: pick?.selection ?? '', price: pick?.odds == null ? '' : formatOdds(pick.odds) }]);
+  const [rows, setRows] = useState<Draft[]>([{ ...EMPTY, text: pick?.selection ?? '', price: pick?.odds == null ? '' : formatOdds(pick.odds), ...(pick?.why ? { rest: { why: pick.why } } : {}) }]);
   const setRow = (i: number, patch: Partial<Draft>) => setRows((all) => all.map((d, j) => (j === i ? { ...d, ...patch } : d)));
   const [day, setDay] = useState(pick?.date ? formatDate(pick.date) : '');
   // BT-265: what was copied, while a leg of it is here: adding the legs takes a planned one off the plan
@@ -132,13 +133,15 @@ export function AddLeg({ chain, rung, pick, onAdd, onClose, onPays }: { chain: B
           setSources([]);
           box.current?.querySelector('input')?.focus();
         };
-        const add = async () => (void onAdd(typed), rung);
+        // BT-291: a leg typed by hand that takes a pick off the plan has that pick's why
+        const legsOn = typed.map((l) => ({ ...l, why: l.why ?? offPlan.off.find((p) => p.why && sharedWords(p.selection, l.selection))?.why }));
+        const add = async () => (void onAdd(legsOn), rung);
         const put = (fn: () => Promise<Bet>) => (planned.length ? takeOff(planned, `${what} · ${offPlanText(planned)}`, fn, key) : offPlan.take(what, fn, key));
         void original.ask().then((drop) => {
           if (drop === false) return;
           if (drop)
             // the original goes only once the leg is on
-            void undoGroup(`${what}, the original deleted`, key, () => put(async () => ((await onAdd(typed)) && (await drop()), rung)));
+            void undoGroup(`${what}, the original deleted`, key, () => put(async () => ((await onAdd(legsOn)) && (await drop()), rung)));
           else void put(add);
           empty();
         });

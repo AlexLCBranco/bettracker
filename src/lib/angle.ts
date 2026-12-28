@@ -5,6 +5,7 @@
 import { readConfidence } from './confidence';
 import { isValidISODate } from './dates';
 import type { GameMark } from './boxScore';
+import { planNote, withPlanNote } from './ladderPlan';
 import { sharedWords } from './pickWords';
 import { CHOICES, type AngleChoice, type Bet, type BetAngle, type BetInput, type PickAngle, type PlannedBet } from './types';
 
@@ -55,6 +56,11 @@ export function readAngle(raw: unknown): BetAngle | null {
 /** As stored; null = none. */
 export const angleJSON = (a: BetAngle | null | undefined): string | null => (a ? JSON.stringify(a) : null);
 
+/** A pick that says something of an angle; its words on why are `reason` (BT-291), another's are `why`. */
+export const isAnglePick = (p: PickAngle) => !!(p.reason || p.choice || p.board);
+/** The words on why, whichever pick it is. */
+export const pickWhy = (p: PickAngle & { why?: string }) => p.reason || p.why || '';
+
 /** What a bet placed from this pick keeps; null for a pick made by hand. */
 export const angleOf = (p: PlannedBet): BetAngle | null => {
   const a = readAngle({ ...p, pick: p.id });
@@ -99,7 +105,8 @@ export function readHeldSave(raw: unknown): { ok: true; value: { picks: string[]
 
 /**
  * Bets (a dutch: its splits) made from these picks without "Place": each keeps the angle of the pick it looks like, else
- * the first one's; a game or a confidence it already has stays its own.
+ * the first one's; a game, a confidence or a Pre note it already has stays its own. A dutch's why goes on the dutch
+ * (src/components/DutchFormModal.tsx).
  */
 export function withPicks<T extends BetInput>(bets: T[], picks: PlannedBet[]): T[] {
   if (!picks.length) return bets;
@@ -113,7 +120,8 @@ export function withPicks<T extends BetInput>(bets: T[], picks: PlannedBet[]): T
       const game = l.game.trim() ? undefined : (b.legs.length === 1 ? own : like(l.selection))?.game;
       return game ? { ...l, game } : l;
     });
-    return { ...b, legs, confidence, ...(angle ? { angle } : {}) };
+    const said = b.dutchId ? '' : planNote(picks, b.legs.length > 1);
+    return withPlanNote({ ...b, legs, confidence, ...(angle ? { angle } : {}) }, said);
   });
 }
 

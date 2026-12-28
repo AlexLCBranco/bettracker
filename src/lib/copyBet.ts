@@ -221,7 +221,7 @@ export const baseAfter = (f: BetForm, base: BetForm, form: BetForm): BetForm => 
 
 /** The same source as legs for the rung being played: a combination gives each of its own; one with no odds has null. A settled bet's legs keep how they went (won, lost or void: a cash-out or half result is no leg's). */
 export function copyLegs(from: PickSource): (Omit<NewLeg, 'odds'> & { odds: number | null })[] {
-  if (from.kind === 'planned') return [{ selection: from.pick.selection, odds: from.pick.odds, game: from.pick.game }];
+  if (from.kind === 'planned') return [{ selection: from.pick.selection, odds: from.pick.odds, game: from.pick.game, ...(from.pick.why ? { why: from.pick.why } : {}) }];
   return asLegs(from.bet).map((l) => ({
     selection: l.selection,
     odds: l.odds,

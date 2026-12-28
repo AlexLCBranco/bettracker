@@ -8,6 +8,7 @@ import { formatMoney, formatOdds, oddsFromText } from '@/lib/money';
 import { RESULT_LABEL, RESULTS, type Bet, type BetInput, type Money, type Result } from '@/lib/types';
 import { noteToSave, setCopiedLegResult, setSplitResult } from '@/lib/dutchCopy';
 import type { DutchNotePatch } from '@/lib/dutchNotes';
+import { planNote } from '@/lib/ladderPlan';
 import { moneyPreview, parseStakeText, previewText, readStake } from '@/lib/units';
 import { clashText, teamClashes } from '@/lib/clash';
 import { dutchBankable, tickStarts } from '@/lib/autoBank';
@@ -214,7 +215,9 @@ function Body() {
     if (drop === false) return;
     setSaving(true);
     const newDutch = crypto.randomUUID();
-    const note = noteToSave(d.note);
+    // BT-291: the why of the picks it takes off the plan is its Pre note, when it has none
+    const why = planNote(offPlan.off, true);
+    const note = noteToSave(why && !d.note?.preAnalysis?.trim() ? { ...d.note, preAnalysis: why } : d.note);
     // BT-123: "2 bets saved." with "Copy card"; the Betting Tool also clears itself (BT-9)
     const after = dutchForm!.onSaved;
     const said = offPlan.said('Dutch added');

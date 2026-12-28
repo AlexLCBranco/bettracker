@@ -7,7 +7,7 @@ import { formatMoney } from '@/lib/money';
 import { PICK_RESULTS, type Bet, type PickResult, type PlannedPick } from '@/lib/types';
 import { useApp } from './AppProvider';
 import { MarkBar } from './LadderBars';
-import { PlanForm, PlannedDay, PlannedOdds } from './LadderPlan';
+import { PlanForm, PlannedDay, PlannedOdds, PlannedWhy } from './LadderPlan';
 import type { Rollover } from './useRollover';
 
 const RESULT: Record<PickResult, { label: string; on: string }> = {
@@ -86,6 +86,7 @@ export function LadderAfter({ chain, rollover }: { chain: Bet[]; rollover: Rollo
                 ✕
               </button>
             </span>
+            <PlannedWhy p={p} />
           </div>
         ),
       )}

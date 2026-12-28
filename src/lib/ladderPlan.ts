@@ -6,6 +6,9 @@ import { chainSummary, chainTotalOdds, isLadder, ladderOf, ridesOn } from './rol
 import { PICK_RESULTS, type Bet, type Ladder, type Money, type PickResult, type PlannedPick } from './types';
 
 export const MAX_PLANNED = 30;
+export const WHY_MAX = 300;
+/** BT-291: the why as kept: one line. */
+const whyLine = (v: unknown) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, WHY_MAX) : '');
 
 /** Planned picks as stored or sent by a client; what does not read is left out. */
 export function readPlanned(raw: unknown): PlannedPick[] {
@@ -14,7 +17,8 @@ export function readPlanned(raw: unknown): PlannedPick[] {
     const r = (x ?? {}) as Record<string, unknown>;
     const selection = typeof r.selection === 'string' ? r.selection.trim().slice(0, 200) : '';
     if (!selection || typeof r.id !== 'string' || !r.id) return [];
-    return [{ id: r.id, selection, odds: typeof r.odds === 'number' && Number.isFinite(r.odds) && r.odds > 1 ? r.odds : null, date: typeof r.date === 'string' && isValidISODate(r.date) ? r.date : '', ...(PICK_RESULTS.includes(r.result as PickResult) ? { result: r.result as PickResult } : {}) }];
+    const why = whyLine(r.why);
+    return [{ id: r.id, selection, odds: typeof r.odds === 'number' && Number.isFinite(r.odds) && r.odds > 1 ? r.odds : null, date: typeof r.date === 'string' && isValidISODate(r.date) ? r.date : '', ...(why ? { why } : {}), ...(PICK_RESULTS.includes(r.result as PickResult) ? { result: r.result as PickResult } : {}) }];
   });
 }
 
@@ -24,6 +28,18 @@ export function withPlanned(l: Ladder, planned: PlannedPick[]): Ladder {
   void _was;
   return planned.length ? { ...rest, planned } : rest;
 }
+
+/**
+ * BT-291: the Pre note of a bet made from these picks: the why as typed, or a line per pick that has one when the bet has
+ * more on it (`several`); '' = none. An angle pick's reason is not in it: the bet shows that as its angle.
+ */
+export const planNote = (picks: { selection: string; why?: string }[], several = picks.length > 1): string =>
+  picks
+    .flatMap((p) => (p.why?.trim() ? [several ? `${p.selection.trim()}: ${p.why.trim()}` : p.why.trim()] : []))
+    .join('\n');
+
+/** A bet with that note, when its own is empty. */
+export const withPlanNote = <T extends { preAnalysis: string }>(b: T, note: string): T => (note && !b.preAnalysis.trim() ? { ...b, preAnalysis: note } : b);
 
 /** Planned picks by game day, those without one last. */
 export const byGameDay = <T extends PlannedPick>(picks: T[]): T[] => [...picks].sort((a, b) => (a.date === b.date ? 0 : !a.date ? 1 : !b.date ? -1 : a.date < b.date ? -1 : 1));

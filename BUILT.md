@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-28
+- BT-291 — A few words on why, on a planned pick (v0.335.0)
+  The plan line has a "why (optional)" box: the words show under the pick, on the Planned tab and on a ladder, and go in the bet's Pre note when you place it.
 - BT-289 — The INJURY label says who and when he left (v0.334.0)
   Putting INJURY on a bet opens a line for who, when he left and a few words; the time fills itself in from the box score when the player never came back, and the chip reads "INJURY · left Q2 4:10".
 - BT-290 — "14 min post (est)" and the moment of the bet, in a few words (v0.333.0)
