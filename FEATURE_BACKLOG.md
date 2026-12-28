@@ -43,20 +43,6 @@ A batch from the owner (2026-12-27, Claude chat, 23 numbered notes with pictures
 **Tests:** e2e: with dead ladders and one alive, the box has no "dead".
 **Estimate:** build ~10 min · suite ~2 min
 
-### BT-276 — Results reader knows nicknames ("Wemby" is Wembanyama)
-**In short:** A bet typed "Wemby 30 pts" is read from the box score like "Wembanyama 30 pts", and a name the app cannot place can be taught once.
-**Batch:** P
-**Why (owner, 2026-12-27, picture of three lines "Wemby 30 pts — Left to you — could not read: no such name in the box score"):** "bro wemby is wembanyama should i just put full playern names now".
-**What:**
-1. Read in the code (v0.313.1): `playersNamed` in `src/lib/playerBox.ts` only compares the typed words with the names in ESPN's box score, so a nickname finds nobody. He should not have to type full names.
-2. A table of nicknames used before the compare (Wemby → Wembanyama, SGA → Gilgeous-Alexander, Giannis → Antetokounmpo, KAT → Towns, Ant → Edwards, Luka, Jokic without its accent, and so on: the well-known ones), in one file that is easy to add to.
-3. The names he already joined in "Players & teams" (`src/lib/sameNames.ts`) count too: two names he said are the same player are the same for the reader.
-4. Teaching it: on a "could not read: no such name" line, a "Who is this?" button lists that game's players; one click reads the bet and remembers "Wemby = Victor Wembanyama" for every later bet (kept with his data, in the backup, undoable).
-5. The same line three times in the list (a bet logged twice, a ladder's copy): once the name is known all are read in one go.
-6. After the build, run the reader again over the bets still "Left to you" for this reason.
-**Tests:** unit: the nickname table, a same-names pair, a taught name; "Wemby" with two Wembanyamas in the box → still asks. e2e: teach one name, the three lines are read.
-**Estimate:** build ~60 min · suite ~3 min
-
 ### BT-281 — A live bet shows the minutes the player played after it was placed
 **In short:** A bet on a later part of the game says how long the player was on the floor after you placed it, like "played 9 min after the bet".
 **Batch:** P

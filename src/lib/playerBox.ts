@@ -253,10 +253,13 @@ function extrasOf(player: BoxPlayer, stats: string[], periods: [from: number, to
   ].join(' · ');
 }
 
+/** BT-276: the one reason he can put right himself, by saying who it is. */
+export const NO_NAME = 'no such name in the box score';
+
 /** What a player's line came to, or why it cannot be said. `boxes`: the game it is on (or every one it can be). */
 export function readPlayer(line: PlayerLine, boxes: BoxScore[]): PlayerRead {
   const found = boxes.flatMap((box) => playersNamed(box.players, line.names).map((player) => ({ box, player })));
-  if (!found.length) return { why: 'no such name in the box score' };
+  if (!found.length) return { why: NO_NAME };
   if (found.length > 1) return { why: `it can be ${found.map((f) => f.player.name).join(' or ')}` };
   const { box, player } = found[0]!;
   if (!player.game) return { why: `${player.name} did not play` };

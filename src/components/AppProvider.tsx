@@ -1362,9 +1362,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [write],
   );
   const settling = useRef(false);
-  // once the bets and the schedule are here, and again when it has new scores; never on an edit
+  const namesMoved = useRef(false);
+  const [readAgain, setReadAgain] = useState(0);
+  // once the bets and the schedule are here, again when it has new scores, and when a name was joined (BT-276); never on an edit
   useEffect(() => {
-    if (!loaded || !schedule.games.length || settling.current) return;
+    if (!loaded || !schedule.games.length) return;
+    if (settling.current) return void (namesMoved.current = true);
     const context = { ...nba, notes: resultNotes, names: namesRef.current, sameNames, dutchNotes: dutchNotesRef.current };
     settling.current = true;
     // BT-247: the box scores first, so a night is one notice; without them the moneylines still come in
@@ -1387,9 +1390,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
         offerResult('batch', refs);
       })
       .catch((e: Error) => notify(`The results that came in were not saved: ${e.message}`, 'error'))
-      .finally(() => (settling.current = false));
+      .finally(() => {
+        settling.current = false;
+        // it came while the last ones were being read
+        if (namesMoved.current) setReadAgain((n) => n + 1);
+        namesMoved.current = false;
+      });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loaded, schedule]);
+  }, [loaded, schedule, sameNames, readAgain]);
   const undoResults = useCallback((ids: string[]) => void sendResults('PUT', { undo: ids }).catch((e: Error) => notify(e.message, 'error')), [sendResults, notify]);
   const seeResults = useCallback(
     (ids: string[]) => {

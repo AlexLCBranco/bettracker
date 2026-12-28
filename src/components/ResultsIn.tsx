@@ -5,18 +5,22 @@
 // every page, and on every visit until it is closed. Undo per line, and for all of them.
 
 import { boxCheck, ownLeg } from '@/lib/extras';
-import { askOpen, checksOpen, unseen, type NoteKind } from '@/lib/results';
+import { askOpen, checksOpen, unplaced, unseen, type NoteKind } from '@/lib/results';
 import { useApp } from './AppProvider';
 import { BoxButtons } from './Extras';
 import { betsOfKey, useOpenRow } from './useOpenLadder';
+import { WhoIsThis } from './WhoIsThis';
 
 const TONE: Record<NoteKind, string> = { filled: 'text-zinc-300', settled: 'text-sky-300', corrected: 'text-amber-300', unread: 'text-zinc-400' };
 
 export function ResultsIn() {
-  const { resultNotes, bets, undoResults, seeResults, answerResult } = useApp();
+  const { resultNotes, bets, undoResults, seeResults, answerResult, nba, names, sameNames } = useApp();
   const open = useOpenRow();
   const notes = unseen(resultNotes);
   if (!notes.length) return null;
+  // BT-276: the names no box score has, with every sport they were typed under
+  const whos = notes.map((n) => unplaced(n, bets, { ...nba, notes: resultNotes, names, sameNames }));
+  const idsOf = (id: string) => [...new Set(whos.flat().flatMap((w) => (w.id.slice(w.id.indexOf('|')) === id.slice(id.indexOf('|')) ? [w.id] : [])))];
   const left = notes.filter((n) => !n.undone && n.kind !== 'unread');
   return (
     <section aria-label="Results are in" className="fixed right-4 top-16 z-40 flex max-h-[min(70vh,36rem)] w-[26rem] max-w-[calc(100vw-2rem)] flex-col rounded-lg border border-sky-700 bg-zinc-900 text-sm shadow-2xl" data-testid="results-in">
@@ -32,7 +36,7 @@ export function ResultsIn() {
         </button>
       </header>
       <ul className="divide-y divide-zinc-800 overflow-y-auto">
-        {notes.map((n) => {
+        {notes.map((n, at) => {
           const rows = betsOfKey(n.key, bets);
           const asks = (n.asks ?? []).filter((a) => askOpen(a, bets).length > 0);
           const checks = checksOpen(n, bets);
@@ -52,6 +56,9 @@ export function ResultsIn() {
                   <p key={l} className="text-xs text-zinc-400">
                     {l.startsWith(`${n.name} → `) ? l.slice(n.name.length + 3) : l}
                   </p>
+                ))}
+                {[...new Map(whos[at]!.map((w) => [w.id, w])).values()].map((w) => (
+                  <WhoIsThis key={w.id} name={w.name} games={w.games} ids={idsOf(w.id)} />
                 ))}
                 {!n.undone &&
                   checks.map((x) => (

@@ -95,19 +95,19 @@ describe('a player’s number comes in (BT-247)', () => {
     expect(said(pick('Brunson 8 more pts', {}, { part: 'more' }))).toBeNull();
   });
   it('says the ones it could not read, and changes nothing', () => {
-    for (const [text, why] of [['Wemby 40+ pts', 'no such name'], ['Jordan 10+ pts', 'Jordan McLaughlin or Jordan Clarkson'], ['Fox 20+ pts', 'did not play'], ['Brunson 30+ pts & Hart 10+ reb', 'more than one line'], ['Brunson 30+ pts & Knicks ML', 'more than one line'], ['Brunson 5+ fouls', 'stat']])
+    for (const [text, why] of [['Wembx 40+ pts', 'no such name'], ['Jordan 10+ pts', 'Jordan McLaughlin or Jordan Clarkson'], ['Fox 20+ pts', 'did not play'], ['Brunson 30+ pts & Hart 10+ reb', 'more than one line'], ['Brunson 30+ pts & Knicks ML', 'more than one line'], ['Brunson 5+ fouls', 'stat']])
       expect(said(pick(text!))).toEqual(['Left to you', expect.stringContaining(why!), '']);
-    const [n] = planResults([pick('Wemby 40+ pts')], ctx());
+    const [n] = planResults([pick('Wembx 40+ pts')], ctx());
     expect(n!.kind).toBe('unread');
     expect(readNote(JSON.parse(JSON.stringify(n)))).toEqual(n);
     expect(unseen([n!])).toHaveLength(1);
   });
   it('names he joined are one player, and joining one has the bet read again', () => {
-    const b = pick('Wemby 40+ pts');
+    const b = pick('Wembx 40+ pts');
     const notes = planResults([b], ctx()).map(seenNote);
     expect(planResults([b], ctx({ notes }))).toEqual([]);
     expect(boxesNeeded([b], ctx({ notes }))).toEqual([]);
-    const sameNames = { 'nba|wemby': 'nba|wembanyama' };
+    const sameNames = { 'nba|wembx': 'nba|wembanyama' };
     expect(boxesNeeded([b], ctx({ notes, sameNames }))).toEqual([SPURS]);
     expect(said(b, { notes, sameNames })).toEqual(['Settled: Won', '41 pts', '41 pts']);
     // once read, a name joined later does not have it read again

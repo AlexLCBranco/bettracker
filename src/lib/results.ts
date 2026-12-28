@@ -20,10 +20,12 @@ import { chainDutchIds, groupOutcome, rowKeyOf } from './dutch';
 import { dutchName } from './dutchName';
 import type { DutchNotes } from './dutchNotes';
 import { countsOf } from './had';
+import { nicknameOf } from './nicknames';
 import { marginText, moneylineTeam, pickOf, scoreMargin } from './margin';
 import { whoId } from './marketRecord';
+import { normalize } from './normalize';
 import { guessPart, readPart } from './part';
-import { readPlayer, typedOther, type BoxScores, type PlayerLine, type PlayerRead } from './playerBox';
+import { NO_NAME, readPlayer, typedOther, type BoxScores, type PlayerLine, type PlayerRead } from './playerBox';
 import { findGame, learnTeams, pastLegs, type Known } from './ppBoard';
 import type { SameNames } from './sameNames';
 import { sameTyped } from './sameActual';
@@ -252,6 +254,9 @@ const NO_NAMES: NameCasing = new Map();
 
 /** A player's line on a finished game. */
 interface PlayerPick {
+  /** The name typed: its id in "Players & teams", and as he wrote it. */
+  id: string;
+  name: string;
   /** What a note keeps of it once read, and once it could not be: with the names joined to it, so that joining one has it read again. */
   pick: string;
   unread: string;
@@ -297,15 +302,47 @@ function playerPick(b: Bet, i: number, c: ResultsContext, shared: Shared): Playe
   const same = c.sameNames ?? {};
   const typed = whoId(leg.sport, said.who.key);
   const joined = same[typed] ?? typed;
-  const names = [...new Set([typed, joined, ...Object.keys(same).filter((k) => same[k] === joined)].map((id) => id.slice(id.indexOf('|') + 1)))].sort();
+  const all = [typed, joined, ...Object.keys(same).filter((k) => same[k] === joined)].map((id) => id.slice(id.indexOf('|') + 1));
+  // BT-276: "wemby" is looked for as Wembanyama too
+  const names = [...new Set(all.flatMap((n) => [n, nicknameOf(n) ?? n]))].sort();
   const pick = [splitGames(leg.game).length ? ids.join('+') : b.gameDate || b.placedDate, said.who.key, said.stat, readPart(part)].join('|');
   return {
+    id: typed,
+    name: said.who.name,
     pick,
     unread: `?${pick}|${names.join('+')}`,
     line: { names, text: said.text, rest: said.text.slice(said.who.name.length), market: leg.market, stat: said.stat, part, had: said.had },
     games,
     waits: games.length < ids.length,
   };
+}
+
+const NOT_READ = 'could not read: ';
+
+/** BT-276: a name of a "Left to you" line that no box score has. */
+export interface Unplaced {
+  /** Its id (src/lib/sameNames.ts), and as he typed it. */
+  id: string;
+  name: string;
+  /** The line of the note it is in. */
+  line: string;
+  /** The games he can have played in. */
+  games: string[];
+}
+
+/** The names of a note he can still place: from the bets as they are, so a name joined since, or a pick changed since, is out. */
+export function unplaced(n: ResultNote, bets: Bet[], c: ResultsContext): Unplaced[] {
+  if (n.undone || !n.lines.some((l) => l.endsWith(NO_NAME))) return [];
+  const shared = sharedOf(bets, c);
+  return n.bets.flatMap((x) => {
+    const b = bets.find((y) => y.id === x.id);
+    return (b?.legs ?? []).flatMap((_, i): Unplaced[] => {
+      const p = playerPick(b!, i, c, shared);
+      if (!p || !x.picks.includes(p.unread)) return [];
+      const line = n.lines.find((l) => l.endsWith(NO_NAME) && normalize(l).startsWith(`${normalize(tidyText(pickOf(b!, i).text, c.names))} →`));
+      return line ? [{ id: p.id, name: p.name, line, games: p.games.map((g) => g.id) }] : [];
+    });
+  });
 }
 
 /** The picks the notes already have, and the bets he undid. */
@@ -355,7 +392,7 @@ function readPlayerPick(b: Bet, i: number, c: ResultsContext, shared: Shared): R
   const { p, read } = found;
   const leg = b.legs[i]!;
   const is = resultOf(b, i);
-  if ('why' in read) return p.waits || is === 'void' || (leg.actual.trim() && is !== 'pending') ? null : { pick: p.unread, text: `could not read: ${read.why}` };
+  if ('why' in read) return p.waits || is === 'void' || (leg.actual.trim() && is !== 'pending') ? null : { pick: p.unread, text: `${NOT_READ}${read.why}` };
   if (typedOther({ selection: p.line.text, actual: leg.actual, part: p.line.part, had: p.line.had ?? undefined, result: is }, read.value)) return null; // BT-257: said on its row, and asked about when it changes the result (planChecks)
   return { pick: p.pick, actual: read.actual, result: read.result, text: read.text };
 }
@@ -574,8 +611,19 @@ export function movePatch(b: Bet, from: BetState, to: BetState): Partial<BetInpu
 /** A note once he has seen it: only what must never be done again. */
 export const seenNote = ({ asks: _asks, checks: _checks, ...n }: ResultNote): ResultNote => (void _asks, void _checks, { ...n, seen: true, lines: [], bets: n.bets.map(({ id, picks, stamp }) => ({ id, picks, stamp })) });
 
+/** BT-276: a note without the lines it could not read whose pick was looked at again since, once the name was known; null when nothing else is in it. */
+function stillLeft(n: ResultNote, notes: ResultNote[]): ResultNote | null {
+  if (n.asks || n.checks || !n.lines.some((l) => l.endsWith(NO_NAME))) return n;
+  // "?<pick>|<names>", and a pick is "<game>|<name typed>|<stat>|<part>"
+  const unread = n.bets.flatMap(({ id, picks }) => picks.flatMap((p) => (p.startsWith('?') ? [{ id, p, pick: p.slice(1, p.lastIndexOf('|')) }] : [])));
+  const again = ({ id, p, pick }: (typeof unread)[number]) => notes.some((x) => x !== n && x.at >= n.at && x.bets.some((b) => b.id === id && b.picks.some((q) => q === pick || (q !== p && q.startsWith(`?${pick}|`)))));
+  const of = (l: string) => unread.filter(({ pick }) => normalize(l).startsWith(`${pick.split('|')[1]} `));
+  const lines = n.lines.filter((l) => !l.endsWith(NO_NAME) || !of(l).length || !of(l).every(again));
+  return lines.length ? { ...n, lines } : null;
+}
+
 /** The notes the notice shows: the ones to check first (BT-257), then the newest. */
-export const unseen = (notes: ResultNote[]) => notes.filter((n) => !n.seen).sort((a, b) => Number(!!b.checks) - Number(!!a.checks) || b.at.localeCompare(a.at));
+export const unseen = (notes: ResultNote[]) => notes.flatMap((n) => (n.seen ? [] : (stillLeft(n, notes) ?? []))).sort((a, b) => Number(!!b.checks) - Number(!!a.checks) || b.at.localeCompare(a.at));
 
 const text = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : '');
 const amount = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);

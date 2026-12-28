@@ -69,7 +69,8 @@ export function whoDirectory(all: Bet[], ctx: WhoContext): Map<string, Who> {
   }
   const nba = (id: string) => sportIn(id) !== '' && !isFootball(sportIn(id)) && teamOf(ctx.teams, keyIn(id)) === keyIn(id);
   // an NBA team by its name; anyone else as most often typed
-  const nameOf = (id: string) => (nba(id) && /\bnba\b|basket/.test(sportIn(id)) ? nbaTeamName(keyIn(id)) : ([...(spelt.get(id) ?? [])].sort((a, b) => b[1] - a[1])[0]?.[0] ?? keyIn(id)));
+  // (BT-276: a name said in "Who is this?" may be on no bet: its words with a capital)
+  const nameOf = (id: string) => (nba(id) && /\bnba\b|basket/.test(sportIn(id)) ? nbaTeamName(keyIn(id)) : ([...(spelt.get(id) ?? [])].sort((a, b) => b[1] - a[1])[0]?.[0] ?? keyIn(id).replace(/(?<![\p{L}'’])\p{L}/gu, (c) => c.toUpperCase())));
   const out = new Map<string, Who>();
   for (const typed of spelt.keys()) {
     const id = ctx.same[typed] ?? typed;

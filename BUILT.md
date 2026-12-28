@@ -2,6 +2,10 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
+## 2026-12-28
+- BT-276 — Results reader knows nicknames ("Wemby" is Wembanyama) (v0.325.0)
+  "Wemby 30 pts" is read from the box score by itself, and a name the app cannot place has a "Who is this?" button: one click on the player reads every bet with that name and remembers it.
+
 ## 2026-12-27
 - BT-275 — The rows with result squares can be clicked (v0.324.0)
   In the panel at the right of the Bets page, a click on a line of your record ("MORE ASS · NBA, 7 bets 2–5") lists those bets in a popup, and each square says its bet, odds, result and day and opens that bet.
