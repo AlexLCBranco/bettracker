@@ -302,7 +302,7 @@ A batch from the owner (2026-12-28, Claude chat): missions he described one by o
 5. Stakes: the amount to split starts at what the mission still lacks and can be typed. "Same payout" (default): stakes in proportion to 1 / odds, to the cent, adding up to the amount exactly (the cent left over goes on the largest stake). "Same stake": the amount divided evenly, same rule for the cent. The table shows each bet's stake and what it pays.
 6. A combination that would not count for the mission (`matchesMission` on the bet as it would be saved: total odds, bet type, sport, and the conditions of BT-297 to BT-301 where built) is marked with its reason, and "Log the bets" waits until none is.
 7. "Log the bets" makes them as ordinary pending bets (`POST /api/bets`, real money or what the mission counts, the mission's book, today), one undo step. Each bet says where it came from: `source` of a new kind `mission` (`src/lib/betSource.ts`) with the mission's id and the system; the mission's card then says "Anchor · 8 bets" and lists them. No total reads it; nothing is cleaned up on a delete.
-8. The picks typed are kept on the mission until logged (a JSON column), so the window can be closed and opened again.
+8. The picks typed, their tiers and the system are kept on the mission (a JSON column): before logging so the window can be closed and opened again, and after it for good, for the card and for BT-308.
 9. Never a PP batch: PP batches are out of the Bets log, and a mission counts bets.
 **Chosen in Claude chat, not yet confirmed by the owner:** the name "Anchor"; "Same payout" as the default with "Same stake" a switch in the builder (not a rule saved on the mission); All in takes every pick typed, not only two; the builder is for stake-amount missions only.
 **Tests:** unit: the bets of each system for 1, 2 and 3 major-majors, pairs and triples; same-payout stakes add up to the cent and pay within a cent of each other (2.0 with 1.7, 1.6, 2.0 on R$ 50: 17.17, 18.24, 14.59); a combination under the minimum odds is refused with its reason. e2e: build an Anchor of 2 + 4 on a R$ 50 mission, log, the card is Done with 8 bets and Ctrl+Z takes all 8 away.
@@ -321,6 +321,23 @@ A batch from the owner (2026-12-28, Claude chat): missions he described one by o
 **Chosen in Claude chat, not yet confirmed by the owner:** which figures a line shows.
 **Tests:** unit: the lines for 1 major-major and 4 majors on a mission with minimum odds 3; the reasons. e2e: a setup that does not fit cannot be taken.
 **Estimate:** build ~60 min · suite ~3 min
+
+### BT-308 — Missions' own stats and graph, like the PPs'
+**In short:** The Missions page gets a Stats tab: how each system and each tier of picks did, mission by mission and over all of them, with a graph over time.
+**Why (owner, 2026-12-28):** "oh yeah the history / ananlytics side hows that gonna work" … "like with the pps it has its own little graph and stuff". Nothing of missions is in Analytics, and BT-306 only says which system a mission used.
+**What:**
+1. Needs BT-306 (the builder): a mission built there keeps its picks, their tiers and its system for good (BT-306's point 8), and its bets carry `source` of kind `mission`. A mission typed without the builder has money lines only (points 3 and 6).
+2. Where: a new `src/lib/missionStats.ts` (pure, tested), `src/components/MissionStats.tsx`, a second tab on `/missions` ("Missions" · "Stats", a view of `useView`). Modelled on `src/lib/ppStats.ts` and `src/components/pp/PPStats.tsx`: same table looks, same "-" with nothing settled, a period (from / to) as there.
+3. Per system (Anchor, Round robin pairs, Round robin triples, All in, No system): missions run, claimed and expired, bets and how many won, staked, the bets' net, bonus claimed, and "Net with the bonus" (the two added, said as a sum).
+4. Per tier, Major-major and Major: picks settled, hit rate, the average chance the odds implied (1 / odds) and the difference, as the PP stats' tier table: whether what he believes works in volume.
+5. "Lost by one": per mission, the pick that was the only loser of combinations otherwise complete, most first ("Barcelona ML killed 4").
+6. Per book: missions, claimed, bonus claimed, net with the bonus.
+7. The graph: one point per mission, oldest first: the hit rate of each tier (two lines, as the PP chart), and under it the running "Net with the bonus". Pointing at a point names the mission; a click opens its card.
+8. A finished mission's card (claimed or expired) keeps its system, picks and results, so one can be looked at again later; finished cards fold under a "Finished" heading with the newest first.
+9. Mission bets stay ordinary bets: in the Bets log and in every total and record as today. This tab adds nothing to Analytics and takes nothing out of it; CLAUDE.md's Missions line says so.
+**Chosen in Claude chat, not yet confirmed by the owner:** which tables and lines (taken from the PP stats); that mission bets stay in the normal W/L record (he was asked "stay in, or out like ladders" and answered only that he wants its own graph like the PPs).
+**Tests:** unit: each table over two missions of different systems; a pick's hit rate against its implied chance; lost by one; nothing settled gives "-". e2e: log an Anchor mission, settle its bets, the Stats tab shows its line and a point on the graph.
+**Estimate:** build ~90 min · suite ~3 min
 
 ## Held (needs the owner's "go"; never built from "build the backlog")
 
