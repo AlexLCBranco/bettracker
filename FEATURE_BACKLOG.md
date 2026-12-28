@@ -22,19 +22,6 @@ Words the owner uses (keep them in the UI):
 
 A batch from the owner (2026-12-27, Claude chat, 23 numbered notes with pictures of the live app). His words are in quotes. Pictures are not in the repo: what they showed is written in each item.
 
-### BT-269 — Bets table: a ladder shows only the rung in play
-**In short:** On Today, All, Open and Settled a ladder is one head line and the rung being played (or the one it ended on); the earlier rungs open with a click.
-**Batch:** N
-**Why (owner, 2026-12-27, picture of "Ladder ×3" on the All tab with rungs 1, 2 and 3 and all their splits open):** "I DONT THINK LADDERS SHOULD APPEAR WITH THEIR FULL SPLITS SHOWING HERE EITHER MAKE IT LIKE JUST THE PENDING OR TO BE PLAYED RUNG CAUSE ITS WAY TOO BIG SOMETIMES IF I WANT A MORE DETAILED VIEW WITH EVERYTHING ILL GO TO THE LADDERS TAB".
-**What:**
-1. In the bets table a ladder shows: its head line (as today: name, rung chip, the picks, the money line, "Started from", the + buttons) and under it only the rung that is pending, or planned next when none is placed. A finished ladder (lost, taken, won): only its last rung.
-2. The rungs before it are one thin line: "2 rungs won ›" (or "3 rungs before ›"); a click opens them as today, a second click closes them. Open or closed is kept per ladder as the other folds are (`src/components/useFolds.ts`, BT-168).
-3. The shown rung keeps its own legs or splits open as today (they are what he is waiting on), and "Hide legs" still hides them.
-4. The Ladders page shows everything as today. The head line gets a small "All rungs ↗" link to the ladder there, if it has none.
-5. A search, a filter or a link that lands on a bet inside a folded rung opens that rung.
-**Tests:** unit: which rung is shown for a ladder that is pending, planned, lost, taken. e2e: a 3-rung ladder shows 1 rung and "2 rungs won ›"; the click opens them; a link to a rung-1 bet opens rung 1.
-**Estimate:** build ~60 min · suite ~4 min
-
 ### BT-270 — No progress bar on a bet with one leg
 **In short:** The green or red bar and "1 of 1 leg done" are gone from bets and splits that have only one leg.
 **Batch:** N

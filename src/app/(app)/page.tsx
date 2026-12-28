@@ -32,10 +32,11 @@ import { views, type How } from '@/lib/viewHistory';
 import { parseDateInput, todayISO } from '@/lib/dates';
 import { chainDutchIds, countBets, rowKey, rowKeyOf } from '@/lib/dutch';
 import { useDescriptionControl } from '@/components/Description';
-import { filterBets, NO_FILTERS, type Filters } from '@/lib/filters';
+import { betMatches, filterBets, NO_FILTERS, type Filters } from '@/lib/filters';
 import { filterChips, withoutChip, type FilterChip } from '@/lib/filterChips';
 import { applyGroups, dateGroupRange, GROUP_LABEL, groupHref, hasDateGroup, matchGroup, parseGroups, withoutGroup, withoutGroups } from '@/lib/groupFilter';
-import { daysWithGame } from '@/lib/gamesInvolved';
+import { daysWithGame, hasGame } from '@/lib/gamesInvolved';
+import type { Found } from '@/lib/rungsShown';
 import { betStart } from '@/lib/boxScore';
 import { orderDays } from '@/lib/dayOrder';
 import type { GamesControl } from '@/components/BetTable';
@@ -179,6 +180,14 @@ function Bets() {
     setToText('');
     setGameFilter(null);
   };
+  // BT-269: the bets the search, the filters and the game land on by themselves: a ladder's earlier rung among them opens
+  const found = useMemo<Found | null>(() => {
+    const own = { ...f, money: '' as const, ...(custom ? range : { from: '', to: '' }) };
+    if (!groups.length && !gameFilter && !Object.entries(own).some(([k, v]) => k !== 'other' && !!v.trim())) return null;
+    const inGroups = groups.map((g) => new Set(matchGroup(inPeriod, g, dutchNotes, watched).bets.map((b) => b.id)));
+    const hits = scoped.filter(betMatches(own)).filter((b) => inGroups.every((ids) => ids.has(b.id)) && (!gameFilter || hasGame(b, gameFilter.key)));
+    return { ids: new Set(hits.map((b) => b.id)), text: !!f.text.trim(), mark: JSON.stringify([own, groups, gameFilter?.key ?? '']) };
+  }, [scoped, inPeriod, f, custom, range, groups, gameFilter, dutchNotes, watched]);
   // BT-203: the order of each day's bets, before the keys, so the arrows follow what is drawn
   const order = useDayOrder();
   const days = useMemo(() => {
@@ -214,6 +223,17 @@ function Bets() {
   const wide = useRailRoom();
   const [detail, setDetailAs] = useView<string | null>('detail', null);
   const setDetail = useCallback((k: string | null) => setDetailAs(k, 'quiet'), [setDetailAs]);
+  // BT-168: "Hide legs" folds every row with lines under it
+  const folds = useFolds(true);
+  const { reveal } = folds;
+  // BT-269: a link to a ladder's bet opens what hides it
+  const revealKey = useCallback(
+    (key: string) => {
+      const b = key.startsWith('rollover:') ? undefined : betsOfKey(key, all)[0];
+      if (b?.rolloverId) reveal(all.filter((x) => x.rolloverId === b.rolloverId), b.id);
+    },
+    [all, reveal],
+  );
   // BT-138: "View ladder" and "from <dutch>" inside the log: selects the row again even when the address is the same, and
   // drops the filters typed here when they hide it (the address's own tab and groups go with the address)
   useEffect(() => {
@@ -227,11 +247,12 @@ function Bets() {
         setGameFilter(null);
       }
       setPicked(key);
+      revealKey(key);
       requestAnimationFrame(() => document.querySelector(`[data-key="${key}"]`)?.scrollIntoView({ block: 'nearest' }));
     };
     window.addEventListener(SELECT_ROW, onSelect);
     return () => window.removeEventListener(SELECT_ROW, onSelect);
-  }, [scoped, f, custom, range, gameFilter, today, setF, setFromText, setToText, setGameFilter, setPicked]);
+  }, [scoped, f, custom, range, gameFilter, today, setF, setFromText, setToText, setGameFilter, setPicked, revealKey]);
   const byId = useMemo(() => new Map(shown.map((b) => [b.id, b])), [shown]);
   const valid = (k: string | null) => !!k && (keys.includes(k) || (k.startsWith('bet:') && byId.has(k.slice(4))));
   // one of a hidden half's is its row
@@ -280,7 +301,10 @@ function Bets() {
     const mark = `${selParam}|${legParam}|${alsoParam}`;
     if (legDone.current === mark) return;
     legDone.current = mark;
-    if (selParam) setPicked(selParam);
+    if (selParam) {
+      setPicked(selParam);
+      revealKey(selParam);
+    }
     // BT-170: a link from the whiteboard shows its bet whatever the switches remember
     const linked = selParam && !tabParam ? betsOfKey(selParam, all) : [];
     if (linked.length) widen(linked);
@@ -298,7 +322,7 @@ function Bets() {
     q.delete('leg');
     q.delete('also');
     window.history.replaceState(null, '', `${window.location.pathname}${q.size ? `?${q}` : ''}`);
-  }, [loaded, legParam, alsoParam, selParam, tabParam, all, rollover, params, setPicked, widen]);
+  }, [loaded, legParam, alsoParam, selParam, tabParam, all, rollover, params, setPicked, revealKey, widen]);
 
   // BT-171: "Place" on the whiteboard's planned picks: /?place=<id> opens the bet window with that pick, once
   const placeParam = params.get('place');
@@ -361,8 +385,6 @@ function Bets() {
   };
   // BT-47: descriptions opened under their rows; the switch opens every row that has one
   const { desc, setSwitch: setDescSwitch } = useDescriptionControl();
-  // BT-168: "Hide legs" folds every row with lines under it
-  const folds = useFolds(true);
   // BT-97: off by default and not remembered; BT-174: Settings can make it start on
   const [swingStart] = useStoredFlag(SWING_START);
   const [swingPick, setSwingOn] = useState<boolean | null>(null);
@@ -653,6 +675,7 @@ function Bets() {
             top={planned.rows}
             days={tableDays}
             hideLegs
+            found={found}
             weekly={tab === 'all' || tab === 'settled'}
             selected={selected}
             select={select}

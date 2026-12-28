@@ -2,7 +2,10 @@
 // folded to its main line. Data only: src/components/useFolds.ts keeps it, BetTable draws it.
 
 import { rowKey, type BetRow } from './dutch';
+import { chainLegs, isLadder } from './rollover';
+import { earlierKey, inEarlier } from './rungsShown';
 import { onlyBet } from './shotRow';
+import type { Bet } from './types';
 
 export interface Folds {
   /** The "Hide legs" box: every row is folded, `opened` are the ones opened by their own arrow since. */
@@ -40,6 +43,16 @@ const flip = (keys: string[], key: string) => (keys.includes(key) ? keys.filter(
 /** A click on a row's arrow. */
 export const flipFold = (f: Folds, key: string, box: FoldBox = true): Folds =>
   !isHidden(f, box) ? { ...f, flipped: flip(f.flipped, key) } : box === 'ladders' ? { ...f, ladders: { hide: true, opened: flip(f.ladders.opened, key) } } : { ...f, opened: flip(f.opened, key) };
+
+/** BT-269: a link lands on this bet of a ladder: whatever hides its row is opened. */
+export function openTo(f: Folds, chain: Bet[], betId: string, box: FoldBox = true): Folds {
+  const b = chain.find((x) => x.id === betId);
+  if (!b?.rolloverId || !isLadder(chain)) return f;
+  const open = (x: Folds, key: string, starts: boolean, by: FoldBox) => (isUnfolded(x, key, starts, by) ? x : flipFold(x, key, by));
+  let out = open(f, `rollover:${b.rolloverId}`, true, false);
+  if (inEarlier(chain, betId)) out = open(out, earlierKey(b.rolloverId), false, false);
+  return chainLegs(chain).some((l) => l.length > 1 && l.includes(b)) ? open(out, `dutch:${b.dutchId}`, true, box) : out;
+}
 
 /** The box ticked folds every row; unticked, each row is as its own arrow left it. */
 export const hideAll = (f: Folds, hide: boolean, box: FoldBox = true): Folds => (box === 'ladders' ? { ...f, ladders: { hide, opened: [] } } : { ...f, hide, opened: [] });

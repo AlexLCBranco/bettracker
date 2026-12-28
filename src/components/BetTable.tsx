@@ -35,6 +35,7 @@ import type { Field } from '@/lib/autocomplete';
 import { useApp } from './AppProvider';
 import { useFolds, type FoldControl } from './useFolds';
 import { foldKey } from '@/lib/folds';
+import { earlierKey, earlierRungs, earlierText, foundEarlier, type Found } from '@/lib/rungsShown';
 import { Autocomplete } from './Autocomplete';
 import { OddsInput } from './OddsInput';
 import { comboHits, dutchHits, missesTitle, multiWinLabel } from '@/lib/hits';
@@ -571,6 +572,8 @@ interface TableProps {
   stage?: boolean;
   /** BT-168: the page's "Hide legs" box folds these rows (on the Ladders page: its "Hide splits", BT-200). */
   hideLegs?: boolean;
+  /** BT-269: what the page's search and filters land on: a ladder's earlier rung among them is opened. */
+  found?: Found | null;
   /** BT-142: rows above every bet (the planned bets), in the same columns. */
   top?: ReactNode;
 }
@@ -599,7 +602,7 @@ export function BetTable(props: TableProps) {
   );
 }
 
-function Table({ days, selected, select, settle, annotating, annotate, rollover, multi = NO_KEYS, desc = NO_DESC, whatIf = NO_WHATIF, games = NO_GAMES, swing, order, empty = 'No bets yet. Type one in the quick-add line above.', weekly = false, ladderLog, stage, hideLegs = false, top }: TableProps) {
+function Table({ days, selected, select, settle, annotating, annotate, rollover, multi = NO_KEYS, desc = NO_DESC, whatIf = NO_WHATIF, games = NO_GAMES, swing, order, empty = 'No bets yet. Type one in the quick-add line above.', weekly = false, ladderLog, stage, hideLegs = false, found, top }: TableProps) {
   const own = useFolds(ladderLog ? 'ladders' : hideLegs);
   // the rungs of the ladder on stage start folded, whatever the box says, and keep their own clicks
   const folds: FoldControl = stage ? { isOpen: (key, _starts, always) => always || own.isOpen(`stage:${key}`, false, true), toggle: (key) => own.toggle(`stage:${key}`, true) } : own;
@@ -611,7 +614,7 @@ function Table({ days, selected, select, settle, annotating, annotate, rollover,
 
   if (!days.length && !top) return <p className="py-10 text-center text-sm text-zinc-500">{empty}</p>;
   const th = 'sticky top-14 z-[12] h-[33px] bg-zinc-950 px-2 py-0 text-[11px] font-medium text-zinc-500 shadow-[inset_0_-1px_0_rgb(39_39_42)] first:before:absolute first:before:inset-y-0 first:before:-left-[3px] first:before:w-[3px] first:before:bg-zinc-950';
-  const row = { folds, selected, multi, desc, whatIf, select, settle, annotating, annotate, rollover, ladderLog, stage };
+  const row = { folds, selected, multi, desc, whatIf, select, settle, annotating, annotate, rollover, ladderLog, stage, found };
   const weeks = weekly ? weekTotals(days) : null;
   // 2026-11-28: a hypothetical day net shows its units with the money beside it, whatever the view
   const netText = (n: DayNet) => (n.money === 'hypothetical' && n.units != null ? <UnitsAndMoney units={n.units} money={n.value} type={n.money} signed /> : unitsView && n.units != null ? formatUnits(n.units, true) : formatMoney(n.value, n.money, true));
@@ -1004,7 +1007,7 @@ function useTwinItem(): (bets: Bet[], key: string) => MenuItem[] {
 }
 
 /** `day`: the date of the day header the row is under (a game date): a bet shows its game date only when it is another day. */
-type RowProps = { day?: string; folds: FoldControl; selected: string | null; multi: ReadonlySet<string>; desc: DescriptionControl; whatIf?: WhatIfControl; select(key: string, stay?: boolean): void; settle: Settler; annotating: string | null; annotate(key: string | null): void; rollover: Rollover; ladderLog?: boolean; stage?: boolean };
+type RowProps = { day?: string; folds: FoldControl; selected: string | null; multi: ReadonlySet<string>; desc: DescriptionControl; whatIf?: WhatIfControl; select(key: string, stay?: boolean): void; settle: Settler; annotating: string | null; annotate(key: string | null): void; rollover: Rollover; ladderLog?: boolean; stage?: boolean; found?: Found | null };
 
 /**
  * BT-27: "+ label" (the label and the actual result), faint, on row hover (T on the selected row does the same).
@@ -1386,7 +1389,7 @@ function DutchGroup({ bets, dutchId, twin, was, day, folds, selected, multi, des
  * first stake) with its bets under it, like a dutch's splits. An open shot shows what is banked and the odds the next
  * bet needs, with Add leg and Close.
  */
-function RolloverGroup({ bets: raw, rolloverId, twin, was, day, folds, selected, multi, desc, whatIf = NO_WHATIF, select, settle, annotating, annotate, rollover, ladderLog, stage }: { bets: Bet[]; rolloverId: string } & HalfProps & RowProps) {
+function RolloverGroup({ bets: raw, rolloverId, twin, was, day, folds, selected, multi, desc, whatIf = NO_WHATIF, select, settle, annotating, annotate, rollover, ladderLog, stage, found }: { bets: Bet[]; rolloverId: string } & HalfProps & RowProps) {
   const { names: nameCasing, remove, undoGroup, bets: allBets, units, dutchNotes, batches, ladderWins, startedLadders, dropLadderSeed, splitShot, joinShot, skippedBets, ladderAdds, removeLadderSeed } = useApp();
   // a finished rollover that won can start a ladder with what it paid
   const winOf = winKey({ kind: 'bet-win', of: 'rollover', id: rolloverId });
@@ -1414,7 +1417,6 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, folds, selected,
   const key = `rollover:${rolloverId}`;
   // BT-200: "Hide legs" folds a ladder's rungs, not the ladder
   const unfolded = folds.isOpen(key, true, isLadder(raw));
-  const isSel = selected === key || (!unfolded && raw.some((b) => selected === `bet:${b.id}`));
   const isOpen = s.outcome === 'open';
   const part = splitPart(raw, allBets);
   const last = bets.at(-1)!;
@@ -1425,6 +1427,18 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, folds, selected,
   // BT-205: a rung of one plain bet has its line under the header too, until that is folded
   const foldedBet = (b: Bet) => isLadder(bets) && b.type === 'solo' && !folds.isOpen(`bet:${b.id}`, true);
   const legOf = new Map(legs.flatMap((l, i) => l.map((b, j) => [b.id, { n: i + 1, k: j + 1, bets: l, dutch: l.length > 1, firstInLeg: j === 0, lastInLeg: j === l.length - 1 }] as const)));
+  // BT-269: the rungs before the one being played are one line, but on the Ladders page
+  const before = ladderLog ? 0 : earlierRungs(bets);
+  const [shutFor, setShutFor] = useState('');
+  const landed = !!found && found.mark !== shutFor && foundEarlier(bets, found);
+  const keptOpen = folds.isOpen(earlierKey(rolloverId), false, true);
+  const earlierOpen = landed || keptOpen;
+  const tucked = (b: Bet) => !earlierOpen && legOf.get(b.id)!.n <= before;
+  const flipEarlier = () => {
+    if (landed) setShutFor(found!.mark);
+    if (!landed || keptOpen) folds.toggle(earlierKey(rolloverId), true);
+  };
+  const isSel = selected === key || raw.some((b) => (!unfolded || tucked(b)) && selected === `bet:${b.id}`);
   const pendingBet = bets.find((b) => b.result === 'pending' && !legOf.get(b.id)!.dutch);
   const names = (isLadder(bets) ? rungNames(bets, dutchNotes, nameCasing) : bets.map((b) => tidyText(b.betText || betLabel(b), nameCasing))).join(' → ');
   const books = [...new Set(bets.map((b) => b.book).filter(Boolean))];
@@ -1605,7 +1619,7 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, folds, selected,
               {unitsView && last.unitSize ? <span className="ml-2 text-lg font-semibold text-zinc-400">{formatUnits(now.amount / last.unitSize)}</span> : null}
             </div>
           )}
-          <div className={`${TEXT} flex ${ladder ? '' : 'flex-wrap'} items-center gap-x-1.5`} data-testid="bet-text" title={names}>
+          <div className={`${TEXT} flex flex-wrap items-center gap-x-1.5`} data-testid="bet-text" title={names}>
             {ladder ? (
               <>
                 <span data-testid="type">
@@ -1636,6 +1650,12 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, folds, selected,
                   {goalText(progress!, formatMoney)}
                   {progress!.reached && ' ✓'}
                 </button>
+                {/* BT-269: this table shows the rung in play only */}
+                {!ladderLog && (
+                  <button type="button" className="whitespace-nowrap rounded px-1 text-[11px] font-normal leading-4 text-zinc-400 hover:bg-zinc-800 hover:text-white" title="This ladder on the Ladders page, with every rung" onClick={(e) => (e.stopPropagation(), openLadder(rolloverId))} data-testid="all-rungs">
+                    All rungs ↗
+                  </button>
+                )}
               </>
             ) : (
               <>
@@ -1918,12 +1938,28 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, folds, selected,
           )}
         </td>
       </tr>
-      {unfolded && bets.map((b, i) => (
+      {unfolded && before > 0 && (() => {
+        const end = !earlierOpen && before === legs.length && !waitingAdds.length;
+        return (
+          <tr className={`border-b border-zinc-900 ${end ? GROUP_END : ''}`} data-testid="earlier-rungs">
+            <td className={`relative px-1 align-top ${TONE_RAIL[tone]}`}>
+              <Connector last={end} />
+            </td>
+            <td colSpan={COLS - 1} className="py-0.5 pl-3">
+              <button type="button" className="inline-flex h-6 items-center gap-1.5 rounded px-1.5 text-[11px] font-semibold text-zinc-400 hover:bg-zinc-800 hover:text-white" aria-expanded={earlierOpen} title={earlierOpen ? 'Hide the rungs before this one' : 'Show the rungs before this one'} onClick={flipEarlier}>
+                {earlierText(bets, before)}
+                <span aria-hidden className={`inline-block transition-transform ${earlierOpen ? 'rotate-90' : ''}`}>›</span>
+              </button>
+            </td>
+          </tr>
+        );
+      })()}
+      {unfolded && bets.map((b, i) => tucked(b) ? null : (
         <Fragment key={b.id}>
         {/* BT-205: skipped bets and added money are outside the rungs' blocks: a gap on both sides of them */}
-        {ladder && i > 0 && legOf.get(b.id)!.firstInLeg && !skips?.has(i - 1) && adds.some((x) => x.at === i) && <RungGap tone={tone} />}
+        {ladder && i > 0 && !tucked(bets[i - 1]!) && legOf.get(b.id)!.firstInLeg && !skips?.has(i - 1) && adds.some((x) => x.at === i) && <RungGap tone={tone} />}
         {adds.map(({ add, at }) => at === i && <AddedRow key={add.id} parts={[add]} amount={add.amount} money={b.money} rung={legOf.get(b.id)!.n} span={COLS - 1} rail={{ node: <Connector last={false} />, cls: TONE_RAIL[tone], end: '' }} />)}
-        {ladder && legOf.get(b.id)!.firstInLeg && (i > 0 || adds.some((x) => x.at === 0)) && <RungGap tone={tone} />}
+        {ladder && legOf.get(b.id)!.firstInLeg && ((i > 0 && !tucked(bets[i - 1]!)) || adds.some((x) => x.at === i)) && <RungGap tone={tone} />}
         {ladder && b.type === 'solo' && !legOf.get(b.id)!.dutch && !foldedBet(b) && (
           <SoloRungRow b={b} goesOn={chainPending(s.outcome)} twin={inHalf(b, twin)} n={legOf.get(b.id)!.n} groupTone={tone} current={b.result === 'pending' || (isOpen && i === bets.length - 1)} selected={isSel || selected === `bet:${b.id}`} onSelect={(quiet) => select(`bet:${b.id}`, quiet)} settle={settle} rollover={rollover} onFold={() => folds.toggle(`bet:${b.id}`)} open={ladderLog ? () => openRow(`bet:${b.id}`, [b]) : undefined} />
         )}
@@ -1956,7 +1992,7 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, folds, selected,
         })}
         </Fragment>
       ))}
-      {unfolded && ladder && waitingAdds.length > 0 && !skips?.has(bets.length - 1) && <RungGap tone={tone} />}
+      {unfolded && ladder && waitingAdds.length > 0 && !tucked(last) && !skips?.has(bets.length - 1) && <RungGap tone={tone} />}
       {unfolded &&
         waitingAdds.map((x, i) => {
           const end = i === waitingAdds.length - 1;

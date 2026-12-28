@@ -21,7 +21,7 @@ export function gameMatchKey(game: string): string {
   return normalize(t);
 }
 
-const hasGame = (b: Pick<Bet, 'legs'>, key: string) => b.legs.some((l) => gameMatchKey(l.game) === key);
+export const hasGame = (b: Pick<Bet, 'legs'>, key: string) => b.legs.some((l) => gameMatchKey(l.game) === key);
 
 /** Does a table row (a bet, a dutch, a rollover) include this game? */
 export const rowHasGame = (r: BetRow, key: string) => rowBets(r).some((b) => hasGame(b, key));

@@ -3,8 +3,9 @@
 // BT-168: which rows of the bet table are folded. A click is a step of ← → (BT-163), and the last state is kept in this
 // browser, so a reload shows the rows as they were left.
 
-import { useEffect, useMemo, useSyncExternalStore } from 'react';
-import { flipFold, hideAll, isHidden, isUnfolded, NO_FOLDS, readFolds, type FoldBox, type Folds } from '@/lib/folds';
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
+import { flipFold, hideAll, isHidden, isUnfolded, NO_FOLDS, openTo, readFolds, type FoldBox, type Folds } from '@/lib/folds';
+import type { Bet } from '@/lib/types';
 import { useView } from './useView';
 
 const STORE = 'bettracker.folds';
@@ -45,7 +46,7 @@ export interface FoldControl {
 }
 
 /** `box`: the page's box ("Hide legs", the Ladders page's "Hide splits"); with none only the rows' own arrows count. */
-export function useFolds(box: FoldBox): FoldControl & { hide: boolean; setHide(on: boolean): void } {
+export function useFolds(box: FoldBox): FoldControl & { hide: boolean; setHide(on: boolean): void; /** BT-269: opens what hides a ladder's bet; part of the link's own step of ← →. */ reveal(chain: Bet[], betId: string): void } {
   // undefined while the server's page is taken over: nothing is known yet, so nothing is kept
   const kept = useSyncExternalStore<string | null | undefined>(never, load, () => undefined);
   const start = useMemo(() => (kept ? readFolds(kept) : NO_FOLDS), [kept]);
@@ -63,7 +64,9 @@ export function useFolds(box: FoldBox): FoldControl & { hide: boolean; setHide(o
       // full or blocked: a reload starts with every row as usual
     }
   }, [ready, folds, start]);
+  const reveal = useCallback((chain: Bet[], betId: string) => setFolds((f) => openTo(f, chain, betId, box), 'quiet'), [setFolds, box]);
   return {
+    reveal,
     hide: isHidden(folds, box),
     setHide: (on) => setFolds((f) => hideAll(f, on, box)),
     isOpen: (key, starts, always) => isUnfolded(folds, key, starts, !always && box),
