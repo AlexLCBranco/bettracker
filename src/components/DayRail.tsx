@@ -1,13 +1,13 @@
 'use client';
 
-// BT-169: the rail in the empty strip at the right of the bets table, on a window wide enough for it. It shows the app's
-// day (at stake, the games, today's planned picks, the day's note), or the bet clicked in the table with its Pre and Post
+// BT-169: the rail in the empty strip at the right of the bets table, on a window wide enough for it. It shows a day, the
+// app's own unless another is picked (BT-292): at stake, the games, the day's planned picks and its note; or the bet clicked in the table with its Pre and Post
 // notes to read and write. It asks the server for nothing: everything is already on the page.
 
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { gameMarks } from '@/lib/boxScore';
 import { rowCard } from '@/lib/cards';
-import { formatDayHeader, todayISO } from '@/lib/dates';
+import { formatDate, formatDayHeader, parseDateInput, todayISO } from '@/lib/dates';
 import { footballDayUrl, nbaSlateUrl, nightlyUrl } from '@/lib/dayLinks';
 import { betGames, betsOfDay, dayMoney, railGames, railLines, rowOfKey, shownGames, startTime, toWin, whenText, type MoneyAmounts } from '@/lib/dayRail';
 import { notesOf, SLOT_FIELD, SLOT_LABEL, type Texts } from '@/lib/descriptions';
@@ -21,6 +21,7 @@ import { onTheirNights } from '@/lib/gameNight';
 import { formatMoney, ownProfit, profitMoney } from '@/lib/money';
 import { groupTags } from '@/lib/occasion';
 import { pickForm } from '@/lib/planForm';
+import { notPlaced } from '@/lib/plannedBets';
 import { chainSummary } from '@/lib/rollover';
 import { shotLine } from '@/lib/shotRow';
 import { tidyText } from '@/lib/tidy';
@@ -42,6 +43,7 @@ import { RailTeams } from './RailTeams';
 import { WatchButtons } from './Watched';
 import { watchGames, watchKey } from '@/lib/watched';
 import { ConfidenceMark } from './Confidence';
+import { DateField } from './DateField';
 import { DayNoteBlock } from './DayNote';
 import { PlannedOdds } from './LadderPlan';
 import { Odds } from './OddsTips';
@@ -52,6 +54,7 @@ import { BigDayChip } from './BigDay';
 import { useUnitsView } from './Money';
 import { useHiddenSports } from './useHiddenSports';
 import { useMySlate } from './useMySlate';
+import { useView } from './useView';
 import { MONEY_OPTION_LABEL, MONEY_TEXT } from './moneyStyle';
 import { NoBrainerChip } from './NoBrainer';
 import { OccasionChips } from './Occasion';
@@ -69,7 +72,11 @@ type GamePick = { key: string; game: string };
 export function DayRail({ bets, open, onClose, onOpen, game, onGame }: { bets: Bet[]; open: string | null; onClose(): void; onOpen(key: string): void; game: string | null; onGame(g: GamePick | null): void }) {
   const { bets: all } = useApp();
   const row = useMemo(() => rowOfKey(open, all), [open, all]);
-  const box = useRailTop(open);
+  // BT-292: the day picked in the panel; null: today, so one left open overnight goes on to the new day
+  const [picked, setPicked] = useView<string | null>('rail-date', null);
+  const today = todayISO();
+  const date = picked ?? today;
+  const box = useRailTop(open ?? picked);
   const close = useRef(onClose);
   useEffect(() => {
     close.current = onClose;
@@ -85,48 +92,96 @@ export function DayRail({ bets, open, onClose, onOpen, game, onGame }: { bets: B
     return () => document.removeEventListener('click', away, true);
   }, [showing]);
   return (
-    <aside ref={box} className={`card ${RAIL} p-4 text-sm`} aria-label={row ? 'Bet' : 'Today'} data-testid="day-rail">
+    <aside ref={box} className={`card ${RAIL} p-4 text-sm`} aria-label={row ? 'Bet' : date === today ? 'Today' : formatDayHeader(date)} data-testid="day-rail">
       {row ? <BetDetail key={open} row={row} bets={bets} onClose={onClose} onOpen={onOpen} /> : (
-        <MarkPopups bets={(g) => <GameBets bets={bets} date={todayISO()} game={g} onOpen={onOpen} />}>
-          <Day bets={bets} game={game} onGame={onGame} />
+        <MarkPopups bets={(g) => <GameBets bets={bets} date={date} game={g} onOpen={onOpen} />}>
+          <Day bets={bets} date={date} onDate={(d) => setPicked(d === today ? null : d)} game={game} onGame={onGame} />
         </MarkPopups>
       )}
     </aside>
   );
 }
 
-function Day({ bets: saved, game, onGame }: { bets: Bet[]; game: string | null; onGame(g: GamePick | null): void }) {
+/** BT-292: the day's box: typed, it goes there on Enter or when left; an arrow goes at once. */
+function DayPick({ date, onDate }: { date: string; onDate(d: string): void }) {
+  const [typed, setTyped] = useState<string | null>(null);
+  const go = (text: string) => {
+    const to = parseDateInput(text);
+    setTyped(null);
+    if (to && to !== date) onDate(to);
+  };
+  const shown = typed ?? formatDate(date);
+  return (
+    <DateField
+      small
+      className="w-28 shrink-0"
+      value={shown}
+      onChange={setTyped}
+      onStep={go}
+      onBlur={() => go(shown)}
+      onKeyDown={(e) => {
+        if (e.key !== 'Enter' && e.key !== 'Escape') return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (e.key === 'Enter') go(shown);
+        else setTyped(null);
+      }}
+      title="The day shown here: dd/mm, today or tomorrow. The table stays as it is"
+      aria-label="Day shown"
+    />
+  );
+}
+
+function Day({ bets: saved, date, onDate, game, onGame }: { bets: Bet[]; date: string; onDate(d: string): void; game: string | null; onGame(g: GamePick | null): void }) {
   const { nba, names, plannedBets, dayNotes, openNew } = useApp();
   const popups = useContext(MarkContext);
   const today = todayISO();
+  const now = date === today;
+  const its = now ? "today's" : "this day's";
   // BT-277: one saved a day late is on its game's night here
   const bets = useMemo(() => onTheirNights(saved, nba.schedule, nba.teams), [saved, nba]);
-  const money = useMemo(() => dayMoney(betsOfDay(bets, today)), [bets, today]);
-  const slate = useMySlate(today);
+  const money = useMemo(() => dayMoney(betsOfDay(bets, date)), [bets, date]);
+  const slate = useMySlate(date);
   const [hidden, flip] = useHiddenSports();
-  const every = useMemo(() => railGames(today, bets, nba.schedule, nba.teams, names, slate.matches), [today, bets, nba, names, slate.matches]);
+  const every = useMemo(() => railGames(date, bets, nba.schedule, nba.teams, names, slate.matches), [date, bets, nba, names, slate.matches]);
   const { games, chips } = useMemo(() => shownGames(every, hidden), [every, hidden]);
-  const planned = plannedBets.filter((p) => p.date === today).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const nightly = nightlyUrl(date);
+  const planned = plannedBets.filter((p) => p.date === date).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   return (
     <div className="space-y-5" data-testid="rail-day">
       <section data-testid="rail-money">
-        <div className="flex items-baseline gap-2">
-          <h2 className="text-base font-semibold text-zinc-100">Tonight</h2>
-          <span className="ml-auto shrink-0 text-xs text-zinc-500">{formatDayHeader(today)}</span>
-          <BigDayChip date={today} />
+        {/* the box is last and never moves, so an arrow can be clicked again and again */}
+        <div className="flex items-center gap-2">
+          <h2 className="min-w-0 flex-1 text-base font-semibold text-zinc-100" data-testid="rail-title">
+            {now ? 'Tonight' : formatDayHeader(date)}
+          </h2>
+          {now ? (
+            <span className="shrink-0 text-xs text-zinc-500">{formatDayHeader(date)}</span>
+          ) : (
+            <button type="button" className="shrink-0 text-xs font-semibold text-indigo-200 hover:underline" title="Back to today" onClick={() => onDate(today)} data-testid="rail-today">
+              Today
+            </button>
+          )}
+          <DayPick date={date} onDate={onDate} />
+        </div>
+        <div className="mt-1 flex empty:hidden">
+          <BigDayChip date={date} />
         </div>
         <div className="mt-2 flex flex-wrap gap-1.5" data-testid="rail-links">
-          <DayButton href={nbaSlateUrl(today)} title="Today's games on calendarkit's NBA Slate" testId="rail-slate">
+          <DayButton href={nbaSlateUrl(date)} title={`${now ? "Today's" : "This day's"} games on calendarkit's NBA Slate`} testId="rail-slate">
             NBA Slate
           </DayButton>
-          <DayButton href={footballDayUrl(today)} title="Today's football games on footykit" testId="rail-football">
+          <DayButton href={footballDayUrl(date)} title={`${now ? "Today's" : "This day's"} football games on footykit`} testId="rail-football">
             Football Slate
           </DayButton>
-          <DayButton href={nightlyUrl(today) ?? undefined} title="NBA Nightly: tonight's games" testId="rail-nightly">
-            Nightly
-          </DayButton>
+          {/* BT-210: it has no address for another day */}
+          {nightly && (
+            <DayButton href={nightly} title="NBA Nightly: tonight's games" testId="rail-nightly">
+              Nightly
+            </DayButton>
+          )}
         </div>
-        {money.length === 0 && <p className="mt-1 text-xs text-zinc-500">No bets on today&apos;s games.</p>}
+        {money.length === 0 && <p className="mt-1 text-xs text-zinc-500">No bets on {its} games.</p>}
         {money.map((m) => {
           const amount = (k: keyof MoneyAmounts, signed = false) => (
             <>
@@ -139,7 +194,7 @@ function Day({ bets: saved, game, onGame }: { bets: Bet[]; game: string | null; 
               {(money.length > 1 || m.money !== 'real') && <dt className={`col-span-2 text-xs ${MONEY_TEXT[m.money] || 'text-zinc-300'}`}>{MONEY_OPTION_LABEL[m.money]}</dt>}
               {m.pending && (
                 <>
-                  <Line label="At stake" title="The bets on today's games not settled yet; a rollover or ladder counts its first stake" testId="rail-stake">
+                  <Line label="At stake" title={`The bets on ${its} games not settled yet; a rollover or ladder counts its first stake`} testId="rail-stake">
                     <span className={MONEY_TEXT[m.money] || 'text-zinc-100'}>{amount('stake')}</span>
                   </Line>
                   <Line label="If all win" title="The profit if every one of those bets wins" testId="rail-all-win">
@@ -148,7 +203,7 @@ function Day({ bets: saved, game, onGame }: { bets: Bet[]; game: string | null; 
                 </>
               )}
               {m.settled && (
-                <Line label="So far" title="What today's settled bets made" testId="rail-so-far">
+                <Line label="So far" title={`What ${its} settled bets made`} testId="rail-so-far">
                   <span className={m.soFar > 0 ? 'text-emerald-400' : m.soFar < 0 ? 'text-red-400' : 'text-zinc-300'}>{amount('soFar', true)}</span>
                 </Line>
               )}
@@ -176,7 +231,7 @@ function Day({ bets: saved, game, onGame }: { bets: Bet[]; game: string | null; 
             </button>
           ))}
         </div>
-        {every.length === 0 && <p className="mt-1 text-xs text-zinc-500">No games today.</p>}
+        {every.length === 0 && <p className="mt-1 text-xs text-zinc-500">{now ? 'No games today.' : 'No games on this day.'}</p>}
         <ul className="-mx-1.5 mt-1">
           {games.map((g) => {
             const on = game === g.key;
@@ -212,7 +267,7 @@ function Day({ bets: saved, game, onGame }: { bets: Bet[]; game: string | null; 
                     </span>
                   )}
                 </button>
-                <WatchButtons game={{ key: watchKey(g.name, g.sport ?? '', today), name: g.name }} />
+                <WatchButtons game={{ key: watchKey(g.name, g.sport ?? '', date), name: g.name }} />
               </li>
             );
           })}
@@ -229,26 +284,28 @@ function Day({ bets: saved, game, onGame }: { bets: Bet[]; game: string | null; 
               <li key={p.id} className="flex items-baseline gap-2" data-testid="rail-pick">
                 <span className="min-w-0 flex-1 text-zinc-200 [overflow-wrap:anywhere]">{p.selection}</span>
                 <span className="shrink-0 text-xs tabular-nums text-zinc-500"><PlannedOdds p={p} /></span>
-                <button type="button" className="shrink-0 rounded px-1.5 text-xs font-semibold text-indigo-200 hover:bg-indigo-600/30" title="Open the bet form with it; saving the bet takes it off the plan" onClick={() => openNew(pickForm([p]), undefined, undefined, undefined, p)}>
-                  Place
-                </button>
+                {!notPlaced(p, today) && (
+                  <button type="button" className="shrink-0 rounded px-1.5 text-xs font-semibold text-indigo-200 hover:bg-indigo-600/30" title="Open the bet form with it; saving the bet takes it off the plan" onClick={() => openNew(pickForm([p]), undefined, undefined, undefined, p)}>
+                    Place
+                  </button>
+                )}
               </li>
             ))}
           </ul>
         </section>
       )}
 
-      {dayNotes[today] && (
+      {dayNotes[date] && (
         <section data-testid="rail-note">
           <h2 className={H}>Note</h2>
-          <DayNoteBlock date={today} />
+          <DayNoteBlock date={date} />
         </section>
       )}
     </div>
   );
 }
 
-/** BT-261: today in one of the owner's other apps, in a new tab. */
+/** BT-261: the day in one of the owner's other apps, in a new tab. */
 function DayButton({ href, title, testId, children }: { href: string | undefined; title: string; testId: string; children: ReactNode }) {
   return (
     <a className="whitespace-nowrap rounded-md border border-zinc-600 px-2 py-1 text-xs font-semibold text-zinc-200 hover:border-zinc-400 hover:bg-zinc-800 hover:text-white" href={href} target="_blank" rel="noopener noreferrer" title={title} data-testid={testId}>
