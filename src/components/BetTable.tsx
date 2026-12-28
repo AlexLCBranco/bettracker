@@ -110,6 +110,7 @@ import { useGameStart, useGameState } from './useGameStart';
 import { dutchQueue, sharedLegOf, type DutchRowAction } from '@/lib/settle';
 import { BoxCheckMark, Extras } from './Extras';
 import { LeadChip } from './LeadChip';
+import { DateField } from './DateField';
 import { OvertimeChip } from './OvertimeChip';
 import { overtimeOf } from '@/lib/overtime';
 
@@ -3097,8 +3098,10 @@ function Cell(props: CellProps) {
         </select>
       ) : props.kind === 'odds' ? (
         <OddsInput autoFocus className={`${cls} w-full min-w-0`} value={draft} onChange={setDraft} onBlur={commit} onKeyDown={keys} aria-label={props.label} />
+      ) : props.kind === 'date' ? (
+        <DateField autoFocus small value={draft} onChange={setDraft} onBlur={commit} onKeyDown={keys} aria-label={props.label} />
       ) : (
-        <input autoFocus className={`${cls} w-full min-w-0`} value={draft} inputMode={props.kind === 'number' ? 'decimal' : undefined} placeholder={props.kind === 'date' ? 'dd/mm/yyyy' : undefined} onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={keys} aria-label={props.label} />
+        <input autoFocus className={`${cls} w-full min-w-0`} value={draft} inputMode={props.kind === 'number' ? 'decimal' : undefined} onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={keys} aria-label={props.label} />
       )}
     </span>,
   );

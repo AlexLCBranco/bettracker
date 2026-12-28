@@ -7,6 +7,7 @@ import { formatMoney, formatOdds, oddsFromText } from '@/lib/money';
 import type { Bet, PlannedPick } from '@/lib/types';
 import { useApp } from './AppProvider';
 import { Autocomplete } from './Autocomplete';
+import { DateField } from './DateField';
 import { OddsInput } from './OddsInput';
 import { AddMoneyForm } from './LadderMoney';
 import { SkipAsk, SkipWhy } from './Skipped';
@@ -234,20 +235,5 @@ export function PlanForm({ pick, onSave, onClose, stay = false, startDay = '', a
 
 /** A game day typed: "20/12", "today", "tomorrow"; a red border while it does not read. */
 export function DayInput({ value, onChange, label }: { value: string; onChange(v: string): void; label: string }) {
-  const bad = !!value.trim() && !parseDateInput(value);
-  return (
-    <input
-      className={`field w-32 py-0.5 text-xs ${bad ? 'border-red-500' : ''}`}
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      onBlur={() => {
-        const d = value.trim() ? parseDateInput(value) : null;
-        if (d) onChange(formatDate(d));
-      }}
-      placeholder="20/12, tomorrow"
-      title="Game day: dd/mm, today or tomorrow"
-      aria-label={label}
-      aria-invalid={bad || undefined}
-    />
-  );
+  return <DateField small className="w-32" value={value} onChange={onChange} placeholder="20/12" title="Game day: dd/mm, today or tomorrow" aria-label={label} />;
 }

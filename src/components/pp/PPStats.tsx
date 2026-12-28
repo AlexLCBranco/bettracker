@@ -4,7 +4,7 @@
 
 import { useMemo } from 'react';
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { DateField } from '@/components/BetFormModal';
+import { DateField } from '@/components/DateField';
 import { MONEY_TEXT } from '@/components/moneyStyle';
 import { useView } from '@/components/useView';
 import { formatDate, formatShortDate, parseDateInput } from '@/lib/dates';
@@ -128,11 +128,11 @@ export function AcrossBatches({ batches }: { batches: PPBatch[] }) {
           Across batches <span className="text-sm font-normal text-zinc-500">· {shown.length} {shown.length === 1 ? 'batch' : 'batches'}</span>
         </h2>
         <div className="flex items-end gap-2">
-          <label className="flex w-28 flex-col gap-0.5">
+          <label className="flex w-32 flex-col gap-0.5">
             <span className="text-[11px] text-zinc-500">From</span>
             <DateField value={from} onChange={(v) => setFrom(v, 'typing:from')} aria-label="Stats from" />
           </label>
-          <label className="flex w-28 flex-col gap-0.5">
+          <label className="flex w-32 flex-col gap-0.5">
             <span className="text-[11px] text-zinc-500">To</span>
             <DateField value={to} onChange={(v) => setTo(v, 'typing:to')} aria-label="Stats to" />
           </label>

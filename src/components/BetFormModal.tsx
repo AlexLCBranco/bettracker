@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { autoBankable, tickStarts } from '@/lib/autoBank';
 import { BankOnWinTick } from './BankOnWin';
-import { formatDate, parseDateInput, todayISO } from '@/lib/dates';
+import { parseDateInput, todayISO } from '@/lib/dates';
 import { autoText, blankLeg, defaultStake, editPatch, emptyLeg, formFromBet, formOnlyLive, formToBet, legChanged, legsOdds, newForm, onePick, nextForm, typedLegs, withAutoText, withMoney, withSizes, overridesLegs, withLegs, withNoBrainer, withPartEnding, withPartOnLegs, withTextEnding, withTwoRows, withType, type BetForm, type LegForm } from '@/lib/form';
 import { ActualHint, PartChips } from './PartChips';
 import { partOfLegs } from '@/lib/part';
@@ -59,6 +59,7 @@ import { GoalBox } from './GoalBox';
 import { CopyFromBet, replaceTyped } from './CopyFromBet';
 import { originalsOf, useDropOriginal } from './DropOriginal';
 import { useOffPlan, useTakeOff } from './OffPlan';
+import { DateField } from './DateField';
 import { FORM_WINDOW, FormBar } from './FormBar';
 import { TwiceLine, TwiceTick } from './TwiceTick';
 import { ReasonsBox } from './ReasonsBox';
@@ -692,7 +693,7 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
           <L label="Situation" className="w-28">
             <SituationSelect value={formOnlyLive(f) ? 'live' : f.situation} onlyLive={formOnlyLive(f)} onChange={(s) => set('situation', s)} label="Rung situation" />
           </L>
-          <L label="Game date" className="w-32">
+          <L label="Game date" className="w-36">
             <DateField value={f.gameDate} onChange={(v) => set('gameDate', v)} aria-label="Rung game date" />
           </L>
           <span className="ml-auto text-right">
@@ -1187,23 +1188,5 @@ function L({ label, className = '', children }: { label: string; className?: str
       <span className="text-xs text-zinc-400">{label}</span>
       {children}
     </label>
-  );
-}
-
-/** dd/mm/yyyy text field; also takes "22/11", "t" (today), "y" (yesterday). Normalized on blur. */
-export function DateField({ value, onChange, ...rest }: { value: string; onChange(v: string): void; 'aria-label': string; autoFocus?: boolean; onKeyDown?(e: KeyboardEvent<HTMLInputElement>): void; className?: string }) {
-  const bad = value.trim() !== '' && !parseDateInput(value);
-  return (
-    <input
-      {...rest}
-      className={`${rest.className ?? 'field'} ${bad ? 'border-red-500' : ''}`}
-      placeholder="dd/mm/yyyy"
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      onBlur={() => {
-        const iso = parseDateInput(value);
-        if (iso) onChange(formatDate(iso));
-      }}
-    />
   );
 }

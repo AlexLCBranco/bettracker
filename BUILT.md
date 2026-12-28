@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-27
+- BT-268 — Every date box has a "‹" and a "›" for the day before and after (v0.319.0)
+  Every date box in the app has an arrow at each side that moves it one day; an empty one starts from today.
 - BT-267 — The whole bet's "Part of game" comes from its legs (v0.318.0)
   In a bet with legs the Part of game row is set by the legs' own chips ("Mixed: 4Q · Full game" when they differ), Analytics counts each leg of a mixed bet under its own part, and "Fix old bets" lists the bets that say another part than their legs.
 - BT-266 — "Bet text" writes itself from the legs (v0.317.0)

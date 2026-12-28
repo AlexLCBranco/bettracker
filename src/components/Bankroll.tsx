@@ -11,7 +11,7 @@ import { formatPercent } from '@/lib/stats';
 import { MONEY, type Money } from '@/lib/types';
 import { useApp } from './AppProvider';
 import { Autocomplete } from './Autocomplete';
-import { DateField } from './BetFormModal';
+import { DateField } from './DateField';
 import { MONEY_TEXT } from './moneyStyle';
 
 const LAST_TYPE = 'bettracker:insert-money-type';

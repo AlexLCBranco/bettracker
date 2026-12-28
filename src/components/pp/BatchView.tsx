@@ -9,7 +9,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useApp } from '@/components/AppProvider';
 import { Autocomplete } from '@/components/Autocomplete';
-import { DateField } from '@/components/BetFormModal';
+import { DateField } from '@/components/DateField';
 import { MoneySelect } from '@/components/Money';
 import { MONEY_TEXT } from '@/components/moneyStyle';
 import { OddsInput } from '@/components/OddsInput';
@@ -497,7 +497,7 @@ function Commit({ label, value, onSave, suggest, openList, date }: { label: stri
   return (
     <label className="flex min-w-0 flex-col gap-1" onBlur={commit} onKeyDown={(e) => e.key === 'Enter' && commit()}>
       <span className="text-xs text-zinc-400">{label}</span>
-      {suggest ? <Autocomplete value={v} onChange={setV} openList={openList} getSuggestions={suggest} aria-label={label} /> : date ? <DateField value={v} onChange={setV} aria-label={label} /> : <input className="field" value={v} onChange={(e) => setV(e.target.value)} aria-label={label} />}
+      {suggest ? <Autocomplete value={v} onChange={setV} openList={openList} getSuggestions={suggest} aria-label={label} /> : date ? <DateField value={v} onChange={setV} onStep={onSave} aria-label={label} /> : <input className="field" value={v} onChange={(e) => setV(e.target.value)} aria-label={label} />}
     </label>
   );
 }

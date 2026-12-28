@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useApp } from '@/components/AppProvider';
 import { Autocomplete } from '@/components/Autocomplete';
-import { DateField } from '@/components/BetFormModal';
+import { DateField } from '@/components/DateField';
 import { MONEY_OPTION_LABEL, MONEY_TEXT } from '@/components/moneyStyle';
 import { addDays, formatDate, parseDateInput, todayISO } from '@/lib/dates';
 import { betLabel } from '@/lib/dutch';

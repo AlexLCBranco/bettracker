@@ -67,6 +67,12 @@ export function addDays(iso: string, days: number): string {
   return todayISO(dt);
 }
 
+/** BT-268: a date box one day on or back, as it is written there; an empty one starts from today. Null when it holds something that is no date. */
+export function stepDate(text: string, days: number, today: string = todayISO()): string | null {
+  const from = text.trim() ? parseDateInput(text, today) : today;
+  return from && formatDate(addDays(from, days));
+}
+
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 

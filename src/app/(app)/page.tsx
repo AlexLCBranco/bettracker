@@ -16,7 +16,7 @@ import { pickForm } from '@/lib/planForm';
 import { looseSkips, skipsShown, withSkips } from '@/lib/skippedBets';
 import { DayRail } from '@/components/DayRail';
 import { TABLE_CARD, useRailRoom } from '@/components/railRoom';
-import { DateField } from '@/components/BetFormModal';
+import { DateField } from '@/components/DateField';
 import { DataTransfer } from '@/components/DataTransfer';
 import { LadderReady } from '@/components/LadderReady';
 import { RestoreRescale } from '@/components/RestoreRescale';

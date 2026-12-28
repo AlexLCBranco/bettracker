@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from 'react';
 import { useApp } from './AppProvider';
 import { Autocomplete } from './Autocomplete';
+import { DateField } from './DateField';
 import { useCopyCards } from './CardsCopy';
 import type { Rollover } from './useRollover';
 import { isFirst } from '@/lib/twice';
@@ -205,14 +206,16 @@ export function BulkBar({ rows, rollover, clear, fmt }: { rows: BetRow[]; rollov
             </span>
           ) : mode === 'book' ? (
             <Autocomplete autoFocus className="field w-40 py-0.5 text-xs" value={text} onChange={setText} openList={() => listFor('book')} getSuggestions={(q) => suggestFor('book', q)} aria-label="Bulk book" />
+          ) : mode === 'date' ? (
+            <DateField autoFocus small className="w-40" value={text} onChange={setText} aria-label="Bulk game date" />
           ) : (
             <input
               autoFocus
               className="field w-40 py-0.5 text-xs"
               value={text}
-              placeholder={mode === 'date' ? 'dd/mm/yyyy' : 'empty clears it'}
+              placeholder="empty clears it"
               onChange={(e) => setText(e.target.value)}
-              aria-label={mode === 'date' ? 'Bulk game date' : 'Bulk label'}
+              aria-label="Bulk label"
             />
           )}
           <button type="submit" className="whitespace-nowrap rounded px-1.5 py-0.5 font-semibold text-sky-200 hover:bg-sky-700/40">

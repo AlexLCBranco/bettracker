@@ -3,7 +3,7 @@
 import { Fragment, useRef, useState, type ReactNode } from 'react';
 import { useApp } from '@/components/AppProvider';
 import { Autocomplete } from '@/components/Autocomplete';
-import { DateField } from '@/components/BetFormModal';
+import { DateField } from '@/components/DateField';
 import { OddsInput } from '@/components/OddsInput';
 import { formatDate, parseDateInput } from '@/lib/dates';
 import { oddsFromText } from '@/lib/money';
@@ -156,7 +156,7 @@ export function LegForm({ batch, leg, onSave, onCancel, name, action, tier }: { 
       {combo && (
         <div className="col-span-full space-y-1.5 rounded-md border border-zinc-800 p-2" data-testid="combo-parts">
           {parts.map((x, i) => (
-            <div key={i} className="grid grid-cols-[3.5rem_minmax(0,0.7fr)_7rem_repeat(3,minmax(0,1fr))_6rem_2rem] items-center gap-2">
+            <div key={i} className="grid grid-cols-[3.5rem_minmax(0,0.7fr)_8rem_repeat(3,minmax(0,1fr))_6rem_2rem] items-center gap-2">
               <span className="text-xs text-zinc-500">{x.void ? <s title="Void: it no longer counts">Part {i + 1}</s> : <>Part {i + 1}</>}</span>
               <Autocomplete value={x.sport} onChange={(v) => setPart(i, 'sport', v)} openList={() => listFor('sport')} getSuggestions={(q) => suggestFor('sport', q)} aria-label={`Part ${i + 1} sport`} placeholder="sport" />
               <DateField value={x.date} onChange={(v) => setPart(i, 'date', v)} aria-label={`Part ${i + 1} date`} />

@@ -15,7 +15,7 @@ import { parseDateInput, todayISO } from '@/lib/dates';
 import { useApp } from './AppProvider';
 import { Autocomplete } from './Autocomplete';
 import { SituationSelect } from './SituationSelect';
-import { DateField } from './BetFormModal';
+import { DateField } from './DateField';
 import { MoneySelect } from './Money';
 import { OddsInput } from './OddsInput';
 import { OutcomeTable } from './OutcomeTable';

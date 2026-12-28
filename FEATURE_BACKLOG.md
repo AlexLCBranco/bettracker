@@ -22,17 +22,6 @@ Words the owner uses (keep them in the UI):
 
 A batch from the owner (2026-12-27, Claude chat, 23 numbered notes with pictures of the live app). His words are in quotes. Pictures are not in the repo: what they showed is written in each item.
 
-### BT-268 — Every date box has a "‹" and a "›" for the day before and after
-**In short:** Beside each date box there are two small arrows: one click moves the date one day back or forward.
-**Batch:** M
-**Why (owner, 2026-12-27, picture of a date box "26/12/2026"):** "whenever theres a calendar on bettracker there should be arrows next to the box where i can click one and it switches to the previous or next day cause a lot of times im planniung bets for the next day".
-**What:**
-1. One shared date box used everywhere the app has one: Placed date and Game date in the bet form, the dutch form (Betting tool), a ladder's rung form, planned bets, skipped bets, missions, any date filter. Find them all (`type="date"` and the app's own date inputs) and say the list in the report.
-2. "‹" left of the box and "›" right of it, the height of the box, each with a hover title ("Day before", "Day after"). A click changes the date by one day; an empty box starts from the app's today. Typing and the calendar pop-up work as today.
-3. The boxes keep their place in the form's grid: no row gets taller and no column moves (the owner's rule on alignment).
-**Tests:** unit: one day back over a month and a year end. e2e: Game date › twice → two days later, in the bet form and in the dutch form.
-**Estimate:** build ~40 min · suite ~3 min
-
 ### BT-269 — Bets table: a ladder shows only the rung in play
 **In short:** On Today, All, Open and Settled a ladder is one head line and the rung being played (or the one it ended on); the earlier rungs open with a click.
 **Batch:** N
