@@ -111,6 +111,7 @@ import { dutchQueue, sharedLegOf, type DutchRowAction } from '@/lib/settle';
 import { BoxCheckMark, Extras } from './Extras';
 import { LeadChip } from './LeadChip';
 import { OvertimeChip } from './OvertimeChip';
+import { overtimeOf } from '@/lib/overtime';
 
 const QUICK_RESULTS: { r: Result; key: string; cls: string }[] = [
   { r: 'won', key: 'W', cls: 'hover:bg-emerald-600/40 text-emerald-400' },
@@ -2291,6 +2292,8 @@ function BetRow({ b, twin, was, day, folds, selected, multi, desc, select, settl
   // a dutch's bets are logged without bet text: its selection is the text, edited on the leg (also under its shot
   // once a split is banked)
   const fromDutch = nested || !!b.dutchId;
+  // BT-267: a bet with legs has its legs' marks
+  const overtime = overtimeOf(b);
   const textOnLeg = !b.betText && solo && fromDutch;
   const rawText = b.betText || (fromDutch ? betLabel(b) : '');
   const text = rawText && tidyText(ownText(rawText, singles), names);
@@ -2470,7 +2473,7 @@ function BetRow({ b, twin, was, day, folds, selected, multi, desc, select, settl
           }} />
           {/* BT-104: inside the fixed-width result column, so no column moves */}
           {lead && <LeadChip text={lead.chip} title={lead.hint} className="ml-1 align-middle" />}
-          {b.overtime && <OvertimeChip mark={b.overtime} className="ml-1 align-middle" />}
+          {overtime && <OvertimeChip mark={overtime} className="ml-1 align-middle" />}
         </td>
         <td className={ACTIONS}>
           {settle.cashoutFor === b.id ? (

@@ -88,5 +88,6 @@ test('BT-104, BT-267: the bet form sets the mark on a combination leg, and the b
   const stored = (await betsTagged(request, tag))[0]!;
   expect(stored.overtime ?? null).toBeNull();
   expect(stored.legs.map((l) => l.overtime ?? null)).toEqual([null, 'lost']);
-  await expect(row.getByTestId('ot-chip').first()).toHaveAttribute('data-ot', 'lost');
+  // with its legs folded too
+  await expect(row.getByTestId('ot-chip')).toHaveAttribute('data-ot', 'lost');
 });
