@@ -340,6 +340,20 @@ A batch from the owner (2026-12-28, Claude chat): missions he described one by o
 **Tests:** unit: each table over two missions of different systems; a pick's hit rate against its implied chance; lost by one; nothing settled gives "-". e2e: log an Anchor mission, settle its bets, the Stats tab shows its line and a point on the graph.
 **Estimate:** build ~90 min · suite ~3 min
 
+### BT-309 — A mission's bonus followed into the PP batch it paid for
+**In short:** A PP batch placed with a mission's bonus says which mission, and the mission's plus/minus then counts what that batch really paid, not the bonus's face value.
+**Why (owner, 2026-12-28, told that BT-308 counts a claimed bonus at face value):** "if its a bonus payout then its a 99% chance it will go towards a pp batch".
+**What:**
+1. Needs BT-308. Where: the PP batch's bonus (`bonus` on the batch, or an all-bonus batch; BT-134, `src/lib/ppBonus.ts`), the batch's form, `src/lib/missionStats.ts`, the mission's card.
+2. A batch that uses a bonus gets a select "Bonus from mission…": the claimed bonus missions at that book not yet tied to a batch, newest first, and "none". Saved as the mission's id on the batch (one mission, one batch); nothing is moved in the bankroll, it only links. Offered once more on the mission's card after "Claim": "Used on a PP batch…".
+3. The mission's card and the Stats tab then say: "R$ 25 bonus → PP batch of 12 Jan: paid R$ 38,40" (the real money its bonus PPs paid, from `ticketView`; "still running" while PPs are open).
+4. The plus/minus of BT-308 changes: the bets' net + what the tied batch's bonus PPs paid in real money. A bonus claimed and not tied to a batch, or whose batch is still running, is shown apart ("R$ 25 bonus not yet played") and is in no sum. Face value is never added to real money.
+5. PP batches stay out of the Bets and Analytics totals as today: only the Missions stats read this.
+6. A link that finds nothing (batch or mission deleted) is not shown.
+**Chosen in Claude chat, not yet confirmed by the owner:** the whole design: tying one mission to one batch by a select, and replacing face value by the batch's real payout.
+**Tests:** unit: the plus/minus with a bonus not tied, tied and running, tied and settled. e2e: claim a bonus mission, make a bonus batch from it, settle a PP won → the mission's line shows what it paid.
+**Estimate:** build ~60 min · suite ~3 min
+
 ## Held (needs the owner's "go"; never built from "build the backlog")
 
 ### BT-294 — A mission's target and reward in units
