@@ -163,3 +163,23 @@ A batch from the owner (2026-12-28, Claude chat, 24 numbered notes with pictures
 **Estimate:** build ~25 min · suite ~3 min
 
 ## Held (needs the owner's "go"; never built from "build the backlog")
+
+### BT-294 — A mission's target and reward in units
+**In short:** The Target and Reward boxes of a mission take "1u" as well as "1000", like a bet's stake.
+**Why (Claude chat, 2026-12-28, found while reading the Missions form to walk the owner through it; he asked to "add stuff to the backlog" but has not seen this item):** the form's boxes go through `parseNumber` (`src/lib/money.ts`), which refuses "1u"; a bet's stake has taken units since BT-38.
+**What:**
+1. Where: `MissionForm` in `src/app/(app)/missions/page.tsx`. The Target box (only while the type is "Amount staked") and the Reward box read their text the way the bet form's stake box does (BT-38).
+2. The mission still stores R$ (`target`, `rewardAmount`): nothing changes in `src/lib/missions.ts`, the card or the claim.
+3. "Number of bets" stays a whole number; "2u" there is an error.
+**Tests:** e2e: a mission with target "1u" saves with the unit's value in R$ and shows it on the card.
+**Estimate:** build ~20 min · suite ~3 min
+
+### BT-295 — "Again" on a mission
+**In short:** A button on a mission's card opens the New mission form already filled with that mission, on the next dates.
+**Why (Claude chat, 2026-12-28, same reading; Claude's guess that a book sets the same mission again each week, which the owner never said):** today a repeated mission is typed whole again, eleven boxes.
+**What:**
+1. Where: `MissionCard` and `MissionForm` in `src/app/(app)/missions/page.tsx`. A small "Again" beside the pencil, in every state.
+2. It opens the New mission form with the book, the words, the target, the conditions and the reward of that mission. Start: the day after its end, or today if that is later. End: as many days after the start as the old one ran.
+3. Saving makes a new mission. The bets put on or taken off by hand and the claim are not copied; the old mission is not touched.
+**Tests:** e2e: "Again" on a 7-day mission that ended yesterday opens the form on today to today + 6 with the same boxes; Save gives two missions.
+**Estimate:** build ~20 min · suite ~3 min
