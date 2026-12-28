@@ -6,7 +6,8 @@ import { countRows, type BetRow } from './dutch';
 import { gameMatchKey } from './gamesInvolved';
 import { ownProfit, ownStake, profit, winReturn } from './money';
 import { matchOf, type SlateMatch } from './mySlate';
-import { rambleDay } from './ramble';
+import { formatGameDay } from './dates';
+import { appDay, rambleDay } from './ramble';
 import { chainAsBet, chainLegs, chainsOf, chainSummary, isLadder } from './rollover';
 import { ownResult, singlesOf } from './rungParts';
 import { onlyBet } from './shotRow';
@@ -194,6 +195,8 @@ export interface BetGame {
   key: string;
   name: string;
   start: string;
+  /** Its game day: the app's day of its start, else the bet's game date. */
+  day: string;
   /** The NBA's id, when it is in the schedule. */
   id: string | null;
 }
@@ -207,7 +210,8 @@ export function betGames(bets: Bet[], schedule: NbaSchedule, index: Map<string, 
         const key = markGameKey(game);
         if (!key || out.has(key)) continue;
         const nba = gameTeams(game).length === 2 ? findNbaGame(schedule, index, game, b.gameDate) : null;
-        out.set(key, { key, name: displayGame(game, l.sport, names), start: startOf(nba, schedule), id: nba?.id ?? null });
+        const start = startOf(nba, schedule);
+        out.set(key, { key, name: displayGame(game, l.sport, names), start, day: gameDayOf(start, b.gameDate || b.placedDate), id: nba?.id ?? null });
       }
   return [...out.values()];
 }
@@ -244,6 +248,12 @@ export const hasStarted = (iso: string, now: number) => !!iso && Date.parse(iso)
 
 /** BT-177: a bet's line: "21:00" before its game, "started 14:15" once it is on or over; '' when the start is not known. */
 export const startText = (iso: string, started: boolean) => (iso ? `${started ? 'started ' : ''}${startTime(iso)}` : '');
+
+/** BT-271: the day a game is on: the app's day of its start (one at 00:30 is the night before's), else the game date typed. */
+export const gameDayOf = (start: string, gameDate: string) => (start ? appDay(Date.parse(start)) : gameDate);
+
+/** BT-271: "Sun 27 Dec · 17:30": a game's day, always, and what is known of its start. */
+export const whenText = (day: string, start: string, today?: string) => [formatGameDay(day, today), start].filter(Boolean).join(' · ');
 
 /** BT-177: when a row's first game starts, and each game's own start for the tooltip when there are several; null when none is known. */
 export function firstStart(games: Pick<BetGame, 'name' | 'start'>[]): { start: string; title: string } | null {

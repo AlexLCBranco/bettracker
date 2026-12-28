@@ -91,3 +91,6 @@ export function formatDayHeader(iso: string, today: string = todayISO()): string
   const day = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12).getDay();
   return `${WEEKDAYS[day]}, ${formatDayMonth(iso, today)}`;
 }
+
+/** BT-271: a game's day beside its start: "Sun 27 Dec" (year when not this year). */
+export const formatGameDay = (iso: string, today: string = todayISO()): string => formatDayHeader(iso, today).replace(',', '');

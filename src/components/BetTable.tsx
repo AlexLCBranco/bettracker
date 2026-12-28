@@ -4,7 +4,7 @@ import { createContext, Fragment, useContext, useEffect, useMemo, useRef, useSta
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { formatDate, formatDayHeader, formatDayMonth, parseDateInput } from '@/lib/dates';
+import { formatDate, formatDayHeader, formatDayMonth, formatGameDay, parseDateInput } from '@/lib/dates';
 import { betLabel, duplicateDutchDraft, dutchSummary, dutchWithShots, editDutchDraft, rowBets, rowKey, type GroupOutcome } from '@/lib/dutch';
 import { DescriptionMark, DescriptionRow, type DescriptionControl } from './Description';
 import { WhatIfPanel, type WhatIfControl } from './WhatIf';
@@ -1135,7 +1135,6 @@ function DutchGroup({ bets, dutchId, twin, was, day, folds, selected, multi, des
   const money = bets[0]!.money;
   const names = bets.map((b) => tidyText(betLabel(b), nameCasing)).join(' / ');
   const books = [...new Set(bets.map((b) => b.book).filter(Boolean))];
-  const placed = bets.map((b) => b.placedDate).sort()[0]!;
   const game = bets.map((b) => b.gameDate).sort()[0]!;
   const legs = bets.flatMap((b) => b.legs);
   const sport = shared(bets, (b) => b.legs[0]?.sport ?? '');
@@ -1242,7 +1241,7 @@ function DutchGroup({ bets, dutchId, twin, was, day, folds, selected, multi, des
               sport && { text: sport, node: sport },
               marketsPart(legMarkets(legs)),
               books.length > 0 && { text: books.join(', '), node: books.join(', ') },
-              game !== (day ?? placed) && { text: `game ${formatDayMonth(game)}`, node: <span data-testid="game-date">game {formatDayMonth(game)}</span> },
+              { text: formatGameDay(start?.day ?? game), node: <span className="whitespace-nowrap" data-testid="game-date">{formatGameDay(start?.day ?? game)}</span> },
               startPart(start),
               resultLinePart(dutchResultLine(bets)),
             ]}
@@ -2274,9 +2273,10 @@ interface Split {
   sharedLabel: string;
 }
 
-function BetRow({ b, twin, was, day, folds, selected, multi, desc, select, settle, split, link, shot, annotating, annotate, rollover }: { b: Bet; twin?: Bet; was?: string; split?: Split; link?: ChainLink; shot?: OnlyBet } & RowProps) {
+function BetRow({ b, twin, was, folds, selected, multi, desc, select, settle, split, link, shot, annotating, annotate, rollover }: { b: Bet; twin?: Bet; was?: string; split?: Split; link?: ChainLink; shot?: OnlyBet } & RowProps) {
   const { update, undoGroup, remove, openEdit, openNew, names, bets: allBets, gameLinks, units, nba, batches } = useApp();
   const start = useGameStart([b]);
+  const gameDay = start?.day ?? (b.gameDate || b.placedDate);
   const twice = useTwice();
   const twinItem = useTwinItem();
   const watchItems = useWatchItems();
@@ -2461,11 +2461,12 @@ function BetRow({ b, twin, was, day, folds, selected, multi, desc, select, settl
                   })(),
               solo ? leg0?.market && !nested && { text: leg0.market, node: <Cell bare inline kind="text" field="market" sport={leg0.sport} game={leg0.game} value={leg0.market} label="Market" onSave={(v) => saveLeg(0, { market: v })} /> } : marketsPart(legMarkets(b.legs)),
               (!nested || b.book !== split.book) && { text: b.book, node: <span data-testid="book"><Cell bare inline kind="text" field="book" value={b.book} label="Book" empty="no book" onSave={(v) => save({ book: v })} /></span> },
-              b.gameDate !== (day ?? b.placedDate) && {
-                text: `game ${formatDayMonth(b.gameDate)}`,
+              // BT-271: its game's day, always, before the start
+              {
+                text: formatGameDay(gameDay),
                 node: (
-                  <span data-testid="game-date">
-                    <Cell bare inline kind="date" value={formatDate(b.gameDate)} display={`game ${formatDayMonth(b.gameDate)}`} label="Game date" onSave={(v) => save({ gameDate: parseDateInput(v) ?? b.gameDate })} />
+                  <span className="whitespace-nowrap" data-testid="game-date">
+                    <Cell bare inline kind="date" value={formatDate(b.gameDate)} display={formatGameDay(gameDay)} label="Game date" onSave={(v) => save({ gameDate: parseDateInput(v) ?? b.gameDate })} />
                   </span>
                 ),
               },

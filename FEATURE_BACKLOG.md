@@ -22,17 +22,6 @@ Words the owner uses (keep them in the UI):
 
 A batch from the owner (2026-12-27, Claude chat, 23 numbered notes with pictures of the live app). His words are in quotes. Pictures are not in the repo: what they showed is written in each item.
 
-### BT-271 — A pending bet says its game's day beside the start time
-**In short:** A row that today says only "17:30" says "Sun 27 Dec · 17:30".
-**Batch:** N
-**Why (owner, 2026-12-27, picture of a settled row "game 20 Dec · started 21:00" above a pending "Rockets ML … 17:30"):** "i should be able to see the date of the game next to the start time".
-**What:**
-1. Every bet, leg and split row that shows a start time shows the game's day before it, in the app's short form ("Sun 27 Dec · 17:30"), also when the game is today. The day is the game's app day (BT-277).
-2. A row with a game date and no known start time: the day alone.
-3. The same in the day cards, the Tonight panel's bet pop-up (BT-272) and the bet's panel at the right.
-**Tests:** unit: the words for today, tomorrow, a game after midnight. e2e: the picture's row.
-**Estimate:** build ~25 min · suite ~2 min
-
 ### BT-272 — Tonight panel: pointing at "1 bet" shows the bets in small
 **In short:** Hovering the green "1 bet" / "3 bets" chip of a game opens a small pop-up with those bets.
 **Batch:** A

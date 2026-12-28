@@ -32,7 +32,7 @@ test('BT-177: the start time before the game, "started" after it, nothing when i
   await expect(page.locator(`tr[data-dutch-id="${dutchId}"]`).getByTestId('game-start')).toHaveText('started 20:00');
   await expect(start(football.id)).toHaveCount(0);
   const line = page.locator(`tr[data-bet-id="${football.id}"]`).getByTestId('bet-sub');
-  await expect(line).toHaveAttribute('title', 'Santos x Bahia · Football · Points · E2E Book · PRE');
+  await expect(line).toHaveAttribute('title', 'Santos x Bahia · Football · Points · E2E Book · Thu 22 Oct · PRE');
 
   // the columns line up on every row, with a start or without
   for (const col of ['stake', 'odds', 'profit', 'result']) {

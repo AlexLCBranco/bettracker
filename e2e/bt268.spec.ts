@@ -58,7 +58,6 @@ test('BT-268: Game date › twice is two days later, in the bet form and in the 
 });
 
 test('BT-268: a game date edited in a row: an arrow keeps the box open, Enter saves', async ({ page, request, tag }) => {
-  // a row says its game date only when it is not its header's: a dutch split
   const dutchId = `${tag}-d`;
   await createBet(request, { dutchId, gameDate: '2000-01-03', legs: [{ selection: `${tag} Home`, odds: 2 }] });
   const split = await createBet(request, { dutchId, gameDate: '2000-01-31', legs: [{ selection: `${tag} Away`, odds: 2 }] });

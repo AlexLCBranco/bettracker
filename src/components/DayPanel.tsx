@@ -8,13 +8,16 @@
 // easy to change. Which bets: src/lib/dayPanel.ts. BT-93: the day's note sits under its figures.
 
 import Link from 'next/link';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
 import { useSituationGroups } from './OnlySituation';
 import { useApp } from './AppProvider';
 import { BankedLine } from './BankedDay';
 import { DayNoteBlock } from './DayNote';
 import { useUnitsView } from './Money';
 import { Card } from '@/betkit/Cards';
+import { useGameStart } from './useGameStart';
+import { whenText } from '@/lib/dayRail';
+import { rowBets } from '@/lib/dutch';
 import type { CalendarDay } from '@/lib/calendar';
 import { CARD_GAP, CARD_WIDTH, drawnCards } from '@/lib/cards';
 import { tallFirst } from '@/lib/cardLayout';
@@ -42,6 +45,13 @@ interface Props {
   step(delta: -1 | 1): void;
   canStep: { prev: boolean; next: boolean };
   open(href: string): void;
+}
+
+/** BT-271: a card with its game's day and start; of a rollover or ladder, the bet of this day's. */
+function DayCard({ bets, date, ...card }: { bets: Bet[]; date: string } & ComponentProps<typeof Card>) {
+  const mine = bets.filter((b) => (b.gameDate || b.placedDate) === date);
+  const start = useGameStart(mine.length ? mine : bets);
+  return <Card {...card} when={whenText(start?.day ?? (mine.length ? date : bets.map((b) => b.gameDate || b.placedDate).sort()[0]!), start?.text ?? '')} />;
 }
 
 export function DayPanel({ date, day, bets, fmt, close, step, canStep, open }: Props) {
@@ -145,7 +155,7 @@ export function DayPanel({ date, day, bets, fmt, close, step, canStep, open }: P
                 data-testid="panel-card"
                 data-key={c.key}
               >
-                <Card card={c} tones={labelTones} {...cardAmounts(row, all, unitsView, c.times)} />
+                <DayCard card={c} bets={rowBets(row.row)} date={date} tones={labelTones} {...cardAmounts(row, all, unitsView, c.times)} />
               </button>
               {/* BT-245: in the gap under the card, so no card grows and nothing is covered */}
               {row.row.kind === 'rollover' && isLadder(row.row.bets) && <LadderLinks id={row.row.rolloverId} tight className="absolute right-1 top-full" />}

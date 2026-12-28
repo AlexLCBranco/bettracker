@@ -1075,10 +1075,8 @@ test('BT-17–22: combo rows with legs and counts, same styling on every row, ti
   await expect(s.getByTestId('profit')).toHaveText('+H$ 99,24');
   await expect(c.getByTestId('combo-games')).toContainText(`${tag}Lakers @ ${tag}Nets`);
 
-  // the game date is the day header's, so it is not repeated on the row
-  await expect(s.getByTestId('game-date')).toHaveCount(0);
-  await expect(c.getByTestId('game-date')).toHaveCount(0);
-  await expect(dutch.getByTestId('game-date')).toHaveCount(0);
+  // BT-271: the game's day is on every row
+  for (const r of [s, c, dutch]) await expect(r.getByTestId('game-date')).toHaveText('Sat 1 Jan 2000');
 
   // BT-22: a new bet putting Celtics in a second game on the same date warns (saving still works)
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
@@ -1155,9 +1153,9 @@ test('BT-23 / BT-26: bets grouped by day, one pill per row, the muted line, spli
   await expect(bet('open combo').getByTestId('result-sub')).toHaveText('1 of 2 legs hit');
   await expect(bet('solo won').getByTestId('result-sub')).toHaveCount(0);
 
-  // game: "Away @ Home", two games both spelled out, "+ add game"; placed the day before, it is under its game day with no date of its own
+  // game: "Away @ Home", two games both spelled out, "+ add game"; placed the day before, it says its game's day
   await expect(bet('solo won').getByRole('button', { name: 'Edit Game', exact: true })).toHaveText('Celtics @ Warriors');
-  await expect(bet('solo won').getByTestId('game-date')).toHaveCount(0);
+  await expect(bet('solo won').getByTestId('game-date')).toHaveText('Sun 2 Jan 2000');
   await expect(bet('lost combo').getByTestId('combo-games')).toHaveText('Celtics @ Warriors / Lakers @ Nets');
   await expect(bet('paper').getByRole('button', { name: 'Edit Game', exact: true })).toHaveText('+ add game');
 

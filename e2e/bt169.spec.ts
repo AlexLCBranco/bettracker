@@ -80,7 +80,7 @@ test('BT-169: a click on a bet shows it with its notes, saved on a click away; E
   await expect(bet.getByTestId('rail-name')).toContainText('sga 30+');
   await expect(bet.getByTestId('rail-to-win')).toHaveText(/90,00/);
   await expect(bet.getByTestId('rail-bet-game')).toContainText('Nuggets @ Thunder');
-  await expect(bet.getByTestId('rail-bet-game')).toContainText('22:30');
+  await expect(bet.getByTestId('rail-game-when')).toHaveText('Thu 22 Oct · 22:30');
   await expect(bet.getByTestId('game-link')).toHaveText(['BOX', 'HJ', 'HR', 'CAL', 'BOARD']);
   await expect(bet.locator('[data-site=gameboard]')).toHaveAttribute('href', /gauntlet-home\.vercel\.app\/\?game=\d+$/);
   await expect(bet.getByLabel('Pre note')).toHaveValue('he is due');

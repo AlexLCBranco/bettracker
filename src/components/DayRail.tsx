@@ -9,7 +9,7 @@ import { gameMarks } from '@/lib/boxScore';
 import { rowCard } from '@/lib/cards';
 import { formatDayHeader, todayISO } from '@/lib/dates';
 import { footballDayUrl, nbaSlateUrl, nightlyUrl } from '@/lib/dayLinks';
-import { betGames, betsOfDay, dayMoney, railGames, railLines, rowOfKey, shownGames, startTime, toWin, type MoneyAmounts } from '@/lib/dayRail';
+import { betGames, betsOfDay, dayMoney, railGames, railLines, rowOfKey, shownGames, startTime, toWin, whenText, type MoneyAmounts } from '@/lib/dayRail';
 import { notesOf, SLOT_FIELD, SLOT_LABEL, type Texts } from '@/lib/descriptions';
 import { betLabel, rowBets, type BetRow } from '@/lib/dutch';
 import { distinctLegs } from '@/lib/actuals';
@@ -305,7 +305,7 @@ function BetDetail({ row, bets: shown, onClose, onOpen }: { row: BetRow; bets: B
               <li key={g.key} data-testid="rail-bet-game">
                 <span className="text-zinc-200">{g.name}</span>
                 {watching.filter((w) => w.name === g.name).map((w) => <WatchButtons key={w.key} game={w} row />)}
-                {g.start && <span className="ml-1.5 text-xs tabular-nums text-zinc-500">{startTime(g.start)}</span>}
+                <span className="ml-1.5 whitespace-nowrap text-xs tabular-nums text-zinc-500" data-testid="rail-game-when">{whenText(g.day, startTime(g.start))}</span>
                 {links.length > 0 && <GameLinkMarks links={links} />}
               </li>
             );

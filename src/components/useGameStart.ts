@@ -3,7 +3,7 @@
 // BT-177: the start of a row's game for its small line, "21:00" and then "started 21:00", which turns by itself.
 
 import { useSyncExternalStore } from 'react';
-import { betGames, firstStart, hasStarted, startText } from '@/lib/dayRail';
+import { betGames, firstStart, gameDayOf, hasStarted, startText } from '@/lib/dayRail';
 import { gameState, type GameHead } from '@/lib/dayOrder';
 import type { Bet } from '@/lib/types';
 import { useApp } from './AppProvider';
@@ -31,7 +31,7 @@ export const useGameState = (g: Pick<GameHead, 'start' | 'final'>) =>
   );
 
 /** Null when no start is known. A row is drawn again only when its game starts. */
-export function useGameStart(bets: Bet[]): { text: string; title: string } | null {
+export function useGameStart(bets: Bet[]): { text: string; title: string; day: string } | null {
   const { nba, names } = useApp();
   const first = firstStart(betGames(bets, nba.schedule, nba.teams, names));
   const iso = first?.start ?? '';
@@ -40,5 +40,5 @@ export function useGameStart(bets: Bet[]): { text: string; title: string } | nul
     () => hasStarted(iso, Date.now()),
     () => false,
   );
-  return first && { text: startText(iso, started), title: first.title };
+  return first && { text: startText(iso, started), title: first.title, day: gameDayOf(iso, '') };
 }
