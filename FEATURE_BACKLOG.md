@@ -354,6 +354,32 @@ A batch from the owner (2026-12-28, Claude chat): missions he described one by o
 **Tests:** unit: the plus/minus with a bonus not tied, tied and running, tied and settled. e2e: claim a bonus mission, make a bonus batch from it, settle a PP won → the mission's line shows what it paid.
 **Estimate:** build ~60 min · suite ~3 min
 
+### BT-310 — A mission's start and due hour
+**In short:** A mission's start and end each get an optional hour, and the card counts down to the due hour.
+**Why (owner, 2026-12-28):** "another thing si the due date theres always a start date and a due date" … "theres an hour". Today the dates are whole days: a mission due at 18:00 counts a bet of 22:00.
+**What:**
+1. Where: `Mission` (`startTime`, `endTime`, "HH:MM" local, null = the whole day, as every mission already saved), `validateMission`, `matchesMission`, `missionProgress`, `timeLeftText`, `endingSoon` (`src/lib/missions.ts`), the form (an hour box beside each `DateField`), the `missions` table, import and backup.
+2. A bet placed on the start or the end day counts only when the moment it was saved (`createdAt`, read as local time) is inside the hours. Days in between are whole. A bet saved late for a wager really made in time is put on by hand, as today.
+3. The card: "due Fri 02 Jan · 18:00", and on the last day "5 h left" / "40 min left" in place of "ends today"; Expired from the due hour on, not from the next day.
+4. The top bar's mark (ending soon with work left) says the hour too.
+**Chosen in Claude chat, not yet confirmed by the owner:** the hour of a bet is the moment it was saved in the app (bets have no typed time of their own).
+**Tests:** unit: a bet before, at and after the due hour on the end day; no hour = whole day; the countdown's words. e2e: a mission due an hour ago is Expired today.
+**Estimate:** build ~40 min · suite ~3 min
+
+### BT-311 — A mission whose bonus can only be played on one game
+**In short:** A mission's reward can be tied to a game ("only on Brazil x …, live"): the claim puts it in the bankroll with that limit, the app reminds him on the game's day, and the bet placed with it is tied back to the mission.
+**Why (owner, 2026-12-28):** "one other type of bonus is like bet on a game and ull get a nonus to bet on that game exclusively so bet 10 bucks on this dumbass brasil friendly game and ull get 10 bucks IN BONUS TO BET ON THAT SAME BRASIL FRIENDLY LIVE".
+**What:**
+1. Needs BT-299 (the mission's Game condition and live / pregame): the first half, "bet 10 on this game", is a mission with that game as its condition.
+2. Where: `Mission`, the form, `claimEntry` (`src/lib/missions.ts`), the bankroll's entries (`src/lib/bankroll.ts`), the bet form, the mission's card. Reward, new optional part "Only to bet on": a game and its date (filled with the mission's own Game condition by one click, "the same game"), and live only / pregame only / either.
+3. Claim: the bonus entry gets the game's date as its `expiry` (the bankroll already drops an expired bonus) and its note says the limit ("Mission: … · only on Brazil x …, live"). `MoneyEntry` keeps the mission's id so the limit can be read back, never from the note's words.
+4. On the game's day, while that bonus is not yet played: a line on the Missions page and in the top bar's mark ("R$ 10 bonus to play on Brazil x … today, live"). No game time is fetched for it: the day only.
+5. A bet saved in bonus money at that book on that game (and live, when the limit says so) is offered "Played with the mission's bonus?" once; yes ties the bet to the mission. The card then says what it paid, and BT-308 / BT-309 count that bet's real winnings as the bonus's worth, as they do a PP batch's.
+6. The app only warns, never refuses: a bonus bet on another game saves as today.
+**Chosen in Claude chat, not yet confirmed by the owner:** the whole design: the limit as part of the reward, the reminder by day only, tying the bonus bet by a question after its save.
+**Tests:** unit: the claim's entry (expiry, mission id), the reminder's day, which bet is offered the tie. e2e: a game mission done and claimed, a live bonus bet on that game tied, the card shows what it paid.
+**Estimate:** build ~70 min · suite ~3 min
+
 ## Held (needs the owner's "go"; never built from "build the backlog")
 
 ### BT-294 — A mission's target and reward in units
