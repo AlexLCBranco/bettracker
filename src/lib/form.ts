@@ -6,6 +6,7 @@ import { formatOdds, oddsFromText, parseNumber } from './money';
 import type { Bet, BetInput, BetType, Money, Result, Situation } from './types';
 import { validateBet, type Validated } from './validate';
 import { NO_UNITS, readStake, type UnitSizes } from './units';
+import { normalize } from './normalize';
 import { cutPartEnding, readPart, type GamePart } from './part';
 import { isReallySolo } from './quickadd';
 import { everyLeg, nbMark, settleMarks } from './noBrainer';
@@ -102,6 +103,17 @@ export const emptyLeg = (sport = ''): LegForm => ({ sport, game: '', market: '',
 export const blankLeg = (l: Partial<LegForm>): boolean =>
   l.given !== undefined && (!l.sport?.trim() || l.sport === l.given) && ![l.game, l.market, l.selection, l.odds, l.actual, l.had, l.timeLeft].some((x) => x?.trim()) && readPart(l.part) === 'full' && (l.result ?? 'pending') === 'pending' && !l.overtime;
 export const typedLegs = <T extends Partial<LegForm>>(legs: T[]): T[] => legs.filter((l) => !blankLeg(l));
+
+/** BT-266: the bet text a combination's legs make ("a + b"), an "@2h" still typed on one left out; '' for a Solo or while no leg has a selection. */
+export const autoText = (f: Pick<BetForm, 'type' | 'legs'>): string =>
+  f.type === 'solo'
+    ? ''
+    : typedLegs(f.legs)
+        .map((l) => (cutPartEnding(l.selection)?.text ?? l.selection).trim())
+        .filter(Boolean)
+        .join(' + ');
+/** An empty `betText` is the automatic one: a text that only says what the legs do is read as that, so it goes on following them. */
+export const withAutoText = (f: BetForm): BetForm => (f.betText && normalize(f.betText) === normalize(autoText(f)) ? { ...f, betText: '' } : f);
 
 /** BT-234: a combination opens with two leg rows. Only as it starts: a row taken off by hand stays off. */
 export function withTwoRows(f: BetForm, sport: string): BetForm {
@@ -350,7 +362,7 @@ export function formToBet(f: BetForm, today = todayISO(), sizes: UnitSizes = NO_
     preAnalysis: f.preAnalysis,
     liveAnalysis: f.liveAnalysis,
     postAnalysis: f.postAnalysis,
-    betText: f.betText,
+    betText: f.betText.trim() ? f.betText : autoText(f),
     legs,
     money: st.money,
     label: f.label,

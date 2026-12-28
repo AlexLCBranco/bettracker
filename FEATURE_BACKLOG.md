@@ -22,18 +22,6 @@ Words the owner uses (keep them in the UI):
 
 A batch from the owner (2026-12-27, Claude chat, 23 numbered notes with pictures of the live app). His words are in quotes. Pictures are not in the repo: what they showed is written in each item.
 
-### BT-266 — "Bet text" writes itself from the legs
-**In short:** With legs typed, the Bet text box fills itself ("Chelsea G + Rockets ML + Grizzlies ML") and follows the legs until you type in it yourself.
-**Batch:** M
-**Why (owner, 2026-12-27, picture of a 3-leg combination with the Bet text box empty):** "i feel like the bet text should be automatic or at least be pre made automatically based on the selections".
-**What:**
-1. In the bet form (new and edit), when at least one leg has a Selection, Bet text is the legs' selections joined with " + ", in leg order, and changes as the legs change.
-2. Once he types in the box, his words stay and the legs no longer change them. Emptying the box brings the automatic text back.
-3. The "@2h" / "@4q" / "@more …" endings (BT-94) keep working on a text he types; the automatic text never adds one (BT-267 sets the part from the legs).
-4. A bet with no legs: nothing changes.
-**Tests:** unit: the joined text for 1, 2, 3 legs and with an empty leg between; typed text is kept; emptied box → automatic again. e2e: type three legs, the box says the three.
-**Estimate:** build ~25 min · suite ~2 min
-
 ### BT-267 — The whole bet's "Part of game" comes from its legs
 **In short:** In a bet with legs, the Part of game row under Bet text is set by the legs' own chips instead of being picked a second time.
 **Batch:** M

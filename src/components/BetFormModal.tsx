@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import { autoBankable, tickStarts } from '@/lib/autoBank';
 import { BankOnWinTick } from './BankOnWin';
 import { formatDate, parseDateInput, todayISO } from '@/lib/dates';
-import { blankLeg, defaultStake, editPatch, emptyLeg, formFromBet, formOnlyLive, formToBet, legChanged, legsOdds, newForm, onePick, nextForm, typedLegs, withMoney, withSizes, overridesLegs, withLegs, withNoBrainer, withPartEnding, withTwoRows, withType, type BetForm, type LegForm } from '@/lib/form';
+import { autoText, blankLeg, defaultStake, editPatch, emptyLeg, formFromBet, formOnlyLive, formToBet, legChanged, legsOdds, newForm, onePick, nextForm, typedLegs, withAutoText, withMoney, withSizes, overridesLegs, withLegs, withNoBrainer, withPartEnding, withTwoRows, withType, type BetForm, type LegForm } from '@/lib/form';
 import { ActualHint, PartChips } from './PartChips';
 import { pickText, readHad } from '@/lib/had';
 import { formatMoney, formatOdds, MONEY_SYMBOL, oddsFromText, parseNumber, profitMoney, winReturn } from '@/lib/money';
@@ -133,11 +133,14 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
   };
   const [f, setF] = useState<BetForm>(() =>
     // what rides may have changed since it was typed
-    rung?.draft ? { ...rung.draft.f, ...(rollover ? { stake: String(rollover.stake), money: rollover.money } : {}) } : withTwoRows(
+    rung?.draft ? { ...rung.draft.f, ...(rollover ? { stake: String(rollover.stake), money: rollover.money } : {}) } : withAutoText(withTwoRows(
       editing ? formFromBet(editing) : skipWas ? { ...newForm(defaults), ...(req?.mode === 'new' ? req.prefill : {}) } : markedForm({ ...newFormWithStake(req?.mode === 'new' ? req.prefill : {}), ...(rollover ? { stake: String(rollover.stake), money: rollover.money } : {}), ...(rung ? { type: 'combination' as const } : {}) }),
       defaults.sport,
-    ),
+    )),
   );
+  // BT-266: the bet text follows the legs while `betText` is empty; emptied by hand, it is back when the box is left
+  const [textEmptied, setTextEmptied] = useState(false);
+  const textNow = autoText(f);
   // opened before the app had loaded: the unit sizes come later, and a stake nobody typed starts at 1u then
   const [sizes, setSizes] = useState(units.unitSizes);
   if (sizes !== units.unitSizes) {
@@ -1049,8 +1052,9 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
           </div>
         )}
 
-        <L label="Bet text">
-          <Autocomplete value={f.betText} onChange={(v) => set('betText', v)} getSuggestions={(q) => suggestFor('betText', q)} aria-label="Bet text" placeholder='ends with "@2h", "@4q", "@more 5 min left in 3q"? it sets Part of game' onBlur={() => {
+        <L label={textNow && !f.betText ? 'Bet text (from the legs, until you type your own)' : 'Bet text'}>
+          <Autocomplete value={f.betText || (textEmptied ? '' : textNow)} onChange={(v) => (set('betText', v), setTextEmptied(!v))} getSuggestions={(q) => suggestFor('betText', q)} aria-label="Bet text" placeholder='ends with "@2h", "@4q", "@more 5 min left in 3q"? it sets Part of game' onBlur={() => {
+            setTextEmptied(false);
             // BT-94: an "@2h" ending moves into the chips below
             const cut = withPartEnding(f.betText, f.timeLeft, f.had);
             if (cut) setF((x) => ({ ...x, betText: cut.text, part: cut.part, timeLeft: cut.timeLeft, had: cut.had }));

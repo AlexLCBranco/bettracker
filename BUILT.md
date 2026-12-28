@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-27
+- BT-266 — "Bet text" writes itself from the legs (v0.317.0)
+  With legs typed, the Bet text box says them ("Chelsea G + Rockets ML") and follows them until you type your own; emptying it brings the automatic text back.
 - BT-265 — "Copy from a bet…" fills the next empty leg, never a filled one (v0.316.0)
   In a bet with several legs, a copied bet goes into the first empty leg or a new one, the legs already there stay, and each copied bet has its own "Copied from" line and tick.
 - BT-264 — "Cancel ladder": undo a ladder that never really got going (v0.315.0)

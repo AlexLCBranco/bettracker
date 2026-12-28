@@ -147,7 +147,7 @@ describe('BT-265: a copy goes in the next empty leg', () => {
   it('nothing typed yet: the whole of the bet, in the first row; the next copy goes after it', () => {
     const one = put(base, from);
     expect([one.typed, one.added, names(one.form)]).toEqual([false, false, ['Jokic 10 reb', '']]);
-    expect(one.form).toMatchObject({ type: 'combination', odds: '1.90', book: 'Pinnacle', situation: 'live', betText: 'Jokic 10 reb', noBrainer: true });
+    expect(one.form).toMatchObject({ type: 'combination', odds: '1.90', book: 'Pinnacle', situation: 'live', betText: '', noBrainer: true });
     const two = put(one.form, { kind: 'planned', pick: plan() }, one.form);
     expect(names(two.form)).toEqual(['Jokic 10 reb', 'Pacers ML']);
     expect(two.form).toMatchObject({ betText: '', gameDate: '27/12/2026', book: 'Pinnacle' });
