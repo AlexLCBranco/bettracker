@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-27
+- BT-275 — The rows with result squares can be clicked (v0.324.0)
+  In the panel at the right of the Bets page, a click on a line of your record ("MORE ASS · NBA, 7 bets 2–5") lists those bets in a popup, and each square says its bet, odds, result and day and opens that bet.
 - BT-280 — The climb: each rung's odds, bigger centred picks, a dutch and a combination drawn apart (v0.323.0)
   Every rung on the climb shows its picks centred and larger with their odds: a combination is one box ending in "Combined 1.55", a dutch is lines with "and/or" and "Dutch odds 1.55", and the games moved to the hover.
 - BT-274 — The climb of a dead ladder shows what it woulda been (v0.322.0)

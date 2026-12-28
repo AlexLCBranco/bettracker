@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { teamIndex } from '@/lib/boxScore';
 import { marketRecords, subjectOf } from '@/lib/marketRecord';
+import { recordBehind } from '@/lib/who';
 import type { Bet } from '@/lib/types';
 import { bet, leg } from './helpers';
 
@@ -33,6 +34,25 @@ describe('BT-178: the record on a market', () => {
     expect(r).toMatchObject({ label: 'MORE ASS · NBA', bets: 6, wins: 2, losses: 2, winRate: 0.5, net: [{ money: 'real', profit: 40, units: 0.4 }] });
     expect(r!.last.map((b) => b.tone)).toEqual(['win', 'neutral', 'loss', 'win', 'win']);
     expect(r!.last[0]!.key).toBe(`bet:${past[5]!.id}`);
+  });
+
+  it('BT-275: the bets behind a line are the ones it counts, and add up to it; a square says its odds', () => {
+    const past = [
+      on('PTS', { result: 'won', odds: 3, dutchId: 'p', gameDate: '2026-11-02' }),
+      on('PTS', { result: 'lost', odds: 3, dutchId: 'p', gameDate: '2026-11-02' }),
+      on('PTS', { result: 'lost', gameDate: '2026-11-03' }),
+      on('PTS', { result: 'won', odds: 1.8, gameDate: '2026-11-04' }),
+      on('PTS', { gameDate: '2026-11-05' }),
+      on('PTS', { result: 'lost', gameDate: '2026-11-01', rolloverId: 'l', ladder: { goalRungs: null, goalAmount: null, taken: false } }),
+    ];
+    const [r] = read(on('PTS'), past);
+    const b = recordBehind(r!, new Map());
+    expect(r!.bets).toBe(3);
+    expect(b.title).toBe('pts · NBA · 3 bets + 1 ladder');
+    expect(b.lines.map((l) => l.key)).toEqual([`bet:${past[3]!.id}`, `bet:${past[2]!.id}`, 'dutch:p', 'rollover:l']);
+    expect(b.all).toMatchObject({ bets: 3, wins: r!.wins, losses: r!.losses });
+    expect(b.all.money.map((m) => m.profit)).toEqual(r!.net.map((n) => n.profit));
+    expect(r!.last.map((x) => x.odds)).toEqual([1.8, 2, 1.5]);
   });
 
   it('the open bet never counts, settled or not, nor the rest of its dutch', () => {

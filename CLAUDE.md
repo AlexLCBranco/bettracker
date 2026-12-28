@@ -138,6 +138,7 @@ the whole website, but a redesign wider than a backlog item asks for is talked t
   What it shows is given to `useRailTop`, which puts it back at its top.
 - His record in the rail (BT-178, `src/lib/marketRecord.ts`, `src/components/MarketRecord.tsx`): a bet is on a market (or a player, `subjectOf`) when EVERY leg is, same sport, as in Analytics. The bets the money switch shows, settled only, the open row left out
   with its whole dutch, chain or split shot; one net per kind of money. "First bet on this market" is said only when no bet of any kind has it.
+  A click on a line lists the bets it counts (BT-275, `recordBehind` in `src/lib/who.ts`, the popup of BT-214); a square opens its own bet.
 - A ladder on bonus money: what a rung puts on the next one, and in which money, is `ridesOn` (`src/lib/rollover.ts`): a won bonus rung rides its winnings only, as REAL money
   (`bankedMoney` on the chain, never the first bet's `money`); lost, it costs no real money. The Bonus filter keeps such a ladder whole (`byMoney`).
 - Starting a ladder ("New ladder", `src/components/NewLadder.tsx`): a won or cashed-out-in-profit bet becomes rung 1 (`canStartLadder`); a won rollover or one-sided dutch (`src/lib/ladderWins.ts`,

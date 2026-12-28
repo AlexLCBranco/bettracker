@@ -10,7 +10,7 @@ import { DIMENSION_LABEL, groupKeyFn, type Dimension } from './analytics';
 import { ONE_ON_ONE } from './bigSwings';
 import { nbaTeamName, teamOf } from './boxScore';
 import { countBets, countRows } from './dutch';
-import { isOver, moneyBets, netsOf, newestOf, pastBet, pastBets, recordRows, rowsOf, whoId, whoOf, type PastBet, type RecordNet } from './marketRecord';
+import { isOver, moneyBets, netsOf, newestOf, pastBet, pastBets, recordRows, rowsOf, whoId, whoOf, type MarketRecord, type PastBet, type RecordNet } from './marketRecord';
 import { realStake } from './money';
 import { normalize } from './normalize';
 import { PARTS, type GamePart } from './part';
@@ -300,7 +300,6 @@ export function whoMatches(w: Who, typed: string): boolean {
 
 export interface WhoRow extends PastBet {
   game: string;
-  odds: number;
   /** What it made; empty while it is pending. */
   net: RecordNet[];
 }
@@ -316,7 +315,7 @@ const newestFirst = ([, a]: [string, Bet[]], [, b]: [string, Bet[]]) => newestOf
 function toRow(r: [string, Bet[]], names: NameCasing): WhoRow {
   const legs = r[1].flatMap((b) => b.legs);
   const games = [...new Set(legs.filter((l) => l.game.trim()).map((l) => displayGame(l.game, l.sport, names)))];
-  return { ...pastBet(r, names), game: games.join(' · '), odds: 1 / r[1].reduce((s, b) => s + 1 / b.odds, 0), net: isOver(r) ? netsOf(r[1]) : [] };
+  return { ...pastBet(r, names), game: games.join(' · '), net: isOver(r) ? netsOf(r[1]) : [] };
 }
 
 export interface WhoTable {
@@ -385,6 +384,18 @@ export interface Behind {
 
 const stakesOf = (f: Figures, open: boolean): BehindLine['stake'] => f.money.map((m) => ({ money: m.money, amount: open ? m.open : m.wagered }));
 
+const toLine = (r: [string, Bet[]], raw: Bet[], names: NameCasing, open = false): BehindLine => ({ ...toRow(r, names), stake: stakesOf(figures(r[1], raw), open), ids: r[1].map((b) => b.id), chains: [...new Set(r[1].flatMap((b) => (b.rolloverId ? [b.rolloverId] : [])))] });
+/** "7 bets", "7 bets + 1 ladder" (BT-251: a ladder is money, no bet of the record). */
+const sizeText = (n: number, ladders: number) => [(n > 0 || !ladders) && `${n} ${n === 1 ? 'bet' : 'bets'}`, ladders > 0 && `${ladders} ${ladders === 1 ? 'ladder' : 'ladders'}`].filter(Boolean).join(' + ');
+
+/** BT-275: the settled bets a line of the rail's record counts, newest first; count, won–lost and net are the line's own. */
+export function recordBehind({ label, bets, on, raw }: Pick<MarketRecord, 'label' | 'bets' | 'on' | 'raw'>, names: NameCasing): Behind {
+  const rows = rowsOf(moneyBets(on), raw).filter(isOver).sort(newestFirst);
+  // the won bets that became a ladder's first rung are in the record, their money is the ladder's
+  const all = figures([...rows.flatMap(([, g]) => g), ...on.filter((b) => b.rungOf)], raw);
+  return { title: `${label} · ${sizeText(bets, rows.filter(([, g]) => g.some((b) => b.ladder)).length)}`, lines: rows.map((r) => toLine(r, raw, names)), all, stake: stakesOf(all, false) };
+}
+
 /** The bets one number of the page counts, picked and added up by the number's own functions. Null when its line is gone. */
 function behind(who: Who, on: Bet[], raw: Bet[], { figure, line, games }: WhoPick, { names }: WhoContext): Behind | null {
   const group = line && tableGroups(on, raw, line.by).get(line.key);
@@ -409,11 +420,11 @@ function behind(who: Who, on: Bet[], raw: Bet[], { figure, line, games }: WhoPic
   const left = rows.filter((r) => !isOver(r)).length;
   const ladders = rows.filter(([, g]) => g.some((b) => b.ladder)).length;
   const n = figure === 'bets' ? recordRows(mine, raw).length : rows.length - ladders;
-  const size = [(n > 0 || !ladders) && `${n} ${n === 1 ? 'bet' : 'bets'}`, ladders > 0 && `${ladders} ${ladders === 1 ? 'ladder' : 'ladders'}`].filter(Boolean).join(' + ');
+  const size = sizeText(n, ladders);
   const what = [games && 'Bets in its games', line ? `${DIMENSION_LABEL[line.by]}: ${group!.label}` : FIGURE_LABEL[figure]].filter(Boolean).join(': ');
   return {
     title: [who.name, what, `${size}${left && !open ? ` (${left} pending)` : ''}`, neither && `${neither} neither won nor lost, not counted`].filter(Boolean).join(' · '),
-    lines: rows.map((r) => ({ ...toRow(r, names), stake: stakesOf(figures(r[1], raw), open), ids: r[1].map((b) => b.id), chains: [...new Set(r[1].flatMap((b) => (b.rolloverId ? [b.rolloverId] : [])))] })),
+    lines: rows.map((r) => toLine(r, raw, names, open)),
     all,
     stake: stakesOf(all, open),
   };

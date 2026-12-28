@@ -43,19 +43,6 @@ A batch from the owner (2026-12-27, Claude chat, 23 numbered notes with pictures
 **Tests:** e2e: with dead ladders and one alive, the box has no "dead".
 **Estimate:** build ~10 min · suite ~2 min
 
-### BT-275 — Analytics: the rows with result dots can be clicked
-**In short:** A click on a row like "MORE ASS · NBA — 7 bets 2–5" opens the list of those bets, and a click on one of its dots opens that bet.
-**Batch:** O
-**Why (owner, 2026-12-27, picture of two Analytics rows, "MORE ASS · NBA 7 bets 2–5 28.6% −2,58u" and "Flagg · NBA 6 bets 2–3 40.0% +0,93u", each with five coloured dots):** "these gotta be clickable".
-**What:**
-1. Find the list in the picture (rows of a name and sport, bets, record, rate, units and the last results as dots) and every other Analytics list drawn the same way. Say which in the report.
-2. A click on the row opens its bets with the app's usual list of bets for a breakdown line; if that list has no pop-up yet, it opens the Bets page filtered to them.
-3. Each dot is its own target: the hover says the bet (pick · odds · result · day) and a click opens that bet.
-4. The row shows it is clickable (pointer, a light hover tint), with no change to its size.
-**Owner, 2026-12-27, on what the clicks open (row → its bets, dot → that bet):** "ok".
-**Tests:** e2e: click a row → its bets, the same count as the row says; click the last dot → that bet.
-**Estimate:** build ~40 min · suite ~3 min
-
 ### BT-276 — Results reader knows nicknames ("Wemby" is Wembanyama)
 **In short:** A bet typed "Wemby 30 pts" is read from the box score like "Wembanyama 30 pts", and a name the app cannot place can be taught once.
 **Batch:** P

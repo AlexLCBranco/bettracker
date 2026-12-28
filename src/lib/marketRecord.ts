@@ -28,6 +28,8 @@ export interface PastBet {
   key: string;
   tone: Tone;
   name: string;
+  /** A dutch's: its splits' combined. */
+  odds: number;
   date: string;
 }
 
@@ -57,6 +59,9 @@ export interface MarketRecord {
   last: PastBet[];
   /** With no settled bet: this one is the first on the market. False: there are others, not settled, in a combination or in a money not shown. */
   first: boolean;
+  /** BT-275: the bets on it, and every bet they were picked from: what a click on the line lists (`recordBehind`, src/lib/who.ts). */
+  on: Bet[];
+  raw: Bet[];
 }
 
 /** Words that open a pick or follow a name in it, and are no part of a name. */
@@ -137,6 +142,7 @@ export const pastBet = ([key, g]: [string, Bet[]], names: NameCasing): PastBet =
   key,
   tone: key.startsWith('dutch:') ? groupTone(groupOutcome(g)) : betTone(g[0]!),
   name: [...new Set(g.flatMap((b) => b.legs.map((l) => tidyText(l.selection, names))).filter(Boolean))].join(key.startsWith('dutch:') ? ' / ' : ' + ') || g[0]!.betText,
+  odds: g.length === 1 ? g[0]!.odds : 1 / g.reduce((s, b) => s + 1 / b.odds, 0),
   date: newestOf(g).slice(0, 10),
 });
 
@@ -157,6 +163,8 @@ function record(kind: MarketRecord['kind'], key: string, label: string, on: Bet[
       .slice(0, LAST)
       .map((r) => pastBet(r, names)),
     first,
+    on,
+    raw,
   };
 }
 

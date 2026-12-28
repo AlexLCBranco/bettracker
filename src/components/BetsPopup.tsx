@@ -3,7 +3,7 @@
 // BT-214: the bets behind a number: a popup under what was clicked, each line leading to the bet, its day and its games.
 // Which bets, and what they add up to, is worked out where the number is (src/lib/who.ts, `behind`).
 
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { gameMarks } from '@/lib/boxScore';
@@ -14,6 +14,7 @@ import { groupHref } from '@/lib/groupFilter';
 import { formatOdds } from '@/lib/money';
 import { formatPercent } from '@/lib/stats';
 import { rowDate } from '@/lib/table';
+import { views } from '@/lib/viewHistory';
 import type { Behind, BehindLine } from '@/lib/who';
 import { Amounts, netAmounts, ResultSquare, settledNet } from './Amounts';
 import { useApp } from './AppProvider';
@@ -44,7 +45,8 @@ function place(box: HTMLElement, figure: string) {
   box.style.top = `${window.scrollY + (below ? at.bottom + GAP : at.top - GAP - box.offsetHeight)}px`;
 }
 
-export function BetsPopup({ figure, of, roi, close }: { figure: string; of: Behind; roi?: boolean; close(): void }) {
+/** `onOpen`: a line was clicked, on the Bets page itself (BT-275); anywhere else the line opens that page. */
+export function BetsPopup({ figure, of, roi, close, onOpen }: { figure: string; of: Behind; roi?: boolean; close(): void; onOpen?(key: string): void }) {
   const box = useRef<HTMLDivElement>(null);
   const closing = useRef(close);
   useEffect(() => {
@@ -57,7 +59,13 @@ export function BetsPopup({ figure, of, roi, close }: { figure: string; of: Behi
     const watch = new ResizeObserver(put);
     watch.observe(document.body);
     window.addEventListener('resize', put);
+    // what is in the day rail stays or scrolls by itself while the page scrolls
+    const scrolled = (e: Event) => {
+      if (!box.current?.contains(e.target as Node) && triggerOf(figure)?.closest('.rail')) put();
+    };
+    document.addEventListener('scroll', scrolled, true);
     return () => {
+      document.removeEventListener('scroll', scrolled, true);
       watch.disconnect();
       window.removeEventListener('resize', put);
     };
@@ -117,7 +125,7 @@ export function BetsPopup({ figure, of, roi, close }: { figure: string; of: Behi
             </thead>
             <tbody>
               {of.lines.map((l) => (
-                <PopupLine key={l.key} l={l} />
+                <PopupLine key={l.key} l={l} close={close} onOpen={onOpen} />
               ))}
             </tbody>
             <tfoot data-testid="bets-popup-total">
@@ -150,10 +158,16 @@ export function BetsPopup({ figure, of, roi, close }: { figure: string; of: Behi
 
 const Stakes = ({ of }: { of: Behind['stake'] }) => <Amounts of={of.map((s) => ({ ...s, paid: s.money }))} small />;
 
-function PopupLine({ l }: { l: BehindLine }) {
+function PopupLine({ l, close, onOpen }: { l: BehindLine; close(): void; onOpen?(key: string): void }) {
   const { bets: all, names, gameLinks, nba } = useApp();
   const openRow = useOpenRow();
   const router = useRouter();
+  const here = usePathname() === '/';
+  const openDay = (href: string) => {
+    if (!here) return router.push(href);
+    close();
+    views.go(href);
+  };
   // the day the Bets page has it under (a dutch on its first day)
   const day = useMemo(() => {
     const row = rowOfKey(l.key, all);
@@ -173,12 +187,12 @@ function PopupLine({ l }: { l: BehindLine }) {
         <ResultSquare tone={l.tone} />
       </td>
       <td className="px-2 py-1.5 align-top">
-        <button type="button" className="whitespace-nowrap tabular-nums text-zinc-400 hover:text-white hover:underline" title="Open this day on the Bets page" onClick={() => router.push(groupHref([{ kind: 'day', key: day }]))} data-testid="bets-popup-day">
+        <button type="button" className="whitespace-nowrap tabular-nums text-zinc-400 hover:text-white hover:underline" title="Open this day on the Bets page" onClick={() => openDay(groupHref([{ kind: 'day', key: day }]))} data-testid="bets-popup-day">
           {formatDate(day)}
         </button>
       </td>
       <td className="w-full px-2 py-1.5 [overflow-wrap:anywhere]">
-        <button type="button" className="text-left text-zinc-100 hover:underline" title="Open it on the Bets page" onClick={() => openRow(l.key, betsOfKey(l.key, all))} data-testid="bets-popup-bet">
+        <button type="button" className="text-left text-zinc-100 hover:underline" title="Open it on the Bets page" onClick={() => (onOpen ? onOpen(l.key) : openRow(l.key, betsOfKey(l.key, all)))} data-testid="bets-popup-bet">
           {l.name}
         </button>
         {(games.length > 0 || pasted.length > 0) && (
