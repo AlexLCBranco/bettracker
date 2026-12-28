@@ -13,7 +13,7 @@ import { betGames, betsOfDay, dayMoney, railGames, railLines, rowOfKey, shownGam
 import { notesOf, SLOT_FIELD, SLOT_LABEL, type Texts } from '@/lib/descriptions';
 import { betLabel, rowBets, type BetRow } from '@/lib/dutch';
 import { distinctLegs } from '@/lib/actuals';
-import { dutchIfs } from '@/lib/dutchIfs';
+import { allWinText, dutchIfs } from '@/lib/dutchIfs';
 import { boxCheck, ownLeg } from '@/lib/extras';
 import { dutchLabel, dutchTexts, groupLink, rolloverLabel } from '@/lib/dutchNotes';
 import { linksForBets } from '@/lib/gameLinks';
@@ -32,7 +32,7 @@ import { twinRow } from '@/lib/twice';
 import { TwiceChip } from './SplitShot';
 import { useApp } from './AppProvider';
 import { CancelledStories } from './CancelledLadders';
-import { ProfitText } from './BetTable';
+import { AllWinOdds, ProfitText } from './BetTable';
 import { GameLinkMarks } from './GameLinkMarks';
 import { MarketRecords } from './MarketRecord';
 import { RAIL, useRailTop } from './railRoom';
@@ -340,6 +340,7 @@ function BetDetail({ row, bets: shown, onClose, onOpen }: { row: BetRow; bets: B
       <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5" data-testid="rail-figures">
         <Line label="Stake" title={row.kind === 'rollover' ? 'The first stake: the only money put in' : 'The stake'} testId="rail-bet-stake">
           <span className={MONEY_TEXT[card.money] || 'text-zinc-100'}>{card.stake}</span> <span className="font-normal text-zinc-400">@ {card.odds}</span>
+          {row.kind === 'dutch' && <AllWinOdds bets={bets} />}
         </Line>
         {win != null && (
           <Line label="To win" title="The profit if it wins" testId="rail-to-win">
@@ -347,7 +348,7 @@ function BetDetail({ row, bets: shown, onClose, onOpen }: { row: BetRow; bets: B
           </Line>
         )}
         {ifs.map((x) => (
-          <Line key={x.all ? 'all' : x.wins[0]} label={x.all ? (x.wins.length === 2 ? 'Both win' : `All ${x.wins.length} win`) : `If ${tidyText(betLabel(bets.find((b) => b.id === x.wins[0])!), names)} wins`} title="The whole dutch's profit" testId="rail-if">
+          <Line key={x.all ? 'all' : x.wins[0]} label={x.all ? allWinText(x) : `If ${tidyText(betLabel(bets.find((b) => b.id === x.wins[0])!), names)} wins`} title="The whole dutch's profit" testId="rail-if">
             <ProfitText value={x.profit} money={money} unitSize={size} />
           </Line>
         ))}

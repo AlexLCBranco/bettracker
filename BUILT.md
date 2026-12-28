@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-28
+- BT-286 — A dutch's odds if both sides win, under its normal odds (v0.330.0)
+  Under a dutch's odds a smaller line says what it is at if every split wins, "both 2.94" or "all 3 5.10", in the table, on a ladder's rung and in the Tonight panel.
 - BT-273 — "Ladder alive" box: no "Ladders: 3 dead" line (v0.329.1)
   The box says only what rides on your ladders now; how the finished ones ended is on the Ladders page.
 - BT-272 — Tonight panel: pointing at "1 bet" shows the bets in small (v0.329.0)

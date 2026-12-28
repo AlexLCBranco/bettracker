@@ -1,6 +1,6 @@
 // A dutch still playing: what each split winning alone makes, and what they all winning makes.
 import { describe, expect, it } from 'vitest';
-import { dutchIfs } from '@/lib/dutchIfs';
+import { allWinOdds, dutchIfs } from '@/lib/dutchIfs';
 import { dutchBets } from './helpers';
 
 describe('dutch ifs', () => {
@@ -27,5 +27,28 @@ describe('dutch ifs', () => {
   it('a bonus split pays its winnings only', () => {
     const bets = dutchBets('d', [{ stake: 10, odds: 3, money: 'bonus' }, { stake: 10, odds: 3, money: 'bonus' }]);
     expect(dutchIfs(bets).map((x) => x.profit)).toEqual([20, 20, 40]);
+  });
+});
+
+describe('BT-286: the odds if they all win', () => {
+  it('579.47 at 2.54 and 420.53 at 3.50: 2.94', () => {
+    const all = allWinOdds(dutchBets('d', [{ stake: 579.47, odds: 2.54 }, { stake: 420.53, odds: 3.5 }]));
+    expect(all).toMatchObject({ label: 'both' });
+    expect(all!.odds).toBeCloseTo(2.9437, 4);
+  });
+
+  it('three splits: "all 3"; a settled split counts as it ended', () => {
+    const rows = [{ stake: 10, odds: 3 }, { stake: 10, odds: 4 }, { stake: 10, odds: 5 }];
+    expect(allWinOdds(dutchBets('d', rows))).toEqual({ label: 'all 3', odds: 4 });
+    expect(allWinOdds(dutchBets('d', [rows[0]!, rows[1]!, { ...rows[2]!, result: 'lost' }]))).toEqual({ label: 'both', odds: 70 / 30 });
+  });
+
+  it('none where there is no "Both win" line', () => {
+    expect(allWinOdds(dutchBets('d', [{ result: 'won' }, {}]))).toBeNull();
+    expect(allWinOdds(dutchBets('d', [{ result: 'won' }, { result: 'lost' }]))).toBeNull();
+  });
+
+  it('a bonus dutch is at the books’ prices, as its combined odds are', () => {
+    expect(allWinOdds(dutchBets('d', [{ stake: 10, odds: 3, money: 'bonus' }, { stake: 10, odds: 3, money: 'bonus' }]))!.odds).toBe(3);
   });
 });

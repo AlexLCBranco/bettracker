@@ -8,7 +8,7 @@ import { formatDate, formatDayHeader, formatDayMonth, formatGameDay, parseDateIn
 import { betLabel, duplicateDutchDraft, dutchSummary, dutchWithShots, editDutchDraft, rowBets, rowKey, type GroupOutcome } from '@/lib/dutch';
 import { DescriptionMark, DescriptionRow, type DescriptionControl } from './Description';
 import { WhatIfPanel, type WhatIfControl } from './WhatIf';
-import { dutchIfs } from '@/lib/dutchIfs';
+import { allWinOdds, allWinText, dutchIfs } from '@/lib/dutchIfs';
 import { footballDayUrl, nbaSlateUrl, nightlyUrl, whiteboardDayUrl } from '@/lib/dayLinks';
 import { BigDayChip } from './BigDay';
 import { DayOrderButton, type OrderControl } from './DayOrder';
@@ -1112,11 +1112,22 @@ function DutchIfs({ bets, unitBets, money }: { bets: Bet[]; unitBets: UnitBets |
       {ifs.map((x, i) => (
         <span key={x.all ? 'all' : x.wins[0]} className="whitespace-nowrap" data-testid="dutch-if" data-all={x.all || undefined}>
           {i > 0 && <span className="text-zinc-600"> · </span>}
-          {x.all ? (x.wins.length === 2 ? 'Both win' : `All ${x.wins.length} win`) : <>If <span className="text-zinc-300">{name(x.wins[0]!)}</span> wins</>}{' '}
+          {x.all ? allWinText(x) : <>If <span className="text-zinc-300">{name(x.wins[0]!)}</span> wins</>}{' '}
           <ProfitText value={x.profit} money={profitMoney(money)} units={units?.[i] ? units[i].profit / unitBets!.per : null} />
         </span>
       ))}
     </div>
+  );
+}
+
+/** BT-286: under a dutch's odds, in small: what it is at if every split still playing wins. */
+export function AllWinOdds({ bets }: { bets: Bet[] }) {
+  const all = allWinOdds(bets);
+  if (!all) return null;
+  return (
+    <span className="-ml-2 block text-[10px] font-normal leading-4 text-zinc-400" title="If they all win: all it pays over the whole stake" data-testid="dutch-odds-all">
+      {all.label} {formatOdds(all.odds, 2)}
+    </span>
   );
 }
 
@@ -1288,8 +1299,9 @@ function DutchGroup({ bets, dutchId, twin, was, day, folds, selected, multi, des
         <td className={NUM} data-testid="dutch-stake" data-col="stake">
           <span className={MONEY_TEXT[money] || 'text-zinc-200'}>{ts ? <Halves one={{ value: s.stake, units: us && us.stake }} two={{ value: ts.stake, units: tus && tus.stake }} money={money} /> : us && money === 'hypothetical' ? <UnitsAndMoney units={us.stake} money={s.stake} type={money} /> : us ? formatUnits(us.stake) : formatMoney(s.stake, money)}</span>
         </td>
-        <td className={`${NUM} text-zinc-200`} data-testid="dutch-odds" data-col="odds" title="Combined odds: 1 / Σ(1/odds)">
-          {formatOdds(s.combinedOdds, 2)}
+        <td className={`${NUM} text-zinc-200`} data-col="odds" title="Combined odds: 1 / Σ(1/odds)">
+          <span data-testid="dutch-odds">{formatOdds(s.combinedOdds, 2)}</span>
+          <AllWinOdds bets={bets} />
         </td>
         <td className={NUM} data-testid="profit" data-col="profit">
           <ProfitText value={s.profit} pending={s.outcome === 'pending'} money={profitMoney(money)} units={us ? us.profit : null} twin={ts && { value: ts.profit, units: tus && tus.profit }} />
@@ -2072,8 +2084,9 @@ function DutchRungRow({ goesOn, splits, n, groupTone: rail, current, selected, o
       <td className={NUM} data-testid="dutch-stake" data-col="stake">
         <span className={MONEY_TEXT[money] || 'text-zinc-200'}>{us && money === 'hypothetical' ? <UnitsAndMoney units={us.stake} money={s.stake} type={money} /> : us ? formatUnits(us.stake) : formatMoney(s.stake, money)}</span>
       </td>
-      <td className={`${NUM} text-zinc-200`} data-testid="dutch-odds" data-col="odds" title={mixed ? "The dutch's combined odds times the single legs'" : 'Combined odds: 1 / Σ(1/odds)'}>
-        {formatOdds(voidedOdds(splits) ?? s.combinedOdds, 2)}
+      <td className={`${NUM} text-zinc-200`} data-col="odds" title={mixed ? "The dutch's combined odds times the single legs'" : 'Combined odds: 1 / Σ(1/odds)'}>
+        <span data-testid="dutch-odds">{formatOdds(voidedOdds(splits) ?? s.combinedOdds, 2)}</span>
+        <AllWinOdds bets={splits} />
       </td>
       <td className={NUM} data-testid="profit" data-col="profit">
         <ProfitText value={profitOf(splits)} pending={s.outcome === 'pending'} money={profitMoney(money)} units={ub && profitOf(ub.bets) / ub.per} />

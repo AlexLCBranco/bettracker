@@ -36,19 +36,6 @@ Blocked: waits for gauntlet GT-145
 
 A batch from the owner (2026-12-28, Claude chat, 24 numbered notes with pictures of his live apps; the bettracker ones are below). His words are in quotes. Pictures are not in the repo: what they showed is written in each item.
 
-### BT-286 — A dutch's odds if both sides win, under its normal odds
-**In short:** In the Odds column a dutch shows a second, smaller number under its odds: what it pays if both splits win.
-**Batch:** R
-**Why (owner, 2026-12-28, picture of the dutch "Acuff 2 4q ass or 9 4q pts", odds 1.47, with the line "Both win +1,94u +H$ 1.943,70"):** "find a way of telling me here what the odds would be for a double dutch win", then, picking the place: "im thinking under the actual one win odds".
-**What:**
-1. Where: the Odds cell of a dutch's main row (`src/components/BetTable.tsx`). Under "1.47", one smaller grey line: "both 2.94".
-2. The number is everything every split pays when all of them win, divided by the whole stake. The picture's dutch: 579,47 at 2.54 plus 420,53 at 3.50 pays 2.943,71 on 1.000,00, so 2.94. It comes from the same code as the "Both win" line (the `x.all` case there and in `src/components/DayRail.tsx`), never a second rule.
-3. It shows exactly where the "Both win" / "All 3 win" line shows today, and nowhere else. Three splits or more: "all 3 5.10".
-4. The column keeps its width and the row its height rule (BT-150): the second line fits under the first.
-5. A dutch drawn as a ladder's rung and the rail's detail of a dutch get the same line.
-**Tests:** unit: 2.94 for the picture's numbers; none for a dutch with no "Both win" line. e2e: the cell reads "1.47" and "both 2.94".
-**Estimate:** build ~25 min · suite ~3 min
-
 ### BT-293 — Pointing at any odds shows them both ways
 **In short:** Hovering odds anywhere in the Bets table shows a small pop-up with the decimal and the American number, like "2.00 · +100".
 **Batch:** R

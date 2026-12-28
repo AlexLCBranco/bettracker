@@ -14,6 +14,20 @@ export interface DutchIf {
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
+/** The words of the "all" case. */
+export const allWinText = (x: DutchIf) => (x.wins.length === 2 ? 'Both win' : `All ${x.wins.length} win`);
+
+/**
+ * BT-286: the odds the whole dutch is at if they all win, where there is such a case: all it pays over its whole stake.
+ * As the combined odds beside it, at the books' prices: a bonus stake counts as if it came back.
+ */
+export function allWinOdds(bets: Bet[]): { label: string; odds: number } | null {
+  const x = dutchIfs(bets.map((b) => ({ ...b, money: 'real' }))).find((i) => i.all);
+  const stake = bets.reduce((s, b) => s + b.stake, 0);
+  if (!x || !(stake > 0)) return null;
+  return { label: x.wins.length === 2 ? 'both' : `all ${x.wins.length}`, odds: (stake + x.profit) / stake };
+}
+
 export function dutchIfs(bets: Bet[]): DutchIf[] {
   const pending = bets.filter((b) => b.result === 'pending');
   if (!pending.length) return [];
