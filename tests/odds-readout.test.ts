@@ -1,6 +1,6 @@
 // BT-77: the top bar's odds converter readout.
 import { describe, expect, it } from 'vitest';
-import { oddsReadout, toAmerican } from '@/lib/oddsReadout';
+import { bothOdds, oddsReadout, toAmerican } from '@/lib/oddsReadout';
 
 const say = (t: string) => oddsReadout(t)?.text ?? null;
 
@@ -39,5 +39,14 @@ describe('odds converter readout', () => {
   it('American form of decimal odds', () => {
     expect([1.5, 1.91, 2, 3.25].map(toAmerican)).toEqual(['-200', '-110', '+100', '+225']);
     expect(toAmerican(1)).toBe('');
+  });
+});
+
+describe('BT-293: odds both ways', () => {
+  it('the decimal as shown, then the American', () => {
+    expect(['2.00', '1.76', '2.22', '1.47', '2.94', '1.8333'].map(bothOdds)).toEqual(['2.00 · +100', '1.76 · -132', '2.22 · +122', '1.47 · -213', '2.94 · +194', '1.8333 · -120']);
+  });
+  it('none without an American form', () => {
+    expect(['', '1.00', '0.95', 'no odds yet'].map(bothOdds)).toEqual([null, null, null, null]);
   });
 });

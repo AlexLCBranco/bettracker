@@ -19,6 +19,7 @@ import { Autocomplete } from './Autocomplete';
 import { useUnitsView } from './Money';
 import { NoBrainerChip } from './NoBrainer';
 import { OccasionChips } from './Occasion';
+import { Odds } from './OddsTips';
 import { SITUATION_TAG, SITUATION_TEXT, SITUATION_TONE } from './situationStyle';
 
 /** Why it was skipped: the whys typed before are offered. */
@@ -117,7 +118,7 @@ export function SkippedRow({ s, day, rail }: { s: SkippedBet; day?: string; rail
         {units && b.money === 'hypothetical' && <span className="ml-1.5 text-[11px]">{formatMoney(b.stake, b.money)}</span>}
       </td>
       <td className="whitespace-nowrap px-2 py-1.5 text-right align-top tabular-nums" data-testid="odds">
-        {s.bet.odds == null ? '' : formatOdds(b.odds, 2)}
+        {s.bet.odds != null && <Odds text={formatOdds(b.odds, 2)} />}
       </td>
       <td />
       <td className="px-2 py-1.5 align-top">

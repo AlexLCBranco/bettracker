@@ -27,6 +27,7 @@ import { SITUATION_TAG, SITUATION_TEXT, SITUATION_TONE } from './situationStyle'
 import { chainPill, rungWord } from '@/lib/cards';
 import { betResultLabel, cashoutLabel, cashoutLine, readCashout, type CashoutMode } from '@/lib/cashout';
 import { useCashoutMode } from './useCashoutMode';
+import { Odds, oddsTip } from './OddsTips';
 import { RESULT_LABEL, RESULTS, SITUATIONS, type Bet, type BetInput, type Leg, type Result, type Situation, type WouldHave, type Money } from '@/lib/types';
 import { WouldaChip } from './Woulda';
 import { useUnitsView } from './Money';
@@ -1125,8 +1126,8 @@ export function AllWinOdds({ bets }: { bets: Bet[] }) {
   const all = allWinOdds(bets);
   if (!all) return null;
   return (
-    <span className="-ml-2 block text-[10px] font-normal leading-4 text-zinc-400" title="If they all win: all it pays over the whole stake" data-testid="dutch-odds-all">
-      {all.label} {formatOdds(all.odds, 2)}
+    <span className="-ml-2 block text-[10px] font-normal leading-4 text-zinc-400" data-testid="dutch-odds-all">
+      {all.label} <Odds text={formatOdds(all.odds, 2)} hint="If they all win: all it pays over the whole stake" under />
     </span>
   );
 }
@@ -1300,7 +1301,7 @@ function DutchGroup({ bets, dutchId, twin, was, day, folds, selected, multi, des
           <span className={MONEY_TEXT[money] || 'text-zinc-200'}>{ts ? <Halves one={{ value: s.stake, units: us && us.stake }} two={{ value: ts.stake, units: tus && tus.stake }} money={money} /> : us && money === 'hypothetical' ? <UnitsAndMoney units={us.stake} money={s.stake} type={money} /> : us ? formatUnits(us.stake) : formatMoney(s.stake, money)}</span>
         </td>
         <td className={`${NUM} text-zinc-200`} data-col="odds" title="Combined odds: 1 / Σ(1/odds)">
-          <span data-testid="dutch-odds">{formatOdds(s.combinedOdds, 2)}</span>
+          <Odds text={formatOdds(s.combinedOdds, 2)} hint="Combined odds: 1 / Σ(1/odds)" testId="dutch-odds" />
           <AllWinOdds bets={bets} />
         </td>
         <td className={NUM} data-testid="profit" data-col="profit">
@@ -1438,6 +1439,7 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, folds, selected,
   // BT-228: a ladder's own words; the row's rail keeps the usual colours
   const pill = chainPill(s, unitsView);
   const money = bets[0]!.money;
+  const oddsHint = [s.baseStake !== s.stake ? `The bets' odds multiplied, the dutch split counted on the whole dutch's stake (${formatMoney(s.baseStake, money)})` : "The bets' odds multiplied (a dutch leg at its combined odds, a void counts 1.00)", s.outcome === 'lost' && `would have paid ${formatMoney(chainWouldPay(raw, allBets), profitMoney(money))}`].filter(Boolean).join(' · ');
   const key = `rollover:${rolloverId}`;
   // BT-200: "Hide legs" folds a ladder's rungs, not the ladder
   const unfolded = folds.isOpen(key, true, isLadder(raw));
@@ -1785,9 +1787,9 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, folds, selected,
         <td className={NUM} data-testid="rollover-stake" data-col="stake" title={adds.length ? "The first bet's stake and the money added since: the rolled stakes are the same money" : "The first bet's stake: the rolled stakes are the same money"}>
           <span className={MONEY_TEXT[money] || 'text-zinc-200'}>{ts ? <Halves one={{ value: s.stake, units: us && us.stake }} two={{ value: ts.stake, units: tus && tus.stake }} money={money} /> : us && money === 'hypothetical' ? <UnitsAndMoney units={us.stake} money={s.stake} type={money} /> : us ? formatUnits(us.stake) : formatMoney(s.stake, money)}</span>
         </td>
-        <td className={`${NUM} text-zinc-200`} data-testid="rollover-odds" data-col="odds" title={[s.baseStake !== s.stake ? `The bets' odds multiplied, the dutch split counted on the whole dutch's stake (${formatMoney(s.baseStake, money)})` : "The bets' odds multiplied (a dutch leg at its combined odds, a void counts 1.00)", s.outcome === 'lost' && `would have paid ${formatMoney(chainWouldPay(raw, allBets), profitMoney(money))}`].filter(Boolean).join(' · ')}>
+        <td className={`${NUM} text-zinc-200`} data-testid="rollover-odds" data-col="odds" title={oddsHint}>
           {/* BT-118: what it was going for, whatever the result */}
-          {formatOdds(chainTotalOdds(raw, allBets), 2)}
+          <Odds text={formatOdds(chainTotalOdds(raw, allBets), 2)} hint={oddsHint} />
         </td>
         <td className={NUM} data-testid="profit" data-col="profit">
           <ProfitText value={s.profit} pending={chainPending(s.outcome)} money={profitMoney(money)} units={us ? us.profit : null} twin={ts && { value: ts.profit, units: tus && tus.profit }} />
@@ -2043,6 +2045,7 @@ function DutchRungRow({ goesOn, splits, n, groupTone: rail, current, selected, o
   const us = ub && perUnit(dutchSummary(ub.bets), ub.per, ['stake', 'profit']);
   const tone = groupTone(s.outcome);
   const ish = isDutchIsh(splits);
+  const oddsHint = mixed ? "The dutch's combined odds times the single legs'" : 'Combined odds: 1 / Σ(1/odds)';
   const profitOf = (bets: Bet[]) => bets.reduce((t, b) => t + ownProfit(b), 0);
   const multiWin = multiWinLabel(splits);
   // BT-201: marked as a whole, as a dutch outside a ladder
@@ -2084,8 +2087,8 @@ function DutchRungRow({ goesOn, splits, n, groupTone: rail, current, selected, o
       <td className={NUM} data-testid="dutch-stake" data-col="stake">
         <span className={MONEY_TEXT[money] || 'text-zinc-200'}>{us && money === 'hypothetical' ? <UnitsAndMoney units={us.stake} money={s.stake} type={money} /> : us ? formatUnits(us.stake) : formatMoney(s.stake, money)}</span>
       </td>
-      <td className={`${NUM} text-zinc-200`} data-col="odds" title={mixed ? "The dutch's combined odds times the single legs'" : 'Combined odds: 1 / Σ(1/odds)'}>
-        <span data-testid="dutch-odds">{formatOdds(voidedOdds(splits) ?? s.combinedOdds, 2)}</span>
+      <td className={`${NUM} text-zinc-200`} data-col="odds" title={oddsHint}>
+        <Odds text={formatOdds(voidedOdds(splits) ?? s.combinedOdds, 2)} hint={oddsHint} testId="dutch-odds" />
         <AllWinOdds bets={splits} />
       </td>
       <td className={NUM} data-testid="profit" data-col="profit">
@@ -2147,7 +2150,7 @@ function SoloRungRow({ b, goesOn, twin, n, groupTone: rail, current, selected, o
         </span>
       </td>
       <td className={`${NUM} text-zinc-200`} data-testid="rung-odds" data-col="odds">
-        {formatOdds(b.odds)}
+        <Odds text={formatOdds(b.odds)} />
       </td>
       <td className={NUM} data-testid="rung-profit" data-col="profit">
         <ProfitText value={ownProfit(b)} pending={b.result === 'pending'} money={profitMoney(b.money)} unitSize={b.unitSize} twin={twin && { value: ownProfit(twin), units: twinUnits }} />
@@ -2497,7 +2500,7 @@ function BetRow({ b, twin, was, folds, selected, multi, desc, select, settle, sp
                 ),
               },
               startPart(start),
-              !!times && { text: `${formatOdds(b.odds / times, 2)} × ${formatOdds(times, 2)}`, node: <span title="Its own odds, times the single legs of the rung">{formatOdds(b.odds / times, 2)} × {formatOdds(times, 2)}</span> },
+              !!times && { text: `${formatOdds(b.odds / times, 2)} × ${formatOdds(times, 2)}`, node: <span><Odds text={formatOdds(b.odds / times, 2)} hint="Its own odds" /> × <Odds text={formatOdds(times, 2)} hint="The single legs of the rung" /></span> },
               combo && indent && !link?.head && !singles.length && {
                 text: `Combo ×${b.legs.length}`,
                 node: (
@@ -3121,6 +3124,7 @@ function Cell(props: CellProps) {
         tabIndex={0}
         aria-label={`Edit ${props.label}`}
         title={props.title ?? 'Double click to edit'}
+        {...(props.kind === 'odds' ? oddsTip(props.value, props.title) : {})}
         className={`${props.inline ? '-mx-1 inline px-1' : props.flow ? 'inline' : props.right ? '-mr-1 block pr-1' : 'block'} min-h-4 cursor-text rounded hover:bg-zinc-800 ${props.bare || props.extraClass ? '' : 'text-zinc-200'} ${props.extraClass ?? ''}`}
         onDoubleClick={start}
         onKeyDown={(e) => {

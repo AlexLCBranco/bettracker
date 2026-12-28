@@ -36,17 +36,6 @@ Blocked: waits for gauntlet GT-145
 
 A batch from the owner (2026-12-28, Claude chat, 24 numbered notes with pictures of his live apps; the bettracker ones are below). His words are in quotes. Pictures are not in the repo: what they showed is written in each item.
 
-### BT-293 — Pointing at any odds shows them both ways
-**In short:** Hovering odds anywhere in the Bets table shows a small pop-up with the decimal and the American number, like "2.00 · +100".
-**Batch:** R
-**Why (owner, 2026-12-28, picture of the Odds column: 2.22, 1.76, 2.02, 1.99, 1.66):** "if i hover over these odds i should get both versions of them decimals like 2 and the stupid american way like +100".
-**What:**
-1. Every odds number of the Bets table (a bet, a split, a leg, a rung, BT-286's "both" line) and of the "Tonight" panel's detail: on hover and on keyboard focus, "1.76 · -132".
-2. American from decimal: 2.00 or more is "+" (decimal minus 1, times 100); under 2.00 is "-" (100 divided by decimal minus 1); rounded to a whole number. 2.00 is "+100". If `src/lib` already turns odds one way or the other (quick add takes "+220"), use that code.
-3. Nothing on the row moves or changes width; the pop-up never covers the number it is about.
-**Tests:** unit: 2.00 → +100, 1.76 → -132, 2.22 → +122, 1.47 → -213, 2.94 → +194. e2e: hover an odds cell → both numbers.
-**Estimate:** build ~20 min · suite ~3 min
-
 ### BT-288 — "got 1 of 4 · 11 → 12": a shorter line after a bet on part of a game
 **In short:** The grey line after a bet on part of a game says what he got out of what he needed, then where he started and ended: "got 1 of 4 · 11 → 12".
 **Batch:** S

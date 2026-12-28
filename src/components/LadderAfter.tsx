@@ -7,7 +7,7 @@ import { formatMoney } from '@/lib/money';
 import { PICK_RESULTS, type Bet, type PickResult, type PlannedPick } from '@/lib/types';
 import { useApp } from './AppProvider';
 import { MarkBar } from './LadderBars';
-import { PlanForm, PlannedDay, plannedOdds } from './LadderPlan';
+import { PlanForm, PlannedDay, PlannedOdds } from './LadderPlan';
 import type { Rollover } from './useRollover';
 
 const RESULT: Record<PickResult, { label: string; on: string }> = {
@@ -60,7 +60,7 @@ export function LadderAfter({ chain, rollover }: { chain: Bet[]; rollover: Rollo
             <button type="button" className="min-w-0 text-left text-zinc-200 [overflow-wrap:anywhere] hover:underline" title="Change it" onClick={() => setTyping(p.id)}>
               {p.selection}
             </button>
-            <span className="tabular-nums text-zinc-400">{plannedOdds(p)}</span>
+            <span className="tabular-nums text-zinc-400"><PlannedOdds p={p} /></span>
             <PlannedDay date={p.date} settled={!!p.result} />
             {state === 'lost' ? (
               <span className="text-red-400">→ ✕</span>

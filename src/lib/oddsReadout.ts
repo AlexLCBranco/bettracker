@@ -11,6 +11,12 @@ export function toAmerican(decimal: number): string {
   return decimal >= 2 ? `+${Math.round((decimal - 1) * 100)}` : `-${Math.round(100 / (decimal - 1))}`;
 }
 
+/** BT-293: odds as shown, both ways: "1.76" → "1.76 · -132"; null when there is no American form (1.00 or less, no odds). */
+export function bothOdds(shown: string): string | null {
+  const american = toAmerican(Number(shown));
+  return american ? `${shown} · ${american}` : null;
+}
+
 export interface OddsReadout {
   text: string;
   /** false: something typed could not be read. */

@@ -9,6 +9,7 @@ import { useApp } from './AppProvider';
 import { Autocomplete } from './Autocomplete';
 import { DateField } from './DateField';
 import { OddsInput } from './OddsInput';
+import { Odds } from './OddsTips';
 import { AddMoneyForm } from './LadderMoney';
 import { SkipAsk, SkipWhy } from './Skipped';
 import { skipPick } from '@/lib/skipForm';
@@ -70,7 +71,7 @@ export function LadderPlan({ chain, state, rollover, onGoal }: { chain: Bet[]; s
             <button type="button" className="min-w-0 text-left text-zinc-200 [overflow-wrap:anywhere] hover:underline" title="Change it" onClick={() => setTyping(p.id)}>
               {p.selection}
             </button>
-            <span className="tabular-nums text-zinc-400">{plannedOdds(p)}</span>
+            <span className="tabular-nums text-zinc-400"><PlannedOdds p={p} /></span>
             <PlannedDay date={p.date} />
             <span className="ml-auto flex gap-1">
               <button type="button" className="rounded px-1.5 font-semibold text-indigo-200 hover:bg-indigo-600/30" title={PLACE[state].title} onClick={() => rollover.placePlanned(chain, p)}>
@@ -91,7 +92,7 @@ export function LadderPlan({ chain, state, rollover, onGoal }: { chain: Bet[]; s
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pr-2">
           {outlook && (
             <span className="text-zinc-400" data-testid="plan-outlook">
-              With the planned: {formatOdds(outlook.odds, 2)}, pays {formatMoney(outlook.amount, outlook.money)} if it all wins
+              With the planned: <Odds text={formatOdds(outlook.odds, 2)} />, pays {formatMoney(outlook.amount, outlook.money)} if it all wins
             </span>
           )}
           {picks.length > 1 && (
@@ -142,7 +143,7 @@ export function LadderPlan({ chain, state, rollover, onGoal }: { chain: Bet[]; s
   );
 }
 
-export const plannedOdds = (p: PlannedPick) => (p.odds == null ? 'no odds yet' : `@ ${formatOdds(p.odds, 2)}`);
+export const PlannedOdds = ({ p }: { p: PlannedPick }) => (p.odds == null ? 'no odds yet' : <>@ <Odds text={formatOdds(p.odds, 2)} /></>);
 
 /** A planned pick's game day, amber once it has passed (not when its result is in). */
 export function PlannedDay({ date, settled = false }: { date: string; settled?: boolean }) {

@@ -43,7 +43,8 @@ import { WatchButtons } from './Watched';
 import { watchGames, watchKey } from '@/lib/watched';
 import { ConfidenceMark } from './Confidence';
 import { DayNoteBlock } from './DayNote';
-import { plannedOdds } from './LadderPlan';
+import { PlannedOdds } from './LadderPlan';
+import { Odds } from './OddsTips';
 import { AngleLines } from './AngleLines';
 import { BoxCheckMark, Extras } from './Extras';
 import { minutesText } from '@/lib/minutes';
@@ -227,7 +228,7 @@ function Day({ bets: saved, game, onGame }: { bets: Bet[]; game: string | null; 
             {planned.map((p) => (
               <li key={p.id} className="flex items-baseline gap-2" data-testid="rail-pick">
                 <span className="min-w-0 flex-1 text-zinc-200 [overflow-wrap:anywhere]">{p.selection}</span>
-                <span className="shrink-0 text-xs tabular-nums text-zinc-500">{plannedOdds(p)}</span>
+                <span className="shrink-0 text-xs tabular-nums text-zinc-500"><PlannedOdds p={p} /></span>
                 <button type="button" className="shrink-0 rounded px-1.5 text-xs font-semibold text-indigo-200 hover:bg-indigo-600/30" title="Open the bet form with it; saving the bet takes it off the plan" onClick={() => openNew(pickForm([p]), undefined, undefined, undefined, p)}>
                   Place
                 </button>
@@ -339,7 +340,7 @@ function BetDetail({ row, bets: shown, onClose, onOpen }: { row: BetRow; bets: B
 
       <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5" data-testid="rail-figures">
         <Line label="Stake" title={row.kind === 'rollover' ? 'The first stake: the only money put in' : 'The stake'} testId="rail-bet-stake">
-          <span className={MONEY_TEXT[card.money] || 'text-zinc-100'}>{card.stake}</span> <span className="font-normal text-zinc-400">@ {card.odds}</span>
+          <span className={MONEY_TEXT[card.money] || 'text-zinc-100'}>{card.stake}</span> <span className="font-normal text-zinc-400">@ <Odds text={card.odds} hint={card.oddsTitle} /></span>
           {row.kind === 'dutch' && <AllWinOdds bets={bets} />}
         </Line>
         {win != null && (

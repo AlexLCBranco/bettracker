@@ -22,6 +22,7 @@ import { DutchFormModal } from './DutchFormModal';
 import { useMoneyScope, useUnitsView, ViewMenu } from './Money';
 import { usePageArrows } from './useView';
 import { QuickAdd } from './QuickAdd';
+import { OddsTips } from './OddsTips';
 import { focusOddsBox, ODDS_KEY, OddsBox } from './OddsBox';
 import { isUndoKey } from '@/lib/undo';
 import { CHANNEL, tabLock } from '@/lib/oneTab';
@@ -216,6 +217,7 @@ function Frame({ children }: { children: ReactNode }) {
           )}
         </div>
       )}
+      <OddsTips />
       <ResultOffer />
       <ResultsIn />
       <SiteVersion />

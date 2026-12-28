@@ -269,6 +269,7 @@ the whole website, but a redesign wider than a backlog item asks for is talked t
   put on a ladder is the ladder's, not the dutch's (BT-138, next line).
   No settled bets → "-", never NaN.
 - A dutch's odds if every split wins (BT-286): `allWinOdds` (`src/lib/dutchIfs.ts`), there only while the "Both win" line is (the same case), drawn by `AllWinOdds` (`BetTable.tsx`). At the books' prices, so a bonus dutch compares with its combined odds.
+- Odds both ways (BT-293, `src/components/OddsTips.tsx`): one pop-up for the app, drawn in `Shell`; odds on a page only carry `oddsTip` (a box to edit) or are drawn with `Odds`. What their tooltip would say goes in `hint`, the pop-up's second line, never a `title` on the number. New odds in the Bets table use them.
 - A units total (BT-190): never divide bets by their unit size and add those up. `asUnitBets` (`src/lib/units.ts`) gives `{ bets, per }`: run the money function on `bets`, then divide what it gives by `per` once (`perUnit`, `summarizeUnits`).
 - Football in the rail (BT-191, `src/lib/mySlate.ts`, `src/components/useMySlate.ts`): footykit's My Slate stars, read (never written) from `fk:picks:v1` in localStorage, which bettracker shares under gauntlet-home, with the matches from `/football/data/snapshot.json` (one request a page load, none without a star). Never the whole football day.
   Its sport chips (`shownGames` in `src/lib/dayRail.ts`) hide games with no bet only.

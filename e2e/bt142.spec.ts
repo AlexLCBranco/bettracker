@@ -47,7 +47,7 @@ test('plan a bet with no odds, change it, place it, undo; nothing counts it', as
     // the same columns as the bets: the odds end where theirs do, nothing runs over the pick
     const right = async (l: ReturnType<typeof page.locator>) => l.evaluate((e) => Math.round(e.getBoundingClientRect().right));
     const head = page.getByTestId('bet-table').locator('th', { hasText: 'Odds' });
-    for (const i of [0, 1]) expect(await right(rows.nth(i).locator('td').nth(3).locator('span'))).toBeLessThanOrEqual(await right(head));
+    for (const i of [0, 1]) expect(await right(rows.nth(i).locator('td').nth(3).locator('span').first())).toBeLessThanOrEqual(await right(head));
     if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
 
     await page.reload();
