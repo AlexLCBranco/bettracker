@@ -5,7 +5,7 @@
 
 import { parseOdds, type OddsFormat } from './money';
 import type { OvertimeMark } from './overtime';
-import type { Result } from './types';
+import type { LabelInjury, Result } from './types';
 
 /** BT-198: what else the leg a line was copied from says (src/lib/dutchCopy.ts). */
 export interface LegCopy {
@@ -30,6 +30,7 @@ export interface SplitCopy {
   labelWhy: string;
   /** Missing in a calculation saved before BT-216. */
   labelReasons?: string[];
+  labelInjury?: LabelInjury | null;
 }
 
 export interface LegText {

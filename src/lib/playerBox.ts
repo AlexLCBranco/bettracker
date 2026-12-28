@@ -10,7 +10,7 @@ import { statIn } from './bigSwings';
 import { countsOf } from './had';
 import { normalize } from './normalize';
 import { guessPart, PART_LABEL, readPart, type GamePart } from './part';
-import { addsUp, clockOf, minutesOn, stintsOf } from './stints';
+import { addsUp, clockOf, gameClock, minutesOn, startOf, stintsOf } from './stints';
 import type { Leg, MinutesFact } from './types';
 
 /** The stats read, in the order a sum is said, with his words for them (the keys are `statIn`'s). */
@@ -211,6 +211,16 @@ export function playersNamed(players: BoxPlayer[], names: string[]): BoxPlayer[]
   const typed = names.map(wordsOf);
   const full = players.filter((p) => typed.some((t) => t.join(' ') === wordsOf(p.name).join(' ')));
   return full.length ? full : players.filter((p) => typed.some((t) => fits(t, wordsOf(p.name))));
+}
+
+/**
+ * BT-289: when a player left a game for good, by its substitutions: the last moment he was on the floor. Null when he was on it at the
+ * end, when his stretches do not add up to his minutes, and when the name is not one player's.
+ */
+export function leftAt(names: string[], boxes: BoxScores): string | null {
+  const found = Object.values(boxes).flatMap((box) => playersNamed(box.players, names).map((player) => ({ box, player })));
+  const last = found.length === 1 ? found[0]!.player.on?.at(-1)?.[1] : undefined;
+  return last == null || last >= startOf(found[0]!.box.periods + 1) ? null : gameClock(last, true);
 }
 
 /** A player's line as a leg says it. */

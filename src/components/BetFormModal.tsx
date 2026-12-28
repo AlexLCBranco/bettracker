@@ -37,6 +37,7 @@ import { SkipWhy } from './Skipped';
 import { formToSkip, newSkip } from '@/lib/skipForm';
 import { SKIP_RESULTS, type SkipResult } from '@/lib/skippedBets';
 import { ToneToggle, WhyBox } from './Annotator';
+import { isInjuryLabel } from '@/lib/injury';
 import { isBullshitLabel } from '@/lib/labelReasons';
 import { COACHING_LABEL } from '@/lib/labelStarters';
 import { normalize } from '@/lib/normalize';
@@ -64,6 +65,7 @@ import { DateField } from './DateField';
 import { useGameNight } from './useGameNight';
 import { FORM_WINDOW, FormBar } from './FormBar';
 import { TwiceLine, TwiceTick } from './TwiceTick';
+import { InjuryBox } from './InjuryBox';
 import { ReasonsBox } from './ReasonsBox';
 import { useTwice } from './useTwice';
 import { useRemoved } from './useRemoved';
@@ -155,6 +157,8 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
   });
   const nightDate = night.value;
   const f = useMemo<BetForm>(() => (nightDate === raw.gameDate ? raw : { ...raw, gameDate: nightDate }), [raw, nightDate]);
+  // BT-289: a bet opened with the label on it is not filled in by itself: opening one changes nothing
+  const [hurtBefore] = useState(() => isInjuryLabel(f.label));
   // BT-266: the bet text follows the legs while `betText` is empty; emptied by hand, it is back when the box is left
   const [textEmptied, setTextEmptied] = useState(false);
   const textNow = autoText(f);
@@ -1112,6 +1116,10 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
           {/* BT-110: why this bet got its label (one line, optional, shown on hovering the chip) */}
           {f.label.trim() && <WhyBox ref={whyRef} className="w-full" value={f.labelWhy ?? ''} onChange={(v) => set('labelWhy', v)} />}
           <ReasonsBox label={f.label} value={f.labelReasons ?? []} onChange={(v) => set('labelReasons', v)} focusFirst={bullshitPicked} />
+          <InjuryBox label={f.label} value={f.labelInjury ?? null} onChange={(v) => set('labelInjury', v)} fill={!hurtBefore} on={() => {
+            const v = formToBet(f);
+            return v.ok ? [{ ...v.value, id: '' } as Bet] : [];
+          }} />
           </div>
           {f.type === 'solo' && (
             <L label="What happened">

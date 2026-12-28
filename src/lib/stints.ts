@@ -19,11 +19,12 @@ export interface TimedPlay {
 
 const QUARTER = 720;
 /** Seconds played when a period begins (1 up; the fifth is the first overtime). */
-const startOf = (period: number) => (period <= 4 ? (period - 1) * QUARTER : 4 * QUARTER + (period - 5) * 300);
+export const startOf = (period: number) => (period <= 4 ? (period - 1) * QUARTER : 4 * QUARTER + (period - 5) * 300);
 
-/** "Q3 4:12", "OT 2:10", "2OT 0:30": the game clock at so many seconds played. */
-export function gameClock(played: number): string {
-  const period = played < 4 * QUARTER ? Math.floor(played / QUARTER) + 1 : 5 + Math.floor((played - 4 * QUARTER) / 300);
+/** "Q3 4:12", "OT 2:10", "2OT 0:30": the game clock at so many seconds played. `end`: between two periods it is the end of the first ("Q1 0:00"). */
+export function gameClock(played: number, end = false): string {
+  const at = end ? played - 1 : played;
+  const period = at < 4 * QUARTER ? Math.floor(at / QUARTER) + 1 : 5 + Math.floor((at - 4 * QUARTER) / 300);
   const left = startOf(period + 1) - played;
   return `${period <= 4 ? `Q${period}` : period === 5 ? 'OT' : `${period - 4}OT`} ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
 }

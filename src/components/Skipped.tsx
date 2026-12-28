@@ -102,7 +102,7 @@ export function SkippedRow({ s, day, rail }: { s: SkippedBet; day?: string; rail
             </button>
             {b.noBrainer && <NoBrainerChip />}
             <OccasionChips tags={occasionTags(b)} />
-            {b.label && <LabelChip label={b.label} why={whyText(b.label, b.labelReasons, b.labelWhy)} />}
+            {b.label && <LabelChip label={b.label} why={whyText(b.label, b.labelReasons, b.labelWhy)} injury={b.labelInjury} />}
           </div>
         </div>
         <div className="text-xs leading-5 text-zinc-300 [overflow-wrap:anywhere]" data-testid="skip-why">

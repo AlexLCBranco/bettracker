@@ -80,6 +80,14 @@ export interface MinutesFact {
   at?: number | null;
 }
 
+/** BT-289: each one optional. `left`: "Q2 4:10"; `box`: that was read from the box score, not typed. */
+export interface LabelInjury {
+  who?: string;
+  left?: string;
+  box?: true;
+  words?: string;
+}
+
 export interface Bet {
   id: string;
   book: string;
@@ -133,6 +141,8 @@ export interface Bet {
   labelWhy?: string;
   /** BT-216: the reasons ticked under UNDENIABLE BULLSHIT (src/lib/labelReasons.ts); empty or missing = none. */
   labelReasons?: string[];
+  /** BT-289: who got hurt and when he left, under the INJURY label (src/lib/injuryInfo.ts); null or missing = nothing said. */
+  labelInjury?: LabelInjury | null;
   /** BT-87: "Bank it if it wins": banked for a rollover by itself once it is settled as won; false / missing = off. */
   bankOnWin?: boolean;
   /** BT-44: marked as a "no brainer" (its own on/off mark, separate from the label); false on older bets. A combination's: every leg is one. */

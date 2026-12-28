@@ -6,9 +6,10 @@
 
 import { normalize } from './autocomplete';
 import { joinLabelLink } from './labelLink';
+import { injuryFor, sameInjury } from './injuryInfo';
 import { reasonsFor, sameReasons } from './labelReasons';
 import { cleanWhy } from './labelWhy';
-import type { Bet, BetInput, Leg, Result } from './types';
+import type { Bet, BetInput, LabelInjury, Leg, Result } from './types';
 import { factsMark } from './facts';
 import { countsOf, hadMark } from './had';
 import { bareLine, meets, partLine } from './line';
@@ -156,6 +157,8 @@ export interface ActualsEdit {
   labelWhy?: string;
   /** BT-216: the reasons ticked under it, set with it. */
   labelReasons?: string[];
+  /** BT-289: who got hurt and when he left, set with it. */
+  labelInjury?: LabelInjury | null;
   legs?: LegEdit[];
 }
 
@@ -198,6 +201,8 @@ export function planActuals(group: Bet[], edit: ActualsEdit): { id: string; patc
     if (labelled.has(b.id) && edit.labelWhy !== undefined && why !== (orig.labelWhy ?? '')) patch.labelWhy = why;
     const reasons = reasonsFor(label, edit.labelReasons);
     if (labelled.has(b.id) && edit.labelReasons !== undefined && !sameReasons(reasons, orig.labelReasons)) patch.labelReasons = reasons;
+    const injury = injuryFor(label, edit.labelInjury);
+    if (labelled.has(b.id) && edit.labelInjury !== undefined && !sameInjury(injury, orig.labelInjury)) patch.labelInjury = injury;
     if (Object.keys(patch).length) out.push({ id: b.id, patch });
   }
   return out;

@@ -3,7 +3,7 @@
 import { autoBankable } from './autoBank';
 import { formatDate, parseDateInput, todayISO } from './dates';
 import { formatOdds, oddsFromText, parseNumber } from './money';
-import type { Bet, BetInput, BetType, Money, Result, Situation } from './types';
+import type { Bet, BetInput, BetType, Money, Result, Situation, LabelInjury } from './types';
 import { validateBet, type Validated } from './validate';
 import { NO_UNITS, readStake, type UnitSizes } from './units';
 import { normalize } from './normalize';
@@ -71,6 +71,7 @@ export interface BetForm {
   /** BT-110: why the bet got its label (one line, optional). */
   labelWhy?: string;
   labelReasons?: string[];
+  labelInjury?: LabelInjury | null;
   actual: string;
   /** BT-44: the no brainer mark. */
   noBrainer: boolean;
@@ -264,6 +265,7 @@ export function formFromBet(b: Bet): BetForm {
     label: b.label,
     labelWhy: b.labelWhy ?? '',
     labelReasons: b.labelReasons ?? [],
+    labelInjury: b.labelInjury ?? null,
     actual: solo?.actual ?? '',
     noBrainer: b.noBrainer,
     confidence: b.confidence ?? null,
@@ -294,6 +296,7 @@ export function duplicateForm(b: Bet, today = todayISO()): BetForm {
     label: '',
     labelWhy: '',
     labelReasons: [],
+    labelInjury: null,
     actual: '',
     // BT-281: it is placed now, not when that one was
     minIn: '',
@@ -404,6 +407,7 @@ export function formToBet(form: BetForm, today = todayISO(), sizes: UnitSizes = 
     label: f.label,
     labelWhy: f.labelWhy ?? '',
     labelReasons: f.labelReasons ?? [],
+    labelInjury: f.labelInjury ?? null,
     noBrainer: f.noBrainer,
     confidence: f.confidence ?? null,
     tvGame: !!f.tvGame,

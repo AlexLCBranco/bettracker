@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { Field } from '@/lib/autocomplete';
-import { cutDraftParts, draftOnlyLive, draftPart, logDraft, planDutchEdit, resolvedBooks, resolvedPicks, type DraftLeg, type DutchDraft, type DutchDraftRow, type PickField, type ResolvedPick } from '@/lib/dutch';
+import { cutDraftParts, draftOnlyLive, draftPart, draftToBets, logDraft, planDutchEdit, resolvedBooks, resolvedPicks, type DraftLeg, type DutchDraft, type DutchDraftRow, type PickField, type ResolvedPick } from '@/lib/dutch';
 import { outcomeTable, splitTotal } from '@/lib/dutching';
 import { formatMoney, formatOdds, oddsFromText } from '@/lib/money';
 import { RESULT_LABEL, RESULTS, type Bet, type BetInput, type Money, type Result } from '@/lib/types';
@@ -33,6 +33,7 @@ import { PART_LABEL, PARTS, type GamePart } from '@/lib/part';
 import { dutchMarket, followsSelections, withoutMarkets } from '@/lib/dutchMarket';
 import { FORM_WINDOW, FormBar } from './FormBar';
 import { TwiceLine, TwiceTick } from './TwiceTick';
+import { InjuryBox } from './InjuryBox';
 import { ReasonsBox } from './ReasonsBox';
 import { useTwice } from './useTwice';
 import { useRemoved } from './useRemoved';
@@ -95,6 +96,11 @@ function Body() {
   // BT-198: a copy of a logged dutch, for a ladder: its results, labels, name and notes are here to change
   const { copied } = d;
   const original = useDropOriginal(copied ? [{ ids: bets.filter((b) => b.dutchId === copied.dutch).map((b) => b.id), name: copied.name }] : []);
+  /** BT-289: the splits as bets, for who and which games they are on. */
+  const drawn = (): Bet[] => {
+    const v = draftToBets(d, '', 'draft');
+    return v.ok ? v.value.map((b) => ({ ...b, id: '' }) as Bet) : [];
+  };
   const setNote = (patch: DutchNotePatch) => setD((x) => ({ ...x, note: { ...x.note, ...patch } }));
   // on a rung being played its own legs are still to come: a split of it is not cashed out yet
   const results = d.rung ? LEG_RESULTS : RESULTS;
@@ -239,7 +245,7 @@ function Body() {
         // the new splits first: refused, the rung stays as it was
         const made = await createMany(rungTwin ? rest.flatMap((i, k) => tied(i, restToo[k]!)) : rest);
         // the rung keeps a label of its own; else the copied split's goes on it
-        const labelled = (r: Bet, i: BetInput): Partial<BetInput> => ({ ...firstSplitPatch(i), ...(i.label && !r.label ? { label: i.label, labelWhy: i.labelWhy, labelReasons: i.labelReasons } : {}) });
+        const labelled = (r: Bet, i: BetInput): Partial<BetInput> => ({ ...firstSplitPatch(i), ...(i.label && !r.label ? { label: i.label, labelWhy: i.labelWhy, labelReasons: i.labelReasons, labelInjury: i.labelInjury } : {}) });
         const mine = await update(rung.id, labelled(rung, first!), {});
         return [mine, ...(rungTwin ? [await update(rungTwin.id, labelled(rungTwin, firstToo!), {})] : []), ...made];
       });
@@ -495,6 +501,7 @@ function Body() {
                           </span>
                           {r.label?.trim() && <input className="field w-56 py-0.5 text-xs" value={r.labelWhy ?? ''} maxLength={200} onChange={(e) => setRow(i, { labelWhy: e.target.value })} placeholder="Why this label" aria-label={`Selection ${i + 1} label why`} />}
                           <ReasonsBox label={r.label ?? ''} value={r.labelReasons ?? []} onChange={(v) => setRow(i, { labelReasons: v })} name={`Selection ${i + 1} reasons`} />
+                          <InjuryBox label={r.label ?? ''} value={r.labelInjury ?? null} onChange={(v) => setRow(i, { labelInjury: v })} fill={false} on={() => drawn().slice(i, i + 1)} name={`Selection ${i + 1} injury details`} />
                         </div>
                       </td>
                     </tr>
@@ -606,6 +613,7 @@ function Body() {
             </L>
             <div>
               <ReasonsBox label={d.note?.label ?? ''} value={d.note?.labelReasons ?? []} onChange={(v) => setNote({ labelReasons: v })} name="Dutch reasons" />
+              <InjuryBox label={d.note?.label ?? ''} value={d.note?.labelInjury ?? null} onChange={(v) => setNote({ labelInjury: v })} fill={false} on={drawn} name="Dutch injury details" />
             </div>
             {(['preAnalysis', 'liveAnalysis', 'postAnalysis'] as const).map((k) => (
               <L key={k} label={NOTE_LABEL[k]}>

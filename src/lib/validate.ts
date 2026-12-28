@@ -16,6 +16,7 @@ import { earlyRule } from './earlyLead';
 import { factsMark, withoutLead } from './facts';
 import { hadMark, readHad } from './had';
 import { readMinIn } from './minutes';
+import { injuryFor } from './injuryInfo';
 import { reasonsFor } from './labelReasons';
 import { cleanWhy } from './labelWhy';
 import { autoBankable, dutchSplitBankable } from './autoBank';
@@ -182,6 +183,7 @@ export function validateBet(raw: unknown): Validated {
       labelWhy: str(r.label).trim() ? cleanWhy(r.labelWhy) : '',
       // BT-216: the reasons go with their label
       labelReasons: reasonsFor(str(r.label), r.labelReasons),
+      labelInjury: injuryFor(str(r.label), r.labelInjury),
       // BT-44: a missing mark (older files and clients) is off
       noBrainer: marks.noBrainer,
       confidence,

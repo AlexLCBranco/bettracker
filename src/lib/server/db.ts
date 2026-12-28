@@ -15,6 +15,7 @@ import { isPPSize, readLowestBets, withLowest, type LowestBets } from '../ppSize
 import { asSolo } from '../games';
 import { repairLegs } from '../settle';
 import type { GameLink } from '../gameLinks';
+import { cleanInjury, injuryFor, injuryJSON, sameInjury } from '../injuryInfo';
 import { cleanReasons, reasonsJSON, sameReasons } from '../labelReasons';
 import { applyDutchPatch, isDutchType, noteReasons, toDutchNotes, type DutchNote, type DutchNotePatch, type DutchNotes } from '../dutchNotes';
 import { nameCasing, type NameCasing } from '../tidy';
@@ -99,7 +100,8 @@ const SCHEMA = [
     angle TEXT,
     pair TEXT,
     label_reasons TEXT,
-    cancelled TEXT
+    cancelled TEXT,
+    label_injury TEXT
   )`,
   `CREATE TABLE IF NOT EXISTS legs (
     id TEXT PRIMARY KEY,
@@ -193,7 +195,8 @@ const SCHEMA = [
     name TEXT,
     type TEXT,
     label_link TEXT,
-    label_reasons TEXT
+    label_reasons TEXT,
+    label_injury TEXT
   )`,
   // BT-76: missions (a bookmaker's task that pays a bonus); bets put on / taken off by hand as JSON lists of bet ids
   `CREATE TABLE IF NOT EXISTS missions (
@@ -366,6 +369,8 @@ export async function migrate(c: Client): Promise<void> {
   // BT-212: the tie to its twin, as JSON (NULL = a bet by itself)
   if (!cols.has('pair')) await addColumn(c, 'ALTER TABLE bets ADD COLUMN pair TEXT');
   // BT-216: the reasons under its label, as a JSON list (NULL = none, as every bet from before)
+  // BT-289: who got hurt and when he left, as JSON (NULL = nothing said)
+  if (!cols.has('label_injury')) await addColumn(c, 'ALTER TABLE bets ADD COLUMN label_injury TEXT');
   if (!cols.has('label_reasons')) await addColumn(c, 'ALTER TABLE bets ADD COLUMN label_reasons TEXT');
   // BT-264: the cancelled ladders it was in, as JSON (NULL = none)
   if (!cols.has('cancelled')) await addColumn(c, 'ALTER TABLE bets ADD COLUMN cancelled TEXT');
@@ -410,6 +415,7 @@ export async function migrate(c: Client): Promise<void> {
   if (!noteCols.has('type')) await addColumn(c, 'ALTER TABLE dutch_notes ADD COLUMN type TEXT');
   // BT-86: a dutch's (or rollover's) label link
   if (!noteCols.has('label_link')) await addColumn(c, 'ALTER TABLE dutch_notes ADD COLUMN label_link TEXT');
+  if (!noteCols.has('label_injury')) await addColumn(c, 'ALTER TABLE dutch_notes ADD COLUMN label_injury TEXT');
   if (!noteCols.has('label_reasons')) await addColumn(c, 'ALTER TABLE dutch_notes ADD COLUMN label_reasons TEXT');
   // BT-81: one day's bets and their groups are found without reading every bet
   await c.batch(
@@ -692,6 +698,7 @@ function rowToBet(r: Row, legs: Leg[]): Bet {
     labelLink: s(r.label_link),
     labelWhy: s(r.label_why),
     labelReasons: cleanReasons(r.label_reasons),
+    labelInjury: cleanInjury(r.label_injury),
     bankOnWin: Number(r.bank_on_win ?? 0) === 1,
     confidence: readConfidence(n(r.confidence)) ?? null,
     confidenceAt: r.confidence_at == null ? null : s(r.confidence_at),
@@ -916,9 +923,9 @@ function writeStatements(bet: Bet): InStatement[] {
   return [
     {
       sql: `INSERT OR REPLACE INTO bets (id, book, placed_date, game_date, type, situation, stake, odds, result, cashout,
-            pre_analysis, live_analysis, post_analysis, bet_text, dutch_id, money, label, rollover_id, banked, ladder, would_have, unit_size, no_brainer, created_at, updated_at, label_link, bank_on_win, part, time_left, had, overtime, label_why, tv_game, special, source, full_odds, split_from, confidence, confidence_at, angle, pair, label_reasons, cancelled) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+            pre_analysis, live_analysis, post_analysis, bet_text, dutch_id, money, label, rollover_id, banked, ladder, would_have, unit_size, no_brainer, created_at, updated_at, label_link, bank_on_win, part, time_left, had, overtime, label_why, tv_game, special, source, full_odds, split_from, confidence, confidence_at, angle, pair, label_reasons, cancelled, label_injury) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       args: [bet.id, bet.book, bet.placedDate, bet.gameDate, bet.type, bet.situation, bet.stake, bet.odds, bet.result, bet.cashout,
-        bet.preAnalysis, bet.liveAnalysis ?? '', bet.postAnalysis, bet.betText, bet.dutchId, bet.money, bet.label, bet.rolloverId, bet.banked ? 1 : 0, bet.ladder ? JSON.stringify(bet.ladder) : null, bet.wouldHave ?? null, bet.unitSize ?? null, bet.noBrainer ? 1 : 0, bet.createdAt, bet.updatedAt, bet.labelLink ?? '', bet.bankOnWin ? 1 : 0, readPart(bet.part), bet.timeLeft ?? '', bet.had ?? null, bet.overtime ?? null, bet.labelWhy ?? '', bet.tvGame ? 1 : 0, specialJSON(bet.special), sourceJSON(bet.source), bet.fullOdds ?? null, splitFromJSON(bet.splitFrom), bet.confidence ?? null, bet.confidenceAt ?? null, angleJSON(bet.angle), pairJSON(bet.pair), reasonsJSON(bet.labelReasons), cancelledJSON(bet.cancelled)],
+        bet.preAnalysis, bet.liveAnalysis ?? '', bet.postAnalysis, bet.betText, bet.dutchId, bet.money, bet.label, bet.rolloverId, bet.banked ? 1 : 0, bet.ladder ? JSON.stringify(bet.ladder) : null, bet.wouldHave ?? null, bet.unitSize ?? null, bet.noBrainer ? 1 : 0, bet.createdAt, bet.updatedAt, bet.labelLink ?? '', bet.bankOnWin ? 1 : 0, readPart(bet.part), bet.timeLeft ?? '', bet.had ?? null, bet.overtime ?? null, bet.labelWhy ?? '', bet.tvGame ? 1 : 0, specialJSON(bet.special), sourceJSON(bet.source), bet.fullOdds ?? null, splitFromJSON(bet.splitFrom), bet.confidence ?? null, bet.confidenceAt ?? null, angleJSON(bet.angle), pairJSON(bet.pair), reasonsJSON(bet.labelReasons), cancelledJSON(bet.cancelled), injuryJSON(bet.labelInjury)],
     },
     { sql: 'DELETE FROM legs WHERE bet_id = ?', args: [bet.id] },
     ...bet.legs.map((l, i) => ({
@@ -990,6 +997,10 @@ export async function updateBet(existing: Bet, given: BetInput): Promise<Bet> {
   if (!sameReasons(input.labelReasons, existing.labelReasons)) {
     sets.push('label_reasons = ?');
     args.push(reasonsJSON(input.labelReasons));
+  }
+  if (!sameInjury(input.labelInjury, existing.labelInjury)) {
+    sets.push('label_injury = ?');
+    args.push(injuryJSON(input.labelInjury));
   }
   const legsChanged = !sameLegs(input.legs, existing.legs);
   if (sets.length || legsChanged) {
@@ -1407,10 +1418,10 @@ export async function applyUnitSize(money: Money, unitSize: number): Promise<num
 
 // ---- BT-73: a dutch's own label and notes ----
 
-const DUTCH_NOTE_COLS = 'dutch_id, label, pre_analysis, live_analysis, post_analysis, name, type, label_link, label_reasons';
-const toDutchNote = (x: Row): DutchNote => ({ dutchId: s(x.dutch_id), label: x.label == null ? null : s(x.label), name: x.name == null || x.name === '' ? null : s(x.name), type: isDutchType(x.type) ? x.type : null, labelLink: x.label_link == null || x.label_link === '' ? null : s(x.label_link), labelReasons: noteReasons(x.label == null ? null : s(x.label), cleanReasons(x.label_reasons)), preAnalysis: s(x.pre_analysis), liveAnalysis: s(x.live_analysis), postAnalysis: s(x.post_analysis) });
-const DUTCH_NOTE_UPSERT = 'INSERT OR REPLACE INTO dutch_notes (dutch_id, label, pre_analysis, live_analysis, post_analysis, updated_at, name, type, label_link, label_reasons) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)';
-const dutchNoteArgs = (n: DutchNote, at: string) => [n.dutchId, n.label, n.preAnalysis, n.liveAnalysis, n.postAnalysis, at, n.name ?? null, n.type ?? null, n.labelLink ?? null, reasonsJSON(noteReasons(n.label, n.labelReasons))];
+const DUTCH_NOTE_COLS = 'dutch_id, label, pre_analysis, live_analysis, post_analysis, name, type, label_link, label_reasons, label_injury';
+const toDutchNote = (x: Row): DutchNote => ({ dutchId: s(x.dutch_id), label: x.label == null ? null : s(x.label), name: x.name == null || x.name === '' ? null : s(x.name), type: isDutchType(x.type) ? x.type : null, labelLink: x.label_link == null || x.label_link === '' ? null : s(x.label_link), labelReasons: noteReasons(x.label == null ? null : s(x.label), cleanReasons(x.label_reasons)), labelInjury: injuryFor(x.label == null ? null : s(x.label), x.label_injury), preAnalysis: s(x.pre_analysis), liveAnalysis: s(x.live_analysis), postAnalysis: s(x.post_analysis) });
+const DUTCH_NOTE_UPSERT = 'INSERT OR REPLACE INTO dutch_notes (dutch_id, label, pre_analysis, live_analysis, post_analysis, updated_at, name, type, label_link, label_reasons, label_injury) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)';
+const dutchNoteArgs = (n: DutchNote, at: string) => [n.dutchId, n.label, n.preAnalysis, n.liveAnalysis, n.postAnalysis, at, n.name ?? null, n.type ?? null, n.labelLink ?? null, reasonsJSON(noteReasons(n.label, n.labelReasons)), injuryJSON(injuryFor(n.label, n.labelInjury))];
 
 export async function listDutchNotes(): Promise<DutchNote[]> {
   const r = await (await db()).execute(`SELECT ${DUTCH_NOTE_COLS} FROM dutch_notes ORDER BY dutch_id`);

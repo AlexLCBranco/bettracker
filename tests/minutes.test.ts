@@ -133,7 +133,7 @@ describe('the line in a few words (BT-290)', () => {
     expect(typed('after the timeout')).toBe('14 min post (est)');
   });
   it('the game clock, overtimes too', () => {
-    expect([0, 719, 720, 2879, 2880, 3180 + 170].map(gameClock)).toEqual(['Q1 12:00', 'Q1 0:01', 'Q2 12:00', 'Q4 0:01', 'OT 5:00', '2OT 2:10']);
+    expect([0, 719, 720, 2879, 2880, 3180 + 170].map((s) => gameClock(s))).toEqual(['Q1 12:00', 'Q1 0:01', 'Q2 12:00', 'Q4 0:01', 'OT 5:00', '2OT 2:10']);
   });
   it('a bet read before this was kept is read once more', () => {
     const b = read(pick('Wembanyama 5 more pts', { part: 'more', createdAt: when(1800) }));

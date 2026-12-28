@@ -9,9 +9,10 @@ import { dutchLabel, groupLink, planDutchLabel, planRolloverLabel, rolloverLabel
 import { withRungResults } from '@/lib/settle';
 import { joinLabelLink, splitLabelLink } from '@/lib/labelLink';
 import { labelContext, normalize } from '@/lib/autocomplete';
-import { RESULT_LABEL, type Bet, type Leg, type Result } from '@/lib/types';
+import { RESULT_LABEL, type Bet, type LabelInjury, type Leg, type Result } from '@/lib/types';
 import { isBullshitLabel, reasonsFor, sameReasons } from '@/lib/labelReasons';
 import { COACHING_LABEL } from '@/lib/labelStarters';
+import { chipDetail, injuryFor, injuryWords, sameInjury } from '@/lib/injuryInfo';
 import { INJURY_LABEL, injuryTally, injuryTitle, isInjuryLabel } from '@/lib/injury';
 import { formatMoney } from '@/lib/money';
 import { nextTone, TONE_CHIP, TONE_COLOUR, toneOf, type LabelTone } from '@/lib/labelTone';
@@ -20,13 +21,14 @@ import { Autocomplete } from './Autocomplete';
 import { OvertimePicker } from './OvertimePicker';
 import { pickText } from '@/lib/had';
 import { ActualHint } from './PartChips';
+import { InjuryBox } from './InjuryBox';
 import { ReasonsBox } from './ReasonsBox';
 
 /** Small uppercase chip on the bet text's line; inline-block, so it wraps whole and never adds height to the line.
  *  Red for a negative label, green for a positive one, grey for a neutral one; clicking it moves the label (every bet
  *  with it) to the next tone. The injury label ("injury", "injured", "lesão"...) gets its own chip instead. */
-export function LabelChip({ label, bets, link, why }: { label: string; bets?: Bet[]; link?: string | null; why?: string | null }) {
-  const bare = bets?.length && isInjuryLabel(label) ? <InjuryChip bets={bets} /> : <ToneChip label={label} why={why} />;
+export function LabelChip({ label, bets, link, why, injury }: { label: string; bets?: Bet[]; link?: string | null; why?: string | null; /** BT-289 */ injury?: LabelInjury | null }) {
+  const bare = bets?.length && isInjuryLabel(label) ? <InjuryChip bets={bets} injury={injury} /> : <ToneChip label={label} why={why} />;
   // BT-110: a label with a why: a small mark, and the why shows on hovering or focusing the chip
   const chip = why ? <WhyHover why={why}>{bare}</WhyHover> : bare;
   if (!link) return chip;
@@ -52,11 +54,12 @@ export function LabelChip({ label, bets, link, why }: { label: string; bets?: Be
 }
 
 /** The injury label's own chip: a bandage, a word of comfort and the injury tally on hover, a wince on click. */
-export function InjuryChip({ bets }: { bets: Bet[] }) {
+export function InjuryChip({ bets, injury }: { bets: Bet[]; injury?: LabelInjury | null }) {
   const { bets: all, dutchNotes } = useApp();
   const tally = useMemo(() => injuryTally(all, dutchNotes), [all, dutchNotes]);
   const [wince, setWince] = useState(0);
-  const title = injuryTitle(bets, tally, (n) => formatMoney(n));
+  const title = [injuryWords(injury), injuryTitle(bets, tally, (n) => formatMoney(n))].filter(Boolean).join('\n');
+  const detail = chipDetail(injury);
   return (
     <button
       type="button"
@@ -74,6 +77,7 @@ export function InjuryChip({ bets }: { bets: Bet[] }) {
         🩹
       </span>
       Injury
+      {detail && <span className="normal-case tracking-normal">{`· ${detail}`}</span>}
     </button>
   );
 }
@@ -197,6 +201,9 @@ export function Annotator(props: Props) {
   // BT-216: UNDENIABLE BULLSHIT has reasons, on a bet and on a dutch or rollover as a whole
   const initialReasons = props.kind === 'bet' ? (props.bet.labelReasons ?? []) : (dutchNote?.labelReasons ?? []);
   const [reasons, setReasons] = useState(initialReasons);
+  // BT-289: INJURY says who and when he left
+  const initialInjury = (props.kind === 'bet' ? props.bet.labelInjury : dutchNote?.labelInjury) ?? null;
+  const [injury, setInjury] = useState(initialInjury);
   const [justPicked, setJustPicked] = useState(false);
   const picked = (label: string) => {
     setJustPicked(isBullshitLabel(splitLabelLink(label).label));
@@ -231,14 +238,16 @@ export function Annotator(props: Props) {
     const whyChanged = props.kind === 'bet' && why.trim() !== initialWhy.trim();
     const newReasons = reasonsFor(newLabel, reasons);
     const reasonsChanged = !sameReasons(newReasons, initialReasons);
-    const labelChanged = newLabel.trim() !== initialLabel.trim() || (props.kind === 'bet' && (linkChanged || whyChanged || reasonsChanged));
+    const newInjury = injuryFor(newLabel, injury);
+    const injuryChanged = !sameInjury(newInjury, initialInjury);
+    const labelChanged = newLabel.trim() !== initialLabel.trim() || (props.kind === 'bet' && (linkChanged || whyChanged || reasonsChanged || injuryChanged));
     // BT-73: a dutch's label is saved on the dutch; splits that only carried its old shared label hand it over
     const dutchPlan = props.kind === 'dutch' ? planDutchLabel(dutchNote, props.bets, newLabel) : props.kind === 'rollover' ? planRolloverLabel(dutchNote, newLabel) : null;
     const labelFor = props.kind === 'bet' ? [props.bet.id] : (dutchPlan?.clear ?? []);
     if (pick && newLabel.trim() && pick !== toneOf(labelTones, newLabel)) void setLabelTone(newLabel, pick);
-    const plan = withRungResults(group, planActuals(group, { legs: edits, ...(labelChanged ? { label: props.kind === 'bet' ? newLabel : '', labelFor, ...(props.kind === 'bet' ? { labelLink: newLink, labelWhy: why, labelReasons: newReasons } : {}) } : {}) }));
+    const plan = withRungResults(group, planActuals(group, { legs: edits, ...(labelChanged ? { label: props.kind === 'bet' ? newLabel : '', labelFor, ...(props.kind === 'bet' ? { labelLink: newLink, labelWhy: why, labelReasons: newReasons, labelInjury: newInjury } : {}) } : {}) }));
     // BT-86: a dutch's (or rollover's) link is saved on it with its label (a legacy shared label becomes its own)
-    const notePatch = dutchPlan || (groupId && (linkChanged || reasonsChanged)) ? { ...(dutchPlan ? { label: dutchPlan.label } : dutchNote?.label == null ? { label: newLabel } : {}), ...(linkChanged || dutchPlan ? { labelLink: (dutchPlan ? dutchPlan.label : newLabel) ? newLink || null : null } : {}), ...(reasonsChanged ? { labelReasons: newReasons.length ? newReasons : null } : {}) } : null;
+    const notePatch = dutchPlan || (groupId && (linkChanged || reasonsChanged || injuryChanged)) ? { ...(dutchPlan ? { label: dutchPlan.label } : dutchNote?.label == null ? { label: newLabel } : {}), ...(linkChanged || dutchPlan ? { labelLink: (dutchPlan ? dutchPlan.label : newLabel) ? newLink || null : null } : {}), ...(reasonsChanged ? { labelReasons: newReasons.length ? newReasons : null } : {}), ...(injuryChanged ? { labelInjury: newInjury } : {}) } : null;
     if (soloBet && settle && settleAs) {
       const p = plan.find((x) => x.id === soloBet.id);
       if (p) p.patch.result = settleAs;
@@ -346,6 +355,7 @@ export function Annotator(props: Props) {
       {currentLabel.trim() && !isInjuryLabel(currentLabel) && <ToneToggle tone={tone} onChange={setPick} />}
       {props.kind === 'bet' && currentLabel.trim() && <WhyBox ref={whyRef} value={why} onChange={setWhy} />}
       <ReasonsBox label={currentLabel} value={reasons} onChange={setReasons} focusFirst={justPicked} />
+      <InjuryBox label={currentLabel} value={injury} onChange={setInjury} on={() => (props.kind === 'bet' ? [props.bet] : props.bets)} />
       {otBet && <OvertimePicker value={overtime} result={soloBet && settle && settleAs ? settleAs : otBet.result} onChange={setOvertime} />}
       {settleAs && (
         <button

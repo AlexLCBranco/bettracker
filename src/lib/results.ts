@@ -301,6 +301,27 @@ function playerGames(b: Bet, i: number, c: ResultsContext, shared: Shared): stri
   return leg.sport.trim() ? c.schedule.games.flatMap((g) => (g[1] === day ? [g[0]] : [])) : [];
 }
 
+/** Every name a player goes by ("nba|wemby"): as typed, the names joined with it, and BT-276's nicknames ("wemby" is looked for as Wembanyama too). */
+export function namesOf(typed: string, same: SameNames): string[] {
+  const id = whoId(typed.slice(0, typed.indexOf('|')), normalize(typed.slice(typed.indexOf('|') + 1)));
+  const joined = same[id] ?? id;
+  const all = [id, joined, ...Object.keys(same).filter((k) => same[k] === joined)].map((x) => x.slice(x.indexOf('|') + 1));
+  return [...new Set(all.flatMap((n) => [n, nicknameOf(n) ?? n]))].sort();
+}
+
+/** BT-289: the one player these bets are about (of the lost picks, when only they name one), and the finished NBA games they are on. */
+export function playersOn(on: Bet[], all: Bet[], c: ResultsContext): { player: string | null; sport: string; games: string[] } {
+  const shared = sharedOf(all, c);
+  const legs = on.flatMap((b) => b.legs.map((leg, i) => ({ b, i, leg, lost: (b.type === 'solo' ? b.result : leg.result) === 'lost' })));
+  const said = legs.flatMap(({ b, leg, lost }) => {
+    const s = readLeg(b, leg, 'pending', c.teams, shared.sides, NO_NAMES);
+    return s && !s.team ? [{ lost, ...s.who }] : [];
+  });
+  const one = (list: typeof said) => (new Set(list.map((x) => x.key)).size === 1 ? list[0]!.name : null);
+  const games = legs.flatMap(({ b, i, leg }) => (isBasketball(leg.sport) ? playerGames(b, i, c, shared) : []));
+  return { player: one(said) ?? one(said.filter((x) => x.lost)), sport: legs[0]?.leg.sport ?? '', games: [...new Set(games)].filter((id) => finalOf(c.schedule, id)) };
+}
+
 /** `any`: a "More" bet with nothing said of what he had too (BT-281: his minutes are known without it). */
 function playerPick(b: Bet, i: number, c: ResultsContext, shared: Shared, any = false): PlayerPick | null {
   const leg = b.legs[i]!;
@@ -315,10 +336,7 @@ function playerPick(b: Bet, i: number, c: ResultsContext, shared: Shared, any = 
   if (!games.length || games.some((g) => g.date < RESULTS_SINCE)) return null;
   const same = c.sameNames ?? {};
   const typed = whoId(leg.sport, said.who.key);
-  const joined = same[typed] ?? typed;
-  const all = [typed, joined, ...Object.keys(same).filter((k) => same[k] === joined)].map((id) => id.slice(id.indexOf('|') + 1));
-  // BT-276: "wemby" is looked for as Wembanyama too
-  const names = [...new Set(all.flatMap((n) => [n, nicknameOf(n) ?? n]))].sort();
+  const names = namesOf(typed, same);
   const pick = [splitGames(leg.game).length ? ids.join('+') : b.gameDate || b.placedDate, said.who.key, said.stat, readPart(part)].join('|');
   return {
     id: typed,

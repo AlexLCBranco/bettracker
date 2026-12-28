@@ -6,7 +6,8 @@ import { normalize } from './autocomplete';
 import { notesOf, type Texts } from './descriptions';
 import { cleanLink } from './labelLink';
 import { cleanReasons, reasonsFor } from './labelReasons';
-import type { Bet } from './types';
+import { cleanInjury } from './injuryInfo';
+import type { Bet, LabelInjury } from './types';
 
 export interface DutchNote extends Texts {
   dutchId: string;
@@ -23,6 +24,8 @@ export interface DutchNote extends Texts {
   labelLink?: string | null;
   /** BT-216: the reasons ticked under its own label; null = none. */
   labelReasons?: string[] | null;
+  /** BT-289: who got hurt and when he left, under its own INJURY label; null = nothing said. */
+  labelInjury?: LabelInjury | null;
 }
 
 /** BT-85: every split about the same player, or anything else. Only these two (the owner's words). */
@@ -34,7 +37,7 @@ export const isDutchType = (v: unknown): v is DutchType => (DUTCH_TYPES as reado
 export type DutchNotes = Record<string, DutchNote>;
 export type DutchNotePatch = Partial<Omit<DutchNote, 'dutchId'>>;
 
-export const emptyDutchNote = (dutchId: string): DutchNote => ({ dutchId, label: null, name: null, type: null, labelLink: null, labelReasons: null, preAnalysis: '', liveAnalysis: '', postAnalysis: '' });
+export const emptyDutchNote = (dutchId: string): DutchNote => ({ dutchId, label: null, name: null, type: null, labelLink: null, labelReasons: null, labelInjury: null, preAnalysis: '', liveAnalysis: '', postAnalysis: '' });
 
 /** The label shown on the dutch row: its own, else (never set) the one every split shares. */
 export const dutchLabel = (note: DutchNote | undefined, bets: Bet[]): string => note?.label ?? sharedLabel(bets);
@@ -95,6 +98,7 @@ export function readDutchPatch(raw: unknown): { ok: true; dutchId: string; patch
     const list = cleanReasons(r.labelReasons);
     patch.labelReasons = list.length ? list : null;
   }
+  if ('labelInjury' in r) patch.labelInjury = cleanInjury(r.labelInjury);
   for (const k of ['preAnalysis', 'liveAnalysis', 'postAnalysis'] as const) if (k in r) patch[k] = cleanText(r[k]);
   return { ok: true, dutchId: r.dutchId, patch };
 }

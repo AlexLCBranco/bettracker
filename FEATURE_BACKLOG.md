@@ -36,18 +36,6 @@ Blocked: waits for gauntlet GT-145
 
 A batch from the owner (2026-12-28, Claude chat, 24 numbered notes with pictures of his live apps; the bettracker ones are below). His words are in quotes. Pictures are not in the repo: what they showed is written in each item.
 
-### BT-289 — The INJURY label says who and when he left
-**In short:** The INJURY chip on a bet can say more, like "INJURY · Kuminga left Q2 4:10".
-**Batch:** S
-**Why (owner, 2026-12-28, picture of "Kuminga 15 pts" with the red INJURY chip):** "the injury label should have more information like left at what time".
-**What:**
-1. Where: `src/lib/injury.ts`, `src/components/Annotator.tsx`. Putting the INJURY label on opens one small line of boxes, all optional: who (filled with the bet's player when it has one), when he left (quarter and clock), and a few words ("ankle", "did not return").
-2. "When he left" is filled by itself when the app has that game's substitutions (`src/lib/stints.ts`): the last moment that player was on the floor, only when he did not come back and the stints add up; shown "(from the box score)". Otherwise it stays empty for him to type. Never a guess.
-3. The chip reads "INJURY · left Q2 4:10"; the hover has all of it. No detail: the chip is as today.
-4. Stored with the label on the bet (or on the dutch / rollover as a whole, as BT-216's reasons are) and dropped with it. In no total; `labelTally` still counts the label once.
-**Tests:** unit: the chip's text with all, some and none of the details; the automatic time from a fixture where the player leaves and does not return, none where he returns. e2e: add the label, type a time, the chip shows it.
-**Estimate:** build ~50 min · suite ~3 min
-
 ### BT-291 — A description for a planned pick
 **In short:** "Plan it" gets a small box for a few words on why, shown with the pick and carried to the bet when it is placed.
 **Batch:** T

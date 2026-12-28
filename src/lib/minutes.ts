@@ -30,7 +30,7 @@ export function minutesAfter(leg: Pick<Leg, 'part' | 'minIn' | 'facts'>): { min:
 type Timed = Parameters<typeof minutesAfter>[0] & Pick<Leg, 'timeLeft'>;
 
 /** "5 min left in 3Q", "3Q 4:12" → "Q3 5:00", "Q3 4:12"; null when it does not say both the period and the time. */
-function typedClock(text: string): string | null {
+export function typedClock(text: string): string | null {
   const period = /\b([1-4])\s?q\b|\bq\s?([1-4])\b|\b([1-4])(?:st|nd|rd|th)\b|\b(ot)\b/i.exec(text);
   const time = /\b(\d{1,2}):(\d{2})\b/.exec(text) ?? /\b(\d{1,2})\s*min/i.exec(text);
   if (!period || !time || Number(time[1]) > 12) return null;

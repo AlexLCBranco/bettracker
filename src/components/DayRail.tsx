@@ -313,7 +313,7 @@ function BetDetail({ row, bets: shown, onClose, onOpen }: { row: BetRow; bets: B
           {card.noBrainer && <NoBrainerChip />}
           {row.kind === 'bet' && <ConfidenceMark bet={row.bet} />}
           <OccasionChips tags={groupTags(bets)} />
-          {label.trim() && <LabelChip label={label} bets={bets} link={row.kind === 'bet' ? row.bet.labelLink : groupLink(note)} why={row.kind === 'bet' ? whyText(row.bet.label, row.bet.labelReasons, row.bet.labelWhy) : whyText(label, note?.labelReasons)} />}
+          {label.trim() && <LabelChip label={label} bets={bets} link={row.kind === 'bet' ? row.bet.labelLink : groupLink(note)} why={row.kind === 'bet' ? whyText(row.bet.label, row.bet.labelReasons, row.bet.labelWhy) : whyText(label, note?.labelReasons)} injury={row.kind === 'bet' ? row.bet.labelInjury : note?.labelInjury} />}
         </div>
       </div>
 
