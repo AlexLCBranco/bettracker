@@ -4,7 +4,7 @@
 
 import Link from 'next/link';
 import { useMemo, useState, type ReactNode } from 'react';
-import { inLadders, ladderItems, ladderRecord, recordLine } from '@/lib/ladderLog';
+import { inLadders } from '@/lib/ladderLog';
 import { ladderBox, otherParts, sparkPath, type HeadlineGroup } from '@/lib/headline';
 import type { CountedKind } from '@/lib/dutch';
 import { formatMoney } from '@/lib/money';
@@ -144,12 +144,10 @@ const Sign = ({ children }: { children: string }) => (
   </span>
 );
 
-/** BT-240: the fourth box: the ladders' money, whatever the period or the filters. A thing of its own: no sign, in no sum. */
+/** BT-240: the fourth box: the ladders' money, whatever the period or the filters. A thing of its own: no sign, in no sum. BT-273: the ladders that are over are not said here. */
 function LadderAliveBox({ g }: { g: Pick<HeadlineGroup, 'money' | 'units'> }) {
   const { bets, waitingLadders, units } = useApp();
   const box = useMemo(() => ladderBox(inLadders(bets, waitingLadders, g.money), (m) => (g.units ? units.unitSizes[m] : null)), [bets, waitingLadders, g.money, g.units, units]);
-  // BT-251: and their own record, all time: the page's W and L have no ladder in them
-  const record = useMemo(() => recordLine(ladderRecord(ladderItems(bets, g.money))), [bets, g.money]);
   const [first, ...rest] = box.figures;
   const color = (m: keyof typeof MONEY_TEXT) => MONEY_TEXT[m] || 'text-zinc-100';
   return (
@@ -171,11 +169,6 @@ function LadderAliveBox({ g }: { g: Pick<HeadlineGroup, 'money' | 'units'> }) {
         </>
       ) : (
         <span className="mt-2 block text-sm text-zinc-500">{box.label}</span>
-      )}
-      {record && (
-        <span className="mt-1.5 block text-xs text-zinc-400" data-testid="ladder-record">
-          {record}
-        </span>
       )}
     </Link>
   );

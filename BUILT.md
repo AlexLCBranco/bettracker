@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-28
+- BT-273 — "Ladder alive" box: no "Ladders: 3 dead" line (v0.329.1)
+  The box says only what rides on your ladders now; how the finished ones ended is on the Ladders page.
 - BT-272 — Tonight panel: pointing at "1 bet" shows the bets in small (v0.329.0)
   Pointing at a game's green "2 bets" chip lists those bets under its line, this game's leg first and bright, and a click on one opens it in the table.
 - BT-278 — The feed for the Slate gives a bet logged twice as two bets (v0.328.0)

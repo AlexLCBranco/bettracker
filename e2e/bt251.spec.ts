@@ -25,7 +25,6 @@ test('BT-251: "1 ladder death" on the calendar, the header, the band and in Anal
   await expect(book.getByTestId('ladder-ends')).toHaveText('1 ladder death');
   await page.getByRole('tab', { name: 'Type' }).click();
   await expect(page.getByTestId('analytics-row').filter({ hasText: 'Ladder' }).getByTestId('own-record')).toBeVisible();
-  await expect(page.getByTestId('net-ladder').getByTestId('ladder-record')).toHaveText(/^Ladders: .*\d+ dead/);
 
   // the calendar's day, its week and its panel
   await page.goto('/analytics?tab=calendar&month=2000-01');

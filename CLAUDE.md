@@ -261,7 +261,7 @@ the whole website, but a redesign wider than a backlog item asks for is talked t
 - NBA Nightly (BT-210): `nightlyUrl` (`src/lib/dayLinks.ts`) gives its address for the app's today only, null for any other day: the site has no address for one.
 - Ladders are out of the normal record (BT-251): W, L, win rate and bet count come from `countBets` (`src/lib/dutch.ts`), whose rule is `inNormalRecord` / `recordBets`: no ladder, however it ended, but a won bet made rung 1 stays one win of its own day (`rungOf`, a mark never saved). Never count another way; `countRows` (ladders too) is
   only for what is no record: what is open, the bets on a day, the Ladder row of the Type breakdown ("own record"). Money is unchanged: ladders are in every net, ROI and wagered. Counts of a period need its dates (`range`), or that win lands in the wrong one. How ladders ended is `ladderEnds` (`src/lib/ladderEnds.ts`), drawn by `src/components/LadderEnds.tsx`
-  beside each record; the ladders' own record is `ladderRecord`, also in the ladder box.
+  beside each record; the ladders' own record is `ladderRecord`, on the Ladders page only, never in the ladder box (BT-273).
 - Profit per result: `src/lib/money.ts`. Win rate = won / (won + lost). ROI = net profit / settled stake.
 - A dutch (bets sharing a `dutchId`, `src/lib/dutch.ts`) counts as ONE bet in bet count, pending count, wins, losses
   and win rate: a win when its net profit is above 0, a loss below 0, neither at exactly 0, pending while any of its

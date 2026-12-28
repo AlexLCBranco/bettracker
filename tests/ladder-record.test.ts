@@ -6,7 +6,7 @@ import { betCountText } from '@/lib/dayPanel';
 import { countBets, countedAs, groupRows, inNormalRecord, recordBets } from '@/lib/dutch';
 import { headline } from '@/lib/headline';
 import { endPieces, ladderEnds } from '@/lib/ladderEnds';
-import { ladderItems, ladderRecord, recordLine } from '@/lib/ladderLog';
+import { ladderItems, ladderRecord } from '@/lib/ladderLog';
 import { withLadderWins } from '@/lib/ladderMoney';
 import { marketRecords } from '@/lib/marketRecord';
 import { filterBets, NO_FILTERS } from '@/lib/filters';
@@ -124,12 +124,10 @@ describe('Analytics', () => {
   });
 });
 
-it('the Ladders page has its record as before, and the ladder box says it', () => {
+it('the Ladders page has its record as before', () => {
   const all = withLadderWins([...losses, ...dead, ...taken, ...cashed, ...alive]);
   const r = ladderRecord(ladderItems(all, 'real'));
   expect(r).toMatchObject({ started: 4, playing: 1, won: 1, lost: 1, cashed: 1, winRate: 0.5 });
-  expect(recordLine(r)).toBe('Ladders: 1 won · 1 dead · 1 cashed');
-  expect(recordLine(ladderRecord([]))).toBe('');
 });
 
 it("the rail's record of a market has no ladder, its net has", () => {

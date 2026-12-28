@@ -22,16 +22,6 @@ Words the owner uses (keep them in the UI):
 
 A batch from the owner (2026-12-27, Claude chat, 23 numbered notes with pictures of the live app). His words are in quotes. Pictures are not in the repo: what they showed is written in each item.
 
-### BT-273 — "Ladder alive" box: no "Ladders: 3 dead" line
-**In short:** The box that says how much is riding on live ladders no longer counts the dead ones.
-**Batch:** A
-**Why (owner, 2026-12-27, picture of the box "LADDER ALIVE 3,13u H$ 3.132,58 · Ladders: 3 dead"):** "dont show the dead ladders on this box".
-**What:**
-1. Find the box (the "Ladder alive" tile of the Bets page's header) and take the "Ladders: n dead" line out of it. Nothing takes its place; the box keeps its height in the row of boxes.
-2. The dead ladders stay in the Ladders page's own record (BT-251) and in each day's "1 ladder death".
-**Tests:** e2e: with dead ladders and one alive, the box has no "dead".
-**Estimate:** build ~10 min · suite ~2 min
-
 ### BT-279 — "BOARD" on football bets too
 **In short:** A football bet gets the same BOARD button as an NBA bet, opening that match's board on the whiteboard.
 **Batch:** Q
