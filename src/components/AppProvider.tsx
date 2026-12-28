@@ -39,6 +39,7 @@ import { betChanges, legFromBet, legsTouched, undoChanges } from '@/lib/ppBets';
 import { applyChange, settlePatch, type SettleChange } from '@/lib/settle';
 import { dutchLadders as laddersOfDutches, withLadderWins } from '@/lib/ladderMoney';
 import type { SecondCopy } from '@/lib/secondCopy';
+import type { CopiedFrom } from '@/lib/copyBet';
 import { editLive } from '@/lib/onlyLive';
 import { mirrorPatch, twinGroup, twinRow, twinsOf } from '@/lib/twice';
 import { betWins, dutchWins, ppWins, readyWins, type ReadyWin } from '@/lib/ladderReady';
@@ -122,9 +123,9 @@ export interface PPOffer {
 /** BT-146: the form for a skipped bet: `was`, the one being changed. */
 export type SkipRequest = { was: SkippedBet };
 
-/** BT-241: what a form filled in elsewhere (the rung on the Ladders page) knows beside its boxes: the logged bet copied into it, and what that gave back per unit staked. */
+/** BT-241: what a form filled in elsewhere (the rung on the Ladders page) knows beside its boxes: what was copied into it, and what a bet cashed out gave back per unit staked. */
 export interface Carried {
-  copied: Bet | null;
+  copied: CopiedFrom[];
   cashed: { rate: number; text: string } | null;
 }
 

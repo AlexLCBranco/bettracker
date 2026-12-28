@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-27
+- BT-265 — "Copy from a bet…" fills the next empty leg, never a filled one (v0.316.0)
+  In a bet with several legs, a copied bet goes into the first empty leg or a new one, the legs already there stay, and each copied bet has its own "Copied from" line and tick.
 - BT-264 — "Cancel ladder": undo a ladder that never really got going (v0.315.0)
   A ladder with no bet placed yet, or whose first bet was cashed out about even, has "Cancel ladder": its bets stay as plain bets with a "Cancelled ladder" chip that tells the story, and the Ladders page lists them under "Cancelled: 1".
 - BT-263 — A ladder links to its board and to its SelfChat talk (v0.314.0)

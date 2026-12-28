@@ -3,13 +3,14 @@
 // BT-198: a settled bet brings its result too, and a dutch is one source, copied in the Betting Tool (src/lib/dutchCopy.ts).
 // The stake, the money, the Ladder tick and the goal are the ladder's: they are not in `COPIED`, so no copy touches them.
 
-import { formatDate } from './dates';
+import { formatDate, parseDateInput } from './dates';
 import { betLabel, dutchSummary } from './dutch';
 import { dutchName } from './dutchName';
 import type { DutchNotes } from './dutchNotes';
-import { duplicateForm, formFromBet, type BetForm, type LegForm } from './form';
+import { duplicateForm, emptyLeg, formFromBet, withLegs, withTwoRows, type BetForm, type LegForm } from './form';
 import { asLegs, type NewLeg } from './ladderLegs';
 import { oddsFromText } from './money';
+import { asRows, rungOdds } from './nextRung';
 import { normalize } from './normalize';
 import { pickForm } from './planForm';
 import { tidyText, type NameCasing } from './tidy';
@@ -134,10 +135,93 @@ export function withCopy(f: BetForm, copy: Copied, base: BetForm, blank: BetForm
   return { form: form as unknown as BetForm, typed };
 }
 
+/** BT-265: a bet or planned pick copied into a form; its `id` is on what it filled (`copied` on the leg rows, or on the form for the solo boxes). */
+export type CopiedFrom = { id: string } & ({ bet: Bet; pick?: undefined } | { pick: PlannedBet; bet?: undefined });
+export const copiedFrom = (from: PickSource): CopiedFrom => (from.kind === 'planned' ? { id: `plan:${from.pick.id}`, pick: from.pick } : { id: `bet:${from.bet.id}`, bet: from.bet });
+/** The copies still in the form: one whose every leg was taken off again is not (its original must not be deleted, nor its pick leave the plan). */
+export const stillIn = (f: BetForm, copied: CopiedFrom[]) => copied.filter((c) => f.copied === c.id || (f.type === 'combination' && f.legs.some((l) => l.copied === c.id)));
+
+/** How a settled bet's leg went; a cash-out or half result is no leg's. */
+const wentOf = (b: Bet, r: Result): Result => (r === 'won' || r === 'lost' || r === 'void' ? r : b.result === 'won' ? 'won' : 'pending');
+
+/** A row a copy may go in: anything typed in one of these four keeps it out. */
+const free = (l: Partial<LegForm>) => ![l.game, l.market, l.selection, l.odds].some((x) => x?.trim());
+
+/** Rows with the copied ones in them: the empty ones first, then new ones at the end. */
+export function fillRows<T>(rows: T[], add: T[], isFree: (row: T) => boolean): T[] {
+  const left = [...add];
+  return [...rows.map((r) => (left.length && isFree(r) ? left.shift()! : r)), ...left];
+}
+
+/** A source as leg rows of the form. A combination logged with no legs gives none. */
+function rowsOf(from: PickSource, blank: BetForm): LegForm[] {
+  const { id } = copiedFrom(from);
+  const f = { ...blank, ...copyOf(from) };
+  // a quick-added bet has its pick in the text only
+  const rows = asRows(f.type === 'solo' ? { ...f, selection: f.selection || f.betText } : f).legs;
+  return rows.map((l) => ({ ...l, copied: id, ...(from.kind === 'settled' ? { result: wentOf(from.bet, f.type === 'solo' ? from.bet.result : l.result) } : {}) }));
+}
+
+const resultOf = (legs: LegForm[]): Result => {
+  const all = legs.filter((l) => !free(l)).map((l) => l.result);
+  if (all.includes('lost')) return 'lost';
+  if (!all.length || all.includes('pending')) return 'pending';
+  return all.every((r) => r === 'void') ? 'void' : 'won';
+};
+
+/**
+ * BT-265: a copy into the form. A Solo is filled whole, as is a combination with no leg typed (its first empty rows);
+ * `typed` then says something he typed is replaced. With a leg in it already the copy is `added`: it goes in the next
+ * empty rows, no other leg changes, the total is worked out again, and what is said of the whole bet stays.
+ */
+export function copyInto(f: BetForm, from: PickSource, base: BetForm, blank: BetForm, sport: string, stake: number | null): { form: BetForm; typed: boolean; added: boolean } {
+  const { id } = copiedFrom(from);
+  const copy = copyOf(from);
+  const rate = cashRate(from);
+  if (rate != null) copy.cashout = cashText(rate, stake);
+  const legs = rowsOf(from, blank);
+  if (f.type === 'solo') {
+    const { form, typed } = withCopy(f, copy, base, blank);
+    return { form: withTwoRows(form.type === 'solo' || !legs.length ? { ...form, copied: id } : { ...form, copied: undefined, legs }, sport), typed, added: false };
+  }
+  // a combination copied with no legs of its own is a leg once another joins it
+  const rows = f.copied && f.legs.every(free) ? fillRows(f.legs, [{ ...emptyLeg(sport), selection: f.betText, odds: f.odds, copied: f.copied }], free) : f.legs;
+  if (rows.every(free)) {
+    const said = { ...copy };
+    // a solo's pick is all on its row
+    if (copy.type === 'solo') for (const k of ['sport', 'game', 'market', 'selection', 'part', 'timeLeft', 'had', 'actual', 'overtime'] as const) delete said[k];
+    // rows with none of the four typed are no loss
+    const { form, typed } = withCopy({ ...f, legs: base.legs }, { ...said, type: 'combination', legs: fillRows(rows, legs, free) }, base, blank);
+    return { form: withTwoRows({ ...form, copied: legs.length ? undefined : id }, sport), typed, added: false };
+  }
+  const mine = (k: (typeof COPIED)[number]) => !same(k, f[k], base[k]);
+  const all = fillRows(rows, legs.length ? legs : [{ ...emptyLeg(sport), selection: copy.betText ?? '', odds: copy.odds ?? '', copied: id }], free);
+  const total = rungOdds(all);
+  const days = [f.gameDate, copy.gameDate ?? ''].map((d) => (d.trim() ? parseDateInput(d) : null) ?? '');
+  return {
+    form: {
+      ...withLegs(f, all, true),
+      copied: undefined,
+      odds: total == null ? '' : String(total),
+      // the text an earlier copy came with names that one only
+      betText: mine('betText') ? f.betText : '',
+      ...(mine('result') ? {} : { result: resultOf(all), cashout: '' }),
+      // a bet is over when its last game is
+      ...(days[1]! > days[0]! ? { gameDate: formatDate(days[1]!) } : {}),
+      ...(copy.tvGame ? { tvGame: true } : {}),
+      ...(copy.special ? { special: [...new Set([...(f.special ?? []), ...copy.special])] } : {}),
+    },
+    typed: false,
+    added: true,
+  };
+}
+
+/** What the form is read against after a copy was added: what he typed before it still differs. */
+export const baseAfter = (f: BetForm, base: BetForm, form: BetForm): BetForm => ({ ...form, ...Object.fromEntries(COPIED.filter((k) => !same(k, f[k], base[k])).map((k) => [k, base[k]])) });
+
 /** The same source as legs for the rung being played: a combination gives each of its own; one with no odds has null. A settled bet's legs keep how they went (won, lost or void: a cash-out or half result is no leg's). */
 export function copyLegs(from: PickSource): (Omit<NewLeg, 'odds'> & { odds: number | null })[] {
   if (from.kind === 'planned') return [{ selection: from.pick.selection, odds: from.pick.odds, game: from.pick.game }];
-  const how = (r: Result): Result => (r === 'won' || r === 'lost' || r === 'void' ? r : from.bet.result === 'won' ? 'won' : 'pending');
   return asLegs(from.bet).map((l) => ({
     selection: l.selection,
     odds: l.odds,
@@ -148,6 +232,6 @@ export function copyLegs(from: PickSource): (Omit<NewLeg, 'odds'> & { odds: numb
     timeLeft: l.timeLeft,
     had: l.had,
     noBrainer: l.noBrainer,
-    ...(from.kind === 'settled' ? { result: how(l.result), actual: l.actual, overtime: l.overtime ?? null } : {}),
+    ...(from.kind === 'settled' ? { result: wentOf(from.bet, l.result), actual: l.actual, overtime: l.overtime ?? null } : {}),
   }));
 }

@@ -83,7 +83,7 @@ function Body() {
   const [tvTouched, setTvTouched] = useState(!!edit || !!dutchForm!.draft.copied);
   // BT-198: a copy of a logged dutch, for a ladder: its results, labels, name and notes are here to change
   const { copied } = d;
-  const original = useDropOriginal(copied ? bets.filter((b) => b.dutchId === copied.dutch).map((b) => b.id) : [], copied?.name ?? '');
+  const original = useDropOriginal(copied ? [{ ids: bets.filter((b) => b.dutchId === copied.dutch).map((b) => b.id), name: copied.name }] : []);
   const setNote = (patch: DutchNotePatch) => setD((x) => ({ ...x, note: { ...x.note, ...patch } }));
   // on a rung being played its own legs are still to come: a split of it is not cashed out yet
   const results = d.rung ? LEG_RESULTS : RESULTS;

@@ -3,18 +3,17 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { asLegs, DUTCH_PLAYING, playingDutch, type NewLeg } from '@/lib/ladderLegs';
-import { copyLegs, type CopySource } from '@/lib/copyBet';
-import { betLabel } from '@/lib/dutch';
+import { copiedFrom, copyLegs, fillRows, type CopiedFrom, type CopySource } from '@/lib/copyBet';
 import { loadTool, saveTool, toolWithDutch } from '@/lib/dutchCopy';
 import { formatMoney, formatOdds, oddsFromText } from '@/lib/money';
 import { playingPays, type RungPays } from '@/lib/nextRung';
 import { formatDate, parseDateInput } from '@/lib/dates';
 import { offPlanText } from '@/lib/plannedBets';
-import { RESULT_LABEL, type Bet, type PlannedBet, type PlannedPick, type Result } from '@/lib/types';
+import { RESULT_LABEL, type Bet, type PlannedPick, type Result } from '@/lib/types';
 import { useApp } from './AppProvider';
 import { Autocomplete } from './Autocomplete';
 import { CopyFromBet, replaceTyped } from './CopyFromBet';
-import { useDropOriginal } from './DropOriginal';
+import { originalsOf, useDropOriginal } from './DropOriginal';
 import { DayInput } from './LadderPlan';
 import { OddsInput } from './OddsInput';
 import { useOffPlan, useTakeOff } from './OffPlan';
@@ -29,6 +28,8 @@ interface Draft {
   /** Copied from a settled bet (BT-198): how the leg went, his to change; missing = a leg still to play. */
   result?: Result;
   rest?: Partial<NewLeg>;
+  /** BT-265: which of the copies it is from (`CopiedFrom`). */
+  copied?: string;
 }
 const EMPTY: Draft = { text: '', price: '', nb: false };
 const oddsOf = (d: Draft) => (d.price.trim() ? oddsFromText(d.price) : null);
@@ -46,11 +47,11 @@ export function AddLeg({ chain, rung, pick, onAdd, onClose, onPays }: { chain: B
   const [rows, setRows] = useState<Draft[]>([{ ...EMPTY, text: pick?.selection ?? '', price: pick?.odds == null ? '' : formatOdds(pick.odds) }]);
   const setRow = (i: number, patch: Partial<Draft>) => setRows((all) => all.map((d, j) => (j === i ? { ...d, ...patch } : d)));
   const [day, setDay] = useState(pick?.date ? formatDate(pick.date) : '');
-  // the planned bet copied: adding the leg takes it off the plan
-  const [planned, setPlanned] = useState<PlannedBet | null>(null);
-  // BT-198: the logged bet copied
-  const [copied, setCopied] = useState<Bet | null>(null);
-  const original = useDropOriginal(copied ? [copied.id] : [], copied ? copied.betText || betLabel(copied) : '');
+  // BT-265: what was copied, while a leg of it is here: adding the legs takes a planned one off the plan
+  const [sources, setSources] = useState<CopiedFrom[]>([]);
+  const copied = sources.filter((c) => rows.some((d) => d.copied === c.id));
+  const planned = copied.flatMap((c) => c.pick ?? []);
+  const original = useDropOriginal(originalsOf(copied));
   // what the box held as it opened or as the last copy left it: anything else was typed
   const [base, setBase] = useState(() => typedOf(rows, day));
   const [copies, setCopies] = useState(0);
@@ -64,21 +65,25 @@ export function AddLeg({ chain, rung, pick, onAdd, onClose, onPays }: { chain: B
   }, [copies]);
   const dutch = !!playingDutch(chain);
   const copyFrom = (from: CopySource): boolean => {
-    if (typedOf(rows, day) !== base && !replaceTyped()) return false;
+    const typed = typedOf(rows, day) !== base;
     if (from.kind === 'dutch') {
+      if (typed && !replaceTyped()) return false;
       if (dutch) return (notify(DUTCH_PLAYING, 'error'), false);
       saveTool(toolWithDutch(loadTool(), from, dutchNotes[from.dutch], rung.rolloverId!));
       router.push(dutchLadderPath(rung.rolloverId!));
       return true;
     }
-    const next = copyLegs(from).map(({ selection, odds, noBrainer, result, ...rest }): Draft => ({ text: selection, price: odds == null ? '' : formatOdds(odds), nb: !!noBrainer, result, rest }));
-    const date = from.kind === 'planned' ? from.pick.date : from.bet.gameDate;
+    // BT-265: in the next empty lines, then new ones; a leg typed or copied before stays
+    const source = copiedFrom(from);
+    const free = (d: Draft) => !d.text.trim() && !d.price.trim();
+    const next = fillRows(rows, copyLegs(from).map(({ selection, odds, noBrainer, result, ...rest }): Draft => ({ text: selection, price: odds == null ? '' : formatOdds(odds), nb: !!noBrainer, result, rest, copied: source.id })), free);
+    // the rung is played when its last leg is
+    const date = [rows.every(free) ? '' : (parseDateInput(day) ?? ''), from.kind === 'planned' ? from.pick.date : from.bet.gameDate].sort().at(-1);
     const at = date ? formatDate(date) : '';
     setRows(next);
     setDay(at);
-    setBase(typedOf(next, at));
-    setPlanned(from.kind === 'planned' ? from.pick : null);
-    setCopied(from.kind === 'planned' ? null : from.bet);
+    if (!typed) setBase(typedOf(next, at));
+    setSources([...copied.filter((c) => c.id !== source.id), source]);
     setCopies((n) => n + 1);
     return true;
   };
@@ -94,7 +99,7 @@ export function AddLeg({ chain, rung, pick, onAdd, onClose, onPays }: { chain: B
   const after = on?.ok ? on : null;
   const ready = priced && named && date != null && !refused;
   // BT-165: a leg with no day of its own is played on the rung's
-  const offPlan = useOffPlan([{ legs: rows.map((d) => ({ selection: d.text })), betText: '' }], date || rung.gameDate, !planned);
+  const offPlan = useOffPlan([{ legs: rows.map((d) => ({ selection: d.text })), betText: '' }], date || rung.gameDate, !planned.length);
   const amount = after?.pays.amount ?? null;
   const money = after?.pays.money;
   const total = after?.pays.odds ?? 0;
@@ -122,17 +127,17 @@ export function AddLeg({ chain, rung, pick, onAdd, onClose, onPays }: { chain: B
           setRows([EMPTY]);
           setDay('');
           setBase(typedOf([EMPTY], ''));
-          setPlanned(null);
-          setCopied(null);
+          setSources([]);
           box.current?.querySelector('input')?.focus();
         };
         const add = async () => (void onAdd(typed), rung);
+        const put = (fn: () => Promise<Bet>) => (planned.length ? takeOff(planned, `${what} · ${offPlanText(planned)}`, fn, key) : offPlan.take(what, fn, key));
         void original.ask().then((drop) => {
           if (drop === false) return;
           if (drop)
             // the original goes only once the leg is on
-            void undoGroup(`${what}, the original deleted`, key, () => offPlan.take(what, async () => ((await onAdd(typed)) && (await drop()), rung), key));
-          else void (planned ? takeOff([planned], `${what} · ${offPlanText([planned])}`, add, key) : offPlan.take(what, add, key));
+            void undoGroup(`${what}, the original deleted`, key, () => put(async () => ((await onAdd(typed)) && (await drop()), rung)));
+          else void put(add);
           empty();
         });
       }}

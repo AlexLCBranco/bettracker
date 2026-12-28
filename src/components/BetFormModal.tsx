@@ -15,7 +15,7 @@ import { BET_TYPES, RESULT_LABEL, RESULTS, type Bet, type BetInput, type Planned
 import { clashText, teamClashes } from '@/lib/clash';
 import { goalStart, readGoal } from '@/lib/ladderGoal';
 import { quickAddLegs } from '@/lib/quickadd';
-import { cashRate, cashText, copyOf, typedOver, withCopy, type CopySource, type DutchSource } from '@/lib/copyBet';
+import { baseAfter, cashRate, cashText, copiedFrom, copyInto, stillIn, typedOver, type CopiedFrom, type CopySource, type DutchSource } from '@/lib/copyBet';
 import { loadTool, saveTool, toolWithDutch } from '@/lib/dutchCopy';
 import { fullFrom } from '@/lib/voidLegs';
 import { offPlanText } from '@/lib/plannedBets';
@@ -23,7 +23,7 @@ import { sumAdds, withAdded } from '@/lib/ladderAdds';
 import { withPlanned } from '@/lib/ladderPlan';
 import { newRolloverId } from '@/lib/rollover';
 import { nbMark, settleMarks } from '@/lib/noBrainer';
-import { asBetForm, asRows, nextPays, picksOn, rungOdds, togglePick, withRungLegs, type RungPays } from '@/lib/nextRung';
+import { asBetForm, nextPays, picksOn, rungOdds, togglePick, withRungLegs, type RungPays } from '@/lib/nextRung';
 import { ConfidencePicker } from './Confidence';
 import { pictureUrl, useApp, type Carried, type FormRequest, type RolloverAdd } from './AppProvider';
 import { PictureStrip, pictureInput, type Thumb } from './Pictures';
@@ -56,7 +56,7 @@ import { useRouter } from 'next/navigation';
 import { dutchLadderPath, useHiddenLadder } from './useOpenLadder';
 import { GoalBox } from './GoalBox';
 import { CopyFromBet, replaceTyped } from './CopyFromBet';
-import { useDropOriginal } from './DropOriginal';
+import { originalsOf, useDropOriginal } from './DropOriginal';
 import { useOffPlan, useTakeOff } from './OffPlan';
 import { FORM_WINDOW, FormBar } from './FormBar';
 import { TwiceLine, TwiceTick } from './TwiceTick';
@@ -80,6 +80,7 @@ export function BetFormModal() {
 export interface RungDraft {
   f: BetForm;
   clicked: string[];
+  copied: CopiedFrom[];
 }
 
 export interface RungProps {
@@ -172,7 +173,11 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
   // BT-136: what the bet is made from (legs of a PP batch); "Save and add another" starts a bet from nothing
   const [from, setFrom] = useState(req?.mode === 'new' ? req.from : undefined);
   // BT-142: the planned bet being placed: the first bet saved takes it off the plan
-  const [planned, setPlanned] = useState(req?.mode === 'new' ? req.planned : undefined);
+  const [placed, setPlaced] = useState(req?.mode === 'new' ? req.planned : undefined);
+  // BT-187, BT-198, BT-265: the bets and planned picks copied into the form, while a leg of theirs is in it
+  const [sources, setSources] = useState<CopiedFrom[]>((req.mode === 'new' && req.carried?.copied) || rung?.draft?.copied || []);
+  const copied = stillIn(f, sources);
+  const planned = [...(placed ? [placed] : []), ...copied.flatMap((c) => c.pick ?? [])];
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   // BT-111: pictures pasted or dropped into the notes, saved with the bet; saved ones removed here, taken away on Save
@@ -220,7 +225,7 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
   useEffect(() => {
     told.current = rung;
   });
-  useEffect(() => told.current?.keep({ f, clicked }), [f, clicked]);
+  useEffect(() => told.current?.keep({ f, clicked, copied: sources }), [f, clicked, sources]);
   // the "1u" filled in late is selected too, so typing replaces it
   useEffect(() => {
     const el = stakeRef.current;
@@ -250,36 +255,40 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
     oddsRef.current?.focus();
     oddsRef.current?.select();
   }, [copies]);
-  // BT-198: the logged bet copied, and what it gave back per unit staked when it was cashed out: that follows the stake
+  // BT-198: what the bet copied gave back per unit staked when it was cashed out: that follows the stake
   const carried = req.mode === 'new' ? req.carried : undefined;
-  const [copiedBet, setCopiedBet] = useState<Bet | null>(carried?.copied ?? null);
-  const original = useDropOriginal(copiedBet ? [copiedBet.id] : [], copiedBet ? copiedBet.betText || betLabel(copiedBet) : '');
+  const original = useDropOriginal(originalsOf(copied));
   const [cashed, setCashed] = useState<{ rate: number; text: string } | null>(carried?.cashed ?? null);
   const copyFrom = (from: CopySource): boolean => {
     if (from.kind === 'dutch') return (!typedOver(f, copyBase) || replaceTyped()) && toDutch(from);
-    const copy = copyOf(from);
-    const rate = cashRate(from);
-    if (rate != null) copy.cashout = cashText(rate, stake);
-    const { form: copied, typed } = withCopy(f, copy, copyBase, { ...newForm(defaults), book: (req?.mode === 'new' ? req.prefill?.book : undefined) ?? defaults.book });
+    const blank = { ...newForm(defaults), book: (req?.mode === 'new' ? req.prefill?.book : undefined) ?? defaults.book };
+    const { form, typed, added } = copyInto(f, from, copyBase, blank, lastSport || defaults.sport, stake);
     if (typed && !replaceTyped()) return false;
-    // the page's rung is typed in leg rows: a solo is its first one
-    const form = withTwoRows(rung ? asRows(copied) : copied, defaults.sport);
+    const source = copiedFrom(from);
     setF(form);
-    removed.clear();
-    setCopyBase(form);
+    setCopyBase(added ? baseAfter(f, copyBase, form) : form);
     setOddsOverride(rung ? rungOdds(form.legs) != null && oddsFromText(form.odds) !== rungOdds(form.legs) : overridesLegs(form.odds, form.legs));
-    // a pending bet says whether its game is on TV; for a planned one the schedule does, as before any copy
-    if ('tvGame' in copy) setTvTouched(true);
-    else if (!!f.tvGame === !!copyBase.tvGame) setTvTouched(false);
-    setPlanned(from.kind === 'planned' ? from.pick : undefined);
-    setCopiedBet(from.kind === 'planned' ? null : from.bet);
-    setCashed(rate == null ? null : { rate, text: copy.cashout! });
+    if (added) {
+      // BT-265: beside what is in the form already
+      if (form.tvGame && !f.tvGame) setTvTouched(true);
+      setSources([...copied.filter((c) => c.id !== source.id), source]);
+      if (form.result !== 'cash-out') setCashed(null);
+    } else {
+      removed.clear();
+      // a pending bet says whether its game is on TV; for a planned one the schedule does, as before any copy
+      if (source.bet) setTvTouched(true);
+      else if (!!f.tvGame === !!copyBase.tvGame) setTvTouched(false);
+      setPlaced(undefined);
+      setSources([source]);
+      const rate = cashRate(from);
+      setCashed(rate == null ? null : { rate, text: form.cashout });
+    }
     setError('');
     setCopies((n) => n + 1);
     return true;
   };
   // BT-183: a planned pick placed as a combination is its first leg, game and all
-  const setType = (type: BetForm['type']) => setF((x) => withType(x, type, defaults.sport, !!planned));
+  const setType = (type: BetForm['type']) => setF((x) => withType(x, type, defaults.sport, !!placed || !!x.copied));
   const setLeg = (i: number, patch: Partial<LegForm>) => setLegs((legs) => legChanged(legs, i, patch));
   // BT-236: a leg taken off comes back in its place, everything typed in it too
   const removed = useRemoved<LegForm>('Leg', (at, leg) => setLegs((legs) => legs.toSpliced(at, 0, leg)), f.type === 'combination');
@@ -294,19 +303,21 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
 
   const canSkip = !editing && !rollover && !ladderStart && !win;
   const skipOn = canSkip && skipTick;
+  const plannedText = planned.map((p) => p.selection).join(', ');
   const saveSkip = async (another: boolean) => {
     const v = formToSkip({ ...f, tvGame: tvShown }, skipWhy, units.unitSizes, skipWas ?? newSkip());
     if (!v.ok) return setError(v.error);
     if (pending.length) return setError('A skipped bet keeps no pictures: take them off first');
-    if (planned)
-      await undoGroup(`Skipped: ${planned.selection}`, undefined, async () => {
-        removePlannedBet(planned, { skip: v.value.id });
+    if (planned.length)
+      await undoGroup(`Skipped: ${plannedText}`, undefined, async () => {
+        for (const p of planned) removePlannedBet(p, { skip: v.value.id });
         saveSkippedBet(v.value);
       });
     else saveSkippedBet(v.value, skipWas);
     if (tonePick && f.label.trim() && tonePick !== toneOf(labelTones, f.label)) void setLabelTone(f.label, tonePick);
     if (!another || skipWas) return closeForm();
-    setPlanned(undefined);
+    setPlaced(undefined);
+    setSources([]);
     setFrom(undefined);
     setTonePick(null);
     setSkipOn(false);
@@ -357,13 +368,13 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
     const what = rollover ? (rollover.ladder ? 'Rung added' : shots ? `Added to ${shots.length} banked bets` : 'Leg added') : 'Bet added';
     const said = offPlan.said(what);
     // BT-183: what the pick said stays on the bet (its game and confidence are in the form already)
-    const angle = planned && angleOf(planned);
+    const angle = planned.map(angleOf).find((a) => a);
     // BT-198: a settled bet copied with a void leg keeps the total it was placed at
-    const placedAt = copiedBet && copiedBet.result !== 'pending' ? fullFrom(v.value.odds, v.value.legs) : null;
+    const placedAt = copied.some((c) => c.bet && c.bet.result !== 'pending') ? fullFrom(v.value.odds, v.value.legs) : null;
     // the page's rung has no box for the text: one leg is named by its pick
     const named = rung && v.value.type === 'solo' && !v.value.betText ? { ...v.value, betText: v.value.legs[0]!.selection } : v.value;
     const typedBet = placedAt != null ? { ...named, fullOdds: placedAt } : named;
-    const value = planned ? { ...typedBet, ...(angle ? { angle } : {}) } : offPlan.mark([typedBet])[0]!;
+    const value = planned.length ? { ...typedBet, ...(angle ? { angle } : {}) } : offPlan.mark([typedBet])[0]!;
     /** Saves, and deletes the original in the same undo step. */
     const replacing = (fn: () => Promise<Bet>, key?: string) =>
       !drop
@@ -376,11 +387,11 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
     /** BT-224: with a number typed for what happened, the other bets on the same thing take it in the same undo step. */
     const sharing = (label: string, key: string | undefined, fn: () => Promise<Bet>) => (v.value.legs.some((l, i) => l.actual?.trim() && l.actual !== editing?.legs[i]?.actual) ? shareActuals(label, key, fn) : fn());
     const placing = (fn: () => Promise<Bet>) =>
-      !planned
+      !planned.length
         ? offPlan.take(what, fn)
-        : undoGroup(`Placed: ${planned.selection}`, undefined, async () => {
+        : undoGroup(`Placed: ${plannedText}`, undefined, async () => {
             const bet = await fn();
-            removePlannedBet(planned, { bet: bet.id });
+            for (const p of planned) removePlannedBet(p, { bet: bet.id });
             return bet;
           });
     try {
@@ -419,7 +430,7 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
           return made[0]!;
         };
         const key = `rollover:${rollover.rolloverId}`;
-        const put = () => sharing(what, key, () => (planned ? takeOff([planned], `${what} · ${offPlanText([planned])}`, add, key) : replacing(() => offPlan.take(what, add, key), key)));
+        const put = () => sharing(what, key, () => replacing(() => (planned.length ? takeOff(planned, `${what} · ${offPlanText(planned)}`, add, key) : offPlan.take(what, add, key)), key));
         saved = await (shots ? undoGroup(what, key, put) : put());
       }
       else if (ladderOn) {
@@ -451,8 +462,8 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
           ),
         );
       }
-      setPlanned(undefined);
-      setCopiedBet(null);
+      setPlaced(undefined);
+      setSources([]);
       setCashed(null);
       if (ladderOn) setStartId(undefined);
       from?.onSaved?.(saved);
@@ -555,7 +566,7 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
   // BT-136
   const formLegs = f.type === 'solo' ? [{ game: f.game, selection: f.selection }] : filled;
   // BT-165: the planned picks this bet looks like ("Place" takes its own off)
-  const offPlan = useOffPlan([{ legs: formLegs, betText: f.betText }], gameDateISO ?? todayISO(), !editing && !skipOn && !planned);
+  const offPlan = useOffPlan([{ legs: formLegs, betText: f.betText }], gameDateISO ?? todayISO(), !editing && !skipOn && !planned.length);
   const legsFrom = from?.source.kind === 'pp-legs' ? from.source : null;
   const already = legsFrom ? openBetsFrom(bets, legsFrom, formLegs) : [];
   // BT-187: not over picks planned for this ladder, or handed over from another: they leave their plan with this bet
@@ -718,7 +729,7 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
           <button type="submit" className="btn btn-primary flex-1 justify-center py-3 text-lg font-semibold" disabled={saving} data-testid="place-rung">
             Place rung {rung.n}
           </button>
-          <button type="button" className="btn" title="The whole bet window, with what is typed here: notes, label, confidence and the rest" onClick={() => rung.more({ ...asBetForm(f), tvGame: tvShown }, used, { copied: copiedBet, cashed })} data-testid="rung-more">
+          <button type="button" className="btn" title="The whole bet window, with what is typed here: notes, label, confidence and the rest" onClick={() => rung.more({ ...asBetForm(f), tvGame: tvShown }, used, { copied, cashed })} data-testid="rung-more">
             More…
           </button>
         </div>
@@ -744,7 +755,7 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
           <span className="text-xs text-zinc-500">Enter saves · Ctrl+Shift+Enter saves and adds another · Esc closes</span>
         </div>
 
-        {(canSkip || canCopy || copiedBet) && (
+        {(canSkip || canCopy || copied.length > 0) && (
         <div className="flex flex-wrap items-center gap-3 text-sm">
         {canSkip && (
           <div className={`flex flex-wrap items-center gap-3 ${skipOn ? 'flex-1' : ''}`} data-testid="skip-option">

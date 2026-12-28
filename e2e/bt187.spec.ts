@@ -30,10 +30,13 @@ test('first bet from a pending bet, next rung from a planned one', async ({ page
       await form.getByTestId('copy-row').click();
       await expect(form.getByTestId('copy-list')).toHaveCount(0);
     };
-    // the combination first: another pick replaces all of it
+    // the combination first: another pick is a third leg (BT-265); as a Solo again it fills the boxes
     await copy('both');
     await expect(form.getByTestId('leg-row')).toHaveCount(2);
     await expect(form.getByLabel('Odds', { exact: true })).toHaveValue('4.40');
+    await copy('Jokic');
+    await expect(form.getByTestId('leg-row')).toHaveCount(3);
+    await form.getByLabel('Type', { exact: true }).selectOption('solo');
     await copy('Jokic');
     await expect(form.getByTestId('leg-row')).toHaveCount(0);
     await expect(form.getByLabel('Stake')).toHaveValue('1747.52');

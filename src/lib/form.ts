@@ -34,6 +34,8 @@ export interface LegForm {
   noBrainer?: boolean;
   /** BT-234: the sport an empty row was made with, so that one is not taken for typed. */
   given?: string;
+  /** BT-265: the bet or planned pick this row is a copy of (`CopiedFrom` in src/lib/copyBet.ts); never saved. */
+  copied?: string;
 }
 
 export interface BetForm {
@@ -84,6 +86,8 @@ export interface BetForm {
   had?: string;
   /** BT-104: the overtime mark; missing / null = none. */
   overtime?: OvertimeMark | null;
+  /** BT-265: as on a leg row, of the solo boxes. */
+  copied?: string;
 }
 
 const hadBox = (had: number | null | undefined) => (had == null ? '' : String(had));
@@ -109,9 +113,9 @@ export function withTwoRows(f: BetForm, sport: string): BetForm {
 /** The type picked in the form. `pick`: the solo boxes are the first leg (BT-183), and go back to being only that. */
 export function withType(f: BetForm, type: BetType, sport: string, pick = false): BetForm {
   const same = (l: LegForm) => pick && l.game === f.game && l.market === f.market && l.selection === f.selection;
-  if (type === 'solo') return { ...f, type, legs: typedLegs(f.legs).filter((l) => !same(l)) };
-  const legs = pick && !f.legs.length ? [{ ...emptyLeg(f.sport), game: f.game, market: f.market, selection: f.selection, odds: f.odds, ...nbMark(f.noBrainer) }] : f.legs;
-  return withTwoRows({ ...f, type, legs }, sport);
+  if (type === 'solo') return { ...f, type, copied: f.copied ?? f.legs.find(same)?.copied, legs: typedLegs(f.legs).filter((l) => !same(l)) };
+  const legs = pick && !f.legs.length ? [{ ...emptyLeg(f.sport), game: f.game, market: f.market, selection: f.selection, odds: f.odds, copied: f.copied, ...nbMark(f.noBrainer) }] : f.legs;
+  return withTwoRows({ ...f, type, legs, ...(legs === f.legs ? {} : { copied: undefined }) }, sport);
 }
 
 /** One leg changed. A sport typed goes on to the empty rows under it. */
@@ -296,6 +300,7 @@ export function nextForm(f: BetForm, sizes: UnitSizes = NO_UNITS): BetForm {
     timeLeft: '',
     had: '',
     overtime: null,
+    copied: undefined,
     legs: [],
   };
 }

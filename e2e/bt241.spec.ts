@@ -83,15 +83,13 @@ test('BT-241: Place rung saves what the window saves; "More…" opens it with th
   await expect(box.getByLabel('Leg 2 selection')).toHaveValue(`${tag} Heat ML`);
   await expect(box.getByLabel('Odds', { exact: true })).toHaveValue('2.7');
   await expect(box.getByLabel('Stake')).toHaveValue('200');
-  // what was typed on the page is his: a copy over it asks first
-  let asked = '';
-  page.once('dialog', (d) => ((asked = d.message()), void d.dismiss()));
+  // what was typed on the page is his: a copy goes under it (BT-265)
   await box.getByTestId('copy-from-bet').click();
   await box.getByLabel('Search bets to copy').fill(`${tag} one`);
   await box.getByTestId('copy-row').first().click();
-  expect(asked).toBe('Replace what you typed?');
+  await expect(box.getByTestId('leg-row')).toHaveCount(3);
+  await expect(box.getByLabel('Leg 1 selection')).toHaveValue(`${tag} Spurs ML`);
   await expect(box.getByLabel('Leg 2 selection')).toHaveValue(`${tag} Heat ML`);
-  await page.keyboard.press('Escape');
   await box.getByRole('button', { name: 'Cancel' }).click();
   await expect(box).toHaveCount(0);
   await expect(form(page).getByLabel('Leg 1 selection')).toHaveValue(`${tag} Spurs ML`);

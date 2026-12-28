@@ -22,19 +22,6 @@ Words the owner uses (keep them in the UI):
 
 A batch from the owner (2026-12-27, Claude chat, 23 numbered notes with pictures of the live app). His words are in quotes. Pictures are not in the repo: what they showed is written in each item.
 
-### BT-265 — "Copy from a bet…" fills the next empty leg, never a filled one
-**In short:** In a bet with several legs, a copied bet goes into the first empty leg (or a new one), and the legs already typed stay as they are.
-**Batch:** M
-**Why (owner, 2026-12-27, in Claude chat, picture of "Rung 3" with leg 1 "Chelsea G" filled and leg 2 empty):** "the copy from a bet should add on the next empty split its currently always changing the first split".
-**What:**
-1. Where: `src/components/CopyFromBet.tsx`, `src/lib/copyBet.ts`, in every form that has legs and the button (a ladder's rung, "add a leg", the bet form).
-2. A copy goes into the first leg with nothing typed in Game, Market, Selection and Odds. No such leg: a new leg is added at the end and takes it. A leg with anything typed is never changed by a copy.
-3. A copied bet with several legs fills that many legs in order, empty ones first, then new ones.
-4. The "Copied from …" line names every bet copied into this form, one after the other, each with its own "Delete the original on save" tick.
-5. Total odds are worked out again after each copy.
-**Tests:** unit: copy with leg 1 filled and leg 2 empty → leg 2; with no empty leg → a third leg; a 2-leg copy into one empty leg → that leg and a new one. e2e: the picture's case.
-**Estimate:** build ~35 min · suite ~3 min
-
 ### BT-266 — "Bet text" writes itself from the legs
 **In short:** With legs typed, the Bet text box fills itself ("Chelsea G + Rockets ML + Grizzlies ML") and follows the legs until you type in it yourself.
 **Batch:** M
