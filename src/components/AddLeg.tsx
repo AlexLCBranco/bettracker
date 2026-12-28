@@ -103,7 +103,9 @@ export function AddLeg({ chain, rung, pick, onAdd, onClose, onPays }: { chain: B
   const amount = after?.pays.amount ?? null;
   const money = after?.pays.money;
   const total = after?.pays.odds ?? 0;
-  useEffect(() => onPays?.(amount == null || !money ? null : { odds: total, amount, money }), [onPays, amount, money, total]);
+  // BT-280: the climb draws them, so a changed name is told too; as text, the same legs are the same thing
+  const drawn = JSON.stringify(typed.map(({ selection, odds }) => ({ selection, odds })));
+  useEffect(() => onPays?.(amount == null || !money ? null : { odds: total, amount, money, legs: JSON.parse(drawn) }), [onPays, amount, money, total, drawn]);
   return (
     <form
       ref={box}

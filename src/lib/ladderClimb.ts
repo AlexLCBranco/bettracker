@@ -1,9 +1,7 @@
 // BT-213: "The climb" on the Ladders page: one ladder as steps toward its goal, and one sentence saying where it is. No
 // money rule here: every amount is `chainSummary`'s, `ridesOn`'s or the goal bar's (src/lib/rollover.ts, src/lib/ladderBars.ts).
 
-import { knownLegResults } from './actuals';
-import { betLabel } from './dutch';
-import { playerOf, rungNames } from './dutchName';
+import { rungNames } from './dutchName';
 import type { DutchNotes } from './dutchNotes';
 import { addedAt } from './ladderAdds';
 import { hadItWon } from './ladderAfter';
@@ -11,10 +9,10 @@ import { goalBars } from './ladderBars';
 import { isPlaying, type LadderItem } from './ladderLog';
 import { profitMoney } from './money';
 import { chainLegs, ladderOf, ladderProgress, ridesOn } from './rollover';
-import { ownResult } from './rungParts';
+import { namePieces, rungDraw, typedDraw, type NamePiece, type RungDraw, type TypedLeg } from './rungDraw';
 import { legGames } from './table';
-import { tidyText, type NameCasing } from './tidy';
-import type { Bet, Money, Result } from './types';
+import type { NameCasing } from './tidy';
+import type { Money } from './types';
 
 export interface ClimbStep {
   /** 0 = the start (the first stake), then the rung's place. */
@@ -63,64 +61,6 @@ export function ladderClimb({ bets, summary: s }: LadderItem, typed: { amount: n
   return { steps, goal, top: Math.max(goal?.amount ?? 0, ...steps.map((x) => x.woulda?.amount ?? x.amount)) };
 }
 
-/** BT-248: a part of a rung's name; `tone` null: still to play, void, cashed out or half, or only a word between two picks. */
-export interface NamePiece {
-  text: string;
-  tone: 'won' | 'lost' | null;
-}
-
-const toneOf = (r: Result): NamePiece['tone'] => (r === 'won' || r === 'lost' ? r : null);
-
-/** Where `text` stands in `name` as whole words, off the places taken; -1 when it does not. */
-function findPick(name: string, text: string, taken: [number, number][]): number {
-  const [all, one] = [name.toLowerCase(), text.toLowerCase()];
-  const inWord = (c: string | undefined) => !!c && /[\p{L}\p{N}]/u.test(c);
-  for (let i = one ? all.indexOf(one) : -1; i >= 0; i = all.indexOf(one, i + 1)) {
-    const end = i + one.length;
-    if (!(inWord(all[i - 1]) && inWord(one[0])) && !(inWord(all[end]) && inWord(one.at(-1))) && taken.every(([a, b]) => end <= a || i >= b)) return i;
-  }
-  return -1;
-}
-
-/** A rung's name with each of its picks in the tone of its own result; one that names none of them (a typed name) has the rung's. */
-function namePieces(name: string, bets: Bet[], rung: Bet, names?: NameCasing): NamePiece[] {
-  const picks = bets.flatMap((b) => {
-    const known = knownLegResults(b, bets);
-    if (b.type === 'combination' && b.legs.length > 1) return b.legs.map((l, i) => ({ text: l.selection, tone: toneOf(known[i]!) }));
-    return bets.length > 1 ? [{ text: b.betText || betLabel(b), tone: toneOf(ownResult(b, bets)) }] : [];
-  });
-  const taken: [number, number][] = [];
-  const at: { from: number; to: number; tone: NamePiece['tone'] }[] = [];
-  let missed = false;
-  const seen = new Set<string>();
-  for (const { text, tone } of picks) {
-    const said = tidyText(text.replace(/\s+/g, ' ').trim(), names);
-    // a dutch on one player says the player once: "Acuff 30 pts or 10 ass"
-    const found = [said, playerOf(said)?.rest ?? ''].map((t) => ({ t, i: findPick(name, t, taken) })).find((x) => x.i >= 0);
-    if (!found) {
-      // a leg every split shares is said once
-      if (!seen.has(said.toLowerCase())) missed = true;
-      continue;
-    }
-    seen.add(said.toLowerCase());
-    const to = found.i + found.t.length;
-    taken.push([found.i, to]);
-    at.push({ from: found.i, to, tone });
-  }
-  if (!at.length) return [{ text: name, tone: toneOf(rung.result) }];
-  // all of them the same: the words between them too
-  if (!missed && at.every((x) => x.tone === at[0]!.tone)) return [{ text: name, tone: at[0]!.tone }];
-  const out: NamePiece[] = [];
-  let end = 0;
-  for (const x of at.sort((a, b) => a.from - b.from)) {
-    if (x.from > end) out.push({ text: name.slice(end, x.from), tone: null });
-    out.push({ text: name.slice(x.from, x.to), tone: x.tone });
-    end = x.to;
-  }
-  if (end < name.length) out.push({ text: name.slice(end), tone: null });
-  return out;
-}
-
 /** What a step says of its rung, and the row it opens. */
 export interface StepName {
   /** The rung's picks; a dutch rung: its name. */
@@ -129,6 +69,8 @@ export interface StepName {
   pieces: NamePiece[];
   /** "Spurs @ Knicks"; football "Flamengo x Palmeiras"; several joined by " · "; '' when none was entered. */
   game: string;
+  /** BT-280: the rung as its step draws it. */
+  draw: RungDraw;
   /** Its row in the Bets log: a dutch rung's first split. */
   key: string;
 }
@@ -136,8 +78,16 @@ export interface StepName {
 /** BT-230: one per rung, in order (a step's `rung` − 1). */
 export const stepNames = ({ summary: s }: LadderItem, notes: DutchNotes = {}, names?: NameCasing): StepName[] => {
   const said = rungNames(s.bets, notes, names);
-  return chainLegs(s.bets).map((leg, i) => ({ name: said[i]!, pieces: namePieces(said[i]!, leg, s.rungs[i]!, names), game: legGames(leg.flatMap((b) => b.legs), names).join(' · '), key: `bet:${leg[0]!.id}` }));
+  return chainLegs(s.bets).map((leg, i) => ({ name: said[i]!, pieces: namePieces(said[i]!, leg, s.rungs[i]!, names), draw: rungDraw(leg, names), game: legGames(leg.flatMap((b) => b.legs), names).join(' · '), key: `bet:${leg[0]!.id}` }));
 };
+
+/** BT-280: what each step draws of its rung, in the order of `ladderClimb`'s steps (the start: null), the rung being typed too. */
+export function stepDraws(steps: ClimbStep[], rungs: StepName[], typed: { odds: number; legs?: TypedLeg[] } | null = null, names?: NameCasing): (RungDraw | null)[] {
+  return steps.map((s) => {
+    const on = s.kind === 'start' || s.kind === 'next' ? null : rungs[s.rung - 1]!.draw;
+    return typed && (s.kind === 'next' || s.kind === 'playing') ? typedDraw(typed.legs ?? [], typed.odds, on, names) : on;
+  });
+}
 
 /** "Rung 2 of a ladder to H$ 20.000,00: H$ 6.407,56 riding, 32% of the way." */
 export function climbText({ bets, summary: s }: LadderItem, money: (n: number, m: Money) => string): string {

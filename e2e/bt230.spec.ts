@@ -1,4 +1,4 @@
-// BT-230: each step of "The climb" says its rung's pick and game in its painted area, and a click opens the rung in the Bets log.
+// BT-230: each step of "The climb" says its rung's picks in its painted area (the game on hover, BT-280), and a click opens the rung in the Bets log.
 import type { Page } from '@playwright/test';
 import { createBet, expect, test } from './helpers';
 
@@ -43,10 +43,11 @@ for (const width of [1920, 1815]) {
     const words = page.getByTestId('climb-words');
     await expect(words).toHaveCount(3);
     await expect(words.nth(0)).toContainText('Wemby 30 pts');
-    await expect(words.nth(0)).toContainText('Spurs @ Knicks');
-    await expect(words.nth(1)).toHaveText(/^Acuff 30 pts or 10 assKings @ Suns$/);
+    await expect(words.nth(1)).toHaveText(/^Acuff 30 pts4\.00and\/orAcuff 10 ass4\.00Dutch odds2\.00$/);
     await expect(words.nth(2)).toContainText('Flamengo to win and both teams to score');
-    await expect(words.nth(2)).toContainText('Celtics @ Nets · Flamengo x Palmeiras');
+    // BT-280: the games are in the hover
+    await expect(page.getByTestId('climb-step').nth(1).getByRole('button')).toHaveAttribute('title', /Spurs @ Knicks/);
+    await expect(page.getByTestId('climb-step').nth(3).getByRole('button')).toHaveAttribute('title', /Celtics @ Nets · Flamengo x Palmeiras/);
     await expect(page.getByTestId('climb-name')).toBeHidden();
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
     if (process.env.SHOT) await page.getByTestId('ladder-climb').screenshot({ path: `${process.env.SHOT}-${width}.png` });

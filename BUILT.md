@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-27
+- BT-280 — The climb: each rung's odds, bigger centred picks, a dutch and a combination drawn apart (v0.323.0)
+  Every rung on the climb shows its picks centred and larger with their odds: a combination is one box ending in "Combined 1.55", a dutch is lines with "and/or" and "Dutch odds 1.55", and the games moved to the hover.
 - BT-274 — The climb of a dead ladder shows what it woulda been (v0.322.0)
   Over the red "Lost" rung a grey dotted step says the amount the ladder would be at had that rung won; the sentence under the chart and the ladder's line in the Finished list say it too.
 - BT-271 — A pending bet says its game's day beside the start time (v0.321.0)

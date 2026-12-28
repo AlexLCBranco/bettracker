@@ -8,12 +8,15 @@ import { legsOnRung, rungAfter, type NewLeg } from './ladderLegs';
 import { formatOdds, oddsFromText, profitMoney, winReturn } from './money';
 import { normalize } from './normalize';
 import { ridesOn } from './rollover';
+import type { TypedLeg } from './rungDraw';
 import type { Bet, Money, PlannedPick } from './types';
 
 export interface RungPays {
   odds: number;
   amount: number;
   money: Money;
+  /** BT-280: the legs typed, for the climb's drawing. */
+  legs?: TypedLeg[];
 }
 
 /** The legs typed so far as one price: the only leg's own, or several multiplied; null while one has none. */
@@ -21,6 +24,9 @@ export function rungOdds(rows: LegForm[]): number | null {
   const legs = typedLegs(rows);
   return legs.length === 1 ? oddsFromText(legs[0]!.odds) : legsOdds(legs);
 }
+
+/** The form's legs as the climb draws them. */
+export const drawnLegs = (rows: LegForm[]): TypedLeg[] => typedLegs(rows).map((l) => ({ selection: l.selection, odds: oddsFromText(l.odds) }));
 
 /** The next rung: all of `stake` on these odds. */
 export const nextPays = (stake: number, money: Money, odds: number | null): RungPays | null => (odds != null && odds > 1 && stake > 0 ? { odds, amount: winReturn({ stake, odds, money }), money: profitMoney(money) } : null);

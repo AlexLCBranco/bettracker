@@ -24,7 +24,7 @@ import { sumAdds, withAdded } from '@/lib/ladderAdds';
 import { withPlanned } from '@/lib/ladderPlan';
 import { newRolloverId } from '@/lib/rollover';
 import { nbMark, settleMarks } from '@/lib/noBrainer';
-import { asBetForm, nextPays, picksOn, rungOdds, togglePick, withRungLegs, type RungPays } from '@/lib/nextRung';
+import { asBetForm, drawnLegs, nextPays, picksOn, rungOdds, togglePick, withRungLegs, type RungPays } from '@/lib/nextRung';
 import { ConfidencePicker } from './Confidence';
 import { pictureUrl, useApp, type Carried, type FormRequest, type RolloverAdd } from './AppProvider';
 import { PictureStrip, pictureInput, type Thumb } from './Pictures';
@@ -639,7 +639,9 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
 
   const pays = nextPays(stake ?? 0, f.money, odds);
   const [paysOdds, paysAmount, paysMoney] = [pays?.odds, pays?.amount, pays?.money];
-  useEffect(() => told.current?.onPays(paysOdds != null && paysAmount != null && paysMoney ? { odds: paysOdds, amount: paysAmount, money: paysMoney } : null), [paysOdds, paysAmount, paysMoney]);
+  // BT-280: as text, the same legs are the same thing
+  const drawn = JSON.stringify(drawnLegs(f.legs));
+  useEffect(() => told.current?.onPays(paysOdds != null && paysAmount != null && paysMoney ? { odds: paysOdds, amount: paysAmount, money: paysMoney, legs: JSON.parse(drawn) } : null), [paysOdds, paysAmount, paysMoney, drawn]);
 
   if (rung) {
     const small = 'rounded border border-zinc-700 px-2 py-1 text-xs text-zinc-200 hover:border-zinc-500 hover:text-white';
