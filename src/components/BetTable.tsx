@@ -84,6 +84,7 @@ import type { Rollover } from './useRollover';
 import { CopyCardsButton, useCopyCards } from './CardsCopy';
 import { partTag, type GamePart } from '@/lib/part';
 import { hadText, otherCount, pickText, readHad } from '@/lib/had';
+import { hasMinutes, MIN_ERROR, MIN_TITLE, minutesText, readMinIn } from '@/lib/minutes';
 import { PartTag } from './PartChips';
 import { useWatchItems, WatchedMark } from './Watched';
 import { SwingRank, SwingRanksProvider } from './SwingList';
@@ -307,9 +308,9 @@ function partOf(x: { part?: GamePart; timeLeft?: string }): Part {
   return t ? { text: t, node: <PartTag text={t} /> } : null;
 }
 
-/** BT-207: grey after a pick on part of a game: "· had 26 → needs 30". */
+/** BT-207: grey after a pick on part of a game: "· had 26 → needs 30", and BT-281's "· played 9 min after the bet". */
 function HadNote({ leg }: { leg: Leg }) {
-  const text = hadText(leg.selection, leg);
+  const text = [hadText(leg.selection, leg), minutesText(leg)].filter(Boolean).join(' · ');
   return text ? (
     <span className="text-zinc-500" data-testid="had">
       {' · '}
@@ -350,11 +351,17 @@ function Actual({ leg, at }: { leg: Leg; at: { bet: string; i: number } }) {
   );
 }
 
-/** BT-207: "Had coming in…" from a row's menu. Enter saves, Esc closes; an empty box takes the count off. */
-function HadEditor({ leg, onSave, onClose }: { leg: Leg; onSave(had: number | null): void; onClose(): void }) {
+/** What the two boxes hold. */
+type CameIn = { had: number | null; minIn: number | null };
+
+/** BT-207: "Had coming in…" from a row's menu; BT-281: on a "More" bet his minutes too. Enter saves, Esc closes; an empty box takes the number off. */
+function HadEditor({ leg, onSave, onClose }: { leg: Leg; onSave(is: CameIn): void; onClose(): void }) {
   const [text, setText] = useState(leg.had == null ? '' : String(leg.had));
   const had = readHad(parseNumber(text));
-  const bad = !!text.trim() && had == null;
+  const [minText, setMinText] = useState(leg.minIn == null ? '' : String(leg.minIn));
+  const minIn = readMinIn(parseNumber(minText));
+  const badMin = !!minText.trim() && minIn == null;
+  const bad = (!!text.trim() && had == null) || badMin;
   return (
     <form
       className="mt-1 flex flex-wrap items-center gap-2 text-xs"
@@ -371,17 +378,23 @@ function HadEditor({ leg, onSave, onClose }: { leg: Leg; onSave(had: number | nu
         e.preventDefault();
         if (bad) return;
         onClose();
-        if (had !== (leg.had ?? null)) onSave(had);
+        if (had !== (leg.had ?? null) || minIn !== (leg.minIn ?? null)) onSave({ had, minIn });
       }}
     >
       <label className="flex items-center gap-2 text-zinc-400">
         Had coming in
         <input autoFocus className="field w-16 py-0.5 text-xs" inputMode="decimal" value={text} maxLength={6} placeholder="26" onChange={(e) => setText(e.target.value)} />
       </label>
+      {hasMinutes(leg) && (
+        <label className="flex items-center gap-2 text-zinc-400" title={MIN_TITLE}>
+          Min coming in
+          <input className="field w-14 py-0.5 text-xs" inputMode="decimal" value={minText} maxLength={4} placeholder={leg.facts?.min?.in == null ? '24' : `${leg.facts.min.in} est.`} onChange={(e) => setMinText(e.target.value)} />
+        </label>
+      )}
       <button type="submit" className="btn py-0.5 text-xs">
         Save
       </button>
-      <span className={bad ? 'text-amber-300' : 'text-zinc-500'}>{bad ? 'A number, 0 or more' : hadText(leg.selection, { ...leg, had })}</span>
+      <span className={bad ? 'text-amber-300' : 'text-zinc-500'}>{badMin ? MIN_ERROR : bad ? 'A number, 0 or more' : [hadText(leg.selection, { ...leg, had }), minutesText({ ...leg, minIn })].filter(Boolean).join(' · ')}</span>
     </form>
   );
 }
@@ -2182,7 +2195,7 @@ function SingleLegRow({ leg: l, n, splits, groupTone: rail, last, selected, onSe
             {l.noBrainer && <NoBrainerChip />}
           </div>
         </div>
-        {hadOpen && <HadEditor leg={l} onSave={(had) => void save({ had })} onClose={() => setHadOpen(false)} />}
+        {hadOpen && <HadEditor leg={l} onSave={(is) => void save(is)} onClose={() => setHadOpen(false)} />}
         <SubLine
           parts={[
             { text: displayGame(l.game, l.sport, names), node: <><Cell bare inline kind="text" field="game" sport={l.sport} value={l.game} display={displayGame(l.game, l.sport, names)} empty="no game" label={`Single leg ${n} game`} onSave={(v) => save({ game: v })} /><WatchedMark bets={[first]} leg={l} /></> },
@@ -2191,7 +2204,7 @@ function SingleLegRow({ leg: l, n, splits, groupTone: rail, last, selected, onSe
             partOf(l),
           ]}
         />
-        <Extras leg={l} at={{ bet: first.id, i: at(first) }} />
+        <Extras row leg={l} at={{ bet: first.id, i: at(first) }} />
       </td>
       <td />
       <Cell kind="odds" testId="odds" value={formatOdds(l.odds)} label={`Single leg ${n} odds`} onSave={(v) => save({ odds: v.trim() ? (oddsFromText(v) ?? l.odds) : null })} right />
@@ -2346,11 +2359,11 @@ function BetRow({ b, twin, was, folds, selected, multi, desc, select, settle, sp
   // the pick whose "Had coming in" box is open, by its place
   const [hadOpen, setHadOpen] = useState<number | null>(null);
   // the same pick on the other splits of its dutch is the same count
-  const saveHad = (i: number, had: number | null) => {
-    if (solo) return void save({ had });
+  const saveHad = (i: number, is: CameIn) => {
+    if (solo) return void save({ had: is.had, legs: b.legs.map((l) => ({ ...l, ...is })) });
     const same = legKey(b.legs[i]!);
     const on = (group.some((x) => x.id === b.id) ? group : [b]).filter((x) => x.type === 'combination' && x.legs.some((l) => legKey(l) === same && partTag(l.part)));
-    void undoGroup('Had coming in saved', undefined, () => Promise.all(on.map((x) => update(x.id, { legs: x.legs.map((l) => (legKey(l) === same ? { ...l, had } : l)) }, {}).catch(() => undefined))));
+    void undoGroup('Had coming in saved', undefined, () => Promise.all(on.map((x) => update(x.id, { legs: x.legs.map((l) => (legKey(l) === same ? { ...l, ...is } : l)) }, {}).catch(() => undefined))));
   };
   // BT-186: the splits of a ladder's dutch settle a leg they share together
   const group = split?.group ?? (link?.ladder ? link.leg.bets : [b]);
@@ -2448,7 +2461,7 @@ function BetRow({ b, twin, was, folds, selected, multi, desc, select, settle, sp
               {!shot && (link || b.banked) && !b.ladder && <TierChip odds={b.dutchId && (!link || link.index === 0) ? firstFactor(b, allBets) : b.odds} banked={b.banked && (link ? link.index === link.chain.length - 1 : rollover.chainOf(b).length === 1)} />}
             </div>
           </div>
-          {hadOpen != null && soloLeg && <HadEditor leg={soloLeg} onSave={(had) => saveHad(0, had)} onClose={() => setHadOpen(null)} />}
+          {hadOpen != null && soloLeg && <HadEditor leg={soloLeg} onSave={(is) => saveHad(0, is)} onClose={() => setHadOpen(null)} />}
           <SubLine
             parts={[
               // a dutch's marks are on its own row: a split has its game's board only (BT-242)
@@ -2486,7 +2499,7 @@ function BetRow({ b, twin, was, folds, selected, multi, desc, select, settle, sp
               resultLinePart(betResultLine(b)),
             ]}
           />
-          {soloLeg && <Extras leg={soloLeg} at={{ bet: b.id, i: 0 }} />}
+          {soloLeg && <Extras row leg={soloLeg} at={{ bet: b.id, i: 0 }} />}
           {!shot && was && <SplitWas text={`Split shot ${was}`} />}
           {shot && (
             <div className="text-[12px] leading-5 text-sky-300 [overflow-wrap:anywhere]" data-testid={shot.lineId}>
@@ -2686,7 +2699,7 @@ function BetRow({ b, twin, was, folds, selected, multi, desc, select, settle, sp
                     {combo && l.noBrainer && !nested && <NoBrainerChip />}
                   </div>
                 </div>
-                {hadOpen === i && <HadEditor leg={l} onSave={(had) => saveHad(i, had)} onClose={() => setHadOpen(null)} />}
+                {hadOpen === i && <HadEditor leg={l} onSave={(is) => saveHad(i, is)} onClose={() => setHadOpen(null)} />}
                 <SubLine
                   parts={[
                     { text: displayGame(l.game, l.sport, names), node: <><Cell bare inline kind="text" field="game" sport={l.sport} value={l.game} display={displayGame(l.game, l.sport, names)} empty="no game" label={`Leg ${i + 1} game`} onSave={(v) => saveLeg(i, { game: v })} /><WatchedMark bets={[b]} leg={l} /></> },
@@ -2695,7 +2708,7 @@ function BetRow({ b, twin, was, folds, selected, multi, desc, select, settle, sp
                     partOf(l),
                   ]}
                 />
-                <Extras leg={l} at={{ bet: b.id, i }} />
+                <Extras row leg={l} at={{ bet: b.id, i }} />
               </td>
               <td />
               <Cell kind="odds" value={formatOdds(l.odds)} label={`Leg ${i + 1} odds`} onSave={(v) => saveLeg(i, { odds: v.trim() ? (oddsFromText(v) ?? l.odds) : null })} right />

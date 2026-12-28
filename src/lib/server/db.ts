@@ -117,7 +117,8 @@ const SCHEMA = [
     had REAL,
     overtime TEXT,
     no_brainer INTEGER NOT NULL DEFAULT 0,
-    facts TEXT
+    facts TEXT,
+    min_in REAL
   )`,
   `CREATE INDEX IF NOT EXISTS legs_bet ON legs (bet_id)`,
   // one-time data passes already run (BT-28)
@@ -377,6 +378,8 @@ export async function migrate(c: Client): Promise<void> {
   if (!legCols.has('no_brainer')) await addColumn(c, 'ALTER TABLE legs ADD COLUMN no_brainer INTEGER NOT NULL DEFAULT 0');
   // BT-256: what became known of it after the game, as JSON (NULL = nothing, as every leg from before)
   if (!legCols.has('facts')) await addColumn(c, 'ALTER TABLE legs ADD COLUMN facts TEXT');
+  // BT-281: the minutes the player had when a "More" bet was placed (NULL = not given)
+  if (!legCols.has('min_in')) await addColumn(c, 'ALTER TABLE legs ADD COLUMN min_in REAL');
   // BT-132: the most a PP batch may cost (NULL = no ceiling, as every batch from before)
   const batchCols = new Set((await c.execute('PRAGMA table_info(pp_batches)')).rows.map((r) => String(r.name)));
   if (!batchCols.has('ceiling')) await addColumn(c, 'ALTER TABLE pp_batches ADD COLUMN ceiling REAL');
@@ -736,7 +739,7 @@ function rowToLeg(r: Row): Leg {
     actual: s(r.actual),
     part: readPart(r.part),
     timeLeft: s(r.time_left),
-    ...hadMark(n(r.had)),
+    ...hadMark(n(r.had), n(r.min_in)),
     ...legMark(isOvertimeMark(r.overtime) ? r.overtime : null),
     ...nbMark(Number(r.no_brainer ?? 0)),
     ...factsMark(readFacts(r.facts)),
@@ -919,8 +922,8 @@ function writeStatements(bet: Bet): InStatement[] {
     },
     { sql: 'DELETE FROM legs WHERE bet_id = ?', args: [bet.id] },
     ...bet.legs.map((l, i) => ({
-      sql: 'INSERT INTO legs (id, bet_id, position, sport, game, market, selection, odds, result, actual, part, time_left, had, overtime, no_brainer, facts) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-      args: [l.id, bet.id, i, l.sport, l.game, l.market, l.selection, l.odds, l.result, l.actual, readPart(l.part), l.timeLeft ?? '', l.had ?? null, l.overtime ?? null, l.noBrainer ? 1 : 0, factsJSON(l.facts)],
+      sql: 'INSERT INTO legs (id, bet_id, position, sport, game, market, selection, odds, result, actual, part, time_left, had, overtime, no_brainer, facts, min_in) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+      args: [l.id, bet.id, i, l.sport, l.game, l.market, l.selection, l.odds, l.result, l.actual, readPart(l.part), l.timeLeft ?? '', l.had ?? null, l.overtime ?? null, l.noBrainer ? 1 : 0, factsJSON(l.facts), l.minIn ?? null],
     })),
   ];
 }
@@ -949,7 +952,7 @@ const COLUMNS = {
 } as const satisfies Partial<Record<keyof Bet, string>>;
 
 const sameLegs = (a: BetInput['legs'], b: Leg[]) =>
-  a.length === b.length && a.every((l, i) => (['sport', 'game', 'market', 'selection', 'odds', 'result', 'actual'] as const).every((k) => l[k] === b[i]![k]) && readPart(l.part) === readPart(b[i]!.part) && (l.timeLeft ?? '') === (b[i]!.timeLeft ?? '') && (l.had ?? null) === (b[i]!.had ?? null) && (l.overtime ?? null) === (b[i]!.overtime ?? null) && !!l.noBrainer === !!b[i]!.noBrainer && factsJSON(l.facts) === factsJSON(b[i]!.facts));
+  a.length === b.length && a.every((l, i) => (['sport', 'game', 'market', 'selection', 'odds', 'result', 'actual'] as const).every((k) => l[k] === b[i]![k]) && readPart(l.part) === readPart(b[i]!.part) && (l.timeLeft ?? '') === (b[i]!.timeLeft ?? '') && (l.had ?? null) === (b[i]!.had ?? null) && (l.minIn ?? null) === (b[i]!.minIn ?? null) && (l.overtime ?? null) === (b[i]!.overtime ?? null) && !!l.noBrainer === !!b[i]!.noBrainer && factsJSON(l.facts) === factsJSON(b[i]!.facts));
 
 /**
  * Writes only what differs from `existing` (the bet as the caller read it), then returns the bet as stored.
@@ -998,8 +1001,8 @@ export async function updateBet(existing: Bet, given: BetInput): Promise<Bet> {
           ? [
               { sql: 'DELETE FROM legs WHERE bet_id = ?', args: [existing.id] },
               ...legs.map((l, i) => ({
-                sql: 'INSERT INTO legs (id, bet_id, position, sport, game, market, selection, odds, result, actual, part, time_left, had, overtime, no_brainer, facts) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-                args: [l.id, existing.id, i, l.sport, l.game, l.market, l.selection, l.odds, l.result, l.actual, readPart(l.part), l.timeLeft ?? '', l.had ?? null, l.overtime ?? null, l.noBrainer ? 1 : 0, factsJSON(l.facts)],
+                sql: 'INSERT INTO legs (id, bet_id, position, sport, game, market, selection, odds, result, actual, part, time_left, had, overtime, no_brainer, facts, min_in) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                args: [l.id, existing.id, i, l.sport, l.game, l.market, l.selection, l.odds, l.result, l.actual, readPart(l.part), l.timeLeft ?? '', l.had ?? null, l.overtime ?? null, l.noBrainer ? 1 : 0, factsJSON(l.facts), l.minIn ?? null],
               })),
             ]
           : []),

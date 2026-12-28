@@ -20,18 +20,19 @@ import { chainDutchIds, groupOutcome, rowKeyOf } from './dutch';
 import { dutchName } from './dutchName';
 import type { DutchNotes } from './dutchNotes';
 import { countsOf } from './had';
+import { factsMark } from './facts';
 import { nicknameOf } from './nicknames';
 import { marginText, moneylineTeam, pickOf, scoreMargin } from './margin';
 import { whoId } from './marketRecord';
 import { normalize } from './normalize';
 import { guessPart, readPart } from './part';
-import { NO_NAME, readPlayer, typedOther, type BoxScores, type PlayerLine, type PlayerRead } from './playerBox';
+import { minutesOf, NO_NAME, readPlayer, typedOther, type BoxScores, type PlayerLine, type PlayerRead } from './playerBox';
 import { findGame, learnTeams, pastLegs, type Known } from './ppBoard';
 import type { SameNames } from './sameNames';
 import { sameTyped } from './sameActual';
 import { applyChange, betResultChanges, leadChanges, legResultChanges, type SettleChange } from './settle';
 import { splitGames, tidyText, type NameCasing } from './tidy';
-import { RESULT_LABEL, RESULTS, type Bet, type BetInput, type Result } from './types';
+import { type MinutesFact, RESULT_LABEL, RESULTS, type Bet, type BetInput, type Result } from './types';
 
 /** Only games from this NBA day on: the bets from before it stay as he left them. */
 export const RESULTS_SINCE = '2026-12-25';
@@ -212,6 +213,8 @@ export interface FactFound {
   selection: string;
   box: string[];
   says?: string;
+  /** BT-281: his minutes, for a bet on part of the game. */
+  min?: MinutesFact;
 }
 
 /** The legs whose box score is here and not read yet. */
@@ -221,7 +224,10 @@ export function planFacts(bets: Bet[], c: ResultsContext, shared: Shared = share
     undone.has(b.id) || (b.gameDate || b.placedDate) < FIRST_BET_DAY
       ? []
       : b.legs.flatMap((l, i): FactFound[] => {
-          if (l.facts?.box || !c.boxes) return [];
+          if (!c.boxes) return [];
+          const min = l.facts?.min ? null : playerMinutes(b, i, c, shared);
+          // read before BT-281: its minutes only
+          if (l.facts?.box) return min ? [{ bet: b.id, i, selection: l.selection, box: l.facts.box, min }] : [];
           const of = { bet: b.id, i, selection: l.selection };
           const f = teamsGame(b, i, c, shared);
           if (f) {
@@ -229,7 +235,8 @@ export function planFacts(bets: Bet[], c: ResultsContext, shared: Shared = share
             return box ? [{ ...of, box: (box.teams ?? []).flatMap((t, k) => (t.line ? [`${nbaTeamName(k ? f.home : f.away)} ${t.line}`] : [])) }] : [];
           }
           const read = playerRead(b, i, c, shared)?.read;
-          return read && !('why' in read) ? [{ ...of, box: read.extras ? [read.extras] : [], says: read.actual }] : [];
+          const said = read && !('why' in read) ? { box: read.extras ? [read.extras] : [], says: read.actual } : null;
+          return said || min ? [{ ...of, ...(said ?? { box: [] }), ...(min ? { min } : {}) }] : [];
         }),
   );
 }
@@ -239,11 +246,11 @@ export function withFound(bets: Bet[], found: FactFound[]): Bet[] {
   const by = new Map<string, FactFound[]>();
   for (const f of found) by.set(f.bet, [...(by.get(f.bet) ?? []), f]);
   return bets.map((b) => {
-    const own = (by.get(b.id) ?? []).filter((f) => b.legs[f.i]?.selection === f.selection && !b.legs[f.i]!.facts?.box);
+    const own = (by.get(b.id) ?? []).filter((f) => b.legs[f.i]?.selection === f.selection && (!b.legs[f.i]!.facts?.box || (f.min && !b.legs[f.i]!.facts!.min)));
     if (!own.length) return b;
     return { ...b, legs: b.legs.map((l, i) => {
       const f = own.find((x) => x.i === i);
-      return f ? { ...l, facts: { ...l.facts, box: f.box, ...(f.says ? { says: f.says } : {}) } } : l;
+      return f ? { ...l, facts: { ...l.facts, ...(l.facts?.box ? {} : { box: f.box, ...(f.says ? { says: f.says } : {}) }), ...(f.min ? { min: f.min } : {}) } } : l;
     }) };
   });
 }
@@ -288,14 +295,15 @@ function playerGames(b: Bet, i: number, c: ResultsContext, shared: Shared): stri
   return leg.sport.trim() ? c.schedule.games.flatMap((g) => (g[1] === day ? [g[0]] : [])) : [];
 }
 
-function playerPick(b: Bet, i: number, c: ResultsContext, shared: Shared): PlayerPick | null {
+/** `any`: a "More" bet with nothing said of what he had too (BT-281: his minutes are known without it). */
+function playerPick(b: Bet, i: number, c: ResultsContext, shared: Shared, any = false): PlayerPick | null {
   const leg = b.legs[i]!;
   if (!isBasketball(leg.sport)) return null;
   const said = readLeg(b, leg, 'pending', c.teams, shared.sides, NO_NAMES);
   if (!said || said.team) return null;
   const part = b.type === 'solo' ? b.part : leg.part;
   // "5 more" with nothing said of what he had: only he knows from when it counts
-  if (readPart(part) === 'more' && said.had == null) return null;
+  if (!any && readPart(part) === 'more' && said.had == null) return null;
   const ids = playerGames(b, i, c, shared);
   const games = ids.flatMap((id) => finalOf(c.schedule, id) ?? []);
   if (!games.length || games.some((g) => g.date < RESULTS_SINCE)) return null;
@@ -311,10 +319,21 @@ function playerPick(b: Bet, i: number, c: ResultsContext, shared: Shared): Playe
     name: said.who.name,
     pick,
     unread: `?${pick}|${names.join('+')}`,
-    line: { names, text: said.text, rest: said.text.slice(said.who.name.length), market: leg.market, stat: said.stat, part, had: said.had },
+    line: { names, text: said.text, rest: said.text.slice(said.who.name.length), market: leg.market, stat: said.stat, part, had: said.had, saved: savedAt(b) },
     games,
     waits: games.length < ids.length,
   };
+}
+
+/** BT-281: when a bet was saved, in seconds. Not of one whose picks can be older or newer than it: a rung takes legs later, a copy or half is made later. */
+const savedAt = (b: Bet): number | null => ((b.rolloverId && b.legs.length > 1) || b.ladder?.from?.length || b.splitFrom ? null : Date.parse(b.createdAt) / 1000 || null);
+
+/** BT-281: the minutes of a player's pick on part of a game; null for any other, and while its box score is not here. */
+function playerMinutes(b: Bet, i: number, c: ResultsContext, shared: Shared): MinutesFact | null {
+  if (readPart(b.type === 'solo' ? b.part : b.legs[i]!.part) === 'full') return null;
+  const p = playerPick(b, i, c, shared, true);
+  const boxes = p?.games.flatMap((g) => c.boxes![g.id] ?? []) ?? [];
+  return p && !p.waits && boxes.length === p.games.length ? minutesOf(p.line, boxes) : null;
 }
 
 const NOT_READ = 'could not read: ';
@@ -367,6 +386,9 @@ export function boxesNeeded(bets: Bet[], c: ResultsContext): string[] {
       // BT-257: both teams' numbers, once
       const f = l.facts?.box ? null : teamsGame(b, i, c, shared);
       if (f && recent(f.date)) out.set(f.id, f.date);
+      // BT-281: his minutes, once
+      const m = l.facts?.min || readPart(b.type === 'solo' ? b.part : l.part) === 'full' ? null : playerPick(b, i, c, shared, true);
+      for (const g of m?.games ?? []) if (recent(g.date)) out.set(g.id, g.date);
       const p = leadGame(b, i, c) ?? playerPick(b, i, c, shared);
       if (p && !l.facts?.box && done.has(`${b.id}|${p.pick}`)) for (const g of p.games) if (recent(g.date)) out.set(g.id, g.date);
       if (!p || done.has(`${b.id}|${p.pick}`) || done.has(`${b.id}|${p.unread}`)) return;
@@ -588,7 +610,7 @@ export function keepTyped(bets: Bet[], id: string, index: number, { teams, sameN
 export function readFound(raw: unknown): FactFound | null {
   const f = raw as Partial<FactFound> | null;
   if (!f || typeof f.bet !== 'string' || !Number.isInteger(f.i) || typeof f.selection !== 'string' || !Array.isArray(f.box) || !f.box.every((x) => typeof x === 'string')) return null;
-  return { bet: f.bet, i: f.i!, selection: f.selection, box: f.box, ...(typeof f.says === 'string' ? { says: f.says } : {}) };
+  return { bet: f.bet, i: f.i!, selection: f.selection, box: f.box, ...(typeof f.says === 'string' ? { says: f.says } : {}), ...factsMark({ min: f.min }).facts };
 }
 
 /** The patch that takes a bet from one state to the other, leaving alone whatever is not as `from` says any more (he changed it since); null when nothing is left. */

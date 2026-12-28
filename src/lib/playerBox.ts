@@ -10,7 +10,8 @@ import { statIn } from './bigSwings';
 import { countsOf } from './had';
 import { normalize } from './normalize';
 import { guessPart, PART_LABEL, readPart, type GamePart } from './part';
-import type { Leg } from './types';
+import { addsUp, clockOf, minutesOn, stintsOf } from './stints';
+import type { Leg, MinutesFact } from './types';
 
 /** The stats read, in the order a sum is said, with his words for them (the keys are `statIn`'s). */
 const sum = (ns: number[]) => ns.reduce((s, n) => s + n, 0);
@@ -43,9 +44,12 @@ export interface BoxPlayer {
   periods: (number[] | null)[];
   /** BT-257: the same two for MORE; a null is a number ESPN does not have (minutes by quarter never are). */
   more?: { game: (number | null)[]; periods: (number[] | null)[] };
+  /** BT-281: his minutes, and when he was on the floor, in seconds played (src/lib/stints.ts); missing = not sure. */
+  min?: number;
+  on?: [from: number, to: number][];
 }
 /** Raised when more is kept of a game: one saved before is asked for again. */
-export const BOX_VERSION = 3;
+export const BOX_VERSION = 4;
 /** What is kept of a team's game. */
 export interface BoxTeam {
   /** BT-256: its biggest lead, in points; null when ESPN does not say. */
@@ -60,6 +64,8 @@ export interface BoxScore {
   /** 4, or more with overtime. */
   periods: number;
   players: BoxPlayer[];
+  /** BT-281: the time of day, in seconds, against the seconds played. */
+  clock?: [at: number, played: number][];
 }
 /** By NBA game id. */
 export type BoxScores = Record<string, BoxScore>;
@@ -68,6 +74,8 @@ interface EspnPlay {
   type?: { text?: string };
   text?: string;
   period?: { number?: number };
+  clock?: { displayValue?: string };
+  wallclock?: string;
   scoringPlay?: boolean;
   shootingPlay?: boolean;
   scoreValue?: number;
@@ -147,6 +155,7 @@ export function slimBox(raw: unknown): BoxScore | null {
       by[p.period.number - 1]! += n;
       counted.set(key, by);
     }
+  const stints = stintsOf(plays, new Set(teams.flatMap((t) => (t.statistics?.[0]?.athletes ?? []).flatMap((a) => a.athlete?.id ?? []))));
   const players = new Map<string, BoxPlayer>();
   for (const t of teams) {
     const { keys = [], athletes = [] } = t.statistics?.[0] ?? {};
@@ -165,7 +174,9 @@ export function slimBox(raw: unknown): BoxScore | null {
           const n = Number.parseInt(a.stats?.[keys.indexOf(MORE_KEY[k][0])]?.split('-')[MORE_KEY[k][1]] ?? '', 10);
           return Number.isNaN(n) ? null : n;
         });
-        players.set(id, { name, game, periods: STATS.map((k, i) => byPeriod(k, game[i]!)), more: { game: more, periods: MORE.map((k, i) => (k === 'min' ? null : byPeriod(k, more[i]!))) } });
+        const min = more[MORE.indexOf('min')];
+        const on = stints.get(id);
+        players.set(id, { name, game, ...(min == null ? {} : { min, ...(on && addsUp(on, min) ? { on } : {}) }), periods: STATS.map((k, i) => byPeriod(k, game[i]!)), more: { game: more, periods: MORE.map((k, i) => (k === 'min' ? null : byPeriod(k, more[i]!))) } });
       }
     }
   }
@@ -175,7 +186,7 @@ export function slimBox(raw: unknown): BoxScore | null {
     const { id, displayName: name } = a.athlete ?? {};
     if (id && name && !players.has(id)) players.set(id, { name, game: null, periods: [] });
   }
-  return { v: BOX_VERSION, teams: teamsOf(s.boxscore?.teams ?? []), periods, players: [...players.values()] };
+  return { v: BOX_VERSION, teams: teamsOf(s.boxscore?.teams ?? []), periods, players: [...players.values()], clock: clockOf(plays) };
 }
 
 const wordsOf = (name: string) =>
@@ -214,6 +225,8 @@ export interface PlayerLine {
   stat: string;
   part?: GamePart;
   had: number | null;
+  /** BT-281: when the bet was saved, in seconds; null when that says nothing of when this pick was placed. */
+  saved?: number | null;
 }
 
 const OTHER_WORDS = /^(?:over|under|o|u|or|more|less|fewer|and|to|score|have|record|get|make|total|alt|live|[12]h|[1-4]q|ot|@(?:[12]h|[1-4]q|ot|more)?)$/i;
@@ -255,6 +268,12 @@ function extrasOf(player: BoxPlayer, stats: string[], periods: [from: number, to
 
 /** BT-276: the one reason he can put right himself, by saying who it is. */
 export const NO_NAME = 'no such name in the box score';
+
+/** BT-281: the minutes of the one player a line is on; null when that is not sure, or he did not play. */
+export function minutesOf(line: PlayerLine, boxes: BoxScore[]): MinutesFact | null {
+  const found = boxes.flatMap((box) => playersNamed(box.players, line.names).map((player) => ({ box, player })));
+  return found.length === 1 ? minutesOn(found[0]!.box, found[0]!.player, line.part, line.saved ?? null) : null;
+}
 
 /** What a player's line came to, or why it cannot be said. `boxes`: the game it is on (or every one it can be). */
 export function readPlayer(line: PlayerLine, boxes: BoxScore[]): PlayerRead {

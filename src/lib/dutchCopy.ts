@@ -73,11 +73,11 @@ export const saveTool = (s: ToolState) => localStorage.setItem(STORAGE_KEY, JSON
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
-/** A leg's part of the game as it is typed after a selection: " @4q had 26". */
-function ending(l: Pick<Leg, 'part' | 'timeLeft' | 'had'>): string {
+/** A leg's part of the game as it is typed after a selection: " @4q had 26"; the minutes (BT-281) of a settled one only. */
+function ending(l: Pick<Leg, 'part' | 'timeLeft' | 'had' | 'minIn' | 'result'>): string {
   const part = readPart(l.part);
   if (part === 'full') return '';
-  return ` @${part}${part === 'more' && l.timeLeft?.trim() ? ` ${l.timeLeft.trim()}` : ''}${l.had != null ? ` had ${l.had}` : ''}`;
+  return ` @${part}${part === 'more' && l.timeLeft?.trim() ? ` ${l.timeLeft.trim()}` : ''}${l.had != null ? ` had ${l.had}` : ''}${part === 'more' && l.minIn != null && l.result !== 'pending' ? ` min ${l.minIn}` : ''}`;
 }
 
 /** A leg's result where a bet has several: a cash-out or half result is the whole bet's, not a leg's. */

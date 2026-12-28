@@ -14,8 +14,8 @@ export interface QuickLadder {
 
 /** `units`: the stake was typed in units ("1,5u", BT-38): `stake` is that number of units, not money yet. */
 export type QuickAdd =
-  | { ok: true; stake: number; odds: number; betText: string; money?: Money; ladder?: QuickLadder; units?: true; noBrainer?: true; bankOnWin?: true; tvGame?: true; special?: true; part?: GamePart; timeLeft?: string; had?: number }
-  | { ok: false; stake: number | null; odds: number | null; betText: string; reason: string; money?: Money; ladder?: QuickLadder; units?: true; noBrainer?: true; bankOnWin?: true; tvGame?: true; special?: true; part?: GamePart; timeLeft?: string; had?: number };
+  | { ok: true; stake: number; odds: number; betText: string; money?: Money; ladder?: QuickLadder; units?: true; noBrainer?: true; bankOnWin?: true; tvGame?: true; special?: true; part?: GamePart; timeLeft?: string; had?: number; minIn?: number }
+  | { ok: false; stake: number | null; odds: number | null; betText: string; reason: string; money?: Money; ladder?: QuickLadder; units?: true; noBrainer?: true; bankOnWin?: true; tvGame?: true; special?: true; part?: GamePart; timeLeft?: string; had?: number; minIn?: number };
 
 const NUM = String.raw`\d+(?:[.,]\d+)?`;
 /** An odds token after "@": decimal, signed (American / Indonesian / Malay), fractional or a percentage. */
@@ -31,10 +31,10 @@ export function parseQuickAdd(line: string): QuickAdd {
   }
   // BT-94: an ending "@2h" / "@4q" / "@more 5 min left in 3q" sets the part of the game (cut before the stake is read:
   // the time left has numbers in it)
-  let part: { part: GamePart; timeLeft: string; had?: number } | undefined;
+  let part: { part: GamePart; timeLeft: string; had?: number; minIn?: number } | undefined;
   const cut = cutPartEnding(rest);
   if (cut) {
-    part = { part: cut.part, timeLeft: cut.timeLeft, ...hadMark(cut.had) };
+    part = { part: cut.part, timeLeft: cut.timeLeft, ...hadMark(cut.had, cut.minIn) };
     rest = cut.text;
   }
   // BT-35: "ladder" makes the bet rung 1 of a new ladder; "ladder:1600" or "ladder:R$1600" with that amount as its goal

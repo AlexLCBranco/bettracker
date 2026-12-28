@@ -40,6 +40,8 @@ export interface Leg {
   timeLeft?: string;
   /** BT-207: what the player had when a bet on part of a game was placed, in the line's stat (src/lib/had.ts); missing / null = not given. */
   had?: number | null;
+  /** BT-281: with part More, the minutes the player had played when it was placed, as typed (src/lib/minutes.ts); a solo's is here too; missing / null = not given. */
+  minIn?: number | null;
   /** BT-104: the game went to overtime: what it did to this leg (src/lib/overtime.ts); missing / null = no mark. */
   overtime?: OvertimeMark | null;
   /** The leg is a no brainer; missing = no. The bet's own mark follows its legs (src/lib/noBrainer.ts). */
@@ -60,6 +62,20 @@ export interface LegFacts {
   kept?: number;
   /** BT-257: potential assists, typed by hand, never fetched. */
   pot?: number;
+  /** BT-281: the player's minutes, from the box score (src/lib/minutes.ts). */
+  min?: MinutesFact;
+}
+
+/** BT-281: missing = not known, so nothing is said. */
+export interface MinutesFact {
+  /** In the whole game. */
+  game: number;
+  /** On a "More" bet: before the bet, by the time it was saved. */
+  in?: number;
+  /** On a bet on a quarter, a half or overtime: in that part, after the bet. */
+  after?: number;
+  /** It was saved with that part already on: `after` is by the time it was saved. */
+  est?: true;
 }
 
 export interface Bet {

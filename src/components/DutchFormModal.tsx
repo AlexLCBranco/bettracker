@@ -26,6 +26,7 @@ import { OccasionTicks, SpecialList } from './Occasion';
 import { useOffPlan } from './OffPlan';
 import { useDropOriginal } from './DropOriginal';
 import { OvertimePicker } from './OvertimePicker';
+import { MIN_TITLE } from '@/lib/minutes';
 import { PartChips } from './PartChips';
 import { PART_LABEL, PARTS, type GamePart } from '@/lib/part';
 import { dutchMarket, followsSelections, withoutMarkets } from '@/lib/dutchMarket';
@@ -269,6 +270,8 @@ function Body() {
         {...draftPart(d, l, shared)}
         own={!!l.part}
         had={l.had}
+        minIn={l.minIn}
+        onMin={(minIn) => onPick({ minIn })}
         label={label}
         onPart={(part) => onPick(part !== 'more' && part === draftPart(d, { ...l, part: undefined }, shared).part ? { part: undefined, timeLeft: undefined } : { part, timeLeft: '' })}
         onTimeLeft={(timeLeft) => onPick({ part: 'more', timeLeft })}
@@ -725,7 +728,7 @@ function ChipsField({ chips, filled, onChange, suggest, openList, label, noun }:
 }
 
 /** BT-231: a split's part of the game (grey while it is the dutch's), and what the player had coming in. */
-function PartCell(props: { part: GamePart; timeLeft: string; own: boolean; had?: string; label: string; onPart(p: GamePart): void; onTimeLeft(t: string): void; onHad(h: string): void }) {
+function PartCell(props: { part: GamePart; timeLeft: string; own: boolean; had?: string; minIn?: string; onMin(m: string): void; label: string; onPart(p: GamePart): void; onTimeLeft(t: string): void; onHad(h: string): void }) {
   const { part, label } = props;
   return (
     <span className="flex flex-wrap items-center gap-1">
@@ -738,6 +741,7 @@ function PartCell(props: { part: GamePart; timeLeft: string; own: boolean; had?:
       </select>
       {part === 'more' && <input className="field py-0.5 text-xs" value={props.timeLeft} onChange={(e) => props.onTimeLeft(e.target.value)} placeholder="5 min left in 3Q" aria-label={`${label} time left`} maxLength={60} />}
       {part !== 'full' && <input className="field w-12 py-0.5 text-xs" inputMode="decimal" value={props.had ?? ''} onChange={(e) => props.onHad(e.target.value)} placeholder="had" title="Had coming in: what the player already had when you placed it, in the stat of the bet" aria-label={`${label} had coming in`} maxLength={6} />}
+      {part === 'more' && <input className="field w-12 py-0.5 text-xs" inputMode="decimal" value={props.minIn ?? ''} onChange={(e) => props.onMin(e.target.value)} placeholder="min" title={`Min coming in: ${MIN_TITLE}`} aria-label={`${label} min coming in`} maxLength={4} />}
     </span>
   );
 }

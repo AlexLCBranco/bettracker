@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-28
+- BT-281 — A live bet shows the minutes the player played after it was placed (v0.326.0)
+  A bet on a quarter, a half or overtime says "played 9 min after the bet" by itself once the game is over, and a "More" bet does from its new "Min coming in" box, or estimated from the time you saved the bet when that box is empty.
 - BT-276 — Results reader knows nicknames ("Wemby" is Wembanyama) (v0.325.0)
   "Wemby 30 pts" is read from the box score by itself, and a name the app cannot place has a "Who is this?" button: one click on the player reads every bet with that name and remembers it.
 

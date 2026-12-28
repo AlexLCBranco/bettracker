@@ -4,6 +4,7 @@
 import { inferLeg } from './actuals';
 import { statIn } from './bigSwings';
 import { countsOf, pickText } from './had';
+import { minutesText } from './minutes';
 import { isFootball } from './tidy';
 import type { Bet, Leg, Result } from './types';
 
@@ -16,11 +17,11 @@ export const ownLeg = (b: Bet, i: number): Leg => {
 /** A pick on a player's assists: the one that has a "Potential assists" box. */
 export const onAssists = (leg: Pick<Leg, 'selection' | 'market' | 'sport'>) => !isFootball(leg.sport) && !!(statIn(leg.selection) ?? statIn(leg.market))?.key.split('+').includes('ast');
 
-/** The quieter lines under "What happened"; none before the game. */
-export function extraLines(leg: Pick<Leg, 'facts'>): string[] {
+/** The quieter lines under "What happened"; none before the game. BT-281: the minutes after the bet stand with the numbers. */
+export function extraLines(leg: Pick<Leg, 'facts' | 'part' | 'minIn'>): string[] {
   const { box = [], pot } = leg.facts ?? {};
-  if (pot == null) return box;
-  const said = `${pot} potential assists`;
+  const said = [...(pot == null ? [] : [`${pot} potential assists`]), minutesText(leg)].filter(Boolean).join(' · ');
+  if (!said) return box;
   return box.length ? box.map((l, i) => (i ? l : `${l} · ${said}`)) : [said];
 }
 

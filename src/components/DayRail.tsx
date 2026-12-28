@@ -44,6 +44,7 @@ import { DayNoteBlock } from './DayNote';
 import { plannedOdds } from './LadderPlan';
 import { AngleLines } from './AngleLines';
 import { BoxCheckMark, Extras } from './Extras';
+import { minutesText } from '@/lib/minutes';
 import { BigDayChip } from './BigDay';
 import { useUnitsView } from './Money';
 import { useHiddenSports } from './useHiddenSports';
@@ -365,7 +366,7 @@ function BetDetail({ row, bets: shown, onClose, onOpen }: { row: BetRow; bets: B
 /** BT-257: what happened on each pick, with the numbers behind it. */
 function Happened({ bets }: { bets: Bet[] }) {
   const { names } = useApp();
-  const legs = distinctLegs(bets).map(({ betId, index }) => ({ at: { bet: betId, i: index }, leg: ownLeg(bets.find((b) => b.id === betId)!, index) })).filter(({ leg }) => leg.actual.trim() || leg.facts?.box?.length);
+  const legs = distinctLegs(bets).map(({ betId, index }) => ({ at: { bet: betId, i: index }, leg: ownLeg(bets.find((b) => b.id === betId)!, index) })).filter(({ leg }) => leg.actual.trim() || leg.facts?.box?.length || minutesText(leg));
   if (!legs.length) return null;
   return (
     <section data-testid="rail-happened">

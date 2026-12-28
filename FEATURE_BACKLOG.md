@@ -43,20 +43,6 @@ A batch from the owner (2026-12-27, Claude chat, 23 numbered notes with pictures
 **Tests:** e2e: with dead ladders and one alive, the box has no "dead".
 **Estimate:** build ~10 min · suite ~2 min
 
-### BT-281 — A live bet shows the minutes the player played after it was placed
-**In short:** A bet on a later part of the game says how long the player was on the floor after you placed it, like "played 9 min after the bet".
-**Batch:** P
-**Why (owner, 2026-12-27, in Claude chat):** "i wanna see the time played after i placed the bet too"; asked what he meant: "players minutes after i placed the bet dont know how to make the more bets automatic i usually plcae the bet while the player is out of the game but it varies maybe those have to be manual".
-**What:**
-1. Where it shows: beside "had 25 → needs 29" on the row, in the bet's panel at the right, and in the numbers behind "What happened" (BT-257, `src/lib/extras.ts`): "played 9 min after the bet". A player's bets only.
-2. By itself, for a bet on a whole period placed before it started (1Q to 4Q, 1H, 2H, OT): the player's minutes in those periods, from the box score, only where the box score has minutes by period (`src/lib/playerBox.ts`; say in the report whether ESPN gives them). Not there: nothing is shown, never a guess.
-3. A "More" bet (placed in the middle of a period): by hand. Next to "Had coming in" (BT-207) a small box "Min coming in": the minutes the player had when he placed it. The app then says his final minutes minus that. The "@more …" ending takes it too ("@more 5 min left in 3q had 18 min 24"; pick the shortest form that cannot be misread and say it in the form's hint). Empty box: nothing is shown.
-4. Look once at what ESPN's play list gives: if every play has a time of day and the substitutions are in it, the box can be filled by itself from the time the bet was saved, shown as "estimated" and his to change. If either is missing or unsure, leave it by hand and say so in the report; do not build a guess.
-5. Like "had": kept on the leg (and on a solo bet), copied by "Copy from a bet…" only with a settled bet, read by no total or money figure.
-6. Analytics, "Part of game": no new figure now.
-**Tests:** unit: minutes after for a 4Q bet with and without minutes by period; a More bet with and without "Min coming in". e2e: type "Min coming in" 24 on a More bet whose player ended on 33 → "played 9 min after the bet".
-**Estimate:** build ~70 min · suite ~3 min
-
 ### BT-277 — A game after midnight belongs to the day before, everywhere
 **In short:** A game that starts at 00:30 counts as the night before in the Tonight panel and in the bet's Game date, as the rest of the app already counts it.
 **Batch:** P

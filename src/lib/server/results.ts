@@ -85,8 +85,8 @@ export async function undoNotes(ids: string[]): Promise<ResultsAnswer> {
   // BT-257: nor said what the box score has of them
   for (const id of new Set(mine.flatMap((n) => n.bets.map((b) => b.id)))) {
     const bet = await getBet(id);
-    if (!bet?.legs.some((l) => l.facts?.box)) continue;
-    const r = await editBet(bet, { legs: bare(bet).map(({ facts, ...l }) => ({ ...l, facts: { ...facts, box: undefined, says: undefined } })) });
+    if (!bet?.legs.some((l) => l.facts?.box || l.facts?.min)) continue;
+    const r = await editBet(bet, { legs: bare(bet).map(({ facts, ...l }) => ({ ...l, facts: { ...facts, box: undefined, says: undefined, min: undefined } })) });
     if (!r.ok) throw new Error(r.error);
     bets.push(r.bet);
   }

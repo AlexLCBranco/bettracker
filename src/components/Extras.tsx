@@ -11,9 +11,9 @@ import { useApp } from './AppProvider';
 
 type At = { bet: string; i: number };
 
-/** The numbers, a line each; nothing before the game. `leg`: with its own words (a solo's are its bet's). */
-export function Extras({ leg, at }: { leg: Leg; at: At }) {
-  const lines = extraLines({ facts: { ...leg.facts, pot: undefined } });
+/** The numbers, a line each; nothing before the game. `leg`: with its own words (a solo's are its bet's). `row`: under a row, which says the minutes beside the pick (BT-281). */
+export function Extras({ leg, at, row }: { leg: Leg; at: At; row?: boolean }) {
+  const lines = extraLines({ ...leg, facts: { ...leg.facts, pot: undefined, ...(row ? { min: undefined } : {}) } });
   const asks = onAssists(leg) && !!(leg.actual.trim() || leg.facts?.box || leg.facts?.pot != null);
   if (!lines.length && !asks) return null;
   return (

@@ -14,8 +14,8 @@ export function readHad(v: unknown): number | null {
   return typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 9999 ? v : null;
 }
 
-/** The count as a leg carries it: only when there is one. */
-export const hadMark = (had: number | null | undefined): { had?: number } => (had == null ? {} : { had });
+/** The count, and BT-281's minutes, as a leg carries them: only when there are some. */
+export const hadMark = (had: number | null | undefined, minIn?: number | null): { had?: number; minIn?: number } => ({ ...(had == null ? {} : { had }), ...(minIn == null ? {} : { minIn }) });
 
 /** The text a solo bet's line is read from: its selection, else its bet text (a quick bet has only that). */
 export const pickText = (selection: string, betText: string) => (partLine(selection) || !partLine(betText) ? selection || betText : betText);

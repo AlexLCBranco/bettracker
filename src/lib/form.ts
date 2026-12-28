@@ -12,6 +12,7 @@ import { isReallySolo } from './quickadd';
 import { everyLeg, nbMark, settleMarks } from './noBrainer';
 import { legMark, type OvertimeMark } from './overtime';
 import { readHad } from './had';
+import { MIN_ERROR, readMinIn } from './minutes';
 import { onlyLive } from './onlyLive';
 import { editedFullOdds } from './voidLegs';
 
@@ -29,6 +30,8 @@ export interface LegForm {
   timeLeft?: string;
   /** BT-207: "Had coming in", as typed; empty = not given. */
   had?: string;
+  /** BT-281: "Min coming in", as typed; empty = not given. */
+  minIn?: string;
   /** BT-104: the overtime mark; missing / null = none. */
   overtime?: OvertimeMark | null;
   /** The leg is a no brainer. */
@@ -85,6 +88,8 @@ export interface BetForm {
   timeLeft?: string;
   /** BT-207: "Had coming in", as typed; empty = not given. */
   had?: string;
+  /** BT-281: "Min coming in", as typed; empty = not given. */
+  minIn?: string;
   /** BT-104: the overtime mark; missing / null = none. */
   overtime?: OvertimeMark | null;
   /** BT-265: as on a leg row, of the solo boxes. */
@@ -93,6 +98,7 @@ export interface BetForm {
 
 const hadBox = (had: number | null | undefined) => (had == null ? '' : String(had));
 const hadOf = (x: { had?: string }) => (x.had?.trim() ? parseNumber(x.had) : null);
+const minOf = (x: { part?: GamePart; minIn?: string }) => (readPart(x.part) === 'more' && x.minIn?.trim() ? parseNumber(x.minIn) : null);
 
 /** The bet is one pick, so "Had coming in" is on it: a solo, or a "combination" that will be saved as one (no legs, its text not "a + b"). */
 export const onePick = (f: Pick<BetForm, 'type' | 'legs' | 'betText'>) => f.type === 'solo' || isReallySolo(f.type, typedLegs(f.legs), f.betText);
@@ -101,7 +107,7 @@ export const emptyLeg = (sport = ''): LegForm => ({ sport, game: '', market: '',
 
 /** BT-234: a leg row with nothing typed in it (the sport it came with is not typed): never saved, counted or multiplied. */
 export const blankLeg = (l: Partial<LegForm>): boolean =>
-  l.given !== undefined && (!l.sport?.trim() || l.sport === l.given) && ![l.game, l.market, l.selection, l.odds, l.actual, l.had, l.timeLeft].some((x) => x?.trim()) && readPart(l.part) === 'full' && (l.result ?? 'pending') === 'pending' && !l.overtime;
+  l.given !== undefined && (!l.sport?.trim() || l.sport === l.given) && ![l.game, l.market, l.selection, l.odds, l.actual, l.had, l.minIn, l.timeLeft].some((x) => x?.trim()) && readPart(l.part) === 'full' && (l.result ?? 'pending') === 'pending' && !l.overtime;
 export const typedLegs = <T extends Partial<LegForm>>(legs: T[]): T[] => legs.filter((l) => !blankLeg(l));
 
 /** BT-266: the bet text a combination's legs make ("a + b"), an "@2h" still typed on one left out; '' for a Solo or while no leg has a selection. */
@@ -124,13 +130,13 @@ export function withPartOnLegs(f: BetForm, typed = false): BetForm {
   if (f.type === 'solo' || !mine.length || readPart(f.part) === 'full') return f;
   const full = (l: LegForm) => readPart(l.part) === 'full';
   const put = typed || mine.every(full);
-  const had = mine.length === 1 && f.had?.trim() ? { had: f.had } : {};
-  return { ...f, part: 'full', timeLeft: '', had: '', legs: put ? f.legs.map((l) => (blankLeg(l) || !full(l) ? l : { ...l, part: f.part, timeLeft: f.timeLeft ?? '', ...had })) : f.legs };
+  const had = mine.length === 1 ? { ...(f.had?.trim() ? { had: f.had } : {}), ...(f.minIn?.trim() ? { minIn: f.minIn } : {}) } : {};
+  return { ...f, part: 'full', timeLeft: '', had: '', minIn: '', legs: put ? f.legs.map((l) => (blankLeg(l) || !full(l) ? l : { ...l, part: f.part, timeLeft: f.timeLeft ?? '', ...had })) : f.legs };
 }
 /** A bet text left with an ending in it ("… @2h"): cut, and its part set. */
 export function withTextEnding(f: BetForm): BetForm {
-  const cut = withPartEnding(f.betText, f.timeLeft, f.had);
-  return cut ? withPartOnLegs({ ...f, betText: cut.text, part: cut.part, timeLeft: cut.timeLeft, had: cut.had }, true) : f;
+  const cut = withPartEnding(f.betText, f.timeLeft, f.had, f.minIn);
+  return cut ? withPartOnLegs({ ...f, betText: cut.text, part: cut.part, timeLeft: cut.timeLeft, had: cut.had, minIn: cut.minIn }, true) : f;
 }
 
 /** BT-234: a combination opens with two leg rows. Only as it starts: a row taken off by hand stays off. */
@@ -144,7 +150,7 @@ export function withTwoRows(f: BetForm, sport: string): BetForm {
 export function withType(f: BetForm, type: BetType, sport: string, pick = false): BetForm {
   const same = (l: LegForm) => pick && l.game === f.game && l.market === f.market && l.selection === f.selection;
   const back = f.legs.find(same);
-  if (type === 'solo') return { ...f, type, copied: f.copied ?? back?.copied, ...(back && readPart(back.part) !== 'full' ? { part: back.part, timeLeft: back.timeLeft, had: back.had } : {}), legs: typedLegs(f.legs).filter((l) => !same(l)) };
+  if (type === 'solo') return { ...f, type, copied: f.copied ?? back?.copied, ...(back && readPart(back.part) !== 'full' ? { part: back.part, timeLeft: back.timeLeft, had: back.had, minIn: back.minIn } : {}), legs: typedLegs(f.legs).filter((l) => !same(l)) };
   const legs = pick && !f.legs.length ? [{ ...emptyLeg(f.sport), game: f.game, market: f.market, selection: f.selection, odds: f.odds, copied: f.copied, ...nbMark(f.noBrainer) }] : f.legs;
   return withTwoRows(withPartOnLegs({ ...f, type, legs, ...(legs === f.legs ? {} : { copied: undefined }) }), sport);
 }
@@ -253,7 +259,7 @@ export function formFromBet(b: Bet): BetForm {
     preAnalysis: b.preAnalysis,
     liveAnalysis: b.liveAnalysis,
     postAnalysis: b.postAnalysis,
-    legs: b.type === 'combination' ? b.legs.map((l) => ({ sport: l.sport, game: l.game, market: l.market, selection: l.selection, odds: formatOdds(l.odds), result: l.result, actual: l.actual, part: readPart(l.part), timeLeft: l.timeLeft ?? '', had: hadBox(l.had), overtime: l.overtime ?? null, ...nbMark(l.noBrainer) })) : [],
+    legs: b.type === 'combination' ? b.legs.map((l) => ({ sport: l.sport, game: l.game, market: l.market, selection: l.selection, odds: formatOdds(l.odds), result: l.result, actual: l.actual, part: readPart(l.part), timeLeft: l.timeLeft ?? '', had: hadBox(l.had), minIn: hadBox(l.minIn), overtime: l.overtime ?? null, ...nbMark(l.noBrainer) })) : [],
     money: b.money,
     label: b.label,
     labelWhy: b.labelWhy ?? '',
@@ -266,6 +272,7 @@ export function formFromBet(b: Bet): BetForm {
     part: readPart(b.part),
     timeLeft: b.timeLeft ?? '',
     had: hadBox(b.had),
+    minIn: hadBox(solo?.minIn),
     overtime: b.overtime ?? null,
   };
 }
@@ -288,8 +295,10 @@ export function duplicateForm(b: Bet, today = todayISO()): BetForm {
     labelWhy: '',
     labelReasons: [],
     actual: '',
+    // BT-281: it is placed now, not when that one was
+    minIn: '',
     overtime: null,
-    legs: b.type === 'combination' ? formFromBet(b).legs.map((l) => ({ ...l, result: 'pending' as Result, actual: '', overtime: null })) : [],
+    legs: b.type === 'combination' ? formFromBet(b).legs.map((l) => ({ ...l, result: 'pending' as Result, actual: '', minIn: '', overtime: null })) : [],
   };
 }
 
@@ -360,20 +369,21 @@ export function formToBet(form: BetForm, today = todayISO(), sizes: UnitSizes = 
   }
   // the box is there on part of a game only, and a combination's are on its legs
   const typed = typedLegs(f.legs).map((l) => {
-    const cut = withPartEnding(l.selection, l.timeLeft, l.had);
-    return cut ? { ...l, selection: cut.text, part: cut.part, timeLeft: cut.timeLeft, had: cut.had } : l;
+    const cut = withPartEnding(l.selection, l.timeLeft, l.had, l.minIn);
+    return cut ? { ...l, selection: cut.text, part: cut.part, timeLeft: cut.timeLeft, had: cut.had, minIn: cut.minIn } : l;
   });
   // BT-267: what a bet with legs says of itself is what they say; one leg typed is the whole bet (saved as a Solo)
   const fromLegs = f.type !== 'solo' && typed.length > 0;
   const only = fromLegs && typed.length === 1 ? typed[0]! : null;
   const counts = [...(onePick(f) ? [f] : []), ...(f.type === 'solo' ? [] : typed)];
   if (counts.some((x) => readPart(x.part) !== 'full' && x.had?.trim() && readHad(parseNumber(x.had)) == null)) return { ok: false, error: 'Had coming in must be a number (0 or more)' };
+  if (counts.some((x) => readPart(x.part) === 'more' && x.minIn?.trim() && readMinIn(minOf(x)) == null)) return { ok: false, error: MIN_ERROR };
   const legs =
     f.type === 'solo'
-      ? [{ sport: f.sport, game: f.game, market: f.market, selection: f.selection, odds, result: f.result, actual: f.actual }]
+      ? [{ sport: f.sport, game: f.game, market: f.market, selection: f.selection, odds, result: f.result, actual: f.actual, minIn: minOf(f) }]
       : typed.map((l) => {
           const lo = l.odds.trim() ? oddsFromText(l.odds) : null;
-          return { sport: l.sport, game: l.game, market: l.market, selection: l.selection, odds: l.odds.trim() && lo == null ? NaN : lo, result: l.result, actual: l.actual, part: l.part ?? 'full', timeLeft: l.timeLeft ?? '', had: hadOf(l), ...legMark(l.overtime), ...nbMark(l.noBrainer) };
+          return { sport: l.sport, game: l.game, market: l.market, selection: l.selection, odds: l.odds.trim() && lo == null ? NaN : lo, result: l.result, actual: l.actual, part: l.part ?? 'full', timeLeft: l.timeLeft ?? '', had: hadOf(l), minIn: minOf(l), ...legMark(l.overtime), ...nbMark(l.noBrainer) };
         });
   return validateBet({
     book: f.book,
@@ -400,6 +410,8 @@ export function formToBet(form: BetForm, today = todayISO(), sizes: UnitSizes = 
     special: f.special ?? null,
     ...(fromLegs ? wholePart(typed) : { part: f.part ?? 'full', timeLeft: f.timeLeft ?? '' }),
     had: only ? hadOf(only) : onePick(f) ? hadOf(f) : null,
+    // read into its one leg (src/lib/validate.ts)
+    minIn: only ? minOf(only) : onePick(f) ? minOf(f) : null,
     // the legs' marks add up to the bet's (`overtimeOf`); one on the bet alone, from before, stays
     overtime: only ? (only.overtime ?? f.overtime ?? null) : fromLegs && typed.some((l) => l.overtime) ? null : (f.overtime ?? null),
   });
@@ -434,8 +446,8 @@ export function editPatch(editing: Bet, value: BetInput, sizes: UnitSizes = NO_U
  * BT-94: a text ending "@2h" / "@more 5 min left in 3q" moves into the part chips (the bet form does this when the bet
  * text or a leg's selection is left); null when the text has no such ending.
  */
-export function withPartEnding(text: string, timeLeft = '', had = ''): { text: string; part: GamePart; timeLeft: string; had: string } | null {
+export function withPartEnding(text: string, timeLeft = '', had = '', minIn = ''): { text: string; part: GamePart; timeLeft: string; had: string; minIn: string } | null {
   const cut = cutPartEnding(text);
   if (!cut) return null;
-  return { text: cut.text, part: cut.part, timeLeft: cut.part === 'more' ? cut.timeLeft || timeLeft : '', had: cut.had == null ? had : String(cut.had) };
+  return { text: cut.text, part: cut.part, timeLeft: cut.part === 'more' ? cut.timeLeft || timeLeft : '', had: cut.had == null ? had : String(cut.had), minIn: cut.minIn == null ? minIn : String(cut.minIn) };
 }

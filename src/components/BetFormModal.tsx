@@ -8,6 +8,7 @@ import { autoText, blankLeg, defaultStake, editPatch, emptyLeg, formFromBet, for
 import { ActualHint, PartChips } from './PartChips';
 import { partOfLegs } from '@/lib/part';
 import { pickText, readHad } from '@/lib/had';
+import { isFootball } from '@/lib/tidy';
 import { formatMoney, formatOdds, MONEY_SYMBOL, oddsFromText, parseNumber, profitMoney, winReturn } from '@/lib/money';
 import { MONEY_OPTION_LABEL, MONEY_TEXT } from './moneyStyle';
 import { BalanceHint } from './Bankroll';
@@ -583,6 +584,8 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
   const guessed = !!legsFrom && f.type === 'combination' && legsEstimate != null && !oddsOverride && sharesGame(formLegs.map((l) => l.game));
   const lastSport = f.type === 'solo' ? f.sport : (f.legs.at(-1)?.sport ?? defaults.sport);
 
+  // BT-281: worked out from when the bet was saved, once its game is over
+  const estimated = (selection: string) => editing?.legs.find((l) => l.selection === selection)?.facts?.min?.in;
   const legRows = f.legs.map((l, i) => (
     <div key={i} className="flex items-start gap-2" data-testid="leg-row">
       <div className="min-w-0 flex-1 space-y-1">
@@ -598,8 +601,8 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
           </L>
           <L label="Selection" className={LEG_BOX.selection}>
             <Autocomplete value={l.selection} onChange={(v) => setLeg(i, { selection: v })} getSuggestions={(q) => suggestFor('selection', q, l.sport, l.game)} aria-label={`Leg ${i + 1} selection`} onBlur={() => {
-              const cut = withPartEnding(l.selection, l.timeLeft, l.had);
-              if (cut) setLeg(i, { selection: cut.text, part: cut.part, timeLeft: cut.timeLeft, had: cut.had });
+              const cut = withPartEnding(l.selection, l.timeLeft, l.had, l.minIn);
+              if (cut) setLeg(i, { selection: cut.text, part: cut.part, timeLeft: cut.timeLeft, had: cut.had, minIn: cut.minIn });
             }} />
           </L>
           <L label="Odds" className={LEG_BOX.odds}>
@@ -620,7 +623,7 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
         </div>
         {/* BT-94: the leg's part of the game */}
         <div className="flex flex-wrap items-center gap-2">
-          <PartChips small part={l.part} timeLeft={l.timeLeft} label={`Leg ${i + 1} part of game`} onChange={(part, timeLeft) => setLeg(i, { part, timeLeft })} had={l.had} onHad={(had) => setLeg(i, { had })} />
+          <PartChips small part={l.part} timeLeft={l.timeLeft} label={`Leg ${i + 1} part of game`} onChange={(part, timeLeft) => setLeg(i, { part, timeLeft })} had={l.had} onHad={(had) => setLeg(i, { had })} minIn={l.minIn} onMin={isFootball(l.sport) ? undefined : (minIn) => setLeg(i, { minIn })} estimated={estimated(l.selection)} />
           <ActualHint leg={{ ...l, had: readHad(parseNumber(l.had ?? '')) }} />
           {/* BT-104 */}
           <OvertimePicker value={l.overtime ?? null} result={l.result} name={`leg ${i + 1}`} onChange={(overtime) => setLeg(i, { overtime })} />
@@ -1060,7 +1063,7 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
         )}
 
         <L label={textNow && !f.betText ? 'Bet text (from the legs, until you type your own)' : 'Bet text'}>
-          <Autocomplete value={f.betText || (textEmptied ? '' : textNow)} onChange={(v) => (set('betText', v), setTextEmptied(!v))} getSuggestions={(q) => suggestFor('betText', q)} aria-label="Bet text" placeholder='ends with "@2h", "@4q", "@more 5 min left in 3q"? it sets Part of game' onBlur={() => {
+          <Autocomplete value={f.betText || (textEmptied ? '' : textNow)} onChange={(v) => (set('betText', v), setTextEmptied(!v))} getSuggestions={(q) => suggestFor('betText', q)} aria-label="Bet text" placeholder='ends with "@2h", "@4q", "@more 5 min left in 3q had 18 min 24"? it sets Part of game' title='"had 18" is what he had coming in, "min 24" the minutes he had played' onBlur={() => {
             setTextEmptied(false);
             // BT-94: an "@2h" ending moves into the chips below
             setF(withTextEnding);
@@ -1069,7 +1072,7 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
         {/* not a <label>: a click on its caption would press the first chip */}
         <div className="flex min-w-0 flex-col gap-1">
           <span className="text-xs text-zinc-400">Part of game</span>
-          <PartChips {...(partLegs ? { ...partLegs, fromLegs: partLegs } : { part: f.part, timeLeft: f.timeLeft })} onChange={(part, timeLeft) => setF((x) => ({ ...x, part, timeLeft }))} had={f.had} onHad={onePick(f) ? (had) => set('had', had) : undefined} />
+          <PartChips {...(partLegs ? { ...partLegs, fromLegs: partLegs } : { part: f.part, timeLeft: f.timeLeft })} onChange={(part, timeLeft) => setF((x) => ({ ...x, part, timeLeft }))} had={f.had} onHad={onePick(f) ? (had) => set('had', had) : undefined} minIn={f.minIn} onMin={onePick(f) && !isFootball(f.sport) ? (minIn) => set('minIn', minIn) : undefined} estimated={estimated(f.selection)} />
         </div>
 
         {/* BT-27: a label chip and what actually happened (a combination's actuals are on its legs) */}

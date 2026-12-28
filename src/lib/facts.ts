@@ -4,9 +4,15 @@
 
 import { normalize } from './normalize';
 import { readPart } from './part';
-import type { Bet, Leg, LegFacts } from './types';
+import type { Bet, Leg, LegFacts, MinutesFact } from './types';
 
 const count = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 999;
+
+function minutesFact(v: unknown): Pick<LegFacts, 'min'> {
+  const m = v as Partial<MinutesFact> | null | undefined;
+  if (!m || typeof m !== 'object' || !count(m.game)) return {};
+  return { min: { game: m.game, ...(count(m.in) ? { in: m.in } : {}), ...(count(m.after) ? { after: m.after } : {}), ...(m.est === true ? { est: true as const } : {}) } };
+}
 
 /** Facts as sent or stored; undefined for none. */
 export function readFacts(v: unknown): LegFacts | undefined {
@@ -26,6 +32,7 @@ export function readFacts(v: unknown): LegFacts | undefined {
     ...(typeof f.says === 'string' && f.says ? { says: f.says.slice(0, 60) } : {}),
     ...(count(f.kept) ? { kept: f.kept } : {}),
     ...(count(f.pot) ? { pot: f.pot } : {}),
+    ...minutesFact(f.min),
   };
   return Object.keys(out).length ? out : undefined;
 }
@@ -44,16 +51,18 @@ type Sent = Omit<Leg, 'id'>;
 type Whole = Pick<Bet, 'type' | 'betText' | 'gameDate' | 'part' | 'had'>;
 const words = (s: unknown) => normalize(typeof s === 'string' ? s : '');
 /** What makes a leg the pick it is; a solo's part and count are its bet's. */
-const pickKey = (l: Sent, b: Whole) => JSON.stringify([words(l.sport), words(l.game), words(l.market), words(l.selection), b.gameDate, ...(b.type === 'solo' ? [words(b.betText), readPart(b.part), b.had ?? null] : ['', readPart(l.part), l.had ?? null])]);
+const pickKey = (l: Sent, b: Whole, had = true) => JSON.stringify([words(l.sport), words(l.game), words(l.market), words(l.selection), b.gameDate, ...(b.type === 'solo' ? [words(b.betText), readPart(b.part), had ? (b.had ?? null) : ''] : ['', readPart(l.part), had ? (l.had ?? null) : ''])]);
 
 /** The legs of an edited bet with the facts they had, where the edit does not say and the pick is the same. */
 export function keepFacts(before: Bet, after: Whole, legs: Sent[]): Sent[] {
   return legs.map((l, i) => {
     const was = before.legs[i];
+    // BT-281: his minutes do not hang on what he had coming in
+    const min = was?.facts?.min && l && typeof l === 'object' && pickKey(l, after, false) === pickKey(was, before, false) ? { min: was.facts.min } : null;
     if (!was || !l || typeof l !== 'object') return l;
     // the bet's own words changed under a leg sent whole: what was known was of another pick
-    if (l.facts !== undefined) return l.facts && was.facts && JSON.stringify(l.facts) === JSON.stringify(was.facts) && pickKey(l, after) !== pickKey(was, before) ? { ...l, facts: null } : l;
-    return was.facts && pickKey(l, after) === pickKey(was, before) ? { ...l, facts: was.facts } : l;
+    if (l.facts !== undefined) return l.facts && was.facts && JSON.stringify(l.facts) === JSON.stringify(was.facts) && pickKey(l, after) !== pickKey(was, before) ? { ...l, facts: min } : l;
+    return was.facts && pickKey(l, after) === pickKey(was, before) ? { ...l, facts: was.facts } : min ? { ...l, facts: min } : l;
   });
 }
 

@@ -163,7 +163,7 @@ export function parseImport(raw: unknown, now = new Date().toISOString()): Parse
 
 const CSV_COLUMNS = [
   'placed_date', 'game_date', 'book', 'type', 'situation', 'sport', 'game', 'market', 'selection', 'bet_text',
-  'stake', 'odds', 'result', 'cashout', 'profit', 'legs', 'pre_analysis', 'live_analysis', 'post_analysis', 'id', 'dutch_id', 'money', 'label', 'actual', 'rollover_id', 'banked', 'ladder', 'would_have', 'unit_size', 'no_brainer', 'label_link', 'part', 'time_left', 'overtime', 'label_why', 'tv_game', 'special', 'confidence', 'confidence_at', 'had', 'label_reasons',
+  'stake', 'odds', 'result', 'cashout', 'profit', 'legs', 'pre_analysis', 'live_analysis', 'post_analysis', 'id', 'dutch_id', 'money', 'label', 'actual', 'rollover_id', 'banked', 'ladder', 'would_have', 'unit_size', 'no_brainer', 'label_link', 'part', 'time_left', 'overtime', 'label_why', 'tv_game', 'special', 'confidence', 'confidence_at', 'had', 'label_reasons', 'min_in',
 ] as const;
 
 function cell(v: string | number | null): string {
@@ -183,6 +183,7 @@ export function toCSV(bets: Bet[]): string {
       // BT-207: one per leg, in the legs' order
       b.legs.some((l) => l.had != null) ? b.legs.map((l) => l.had ?? '').join(' | ') : '',
       (b.labelReasons ?? []).join(' | '),
+      b.legs.some((l) => l.minIn != null) ? b.legs.map((l) => l.minIn ?? '').join(' | ') : '',
     ].map(cell).join(','),
   );
   return '﻿' + [CSV_COLUMNS.join(','), ...rows].join('\r\n') + '\r\n';
