@@ -1258,7 +1258,7 @@ test('BT-25: double click on the game edits it on every row type; "no game" bets
   const row = page.locator(`[data-bet-id="${jokic.id}"]`);
   await expect(row.getByTestId('type')).toHaveText('Solo');
   await expect(row.getByTestId('live-tag')).toBeVisible();
-  const add = row.getByRole('button', { name: 'Edit Game' });
+  const add = row.getByRole('button', { name: 'Edit Game', exact: true });
   await expect(add).toHaveText('+ add game');
   await add.dblclick();
   const editor = page.getByRole('dialog', { name: 'Edit game' });
@@ -1267,19 +1267,19 @@ test('BT-25: double click on the game edits it on every row type; "no game" bets
   await box.fill('Nuggets @ Lakers');
   await box.press('Enter');
   await expect(editor).toBeHidden();
-  await expect(row.getByRole('button', { name: 'Edit Game' })).toHaveText('Nuggets @ Lakers');
+  await expect(row.getByRole('button', { name: 'Edit Game', exact: true })).toHaveText('Nuggets @ Lakers');
   await expect.poll(async () => legsOf(jokic.id)).toMatchObject({ type: 'solo', situation: 'live', book: 'Old Book', legs: [{ game: 'Nuggets vs Lakers' }] });
 
   // a single click does not start editing; a double click does, and Esc cancels
-  await row.getByRole('button', { name: 'Edit Game' }).click();
+  await row.getByRole('button', { name: 'Edit Game', exact: true }).click();
   await expect(editor).toBeHidden();
-  await row.getByRole('button', { name: 'Edit Game' }).dblclick();
+  await row.getByRole('button', { name: 'Edit Game', exact: true }).dblclick();
   await expect(editor.getByRole('combobox', { name: 'Game' })).toHaveValue('Nuggets @ Lakers');
   await page.keyboard.press('Escape');
   await expect(editor).toBeHidden();
 
   // a combination with two games and a leg with none: one box per game plus one for the leg with no game
-  await page.locator(`[data-bet-id="${combo.id}"]`).getByRole('button', { name: 'Edit Game' }).dblclick();
+  await page.locator(`[data-bet-id="${combo.id}"]`).getByRole('button', { name: 'Edit Game', exact: true }).dblclick();
   await expect(editor.getByRole('combobox')).toHaveCount(3);
   await expect(editor.getByRole('combobox', { name: 'Game 1' })).toHaveValue('Celtics @ Warriors');
   await expect(editor.getByRole('combobox', { name: 'Game 2' })).toHaveValue('Lakers @ Nets');
@@ -1289,7 +1289,7 @@ test('BT-25: double click on the game edits it on every row type; "no game" bets
 
   // a dutch: its one game changed on every split at once
   const dutch = page.locator(`[data-dutch-id="${d}"]`);
-  await dutch.getByRole('button', { name: 'Edit Game' }).dblclick();
+  await dutch.getByRole('button', { name: 'Edit Game', exact: true }).dblclick();
   await editor.getByRole('combobox', { name: 'Game' }).fill(`${tag} C @ D`);
   await editor.getByRole('combobox', { name: 'Game' }).press('Enter');
   await expect.poll(async () => (await betsTagged(request, tag)).filter((b) => b.dutchId === d).map((b) => b.legs[0]!.game)).toEqual([`${tag} C vs D`, `${tag} C vs D`]);

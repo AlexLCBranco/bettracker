@@ -109,7 +109,7 @@ test('BT-74: an NBA game gets BOX, HJ, HR, CAL and BOARD marks, football SS and 
   expect(await x(nba)).toBe(await x(none));
 
   // a link pasted by hand stays and shows first; its site is not added twice
-  await row(nba).getByRole('button', { name: 'Edit Game' }).dblclick();
+  await row(nba).getByRole('button', { name: 'Edit Game', exact: true }).dblclick();
   const editor = page.getByRole('dialog', { name: 'Edit game' });
   await editor.getByLabel('Game link').fill(`https://hoopsjunkie.io/games/mine-${tag}`);
   await editor.getByLabel('Game link').press('Enter');

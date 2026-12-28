@@ -15,7 +15,7 @@ test('game link: paste a Sofascore link on one bet, both bets on that game show 
     const row2 = page.locator(`[data-bet-id="${two.id}"]`);
     await expect(row1.getByTestId('game-link')).toHaveCount(0);
 
-    await row1.getByRole('button', { name: 'Edit Game' }).dblclick();
+    await row1.getByRole('button', { name: 'Edit Game', exact: true }).dblclick();
     const editor = page.getByRole('dialog', { name: 'Edit game' });
     const box = editor.getByLabel('Game link');
     await box.fill('not a link');
