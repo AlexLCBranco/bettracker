@@ -7,11 +7,13 @@ import { readPart } from './part';
 import type { Bet, Leg, LegFacts, MinutesFact } from './types';
 
 const count = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 999;
+/** Seconds played: a game with many overtimes too. */
+const seconds = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 9999;
 
 function minutesFact(v: unknown): Pick<LegFacts, 'min'> {
   const m = v as Partial<MinutesFact> | null | undefined;
   if (!m || typeof m !== 'object' || !count(m.game)) return {};
-  return { min: { game: m.game, ...(count(m.in) ? { in: m.in } : {}), ...(count(m.after) ? { after: m.after } : {}), ...(m.est === true ? { est: true as const } : {}) } };
+  return { min: { game: m.game, ...(count(m.in) ? { in: m.in } : {}), ...(count(m.after) ? { after: m.after } : {}), ...(m.est === true ? { est: true as const } : {}), ...(m.at === null || seconds(m.at) ? { at: m.at } : {}) } };
 }
 
 /** Facts as sent or stored; undefined for none. */

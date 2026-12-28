@@ -6,11 +6,11 @@ import { copyOf } from '@/lib/copyBet';
 import { extraLines } from '@/lib/extras';
 import { keepFacts } from '@/lib/facts';
 import { duplicateForm, formFromBet, formToBet, newForm } from '@/lib/form';
-import { minutesText } from '@/lib/minutes';
+import { minutesText, minutesTitle } from '@/lib/minutes';
 import { cutPartEnding } from '@/lib/part';
 import { slimBox, type BoxScores } from '@/lib/playerBox';
 import { boxesNeeded, planFacts, readFound, withFound, type ResultNote } from '@/lib/results';
-import { addsUp, minutesOn } from '@/lib/stints';
+import { addsUp, gameClock, minutesOn } from '@/lib/stints';
 import { validateBet } from '@/lib/validate';
 import type { Bet, Leg } from '@/lib/types';
 import { bet, leg } from './helpers';
@@ -57,8 +57,8 @@ describe('a bet on a whole period', () => {
     const by = [1, 2, 3, 4].map((n) => minutesOn(boxes[SPURS]!, wemby, `${n}q` as '1q', null)!.after!);
     expect(by.every((m) => m > 0 && m <= 12)).toBe(true);
     expect(Math.abs(by.reduce((s, m) => s + m, 0) - wemby.min!)).toBeLessThanOrEqual(2);
-    expect(text(b)).toBe(`played ${by[3]} min after the bet`);
-    expect(extraLines({ ...b.legs[0]!, part: '4q' })[0]).toContain(`played ${by[3]} min after the bet`);
+    expect(text(b)).toBe(`${by[3]} min post`);
+    expect(extraLines({ ...b.legs[0]!, part: '4q' })[0]).toContain(`${by[3]} min post`);
   });
   it('says nothing without minutes by period, on the full game, or for a team', () => {
     const none = { ...boxes, [SPURS]: { ...boxes[SPURS]!, players: boxes[SPURS]!.players.map(({ on: _on, ...p }) => (void _on, p)) } };
@@ -71,15 +71,15 @@ describe('a bet on a whole period', () => {
     const b = read(pick('Wembanyama 5+ pts', { part: '4q', createdAt: when(2160 + 480) }));
     expect(b.legs[0]!.facts!.min).toMatchObject({ est: true });
     expect(b.legs[0]!.facts!.min!.after).toBeLessThan(whole);
-    expect(text(read(pick('Wembanyama 5+ pts', { part: '4q', createdAt: when(2000) })))).toBe(`played ${whole} min after the bet`);
+    expect(text(read(pick('Wembanyama 5+ pts', { part: '4q', createdAt: when(2000) })))).toMatch(new RegExp(`^${whole} min post · at Q3 \\d+:\\d\\d \\(est\\)$`));
   });
 });
 
 describe('a "More" bet', () => {
   const more = (over: Partial<Bet> = {}, on: Partial<Leg> = {}) => read(pick('Wembanyama 5 more pts', { part: 'more', ...over }, on));
   it('goes by "Min coming in", with or without what he had', () => {
-    expect(text(more({}, { minIn: wemby.min! - 9 }))).toBe('played 9 min after the bet');
-    expect(text(more({ had: 30 }, { minIn: wemby.min! - 9 }))).toBe('played 9 min after the bet');
+    expect(text(more({}, { minIn: wemby.min! - 9 }))).toBe('9 min post');
+    expect(text(more({ had: 30 }, { minIn: wemby.min! - 9 }))).toBe('9 min post');
     // more than he played in all
     expect(text(more({}, { minIn: 60 }))).toBe('');
   });
@@ -88,8 +88,8 @@ describe('a "More" bet', () => {
     const b = more({ createdAt: when(1800) });
     const before = b.legs[0]!.facts!.min!.in!;
     expect(before).toBeGreaterThan(0);
-    expect(text(b)).toBe(`played ${wemby.min! - before} min after the bet (estimated)`);
-    expect(minutesText({ ...b.legs[0]!, part: 'more', minIn: wemby.min! - 3 })).toBe('played 3 min after the bet');
+    expect(text(b)).toMatch(new RegExp(`^${wemby.min! - before} min post · at Q3 \\d+:\\d\\d \\(est\\)$`));
+    expect(minutesText({ ...b.legs[0]!, part: 'more', minIn: wemby.min! - 3 })).toMatch(/^3 min post · at Q3 \d+:\d\d \(est\)$/);
   });
   it('is not estimated where the bet’s time is not the pick’s', () => {
     const two = [leg({ sport: 'NBA', game: 'Spurs @ Knicks', market: '', selection: 'Wembanyama 5 more pts', part: 'more' }), leg({ sport: 'NBA', game: 'Spurs @ Knicks', market: '', selection: 'Brunson 5 more pts', part: 'more' })];
@@ -112,6 +112,44 @@ describe('a "More" bet', () => {
     const b = more();
     expect(keepFacts(b, { ...b, had: 30 }, b.legs)[0]!.facts).toEqual({ min: { game: wemby.min } });
     expect(keepFacts(b, { ...b, part: '4q' }, b.legs)[0]!.facts).toBeNull();
+  });
+});
+
+describe('the line in a few words (BT-290)', () => {
+  const on = (min: object, over: Partial<Leg> = {}) => ({ part: 'more' as const, facts: { min: { game: 30, ...min } }, ...over });
+  it('says "(est)" once when both are estimates, and nothing of a clock it does not know', () => {
+    const both = on({ in: 16, at: 1440 + 468 });
+    expect(minutesText(both)).toBe('14 min post · at Q3 4:12 (est)');
+    expect(minutesTitle(both)).toBe('Played 14 min after the bet was placed (estimated from the time you saved the bet). Placed at Q3 4:12 (estimated from the time you saved the bet).');
+    expect(minutesText(on({ in: 16 }))).toBe('14 min post (est)');
+    expect(minutesText(on({}, { minIn: 16 }))).toBe('14 min post');
+    expect(minutesText(on({ after: 9, at: null }, { part: '4q' }))).toBe('9 min post');
+    expect(minutesText(on({ at: 100 }))).toBe('');
+  });
+  it('the time left he typed goes before the estimate', () => {
+    const typed = (timeLeft: string) => minutesText(on({ in: 16, at: 100 }, { timeLeft }));
+    expect(typed('5 min left in 3Q')).toBe('14 min post (est) · at Q3 5:00');
+    expect(typed('3Q 4:12')).toBe('14 min post (est) · at Q3 4:12');
+    expect(typed('after the timeout')).toBe('14 min post (est)');
+  });
+  it('the game clock, overtimes too', () => {
+    expect([0, 719, 720, 2879, 2880, 3180 + 170].map(gameClock)).toEqual(['Q1 12:00', 'Q1 0:01', 'Q2 12:00', 'Q4 0:01', 'OT 5:00', '2OT 2:10']);
+  });
+  it('a bet read before this was kept is read once more', () => {
+    const b = read(pick('Wembanyama 5 more pts', { part: 'more', createdAt: when(1800) }));
+    const { at, ...min } = b.legs[0]!.facts!.min!;
+    expect(at).toBeGreaterThan(1700);
+    const old = { ...b, legs: [{ ...b.legs[0]!, facts: { ...b.legs[0]!.facts, min } }] };
+    expect(boxesNeeded([old], ctx())).toEqual([SPURS]);
+    const now = read(old);
+    expect(now.legs[0]!.facts!.min!.at).toBe(at);
+    expect(planFacts([now], ctx())).toEqual([]);
+    // a 4Q bet written down after the game: read, and nothing to say
+    const late = read(pick('Wembanyama 15+ pts', { part: '4q' }));
+    expect(late.legs[0]!.facts!.min!.at).toBeNull();
+    expect(planFacts([late], ctx())).toEqual([]);
+    const [found] = planFacts([old], ctx());
+    expect(readFound(JSON.parse(JSON.stringify(found)))).toEqual(found);
   });
 });
 

@@ -1,9 +1,10 @@
-// BT-281: "played 9 min after the bet": how long the player was on the floor once a bet on a later part of the game was placed.
+// BT-281, BT-290: "9 min post · at Q3 4:12 (est)": how long the player was on the floor once a bet on a later part of the game was placed.
 // His minutes come from the box score (`facts.min`, worked out in src/lib/stints.ts and kept by src/lib/results.ts). On a "More"
 // bet they start from "Min coming in" (`minIn` on the leg, a solo's too), typed by hand, else from the time the bet was saved
 // ("estimated"). Not known: nothing is said. No total, record or money figure reads any of it.
 
 import { readPart } from './part';
+import { gameClock } from './stints';
 import { isFootball } from './tidy';
 import type { Leg } from './types';
 
@@ -26,8 +27,41 @@ export function minutesAfter(leg: Pick<Leg, 'part' | 'minIn' | 'facts'>): { min:
   return from == null || from > m.game ? null : { min: Math.round(m.game - from), est: leg.minIn == null };
 }
 
-/** "played 9 min after the bet"; '' when not known. */
-export function minutesText(leg: Parameters<typeof minutesAfter>[0]): string {
+type Timed = Parameters<typeof minutesAfter>[0] & Pick<Leg, 'timeLeft'>;
+
+/** "5 min left in 3Q", "3Q 4:12" → "Q3 5:00", "Q3 4:12"; null when it does not say both the period and the time. */
+function typedClock(text: string): string | null {
+  const period = /\b([1-4])\s?q\b|\bq\s?([1-4])\b|\b([1-4])(?:st|nd|rd|th)\b|\b(ot)\b/i.exec(text);
+  const time = /\b(\d{1,2}):(\d{2})\b/.exec(text) ?? /\b(\d{1,2})\s*min/i.exec(text);
+  if (!period || !time || Number(time[1]) > 12) return null;
+  return `${period[4] ? 'OT' : `Q${period[1] ?? period[2] ?? period[3]}`} ${Number(time[1])}:${time[2] ?? '00'}`;
+}
+
+/** BT-290: the game clock when the bet was placed: the "Time left" he typed, else by when the bet was saved. Null when not known. */
+export function placedAt(leg: Pick<Leg, 'part' | 'facts' | 'timeLeft'>): { clock: string; est: boolean } | null {
+  const typed = readPart(leg.part) === 'more' ? leg.timeLeft?.trim() : '';
+  if (typed) {
+    const clock = typedClock(typed);
+    return clock ? { clock, est: false } : null;
+  }
+  const at = leg.facts?.min?.at;
+  return at == null ? null : { clock: gameClock(at), est: true };
+}
+
+/** "9 min post · at Q3 4:12 (est)": "(est)" once, at the end, when both are estimates. '' when his minutes are not known. */
+export function minutesText(leg: Timed): string {
   const m = minutesAfter(leg);
-  return m ? `played ${m.min} min after the bet${m.est ? ' (estimated)' : ''}` : '';
+  if (!m) return '';
+  const on = placedAt(leg);
+  const est = (is: boolean) => (is ? ' (est)' : '');
+  return `${m.min} min post${est(m.est && !on?.est)}${on ? ` · at ${on.clock}${est(on.est)}` : ''}`;
+}
+
+/** The same in full, for the hover. */
+export function minutesTitle(leg: Timed): string {
+  const m = minutesAfter(leg);
+  if (!m) return '';
+  const on = placedAt(leg);
+  const by = (is: boolean) => (is ? ' (estimated from the time you saved the bet)' : '');
+  return `Played ${m.min} min after the bet was placed${by(m.est)}.${on ? ` Placed at ${on.clock}${by(on.est)}.` : ''}`;
 }

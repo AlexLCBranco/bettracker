@@ -21,6 +21,13 @@ const QUARTER = 720;
 /** Seconds played when a period begins (1 up; the fifth is the first overtime). */
 const startOf = (period: number) => (period <= 4 ? (period - 1) * QUARTER : 4 * QUARTER + (period - 5) * 300);
 
+/** "Q3 4:12", "OT 2:10", "2OT 0:30": the game clock at so many seconds played. */
+export function gameClock(played: number): string {
+  const period = played < 4 * QUARTER ? Math.floor(played / QUARTER) + 1 : 5 + Math.floor((played - 4 * QUARTER) / 300);
+  const left = startOf(period + 1) - played;
+  return `${period <= 4 ? `Q${period}` : period === 5 ? 'OT' : `${period - 4}OT`} ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+}
+
 /** Seconds played at a play; null when its clock does not read. */
 function playedAt(p: TimedPlay): number | null {
   const period = p.period?.number;
@@ -115,11 +122,13 @@ export function minutesOn(box: BoxScore, player: BoxPlayer, on: GamePart | undef
   if (!player.on) return game;
   const by = saved == null || !box.clock ? null : playedBy(box.clock, saved);
   const mins = (from: number, to?: number) => Math.round(lengthOf(player.on!, from, to) / 60);
-  if (part === 'more') return by == null ? game : { ...game, in: mins(0, by) };
+  // BT-290: never the end of the game, which is no moment of it
+  const at = by == null ? null : Math.min(Math.round(by), startOf(box.periods + 1) - 1);
+  if (part === 'more') return by == null ? game : { ...game, in: mins(0, by), at };
   if (part === 'ot' && box.periods < 5) return game;
   const [first, last] = part === 'ot' ? [5, box.periods] : part === '1h' ? [1, 2] : part === '2h' ? [3, 4] : [Number(part[0]), Number(part[0])];
   const [from, to] = [startOf(first), startOf(last + 1)];
   // saved while that part was on; after it, it was only written down late
   const during = by != null && by > from && by < to;
-  return { ...game, after: mins(during ? by : from, to), ...(during ? { est: true as const } : {}) };
+  return { ...game, after: mins(during ? by : from, to), ...(during ? { est: true as const } : {}), at: by != null && by < to ? at : null };
 }

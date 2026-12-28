@@ -85,7 +85,7 @@ import type { Rollover } from './useRollover';
 import { CopyCardsButton, useCopyCards } from './CardsCopy';
 import { partTag, type GamePart } from '@/lib/part';
 import { gotText, hadText, otherCount, pickText, readHad, restOfActual } from '@/lib/had';
-import { hasMinutes, MIN_ERROR, MIN_TITLE, minutesText, readMinIn } from '@/lib/minutes';
+import { hasMinutes, MIN_ERROR, MIN_TITLE, minutesText, minutesTitle, readMinIn } from '@/lib/minutes';
 import { PartTag } from './PartChips';
 import { useWatchItems, WatchedMark } from './Watched';
 import { SwingRank, SwingRanksProvider } from './SwingList';
@@ -309,13 +309,13 @@ function partOf(x: { part?: GamePart; timeLeft?: string }): Part {
   return t ? { text: t, node: <PartTag text={t} /> } : null;
 }
 
-/** BT-207: grey after a pick on part of a game: "· got 1 of 4 · 11 → 12" (BT-288), and BT-281's "· played 9 min after the bet". */
+/** BT-207: grey after a pick on part of a game: "· got 1 of 4 · 11 → 12" (BT-288), and BT-290's "· 9 min post · at Q3 4:12 (est)". */
 function HadNote({ leg }: { leg: Leg }) {
-  const text = [hadText(leg), minutesText(leg)].filter(Boolean).join(' · ');
-  return text ? (
+  const [had, minutes] = [hadText(leg), minutesText(leg)];
+  return had || minutes ? (
     <span className="text-zinc-500" data-testid="had">
-      {' · '}
-      {text}
+      {had && ` · ${had}`}
+      {minutes && <span title={minutesTitle(leg)} data-testid="minutes">{` · ${minutes}`}</span>}
     </span>
   ) : null;
 }
@@ -2373,7 +2373,7 @@ function BetRow({ b, twin, was, folds, selected, multi, desc, select, settle, sp
   // BT-27: the label chip (a split shows its own only when it differs from the dutch's), a solo's actual, losing legs
   const chip = b.label && !(nested && normalize(b.label) === normalize(split.sharedLabel) && !b.labelLink && !b.labelWhy && !b.labelReasons?.length) ? b.label : '';
   // BT-207: a solo's pick as a leg: its text may be the bet's only
-  const soloLeg: Leg | null = solo && leg0 ? { ...leg0, selection: pickText(leg0.selection, b.betText), part: b.part, had: b.had, result: b.result } : null;
+  const soloLeg: Leg | null = solo && leg0 ? { ...leg0, selection: pickText(leg0.selection, b.betText), part: b.part, timeLeft: b.timeLeft, had: b.had, result: b.result } : null;
   // the pick whose "Had coming in" box is open, by its place
   const [hadOpen, setHadOpen] = useState<number | null>(null);
   // the same pick on the other splits of its dutch is the same count

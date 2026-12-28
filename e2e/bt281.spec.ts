@@ -1,4 +1,4 @@
-// BT-281: "played 9 min after the bet": a bet on the 4Q by itself from the box score, a "More" bet from "Min coming in", typed in
+// BT-281: "9 min post": a bet on the 4Q by itself from the box score, a "More" bet from "Min coming in", typed in
 // its row's menu or in the bet window.
 import type { ResultNote } from '../src/lib/results';
 import { betsTagged, createBet, expect, rowMenu, saved, test } from './helpers';
@@ -22,7 +22,7 @@ test('BT-281: the minutes played after the bet', async ({ page, request, tag }) 
     await page.goto('/');
     await page.getByRole('tab', { name: /^All/ }).click();
     const row = (text: string) => page.getByTestId('bet-row').filter({ hasText: text });
-    await expect(row('Wembanyama 15').getByTestId('had')).toHaveText(/^ ?· got 18 of 15 · played \d+ min after the bet$/);
+    await expect(row('Wembanyama 15').getByTestId('had')).toHaveText(/^ ?· got 18 of 15 · \d+ min post$/);
     await saved(page);
     await page.getByTestId('results-in').getByRole('button', { name: 'Got it' }).click();
     // not known when it was placed: nothing said
@@ -31,10 +31,10 @@ test('BT-281: the minutes played after the bet', async ({ page, request, tag }) 
     await rowMenu(row('Hart'), 'Had coming in…');
     const editor = row('Hart').getByTestId('had-editor');
     await editor.getByLabel('Min coming in').fill('24');
-    await expect(editor).toContainText('played 9 min after the bet');
+    await expect(editor).toContainText('9 min post');
     if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-281a.png` });
     await editor.getByLabel('Min coming in').press('Enter');
-    await expect(row('Hart').getByTestId('had')).toHaveText('· played 9 min after the bet');
+    await expect(row('Hart').getByTestId('had')).toHaveText('· 9 min post');
     await saved(page);
     expect((await betsTagged(request, 'Hart')).find((b) => b.book === tag)!.legs[0]!.minIn).toBe(24);
 
@@ -45,10 +45,10 @@ test('BT-281: the minutes played after the bet', async ({ page, request, tag }) 
     await dialog.getByLabel('Part of game: had coming in').fill('25');
     if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-281b.png` });
     await dialog.getByRole('button', { name: 'Save changes', exact: true }).click();
-    await expect(row('Hart').getByTestId('had')).toHaveText('· needs 5 · has 25 · played 9 min after the bet');
+    await expect(row('Hart').getByTestId('had')).toHaveText('· needs 5 · has 25 · 9 min post');
     await saved(page);
     await page.reload();
-    await expect(row('Hart').getByTestId('had')).toHaveText('· needs 5 · has 25 · played 9 min after the bet');
+    await expect(row('Hart').getByTestId('had')).toHaveText('· needs 5 · has 25 · 9 min post');
     // with what he had, it is read once more and left to him: closed here, or it covers the next tests' buttons
     await page.getByTestId('results-in').getByRole('button', { name: 'Got it' }).click();
     await saved(page);

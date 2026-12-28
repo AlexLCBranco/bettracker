@@ -11,14 +11,14 @@ import type { Bet, Leg, Result } from './types';
 /** A leg with its own words, part and result: a solo's are its bet's. */
 export const ownLeg = (b: Bet, i: number): Leg => {
   const l = b.legs[i]!;
-  return b.type === 'solo' ? { ...l, selection: pickText(l.selection, b.betText), part: b.part, had: b.had, result: b.result } : l;
+  return b.type === 'solo' ? { ...l, selection: pickText(l.selection, b.betText), part: b.part, timeLeft: b.timeLeft, had: b.had, result: b.result } : l;
 };
 
 /** A pick on a player's assists: the one that has a "Potential assists" box. */
 export const onAssists = (leg: Pick<Leg, 'selection' | 'market' | 'sport'>) => !isFootball(leg.sport) && !!(statIn(leg.selection) ?? statIn(leg.market))?.key.split('+').includes('ast');
 
 /** The quieter lines under "What happened"; none before the game. BT-281: the minutes after the bet stand with the numbers. */
-export function extraLines(leg: Pick<Leg, 'facts' | 'part' | 'minIn'>): string[] {
+export function extraLines(leg: Pick<Leg, 'facts' | 'part' | 'minIn' | 'timeLeft'>): string[] {
   const { box = [], pot } = leg.facts ?? {};
   const said = [...(pot == null ? [] : [`${pot} potential assists`]), minutesText(leg)].filter(Boolean).join(' · ');
   if (!said) return box;

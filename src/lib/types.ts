@@ -76,6 +76,8 @@ export interface MinutesFact {
   after?: number;
   /** It was saved with that part already on: `after` is by the time it was saved. */
   est?: true;
+  /** BT-290: seconds played when the bet was saved; null = read, and it says nothing of that. Missing = read before this was kept. */
+  at?: number | null;
 }
 
 export interface Bet {

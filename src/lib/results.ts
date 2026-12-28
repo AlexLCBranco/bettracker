@@ -32,7 +32,7 @@ import type { SameNames } from './sameNames';
 import { sameTyped } from './sameActual';
 import { applyChange, betResultChanges, leadChanges, legResultChanges, type SettleChange } from './settle';
 import { splitGames, tidyText, type NameCasing } from './tidy';
-import { type MinutesFact, RESULT_LABEL, RESULTS, type Bet, type BetInput, type Result } from './types';
+import { type MinutesFact, RESULT_LABEL, RESULTS, type Bet, type Leg, type BetInput, type Result } from './types';
 
 /** Only games from this NBA day on: the bets from before it stay as he left them. */
 export const RESULTS_SINCE = '2026-12-25';
@@ -217,6 +217,12 @@ export interface FactFound {
   min?: MinutesFact;
 }
 
+/** BT-281: his minutes were read, and BT-290 when in the game the bet was saved, where they say anything of that. */
+const hasClock = (l: Leg) => {
+  const m = l.facts?.min;
+  return !!m && (m.at !== undefined || (m.in == null && m.after == null));
+};
+
 /** The legs whose box score is here and not read yet. */
 export function planFacts(bets: Bet[], c: ResultsContext, shared: Shared = sharedOf(bets, c)): FactFound[] {
   const { undone } = doneOf(c.notes);
@@ -225,8 +231,8 @@ export function planFacts(bets: Bet[], c: ResultsContext, shared: Shared = share
       ? []
       : b.legs.flatMap((l, i): FactFound[] => {
           if (!c.boxes) return [];
-          const min = l.facts?.min ? null : playerMinutes(b, i, c, shared);
-          // read before BT-281: its minutes only
+          const min = hasClock(l) ? null : playerMinutes(b, i, c, shared);
+          // read before BT-281 or BT-290: its minutes only
           if (l.facts?.box) return min ? [{ bet: b.id, i, selection: l.selection, box: l.facts.box, min }] : [];
           const of = { bet: b.id, i, selection: l.selection };
           const f = teamsGame(b, i, c, shared);
@@ -246,7 +252,7 @@ export function withFound(bets: Bet[], found: FactFound[]): Bet[] {
   const by = new Map<string, FactFound[]>();
   for (const f of found) by.set(f.bet, [...(by.get(f.bet) ?? []), f]);
   return bets.map((b) => {
-    const own = (by.get(b.id) ?? []).filter((f) => b.legs[f.i]?.selection === f.selection && (!b.legs[f.i]!.facts?.box || (f.min && !b.legs[f.i]!.facts!.min)));
+    const own = (by.get(b.id) ?? []).filter((f) => b.legs[f.i]?.selection === f.selection && (!b.legs[f.i]!.facts?.box || (f.min && !hasClock(b.legs[f.i]!))));
     if (!own.length) return b;
     return { ...b, legs: b.legs.map((l, i) => {
       const f = own.find((x) => x.i === i);
@@ -387,7 +393,7 @@ export function boxesNeeded(bets: Bet[], c: ResultsContext): string[] {
       const f = l.facts?.box ? null : teamsGame(b, i, c, shared);
       if (f && recent(f.date)) out.set(f.id, f.date);
       // BT-281: his minutes, once
-      const m = l.facts?.min || readPart(b.type === 'solo' ? b.part : l.part) === 'full' ? null : playerPick(b, i, c, shared, true);
+      const m = hasClock(l) || readPart(b.type === 'solo' ? b.part : l.part) === 'full' ? null : playerPick(b, i, c, shared, true);
       for (const g of m?.games ?? []) if (recent(g.date)) out.set(g.id, g.date);
       const p = leadGame(b, i, c) ?? playerPick(b, i, c, shared);
       if (p && !l.facts?.box && done.has(`${b.id}|${p.pick}`)) for (const g of p.games) if (recent(g.date)) out.set(g.id, g.date);
