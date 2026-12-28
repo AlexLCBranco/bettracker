@@ -49,6 +49,9 @@ test('BT-281: the minutes played after the bet', async ({ page, request, tag }) 
     await saved(page);
     await page.reload();
     await expect(row('Hart').getByTestId('had')).toHaveText('· had 25 → needs 30 · played 9 min after the bet');
+    // with what he had, it is read once more and left to him: closed here, or it covers the next tests' buttons
+    await page.getByTestId('results-in').getByRole('button', { name: 'Got it' }).click();
+    await saved(page);
   } finally {
     const { resultNotes } = (await (await request.get('/api/units')).json()) as { resultNotes: ResultNote[] };
     const left = resultNotes.filter((n) => !n.seen).map((n) => n.id);
