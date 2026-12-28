@@ -51,7 +51,7 @@ export function DateField({ value, onChange, onStep, onBlur, className = 'w-full
     <span className={`flex min-w-0 ${className}`} data-testid="date-field">
       <input
         {...rest}
-        className={`field min-w-0 flex-1 rounded-none px-px text-center ${small ? 'py-0.5 text-xs' : 'text-[13px] leading-5'} ${bad ? 'border-red-500' : ''}`}
+        className={`field min-w-0 flex-1 rounded-none px-px text-center ${small ? 'py-0.5 text-xs' : 'text-[13px] leading-5 tracking-tight'} ${bad ? 'border-red-500' : ''}`}
         placeholder={placeholder}
         value={value}
         onChange={(e) => onChange(e.target.value)}
