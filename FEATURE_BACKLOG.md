@@ -43,19 +43,6 @@ A batch from the owner (2026-12-27, Claude chat, 23 numbered notes with pictures
 **Tests:** e2e: with dead ladders and one alive, the box has no "dead".
 **Estimate:** build ~10 min · suite ~2 min
 
-### BT-277 — A game after midnight belongs to the day before, everywhere
-**In short:** A game that starts at 00:30 counts as the night before in the Tonight panel and in the bet's Game date, as the rest of the app already counts it.
-**Batch:** P
-**Why (owner, 2026-12-27, picture of the Tonight panel of Sun 27 Dec listing "00:30 Grizzlies @ Clippers · 1 bet" over the 27th's games):** "same time rules for this day ends/starts at 6am this grizzlies clippers game is from yesterday".
-**What:**
-1. Read in the code (v0.313.1): the panel lists the day's bets by their Game date (`railGames` in `src/lib/dayRail.ts`: `gameDate || placedDate`), and that bet's Game date was 27/12, the calendar day of 00:30. So the game showed on the 27th.
-2. Rule: a game's day is the app day of its start (`appDay`, `src/lib/ramble.ts`). When a leg's game is found on the NBA schedule or the football slate, the form's Game date is set to that app day by itself; under the box, small: "starts 00:30 on 27 Dec, counts as 26 Dec". He can still change it.
-3. The Tonight panel, the day's heading in the table, the calendar and "By game" all put a bet on its game's app day.
-4. Bets already saved one day late (game found on the schedule, start before the day's turn, Game date the calendar day): listed under "Fix old bets" with one button "Move these to their night"; nothing is moved without that click.
-5. The hour stays 5:00 (`DAY_START_HOUR`, BT-43). His note said "6am"; asked, he answered "5am my mistake".
-**Tests:** unit: the app day of 00:30, 04:59, 05:00; the Game date set from a schedule game; the fix list. e2e: a bet on a 00:30 game is in the night before's Tonight list, not the next day's.
-**Estimate:** build ~60 min · suite ~4 min
-
 ### BT-278 — The feed for the Slate says a bet logged twice as two bets
 **In short:** A bet logged twice (BT-252) is two entries in what the whiteboard's Slate reads, so "Your bets" there can show both.
 **Batch:** Q

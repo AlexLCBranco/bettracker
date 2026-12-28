@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { autoBankable, tickStarts } from '@/lib/autoBank';
 import { BankOnWinTick } from './BankOnWin';
 import { parseDateInput, todayISO } from '@/lib/dates';
@@ -61,6 +61,7 @@ import { CopyFromBet, replaceTyped } from './CopyFromBet';
 import { originalsOf, useDropOriginal } from './DropOriginal';
 import { useOffPlan, useTakeOff } from './OffPlan';
 import { DateField } from './DateField';
+import { useGameNight } from './useGameNight';
 import { FORM_WINDOW, FormBar } from './FormBar';
 import { TwiceLine, TwiceTick } from './TwiceTick';
 import { ReasonsBox } from './ReasonsBox';
@@ -84,6 +85,8 @@ export interface RungDraft {
   f: BetForm;
   clicked: string[];
   copied: CopiedFrom[];
+  /** BT-277: its Game date was set by hand over the one of its game. */
+  dateHeld?: boolean;
 }
 
 export interface RungProps {
@@ -134,13 +137,24 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
     const n = { ...newForm(defaults), ...prefill };
     return prefill.stake ? n : { ...n, stake: defaultStake(n.money, units.unitSizes) };
   };
-  const [f, setF] = useState<BetForm>(() =>
+  const [raw, setF] = useState<BetForm>(() =>
     // what rides may have changed since it was typed
     rung?.draft ? { ...rung.draft.f, ...(rollover ? { stake: String(rollover.stake), money: rollover.money } : {}) } : withAutoText(withTwoRows(withPartOnLegs(
       editing ? formFromBet(editing) : skipWas ? { ...newForm(defaults), ...(req?.mode === 'new' ? req.prefill : {}) } : markedForm({ ...newFormWithStake(req?.mode === 'new' ? req.prefill : {}), ...(rollover ? { stake: String(rollover.stake), money: rollover.money } : {}), ...(rung ? { type: 'combination' as const } : {}) })),
       defaults.sport,
     )),
   );
+  // BT-277: the Game date follows its game's start until it is changed by hand: `f` is the form as shown and saved, `raw` as typed
+  const night = useGameNight({
+    games: raw.type === 'solo' ? [{ game: raw.game, sport: raw.sport }] : raw.legs,
+    gameDate: raw.gameDate,
+    placedDate: raw.placedDate,
+    saved: !!editing || !!skipWas,
+    held: rung ? !!rung.draft?.dateHeld : req.mode === 'new' && !!req.carried?.dateHeld,
+    set: (v) => setF((x) => ({ ...x, gameDate: v })),
+  });
+  const nightDate = night.value;
+  const f = useMemo<BetForm>(() => (nightDate === raw.gameDate ? raw : { ...raw, gameDate: nightDate }), [raw, nightDate]);
   // BT-266: the bet text follows the legs while `betText` is empty; emptied by hand, it is back when the box is left
   const [textEmptied, setTextEmptied] = useState(false);
   const textNow = autoText(f);
@@ -228,10 +242,11 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
   const [clicked, setClicked] = useState<string[]>(rung?.draft?.clicked ?? []);
   const used = rung ? picksOn(f, rung.picks, clicked) : [];
   const told = useRef(rung);
+  const dateHeld = night.held;
   useEffect(() => {
     told.current = rung;
   });
-  useEffect(() => told.current?.keep({ f, clicked, copied: sources }), [f, clicked, sources]);
+  useEffect(() => told.current?.keep({ f: raw, clicked, copied: sources, dateHeld }), [raw, clicked, sources, dateHeld]);
   // the "1u" filled in late is selected too, so typing replaces it
   useEffect(() => {
     const el = stakeRef.current;
@@ -253,7 +268,7 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
   const [copyBase, setCopyBase] = useState<BetForm>(() =>
     (req.mode === 'new' && req.carried) || rung?.draft
       ? { ...withTwoRows({ ...newFormWithStake(), book: (req.mode === 'new' ? req.prefill?.book : undefined) ?? defaults.book, stake: f.stake, money: f.money, type: 'combination' }, defaults.sport), type: f.type, tvGame: f.tvGame }
-      : f,
+      : raw,
   );
   const [copies, setCopies] = useState(0);
   useEffect(() => {
@@ -266,13 +281,13 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
   const original = useDropOriginal(originalsOf(copied));
   const [cashed, setCashed] = useState<{ rate: number; text: string } | null>(carried?.cashed ?? null);
   const copyFrom = (from: CopySource): boolean => {
-    if (from.kind === 'dutch') return (!typedOver(f, copyBase) || replaceTyped()) && toDutch(from);
+    if (from.kind === 'dutch') return (!typedOver(raw, copyBase) || replaceTyped()) && toDutch(from);
     const blank = { ...newForm(defaults), book: (req?.mode === 'new' ? req.prefill?.book : undefined) ?? defaults.book };
-    const { form, typed, added } = copyInto(f, from, copyBase, blank, lastSport || defaults.sport, stake);
+    const { form, typed, added } = copyInto(raw, from, copyBase, blank, lastSport || defaults.sport, stake);
     if (typed && !replaceTyped()) return false;
     const source = copiedFrom(from);
     setF(form);
-    setCopyBase(added ? baseAfter(f, copyBase, form) : form);
+    setCopyBase(added ? baseAfter(raw, copyBase, form) : form);
     setOddsOverride(rung ? rungOdds(form.legs) != null && oddsFromText(form.odds) !== rungOdds(form.legs) : overridesLegs(form.odds, form.legs));
     if (added) {
       // BT-265: beside what is in the form already
@@ -281,6 +296,7 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
       if (form.result !== 'cash-out') setCashed(null);
     } else {
       removed.clear();
+      night.release();
       // a pending bet says whether its game is on TV; for a planned one the schedule does, as before any copy
       if (source.bet) setTvTouched(true);
       else if (!!f.tvGame === !!copyBase.tvGame) setTvTouched(false);
@@ -331,6 +347,7 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
     setError('');
     const next = withTwoRows(nextForm(f, units.unitSizes), lastSport);
     setF(next);
+    night.release();
     removed.clear();
     setCopyBase(next);
     setOddsOverride(false);
@@ -484,6 +501,7 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
       if (another && !editing && !rollover) {
         const next = withTwoRows(nextForm(f, units.unitSizes), lastSport);
         setF(next);
+        night.release();
         removed.clear();
         setCopyBase(next);
         setOddsOverride(false);
@@ -699,7 +717,8 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
             <SituationSelect value={formOnlyLive(f) ? 'live' : f.situation} onlyLive={formOnlyLive(f)} onChange={(s) => set('situation', s)} label="Rung situation" />
           </L>
           <L label="Game date" className="w-36">
-            <DateField value={f.gameDate} onChange={(v) => set('gameDate', v)} aria-label="Rung game date" />
+            <DateField value={f.gameDate} onChange={night.change} aria-label="Rung game date" />
+            {night.hint}
           </L>
           <span className="ml-auto text-right">
             <span className="block text-xs text-zinc-400">Pays</span>
@@ -742,7 +761,7 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
           <button type="submit" className="btn btn-primary flex-1 justify-center py-3 text-lg font-semibold" disabled={saving} data-testid="place-rung">
             Place rung {rung.n}
           </button>
-          <button type="button" className="btn" title="The whole bet window, with what is typed here: notes, label, confidence and the rest" onClick={() => rung.more({ ...asBetForm(f), tvGame: tvShown }, used, { copied, cashed })} data-testid="rung-more">
+          <button type="button" className="btn" title="The whole bet window, with what is typed here: notes, label, confidence and the rest" onClick={() => rung.more({ ...asBetForm(f), tvGame: tvShown }, used, { copied, cashed, dateHeld })} data-testid="rung-more">
             More…
           </button>
         </div>
@@ -1010,7 +1029,8 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
               <DateField value={f.placedDate} onChange={(v) => set('placedDate', v)} aria-label="Placed date" />
             </L>
           <L label="Game date">
-              <DateField value={f.gameDate} onChange={(v) => set('gameDate', v)} aria-label="Game date" />
+              <DateField value={f.gameDate} onChange={night.change} aria-label="Game date" />
+              {night.hint}
             </L>
         </div>
 

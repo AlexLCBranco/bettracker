@@ -2,12 +2,13 @@
 
 // BT-94: "Fix old bets": bets from before the Part of game field whose text has "2h" / "4q" / "more (…)" in it, each
 // offered its value. Nothing changes without a click; Set (one bet) and Set all (every bet listed) are one undo step
-// each. BT-267: and the bets on a part none of their legs is on. BT-254: over them, the bets saved as Pregame on a part of the game that cannot be, with one button for all. Skip hides a bet from the list in this browser (its text only looked alike).
+// each. BT-267: and the bets on a part none of their legs is on. BT-254: over them, the bets saved as Pregame on a part of the game that cannot be, with one button for all. BT-277: and the ones on a game after midnight saved on the next day. Skip hides a bet from the list in this browser (its text only looked alike).
 import { useMemo, useState } from 'react';
 import { useApp } from './AppProvider';
 import { formatDate } from '@/lib/dates';
 import { findOldBets, fixPatch, offTheirLegs, PART_LABEL, partTag, readPart } from '@/lib/part';
 import type { Bet } from '@/lib/types';
+import { lateBets, movedMarks, nightText } from '@/lib/gameNight';
 import { wrongPregame } from '@/lib/onlyLive';
 import { PartTag } from './PartChips';
 
@@ -23,7 +24,7 @@ function readSkipped(): Set<string> {
 }
 
 export function FixOldBets() {
-  const { bets, update, undoGroup, notify } = useApp();
+  const { bets, update, undoGroup, notify, nba, watched, changeWatched, gameLinks, addGameLink } = useApp();
   const [open, setOpen] = useState(false);
   const [skipped, setSkipped] = useState<Set<string>>(() => (typeof window === 'undefined' ? new Set() : readSkipped()));
   const fixes = useMemo(() => findOldBets(bets).filter((f) => !skipped.has(f.bet.id)), [bets, skipped]);
@@ -31,7 +32,19 @@ export function FixOldBets() {
   const [openPre, setOpenPre] = useState(false);
   const offLegs = useMemo(() => offTheirLegs(bets), [bets]);
   const [openLegs, setOpenLegs] = useState(false);
-  if (!fixes.length && !pregame.length && !offLegs.length) return null;
+  const late = useMemo(() => lateBets(bets, nba.schedule, nba.teams), [bets, nba]);
+  const [openLate, setOpenLate] = useState(false);
+  if (!fixes.length && !pregame.length && !offLegs.length && !late.length) return null;
+
+  const toNights = () => {
+    const said = `Moved ${late.length} ${late.length === 1 ? 'bet to its' : 'bets to their'} night`;
+    const marks = movedMarks(late, watched, gameLinks);
+    void undoGroup(said, undefined, () => {
+      if (Object.keys(marks.watched).length) changeWatched(marks.watched, said);
+      for (const l of marks.links) void addGameLink(l.game, l.date, l.url);
+      return Promise.all(late.map((l) => update(l.bet.id, { gameDate: l.night.day }, {}).catch(() => undefined)));
+    }).then(() => notify(said, 'ok', true));
+  };
 
   const patchOf = (f: (typeof fixes)[number]) => {
     const { legs, ...patch } = fixPatch<Bet['legs'][number]>(f);
@@ -65,6 +78,32 @@ export function FixOldBets() {
 
   return (
     <div className="mt-4 rounded border border-zinc-800 p-3 text-sm" data-testid="fix-old-bets">
+      {late.length > 0 && (
+        <div className={fixes.length || offLegs.length || pregame.length ? 'mb-3 border-b border-zinc-800 pb-3' : ''} data-testid="fix-night">
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" className="btn text-xs" aria-expanded={openLate} onClick={() => setOpenLate((o) => !o)}>
+              Fix old bets: night ({late.length})
+            </button>
+            <span className="text-xs text-zinc-500">The game started after midnight, and the bet is on the next day.</span>
+            {openLate && (
+              <button type="button" className="btn btn-primary ml-auto text-xs" onClick={toNights}>
+                Move these to their night
+              </button>
+            )}
+          </div>
+          {openLate && (
+            <ul className="mt-3 divide-y divide-zinc-800">
+              {late.map((l) => (
+                <li key={l.bet.id} className="flex items-start gap-3 py-1.5" data-testid="fix-night-row">
+                  <span className="w-24 shrink-0 text-xs text-zinc-500">{formatDate(l.bet.gameDate)}</span>
+                  <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{text(l.bet)}</span>
+                  <span className="shrink-0 text-xs text-zinc-300">{nightText(l.night)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
       {pregame.length > 0 && (
         <div className={fixes.length || offLegs.length ? 'mb-3 border-b border-zinc-800 pb-3' : ''} data-testid="fix-pregame">
           <div className="flex flex-wrap items-center gap-2">

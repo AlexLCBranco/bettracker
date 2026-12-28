@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-28
+- BT-277 — A game after midnight belongs to the day before, everywhere (v0.327.0)
+  The bet form sets the Game date to the game's night by itself and says why ("starts 00:30 on 27 Dec, counts as 26 Dec"), Tonight lists the game on that night, and "Fix old bets" moves the ones saved a day late with one button.
 - BT-281 — A live bet shows the minutes the player played after it was placed (v0.326.0)
   A bet on a quarter, a half or overtime says "played 9 min after the bet" by itself once the game is over, and a "More" bet does from its new "Min coming in" box, or estimated from the time you saved the bet when that box is empty.
 - BT-276 — Results reader knows nicknames ("Wemby" is Wembanyama) (v0.325.0)

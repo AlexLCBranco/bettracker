@@ -127,6 +127,8 @@ export type SkipRequest = { was: SkippedBet };
 export interface Carried {
   copied: CopiedFrom[];
   cashed: { rate: number; text: string } | null;
+  /** BT-277: the Game date was set by hand over the one of its game. */
+  dateHeld?: boolean;
 }
 
 export type FormRequest = { mode: 'new'; prefill?: Partial<BetForm>; rollover?: RolloverAdd; ladder?: LadderStart; from?: BetFrom; planned?: PlannedBet; skip?: SkipRequest; carried?: Carried; key: number } | { mode: 'edit'; bet: Bet; key: number };
@@ -1537,7 +1539,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const r = addLink(gameLinks, game, date, url);
       if (!r.ok) return r.error;
       const before = gameLinks;
-      setGameLinks(r.links);
+      // on the list as it is by now: several can be added in one go
+      setGameLinks((ls) => {
+        const now = addLink(ls, game, date, url);
+        return now.ok ? now.links : ls;
+      });
       try {
         await write<GameLink>('/api/game-links', { method: 'PUT', body: JSON.stringify({ game, date, url }) });
         return null;

@@ -16,6 +16,7 @@ import { useApp } from './AppProvider';
 import { Autocomplete } from './Autocomplete';
 import { SituationSelect } from './SituationSelect';
 import { DateField } from './DateField';
+import { useGameNight } from './useGameNight';
 import { MoneySelect } from './Money';
 import { OddsInput } from './OddsInput';
 import { OutcomeTable } from './OutcomeTable';
@@ -58,7 +59,16 @@ function Body() {
   // BT-231: an "@4q" typed in the Betting Tool is the split's part of the game
   const [draft, setD] = useState<DutchDraft>(() => cutDraftParts(autoMarket ? withoutMarkets(dutchForm!.draft) : dutchForm!.draft));
   const market = autoMarket ? dutchMarket(draft) : '';
-  const d: DutchDraft = autoMarket ? { ...draft, markets: [market] } : draft;
+  // BT-277: the Game date follows its games' start until it is changed by hand
+  const draftGames = resolvedPicks(draft, 'game');
+  const night = useGameNight({
+    games: [...draft.games, ...[...draftGames.rows.flat(), ...draftGames.shared].map((p) => p.value ?? '')].map((game) => ({ game, sport: draft.sport })),
+    gameDate: draft.gameDate,
+    placedDate: draft.placedDate,
+    saved: !!edit,
+    set: (v) => setD((x) => ({ ...x, gameDate: v })),
+  });
+  const d: DutchDraft = { ...draft, ...(autoMarket ? { markets: [market] } : {}), gameDate: night.value };
   const cutParts = () => setD(cutDraftParts);
   /** A total in units ("1u") is worth another amount in another money: the splits follow it. */
   const setMoney = (m: Money) => {
@@ -343,7 +353,8 @@ function Body() {
             <DateField value={d.placedDate} onChange={(v) => set('placedDate', v)} aria-label="Placed date" />
           </L>
           <L label="Game date">
-            <DateField value={d.gameDate} onChange={(v) => set('gameDate', v)} aria-label="Game date" />
+            <DateField value={d.gameDate} onChange={night.change} aria-label="Game date" />
+            {night.hint}
           </L>
           <L label="Money">
             <MoneySelect value={d.money} onChange={setMoney} disabled={!!d.rolloverId} />

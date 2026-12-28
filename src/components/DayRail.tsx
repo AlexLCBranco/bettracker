@@ -17,6 +17,7 @@ import { dutchIfs } from '@/lib/dutchIfs';
 import { boxCheck, ownLeg } from '@/lib/extras';
 import { dutchLabel, dutchTexts, groupLink, rolloverLabel } from '@/lib/dutchNotes';
 import { linksForBets } from '@/lib/gameLinks';
+import { onTheirNights } from '@/lib/gameNight';
 import { formatMoney, ownProfit, profitMoney } from '@/lib/money';
 import { groupTags } from '@/lib/occasion';
 import { pickForm } from '@/lib/planForm';
@@ -92,9 +93,11 @@ export function DayRail({ bets, open, onClose, onOpen, game, onGame }: { bets: B
   );
 }
 
-function Day({ bets, game, onGame }: { bets: Bet[]; game: string | null; onGame(g: GamePick | null): void }) {
+function Day({ bets: saved, game, onGame }: { bets: Bet[]; game: string | null; onGame(g: GamePick | null): void }) {
   const { nba, names, plannedBets, dayNotes, openNew } = useApp();
   const today = todayISO();
+  // BT-277: one saved a day late is on its game's night here
+  const bets = useMemo(() => onTheirNights(saved, nba.schedule, nba.teams), [saved, nba]);
   const money = useMemo(() => dayMoney(betsOfDay(bets, today)), [bets, today]);
   const slate = useMySlate(today);
   const [hidden, flip] = useHiddenSports();
