@@ -5,7 +5,7 @@
 import type { LegMark } from './ladderBars';
 import { plannedOf } from './ladderPlan';
 import { formatOdds, profitMoney } from './money';
-import { chainSummary, chainTotalOdds, isLadder, ladderOf, ridesOn } from './rollover';
+import { asRung, chainLegs, chainSummary, chainTotalOdds, isLadder, ladderOf, ridesOn } from './rollover';
 import type { Bet, Money, PlannedPick } from './types';
 
 export interface AfterStep {
@@ -37,13 +37,25 @@ export interface LadderAfter {
 
 const cents = (n: number) => Math.round(n * 100) / 100;
 
+/**
+ * BT-274: what a ladder that died would be at, had the rung it died on won: its stake at its own odds. A dutch rung goes on with
+ * the split that pays least; `splits` has what each one pays (one amount for any other rung). null: no rung lost.
+ */
+export function hadItWon(chain: Bet[]): { amount: number; money: Money; splits: { id: string; amount: number }[] } | null {
+  const leg = chainLegs(chain).find((l) => asRung(l).result === 'lost');
+  if (!leg) return null;
+  const paid = leg.map((b) => ({ id: b.id, ...ridesOn({ ...b, result: 'won' }) }));
+  const { amount, money } = paid.reduce((least, x) => (x.amount < least.amount ? x : least));
+  return { amount, money, splits: paid.map((x) => ({ id: x.id, amount: x.amount })) };
+}
+
 /** null for a ladder still going, or anything that is not one. */
 export function ladderAfter(chain: Bet[], all: Bet[] = chain): LadderAfter | null {
   if (!isLadder(chain)) return null;
   const s = chainSummary(chain, all);
   if (s.outcome === 'pending' || s.outcome === 'open') return null;
   const dead = s.rungs.find((b) => b.result === 'lost');
-  const from = ridesOn(dead ? { ...dead, result: 'won' } : s.rungs.at(-1)!);
+  const from = (dead && hadItWon(chain)) || ridesOn(s.rungs.at(-1)!);
   const picks = plannedOf(chain);
   const goalAmount = ladderOf(chain).goalAmount;
   // a bonus that only came back pays its winnings only on the next win

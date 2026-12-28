@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-27
+- BT-274 — The climb of a dead ladder shows what it woulda been (v0.322.0)
+  Over the red "Lost" rung a grey dotted step says the amount the ladder would be at had that rung won; the sentence under the chart and the ladder's line in the Finished list say it too.
 - BT-271 — A pending bet says its game's day beside the start time (v0.321.0)
   Every bet, split and dutch row says its game's day before the start, "Sun 27 Dec · 17:30", today too, and so do the bet's panel at the right and the Calendar's day cards.
 - BT-270 — No progress bar on a bet with one leg (v0.320.1)

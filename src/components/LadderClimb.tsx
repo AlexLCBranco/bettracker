@@ -73,7 +73,10 @@ const unbroken = (n: number, m: Money) => formatMoney(n, m).replace(/ /g, '\u00a
 function stepTitle(s: ClimbStep): string {
   const amount = formatMoney(s.amount, s.money);
   const what = { start: `Start: ${amount}`, done: `Rung ${s.rung}: ${amount} after it`, playing: `Rung ${s.rung}, being played: pays ${amount}`, lost: `Rung ${s.rung}: lost`, next: `Rung ${s.rung}, as typed: pays ${amount}` }[s.kind];
-  return s.added ? `${what} · ${formatMoney(s.added, s.money)} added` : what;
+  const w = s.woulda;
+  // a dutch: what each side would have paid
+  const woulda = w && `had it won: ${w.splits.map((x) => formatMoney(x, w.money)).join(' or ')}`;
+  return [what, woulda, s.added ? `${formatMoney(s.added, s.money)} added` : ''].filter(Boolean).join(' · ');
 }
 
 /** BT-248: a rung's name, a pick that won in green and one that lost in red. */
@@ -173,7 +176,7 @@ export function LadderClimb({ item, typed = null }: { item: LadderItem; typed?: 
         </p>
       )}
       {/* the room over the plot is for the amount on the highest step */}
-      <div className={added.length ? 'pt-9' : 'pt-5'}>
+      <div className={added.length || steps.at(-1)!.woulda ? 'pt-9' : 'pt-5'}>
         <div ref={plot} className="relative h-44 border-b border-zinc-700" data-testid="climb-plot">
           <svg aria-hidden className="absolute inset-0 h-full w-full overflow-visible" viewBox={`0 0 ${n} 100`} preserveAspectRatio="none" fill="none" strokeWidth={2}>
             {steps.map((s, i) => {
@@ -183,6 +186,8 @@ export function LadderClimb({ item, typed = null }: { item: LadderItem; typed?: 
                 <g key={s.rung}>
                   {s.kind !== 'lost' && <rect x={i} y={y} width={1} height={100 - y} className={s.kind === 'playing' || s.kind === 'next' ? 'fill-indigo-400/10' : 'fill-indigo-400/15'} />}
                   <path d={`M${i} ${from}V${y}H${i + 1}`} vectorEffect="non-scaling-stroke" strokeDasharray={s.kind === 'playing' || s.kind === 'next' ? '2 4' : undefined} className={LINE[s.kind]} />
+                  {/* BT-274: where it would be had the rung won */}
+                  {s.woulda && <path d={`M${i} ${from}V${100 - part(s.woulda.amount)}H${i + 1}`} vectorEffect="non-scaling-stroke" strokeDasharray="2 4" className="stroke-zinc-400" data-testid="climb-woulda-line" />}
                 </g>
               );
             })}
@@ -228,6 +233,12 @@ export function LadderClimb({ item, typed = null }: { item: LadderItem; typed?: 
                     )}
                     {(n <= LABELLED || last) && <span className={s.kind === 'lost' ? 'text-red-400' : ''}>{s.kind === 'lost' ? 'Lost' : formatMoney(s.amount, s.money)}</span>}
                   </span>
+                  {s.woulda && (
+                    <span aria-hidden data-over={part(s.woulda.amount)} className={`pointer-events-none absolute mb-1 whitespace-nowrap text-center text-[11px] leading-4 tabular-nums text-zinc-400 ${align}`} style={{ bottom: `${part(s.woulda.amount)}%` }} data-testid="climb-woulda">
+                      <span className="block">{formatMoney(s.woulda.amount, s.woulda.money)}</span>
+                      <span className="block">had it won</span>
+                    </span>
+                  )}
                 </li>
               );
             })}

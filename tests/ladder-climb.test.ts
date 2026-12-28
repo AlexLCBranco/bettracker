@@ -24,7 +24,7 @@ describe('the climb', () => {
   it('lost at rung 3: down to 0', () => {
     const lost = chain([{ stake: 100, result: 'won' }, { stake: 200, result: 'won' }, { stake: 400, result: 'lost' }], { goalAmount: 1000 });
     expect(steps(lost)).toEqual([['start', 100], ['done', 200], ['done', 400], ['lost', 0]]);
-    expect(text(lost)).toBe('Lost on rung 3 of a ladder to R$ 1.000,00: R$ 400,00 was riding, 40% of the way.');
+    expect(text(lost)).toBe('Lost on rung 3 of a ladder to R$ 1.000,00: R$ 400,00 was riding, 40% of the way. Had it won: R$ 800,00.');
   });
   it('being played: the last step is what it would pay', () => {
     const h = { money: 'hypothetical' } as const;
@@ -55,6 +55,24 @@ describe('the climb', () => {
     expect(ladderClimb(item(bonus)).steps.map((s) => s.money)).toEqual(['bonus', 'real', 'real']);
     const dutch = dutchBets('d', [{ stake: 50, odds: 3, result: 'won' }, { stake: 50, odds: 3, result: 'lost' }]).map((b) => ({ ...b, rolloverId: 'lad', ladder: L() }));
     expect(steps(dutch)).toEqual([['start', 100], ['done', 150]]);
+  });
+  describe('BT-274: a dead ladder, had the rung it died on won', () => {
+    const of = (bets: Bet[]) => ({ woulda: ladderClimb(item(bets)).steps.at(-1)!.woulda, top: ladderClimb(item(bets)).top });
+    it('a solo, and a combination at the price the book paid', () => {
+      expect(of(chain([{ stake: 100, result: 'won' }, { stake: 200, odds: 3, result: 'lost' }]))).toEqual({ woulda: { amount: 600, money: 'real', splits: [600] }, top: 600 });
+      const combo = chain([{ stake: 200, odds: 3.5, result: 'lost', type: 'combination', legs: [leg({ odds: 2, result: 'lost' }), leg({ odds: 2, result: 'won' })] }]);
+      expect(of(combo)).toMatchObject({ woulda: { amount: 700 }, top: 700 });
+      expect(text(combo)).toBe('Lost on rung 1 of a ladder with no goal: R$ 200,00 was riding. Had it won: R$ 700,00.');
+    });
+    it('a dutch goes on with the split that pays least; the goal stays the top when it is higher', () => {
+      const dutch = dutchBets('d', [{ stake: 60, odds: 3, result: 'lost' }, { stake: 40, odds: 4, result: 'lost' }]).map((b) => ({ ...b, rolloverId: 'lad', ladder: L({ goalAmount: 1000 }) }));
+      expect(of(dutch)).toEqual({ woulda: { amount: 160, money: 'real', splits: [180, 160] }, top: 1000 });
+      expect(text(dutch)).toMatch(/ Had it won: R\$ 160,00\.$/);
+    });
+    it('bonus pays its winnings, as real money; a ladder not lost has none', () => {
+      expect(of(chain([{ stake: 100, odds: 3, money: 'bonus', result: 'lost' }])).woulda).toMatchObject({ amount: 200, money: 'real' });
+      expect(of(chain([{ stake: 100 }])).woulda).toBeUndefined();
+    });
   });
   it('BT-230: what each step says: a plain rung, a combination and a dutch, and the row it opens', () => {
     const on = (i: number, over: Partial<Bet>) => bet({ rolloverId: 'lad', ladder: L(), result: 'won', createdAt: `2026-12-0${i}T10:00:00.000Z`, ...over });

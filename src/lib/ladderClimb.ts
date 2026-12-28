@@ -6,6 +6,7 @@ import { betLabel } from './dutch';
 import { playerOf, rungNames } from './dutchName';
 import type { DutchNotes } from './dutchNotes';
 import { addedAt } from './ladderAdds';
+import { hadItWon } from './ladderAfter';
 import { goalBars } from './ladderBars';
 import { isPlaying, type LadderItem } from './ladderLog';
 import { profitMoney } from './money';
@@ -24,6 +25,8 @@ export interface ClimbStep {
   money: Money;
   /** BT-180: the money that joined on this rung; on the last rung of a ladder waiting for its next one, what was added since too. */
   added: number;
+  /** BT-274: on the lost rung, what the ladder would be at had it won; `splits`: what each side of a dutch would have paid. */
+  woulda?: { amount: number; money: Money; splits: number[] };
 }
 
 export interface Climb {
@@ -51,11 +54,13 @@ export function ladderClimb({ bets, summary: s }: LadderItem, typed: { amount: n
     if (kind !== 'done') break;
   }
   const end = steps.at(-1)!;
+  const woulda = end.kind === 'lost' ? hadItWon(bets) : null;
+  if (woulda) end.woulda = { amount: woulda.amount, money: woulda.money, splits: woulda.splits.map((x) => x.amount) };
   if (typed && s.outcome === 'pending' && end.kind === 'playing') steps[steps.length - 1] = { ...end, ...typed };
   else if (typed && s.outcome === 'open') steps.push({ rung: s.rungs.length + 1, kind: 'next', added: 0, ...typed });
   const { goalAmount } = ladderOf(bets);
   const goal = goalAmount != null ? { amount: goalAmount, money: profitMoney(s.rungs.at(-1)!.money) } : null;
-  return { steps, goal, top: Math.max(goal?.amount ?? 0, ...steps.map((x) => x.amount)) };
+  return { steps, goal, top: Math.max(goal?.amount ?? 0, ...steps.map((x) => x.woulda?.amount ?? x.amount)) };
 }
 
 /** BT-248: a part of a rung's name; `tone` null: still to play, void, cashed out or half, or only a word between two picks. */
@@ -144,7 +149,8 @@ export function climbText({ bets, summary: s }: LadderItem, money: (n: number, m
   if (s.outcome === 'lost') {
     const at = s.rungs.findIndex((b) => b.result === 'lost');
     const b = s.rungs[at]!;
-    return `Lost on rung ${at + 1} of ${ladder}: ${money(b.stake, b.money)} was riding${way}.`;
+    const woulda = hadItWon(bets);
+    return `Lost on rung ${at + 1} of ${ladder}: ${money(b.stake, b.money)} was riding${way}.${woulda ? ` Had it won: ${money(woulda.amount, woulda.money)}.` : ''}`;
   }
   const amount = money(p.amount, p.money);
   if (s.outcome === 'pending') return `Rung ${p.rung} of ${ladder}: ${amount} riding${way}.${s.waits ? ` ${money(s.waits, p.money)} more waits for rung ${p.rung + 1}.` : ''}`;

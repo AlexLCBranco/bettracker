@@ -6,6 +6,7 @@
 
 import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { hadItWon } from '@/lib/ladderAfter';
 import { climbDefault } from '@/lib/ladderClimb';
 import { ladderGroups, ladderItems, ladderRecord, LADDER_FROM_LABEL, isPlaying, type LadderItem, type LadderTally } from '@/lib/ladderLog';
 import { formatMoney, profitMoney, type MoneyScope } from '@/lib/money';
@@ -312,6 +313,8 @@ function FinishedLine({ item, open, onClick, children }: { item: LadderItem; ope
   const last = item.bets.at(-1)!;
   const u = unitsView ? asUnitBets(item.bets) : null;
   const net = u ? formatUnits(ladderItems(u.bets)[0]!.summary.profit / u.per, true) : formatMoney(s.profit, profitMoney(item.bets[0]!.money), true);
+  // BT-274
+  const woulda = s.outcome === 'lost' ? hadItWon(u?.bets ?? item.bets) : null;
   return (
     <div data-testid="finished-ladder" data-ladder={item.id} data-open={open || undefined}>
       <div className="flex items-baseline hover:bg-zinc-900/60">
@@ -319,7 +322,14 @@ function FinishedLine({ item, open, onClick, children }: { item: LadderItem; ope
         <span aria-hidden className="text-xs text-zinc-500">{open ? '▾' : '▸'}</span>
         <span className="whitespace-nowrap font-semibold text-zinc-100">Ladder ×{s.rungs.length}</span>
         <span className="whitespace-nowrap tabular-nums text-zinc-400">{formatDate(last.gameDate || last.placedDate)}</span>
-        <span className="text-zinc-300 [overflow-wrap:anywhere]">{rungNames(item.bets, dutchNotes, names).join(' → ')}</span>
+        <span className="text-zinc-300 [overflow-wrap:anywhere]">
+          {rungNames(item.bets, dutchNotes, names).join(' → ')}
+          {woulda && (
+            <span className="ml-2 inline-block whitespace-nowrap text-xs tabular-nums text-zinc-400" title="Had the rung it died on won" data-testid="finished-woulda">
+              woulda been {u ? formatUnits(woulda.amount / u.per) : formatMoney(woulda.amount, woulda.money)}
+            </span>
+          )}
+        </span>
         <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${TONE_BADGE[pill.tone]}`}>{pill.label}</span>
         <span className={`whitespace-nowrap text-right font-semibold tabular-nums ${tone(s.profit)}`}>{net}</span>
       </button>

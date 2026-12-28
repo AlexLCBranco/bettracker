@@ -43,19 +43,6 @@ A batch from the owner (2026-12-27, Claude chat, 23 numbered notes with pictures
 **Tests:** e2e: with dead ladders and one alive, the box has no "dead".
 **Estimate:** build ~10 min · suite ~2 min
 
-### BT-274 — The climb of a dead ladder shows what it would have been
-**In short:** Over the red "Lost" rung a dotted step says the amount the ladder would be at had that rung won.
-**Batch:** O
-**Why (owner, 2026-12-27, picture of a climb that ends "Lost" on rung 4 with H$ 15.337,14 riding):** "show the potential amount that the ladder woulda been at if the dying step had won somehow".
-**What:**
-1. Where: `src/lib/ladderClimb.ts`, `src/components/LadderClimb.tsx`. For a ladder that ended on a lost rung: a dotted step at the height of stake × the rung's total odds, drawn like the "next" step of a live ladder but in grey, with its amount over it and the small words "had it won".
-2. The red drop and "Lost" stay as today. The sentence under the chart adds it: "Lost on rung 4 of a ladder with no goal: H$ 15.337,14 was riding. Had it won: H$ <stake × odds>."
-3. A lost dutch rung: the amount of the split that pays least (what the ladder would have carried on with); the hover says each split's amount.
-4. The chart's scale takes the dotted step in, so it is never cut off.
-5. The same amount in the ladder's line on the Ladders page's list of dead ladders ("would have been H$ …"), if that list has room; say in the report if not.
-**Tests:** unit: the amount for a solo, a combination and a dutch rung; the sentence. e2e: the dotted step is over the lost rung.
-**Estimate:** build ~40 min · suite ~3 min
-
 ### BT-280 — The climb: each rung's odds, picks centred and bigger, a dutch and a combination drawn apart
 **In short:** On the climb every rung shows its odds once, its picks sit centred and larger in the step, a combination is one box with "Combined 1.55" and a dutch is plain lines with "and/or" and "Dutch odds 1.55".
 **Batch:** O
