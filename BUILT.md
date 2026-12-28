@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-28
+- BT-287 — The day's note on its own line, whole (v0.337.0)
+  A day's yellow note stands right under the day's bar with every word of it; a click on it, or on the "✎" in the bar, writes it there.
 - BT-292 — Tonight panel: arrows and a date box (v0.336.0)
   The panel at the right of the Bets page has "‹", "›" and a date box: any day's games, bets, picks and note, with "Today" to go back; the table stays as it is.
 - BT-291 — A few words on why, on a planned pick (v0.335.0)

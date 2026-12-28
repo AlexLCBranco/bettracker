@@ -78,7 +78,7 @@ test('BT-151: day bands are large, set apart, and stick while their rows scroll'
   expect((await box(picked)).y).toBeGreaterThanOrEqual(b.y + b.height);
 });
 
-test('BT-151: the note box opened on a band is over the next day', async ({ page, request, tag }) => {
+test('BT-151, BT-287: the note box opened from a band stands between it and the next day', async ({ page, request, tag }) => {
   for (const date of DAYS.slice(0, 2)) await createBet(request, { placedDate: date, gameDate: date, betText: `${tag} ${date}`, stake: 10, odds: 2 });
   await page.goto('/');
   await page.getByLabel('Search bets').fill(tag);
@@ -88,10 +88,11 @@ test('BT-151: the note box opened on a band is over the next day', async ({ page
   await band(page, DAYS[0]!).getByTestId('day-note-chip').click();
   const input = page.getByTestId('day-note-input');
   await input.evaluate((e) => ((e as HTMLElement).style.height = '220px'));
+  const own = await box(band(page, DAYS[0]!));
   const next = await box(band(page, DAYS[1]!));
   const note = await box(input);
-  expect(note.y + note.height).toBeGreaterThan(next.y + 10);
-  expect(await page.evaluate(([x, y]) => (document.elementFromPoint(x!, y!) as HTMLElement | null)?.dataset.testid, [note.x + 40, next.y + 8])).toBe('day-note-input');
+  expect(note.y).toBeGreaterThanOrEqual(own.y + own.height);
+  expect(note.y + note.height).toBeLessThan(next.y);
   await page.keyboard.press('Escape');
   await saved(page);
 });

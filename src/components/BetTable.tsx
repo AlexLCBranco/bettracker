@@ -12,7 +12,7 @@ import { allWinOdds, allWinText, dutchIfs } from '@/lib/dutchIfs';
 import { footballDayUrl, nbaSlateUrl, nightlyUrl, whiteboardDayUrl } from '@/lib/dayLinks';
 import { BigDayChip } from './BigDay';
 import { DayOrderButton, type OrderControl } from './DayOrder';
-import { DayNoteChip } from './DayNote';
+import { DayNoteChip, DayNoteLine } from './DayNote';
 import { duplicateForm } from '@/lib/form';
 import { isEstimated } from '@/lib/voidLegs';
 import { GoalBars, RungBar } from './LadderBars';
@@ -691,8 +691,8 @@ function Table({ days, selected, select, settle, annotating, annotate, rollover,
               {!d.flat && (
               <tr className="scroll-mt-[89px] border-b border-zinc-800" data-testid="day-header" data-date={d.date}>
                 {/* BT-151: the band sticks under the column heading until the next day's slides over it. So all bands are opaque and
-                    one height, above the rows' own layers (z-10) and under the heading; the one with its note open is on top. The strip before it covers the rows' coloured edge, which is drawn outside the cell. */}
-                <td colSpan={COLS} className="sticky top-[89px] z-[11] bg-zinc-900 px-2 py-0 shadow-[inset_0_-2px_0_rgb(82_82_91)] before:absolute before:inset-y-0 before:-left-[3px] before:w-[3px] before:bg-zinc-900 has-[textarea]:z-[13]" data-testid="day-band">
+                    one height, above the rows' own layers (z-10) and under the heading; the day's note has a line of its own under it (BT-287). The strip before it covers the rows' coloured edge, which is drawn outside the cell. */}
+                <td colSpan={COLS} className="sticky top-[89px] z-[11] bg-zinc-900 px-2 py-0 shadow-[inset_0_-2px_0_rgb(82_82_91)] before:absolute before:inset-y-0 before:-left-[3px] before:w-[3px] before:bg-zinc-900" data-testid="day-band">
                   <div className="flex h-14 items-center justify-between gap-4 whitespace-nowrap text-xs">
                     <span className="flex min-w-0 items-center gap-2">
                       <span className="mr-1 text-xl font-semibold text-zinc-100" data-testid="day-label">
@@ -708,7 +708,7 @@ function Table({ days, selected, select, settle, annotating, annotate, rollover,
                         </>
                       )}
                       {/* BT-93: the day's note, the same one the Calendar shows */}
-                      <DayNoteChip date={d.date} open={noteDay === `${d.section ?? ''}${d.date}`} onOpen={(o) => setNoteDay(o ? `${d.section ?? ''}${d.date}` : null)} />
+                      <DayNoteChip date={d.date} onOpen={() => setNoteDay(`${d.section ?? ''}${d.date}`)} />
                       <DayMenu date={d.date} rows={d.asAdded ?? d.rows} games={games} swing={swing} openNote={() => setNoteDay(`${d.section ?? ''}${d.date}`)} />
                     </span>
                     <span className="flex flex-col items-end tabular-nums text-zinc-400" data-testid="day-totals">
@@ -749,6 +749,7 @@ function Table({ days, selected, select, settle, annotating, annotate, rollover,
                 </td>
               </tr>
               )}
+              {!d.flat && <DayNoteLine date={d.date} cols={COLS} open={noteDay === `${d.section ?? ''}${d.date}`} onOpen={(o) => setNoteDay(o ? `${d.section ?? ''}${d.date}` : null)} />}
               {games.days.has(d.date) ? (
                 <DayGameRows date={d.date} games={dayGames(d.asAdded ?? d.rows, names, gameLinks)} onPick={games.pick} />
               ) : mergeHalves(d.rows, allBets, dutchNotes).map(({ row: r, twin }, i, drawn) => {

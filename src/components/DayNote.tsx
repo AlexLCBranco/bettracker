@@ -1,12 +1,11 @@
 'use client';
 
 // BT-93: a day's note, the same note in two places: the top of the Calendar's day panel (`DayNoteBlock`) and the
-// Bets page's day header (`DayNoteChip`: "+ note", or the note's first line; a click opens the whole text). Saved on
+// Bets page, on a line of its own right under the day's bar (`DayNoteLine`, BT-287; the bar has the "✎", `DayNoteChip`). Saved on
 // Enter and on click-away alike (Shift+Enter starts a new line); Esc leaves it as it was. Empty text removes it.
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useApp } from './AppProvider';
-import { firstLine } from '@/lib/dayNotes';
 
 /** The text box: saves on Enter and on blur, Esc cancels. Clicks and keys stay inside (the row / panel never sees them). */
 function NoteBox({ date, initial, done, className }: { date: string; initial: string; done(): void; className?: string }) {
@@ -68,29 +67,57 @@ export function DayNoteBlock({ date }: { date: string }) {
   );
 }
 
-/** The Bets day header's note: "+ note", or the first line; a click opens the whole text to read and change. */
-export function DayNoteChip({ date, open, onOpen: setOpen }: { date: string; open: boolean; onOpen(o: boolean): void }) {
+/** The Bets day bar's "✎": opens the note's line under it, to write or change it. */
+export function DayNoteChip({ date, onOpen }: { date: string; onOpen(): void }) {
+  const { dayNotes } = useApp();
+  const says = dayNotes[date] ? 'Change the note of this day' : 'Add a note for this day';
+  return (
+    <button
+      type="button"
+      className={`shrink-0 rounded px-1 text-xs font-semibold leading-4 hover:bg-zinc-800 ${dayNotes[date] ? 'text-amber-200/90' : 'text-zinc-500 hover:text-white'}`}
+      onClick={(e) => {
+        e.stopPropagation();
+        onOpen();
+      }}
+      title={says}
+      aria-label={says}
+      data-testid="day-note-chip"
+    >
+      ✎
+    </button>
+  );
+}
+
+/** BT-287: the note as the first line of its day in the bets table: whole, never cut, and written right there. No note, no line. */
+export function DayNoteLine({ date, cols, open, onOpen }: { date: string; cols: number; open: boolean; onOpen(o: boolean): void }) {
   const { dayNotes } = useApp();
   const note = dayNotes[date] ?? '';
+  const row = useRef<HTMLTableRowElement>(null);
+  // opened from a bar that is stuck, the line may be under it
+  useEffect(() => {
+    if (open) row.current?.scrollIntoView({ block: 'nearest' });
+  }, [open]);
+  if (!note && !open) return null;
   return (
-    <span className="relative inline-flex min-w-0 items-center" data-testid="day-note">
-      <button
-        type="button"
-        className={`max-w-[22rem] truncate rounded px-1 text-[10px] font-semibold leading-4 ${note ? 'text-amber-200/90 hover:bg-zinc-800' : 'text-zinc-500 hover:bg-zinc-800 hover:text-white'}`}
-        onClick={(e) => {
-          e.stopPropagation();
-          setOpen(true);
-        }}
-        title={note || 'Add a note for this day'}
-        data-testid="day-note-chip"
-      >
-        {note ? `✎ ${firstLine(note)}` : '+ note'}
-      </button>
-      {open && (
-        <span className="absolute left-0 top-full z-30 mt-1 w-96 rounded-md border border-zinc-700 bg-zinc-950 p-1.5 shadow-xl" onClick={(e) => e.stopPropagation()}>
-          <NoteBox date={date} initial={note} done={() => setOpen(false)} />
-        </span>
-      )}
-    </span>
+    <tr ref={row} className="scroll-mt-[147px]" data-testid="day-note-line">
+      <td colSpan={cols} className="px-2 py-1.5">
+        {open ? (
+          <NoteBox date={date} initial={note} done={() => onOpen(false)} className="block min-h-12 text-sm [field-sizing:content]" />
+        ) : (
+          <button
+            type="button"
+            className="block w-full whitespace-pre-wrap rounded px-1 text-left text-sm leading-5 text-amber-200/90 [overflow-wrap:anywhere] hover:bg-zinc-800"
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpen(true);
+            }}
+            title="Change the note"
+            data-testid="day-note-text"
+          >
+            {note}
+          </button>
+        )}
+      </td>
+    </tr>
   );
 }

@@ -36,19 +36,6 @@ Blocked: waits for gauntlet GT-145
 
 A batch from the owner (2026-12-28, Claude chat, 24 numbered notes with pictures of his live apps; the bettracker ones are below). His words are in quotes. Pictures are not in the repo: what they showed is written in each item.
 
-### BT-287 — The day's note on its own line, whole
-**In short:** A day's yellow note moves out of the row of buttons to its own line right under the day's bar, and shows every word.
-**Batch:** T
-**Why (owner, 2026-12-28, picture of the bar "Sun, 27 Dec · NBA · Nightly · Football · Board · Games · Copy cards · ✎ tv broke lost actual money missed out on live shit who cares man its…"):** "imma need more space for descriptions here maybe break the line idk gimme some options". Asked which of three, he said "what do u suggest".
-**What:**
-1. The day's bar keeps one height (BT-151: it sticks, and never wraps or grows), so the note cannot wrap inside it. In the bar only the "✎" stays, to write or change the note.
-2. The note itself is a full-width line right under the bar, the first line of that day: yellow as today, wrapping as many lines as it needs, never cut with "…". It scrolls away with the day's rows; it does not stick.
-3. A click on it edits it in place; clicking away saves.
-4. No note: no line.
-**Chosen in Claude chat, not yet confirmed by the owner:** this way of the three (the other two: cut after 2 lines with a click for the rest; stay in the bar and open on hover).
-**Tests:** e2e: a 300-letter note shows whole under the bar; the bar's height is the same as a day's without a note; the arrows still step over the day's rows in order.
-**Estimate:** build ~30 min · suite ~3 min
-
 ### BT-284 — Number the wins or the losses
 **In short:** A "Number them" switch puts #1, #2, #3… on each bet the record counted, so "99W / 91L" can be checked by eye.
 **Batch:** U

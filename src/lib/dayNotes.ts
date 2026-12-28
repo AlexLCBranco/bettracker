@@ -21,7 +21,7 @@ export const cleanNote = (text: string) =>
     .replace(/^\s*\n|\s+$/g, '')
     .slice(0, MAX_DAY_NOTE);
 
-/** The note's first non-empty line, as the Bets day header shows it. */
+/** The note's first non-empty line, as the Calendar's Note button says it. */
 export const firstLine = (text: string) => text.split('\n').find((l) => l.trim())?.trim() ?? '';
 
 /** The day a note written now belongs to: today's app day (05:00 starts it). */

@@ -32,21 +32,21 @@ test('BT-93: a day note written on the Calendar shows on Bets and back; click-aw
     await cell.getByTestId('cal-btn-note').click();
     await expect(panel.getByTestId('day-note-text')).toContainText('second line');
 
-    // the Bets day header shows its first line; a click opens the whole text, a click away saves the change
+    // the Bets page has it whole on a line under the day's bar (BT-287); a click opens it there, a click away saves the change
     await page.goto(`/?day=${DAY}`);
-    const header = page.locator(`[data-testid=day-header][data-date="${DAY}"]`);
-    await expect(header.getByTestId('day-note-chip')).toHaveText(`✎ ${tag} first line`);
-    await header.getByTestId('day-note-chip').click();
+    const line = page.getByTestId('day-note-line').getByTestId('day-note-text');
+    await expect(line).toHaveText(`${tag} first line\nsecond line`);
+    await line.click();
     await expect(page.getByTestId('day-note-input')).toHaveValue(`${tag} first line\nsecond line`);
     await page.getByTestId('day-note-input').fill(`${tag} changed on Bets`);
     await page.getByTestId('day-label').first().click();
     await expect(page.getByTestId('day-note-input')).toHaveCount(0);
-    await expect(header.getByTestId('day-note-chip')).toHaveText(`✎ ${tag} changed on Bets`);
+    await expect(line).toHaveText(`${tag} changed on Bets`);
     await saved(page);
 
     // one Ctrl+Z puts the note back as it was
     await page.keyboard.press('Control+z');
-    await expect(header.getByTestId('day-note-chip')).toHaveText(`✎ ${tag} first line`);
+    await expect(line).toHaveText(`${tag} first line\nsecond line`);
     await saved(page);
     // the server has it too, and the Calendar shows the same
     await page.goto('/analytics?tab=calendar&month=2000-04');
@@ -66,7 +66,8 @@ test('BT-93: a day note written on the Calendar shows on Bets and back; click-aw
     await expect(cell.getByTestId('cal-btn-note')).toHaveCount(0);
     await saved(page);
     await page.goto(`/?day=${DAY}`);
-    await expect(page.locator(`[data-testid=day-header][data-date="${DAY}"]`).getByTestId('day-note-chip')).toHaveText('+ note');
+    await expect(page.locator(`[data-testid=day-header][data-date="${DAY}"]`).getByTestId('day-note-chip')).toHaveAttribute('title', 'Add a note for this day');
+    await expect(page.getByTestId('day-note-line')).toHaveCount(0);
     const notes = (await (await request.get('/api/day-notes')).json()) as { date: string }[];
     expect(notes.filter((n) => n.date === DAY)).toEqual([]);
   } finally {
