@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-29
+- BT-299 — Mission conditions: live or pregame, market, game (v0.343.0)
+  The mission form also takes a market, a game with its date, and "Pregame or live": only bets where every selection fits count.
 - BT-298 — Mission conditions on a combination: how many selections, and each one's odds (v0.342.0)
   Two new boxes in the mission form, "At least … selections" and "Each selection at odds"; the old odds box now reads "Minimum total odds".
 - BT-297 — A mission's minimum stake per bet (v0.341.0)

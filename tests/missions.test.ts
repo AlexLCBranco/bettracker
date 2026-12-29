@@ -17,6 +17,10 @@ const mission = (over: Partial<Mission> = {}): Mission => ({
   minStake: null,
   minLegs: null,
   minLegOdds: null,
+  situation: '',
+  market: '',
+  game: '',
+  gameDate: '',
   startDate: '2026-12-01',
   endDate: '2026-12-10',
   rewardAmount: 20,
@@ -185,6 +189,54 @@ describe('BT-298: how many selections, and the odds of each', () => {
   });
 });
 
+describe('BT-299: live or pregame, one market, one game', () => {
+  const combo = (...legs: Parameters<typeof leg>[0][]) => at({ type: 'combination', legs: legs.map((l) => leg(l)) });
+  const count = (m: Mission, bets: ReturnType<typeof at>[]) => missionBets(m, bets).map((b) => b.id);
+  it('live or pregame is said of the whole bet, by the app\'s one rule', () => {
+    const [live, pre] = [mission({ situation: 'live' }), mission({ situation: 'pregame' })];
+    const bets = [
+      at({ id: 'pre' }),
+      at({ id: 'live', situation: 'live' }),
+      // a dutch is live when any split is
+      at({ id: 'd1', dutchId: 'd' }),
+      at({ id: 'd2', dutchId: 'd', situation: 'live' }),
+      // a rollover goes by its first bet
+      at({ id: 'r1', rolloverId: 'r', result: 'won', createdAt: '2026-12-03T10:00:00.000Z' }),
+      at({ id: 'r2', rolloverId: 'r', situation: 'live', createdAt: '2026-12-03T12:00:00.000Z' }),
+    ];
+    expect(count(live, bets)).toEqual(['live', 'd1', 'd2']);
+    expect(count(pre, bets)).toEqual(['pre', 'r1', 'r2']);
+    expect(count(mission(), bets)).toHaveLength(6);
+    // a bet by itself
+    expect([matchesMission(live, bets[1]!), matchesMission(live, bets[0]!)]).toEqual([true, false]);
+  });
+  it('the market of every selection, matched loosely', () => {
+    const m = mission({ market: 'player props' });
+    expect(matchesMission(m, combo({ market: 'Player Props' }, { market: ' player props ' }))).toBe(true);
+    expect(matchesMission(m, combo({ market: 'Player Props' }, { market: 'Moneyline' }))).toBe(false);
+    expect(matchesMission(m, combo())).toBe(false);
+  });
+  it('the game of every selection, however its teams are typed', () => {
+    const m = mission({ game: 'lakers x celtics' });
+    expect(matchesMission(m, combo({ game: 'Lakers vs Celtics' }, { game: 'BOS @ LAL' }))).toBe(true);
+    expect(matchesMission(m, combo({ game: 'Lakers vs Celtics' }, { game: 'Knicks vs Celtics' }))).toBe(false);
+    expect(matchesMission(m, combo({ game: '' }))).toBe(false);
+    expect(matchesMission(m, combo({ game: 'Lakers vs Celtics; Knicks vs Heat' }))).toBe(false);
+    expect(matchesMission(mission({ game: 'Brazil x Japan' }), combo({ sport: 'Football', game: 'Japan vs brazil' }))).toBe(true);
+  });
+  it('with a game date, on that date only', () => {
+    const m = mission({ game: 'Lakers vs Celtics', gameDate: '2026-12-04' });
+    expect(matchesMission(m, at({ gameDate: '2026-12-04' }))).toBe(true);
+    expect(matchesMission(m, at({ gameDate: '2026-12-03' }))).toBe(false);
+  });
+  it('on the card, and what is refused', () => {
+    const m = mission({ sport: 'Basketball', market: 'Points', game: 'Lakers vs Celtics', gameDate: '2026-12-04', situation: 'live' });
+    expect(conditionsText(m)).toBe('Basketball · Points · Lakers vs Celtics (04/12/2026) · live bets');
+    expect(validateMission(m)).toMatchObject({ ok: true, value: { market: 'Points', game: 'Lakers vs Celtics', gameDate: '2026-12-04', situation: 'live' } });
+    for (const bad of [{ situation: 'soon' }, { game: '' }, { gameDate: '04/12/2026' }]) expect(validateMission({ ...m, ...bad }).ok).toBe(false);
+  });
+});
+
 describe('time left', () => {
   it('daysBetween is plain calendar arithmetic, across months, years and leap days', () => {
     expect(daysBetween('2026-12-07', '2026-12-10')).toBe(3);
@@ -226,7 +278,7 @@ describe('validateMission and claimEntry', () => {
   const raw = { book: ' Bet365 ', task: ' bet R$ 100 on NBA ', target: 100, startDate: '2026-12-01', endDate: '2026-12-10', rewardAmount: 20 };
   it('fills the defaults: an amount staked, no conditions, a bonus reward, not claimed', () => {
     const v = validateMission(raw);
-    expect(v).toEqual({ ok: true, value: { book: 'Bet365', task: 'bet R$ 100 on NBA', targetKind: 'stake', target: 100, sport: '', minOdds: null, betType: null, noCashOut: false, minStake: null, minLegs: null, minLegOdds: null, startDate: '2026-12-01', endDate: '2026-12-10', rewardAmount: 20, rewardMoney: 'bonus', added: [], removed: [], claimEntryId: null } });
+    expect(v).toEqual({ ok: true, value: { book: 'Bet365', task: 'bet R$ 100 on NBA', targetKind: 'stake', target: 100, sport: '', minOdds: null, betType: null, noCashOut: false, minStake: null, minLegs: null, minLegOdds: null, situation: '', market: '', game: '', gameDate: '', startDate: '2026-12-01', endDate: '2026-12-10', rewardAmount: 20, rewardMoney: 'bonus', added: [], removed: [], claimEntryId: null } });
   });
   it('refuses what cannot be a mission', () => {
     const bad = (over: Record<string, unknown>) => validateMission({ ...raw, ...over }).ok;

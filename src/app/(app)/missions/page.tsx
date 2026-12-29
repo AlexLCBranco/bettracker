@@ -12,7 +12,8 @@ import { addDays, formatDate, parseDateInput, todayISO } from '@/lib/dates';
 import { betLabel } from '@/lib/dutch';
 import { conditionsText, missionProgress, progressText, STATE_LABEL, timeLeftText, type Mission, type MissionInput, type MissionProgress, type MissionState, type TargetKind } from '@/lib/missions';
 import { formatMoney, parseNumber } from '@/lib/money';
-import { BET_TYPES, MONEY, type Bet, type BetType, type Money } from '@/lib/types';
+import { SITUATION_VIEW_LABEL } from '@/lib/situation';
+import { BET_TYPES, MONEY, SITUATIONS, type Bet, type BetType, type Money, type Situation } from '@/lib/types';
 
 const STATE_STYLE: Record<MissionState, string> = {
   active: 'bg-sky-400/20 text-sky-200',
@@ -215,6 +216,10 @@ function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void }) {
   const [minStake, setMinStake] = useState(edit?.minStake != null ? String(edit.minStake) : '');
   const [minLegs, setMinLegs] = useState(edit?.minLegs != null ? String(edit.minLegs) : '');
   const [minLegOdds, setMinLegOdds] = useState(edit?.minLegOdds != null ? String(edit.minLegOdds) : '');
+  const [situation, setSituation] = useState<Situation | ''>(edit?.situation ?? '');
+  const [market, setMarket] = useState(edit?.market ?? '');
+  const [game, setGame] = useState(edit?.game ?? '');
+  const [gameDate, setGameDate] = useState(edit?.gameDate ? formatDate(edit.gameDate) : '');
   const [start, setStart] = useState(formatDate(edit?.startDate ?? today));
   const [end, setEnd] = useState(formatDate(edit?.endDate ?? addDays(today, 7)));
   const [reward, setReward] = useState(edit ? String(edit.rewardAmount) : '');
@@ -242,6 +247,9 @@ function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void }) {
     if (minLegs.trim() && (nl == null || nl < 2 || !Number.isInteger(nl))) return setError('The number of selections must be a whole number, 2 or more');
     const lo = minLegOdds.trim() ? parseNumber(minLegOdds) : null;
     if (minLegOdds.trim() && (lo == null || lo <= 1)) return setError("Each selection's odds must be a decimal above 1");
+    const gd = gameDate.trim() ? parseDateInput(gameDate) : '';
+    if (gd == null) return setError('The game date must be dd/mm/yyyy');
+    if (gd && !game.trim()) return setError('Say which game, or take the game date off');
     const s = parseDateInput(start);
     const e = parseDateInput(end);
     if (!s || !e) return setError('Start and end must be dd/mm/yyyy');
@@ -250,7 +258,7 @@ function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void }) {
     setSaving(true);
     setError('');
     try {
-      await saveMission({ book: book.trim(), task: task.trim(), targetKind, target: t, sport: sport.trim(), minOdds: o, betType: betType || null, noCashOut, minStake: ms, minLegs: nl, minLegOdds: lo, startDate: s, endDate: e, rewardAmount: r, rewardMoney }, edit?.id);
+      await saveMission({ book: book.trim(), task: task.trim(), targetKind, target: t, sport: sport.trim(), minOdds: o, betType: betType || null, noCashOut, minStake: ms, minLegs: nl, minLegOdds: lo, situation, market: market.trim(), game: game.trim(), gameDate: gd, startDate: s, endDate: e, rewardAmount: r, rewardMoney }, edit?.id);
       notify(edit ? 'Mission saved' : 'Mission added');
       onClose();
     } catch (err) {
@@ -320,6 +328,25 @@ function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void }) {
           <legend className="mb-1 text-xs text-zinc-500">Conditions (optional): only bets that meet them count</legend>
           <L label="Sport">
             <Autocomplete value={sport} onChange={setSport} getSuggestions={(q) => suggestFor('sport', q)} aria-label="Sport" />
+          </L>
+          <L label="Market">
+            <Autocomplete value={market} onChange={setMarket} openList={() => listFor('market', sport, game)} getSuggestions={(q) => suggestFor('market', q, sport, game)} aria-label="Market" />
+          </L>
+          <L label="Game">
+            <Autocomplete value={game} onChange={setGame} getSuggestions={(q) => suggestFor('game', q, sport)} aria-label="Game" />
+          </L>
+          <L label="Game date">
+            <DateField value={gameDate} onChange={setGameDate} aria-label="Game date" placeholder="any" title="The date of that game; empty: whatever its date" />
+          </L>
+          <L label="Pregame or live">
+            <select className="field" value={situation} onChange={(e) => setSituation(e.target.value as Situation | '')} aria-label="Pregame or live">
+              <option value="">Any</option>
+              {SITUATIONS.map((x) => (
+                <option key={x} value={x}>
+                  {SITUATION_VIEW_LABEL[x]}
+                </option>
+              ))}
+            </select>
           </L>
           <L label="Minimum total odds">
             <input className="field" inputMode="decimal" value={minOdds} onChange={(e) => setMinOdds(e.target.value)} aria-label="Minimum total odds" placeholder="1.5" />

@@ -8,10 +8,12 @@
 
 import { normalize } from './autocomplete';
 import type { EntryInput } from './bankroll';
-import { isValidISODate } from './dates';
+import { formatDate, isValidISODate } from './dates';
 import { formatMoney, ownStake } from './money';
-import { BET_TYPES, MONEY, type Bet, type BetType, type Money } from './types';
+import { situationOf } from './situation';
+import { BET_TYPES, MONEY, SITUATIONS, type Bet, type BetType, type Money, type Situation } from './types';
 import { isVoid } from './voidLegs';
+import { legsGames, watchKey } from './watched';
 
 export const TARGET_KINDS = ['stake', 'bets'] as const;
 /** stake: an amount staked in all; bets: a number of bets. */
@@ -35,6 +37,12 @@ export interface Mission {
   /** BT-298: at least this many selections not void, and each of those at these odds or more. */
   minLegs: number | null;
   minLegOdds: number | null;
+  /** BT-299: only live or only pregame bets ("" = any), as src/lib/situation.ts says it of the whole bet. */
+  situation: Situation | '';
+  /** BT-299: every selection on this market; every one on this game, on this date ("" = whatever its date). */
+  market: string;
+  game: string;
+  gameDate: string;
   startDate: string;
   endDate: string;
   rewardAmount: number;
@@ -95,6 +103,12 @@ export function validateMission(raw: unknown): ValidatedMission {
     minLegOdds = num(r.minLegOdds);
     if (minLegOdds == null || minLegOdds <= 1) return { ok: false, error: "Each selection's odds must be a decimal above 1" };
   }
+  const situation = (r.situation ?? '') as Situation | '';
+  if (situation && !SITUATIONS.includes(situation)) return { ok: false, error: 'Situation must be pregame or live' };
+  const game = str(r.game);
+  const gameDate = str(r.gameDate);
+  if (gameDate && !isValidISODate(gameDate)) return { ok: false, error: 'The game date must be a valid date' };
+  if (gameDate && !game) return { ok: false, error: 'Say which game, or take the game date off' };
   let betType: BetType | null = null;
   if (r.betType != null && r.betType !== '') {
     if (!BET_TYPES.includes(r.betType as BetType)) return { ok: false, error: 'Bet type must be solo or combination' };
@@ -114,16 +128,28 @@ export function validateMission(raw: unknown): ValidatedMission {
   const claimEntryId = typeof r.claimEntryId === 'string' && ID.test(r.claimEntryId) ? r.claimEntryId : null;
   return {
     ok: true,
-    value: { book, task, targetKind, target: targetKind === 'stake' ? round2(target) : target, sport: str(r.sport), minOdds, betType, noCashOut: r.noCashOut === true, minStake, minLegs, minLegOdds, startDate, endDate, rewardAmount: round2(rewardAmount), rewardMoney, added, removed, claimEntryId },
+    value: { book, task, targetKind, target: targetKind === 'stake' ? round2(target) : target, sport: str(r.sport), minOdds, betType, noCashOut: r.noCashOut === true, minStake, minLegs, minLegOdds, situation, market: str(r.market), game, gameDate, startDate, endDate, rewardAmount: round2(rewardAmount), rewardMoney, added, removed, claimEntryId },
   };
 }
 
-type MatchBet = Pick<Bet, 'id' | 'money' | 'book' | 'placedDate' | 'result' | 'odds' | 'type' | 'stake' | 'legs' | 'fromWin' | 'splitFrom'>;
-type Rule = Pick<Mission, 'book' | 'startDate' | 'endDate' | 'sport' | 'minOdds' | 'betType' | 'noCashOut' | 'minStake' | 'minLegs' | 'minLegOdds'>;
+type MatchBet = Bet;
+type Conditions = 'sport' | 'minOdds' | 'betType' | 'noCashOut' | 'minStake' | 'minLegs' | 'minLegOdds' | 'situation' | 'market' | 'game' | 'gameDate';
+type Rule = Pick<Mission, 'book' | 'startDate' | 'endDate' | Conditions>;
 /** What a bet is as a whole, which the bet alone does not say; left out: the bet is all there is. */
 export interface WholeBet {
   /** BT-297: a split shot's parts added up. */
   stake?: number;
+  /** BT-299: with the rest of its dutch, or by its chain's first bet. */
+  situation?: Situation;
+}
+
+/** Every selection of a bet is on one game, however its teams are typed; one that names two games is not. */
+function onGame(m: Pick<Mission, 'game' | 'gameDate'>, b: MatchBet): boolean {
+  const date = b.gameDate || b.placedDate;
+  return b.legs.length > 0 && b.legs.every((l) => {
+    const games = legsGames([l], date);
+    return games.length === 1 && games[0]!.key === watchKey(m.game, l.sport, m.gameDate || date);
+  });
 }
 
 /** The rule alone (no hand changes): does this bet count toward the mission? */
@@ -140,21 +166,25 @@ export function matchesMission(m: Rule, b: MatchBet, whole: WholeBet = {}): bool
   if (m.minLegOdds != null && !(live.length > 0 && live.every((l) => ((b.type === 'solo' ? b.odds : l.odds) ?? 0) >= m.minLegOdds!))) return false;
   if (m.betType && b.type !== m.betType) return false;
   if (m.sport && !(b.legs.length > 0 && b.legs.every((l) => normalize(l.sport) === normalize(m.sport)))) return false;
+  if (m.situation && (whole.situation ?? b.situation) !== m.situation) return false;
+  if (m.market && !(b.legs.length > 0 && b.legs.every((l) => normalize(l.market) === normalize(m.market)))) return false;
+  if (m.game && !onGame(m, b)) return false;
   return true;
 }
 
 /** Each bet as a whole, among all the bets. */
-function wholeBets(bets: MatchBet[]): (b: MatchBet) => WholeBet {
+function wholeBets(m: Rule, bets: MatchBet[]): (b: MatchBet) => WholeBet {
   const parts = new Map<string, number>();
   for (const b of bets) if (b.splitFrom) parts.set(b.splitFrom.bet, round2((parts.get(b.splitFrom.bet) ?? 0) + b.stake));
-  return (b) => (b.splitFrom ? { stake: parts.get(b.splitFrom.bet) } : {});
+  const situation = m.situation ? situationOf(bets) : null;
+  return (b) => ({ stake: b.splitFrom ? parts.get(b.splitFrom.bet) : undefined, situation: situation?.(b) });
 }
 
 /** The bets that count: the rule's, minus those taken off by hand, plus those added by hand. Oldest first. */
 export function missionBets<B extends MatchBet>(m: Mission, bets: B[]): B[] {
   const added = new Set(m.added);
   const removed = new Set(m.removed);
-  const whole = wholeBets(bets);
+  const whole = wholeBets(m, bets);
   return bets
     // a part of a split shot follows what was done by hand with the bet it was
     .filter((b) => !removed.has(b.id) && (added.has(b.id) || (!removed.has(b.splitFrom?.bet ?? '') && (added.has(b.splitFrom?.bet ?? '') || matchesMission(m, b, whole(b))))))
@@ -247,13 +277,16 @@ export function progressText(m: Pick<Mission, 'targetKind' | 'target'>, p: Pick<
 }
 
 /** The conditions in words ("Basketball · odds 1.5 or more · solo bets"); "" when there are none. */
-export function conditionsText(m: Pick<Mission, 'sport' | 'minOdds' | 'betType' | 'noCashOut' | 'minStake' | 'minLegs' | 'minLegOdds'>): string {
+export function conditionsText(m: Pick<Mission, Conditions>): string {
   return [
     m.sport,
+    m.market,
+    m.game && (m.gameDate ? `${m.game} (${formatDate(m.gameDate)})` : m.game),
     m.minOdds != null ? `odds ${m.minOdds} or more` : '',
     m.minStake != null ? `${formatMoney(m.minStake)} or more a bet` : '',
     m.minLegs != null ? `${m.minLegs}+ selections` : '',
     m.minLegOdds != null ? `each ${m.minLegOdds} or more` : '',
+    m.situation ? `${m.situation} bets` : '',
     m.betType ? `${m.betType} bets` : '',
     m.noCashOut ? 'no cash-outs' : '',
   ]

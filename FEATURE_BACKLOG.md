@@ -38,19 +38,6 @@ A batch from the owner (2026-12-28, Claude chat, 24 numbered notes with pictures
 
 A batch from the owner (2026-12-28, Claude chat): missions he described one by one, all hypothetical ("its all hypotheticals man let me just go through scenarios and u add dtuff to the backlog"), then a list of other kinds of missions books run, written by Claude from general knowledge and not checked against his books, to which he said "add all these in". His words are in quotes. Every new condition and target below is off / absent on the missions already saved, and the hand (bets put on or taken off a mission) still wins over every rule.
 
-### BT-299 — Mission conditions: live or pregame, market, game
-**In short:** Three new conditions: only live or only pregame bets, only one market, only one game.
-**Batch:** W
-**Why (Claude's list, owner: "add all these in"):** "Live or pregame only", "Specific market: bet on player props", "Specific game or event: bet on the Lakers game".
-**What:**
-1. `situation` ("" = any, pregame, live): read by the app's one rule for a bet, `src/lib/situation.ts` (BT-204, BT-254), never a second rule.
-2. `market` (text, with the form's Market suggestions): every leg's market is that one, compared as Sport is (`normalize`).
-3. `game` (text, with a "Game date" beside it): every leg is on that game, compared by its teams the way `watchKey` (`src/lib/watched.ts`) does, however typed.
-4. All three in the Conditions row (it wraps to a second line) and in the "Only:" line.
-**Chosen in Claude chat, not yet confirmed by the owner:** market and game ask for EVERY leg of a combination, as Sport does today (not "at least one leg").
-**Tests:** unit: each condition; a combination with one leg off the market / game does not count.
-**Estimate:** build ~35 min · suite ~3 min
-
 ### BT-300 — Which money counts toward a mission
 **In short:** A choice on the mission: real-money bets (as today), bonus-money bets, or both.
 **Batch:** W

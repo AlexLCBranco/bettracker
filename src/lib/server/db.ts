@@ -220,7 +220,11 @@ const SCHEMA = [
     no_cash_out INTEGER NOT NULL DEFAULT 0,
     min_stake REAL,
     min_legs INTEGER,
-    min_leg_odds REAL
+    min_leg_odds REAL,
+    situation TEXT NOT NULL DEFAULT '',
+    market TEXT NOT NULL DEFAULT '',
+    game TEXT NOT NULL DEFAULT '',
+    game_date TEXT NOT NULL DEFAULT ''
   )`,
   // BT-93: one note per day (the app's day, 'YYYY-MM-DD'); no row = no note
   `CREATE TABLE IF NOT EXISTS day_notes (
@@ -429,6 +433,8 @@ export async function migrate(c: Client): Promise<void> {
   // BT-298: at least so many selections, each at these odds or more; null = no such condition
   if (!missionCols.has('min_legs')) await addColumn(c, 'ALTER TABLE missions ADD COLUMN min_legs INTEGER');
   if (!missionCols.has('min_leg_odds')) await addColumn(c, 'ALTER TABLE missions ADD COLUMN min_leg_odds REAL');
+  // BT-299: only live or pregame, one market, one game on one date; '' = no such condition
+  for (const col of ['situation', 'market', 'game', 'game_date']) if (!missionCols.has(col)) await addColumn(c, `ALTER TABLE missions ADD COLUMN ${col} TEXT NOT NULL DEFAULT ''`);
   // BT-81: one day's bets and their groups are found without reading every bet
   await c.batch(
     ['CREATE INDEX IF NOT EXISTS bets_game_date ON bets (game_date)', 'CREATE INDEX IF NOT EXISTS bets_dutch ON bets (dutch_id)', 'CREATE INDEX IF NOT EXISTS bets_rollover ON bets (rollover_id)'],
@@ -1506,6 +1512,10 @@ function rowToMission(r: Row): Mission {
     minStake: n(r.min_stake),
     minLegs: n(r.min_legs),
     minLegOdds: n(r.min_leg_odds),
+    situation: r.situation === 'pregame' || r.situation === 'live' ? r.situation : '',
+    market: s(r.market),
+    game: s(r.game),
+    gameDate: s(r.game_date),
     startDate: s(r.start_date),
     endDate: s(r.end_date),
     rewardAmount: Number(r.reward_amount),
@@ -1531,6 +1541,10 @@ const missionColumns = (m: MissionInput): [string, InValue][] => [
   ['min_stake', m.minStake],
   ['min_legs', m.minLegs],
   ['min_leg_odds', m.minLegOdds],
+  ['situation', m.situation],
+  ['market', m.market],
+  ['game', m.game],
+  ['game_date', m.gameDate],
   ['start_date', m.startDate],
   ['end_date', m.endDate],
   ['reward_amount', m.rewardAmount],
