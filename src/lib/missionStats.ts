@@ -36,11 +36,11 @@ export interface MissionRun {
  * The missions run, oldest first (one still to start is not there). A bet is on one of them only, so that nothing is added
  * twice: the mission it was built for, else the first it counts for. `all`: every mission, whatever the dates.
  */
-export function missionRuns(missions: Mission[], bets: Bet[], today: string, entries: MoneyEntry[] = [], all: Mission[] = missions, batches: PPBatch[] = []): MissionRun[] {
+export function missionRuns(missions: Mission[], bets: Bet[], today: string, entries: MoneyEntry[] = [], all: Mission[] = missions, batches: PPBatch[] = [], now?: string): MissionRun[] {
   const deposits = ownDeposits(entries, all);
   const runs = [...missions]
     .sort((a, b) => (a.startDate === b.startDate ? (a.createdAt < b.createdAt ? -1 : 1) : a.startDate < b.startDate ? -1 : 1))
-    .map((mission) => ({ mission, progress: missionProgress(mission, bets, today, deposits) }));
+    .map((mission) => ({ mission, progress: missionProgress(mission, bets, today, deposits, now) }));
   const owner = new Map<string, string>();
   const ids = new Set(missions.map((m) => m.id));
   for (const b of bets) if (ids.has(builtFor(b) ?? '')) owner.set(b.id, builtFor(b)!);

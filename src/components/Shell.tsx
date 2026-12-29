@@ -9,6 +9,7 @@ import { settleCount } from '@/lib/view';
 import { BUILD_INFO } from '@/lib/build-info';
 import { AppProvider, useApp } from './AppProvider';
 import { SecondCopyAsk } from './SecondCopy';
+import { useNow } from './useNow';
 import { BothOrOne } from './useTwice';
 import { useCopyCards } from './CardsCopy';
 import { PICTURE_COPIED } from './picture';
@@ -26,7 +27,7 @@ import { OddsTips } from './OddsTips';
 import { focusOddsBox, ODDS_KEY, OddsBox } from './OddsBox';
 import { isUndoKey } from '@/lib/undo';
 import { CHANNEL, tabLock } from '@/lib/oneTab';
-import { endingSoon, progressText, timeLeftText } from '@/lib/missions';
+import { dueText, endingSoon, progressText, timeLeftText } from '@/lib/missions';
 
 export function Shell({ children }: { children: ReactNode }) {
   const { active, takeOver } = useOneTab();
@@ -104,7 +105,8 @@ function Frame({ children }: { children: ReactNode }) {
   const pending = useMemo(() => countBets(bets).pending, [bets]);
   // BT-76: missions close to their end with work left
   const today = todayISO();
-  const ending = useMemo(() => endingSoon(missions, bets, today, entries), [missions, bets, today, entries]);
+  const now = useNow();
+  const ending = useMemo(() => endingSoon(missions, bets, today, entries, undefined, now), [missions, bets, today, entries, now]);
   const [scope, setScope] = useMoneyScope();
   const [unitsView, setUnitsView] = useUnitsView();
 
@@ -182,7 +184,7 @@ function Frame({ children }: { children: ReactNode }) {
                     className="ml-1.5 rounded-full bg-amber-500 px-1.5 py-0.5 text-xs font-bold text-black"
                     data-testid="missions-ending"
                     aria-label={`${ending.length} ${ending.length === 1 ? 'mission ends' : 'missions end'} soon with work left`}
-                    title={ending.map((x) => `${x.mission.book}: ${x.mission.task} (${progressText(x.mission, x.progress)}, ${timeLeftText(x.progress, x.mission, today)})`).join('\n')}
+                    title={ending.map((x) => `${x.mission.book}: ${x.mission.task} (${progressText(x.mission, x.progress)}, ${[timeLeftText(x.progress, x.mission, today), dueText(x.mission, today)].filter(Boolean).join(', ')})`).join('\n')}
                   >
                     {ending.length}
                   </Link>

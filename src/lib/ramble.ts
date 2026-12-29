@@ -4,7 +4,7 @@
 
 import { nbaTeamName, teamIndex, teamOf, type NbaSchedule } from './boxScore';
 import { rowCard } from './cards';
-import { DAY_START_HOUR } from './dates';
+import { APP_TIME_ZONE, DAY_START_HOUR } from './dates';
 import { groupOutcome } from './dutch';
 import type { DutchNotes } from './dutchNotes';
 import { gameMatchKey } from './gamesInvolved';
@@ -85,7 +85,7 @@ export interface RambleInput {
 }
 
 /** BT-113: where the owner is: the app's days are his local days (the server runs in UTC). */
-export const APP_TIME_ZONE = 'America/Sao_Paulo';
+export { APP_TIME_ZONE };
 
 const dayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: APP_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' });
 

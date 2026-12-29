@@ -60,6 +60,21 @@ export function parseDateInput(input: string, today: string = todayISO()): strin
   return isValidISODate(iso) ? iso : null;
 }
 
+/** The owner's own time zone: the server runs in UTC, and has to read an instant as he does. */
+export const APP_TIME_ZONE = 'America/Sao_Paulo';
+
+const MOMENT = new Intl.DateTimeFormat('sv-SE', { timeZone: APP_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+
+/** BT-310: an instant (ms) on the owner's clock, "2026-12-29 18:00": two of them compare as text. */
+export const localMoment = (t: number = Date.now()): string => MOMENT.format(new Date(t));
+
+/** BT-310: an hour as a person types it ("18:00", "18h", "18h30", "1830", "9") → "HH:MM"; null when it is none. */
+export function parseTimeInput(input: string): string | null {
+  const m = /^(\d{1,2})(?:[:h.]?(\d{2}))?h?$/.exec(input.trim().toLowerCase());
+  if (!m || Number(m[1]) > 23 || Number(m[2] ?? 0) > 59) return null;
+  return `${m[1]!.padStart(2, '0')}:${m[2] ?? '00'}`;
+}
+
 /** Adds days to a local date, by calendar arithmetic (no time zones involved). */
 export function addDays(iso: string, days: number): string {
   const [y, m, d] = iso.split('-').map(Number) as [number, number, number];

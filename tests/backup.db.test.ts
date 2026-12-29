@@ -73,7 +73,7 @@ async function fill() {
   // BT-73: a dutch's own label and notes
   await db.patchDutchNote('dutch-1', { label: 'good read', preAnalysis: 'both sides' });
   // BT-76: a mission
-  const mission = validateMission({ book: 'Bet365', task: 'bet R$ 100 on NBA', target: 100, sport: 'Basketball', startDate: '2026-11-01', endDate: '2026-11-10', rewardAmount: 20, added: ['x'] });
+  const mission = validateMission({ book: 'Bet365', task: 'bet R$ 100 on NBA', target: 100, sport: 'Basketball', startDate: '2026-11-01', endDate: '2026-11-10', endTime: '18:00', rewardAmount: 20, added: ['x'] });
   if (!mission.ok) throw new Error(mission.error);
   await db.createMission(mission.value);
   // BT-93: a day's note

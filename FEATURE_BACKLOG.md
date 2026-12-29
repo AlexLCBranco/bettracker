@@ -38,18 +38,6 @@ A batch from the owner (2026-12-28, Claude chat, 24 numbered notes with pictures
 
 A batch from the owner (2026-12-28, Claude chat): missions he described one by one, all hypothetical ("its all hypotheticals man let me just go through scenarios and u add dtuff to the backlog"), then a list of other kinds of missions books run, written by Claude from general knowledge and not checked against his books, to which he said "add all these in". His words are in quotes. Every new condition and target below is off / absent on the missions already saved, and the hand (bets put on or taken off a mission) still wins over every rule.
 
-### BT-310 — A mission's start and due hour
-**In short:** A mission's start and end each get an optional hour, and the card counts down to the due hour.
-**Why (owner, 2026-12-28):** "another thing si the due date theres always a start date and a due date" … "theres an hour". Today the dates are whole days: a mission due at 18:00 counts a bet of 22:00.
-**What:**
-1. Where: `Mission` (`startTime`, `endTime`, "HH:MM" local, null = the whole day, as every mission already saved), `validateMission`, `matchesMission`, `missionProgress`, `timeLeftText`, `endingSoon` (`src/lib/missions.ts`), the form (an hour box beside each `DateField`), the `missions` table, import and backup.
-2. A bet placed on the start or the end day counts only when the moment it was saved (`createdAt`, read as local time) is inside the hours. Days in between are whole. A bet saved late for a wager really made in time is put on by hand, as today.
-3. The card: "due Fri 02 Jan · 18:00", and on the last day "5 h left" / "40 min left" in place of "ends today"; Expired from the due hour on, not from the next day.
-4. The top bar's mark (ending soon with work left) says the hour too.
-**Chosen in Claude chat, not yet confirmed by the owner:** the hour of a bet is the moment it was saved in the app (bets have no typed time of their own).
-**Tests:** unit: a bet before, at and after the due hour on the end day; no hour = whole day; the countdown's words. e2e: a mission due an hour ago is Expired today.
-**Estimate:** build ~40 min · suite ~3 min
-
 ### BT-311 — A mission whose bonus can only be played on one game
 **In short:** A mission's reward can be tied to a game ("only on Brazil x …, live"): the claim puts it in the bankroll with that limit, the app reminds him on the game's day, and the bet placed with it is tied back to the mission.
 **Why (owner, 2026-12-28):** "one other type of bonus is like bet on a game and ull get a nonus to bet on that game exclusively so bet 10 bucks on this dumbass brasil friendly game and ull get 10 bucks IN BONUS TO BET ON THAT SAME BRASIL FRIENDLY LIVE".

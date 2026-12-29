@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-29
+- BT-310 — A mission's start and due hour (v0.354.0)
+  An optional hour beside a mission's start and end: the card says "due Sat 02 Jan · 18:00" and counts down ("5 h left", "40 min left"), it is Expired from that hour on, and on the first and last day a bet counts by when you saved it.
 - BT-309 — A mission's bonus followed into the PP batch it paid for (v0.353.0)
   A PP batch on a bonus has "Bonus from mission", and a claimed mission's card has "Used on a PP batch…": the card and the Stats tab then say what that batch paid in real money, and the plus/minus counts that; a bonus not yet played stands apart, in no sum.
 - BT-308 — Missions' own stats and graph (v0.352.0)

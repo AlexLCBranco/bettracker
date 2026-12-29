@@ -68,6 +68,18 @@ describe('missions in the database', () => {
     for (const id of [m.id, 'm-strict']) await db.deleteMission(id);
   });
 
+  it('BT-310: the start and due hours are saved, edited, exported and imported', async () => {
+    const hours = { startTime: '10:00', endTime: '18:00' };
+    const m = await db.createMission(input(hours));
+    expect(await db.getMission(m.id)).toMatchObject(hours);
+    const parsed = parseImport(JSON.parse(JSON.stringify(buildExport([], '0.0.0', undefined, [], [], [], [{ ...m, id: 'm-hours' }]))));
+    if (!parsed.ok) throw new Error(parsed.error);
+    await db.importMissions(parsed.missions);
+    expect(await db.getMission('m-hours')).toMatchObject(hours);
+    expect(await db.updateMission(m, input())).toMatchObject({ startTime: null, endTime: null });
+    for (const id of [m.id, 'm-hours']) await db.deleteMission(id);
+  });
+
   it('BT-297 to BT-300: every other condition is saved, edited, exported and imported', async () => {
     const conditions = { counts: 'both', minStake: 10, minLegs: 3, minLegOdds: 1.4, situation: 'live', market: 'Points', game: 'Lakers vs Celtics', gameDate: '2026-12-04' };
     const none = { counts: 'real', minStake: null, minLegs: null, minLegOdds: null, situation: '', market: '', game: '', gameDate: '' };

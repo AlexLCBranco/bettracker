@@ -11,7 +11,7 @@ import { useApp } from './AppProvider';
 // one timer for every row
 const rows = new Set<() => void>();
 let timer: ReturnType<typeof setInterval> | undefined;
-const watchClock = (cb: () => void) => {
+export const watchClock = (cb: () => void) => {
   rows.add(cb);
   timer ??= setInterval(() => rows.forEach((f) => f()), 20_000);
   return () => {

@@ -6,6 +6,7 @@
 import { useMemo, type ReactNode } from 'react';
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useApp } from './AppProvider';
+import { useMissionTurn } from './useNow';
 import { DateField } from './DateField';
 import { MissionBonusLine } from './MissionBonus';
 import { MONEY_TEXT } from './moneyStyle';
@@ -136,7 +137,8 @@ export function MissionStats({ openCard }: { openCard(id: string): void }) {
   const [from, setFrom] = useView('from', '');
   const [to, setTo] = useView('to', '');
   const today = todayISO();
-  const runs = useMemo(() => missionRuns(missionsBetween(missions, parseDateInput(from) ?? '', parseDateInput(to) ?? ''), bets, today, entries, missions, batches), [missions, bets, today, entries, batches, from, to]);
+  const turn = useMissionTurn(missions);
+  const runs = useMemo(() => missionRuns(missionsBetween(missions, parseDateInput(from) ?? '', parseDateInput(to) ?? ''), bets, today, entries, missions, batches, turn), [missions, bets, today, entries, batches, from, to, turn]);
   const total = useMemo(() => missionTotal(runs), [runs]);
   const systems = useMemo(() => systemStats(runs), [runs]);
   const tiers = useMemo(() => missionTiers(runs, bets), [runs, bets]);

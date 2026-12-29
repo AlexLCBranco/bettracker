@@ -1,7 +1,8 @@
 // BT-76: which bets count toward a mission, how far along it is, its state, and the bankroll entry a claim makes.
 import { describe, expect, it } from 'vitest';
-import { claimEntry, conditionsText, countsText, daysBetween, endingSoon, lossBackText, matchesMission, missionBets, missionMarks, missionProgress, ownDeposits, progressText, rewardOf, rewardText, timeLeftText, validateMission, type Mission } from '@/lib/missions';
+import { claimEntry, conditionsText, countsText, daysBetween, dueText, endingSoon, lastTurn, lossBackText, matchesMission, missionBets, missionMarks, missReasons, missionProgress, ownDeposits, progressText, rewardOf, rewardText, timeLeftText, validateMission, type Mission } from '@/lib/missions';
 import { validateEntry, type MoneyEntry } from '@/lib/bankroll';
+import { localMoment, parseTimeInput } from '@/lib/dates';
 import { bet, leg } from './helpers';
 
 const mission = (over: Partial<Mission> = {}): Mission => ({
@@ -25,6 +26,8 @@ const mission = (over: Partial<Mission> = {}): Mission => ({
   gameDate: '',
   startDate: '2026-12-01',
   endDate: '2026-12-10',
+  startTime: null,
+  endTime: null,
   rewardAmount: 20,
   rewardMoney: 'bonus',
   backPct: null,
@@ -405,7 +408,7 @@ describe('validateMission and claimEntry', () => {
   const raw = { book: ' Bet365 ', task: ' bet R$ 100 on NBA ', target: 100, startDate: '2026-12-01', endDate: '2026-12-10', rewardAmount: 20 };
   it('fills the defaults: an amount staked, no conditions, a bonus reward, not claimed', () => {
     const v = validateMission(raw);
-    expect(v).toEqual({ ok: true, value: { book: 'Bet365', counts: 'real', task: 'bet R$ 100 on NBA', targetKind: 'stake', target: 100, sport: '', league: '', minOdds: null, betType: null, noCashOut: false, minStake: null, minLegs: null, minLegOdds: null, situation: '', market: '', game: '', gameDate: '', startDate: '2026-12-01', endDate: '2026-12-10', rewardAmount: 20, rewardMoney: 'bonus', backPct: null, backUpTo: null, added: [], removed: [], claimEntryId: null, build: null } });
+    expect(v).toEqual({ ok: true, value: { book: 'Bet365', counts: 'real', task: 'bet R$ 100 on NBA', targetKind: 'stake', target: 100, sport: '', league: '', minOdds: null, betType: null, noCashOut: false, minStake: null, minLegs: null, minLegOdds: null, situation: '', market: '', game: '', gameDate: '', startDate: '2026-12-01', startTime: null, endTime: null, endDate: '2026-12-10', rewardAmount: 20, rewardMoney: 'bonus', backPct: null, backUpTo: null, added: [], removed: [], claimEntryId: null, build: null } });
   });
   it('refuses what cannot be a mission', () => {
     const bad = (over: Record<string, unknown>) => validateMission({ ...raw, ...over }).ok;
@@ -479,5 +482,86 @@ describe('BT-305: a loss-back mission', () => {
     expect(v({ backUpTo: 0 }).ok).toBe(false);
     expect(v({ claimEntryId: 'e', rewardAmount: 9 })).toMatchObject({ value: { rewardAmount: 9 } });
     expect(v({ targetKind: 'stake', target: 5, rewardAmount: 9, backUpTo: 3 })).toMatchObject({ value: { backPct: null, backUpTo: null } });
+  });
+});
+
+// BT-310. The owner's clock is São Paulo's, three hours behind UTC: 18:00 there is 21:00Z.
+describe('the hour a mission starts and the hour it is due', () => {
+  const due = mission({ endTime: '18:00' });
+  const last = (createdAt: string, over: Parameters<typeof at>[0] = {}) => at({ placedDate: '2026-12-10', createdAt, ...over });
+  const of = (m: Mission, now: string, bets = [] as ReturnType<typeof at>[], today = now.slice(0, 10)) => missionProgress(m, bets, today, [], now);
+  const text = (m: Mission, now: string, today = now.slice(0, 10)) => timeLeftText(of(m, now, [], today), m, today);
+
+  it('on the end day a bet counts by the moment it was saved: before the hour, not at it, not after', () => {
+    expect(['2026-12-10T20:59:59.000Z', '2026-12-10T21:00:00.000Z', '2026-12-11T01:00:00.000Z', '2026-12-11T04:00:00.000Z'].map((t) => matchesMission(due, last(t)))).toEqual([true, false, false, false]);
+    expect(missReasons(due, last('2026-12-11T01:00:00.000Z'))).toEqual(['placed after it ends']);
+  });
+  it('the days before are whole, and a bet saved late is put on by hand', () => {
+    expect(matchesMission(due, at({ placedDate: '2026-12-09', createdAt: '2026-12-10T23:00:00.000Z' }))).toBe(true);
+    const late = last('2026-12-10T23:00:00.000Z', { id: 'late' });
+    expect(missionBets({ ...due, added: ['late'] }, [late])).toHaveLength(1);
+  });
+  it('on the start day a bet counts from the hour on', () => {
+    const m = mission({ startTime: '10:00' });
+    expect(['2026-12-01T12:59:00.000Z', '2026-12-01T13:00:00.000Z', '2026-12-01T22:00:00.000Z'].map((createdAt) => matchesMission(m, at({ placedDate: '2026-12-01', createdAt })))).toEqual([false, true, true]);
+  });
+  it('no hour: the whole day, whenever the bet was saved', () => {
+    expect(['2026-12-10T03:00:00.000Z', '2026-12-11T07:00:00.000Z'].map((t) => matchesMission(mission(), last(t)))).toEqual([true, true]);
+    expect(of(mission(), '2026-12-10 23:59').state).toBe('active');
+    expect(text(mission(), '2026-12-10 12:00')).toBe('ends today');
+  });
+  it("an hour of the small hours is on the day before, as the app's days are", () => {
+    const m = mission({ endTime: '02:00' });
+    expect(matchesMission(m, at({ placedDate: '2026-12-09', createdAt: '2026-12-10T04:30:00.000Z' }))).toBe(true); // 01:30
+    expect(matchesMission(m, at({ placedDate: '2026-12-09', createdAt: '2026-12-10T05:30:00.000Z' }))).toBe(false); // 02:30
+    expect(matchesMission(m, at({ placedDate: '2026-12-10', createdAt: '2026-12-10T15:00:00.000Z' }))).toBe(false);
+    expect(text(m, '2026-12-09 23:00')).toBe('3 h left');
+    expect(text(m, '2026-12-10 01:30', '2026-12-09')).toBe('30 min left');
+    expect(text(m, '2026-12-10 03:00', '2026-12-09')).toBe('ended today');
+  });
+  it('is over from the due hour on, not from the next day', () => {
+    expect(['2026-12-10 17:59', '2026-12-10 18:00', '2026-12-11 10:00'].map((n) => of(due, n).state)).toEqual(['active', 'expired', 'expired']);
+    const back = { ...due, targetKind: 'loss-back' as const, target: 0, backPct: 10 };
+    expect(['2026-12-10 17:59', '2026-12-10 18:00'].map((n) => of(back, n, [at({ result: 'lost' })]).state)).toEqual(['active', 'done']);
+  });
+  it('counts down', () => {
+    expect(['2026-12-07 09:00', '2026-12-09 20:00', '2026-12-10 12:20', '2026-12-10 17:00', '2026-12-10 17:20', '2026-12-10 18:00', '2026-12-11 09:00'].map((n) => text(due, n))).toEqual(['3 days left', '1 day left', '5 h left', '1 h left', '40 min left', 'ended today', 'ended yesterday']);
+    const m = mission({ startTime: '10:00' });
+    expect(['2026-11-30 09:00', '2026-12-01 07:30', '2026-12-01 09:45', '2026-12-01 10:00'].map((n) => text(m, n))).toEqual(['starts tomorrow', 'starts in 2 h', 'starts in 15 min', '9 days left']);
+    expect(dueText(due, '2026-12-07')).toBe('due Thu 10 Dec · 18:00');
+    expect(dueText(mission({ endDate: '2026-12-02', endTime: '09:30' }), '2026-12-01')).toBe('due Wed 02 Dec · 09:30');
+    expect(dueText(mission(), '2026-12-07')).toBe('');
+  });
+  it('the top bar: gone at the due hour, the nearest hour first', () => {
+    const list = [mission({ id: 'day' }), due, mission({ id: 'noon', endTime: '12:00' })];
+    const ids = (now: string) => endingSoon(list, [], '2026-12-10', [], undefined, now).map((x) => x.mission.id);
+    expect(ids('2026-12-10 09:00')).toEqual(['noon', 'm1', 'day']);
+    expect(ids('2026-12-10 12:00')).toEqual(['m1', 'day']);
+  });
+  it('the marks go at the due hour, by the last hour that is behind', () => {
+    const b = at({ id: 'a' });
+    expect(['2026-12-10 17:59', '2026-12-10 18:07'].map((n) => lastTurn([due, mission()], n))).toEqual(['', '2026-12-10 18:00']);
+    expect(['2026-12-10 17:59', '2026-12-10 18:07'].map((n) => missionMarks([due], [b], '2026-12-10', lastTurn([due], n)).size)).toEqual([1, 0]);
+  });
+  it('a deposit goes by the same hours', () => {
+    const m = { ...due, targetKind: 'deposit' as const };
+    const put = (createdAt: string): MoneyEntry => ({ id: createdAt, money: 'real', direction: 'in', amount: 50, book: 'Bet365', date: '2026-12-10', note: '', expiry: null, createdAt, updatedAt: createdAt });
+    expect(missionProgress(m, [], '2026-12-10', [put('2026-12-10T20:00:00.000Z'), put('2026-12-10T22:00:00.000Z')], '2026-12-10 20:00').value).toBe(50);
+  });
+  it('is checked and kept; a mission from before has none', () => {
+    const old: Partial<Mission> = mission();
+    delete old.startTime;
+    delete old.endTime;
+    expect(validateMission(old)).toMatchObject({ ok: true, value: { startTime: null, endTime: null } });
+    expect(validateMission(mission({ startTime: '10:00', endTime: '18:00' }))).toMatchObject({ ok: true, value: { startTime: '10:00', endTime: '18:00' } });
+    const day = { startDate: '2026-12-10', endDate: '2026-12-10' };
+    expect(validateMission(mission({ ...day, startTime: '10:00', endTime: '18:00' })).ok).toBe(true);
+    for (const bad of [{ endTime: '24:00' }, { startTime: '6pm' }, { ...day, startTime: '18:00', endTime: '18:00' }, { ...day, endTime: '02:00' }]) expect(validateMission(mission(bad)).ok).toBe(false);
+  });
+  it('reads an hour as typed', () => {
+    expect(['18:00', '18h', '18', '18h30', '1830', '9:05', ' 7H '].map(parseTimeInput)).toEqual(['18:00', '18:00', '18:00', '18:30', '18:30', '09:05', '07:00']);
+    expect(['24', '18:60', 'soon', '18:5', ''].map(parseTimeInput)).toEqual([null, null, null, null, null]);
+    expect(localMoment(Date.parse('2026-12-11T02:59:00.000Z'))).toBe('2026-12-10 23:59');
+    expect(localMoment(Date.parse('2026-12-11T03:00:00.000Z'))).toBe('2026-12-11 00:00');
   });
 });

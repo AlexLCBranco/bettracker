@@ -30,6 +30,7 @@ import { cleanNote, toDayNotes, withNote, type DayNote, type DayNotes } from '@/
 import { normalize } from '@/lib/autocomplete';
 import { NO_SCHEDULE, teamIndex, type NbaSchedule } from '@/lib/boxScore';
 import { missionMarks as computeMissionMarks, type Mission, type MissionInput } from '@/lib/missions';
+import { useMissionTurn } from './useNow';
 import { bumpCount, pictureCount, shrinkPicture, type Picture, type PictureInput, type Shrunk } from '@/lib/pictures';
 import type { Slot } from '@/lib/descriptions';
 import { SAVED_NOTICE_MS, savedText } from '@/lib/cards';
@@ -1074,7 +1075,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // BT-76: missions
   const byEnd = (a: Mission, b: Mission) => (a.endDate !== b.endDate ? (a.endDate < b.endDate ? 1 : -1) : a.createdAt < b.createdAt ? 1 : -1);
   const putMission = useCallback((m: Mission) => setMissions((ms) => [...ms.filter((x) => x.id !== m.id), m].sort(byEnd)), []);
-  const missionMarks = useMemo(() => computeMissionMarks(missions, shown, today), [missions, shown, today]);
+  const missionTurn = useMissionTurn(missions);
+  const missionMarks = useMemo(() => computeMissionMarks(missions, shown, today, missionTurn), [missions, shown, today, missionTurn]);
   const saveMission = useCallback(
     async (input: Partial<MissionInput>, id?: string) => {
       const m = id

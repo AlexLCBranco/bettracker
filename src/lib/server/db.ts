@@ -450,6 +450,8 @@ export async function migrate(c: Client): Promise<void> {
   // BT-305: a loss-back mission: the percentage that comes back, and at most how much; null = not one, or no limit
   if (!missionCols.has('back_pct')) await addColumn(c, 'ALTER TABLE missions ADD COLUMN back_pct REAL');
   if (!missionCols.has('back_up_to')) await addColumn(c, 'ALTER TABLE missions ADD COLUMN back_up_to REAL');
+  // BT-310: the hour it starts and the hour it is due ("HH:MM"); null = the whole day
+  for (const col of ['start_time', 'end_time']) if (!missionCols.has(col)) await addColumn(c, `ALTER TABLE missions ADD COLUMN ${col} TEXT`);
   // BT-306: the system builder's picks and the systems logged (JSON); null = never built
   if (!missionCols.has('build')) await addColumn(c, 'ALTER TABLE missions ADD COLUMN build TEXT');
   // BT-81: one day's bets and their groups are found without reading every bet
@@ -1539,6 +1541,8 @@ function rowToMission(r: Row): Mission {
     gameDate: s(r.game_date),
     startDate: s(r.start_date),
     endDate: s(r.end_date),
+    startTime: r.start_time ? s(r.start_time) : null,
+    endTime: r.end_time ? s(r.end_time) : null,
     rewardAmount: Number(r.reward_amount),
     backPct: n(r.back_pct),
     backUpTo: n(r.back_up_to),
@@ -1573,6 +1577,8 @@ const missionColumns = (m: MissionInput): [string, InValue][] => [
   ['game_date', m.gameDate],
   ['start_date', m.startDate],
   ['end_date', m.endDate],
+  ['start_time', m.startTime],
+  ['end_time', m.endTime],
   ['reward_amount', m.rewardAmount],
   ['reward_money', m.rewardMoney],
   ['back_pct', m.backPct],

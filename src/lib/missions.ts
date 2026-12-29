@@ -2,13 +2,13 @@
 // is from the bets already logged, and its reward goes into the bankroll once, when claimed.
 //
 // A bet counts by itself when it is in the money the mission counts (`counts`, BT-300: real unless told), at its book, placed from the start to the end date (both
-// included), not void, and meets every condition set (`matchesMission`, each one's words in `conditionsText`). Bookmaker
+// included; BT-310: each with an hour of its own, or the whole day), not void, and meets every condition set (`matchesMission`, each one's words in `conditionsText`). Bookmaker
 // rules are often odd, so any bet can be added to or taken off a mission by hand: `added` and `removed` are bet ids,
 // and the hand always wins over the rule.
 
 import { normalize } from './autocomplete';
 import type { EntryInput, MoneyEntry } from './bankroll';
-import { formatDate, isValidISODate } from './dates';
+import { addDays, DAY_START_HOUR, formatDate, formatGameDay, isValidISODate, localMoment } from './dates';
 import { leagueMark } from './league';
 import { readBuild, type MissionBuild } from './missionBuild';
 import { formatMoney, formatOdds, ownProfit, ownStake } from './money';
@@ -57,6 +57,9 @@ export interface Mission {
   gameDate: string;
   startDate: string;
   endDate: string;
+  /** BT-310: "HH:MM" on the owner's clock, on those dates; null = the whole day (every mission from before). */
+  startTime: string | null;
+  endTime: string | null;
   /** On a loss-back mission: 0 until it is claimed, then what was claimed. */
   rewardAmount: number;
   rewardMoney: Money;
@@ -85,6 +88,40 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const ids = (v: unknown): string[] => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && ID.test(x)))] : []);
+
+/** An hour as it is kept: "HH:MM", null when there is none; undefined when it is no hour. */
+const hourOf = (v: unknown): string | null | undefined => (v == null || v === '' ? null : typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : undefined);
+
+type Dates = Pick<Mission, 'startDate' | 'endDate' | 'startTime' | 'endTime'>;
+
+/** The app's day a date's hour is on: 02:00 is still the day before's (BT-43). */
+const dayAt = (date: string, time: string | null) => (time && Number(time.slice(0, 2)) < DAY_START_HOUR ? addDays(date, -1) : date);
+const firstDay = (m: Dates) => dayAt(m.startDate, m.startTime);
+const lastDay = (m: Dates) => dayAt(m.endDate, m.endTime);
+/** The moment it starts and the moment it is due, as `localMoment` writes them; null = no hour. */
+const startOf = (m: Dates) => (m.startTime ? `${m.startDate} ${m.startTime}` : null);
+const dueOf = (m: Dates) => (m.endTime ? `${m.endDate} ${m.endTime}` : null);
+
+/** When something was saved, on the owner's clock; a bet not saved yet is saved now. */
+const savedAt = (createdAt: string | undefined): string | null => {
+  const t = createdAt ? Date.parse(createdAt) : Date.now();
+  return Number.isNaN(t) ? null : localMoment(t);
+};
+
+/**
+ * BT-310: on the day it starts, what was saved before its hour is before it; on the day it is due, what was saved from its
+ * hour on is after it. The days in between are whole, and so is a day with no hour. A deposit goes by the same.
+ */
+function beforeStart(m: Dates, date: string, createdAt: string | undefined): boolean {
+  const from = startOf(m);
+  if (!from || date !== firstDay(m)) return date < firstDay(m);
+  return (savedAt(createdAt) ?? from) < from;
+}
+function afterEnd(m: Dates, date: string, createdAt: string | undefined): boolean {
+  const due = dueOf(m);
+  if (!due || date !== lastDay(m)) return date > lastDay(m);
+  return (savedAt(createdAt) ?? '') >= due;
+}
 
 export type ValidatedMission = { ok: true; value: MissionInput } | { ok: false; error: string };
 
@@ -149,7 +186,11 @@ export function validateMission(raw: unknown): ValidatedMission {
   const endDate = str(r.endDate);
   if (!isValidISODate(startDate)) return { ok: false, error: 'Start must be a valid date' };
   if (!isValidISODate(endDate)) return { ok: false, error: 'End must be a valid date' };
-  if (endDate < startDate) return { ok: false, error: 'The end is before the start' };
+  const startTime = hourOf(r.startTime);
+  const endTime = hourOf(r.endTime);
+  if (startTime === undefined || endTime === undefined) return { ok: false, error: 'The hours must be like 18:00' };
+  const dates = { startDate, endDate, startTime, endTime };
+  if (lastDay(dates) < firstDay(dates) || (startTime && endTime && dueOf(dates)! <= startOf(dates)!)) return { ok: false, error: 'The end is before the start' };
   const claimEntryId = typeof r.claimEntryId === 'string' && ID.test(r.claimEntryId) ? r.claimEntryId : null;
   let backPct: number | null = null;
   let backUpTo: number | null = null;
@@ -170,13 +211,13 @@ export function validateMission(raw: unknown): ValidatedMission {
   const added = ids(r.added).filter((id) => !removed.includes(id));
   return {
     ok: true,
-    value: { book, counts, task, targetKind, target: isAmount(targetKind) ? round2(target) : target, sport: str(r.sport), league: leagueMark(r.league).league ?? '', minOdds, betType, noCashOut: r.noCashOut === true, minStake, minLegs, minLegOdds, situation, market: str(r.market), game, gameDate, startDate, endDate, rewardAmount: round2(rewardAmount), rewardMoney, backPct, backUpTo, added, removed, claimEntryId, build: readBuild(r.build) },
+    value: { book, counts, task, targetKind, target: isAmount(targetKind) ? round2(target) : target, sport: str(r.sport), league: leagueMark(r.league).league ?? '', minOdds, betType, noCashOut: r.noCashOut === true, minStake, minLegs, minLegOdds, situation, market: str(r.market), game, gameDate, startDate, endDate, startTime, endTime, rewardAmount: round2(rewardAmount), rewardMoney, backPct, backUpTo, added, removed, claimEntryId, build: readBuild(r.build) },
   };
 }
 
 type MatchBet = Bet;
 type Conditions = 'counts' | 'sport' | 'league' | 'minOdds' | 'betType' | 'noCashOut' | 'minStake' | 'minLegs' | 'minLegOdds' | 'situation' | 'market' | 'game' | 'gameDate';
-type Rule = Pick<Mission, 'book' | 'startDate' | 'endDate' | Conditions>;
+type Rule = Pick<Mission, 'book' | keyof Dates | Conditions>;
 /** What a bet is as a whole, which the bet alone does not say; left out: the bet is all there is. */
 export interface WholeBet {
   /** BT-297: a split shot's parts added up. */
@@ -203,8 +244,8 @@ function* misses(m: Rule, b: MatchBet, whole: WholeBet): Generator<string> {
   if (b.result === 'void') yield 'void';
   if (m.noCashOut && b.result === 'cash-out') yield 'cashed out';
   if (normalize(b.book) !== normalize(m.book)) yield 'at another book';
-  if (b.placedDate < m.startDate) yield 'placed before it starts';
-  if (b.placedDate > m.endDate) yield 'placed after it ends';
+  if (beforeStart(m, b.placedDate, b.createdAt)) yield 'placed before it starts';
+  if (afterEnd(m, b.placedDate, b.createdAt)) yield 'placed after it ends';
   if (m.minOdds != null && b.odds < m.minOdds) yield `under odds ${formatOdds(m.minOdds)}`;
   if (m.minStake != null && (whole.stake ?? b.stake) < m.minStake) yield `with a stake under ${formatMoney(m.minStake, amountMoney(m))}`;
   const live = b.legs.filter((l) => !isVoid(l));
@@ -262,10 +303,15 @@ export interface MissionProgress<B = MatchBet> {
   /** 0 to 1. */
   ratio: number;
   state: MissionState;
-  /** Days until the end date: 0 = ends today, negative = over. */
+  /** Days until the end date: 0 = ends today (over already or not, see `over`), negative = over. */
   daysLeft: number;
-  /** The start date is still ahead. */
+  /** The start is still ahead. */
   notStarted: boolean;
+  /** BT-310: the end is behind: the due hour, or the whole end date. */
+  over: boolean;
+  /** BT-310: minutes to the hour it starts at or is due at, on that day only; null on any other day, and with no hour. */
+  startsIn: number | null;
+  endsIn: number | null;
   /** BT-303: the run the bar shows ended yesterday, and no bet of today carries it on yet. */
   keepToday: boolean;
   /** BT-305: a loss-back mission's money; null on every other one. */
@@ -287,10 +333,33 @@ export function lossBackOf(m: Pick<Mission, 'backPct' | 'backUpTo'>, mine: Match
   return { net, pays: round2(Math.min((Math.max(0, -net) * (m.backPct ?? 0)) / 100, m.backUpTo ?? Infinity)), pending: betCount(mine.filter((b) => b.result === 'pending')) };
 }
 
+const minutesBetween = (from: string, to: string) => {
+  const at = (moment: string) => Number(moment.slice(11, 13)) * 60 + Number(moment.slice(14, 16));
+  return daysBetween(from.slice(0, 10), to.slice(0, 10)) * 1440 + at(to) - at(from);
+};
+
+/** Where the clock stands in a mission's dates: `today` is the app's day, `now` the moment on the owner's clock. */
+function clockOf(m: Dates, today: string, now: string): Pick<MissionProgress, 'daysLeft' | 'notStarted' | 'over' | 'startsIn' | 'endsIn'> {
+  const [start, due] = [startOf(m), dueOf(m)];
+  const notStarted = start ? now < start : today < m.startDate;
+  const over = due ? now >= due : today > m.endDate;
+  const startsIn = start && notStarted && (now.startsWith(m.startDate) || today === firstDay(m)) ? minutesBetween(now, start) : null;
+  const endsIn = due && !over && (now.startsWith(m.endDate) || today === lastDay(m)) ? minutesBetween(now, due) : null;
+  const days = daysBetween(today, m.endDate);
+  // past 02:00 of its last date the app's day is still the one before: it is over, never "1 day left"
+  return { daysLeft: endsIn != null ? 0 : due && over ? Math.min(0, days) : days, notStarted, over, startsIn, endsIn };
+}
+
+/**
+ * The last start or due hour that is behind ("" = none): given as `now` it says who is on and who is over just as the
+ * minute itself does, and it changes only when one of them turns.
+ */
+export const lastTurn = (missions: Dates[], now: string): string => missions.flatMap((m) => [startOf(m), dueOf(m)]).reduce<string>((last, x) => (x && x <= now && x > last ? x : last), '');
+
 /** Where a loss-back mission stands: worked out once it is over and nothing on it is pending. */
-function lossBackState(m: Mission, back: LossBack, today: string): MissionState {
+function lossBackState(m: Mission, back: LossBack, over: boolean): MissionState {
   if (m.claimEntryId) return 'claimed';
-  if (today <= m.endDate) return 'active';
+  if (!over) return 'active';
   return back.pending ? 'waiting' : back.pays > 0 ? 'done' : 'nothing';
 }
 
@@ -309,16 +378,16 @@ export function ownDeposits(entries: MoneyEntry[], missions: Pick<Mission, 'clai
   return entries.filter((e) => e.money === 'real' && e.direction === 'in' && !claims.has(e.id) && !e.note.startsWith(CLAIM_NOTE));
 }
 
-/** What went into the mission's book inside its dates. */
+/** What went into the mission's book inside its dates (and hours). */
 const depositedOf = (m: Mission, deposits: MoneyEntry[]) =>
-  round2(deposits.filter((e) => normalize(e.book) === normalize(m.book) && e.date >= m.startDate && e.date <= m.endDate).reduce((s, e) => s + e.amount, 0));
+  round2(deposits.filter((e) => normalize(e.book) === normalize(m.book) && !beforeStart(m, e.date, e.createdAt) && !afterEnd(m, e.date, e.createdAt)).reduce((s, e) => s + e.amount, 0));
 
 /**
  * BT-303: the longest run of days, inside the mission's dates, with a counting bet placed on each. `open`: a run that
  * long goes up to yesterday, with nothing on today.
  */
-function streakOf(m: Pick<Mission, 'startDate' | 'endDate'>, mine: MatchBet[], today: string): { days: number; open: boolean } {
-  const days = [...new Set(mine.map((b) => b.placedDate))].filter((d) => d >= m.startDate && d <= m.endDate).sort();
+function streakOf(m: Dates, mine: MatchBet[], today: string): { days: number; open: boolean } {
+  const days = [...new Set(mine.map((b) => b.placedDate))].filter((d) => d >= firstDay(m) && d <= lastDay(m)).sort();
   let best = 0;
   let run = 0;
   let last = '';
@@ -340,37 +409,46 @@ function valueOf(kind: Exclude<TargetKind, 'streak' | 'deposit' | 'loss-back'>, 
   return round2(mine.reduce((s, b) => s + ownStake(b), 0));
 }
 
-/** `deposits`: what `ownDeposits` gives; only a deposit mission reads it. */
-export function missionProgress<B extends MatchBet>(m: Mission, bets: B[], today: string, deposits: MoneyEntry[] = []): MissionProgress<B> {
+/** `deposits`: what `ownDeposits` gives; only a deposit mission reads it. `now`: `localMoment()`; only one with an hour reads it. */
+export function missionProgress<B extends MatchBet>(m: Mission, bets: B[], today: string, deposits: MoneyEntry[] = [], now: string = localMoment()): MissionProgress<B> {
   const mine = m.targetKind === 'deposit' ? [] : missionBets(m, bets);
-  const days = { daysLeft: daysBetween(today, m.endDate), notStarted: today < m.startDate };
+  const clock = clockOf(m, today, now);
   if (m.targetKind === 'loss-back') {
     const back = lossBackOf(m, mine);
-    return { bets: mine, value: back.net, left: 0, ratio: 0, state: lossBackState(m, back, today), ...days, keepToday: false, back };
+    return { bets: mine, value: back.net, left: 0, ratio: 0, state: lossBackState(m, back, clock.over), ...clock, keepToday: false, back };
   }
   const streak = streakOf(m, mine, today);
   const value = m.targetKind === 'deposit' ? depositedOf(m, deposits) : m.targetKind === 'streak' ? streak.days : valueOf(m.targetKind, mine);
   const met = value >= m.target;
-  const state: MissionState = m.claimEntryId ? 'claimed' : met ? 'done' : today > m.endDate ? 'expired' : 'active';
+  const state: MissionState = m.claimEntryId ? 'claimed' : met ? 'done' : clock.over ? 'expired' : 'active';
   return {
     bets: mine,
     value,
     left: met ? 0 : round2(m.target - value),
     ratio: Math.min(1, value / m.target),
     state,
-    ...days,
+    ...clock,
     keepToday: state === 'active' && m.targetKind === 'streak' && streak.open,
     back: null,
   };
 }
 
-/** "3 days left", "ends today", "ended 2 days ago", "starts in 4 days". */
-export function timeLeftText(p: Pick<MissionProgress, 'daysLeft' | 'notStarted'>, m: Pick<Mission, 'startDate'>, today: string): string {
+/** "5 h" (whole hours), "40 min" under one. */
+const spanText = (minutes: number) => (minutes >= 60 ? `${Math.floor(minutes / 60)} h` : `${minutes} min`);
+
+/** BT-310: "due Fri 02 Jan · 18:00"; "" when it is due on no hour. */
+export const dueText = (m: Pick<Mission, 'endDate' | 'endTime'>, today: string): string => (m.endTime ? `due ${formatGameDay(m.endDate, today).replace(/ (\d) /, ' 0$1 ')} · ${m.endTime}` : '');
+
+/** "3 days left", "ends today", "5 h left", "ended 2 days ago", "starts in 4 days". */
+export function timeLeftText(p: Pick<MissionProgress, 'daysLeft' | 'notStarted' | 'over' | 'startsIn' | 'endsIn'>, m: Pick<Mission, 'startDate'>, today: string): string {
   if (p.notStarted) {
+    if (p.startsIn != null) return `starts in ${spanText(p.startsIn)}`;
     const n = daysBetween(today, m.startDate);
     return n === 1 ? 'starts tomorrow' : `starts in ${n} days`;
   }
   if (p.daysLeft < 0) return p.daysLeft === -1 ? 'ended yesterday' : `ended ${-p.daysLeft} days ago`;
+  if (p.over) return 'ended today';
+  if (p.endsIn != null) return `${spanText(p.endsIn)} left`;
   if (p.daysLeft === 0) return 'ends today';
   return p.daysLeft === 1 ? '1 day left' : `${p.daysLeft} days left`;
 }
@@ -379,20 +457,23 @@ export function timeLeftText(p: Pick<MissionProgress, 'daysLeft' | 'notStarted'>
 export const ENDING_SOON_DAYS = 2;
 
 /** Active missions already running whose end is near and whose target is not met (a loss-back has none). Soonest first. */
-export function endingSoon(missions: Mission[], bets: MatchBet[], today: string, entries: MoneyEntry[] = [], within = ENDING_SOON_DAYS): { mission: Mission; progress: MissionProgress }[] {
+export function endingSoon(missions: Mission[], bets: MatchBet[], today: string, entries: MoneyEntry[] = [], within = ENDING_SOON_DAYS, now: string = localMoment()): { mission: Mission; progress: MissionProgress }[] {
   const deposits = ownDeposits(entries, missions);
   return missions
     .filter((m) => m.targetKind !== 'loss-back')
-    .map((mission) => ({ mission, progress: missionProgress(mission, bets, today, deposits) }))
+    .map((mission) => ({ mission, progress: missionProgress(mission, bets, today, deposits, now) }))
     .filter((x) => x.progress.state === 'active' && !x.progress.notStarted && x.progress.daysLeft <= within)
-    .sort((a, b) => a.progress.daysLeft - b.progress.daysLeft);
+    .sort((a, b) => byDue(a.progress, b.progress));
 }
 
+/** The nearest end first; on the same day, the ones due at an hour before those with the whole day. */
+export const byDue = (a: Pick<MissionProgress, 'daysLeft' | 'endsIn'>, b: Pick<MissionProgress, 'daysLeft' | 'endsIn'>): number => a.daysLeft - b.daysLeft || (a.endsIn ?? 1e6) - (b.endsIn ?? 1e6);
+
 /** Bet id → the ACTIVE missions it counts toward (the Bets table's mark). */
-export function missionMarks(missions: Mission[], bets: MatchBet[], today: string): Map<string, Mission[]> {
+export function missionMarks(missions: Mission[], bets: MatchBet[], today: string, now: string = localMoment()): Map<string, Mission[]> {
   const out = new Map<string, Mission[]>();
   for (const m of missions) {
-    const p = missionProgress(m, bets, today);
+    const p = missionProgress(m, bets, today, [], now);
     if (p.state !== 'active') continue;
     for (const b of p.bets) out.set(b.id, [...(out.get(b.id) ?? []), m]);
   }

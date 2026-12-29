@@ -11,10 +11,11 @@ import { MissionBonusLine } from '@/components/MissionBonus';
 import { MissionBuilder } from '@/components/MissionBuilder';
 import { MissionStats } from '@/components/MissionStats';
 import { MONEY_OPTION_LABEL, MONEY_TEXT } from '@/components/moneyStyle';
+import { useNow } from '@/components/useNow';
 import { useView } from '@/components/useView';
-import { addDays, formatDate, parseDateInput, todayISO } from '@/lib/dates';
+import { addDays, formatDate, parseDateInput, parseTimeInput, todayISO } from '@/lib/dates';
 import { betLabel } from '@/lib/dutch';
-import { conditionsText, COUNTS_LABEL, countsText, lossBackText, MISSION_COUNTS, missionProgress, ownDeposits, progressText, rewardOf, rewardText, STATE_LABEL, timeLeftText, type Mission, type MissionCounts, type MissionInput, type MissionProgress, type MissionState, type TargetKind } from '@/lib/missions';
+import { byDue, conditionsText, COUNTS_LABEL, countsText, dueText, lossBackText, MISSION_COUNTS, missionProgress, ownDeposits, progressText, rewardOf, rewardText, STATE_LABEL, timeLeftText, type Mission, type MissionCounts, type MissionInput, type MissionProgress, type MissionState, type TargetKind } from '@/lib/missions';
 import { TIER_LABEL, type BuildDraft, type System } from '@/lib/missionBuild';
 import { cardSystems, isFinished } from '@/lib/missionStats';
 import { systemText } from '@/lib/missionSystem';
@@ -46,14 +47,15 @@ export default function MissionsPage() {
     if (loaded && tab === 'missions' && found) document.querySelector(`[data-mission-id="${found}"]`)?.scrollIntoView({ block: 'center' });
   }, [loaded, tab, found]);
   const today = todayISO();
+  const now = useNow();
   const deposits = useMemo(() => ownDeposits(entries, missions), [entries, missions]);
   const rows = useMemo(
     () =>
       missions
-        .map((m) => ({ m, p: missionProgress(m, bets, today, deposits) }))
+        .map((m) => ({ m, p: missionProgress(m, bets, today, deposits, now) }))
         // what needs something first: done (claim it), then waiting, then active by nearest end (the finished ones have their own order)
-        .sort((a, b) => STATE_ORDER.indexOf(a.p.state) - STATE_ORDER.indexOf(b.p.state) || (a.p.state === 'active' ? a.p.daysLeft - b.p.daysLeft : b.p.daysLeft - a.p.daysLeft)),
-    [missions, bets, today, deposits],
+        .sort((a, b) => STATE_ORDER.indexOf(a.p.state) - STATE_ORDER.indexOf(b.p.state) || (a.p.state === 'active' ? byDue(a.p, b.p) : b.p.daysLeft - a.p.daysLeft)),
+    [missions, bets, today, deposits, now],
   );
   const going = rows.filter((r) => !isFinished(r.p.state));
   const over = rows.filter((r) => isFinished(r.p.state)).sort((a, b) => b.m.endDate.localeCompare(a.m.endDate) || b.m.createdAt.localeCompare(a.m.createdAt));
@@ -181,8 +183,9 @@ function MissionCard({ m, p, today, found, onEdit, onBuild }: { m: Mission; p: M
               {STATE_LABEL[p.state]}
             </span>
             <span className="text-sm font-semibold text-zinc-100">{m.book}</span>
-            <span className="text-xs text-zinc-500">
-              {formatDate(m.startDate)} to {formatDate(m.endDate)}
+            <span className="text-xs text-zinc-500" data-testid="mission-dates">
+              {formatDate(m.startDate)}
+              {m.startTime && ` ${m.startTime}`} {m.endTime ? `· ${dueText(m, today)}` : `to ${formatDate(m.endDate)}`}
             </span>
           </div>
           <p className="mt-1 text-sm text-zinc-200 [overflow-wrap:anywhere]" data-testid="mission-task">
@@ -354,6 +357,9 @@ function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void }) {
   const [gameDate, setGameDate] = useState(edit?.gameDate ? formatDate(edit.gameDate) : '');
   const [start, setStart] = useState(formatDate(edit?.startDate ?? today));
   const [end, setEnd] = useState(formatDate(edit?.endDate ?? addDays(today, 7)));
+  // BT-310: an hour on each, or the whole day
+  const [startTime, setStartTime] = useState(edit?.startTime ?? '');
+  const [endTime, setEndTime] = useState(edit?.endTime ?? '');
   const [reward, setReward] = useState(edit?.rewardAmount ? String(edit.rewardAmount) : '');
   const [rewardMoney, setRewardMoney] = useState<Money>(edit?.rewardMoney ?? 'bonus');
   const [error, setError] = useState('');
@@ -388,6 +394,8 @@ function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void }) {
     const s = parseDateInput(start);
     const e = parseDateInput(end);
     if (!s || !e) return setError('Start and end must be dd/mm/yyyy');
+    const [st, et] = [startTime, endTime].map((x) => (x.trim() ? parseTimeInput(x) : ''));
+    if (st == null || et == null) return setError('The hours must be like 18:00');
     const r = parseNumber(reward);
     if (!lossBack && (r == null || r <= 0)) return setError('Reward must be a number above 0');
     const pct = lossBack ? parseNumber(backPct) : null;
@@ -397,7 +405,7 @@ function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void }) {
     setSaving(true);
     setError('');
     try {
-      await saveMission({ book: book.trim(), counts, task: task.trim(), targetKind: lossBack ? 'loss-back' : targetKind, target: t, sport: sport.trim(), league: league.trim(), minOdds: o, betType: betType || null, noCashOut, minStake: ms, minLegs: nl, minLegOdds: lo, situation, market: market.trim(), game: game.trim(), gameDate: gd, startDate: s, endDate: e, ...(lossBack ? {} : { rewardAmount: r! }), rewardMoney, backPct: pct, backUpTo: cap }, edit?.id);
+      await saveMission({ book: book.trim(), counts, task: task.trim(), targetKind: lossBack ? 'loss-back' : targetKind, target: t, sport: sport.trim(), league: league.trim(), minOdds: o, betType: betType || null, noCashOut, minStake: ms, minLegs: nl, minLegOdds: lo, situation, market: market.trim(), game: game.trim(), gameDate: gd, startDate: s, endDate: e, startTime: st || null, endTime: et || null, ...(lossBack ? {} : { rewardAmount: r! }), rewardMoney, backPct: pct, backUpTo: cap }, edit?.id);
       notify(edit ? 'Mission saved' : 'Mission added');
       onClose();
     } catch (err) {
@@ -461,7 +469,7 @@ function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void }) {
         <L label="What to do *">
           <input className="field" value={task} onChange={(e) => setTask(e.target.value)} aria-label="What to do" placeholder={lossBack ? 'lose this week, get 10% back' : 'bet R$ 100 on NBA for a R$ 20 bonus'} maxLength={200} />
         </L>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-[4fr_5fr] gap-3">
           {lossBack ? (
             <div className="grid grid-cols-2 gap-3">
               <L label="Back % *">
@@ -487,10 +495,16 @@ function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void }) {
           )}
           <div className="grid grid-cols-2 gap-3">
             <L label="Start">
-              <DateField value={start} onChange={setStart} aria-label="Start" />
+              <span className="flex gap-1">
+                <DateField value={start} onChange={setStart} aria-label="Start" className="flex-1" />
+                <HourBox value={startTime} onChange={setStartTime} label="Opening hour" title="The hour it starts, like 10:00; empty: the whole day counts. On that day a bet counts by when you saved it in the app." />
+              </span>
             </L>
             <L label="End">
-              <DateField value={end} onChange={setEnd} aria-label="End" />
+              <span className="flex gap-1">
+                <DateField value={end} onChange={setEnd} aria-label="End" className="flex-1" />
+                <HourBox value={endTime} onChange={setEndTime} label="Due hour" title="The hour it is due, like 18:00; empty: the whole day counts. On that day a bet counts by when you saved it in the app." />
+              </span>
             </L>
           </div>
         </div>
@@ -565,6 +579,23 @@ function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void }) {
         </div>
       </form>
     </div>
+  );
+}
+
+/** An hour beside a date; "18" or "18h30" becomes "18:00" or "18:30" when it is left. */
+function HourBox({ value, onChange, label, title }: { value: string; onChange(v: string): void; label: string; title: string }) {
+  const bad = value.trim() !== '' && !parseTimeInput(value);
+  return (
+    <input
+      className={`field w-[3.25rem] shrink-0 px-1 text-center text-[13px] leading-5 ${bad ? 'border-red-500' : ''}`}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      onBlur={() => onChange(parseTimeInput(value) ?? value)}
+      aria-label={label}
+      aria-invalid={bad || undefined}
+      placeholder="hour"
+      title={title}
+    />
   );
 }
 
