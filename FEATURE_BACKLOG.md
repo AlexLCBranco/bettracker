@@ -38,24 +38,6 @@ A batch from the owner (2026-12-28, Claude chat, 24 numbered notes with pictures
 
 A batch from the owner (2026-12-28, Claude chat): missions he described one by one, all hypothetical ("its all hypotheticals man let me just go through scenarios and u add dtuff to the backlog"), then a list of other kinds of missions books run, written by Claude from general knowledge and not checked against his books, to which he said "add all these in". His words are in quotes. Every new condition and target below is off / absent on the missions already saved, and the hand (bets put on or taken off a mission) still wins over every rule.
 
-### BT-308 — Missions' own stats and graph, like the PPs'
-**In short:** The Missions page gets a Stats tab: how each system and each tier of picks did, mission by mission and over all of them, with a graph over time.
-**Why (owner, 2026-12-28):** "oh yeah the history / ananlytics side hows that gonna work" … "like with the pps it has its own little graph and stuff". Nothing of missions is in Analytics, and BT-306 only says which system a mission used.
-**What:**
-1. Needs BT-306 (the builder): a mission built there keeps its picks, their tiers and its system for good (BT-306's point 8), and its bets carry `source` of kind `mission`. A mission typed without the builder has money lines only (points 3 and 6).
-2. Where: a new `src/lib/missionStats.ts` (pure, tested), `src/components/MissionStats.tsx`, a second tab on `/missions` ("Missions" · "Stats", a view of `useView`). Modelled on `src/lib/ppStats.ts` and `src/components/pp/PPStats.tsx`: same table looks, same "-" with nothing settled, a period (from / to) as there.
-3. At the top, the total: missions run, claimed and expired, and the plus/minus of all missions together, drawn as a sum: the bets' net + bonus claimed = "Plus/minus with the bonus" (owner, 2026-12-28: "systems used and total plus minus from misions best systems in plus minus worst systems in plus minus everything").
-3a. Per system (Anchor, Round robin pairs, Round robin triples, All in, No system), only the systems used: times used, missions claimed and expired, bets and how many won, staked, the bets' net, bonus claimed, and its plus/minus with the bonus. Ordered by that plus/minus, best first; the first line is marked "Best" and the last "Worst" once two systems have settled bets. A click on a column's heading orders by it.
-4. Per tier, Major-major and Major: picks settled, hit rate, the average chance the odds implied (1 / odds) and the difference, as the PP stats' tier table: whether what he believes works in volume.
-5. "Lost by one": per mission, the pick that was the only loser of combinations otherwise complete, most first ("Barcelona ML killed 4").
-6. Per book: missions, claimed, bonus claimed, net with the bonus.
-7. The graph: one point per mission, oldest first: the hit rate of each tier (two lines, as the PP chart), and under it the running "Net with the bonus". Pointing at a point names the mission; a click opens its card.
-8. A finished mission's card (claimed or expired) keeps its system, picks and results, so one can be looked at again later; finished cards fold under a "Finished" heading with the newest first.
-9. Real-money and bonus mission bets stay ordinary bets: in the Bets log and in every total and record as today (the H$ ones are out of the log, BT-312, and are counted here in H$, apart). This tab adds nothing to Analytics and takes nothing out of it; CLAUDE.md's Missions line says so.
-**Chosen in Claude chat, not yet confirmed by the owner:** the tier, lost-by-one and per-book tables (taken from the PP stats); a claimed bonus counted at its face value in the plus/minus, one kind of money never added to another; that mission bets stay in the normal W/L record (he was asked "stay in, or out like ladders" and answered only that he wants its own graph like the PPs).
-**Tests:** unit: each table over two missions of different systems; a pick's hit rate against its implied chance; lost by one; nothing settled gives "-". e2e: log an Anchor mission, settle its bets, the Stats tab shows its line and a point on the graph.
-**Estimate:** build ~90 min · suite ~3 min
-
 ### BT-309 — A mission's bonus followed into the PP batch it paid for
 **In short:** A PP batch placed with a mission's bonus says which mission, and the mission's plus/minus then counts what that batch really paid, not the bonus's face value.
 **Why (owner, 2026-12-28, told that BT-308 counts a claimed bonus at face value):** "if its a bonus payout then its a 99% chance it will go towards a pp batch".

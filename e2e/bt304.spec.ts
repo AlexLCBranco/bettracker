@@ -1,5 +1,5 @@
 // BT-304: a mission whose target is a deposit: the real money he inserts at that book in the Bankroll fills it.
-import { expect, newMission, saved, test } from './helpers';
+import { expect, newMission, openFinishedMissions, saved, test } from './helpers';
 
 test('BT-304: money inserted at the book fills a deposit mission, and its own reward does not', async ({ page, request, tag }) => {
   const m = await newMission(page, tag, '100', async (form) => {
@@ -34,6 +34,7 @@ test('BT-304: money inserted at the book fills a deposit mission, and its own re
   await expect(progress).toContainText(/R\$\s100,00 of R\$\s100,00 deposited/);
   if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-304b.png` });
   await m.getByRole('button', { name: 'Claim', exact: true }).click();
+  await openFinishedMissions(page);
   await expect(m.getByTestId('mission-state')).toHaveText('Claimed');
   await expect(progress).toContainText(/R\$\s100,00 of R\$\s100,00 deposited/);
   await saved(page);

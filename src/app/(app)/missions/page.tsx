@@ -8,12 +8,15 @@ import { useApp } from '@/components/AppProvider';
 import { Autocomplete } from '@/components/Autocomplete';
 import { DateField } from '@/components/DateField';
 import { MissionBuilder } from '@/components/MissionBuilder';
+import { MissionStats } from '@/components/MissionStats';
 import { MONEY_OPTION_LABEL, MONEY_TEXT } from '@/components/moneyStyle';
+import { useView } from '@/components/useView';
 import { addDays, formatDate, parseDateInput, todayISO } from '@/lib/dates';
 import { betLabel } from '@/lib/dutch';
 import { conditionsText, COUNTS_LABEL, countsText, lossBackText, MISSION_COUNTS, missionProgress, ownDeposits, progressText, rewardOf, rewardText, STATE_LABEL, timeLeftText, type Mission, type MissionCounts, type MissionInput, type MissionProgress, type MissionState, type TargetKind } from '@/lib/missions';
-import type { BuildDraft, System } from '@/lib/missionBuild';
-import { systemBets, systemText } from '@/lib/missionSystem';
+import { TIER_LABEL, type BuildDraft, type System } from '@/lib/missionBuild';
+import { cardSystems, isFinished } from '@/lib/missionStats';
+import { systemText } from '@/lib/missionSystem';
 import { formatMoney, formatOdds, MONEY_SYMBOL, ownProfit, parseNumber } from '@/lib/money';
 import { SITUATION_VIEW_LABEL } from '@/lib/situation';
 import { BET_TYPES, MONEY, RESULT_LABEL, SITUATIONS, type Bet, type BetType, type Money, type Situation } from '@/lib/types';
@@ -26,7 +29,7 @@ const STATE_STYLE: Record<MissionState, string> = {
   nothing: 'bg-zinc-700/60 text-zinc-300',
   expired: 'bg-red-400/20 text-red-200',
 };
-const STATE_ORDER: MissionState[] = ['done', 'waiting', 'active', 'claimed', 'nothing', 'expired'];
+const STATE_ORDER: MissionState[] = ['done', 'waiting', 'active'];
 
 export default function MissionsPage() {
   const { missions, bets, entries, loaded, saveMission, notify } = useApp();
@@ -34,15 +37,36 @@ export default function MissionsPage() {
   // BT-306: the mission whose bets are being built, and the picks as each builder was left (the server has them a moment later)
   const [building, setBuilding] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Record<string, BuildDraft>>({});
+  // BT-308: the Stats tab, the finished cards' fold, and the card a point of the graph was clicked for
+  const [tab, setTab] = useView<'missions' | 'stats'>('tab', 'missions');
+  const [finished, setFinished] = useView('finished', false);
+  const [found, setFound] = useView<string | null>('found', null);
+  useEffect(() => {
+    if (loaded && tab === 'missions' && found) document.querySelector(`[data-mission-id="${found}"]`)?.scrollIntoView({ block: 'center' });
+  }, [loaded, tab, found]);
   const today = todayISO();
   const deposits = useMemo(() => ownDeposits(entries, missions), [entries, missions]);
   const rows = useMemo(
     () =>
       missions
         .map((m) => ({ m, p: missionProgress(m, bets, today, deposits) }))
-        // what needs something first: done (claim it), then active by nearest end, then the finished ones
+        // what needs something first: done (claim it), then waiting, then active by nearest end (the finished ones have their own order)
         .sort((a, b) => STATE_ORDER.indexOf(a.p.state) - STATE_ORDER.indexOf(b.p.state) || (a.p.state === 'active' ? a.p.daysLeft - b.p.daysLeft : b.p.daysLeft - a.p.daysLeft)),
     [missions, bets, today, deposits],
+  );
+  const going = rows.filter((r) => !isFinished(r.p.state));
+  const over = rows.filter((r) => isFinished(r.p.state)).sort((a, b) => b.m.endDate.localeCompare(a.m.endDate) || b.m.createdAt.localeCompare(a.m.createdAt));
+  const openCard = (id: string) => {
+    setTab('missions');
+    if (over.some((r) => r.m.id === id)) setFinished(true);
+    setFound(id);
+  };
+  const cards = (list: typeof rows, testId: string) => (
+    <div className="grid gap-3 xl:grid-cols-2" data-testid={testId}>
+      {list.map(({ m, p }) => (
+        <MissionCard key={m.id} m={m} p={p} today={today} found={found === m.id} onEdit={() => setForm({ edit: m, key: Date.now() })} onBuild={() => setBuilding(m.id)} />
+      ))}
+    </div>
   );
   const built = rows.find((r) => r.m.id === building);
   const leave = (m: Mission, draft: BuildDraft, changed: boolean) => {
@@ -62,16 +86,43 @@ export default function MissionsPage() {
           New mission
         </button>
       </div>
-      {rows.length === 0 ? (
+      <div role="tablist" aria-label="Missions" className="flex items-center gap-1 border-b border-zinc-800">
+        {(['missions', 'stats'] as const).map((t) => (
+          <button
+            key={t}
+            role="tab"
+            aria-selected={tab === t}
+            className={`-mb-px border-b-2 px-3 py-1.5 text-sm ${tab === t ? 'border-emerald-500 font-semibold text-white' : 'border-transparent text-zinc-400 hover:text-white'}`}
+            onClick={() => {
+              if (t === tab) return;
+              setTab(t);
+              setFound(null);
+            }}
+          >
+            {t === 'missions' ? 'Missions' : 'Stats'}
+          </button>
+        ))}
+      </div>
+      {tab === 'stats' ? (
+        <MissionStats openCard={openCard} />
+      ) : rows.length === 0 ? (
         <section className="card">
           <p className="py-10 text-center text-sm text-zinc-500">No missions yet. Start one with “New mission”.</p>
         </section>
       ) : (
-        <div className="grid gap-3 xl:grid-cols-2" data-testid="missions">
-          {rows.map(({ m, p }) => (
-            <MissionCard key={m.id} m={m} p={p} today={today} onEdit={() => setForm({ edit: m, key: Date.now() })} onBuild={() => setBuilding(m.id)} />
-          ))}
-        </div>
+        <>
+          {going.length > 0 && cards(going, 'missions')}
+          {over.length > 0 && (
+            <section className="space-y-3">
+              <h2>
+                <button className="text-sm font-semibold text-zinc-300 hover:text-white" aria-expanded={finished} onClick={() => setFinished((o) => !o)} data-testid="missions-finished-toggle">
+                  {finished ? '▾' : '▸'} Finished <span className="font-normal text-zinc-500">· {over.length}</span>
+                </button>
+              </h2>
+              {finished && cards(over, 'missions-finished')}
+            </section>
+          )}
+        </>
       )}
       {built && <MissionBuilder key={built.m.id} mission={built.m} left={built.p.left} draft={drafts[built.m.id] ?? built.m.build?.draft ?? null} onClose={(draft, changed) => leave(built.m, draft, changed)} />}
       {form && <MissionForm key={form.key} edit={form.edit} onClose={() => setForm(null)} />}
@@ -81,11 +132,11 @@ export default function MissionsPage() {
 
 const betLine = (b: Bet) => `${formatDate(b.placedDate).slice(0, 5)} · ${(b.betText || betLabel(b) || 'bet').slice(0, 70)}`;
 
-function MissionCard({ m, p, today, onEdit, onBuild }: { m: Mission; p: MissionProgress<Bet>; today: string; onEdit(): void; onBuild(): void }) {
+function MissionCard({ m, p, today, found, onEdit, onBuild }: { m: Mission; p: MissionProgress<Bet>; today: string; found: boolean; onEdit(): void; onBuild(): void }) {
   const { bets, saveMission, removeMission, claimMission, unclaimMission, notify } = useApp();
   const [open, setOpen] = useState(false);
-  const systems = useMemo(() => systemBets(m, bets), [m, bets]);
-  const [shown, setShown] = useState<System | null>(null);
+  const systems = useMemo(() => cardSystems(m, bets), [m, bets]);
+  const [shown, setShown] = useState<System | null>(found ? (systems[0]?.system ?? null) : null);
   const [pick, setPick] = useState('');
   const [busy, setBusy] = useState(false);
   const conditions = conditionsText(m);
@@ -121,7 +172,7 @@ function MissionCard({ m, p, today, onEdit, onBuild }: { m: Mission; p: MissionP
   };
 
   return (
-    <section className="card space-y-2 p-4" data-testid="mission" data-mission-id={m.id} data-state={p.state}>
+    <section className={`card space-y-2 p-4 ${found ? 'ring-1 ring-sky-400/60' : ''}`} data-found={found || undefined} data-testid="mission" data-mission-id={m.id} data-state={p.state}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
@@ -183,13 +234,29 @@ function MissionCard({ m, p, today, onEdit, onBuild }: { m: Mission; p: MissionP
           )}
         </div>
       </div>
-      {systems.map(({ system, bets: made }) => (
+      {systems.map(({ system, bets: made, picks }) => (
         <div key={system} className="text-xs" data-testid="mission-system">
           <button className="text-zinc-300 hover:text-white" aria-expanded={shown === system} onClick={() => setShown((s) => (s === system ? null : system))}>
             {shown === system ? '▾' : '▸'} {systemText(system, made)}
           </button>
-          {shown === system && (
-            <ul className="mt-1 space-y-0.5">
+          {shown === system && picks.length > 0 && (
+            <ul className="mt-1 space-y-0.5" aria-label="Picks">
+              {picks.map(({ pick: x, odds, result }) => (
+                <li key={`${x.id} ${x.selection}`} className="flex items-start justify-between gap-2" data-testid="mission-system-pick">
+                  <span className="min-w-0 text-zinc-200 [overflow-wrap:anywhere]">
+                    {x.tier && <span className="text-zinc-500">{TIER_LABEL[x.tier]} · </span>}
+                    {x.selection}
+                  </span>
+                  <span className="flex shrink-0 items-center gap-2 tabular-nums">
+                    <span className={result === 'won' ? 'text-emerald-300' : result === 'lost' ? 'text-red-300' : 'text-zinc-500'}>{result ? RESULT_LABEL[result] : 'No bet left'}</span>
+                    <span className="text-zinc-400">{formatOdds(odds)}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {shown === system && made.length > 0 && (
+            <ul className="mt-1 space-y-0.5 border-t border-zinc-800 pt-1" aria-label="Bets">
               {made.map((b) => (
                 <li key={b.id} className="flex items-start justify-between gap-2" data-testid="mission-system-bet">
                   <span className="min-w-0 text-zinc-300 [overflow-wrap:anywhere]">{b.betText || betLabel(b)}</span>

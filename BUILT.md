@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-29
+- BT-308 — Missions' own stats and graph (v0.352.0)
+  A Stats tab on the Missions page: the plus/minus of all missions with the bonus, each system, tier and book, the picks that lost a combination alone, and a graph mission by mission; claimed and expired cards are folded under "Finished" and keep their picks and results.
 - BT-307 — The builder offers the systems that fit the mission (v0.351.0)
   With the picks typed, the builder shows the four systems side by side (bets, stakes, what a win pays, what comes back if every pick wins or one loses); one that breaks the mission's rules says why and cannot be taken.
 - BT-306 — A mission's system builder: Anchor, Round robin, All in (v0.350.0)

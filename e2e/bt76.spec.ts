@@ -1,7 +1,7 @@
 // BT-76: missions. Create one → a matching bet moves its progress → bets go on and off by hand → done → Claim puts
 // the bonus into the bankroll once → undo takes it out; the Bets row's mark and the top bar's "ending soon" count.
 import type { APIRequestContext, Page } from '@playwright/test';
-import { createBet, expect, saved, test, viewMenu } from './helpers';
+import { createBet, expect, openFinishedMissions, saved, test, viewMenu } from './helpers';
 
 /** The app's "today" in the browser's time zone (America/Sao_Paulo; the day starts at 05:00, src/lib/dates.ts). */
 const appToday = () => new Date(Date.now() - 5 * 3_600_000).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
@@ -70,6 +70,7 @@ test('BT-76: a mission fills from matching bets, is claimed once into the bankro
   await expect(m.getByTestId('mission-state')).toHaveText('Done');
   await expect(m.getByTestId('mission-progress')).toContainText(/R\$\s100,00 of R\$\s100,00/);
   await m.getByRole('button', { name: 'Claim', exact: true }).click();
+  await openFinishedMissions(page);
   await expect(m.getByTestId('mission-state')).toHaveText('Claimed');
   await expect(m.getByRole('button', { name: 'Claim', exact: true })).toHaveCount(0);
   await saved(page);
@@ -93,6 +94,7 @@ test('BT-76: a mission fills from matching bets, is claimed once into the bankro
   expect(await rewards(request, tag)).toHaveLength(1);
   // it survives a reload
   await page.reload();
+  await openFinishedMissions(page);
   await expect(m.getByTestId('mission-state')).toHaveText('Claimed');
 });
 

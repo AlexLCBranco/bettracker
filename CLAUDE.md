@@ -191,6 +191,8 @@ the whole website, but a redesign wider than a backlog item asks for is talked t
   Its system builder (BT-306, `src/lib/missionSystem.ts`, window `src/components/MissionBuilder.tsx`; stake missions only) makes ordinary bets with `source` of kind `mission` (which only links); a bet is refused with the rule's own words (`missReasons`, the same generator as `matchesMission`).
   The picks, their tiers (his to choose, never suggested) and the systems logged stay on the mission (`build`, `src/lib/missionBuild.ts`), for good: never cleaned up with the bets.
   Every system is offered as a line, made and priced first (BT-307, `systemFigures`); one with a bet the mission refuses (`whyNot`) cannot be taken, and none is marked as the best.
+  The Stats tab (BT-308, `src/lib/missionStats.ts`, `src/components/MissionStats.tsx`) is all there is of missions in figures: nothing of it is in Analytics, and real-money and bonus mission bets stay ordinary bets in the log, every total and the record. There a bet is on ONE mission (`missionRuns`: the one it was built for, else the first it counts for), so every table adds up to the total;
+  a claimed bonus counts at its face value, H$ always apart. A leg finds its pick by its text (`pickOf`). Finished cards (`isFinished`) are folded.
   A claim inserts the reward into the bankroll once
   (`claimMission` in `src/lib/server/db.ts`); missions never change the Bets or Analytics totals.
 - A pick's league (BT-301, `src/lib/league.ts`): `league` on the leg, a solo's too; read by a mission's League condition only. Missing in a form = not typed: it is filled in from My Slate's matches (`leagueOf` of `useGameNight`), both teams found, never guessed, never for the games a saved bet was opened with;

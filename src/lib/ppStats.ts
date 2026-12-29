@@ -18,7 +18,7 @@ export interface HitRow {
   implied: number | null;
 }
 
-function row(key: string, label: string, legs: PPLeg[]): HitRow {
+export function hitRow(key: string, label: string, legs: { result: string; odds: number }[]): HitRow {
   const won = legs.filter((l) => l.result === 'won');
   const lost = legs.filter((l) => l.result === 'lost');
   const settled = [...won, ...lost];
@@ -46,7 +46,7 @@ export function tierStats(batches: PPBatch[]): HitRow[] {
       groups.get(normalize(n))!.legs.push(l);
     }
   }
-  return [...groups.entries()].map(([k, g]) => row(k, g.label, g.legs));
+  return [...groups.entries()].map(([k, g]) => hitRow(k, g.label, g.legs));
 }
 
 /**
@@ -73,7 +73,7 @@ export function legBreakdown(batches: PPBatch[], by: 'sport' | 'market'): HitRow
     if (!groups.has(k)) groups.set(k, { label: v || 'Not set', legs: [] });
     groups.get(k)!.legs.push(l);
   }
-  return [...groups.entries()].map(([k, g]) => row(k, g.label, g.legs)).sort((a, b) => b.won + b.lost - (a.won + a.lost) || a.label.localeCompare(b.label));
+  return [...groups.entries()].map(([k, g]) => hitRow(k, g.label, g.legs)).sort((a, b) => b.won + b.lost - (a.won + a.lost) || a.label.localeCompare(b.label));
 }
 
 export interface LostByOne {

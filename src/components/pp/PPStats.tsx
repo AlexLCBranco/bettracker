@@ -107,8 +107,10 @@ function Fig({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
-const COLORS = ['#34d399', '#60a5fa', '#f472b6', '#fbbf24', '#a78bfa', '#f87171', '#2dd4bf'];
-const AXIS = '#a1a1aa';
+export const COLORS = ['#34d399', '#60a5fa', '#f472b6', '#fbbf24', '#a78bfa', '#f87171', '#2dd4bf'];
+export const AXIS = '#a1a1aa';
+
+export const TOOLTIP = { background: '#18181b', border: '1px solid #3f3f46', borderRadius: 8, color: '#f4f4f5' };
 
 /** The research over all batches in a date range. */
 export function AcrossBatches({ batches }: { batches: PPBatch[] }) {
@@ -155,7 +157,7 @@ export function AcrossBatches({ batches }: { batches: PPBatch[] }) {
                   <XAxis dataKey="date" tickFormatter={formatShortDate} stroke={AXIS} tick={{ fill: AXIS, fontSize: 11 }} tickLine={false} />
                   <YAxis domain={[0, 100]} stroke={AXIS} tick={{ fill: AXIS, fontSize: 11 }} tickLine={false} width={40} tickFormatter={(v: number) => `${v}%`} />
                   <Tooltip
-                    contentStyle={{ background: '#18181b', border: '1px solid #3f3f46', borderRadius: 8, color: '#f4f4f5' }}
+                    contentStyle={TOOLTIP}
                     labelFormatter={(d, p) => `${(p?.[0]?.payload as { name?: string } | undefined)?.name ?? ''} · ${formatDate(String(d))}`}
                     formatter={(v, name) => [v == null ? '-' : `${v}%`, String(name)]}
                   />

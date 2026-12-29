@@ -1,5 +1,5 @@
 // BT-305: a loss-back mission: no target; when it is over and every bet is settled, a part of the net loss is claimed.
-import { createBet, expect, saved, test } from './helpers';
+import { createBet, expect, openFinishedMissions, saved, test } from './helpers';
 
 test('BT-305: lose R$ 100 on a 10% loss-back, and Claim puts R$ 10 in once it is over', async ({ page, request, tag }) => {
   await page.goto('/missions');
@@ -52,6 +52,7 @@ test('BT-305: lose R$ 100 on a 10% loss-back, and Claim puts R$ 10 in once it is
   await expect(m.getByTestId('mission-bet')).toContainText(/Lost-R\$\s100,00/);
   if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-305b.png` });
   await m.getByRole('button', { name: 'Claim', exact: true }).click();
+  await openFinishedMissions(page);
   await expect(state).toHaveText('Claimed');
   await saved(page);
   const paid = async () => ((await (await request.get('/api/money')).json()) as { book: string; amount: number; money: string }[]).filter((e) => e.book === tag).map((e) => [e.amount, e.money]);
@@ -61,6 +62,7 @@ test('BT-305: lose R$ 100 on a 10% loss-back, and Claim puts R$ 10 in once it is
   const late = await createBet(request, { betText: `${tag} late`, book: tag, stake: 100, odds: 3, result: 'won' });
   expect((await request.patch(`/api/missions/${id}`, { data: { added: [late.id] } })).ok()).toBe(true);
   await page.reload();
+  await openFinishedMissions(page);
   await expect(progress).toContainText(/Net \+R\$\s100,00 · paid R\$\s10,00/);
   expect(await paid()).toEqual([[10, 'real']]);
   await m.getByRole('button', { name: 'Undo claim' }).click();

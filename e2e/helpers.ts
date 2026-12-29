@@ -167,6 +167,14 @@ export async function newMission(page: Page, tag: string, target: string, fill: 
   return page.getByTestId('mission').filter({ hasText: tag });
 }
 
+/** BT-308: the claimed, expired and "nothing to claim" missions are folded under "Finished". */
+export async function openFinishedMissions(page: Page) {
+  const fold = page.getByTestId('missions-finished-toggle');
+  await expect(fold).toBeVisible();
+  if ((await fold.getAttribute('aria-expanded')) === 'false') await fold.click();
+  await expect(page.getByTestId('missions-finished')).toBeVisible();
+}
+
 /** BT-306: types picks in a mission's "Build the bets" window, from its first row on. */
 export async function addPicks(box: Locator, picks: [tier: string, selection: string, odds: string][]) {
   for (const [i, [tier, selection, odds]] of picks.entries()) {
