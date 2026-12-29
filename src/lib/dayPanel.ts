@@ -3,7 +3,9 @@
 // and the whiteboard's betkit draw for that day (`dayRows`, src/lib/dayCards.ts). Pure: the panel only draws this.
 
 import { CARD_GAP, CARD_WIDTH } from './cardLayout';
+import { drawnCards, type BetCard, type CardOptions } from './cards';
 import { dayRows, rowResult } from './dayCards';
+import { gameGroups, orderRows, type DayOrder, type GameHead, type OrderContext } from './dayOrder';
 import { chainDutchIds, dutchWithShots, groupRows, type BetRow } from './dutch';
 import { formatMoney, profitMoney } from './money';
 import { bankedItems, chainsOf, type BankedItem } from './rollover';
@@ -29,6 +31,14 @@ export function panelColumns(windowWidth: number, cards: number): number {
   const fit = windowWidth >= panelWidth(3) + LEAVE ? 3 : 2;
   return cards === 0 ? 2 : Math.max(1, Math.min(fit, cards));
 }
+
+/** BT-314: the panel's two looks. */
+export const PANEL_LOOKS = ['rows', 'cards'] as const;
+export type PanelLook = (typeof PANEL_LOOKS)[number];
+export const readLook = (v: unknown): PanelLook => (v === 'cards' ? 'cards' : 'rows');
+
+/** The panel's width with rows: as wide as they read well, leaving the calendar in view where there is room for both. */
+export const rowsWidth = (windowWidth: number) => Math.min(windowWidth, Math.max(760, Math.min(1040, windowWidth - LEAVE)));
 
 export interface PanelRow {
   row: BetRow;
@@ -85,6 +95,27 @@ function amountsOf({ row, settled, net }: PanelRow, all: Bet[], unitsView: boole
     out.net = { value, text: netText(row, value, unitsView) };
   }
   return out;
+}
+
+/** BT-314: a bet as a row of the panel: what its card says and the card's amounts. */
+export interface PanelLine {
+  row: PanelRow;
+  card: BetCard;
+  amounts: CardAmounts;
+  /** The line over a game's first bet, with the order on "By game". */
+  head?: GameHead;
+}
+
+/** The day's rows in the order picked, two identical bets as one. */
+export function panelLines(rows: PanelRow[], date: string, all: Bet[], order: DayOrder, ctx: OrderContext, o: CardOptions = {}): PanelLine[] {
+  const own = rows.map((r) => r.row);
+  const groups: { head?: GameHead; rows: BetRow[] }[] = order === 'game' ? gameGroups(own, ctx) : [{ rows: orderRows(own, order, date, ctx) }];
+  return groups.flatMap((g) =>
+    drawnCards(g.rows, { ...o, all }).map(({ row: drawn, card }, i) => {
+      const row = rows.find((r) => r.row === drawn)!;
+      return { row, card, amounts: cardAmounts(row, all, !!o.unitsView, card.times), ...(i === 0 && g.head ? { head: g.head } : {}) };
+    }),
+  );
 }
 
 /** Every day that has a bet, oldest first ("YYYY-MM-DD"). */

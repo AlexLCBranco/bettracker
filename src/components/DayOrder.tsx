@@ -2,45 +2,26 @@
 
 // BT-203: "Order: by game" on a day's band: one choice for every day, a step of ← →, kept in this browser.
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { DAY_ORDERS, ORDER_LABEL, readOrder, type DayOrder } from '@/lib/dayOrder';
-import { useView } from './useView';
-
-const STORE = 'bettracker.day-order';
-const never = () => () => {};
-const load = () => {
-  try {
-    return localStorage.getItem(STORE);
-  } catch {
-    return null;
-  }
-};
+import { useKeptView } from './useKeptView';
 
 export interface OrderControl {
   order: DayOrder;
+  /** The order it opens on: any other choice is lit. */
+  usual: DayOrder;
   pick(o: DayOrder): void;
 }
 
-export function useDayOrder(): OrderControl {
-  // undefined while the server's page is taken over: nothing is known yet, so nothing is kept
-  const kept = useSyncExternalStore<string | null | undefined>(never, load, () => undefined);
-  const [order, setOrder] = useView<DayOrder>('day-order', readOrder(kept));
-  const ready = kept !== undefined;
-  // the view starts with what was kept, so ← goes back to that and not to what is kept later
-  useEffect(() => {
-    if (ready) setOrder((o) => o, 'quiet');
-  }, [ready, setOrder]);
-  useEffect(() => {
-    if (!ready) return;
-    try {
-      localStorage.setItem(STORE, order);
-    } catch {
-      // full or blocked: a reload starts with today's order
-    }
-  }, [ready, order]);
-  return { order, pick: useCallback((o) => setOrder(o), [setOrder]) };
+function useOrder(name: string, store: string, usual: DayOrder): OrderControl {
+  const [order, setOrder] = useKeptView<DayOrder>(name, store, (kept) => readOrder(kept, usual));
+  return { order, usual, pick: useCallback((o) => setOrder(o), [setOrder]) };
 }
+/** The Bets page's choice. */
+export const useDayOrder = () => useOrder('day-order', 'bettracker.day-order', 'added');
+/** BT-314: the Calendar's day panel's own choice. */
+export const usePanelOrder = () => useOrder('panel-order', 'bettracker.panel-order', 'start');
 
 const WIDTH = 176;
 
@@ -78,7 +59,7 @@ export function DayOrderButton({ control }: { control: OrderControl }) {
       <button
         ref={button}
         type="button"
-        className={`ml-2 rounded px-1 text-[10px] font-semibold leading-4 ${control.order === 'added' ? 'text-zinc-500 hover:bg-zinc-800 hover:text-white' : 'bg-sky-500/25 text-sky-100'}`}
+        className={`ml-2 rounded px-1 text-[10px] font-semibold leading-4 ${control.order === control.usual ? 'text-zinc-500 hover:bg-zinc-800 hover:text-white' : 'bg-sky-500/25 text-sky-100'}`}
         title="The order of each day's bets, the same for every day"
         aria-haspopup="menu"
         aria-expanded={open}

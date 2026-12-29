@@ -40,20 +40,6 @@ A batch from the owner (2026-12-28, Claude chat): missions he described one by o
 
 From the owner's batch of 2026-12-28 (Claude chat, 18 items with pictures).
 
-### BT-314 — The calendar's day view as rows, not cards
-**In short:** A day opened from the calendar shows one line per bet with the result first, so the whole night reads at a glance; the cards stay one click away.
-**Batch:** D
-**Why (owner, 2026-12-28, picture of Sun 27 Dec, 17 bets as cards):** "cards in here is stupid gimme some other options where seeing every bet and the result is quicker". He picked rows. On the order: "i should be able to order them with the same usual options but by default its by earliest to latest in that day". On grouping by game: "i would have to see how it looks first".
-**What:**
-1. Where: `src/components/DayPanel.tsx`. The header (figures, links, the day's note) stays.
-2. Under it the bets are rows, the look the whiteboard already draws (`src/betkit/Rows.tsx` through the same data, `drawnCards`): no second design. One line per bet: the result word first, coloured (Won, Lost, Open, Dead, Cashed…), then the pick, "×2" and the tags, the odds, the stake, what it made or has banked. Columns line up down the panel; nothing is cut with "…", a long pick wraps.
-3. Legs, a dutch's splits and a ladder's rungs are folded under their line; a click on the line opens them.
-4. At the panel's top right, the Bets page's order menu (`DayOrder`, with BT-313's two), its own choice for this panel, remembered. It opens on "By start time", earliest game first. "By game" there is how he sees the grouped look.
-5. Beside it a switch "Rows | Cards", opening on Rows, remembered. Cards is today's view unchanged ("Copy cards" and the whiteboard keep using cards).
-**Chosen in Claude chat, not yet confirmed by the owner:** "earliest to latest" read as the games' start time, not when the bet was saved ("As added" is in the menu for that).
-**Tests:** unit: the rows of a day with a twin, a dutch, a ladder and a banked shot say what their cards say. e2e: the panel opens on rows by start time; the order menu and the switch work and are remembered; a line opens its legs.
-**Estimate:** build ~75 min · suite ~3 min
-
 ### BT-315 — The TV mark sits under the time in the panel's games
 **In short:** In the "Tonight" panel a game's TV mark moves under its start time, lined up with it.
 **Batch:** E

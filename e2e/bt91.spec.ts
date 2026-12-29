@@ -1,8 +1,9 @@
 // BT-91: a click on a Calendar day opens a panel with that day's bets as the whiteboard's cards, its figures and links;
 // ← / → step between days with bets, Esc or the day again closes it, a card opens its bet on the Bets page.
-import { createBet, expect, test, viewMenu } from './helpers';
+import { createBet, expect, panelAsCards, test, viewMenu } from './helpers';
 
 test('BT-91: the day panel shows the day as cards, steps with the arrows, closes, and a card lands on its bet', async ({ page, request, tag }) => {
+  await panelAsCards(page);
   // Tue 8, Wed 9 and Fri 25 Feb 2000 (another month's day too: Mon 6 Mar)
   const d8 = { placedDate: '2000-02-08', gameDate: '2000-02-08' };
   await createBet(request, { ...d8, betText: `${tag} won one`, stake: 100, odds: 2, result: 'won' });

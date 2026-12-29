@@ -1,8 +1,9 @@
 // BT-121, BT-125, BT-161: a cash-out of the stake reads "Even cash-out", one within 20% of it "Even-ish cash-out", on the row's pill and on its card in the
 // Calendar's day panel, with its real amount; outside the range it reads "Cash-out".
-import { createBet, expect, test, viewMenu } from './helpers';
+import { createBet, expect, panelAsCards, test, viewMenu } from './helpers';
 
 test('BT-125, BT-161: an even and an even-ish cash-out say so on the row and the card, with its real loss', async ({ page, request, tag }) => {
+  await panelAsCards(page);
   const day = { placedDate: '2000-02-11', gameDate: '2000-02-11' };
   const even = await createBet(request, { ...day, betText: `${tag} even`, stake: 1000, odds: 1.66, result: 'cash-out', cashout: 1000 });
   const ish = await createBet(request, { ...day, betText: `${tag} ish`, stake: 1000, odds: 1.66, result: 'cash-out', cashout: 850 });

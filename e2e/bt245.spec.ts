@@ -1,10 +1,11 @@
 // BT-245: the Board button of a ladder, on the Ladders page (alive, waiting, finished) and on its day card.
-import { createBet, expect, test, viewMenu } from './helpers';
+import { createBet, expect, panelAsCards, test, viewMenu } from './helpers';
 
 const ladder = { goalRungs: null, goalAmount: null, taken: false };
 const url = (id: string) => `https://gauntlet-home.vercel.app/?ladder=${encodeURIComponent(id)}`;
 
 test('BT-245: the Board button opens that ladder\'s board, playing or finished', async ({ page, request, tag }) => {
+  await panelAsCards(page);
   const [alive, dead] = [`la-${tag}`, `ld-${tag}`];
   const day = { placedDate: '2000-01-05', gameDate: '2000-01-05' };
   await createBet(request, { ...day, betText: `${tag} one`, stake: 50, odds: 2, result: 'won', rolloverId: alive, ladder });

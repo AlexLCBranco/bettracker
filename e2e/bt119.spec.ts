@@ -1,7 +1,8 @@
 // BT-119: a day's panel is a tall drawer: no sideways scroll at 1366 or 1920 px, no card cut, each settled card with its net, the header pinned while the cards scroll; a click outside closes.
-import { createBet, expect, test, viewMenu } from './helpers';
+import { createBet, expect, panelAsCards, test, viewMenu } from './helpers';
 
 test('BT-119: the day panel lays out 13 bets with nothing hidden', async ({ page, request, tag }) => {
+  await panelAsCards(page);
   const day = { placedDate: '2000-02-16', gameDate: '2000-02-16', money: 'real' };
   const ro = `${tag}-ro`.replace(/[^A-Za-z0-9_-]/g, '');
   const du = `${tag}-du`.replace(/[^A-Za-z0-9_-]/g, '');

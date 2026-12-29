@@ -1,5 +1,5 @@
 // BT-195: the wins banked on a day of the Analytics Calendar: their odds beside its record, for good, and the list behind them.
-import { createBet, expect, test, viewMenu } from './helpers';
+import { createBet, expect, panelAsCards, test, viewMenu } from './helpers';
 
 test('a calendar day shows what is banked, apart from its net and its pending bets', async ({ page, request, tag }) => {
   const day = { placedDate: '2000-01-08', gameDate: '2000-01-08' };
@@ -97,6 +97,7 @@ test('BT-195: seven banked wins fit a day of a six-week month on a small laptop'
 });
 
 test('each card of the day panel says what it made, lost or has banked', async ({ page, request, tag }) => {
+  await panelAsCards(page);
   const day = { placedDate: '2000-01-08', gameDate: '2000-01-08', stake: 100 };
   await createBet(request, { ...day, betText: `${tag} open shot`, odds: 1.75, result: 'won', rolloverId: `${tag}-one`, banked: true });
   await createBet(request, { ...day, betText: `${tag} lost`, result: 'lost' });

@@ -1,8 +1,9 @@
 // BT-117: a cashed-out bet's card in the Calendar's day panel says what the cash-out paid and what it made or lost,
 // plus "woulda lost" when that mark is set.
-import { createBet, expect, test, viewMenu } from './helpers';
+import { createBet, expect, panelAsCards, test, viewMenu } from './helpers';
 
 test('BT-117: a cashed-out card shows the amount, the net and the woulda mark', async ({ page, request, tag }) => {
+  await panelAsCards(page);
   const day = { placedDate: '2000-02-10', gameDate: '2000-02-10' };
   const b = await createBet(request, { ...day, betText: `${tag} cashed`, stake: 1000, odds: 1.88, result: 'cash-out', cashout: 850, wouldHave: 'lost' });
   await createBet(request, { ...day, betText: `${tag} plain`, stake: 100, odds: 2, result: 'won' });

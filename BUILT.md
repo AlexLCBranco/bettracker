@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-29
+- BT-314 — The calendar's day view as rows, not cards (v0.358.0)
+  A day opened from the calendar is one line per bet, result first, by start time; a click on a line opens its legs, splits or rungs, the arrow at its end opens the bet; "Order" and "Rows | Cards" are at the top right and remembered.
 - BT-313 — Order a day's bets "Pregame first" or "Live first" (v0.357.0)
   Two new choices in the "Order" menu of a day; a dutch with a live split counts as live, a ladder or rollover goes by its first bet.
 - BT-312 — Hypothetical missions, kept out of the bet log (v0.356.0)

@@ -107,10 +107,10 @@ import { GoalBox } from './GoalBox';
 import { readGoal } from '@/lib/ladderGoal';
 import { LadderEnds } from './LadderEnds';
 import { dutchLadderPath, useOpenLadder, useOpenRow } from './useOpenLadder';
-import { startTime } from '@/lib/dayRail';
 import type { GameHead } from '@/lib/dayOrder';
 import { ONLY_LIVE, onlyLive } from '@/lib/onlyLive';
-import { useGameStart, useGameState } from './useGameStart';
+import { GameHeadLine } from './GameHeadLine';
+import { useGameStart } from './useGameStart';
 import { dutchQueue, sharedLegOf, type DutchRowAction } from '@/lib/settle';
 import { BoxCheckMark, Extras } from './Extras';
 import { LeadChip } from './LeadChip';
@@ -849,20 +849,10 @@ function Table({ days, selected, select, settle, annotating, annotate, rollover,
 
 /** BT-253: over a game's bets, with the day's order on "By game": lower than the day band, one height, never sticks. No row of the table: no key, so the arrows and a selection pass it. */
 function GameHeading({ head }: { head: GameHead }) {
-  const state = useGameState(head);
-  const time = startTime(head.start);
   return (
     <tr className="border-b border-zinc-800" data-testid="game-heading">
       <td colSpan={COLS} className="px-2 py-0">
-        <div className="flex h-7 items-center gap-2 whitespace-nowrap text-xs text-zinc-500">
-          <span className="font-semibold text-zinc-300" data-testid="game-heading-name">
-            {head.name}
-          </span>
-          {time && <span className="tabular-nums" data-testid="game-heading-start">{state === 'started' ? `started ${time}` : time}</span>}
-          {state === 'live' && <span className="font-bold text-red-400">LIVE</span>}
-          {state === 'final' && <span>Final</span>}
-          <span data-testid="game-heading-count">{betsText(head.count)}</span>
-        </div>
+        <GameHeadLine head={head} />
       </td>
     </tr>
   );

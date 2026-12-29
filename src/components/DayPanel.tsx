@@ -4,8 +4,8 @@
 // the cards in 2 or 3 equal columns, in even rows read left to right (BT-196: tall cards first, then short ones, inside each
 // size the Bets page's order), each card with what it made, lost or has banked. Esc or a click outside closes it.
 // BT-91: the Calendar's day panel: the day's figures and links on top, then its bets as the very cards the gauntlet
-// whiteboard draws (src/betkit/Cards.tsx, same width and gap, no second style). One component, so the first design is
-// easy to change. Which bets: src/lib/dayPanel.ts. BT-93: the day's note sits under its figures.
+// whiteboard draws (src/betkit/Cards.tsx, same width and gap, no second style). BT-314: it opens on rows, the result
+// first (PanelRows.tsx), in an order of its own; "Cards" is the view above. Which bets: src/lib/dayPanel.ts. BT-93: the day's note sits under its figures.
 
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
@@ -15,13 +15,16 @@ import { BankedLine } from './BankedDay';
 import { DayNoteBlock } from './DayNote';
 import { useUnitsView } from './Money';
 import { Card } from '@/betkit/Cards';
-import { useGameStart } from './useGameStart';
-import { whenText } from '@/lib/dayRail';
+import { DayOrderButton, usePanelOrder } from './DayOrder';
+import { PanelRows } from './PanelRows';
+import { useCardWhen } from './useGameStart';
+import { useKeptView } from './useKeptView';
+import { situationOf } from '@/lib/situation';
 import { rowBets } from '@/lib/dutch';
 import type { CalendarDay } from '@/lib/calendar';
 import { CARD_GAP, CARD_WIDTH, drawnCards } from '@/lib/cards';
 import { tallFirst } from '@/lib/cardLayout';
-import { betCountText, cardAmounts, cardHref, panelColumns, panelRows, panelWidth, PANEL_PAD } from '@/lib/dayPanel';
+import { betCountText, cardAmounts, cardHref, panelColumns, panelLines, panelRows, panelWidth, PANEL_LOOKS, PANEL_PAD, readLook, rowsWidth } from '@/lib/dayPanel';
 import { LadderLinks } from './LadderLinks';
 import { LadderEnds } from './LadderEnds';
 import { footballDayUrl, nbaSlateUrl, whiteboardDayUrl } from '@/lib/dayLinks';
@@ -49,21 +52,24 @@ interface Props {
 
 /** BT-271: a card with its game's day and start; of a rollover or ladder, the bet of this day's. */
 function DayCard({ bets, date, ...card }: { bets: Bet[]; date: string } & ComponentProps<typeof Card>) {
-  const mine = bets.filter((b) => (b.gameDate || b.placedDate) === date);
-  const start = useGameStart(mine.length ? mine : bets);
-  return <Card {...card} when={whenText(start?.day ?? (mine.length ? date : bets.map((b) => b.gameDate || b.placedDate).sort()[0]!), start?.text ?? '')} />;
+  return <Card {...card} when={useCardWhen(bets, date)} />;
 }
 
 export function DayPanel({ date, day, bets, fmt, close, step, canStep, open }: Props) {
-  const { names, dutchNotes, labelTones, bets: all } = useApp();
+  const { names, dutchNotes, labelTones, nba, bets: all } = useApp();
   const only = useSituationGroups();
   const [unitsView] = useUnitsView();
+  const [look, setLook] = useKeptView('panel-look', 'bettracker.panel-look', readLook);
+  const order = usePanelOrder();
+  const rows = useMemo(() => panelRows(bets, date, all), [bets, date, all]);
+  const situation = useMemo(() => situationOf(all), [all]);
+  const lines = useMemo(() => (look === 'rows' ? panelLines(rows, date, all, order.order, { ...nba, names, situation }, { unitsView, names, dutchNotes }) : []), [look, rows, date, all, order.order, nba, names, situation, unitsView, dutchNotes]);
   const cards = useMemo(() => {
-    const rows = panelRows(bets, date, all);
+    if (look === 'rows') return [];
     const drawn = drawnCards(rows.map((r) => r.row), { unitsView, names, dutchNotes, all });
     return tallFirst(drawn.map((x) => ({ row: rows.find((r) => r.row === x.row)!, card: x.card })), (x) => x.card);
-  }, [bets, date, all, unitsView, names, dutchNotes]);
-  // as many columns as the window fits (2 or 3)
+  }, [look, rows, all, unitsView, names, dutchNotes]);
+  // as many columns of cards as the window fits (2 or 3)
   const [winWidth, setWinWidth] = useState(1920);
   useEffect(() => {
     const on = () => setWinWidth(window.innerWidth);
@@ -77,7 +83,7 @@ export function DayPanel({ date, day, bets, fmt, close, step, canStep, open }: P
   useEffect(() => {
     const on = (e: MouseEvent) => {
       const t = e.target as Element | null;
-      if (!t || !t.isConnected || ref.current?.contains(t) || t.closest('[data-testid=cal-cell], [data-testid=page-history], [role=dialog], [role=tab], a') || document.querySelector('[role=dialog]')) return;
+      if (!t || !t.isConnected || ref.current?.contains(t) || t.closest('[data-testid=cal-cell], [data-testid=page-history], [role=dialog], [role=menu], [role=tab], a') || document.querySelector('[role=dialog]')) return;
       close();
     };
     document.addEventListener('mousedown', on);
@@ -85,9 +91,24 @@ export function DayPanel({ date, day, bets, fmt, close, step, canStep, open }: P
   }, [close]);
   const link = 'rounded px-1 text-[11px] font-semibold leading-5 text-zinc-400 hover:bg-zinc-800 hover:text-white';
   const label = formatDayHeader(date);
+  const width = look === 'rows' ? rowsWidth(winWidth) : panelWidth(columns);
+  const views = (
+    <span className="flex shrink-0 items-center gap-2" data-testid="panel-views">
+      {look === 'rows' && <DayOrderButton control={order} />}
+      <span role="radiogroup" aria-label="Rows or cards" className="inline-flex rounded-md border border-zinc-700 p-0.5 text-[11px] leading-4">
+        {PANEL_LOOKS.map((l) => (
+          <button key={l} type="button" role="radio" aria-checked={look === l} className={`rounded px-1.5 ${look === l ? 'bg-zinc-700 font-semibold text-white' : 'text-zinc-400 hover:text-white'}`} onClick={() => setLook(l)}>
+            {l === 'rows' ? 'Rows' : 'Cards'}
+          </button>
+        ))}
+      </span>
+    </span>
+  );
+  // one column of cards has no room for them beside the date
+  const narrow = look === 'cards' && columns === 1;
 
   return (
-    <aside ref={ref} className="fixed inset-y-0 right-0 z-40 flex flex-col border-l border-zinc-700 bg-zinc-950 shadow-2xl shadow-black" style={{ width: panelWidth(columns) }} data-columns={columns} aria-label={`Bets of ${label}`} data-testid="day-panel" data-date={date}>
+    <aside ref={ref} className="fixed inset-y-0 right-0 z-40 flex flex-col border-l border-zinc-700 bg-zinc-950 shadow-2xl shadow-black" style={{ width }} data-columns={look === 'cards' ? columns : undefined} data-look={look} aria-label={`Bets of ${label}`} data-testid="day-panel" data-date={date}>
       <div className="shrink-0 border-b border-zinc-800 px-3 py-2" data-testid="panel-header">
         <div className="flex items-center gap-1">
           <button className="btn px-2 py-0.5" onClick={() => step(-1)} disabled={!canStep.prev} aria-label="Previous day with bets" title="Previous day with bets (←)" data-testid="panel-prev">
@@ -102,6 +123,7 @@ export function DayPanel({ date, day, bets, fmt, close, step, canStep, open }: P
           <button className="btn px-2 py-0.5" onClick={() => step(1)} disabled={!canStep.next} aria-label="Next day with bets" title="Next day with bets (→)" data-testid="panel-next">
             ›
           </button>
+          {!narrow && views}
           <button className="btn ml-1 px-2 py-0.5" onClick={close} aria-label="Close" title="Close (Esc)" data-testid="panel-close">
             ×
           </button>
@@ -122,6 +144,7 @@ export function DayPanel({ date, day, bets, fmt, close, step, canStep, open }: P
           </div>
         )}
         <div className="mt-1 flex flex-wrap items-center gap-0.5" data-testid="panel-links">
+          {narrow && views}
           <a className={link} href={nbaSlateUrl(date)} target="_blank" rel="noopener noreferrer" data-testid="panel-link-nba">
             NBA
           </a>
@@ -139,10 +162,12 @@ export function DayPanel({ date, day, bets, fmt, close, step, canStep, open }: P
         <DayNoteBlock date={date} />
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden" style={{ padding: PANEL_PAD, scrollbarGutter: 'stable' }} data-testid="panel-scroll">
-        {cards.length === 0 ? (
+        {rows.length === 0 ? (
           <p className="py-6 text-center text-sm text-zinc-500" data-testid="panel-empty">
             {day?.banked.length ? 'What was banked this day is listed on the day of its newest bet' : day?.bets ? 'The bet won this day became the first rung of a ladder: it is listed on that ladder’s day' : `No bets on ${label}`}
           </p>
+        ) : look === 'rows' ? (
+          <PanelRows lines={lines} date={date} tones={labelTones} open={open} />
         ) : (
           <div className="grid" style={{ gridTemplateColumns: `repeat(${columns}, ${CARD_WIDTH}px)`, columnGap: CARD_GAP, rowGap: CARD_GAP / 2 }} data-testid="panel-cards">
             {cards.map(({ row, card: c }) => (

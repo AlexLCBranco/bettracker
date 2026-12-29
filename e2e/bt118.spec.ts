@@ -1,8 +1,9 @@
 // BT-118: a lost rollover (a won leg, then a dutch whose both splits lost) shows its total odds, never "@ 0.00", on
 // the Bets row and the day panel's card, with what it would have paid on hover; the day's profit is unchanged.
-import { createBet, expect, test, viewMenu } from './helpers';
+import { createBet, expect, panelAsCards, test, viewMenu } from './helpers';
 
 test('BT-118: a dead rollover shows the multiplied odds and the day profit stays', async ({ page, request, tag }) => {
+  await panelAsCards(page);
   const ro = `${tag}-ro`.replace(/[^A-Za-z0-9_-]/g, '');
   const du = `${tag}-du`.replace(/[^A-Za-z0-9_-]/g, '');
   const day = { placedDate: '2000-02-14', gameDate: '2000-02-14', money: 'real' };

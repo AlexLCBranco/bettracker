@@ -3,6 +3,7 @@
 // one indented row per piece under it. Nothing is cut: a long text wraps inside its column and only that row grows.
 // What the rows say is src/lib/cards.ts, as for the cards (./Cards.tsx).
 
+import type { ReactNode } from 'react';
 import { MONEY_TEXT } from '@/components/moneyStyle';
 import { LeadChip } from '@/components/LeadChip';
 import { OvertimeChip } from '@/components/OvertimeChip';
@@ -37,6 +38,28 @@ const Cashout = ({ c }: { c: CardCashout }) => (
   </span>
 );
 
+/** What was bet, what happened, the tags and marks: a row's own cell, the Calendar's day panel's too (BT-314, PanelRows.tsx; `children`: what it adds). */
+export function BetCell({ of, card, tones, children }: { of: BetCard | CardLine; card: BetCard; tones: LabelTones; children?: ReactNode }) {
+  const whole = of === card;
+  return (
+    <span className={whole ? 'text-[13px] font-semibold' : `${(of as CardLine).split ? 'ml-6' : 'ml-2'} border-l border-zinc-600 pl-3 text-zinc-300`} data-col="bet">
+      {whole ? card.title : (of as CardLine).text}
+      {whole && card.count && <span className="ml-1 whitespace-nowrap text-[11px] font-normal text-zinc-500">{card.count}</span>}
+      {of.actual && <span className="font-normal text-zinc-400">{` ${afterPick(of.actual, '· ')}`}</span>}
+      <Extras of={of} />
+      {whole ? (
+        <span className="ml-1.5 inline-flex flex-wrap gap-1 align-middle">
+          {card.tag && <CardTag text={card.tag} />}
+          <Marks card={card} tones={tones} />
+        </span>
+      ) : (
+        of.noBrainer && <NoBrainer />
+      )}
+      {children}
+    </span>
+  );
+}
+
 function Row({ of, card, tones }: { of: BetCard | CardLine; card: BetCard; tones: LabelTones }) {
   const whole = of === card;
   return (
@@ -49,20 +72,7 @@ function Row({ of, card, tones }: { of: BetCard | CardLine; card: BetCard; tones
       <span className="flex flex-col" data-col="when">
         <When situation={of.situation} />
       </span>
-      <span className={whole ? 'text-[13px] font-semibold' : `${(of as CardLine).split ? 'ml-6' : 'ml-2'} border-l border-zinc-600 pl-3 text-zinc-300`} data-col="bet">
-        {whole ? card.title : (of as CardLine).text}
-        {whole && card.count && <span className="ml-1 whitespace-nowrap text-[11px] font-normal text-zinc-500">{card.count}</span>}
-        {of.actual && <span className="font-normal text-zinc-400">{` ${afterPick(of.actual, '· ')}`}</span>}
-        <Extras of={of} />
-        {whole ? (
-          <span className="ml-1.5 inline-flex flex-wrap gap-1 align-middle">
-            {card.tag && <CardTag text={card.tag} />}
-            <Marks card={card} tones={tones} />
-          </span>
-        ) : (
-          of.noBrainer && <NoBrainer />
-        )}
-      </span>
+      <BetCell of={of} card={card} tones={tones} />
       <span className="text-[11px] text-zinc-400" data-col="game">{of.game}</span>
       <span className={`text-right ${whole ? 'text-[13px] font-bold' : 'text-zinc-400'}`} title={whole ? card.oddsTitle : undefined} data-col="odds">{of.odds}</span>
       <span className={`text-right ${whole ? `font-semibold ${MONEY_TEXT[card.money] || 'text-zinc-300'}` : 'text-zinc-400'}`} data-col="stake">{of.stake}</span>

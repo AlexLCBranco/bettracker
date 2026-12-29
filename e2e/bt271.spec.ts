@@ -1,11 +1,12 @@
 // BT-271: a row says its game's day beside the start, today too; so do the bet's panel and the Calendar's day cards.
-import { createBet, expect, test } from './helpers';
+import { createBet, expect, panelAsCards, test } from './helpers';
 
 // the schedule fixture's 2026-10-22: Cavaliers @ 76ers (20:00 in Brazil) and Nuggets @ Thunder (22:30)
 const DAY = '2026-10-22';
 const leg = (selection: string, game: string, sport = 'Basketball') => ({ selection, game, sport, market: 'Moneyline', odds: 2, result: 'pending' });
 
 test('BT-271: "Thu 22 Oct · 22:30" on the row, in the panel at the right and on the day card; the day alone with no start', async ({ page, request, tag }) => {
+  await panelAsCards(page);
   test.skip(!!process.env.E2E_BASE_URL, 'the live schedule and the live day are not the test’s');
   await page.setViewportSize({ width: 1920, height: 900 });
   await page.clock.setFixedTime(new Date(`${DAY}T21:00:00-03:00`));

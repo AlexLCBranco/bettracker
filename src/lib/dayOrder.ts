@@ -25,7 +25,7 @@ export const ORDER_LABEL: Record<DayOrder, string> = {
   live: 'Live first',
   nb: 'No brainers first',
 };
-export const readOrder = (v: unknown): DayOrder => (DAY_ORDERS.includes(v as DayOrder) ? (v as DayOrder) : 'added');
+export const readOrder = (v: unknown, usual: DayOrder = 'added'): DayOrder => (DAY_ORDERS.includes(v as DayOrder) ? (v as DayOrder) : usual);
 
 export interface OrderContext {
   schedule: NbaSchedule;

@@ -1,9 +1,10 @@
 // BT-196: a day's cards come in two heights, tall (lines under it) then short, in even rows read left to right.
 import type { Page } from '@playwright/test';
-import { createBet, expect, test, viewMenu } from './helpers';
+import { createBet, expect, panelAsCards, test, viewMenu } from './helpers';
 
 const day = { placedDate: '2000-01-05', gameDate: '2000-01-05', stake: 100 };
 const openDay = async (page: Page) => {
+  await panelAsCards(page);
   await page.goto('/analytics');
   await (await viewMenu(page)).getByRole('radio', { name: 'Real R$' }).click();
   await page.keyboard.press('Escape');

@@ -1,6 +1,6 @@
 // BT-92: the Calendar fills the window (no page scroll, the grid's bottom near the window's) at the owner's size and a
 // small laptop's, and a day with bets has buttons that open their targets without opening the day panel.
-import { createBet, expect, test, viewMenu } from './helpers';
+import { createBet, expect, panelAsCards, test, viewMenu } from './helpers';
 
 for (const size of [
   { width: 1909, height: 898 },
@@ -28,6 +28,7 @@ for (const size of [
 }
 
 test('BT-92: a day with bets has Slate, whiteboard and count buttons; they never open the panel', async ({ page, request, tag, context }) => {
+  await panelAsCards(page);
   await createBet(request, { betText: `${tag} one`, placedDate: '2000-01-12', gameDate: '2000-01-12' });
   await createBet(request, { betText: `${tag} two`, placedDate: '2000-01-12', gameDate: '2000-01-12', result: 'won' });
   await page.goto('/analytics');

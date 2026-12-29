@@ -185,3 +185,6 @@ export async function addPicks(box: Locator, picks: [tier: string, selection: st
     await box.getByLabel(`${n} odds`).fill(odds);
   }
 }
+
+/** BT-314: the Calendar's day panel opens on rows: for a test of its cards, called before the page is opened. */
+export const panelAsCards = (page: Page) => page.addInitScript(() => localStorage.setItem('bettracker.panel-look', 'cards'));

@@ -1,6 +1,6 @@
 // BT-263: "Chat" beside a ladder's "Board", wherever that is: its messages in SelfChat.
 import type { Locator } from '@playwright/test';
-import { createBet, expect, test, viewMenu } from './helpers';
+import { createBet, expect, panelAsCards, test, viewMenu } from './helpers';
 
 const ladder = { goalRungs: null, goalAmount: null, taken: false };
 
@@ -19,6 +19,7 @@ async function sideBySide(where: Locator, id: string) {
 }
 
 test('BT-263: Chat is beside Board on the ladder alive, a finished line and a day card', async ({ page, request, tag }) => {
+  await panelAsCards(page);
   const [alive, dead] = [`la-${tag}`, `ld-${tag}`];
   const day = { placedDate: '2000-01-05', gameDate: '2000-01-05' };
   await createBet(request, { ...day, betText: `${tag} one`, stake: 50, odds: 2, result: 'won', rolloverId: alive, ladder });
