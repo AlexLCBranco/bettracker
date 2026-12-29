@@ -1,6 +1,6 @@
 // BT-76: which bets count toward a mission, how far along it is, its state, and the bankroll entry a claim makes.
 import { describe, expect, it } from 'vitest';
-import { claimEntry, conditionsText, countsText, daysBetween, endingSoon, matchesMission, missionBets, missionMarks, missionProgress, ownDeposits, progressText, timeLeftText, validateMission, type Mission } from '@/lib/missions';
+import { claimEntry, conditionsText, countsText, daysBetween, endingSoon, lossBackText, matchesMission, missionBets, missionMarks, missionProgress, ownDeposits, progressText, rewardOf, rewardText, timeLeftText, validateMission, type Mission } from '@/lib/missions';
 import { validateEntry, type MoneyEntry } from '@/lib/bankroll';
 import { bet, leg } from './helpers';
 
@@ -27,6 +27,8 @@ const mission = (over: Partial<Mission> = {}): Mission => ({
   endDate: '2026-12-10',
   rewardAmount: 20,
   rewardMoney: 'bonus',
+  backPct: null,
+  backUpTo: null,
   added: [],
   removed: [],
   claimEntryId: null,
@@ -402,7 +404,7 @@ describe('validateMission and claimEntry', () => {
   const raw = { book: ' Bet365 ', task: ' bet R$ 100 on NBA ', target: 100, startDate: '2026-12-01', endDate: '2026-12-10', rewardAmount: 20 };
   it('fills the defaults: an amount staked, no conditions, a bonus reward, not claimed', () => {
     const v = validateMission(raw);
-    expect(v).toEqual({ ok: true, value: { book: 'Bet365', counts: 'real', task: 'bet R$ 100 on NBA', targetKind: 'stake', target: 100, sport: '', league: '', minOdds: null, betType: null, noCashOut: false, minStake: null, minLegs: null, minLegOdds: null, situation: '', market: '', game: '', gameDate: '', startDate: '2026-12-01', endDate: '2026-12-10', rewardAmount: 20, rewardMoney: 'bonus', added: [], removed: [], claimEntryId: null } });
+    expect(v).toEqual({ ok: true, value: { book: 'Bet365', counts: 'real', task: 'bet R$ 100 on NBA', targetKind: 'stake', target: 100, sport: '', league: '', minOdds: null, betType: null, noCashOut: false, minStake: null, minLegs: null, minLegOdds: null, situation: '', market: '', game: '', gameDate: '', startDate: '2026-12-01', endDate: '2026-12-10', rewardAmount: 20, rewardMoney: 'bonus', backPct: null, backUpTo: null, added: [], removed: [], claimEntryId: null } });
   });
   it('refuses what cannot be a mission', () => {
     const bad = (over: Record<string, unknown>) => validateMission({ ...raw, ...over }).ok;
@@ -426,5 +428,55 @@ describe('validateMission and claimEntry', () => {
     const e = claimEntry(mission(), '2026-12-07');
     expect(e).toEqual({ money: 'bonus', direction: 'in', amount: 20, book: 'Bet365', date: '2026-12-07', note: 'Mission: bet R$ 100 on NBA', expiry: null });
     expect(validateEntry(e)).toEqual({ ok: true, value: e });
+  });
+});
+
+describe('BT-305: a loss-back mission', () => {
+  const back = (over: Partial<Mission> = {}) => mission({ targetKind: 'loss-back', target: 0, rewardAmount: 0, backPct: 10, ...over });
+  const lost = at({ id: 'l', stake: 100, result: 'lost' });
+  const won = at({ id: 'w', stake: 30, odds: 2, result: 'won' });
+  const open = at({ id: 'o', stake: 500 });
+  const [DURING, AFTER] = ['2026-12-10', '2026-12-11'];
+  const on = (m: Mission, bets: Parameters<typeof missionProgress>[1], today = AFTER) => {
+    const p = missionProgress(m, bets, today);
+    return { state: p.state, ...p.back!, reward: rewardOf(m, p), text: lossBackText(m, { state: p.state, back: p.back! }).replace(/\s/g, ' ') };
+  };
+  it('while it runs: the net of the settled ones, and what it would pay now', () => {
+    expect(on(back(), [lost, won, open], DURING)).toEqual({ state: 'active', net: -70, pays: 7, pending: 1, reward: 7, text: 'Net so far -R$ 70,00 · would pay B$ 7,00 now · 1 pending' });
+    expect(on(back(), [], DURING)).toMatchObject({ state: 'active', net: 0, pays: 0, pending: 0 });
+  });
+  it('over and down: done, with the reward worked out', () => {
+    expect(on(back(), [lost, won])).toMatchObject({ state: 'done', reward: 7, text: 'Net -R$ 70,00 · pays B$ 7,00' });
+    expect(on(back({ backPct: 12.5 }), [at({ stake: 33.33, result: 'lost' })])).toMatchObject({ reward: 4.17 });
+  });
+  it('over and up, or exactly even: nothing to claim', () => {
+    expect(on(back(), [won])).toMatchObject({ state: 'nothing', net: 30, reward: 0, text: 'Net +R$ 30,00 · nothing to claim' });
+    expect(on(back(), [at({ stake: 30, result: 'lost' }), won])).toMatchObject({ state: 'nothing', net: 0, reward: 0 });
+    expect(on(back(), [])).toMatchObject({ state: 'nothing' });
+  });
+  it('"up to" holds it', () => {
+    expect(on(back({ backUpTo: 5 }), [lost])).toMatchObject({ state: 'done', reward: 5 });
+    expect(on(back({ backUpTo: 50 }), [lost])).toMatchObject({ reward: 10 });
+  });
+  it('a bet still pending at the end keeps it waiting; one that does not count does not', () => {
+    expect(on(back(), [lost, open])).toMatchObject({ state: 'waiting', pending: 1, text: 'Net so far -R$ 100,00 · would pay B$ 10,00 now · 1 pending' });
+    expect(on(back(), [lost, { ...open, book: 'Betano' }])).toMatchObject({ state: 'done' });
+  });
+  it('claimed: the amount it was claimed at, whatever the bets do after', () => {
+    expect(on(back({ claimEntryId: 'e', rewardAmount: 10 }), [won])).toMatchObject({ state: 'claimed', reward: 10, text: 'Net +R$ 30,00 · paid B$ 10,00' });
+  });
+  it('has no target to end soon with, and says its reward', () => {
+    expect(endingSoon([back()], [lost], DURING)).toEqual([]);
+    expect(rewardText(back()).replace(/\s/g, ' ')).toBe('10% of what you lose');
+    expect(rewardText(back({ backUpTo: 50 })).replace(/\s/g, ' ')).toBe('10% of what you lose, up to B$ 50,00');
+    expect(rewardText(mission()).replace(/\s/g, ' ')).toBe('B$ 20,00');
+  });
+  it('is checked: a percentage to 100, a limit above 0, no target or reward asked for', () => {
+    const v = (over: object) => validateMission({ book: 'B', task: 't', targetKind: 'loss-back', backPct: 10, startDate: '2026-12-01', endDate: '2026-12-10', ...over });
+    expect(v({ target: 5, rewardAmount: 9 })).toMatchObject({ ok: true, value: { target: 0, rewardAmount: 0, backPct: 10, backUpTo: null } });
+    for (const backPct of [null, 0, 101, 'x']) expect(v({ backPct }).ok).toBe(false);
+    expect(v({ backUpTo: 0 }).ok).toBe(false);
+    expect(v({ claimEntryId: 'e', rewardAmount: 9 })).toMatchObject({ value: { rewardAmount: 9 } });
+    expect(v({ targetKind: 'stake', target: 5, rewardAmount: 9, backUpTo: 3 })).toMatchObject({ value: { backPct: null, backUpTo: null } });
   });
 });

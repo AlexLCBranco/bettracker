@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-29
+- BT-305 — A loss-back mission (v0.349.0)
+  A switch at the top of the mission form, "Bet to earn" / "Loss-back": the card shows your net on the counting bets and what it would pay now, and when it is over and all settled you claim that percentage of the loss.
 - BT-301 — A league on football picks, and "only this league" on a mission (v0.348.0)
   A League box on every pick (bet form, legs, dutch), filled in by itself when the game is starred in My Slate, and a League condition in the mission form; bets saved before have none and can be put on a mission by hand.
 - BT-304 — A mission whose target is a deposit (v0.347.0)

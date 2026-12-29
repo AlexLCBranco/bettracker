@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { validateEntry } from '@/lib/bankroll';
 import { isValidISODate } from '@/lib/dates';
-import { claimEntry, missionProgress, ownDeposits } from '@/lib/missions';
+import { claimEntry, missionProgress, ownDeposits, rewardOf } from '@/lib/missions';
 import { claimMission, getMission, listBets, listEntries, listMissions, unclaimMission } from '@/lib/server/db';
 
 export const dynamic = 'force-dynamic';
@@ -20,8 +20,9 @@ export async function POST(request: NextRequest, ctx: RouteContext<'/api/mission
   if (mission.claimEntryId) return NextResponse.json({ error: 'This mission is already claimed' }, { status: 409 });
   const onDeposit = mission.targetKind === 'deposit';
   const deposits = onDeposit ? ownDeposits(await listEntries(), await listMissions()) : [];
-  if (missionProgress(mission, onDeposit ? [] : await listBets(), date, deposits).state !== 'done') return NextResponse.json({ error: 'The target is not met yet' }, { status: 400 });
-  const reward = validateEntry(claimEntry(mission, date));
+  const progress = missionProgress(mission, onDeposit ? [] : await listBets(), date, deposits);
+  if (progress.state !== 'done') return NextResponse.json({ error: progress.back ? 'There is nothing to claim' : 'The target is not met yet' }, { status: 400 });
+  const reward = validateEntry(claimEntry({ ...mission, rewardAmount: rewardOf(mission, progress) }, date));
   if (!reward.ok) return NextResponse.json({ error: reward.error }, { status: 400 });
   const done = await claimMission(id, reward.value);
   if (!done) return NextResponse.json({ error: 'This mission is already claimed' }, { status: 409 });
@@ -34,5 +35,5 @@ export async function DELETE(_request: NextRequest, ctx: RouteContext<'/api/miss
   const mission = await getMission(id);
   if (!mission) return NextResponse.json({ error: 'Mission not found' }, { status: 404 });
   const entryId = await unclaimMission(mission);
-  return NextResponse.json({ mission: { ...mission, claimEntryId: null }, entryId });
+  return NextResponse.json({ mission: (await getMission(id)) ?? { ...mission, claimEntryId: null }, entryId });
 }

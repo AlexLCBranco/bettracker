@@ -38,19 +38,6 @@ A batch from the owner (2026-12-28, Claude chat, 24 numbered notes with pictures
 
 A batch from the owner (2026-12-28, Claude chat): missions he described one by one, all hypothetical ("its all hypotheticals man let me just go through scenarios and u add dtuff to the backlog"), then a list of other kinds of missions books run, written by Claude from general knowledge and not checked against his books, to which he said "add all these in". His words are in quotes. Every new condition and target below is off / absent on the missions already saved, and the hand (bets put on or taken off a mission) still wins over every rule.
 
-### BT-305 — A loss-back mission
-**In short:** A kind of mission with no target: its reward is a percentage of what he lost on the counting bets, worked out when it ends.
-**Batch:** Y
-**Why (Claude's list, owner: "add all these in"):** "Loss-back: lose this week, get 10% back". Today the reward is a fixed amount.
-**What:**
-1. Where: `src/lib/missions.ts`, the form (a switch at the top: "Bet to earn" / "Loss-back"), the card.
-2. Loss-back has: book, dates, conditions, "Back %", an optional "Up to R$", and the reward's money. No target.
-3. While running, the card shows the net of the counting bets so far (settled only, by `ownProfit`) and "would pay R$ x now". After the end date, with no counting bet still pending: Done with the reward worked out (0 when he is not down: then it says "nothing to claim" and goes with the finished ones); a bet still pending keeps it "Waiting for results".
-4. Claim inserts the worked-out amount, once, as today; the amount claimed is kept on the mission so a later edit of a bet never changes a claim made.
-**Chosen in Claude chat, not yet confirmed by the owner:** the whole shape: net loss over the counting bets, settled only, percentage with an optional cap.
-**Tests:** unit: down, up, exactly even, the cap, a pending bet at the end. e2e: lose R$ 100 on a 10% mission, pass the end, Claim puts R$ 10 in.
-**Estimate:** build ~50 min · suite ~3 min
-
 ### BT-306 — A mission's system builder: Anchor, Round robin, All in
 **In short:** From a mission's card, "Build" takes his picks and makes the mission's combinations in one of three systems, with the stakes worked out, then logs them as bets.
 **Batch:** Z

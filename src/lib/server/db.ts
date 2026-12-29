@@ -444,6 +444,9 @@ export async function migrate(c: Client): Promise<void> {
   if (!missionCols.has('counts')) await addColumn(c, "ALTER TABLE missions ADD COLUMN counts TEXT NOT NULL DEFAULT 'real'");
   // BT-301: every selection in one league; '' = no such condition
   if (!missionCols.has('league')) await addColumn(c, "ALTER TABLE missions ADD COLUMN league TEXT NOT NULL DEFAULT ''");
+  // BT-305: a loss-back mission: the percentage that comes back, and at most how much; null = not one, or no limit
+  if (!missionCols.has('back_pct')) await addColumn(c, 'ALTER TABLE missions ADD COLUMN back_pct REAL');
+  if (!missionCols.has('back_up_to')) await addColumn(c, 'ALTER TABLE missions ADD COLUMN back_up_to REAL');
   // BT-81: one day's bets and their groups are found without reading every bet
   await c.batch(
     ['CREATE INDEX IF NOT EXISTS bets_game_date ON bets (game_date)', 'CREATE INDEX IF NOT EXISTS bets_dutch ON bets (dutch_id)', 'CREATE INDEX IF NOT EXISTS bets_rollover ON bets (rollover_id)'],
@@ -1531,6 +1534,8 @@ function rowToMission(r: Row): Mission {
     startDate: s(r.start_date),
     endDate: s(r.end_date),
     rewardAmount: Number(r.reward_amount),
+    backPct: n(r.back_pct),
+    backUpTo: n(r.back_up_to),
     rewardMoney: r.reward_money === 'real' || r.reward_money === 'hypothetical' ? r.reward_money : 'bonus',
     added: parseJSON<string[]>(r.added, []),
     removed: parseJSON<string[]>(r.removed, []),
@@ -1563,6 +1568,8 @@ const missionColumns = (m: MissionInput): [string, InValue][] => [
   ['end_date', m.endDate],
   ['reward_amount', m.rewardAmount],
   ['reward_money', m.rewardMoney],
+  ['back_pct', m.backPct],
+  ['back_up_to', m.backUpTo],
   ['added', JSON.stringify(m.added)],
   ['removed', JSON.stringify(m.removed)],
 ];
@@ -1606,7 +1613,7 @@ export async function deleteMission(id: string): Promise<boolean> {
 
 /**
  * Claims a mission: marks it claimed and inserts its reward into the bankroll, both or neither. Once: a mission
- * already claimed returns null and nothing is written (two clicks, two tabs).
+ * already claimed returns null and nothing is written (two clicks, two tabs). The amount claimed is kept on it (BT-305).
  */
 export async function claimMission(id: string, reward: EntryInput): Promise<{ mission: Mission; entry: MoneyEntry } | null> {
   const c = await db();
@@ -1614,7 +1621,7 @@ export async function claimMission(id: string, reward: EntryInput): Promise<{ mi
   const entry: MoneyEntry = { ...reward, id: crypto.randomUUID(), createdAt: at, updatedAt: at };
   const tx = await c.transaction('write');
   try {
-    const r = await tx.execute({ sql: 'UPDATE missions SET claim_entry_id = ?, updated_at = ? WHERE id = ? AND claim_entry_id IS NULL', args: [entry.id, at, id] });
+    const r = await tx.execute({ sql: 'UPDATE missions SET claim_entry_id = ?, reward_amount = ?, updated_at = ? WHERE id = ? AND claim_entry_id IS NULL', args: [entry.id, entry.amount, at, id] });
     if (r.rowsAffected !== 1) {
       await tx.rollback();
       return null;
@@ -1634,7 +1641,7 @@ export async function unclaimMission(m: Mission): Promise<string | null> {
   await (await db()).batch(
     [
       { sql: 'DELETE FROM money_entries WHERE id = ?', args: [m.claimEntryId] },
-      { sql: 'UPDATE missions SET claim_entry_id = NULL, updated_at = ? WHERE id = ? AND claim_entry_id = ?', args: [new Date().toISOString(), m.id, m.claimEntryId] },
+      { sql: "UPDATE missions SET claim_entry_id = NULL, reward_amount = CASE WHEN target_kind = 'loss-back' THEN 0 ELSE reward_amount END, updated_at = ? WHERE id = ? AND claim_entry_id = ?", args: [new Date().toISOString(), m.id, m.claimEntryId] },
     ],
     'write',
   );

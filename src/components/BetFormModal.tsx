@@ -1096,19 +1096,19 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
         )}
 
         <div className={f.type === 'solo' ? 'grid grid-cols-[3fr_1fr] gap-3' : ''}>
-        <L label={textNow && !f.betText ? 'Bet text (from the legs, until you type your own)' : 'Bet text'}>
-          <Autocomplete value={f.betText || (textEmptied ? '' : textNow)} onChange={(v) => (set('betText', v), setTextEmptied(!v))} getSuggestions={(q) => suggestFor('betText', q)} aria-label="Bet text" placeholder='ends with "@2h", "@4q", "@more 5 min left in 3q had 18 min 24"? it sets Part of game' title='"had 18" is what he had coming in, "min 24" the minutes he had played' onBlur={() => {
-            setTextEmptied(false);
-            // BT-94: an "@2h" ending moves into the chips below
-            setF(withTextEnding);
-          }} />
-        </L>
-        {/* BT-301: a combination's are on its legs */}
-        {f.type === 'solo' && (
-          <L label="League">
-            <Autocomplete value={f.league ?? ''} onChange={(v) => set('league', v)} getSuggestions={(q) => suggestFor('league', q, f.sport)} aria-label="League" />
+          <L label={textNow && !f.betText ? 'Bet text (from the legs, until you type your own)' : 'Bet text'}>
+            <Autocomplete value={f.betText || (textEmptied ? '' : textNow)} onChange={(v) => (set('betText', v), setTextEmptied(!v))} getSuggestions={(q) => suggestFor('betText', q)} aria-label="Bet text" placeholder='ends with "@2h", "@4q", "@more 5 min left in 3q had 18 min 24"? it sets Part of game' title='"had 18" is what he had coming in, "min 24" the minutes he had played' onBlur={() => {
+              setTextEmptied(false);
+              // BT-94: an "@2h" ending moves into the chips below
+              setF(withTextEnding);
+            }} />
           </L>
-        )}
+          {/* BT-301: a combination's are on its legs */}
+          {f.type === 'solo' && (
+            <L label="League">
+              <Autocomplete value={f.league ?? ''} onChange={(v) => set('league', v)} getSuggestions={(q) => suggestFor('league', q, f.sport)} aria-label="League" />
+            </L>
+          )}
         </div>
         {/* not a <label>: a click on its caption would press the first chip */}
         <div className="flex min-w-0 flex-col gap-1">

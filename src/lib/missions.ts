@@ -10,15 +10,16 @@ import { normalize } from './autocomplete';
 import type { EntryInput, MoneyEntry } from './bankroll';
 import { formatDate, isValidISODate } from './dates';
 import { leagueMark } from './league';
-import { formatMoney, ownStake } from './money';
+import { formatMoney, ownProfit, ownStake } from './money';
 import { situationOf } from './situation';
 import { BET_TYPES, MONEY, SITUATIONS, type Bet, type BetType, type Money, type Situation } from './types';
 import { isVoid } from './voidLegs';
 import { legsGames, watchKey } from './watched';
 
-export const TARGET_KINDS = ['stake', 'bets', 'won', 'streak', 'deposit'] as const;
+export const TARGET_KINDS = ['stake', 'bets', 'won', 'streak', 'deposit', 'loss-back'] as const;
 /** stake: an amount staked in all; bets: a number of bets; won: how many of them won (BT-302);
- * streak: days in a row with one (BT-303); deposit: real money he put into the book, no bet at all (BT-304). */
+ * streak: days in a row with one (BT-303); deposit: real money he put into the book, no bet at all (BT-304);
+ * loss-back: no target: part of what he lost on them comes back when it ends (BT-305). */
 export type TargetKind = (typeof TARGET_KINDS)[number];
 
 /** BT-300: which bets count by their money. Never a hypothetical one. */
@@ -55,8 +56,12 @@ export interface Mission {
   gameDate: string;
   startDate: string;
   endDate: string;
+  /** On a loss-back mission: 0 until it is claimed, then what was claimed. */
   rewardAmount: number;
   rewardMoney: Money;
+  /** BT-305, on a loss-back mission only: the percentage of the loss that comes back, and at most how much (null = no limit). */
+  backPct: number | null;
+  backUpTo: number | null;
   /** Bet ids put on / taken off by hand. */
   added: string[];
   removed: string[];
@@ -68,9 +73,9 @@ export interface Mission {
 
 export type MissionInput = Omit<Mission, 'id' | 'createdAt' | 'updatedAt'>;
 
-export const MISSION_STATES = ['active', 'done', 'claimed', 'expired'] as const;
+export const MISSION_STATES = ['active', 'waiting', 'done', 'claimed', 'nothing', 'expired'] as const;
 export type MissionState = (typeof MISSION_STATES)[number];
-export const STATE_LABEL: Record<MissionState, string> = { active: 'Active', done: 'Done', claimed: 'Claimed', expired: 'Expired' };
+export const STATE_LABEL: Record<MissionState, string> = { active: 'Active', waiting: 'Waiting for results', done: 'Done', claimed: 'Claimed', nothing: 'Nothing to claim', expired: 'Expired' };
 
 const ID = /^[A-Za-z0-9_-]{1,100}$/;
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -100,9 +105,10 @@ export function validateMission(raw: unknown): ValidatedMission {
   const counts = (r.counts ?? 'real') as MissionCounts;
   if (!MISSION_COUNTS.includes(counts)) return { ok: false, error: 'The bets that count must be real money, bonus money or both' };
   const targetKind = (r.targetKind ?? 'stake') as TargetKind;
-  if (!TARGET_KINDS.includes(targetKind)) return { ok: false, error: 'Target must be an amount staked, a number of bets, a number of bets won, a number of days in a row or an amount deposited' };
-  const target = num(r.target);
-  if (target == null || target <= 0) return { ok: false, error: 'Target must be a number above 0' };
+  if (!TARGET_KINDS.includes(targetKind)) return { ok: false, error: 'Target must be an amount staked, a number of bets, a number of bets won, a number of days in a row, an amount deposited or a loss-back' };
+  const lossBack = targetKind === 'loss-back';
+  const target = lossBack ? 0 : num(r.target);
+  if (target == null || (!lossBack && target <= 0)) return { ok: false, error: 'Target must be a number above 0' };
   if (!isAmount(targetKind) && !Number.isInteger(target)) return { ok: false, error: `A number of ${targetKind === 'streak' ? 'days' : 'bets'} must be a whole number` };
   let minOdds: number | null = null;
   if (r.minOdds != null && r.minOdds !== '') {
@@ -141,16 +147,27 @@ export function validateMission(raw: unknown): ValidatedMission {
   if (!isValidISODate(startDate)) return { ok: false, error: 'Start must be a valid date' };
   if (!isValidISODate(endDate)) return { ok: false, error: 'End must be a valid date' };
   if (endDate < startDate) return { ok: false, error: 'The end is before the start' };
-  const rewardAmount = num(r.rewardAmount);
-  if (rewardAmount == null || rewardAmount <= 0) return { ok: false, error: 'Reward must be a number above 0' };
+  const claimEntryId = typeof r.claimEntryId === 'string' && ID.test(r.claimEntryId) ? r.claimEntryId : null;
+  let backPct: number | null = null;
+  let backUpTo: number | null = null;
+  if (lossBack) {
+    backPct = num(r.backPct);
+    if (backPct == null || backPct <= 0 || backPct > 100) return { ok: false, error: 'Back % must be a number above 0, up to 100' };
+    if (r.backUpTo != null && r.backUpTo !== '') {
+      backUpTo = num(r.backUpTo);
+      if (backUpTo == null || backUpTo <= 0) return { ok: false, error: 'Up to must be a number above 0' };
+      backUpTo = round2(backUpTo);
+    }
+  }
+  const rewardAmount = lossBack ? (claimEntryId ? (num(r.rewardAmount) ?? 0) : 0) : num(r.rewardAmount);
+  if (rewardAmount == null || (!lossBack && rewardAmount <= 0)) return { ok: false, error: 'Reward must be a number above 0' };
   const rewardMoney = (r.rewardMoney ?? 'bonus') as Money;
   if (!MONEY.includes(rewardMoney)) return { ok: false, error: 'Reward must be real, bonus or hypothetical money' };
   const removed = ids(r.removed);
   const added = ids(r.added).filter((id) => !removed.includes(id));
-  const claimEntryId = typeof r.claimEntryId === 'string' && ID.test(r.claimEntryId) ? r.claimEntryId : null;
   return {
     ok: true,
-    value: { book, counts, task, targetKind, target: isAmount(targetKind) ? round2(target) : target, sport: str(r.sport), league: leagueMark(r.league).league ?? '', minOdds, betType, noCashOut: r.noCashOut === true, minStake, minLegs, minLegOdds, situation, market: str(r.market), game, gameDate, startDate, endDate, rewardAmount: round2(rewardAmount), rewardMoney, added, removed, claimEntryId },
+    value: { book, counts, task, targetKind, target: isAmount(targetKind) ? round2(target) : target, sport: str(r.sport), league: leagueMark(r.league).league ?? '', minOdds, betType, noCashOut: r.noCashOut === true, minStake, minLegs, minLegOdds, situation, market: str(r.market), game, gameDate, startDate, endDate, rewardAmount: round2(rewardAmount), rewardMoney, backPct, backUpTo, added, removed, claimEntryId },
   };
 }
 
@@ -238,7 +255,34 @@ export interface MissionProgress<B = MatchBet> {
   notStarted: boolean;
   /** BT-303: the run the bar shows ended yesterday, and no bet of today carries it on yet. */
   keepToday: boolean;
+  /** BT-305: a loss-back mission's money; null on every other one. */
+  back: LossBack | null;
 }
+
+export interface LossBack {
+  /** What the counting bets already settled made, real money. */
+  net: number;
+  /** The reward that net gives: 0 when he is not down. */
+  pays: number;
+  /** Counting bets still to settle. */
+  pending: number;
+}
+
+/** BT-305: `pays` = the percentage of the net loss, at most `backUpTo`. */
+export function lossBackOf(m: Pick<Mission, 'backPct' | 'backUpTo'>, mine: MatchBet[]): LossBack {
+  const net = round2(mine.reduce((s, b) => s + (b.result === 'pending' ? 0 : ownProfit(b)), 0));
+  return { net, pays: round2(Math.min((Math.max(0, -net) * (m.backPct ?? 0)) / 100, m.backUpTo ?? Infinity)), pending: betCount(mine.filter((b) => b.result === 'pending')) };
+}
+
+/** Where a loss-back mission stands: worked out once it is over and nothing on it is pending. */
+function lossBackState(m: Mission, back: LossBack, today: string): MissionState {
+  if (m.claimEntryId) return 'claimed';
+  if (today <= m.endDate) return 'active';
+  return back.pending ? 'waiting' : back.pays > 0 ? 'done' : 'nothing';
+}
+
+/** What a claim puts in the bankroll. */
+export const rewardOf = (m: Pick<Mission, 'rewardAmount'>, p: Pick<MissionProgress, 'back' | 'state'>): number => (p.back && p.state !== 'claimed' ? p.back.pays : m.rewardAmount);
 
 /** How many bets these are: the parts of a split shot are one. */
 const betCount = (bets: MatchBet[]) => new Set(bets.map((b) => b.splitFrom?.bet ?? b.id)).size;
@@ -276,7 +320,7 @@ function streakOf(m: Pick<Mission, 'startDate' | 'endDate'>, mine: MatchBet[], t
 }
 
 /** What the counting bets add to the target. Won is a plain win only: no half win, no cash-out. */
-function valueOf(kind: Exclude<TargetKind, 'streak' | 'deposit'>, mine: MatchBet[]): number {
+function valueOf(kind: Exclude<TargetKind, 'streak' | 'deposit' | 'loss-back'>, mine: MatchBet[]): number {
   if (kind === 'bets') return betCount(mine);
   if (kind === 'won') return betCount(mine.filter((b) => b.result === 'won'));
   // BT-138: a dutch's win put on a ladder is not staked a second time
@@ -286,6 +330,11 @@ function valueOf(kind: Exclude<TargetKind, 'streak' | 'deposit'>, mine: MatchBet
 /** `deposits`: what `ownDeposits` gives; only a deposit mission reads it. */
 export function missionProgress<B extends MatchBet>(m: Mission, bets: B[], today: string, deposits: MoneyEntry[] = []): MissionProgress<B> {
   const mine = m.targetKind === 'deposit' ? [] : missionBets(m, bets);
+  const days = { daysLeft: daysBetween(today, m.endDate), notStarted: today < m.startDate };
+  if (m.targetKind === 'loss-back') {
+    const back = lossBackOf(m, mine);
+    return { bets: mine, value: back.net, left: 0, ratio: 0, state: lossBackState(m, back, today), ...days, keepToday: false, back };
+  }
   const streak = streakOf(m, mine, today);
   const value = m.targetKind === 'deposit' ? depositedOf(m, deposits) : m.targetKind === 'streak' ? streak.days : valueOf(m.targetKind, mine);
   const met = value >= m.target;
@@ -296,9 +345,9 @@ export function missionProgress<B extends MatchBet>(m: Mission, bets: B[], today
     left: met ? 0 : round2(m.target - value),
     ratio: Math.min(1, value / m.target),
     state,
-    daysLeft: daysBetween(today, m.endDate),
-    notStarted: today < m.startDate,
+    ...days,
     keepToday: state === 'active' && m.targetKind === 'streak' && streak.open,
+    back: null,
   };
 }
 
@@ -316,10 +365,11 @@ export function timeLeftText(p: Pick<MissionProgress, 'daysLeft' | 'notStarted'>
 /** A mission is "close to its end" from this many days before its end date. */
 export const ENDING_SOON_DAYS = 2;
 
-/** Active missions already running whose end is near and whose target is not met. Soonest first. */
+/** Active missions already running whose end is near and whose target is not met (a loss-back has none). Soonest first. */
 export function endingSoon(missions: Mission[], bets: MatchBet[], today: string, entries: MoneyEntry[] = [], within = ENDING_SOON_DAYS): { mission: Mission; progress: MissionProgress }[] {
   const deposits = ownDeposits(entries, missions);
   return missions
+    .filter((m) => m.targetKind !== 'loss-back')
     .map((mission) => ({ mission, progress: missionProgress(mission, bets, today, deposits) }))
     .filter((x) => x.progress.state === 'active' && !x.progress.notStarted && x.progress.daysLeft <= within)
     .sort((a, b) => a.progress.daysLeft - b.progress.daysLeft);
@@ -358,6 +408,21 @@ export function countsText(missions: (Pick<Mission, 'counts'> & { targetKind?: T
   const any = (c: MissionCounts) => missions.some((m) => m.counts === c);
   if (any('both') || (any('bonus') && any('real'))) return 'real-money and bonus-money bets';
   return any('bonus') ? 'bonus-money bets' : 'real-money bets';
+}
+
+/** The reward in words: an amount, or "10% of what you lose, up to R$ 50,00". */
+export const rewardText = (m: Pick<Mission, 'rewardAmount' | 'rewardMoney' | 'backPct' | 'backUpTo'>): string =>
+  m.backPct == null ? formatMoney(m.rewardAmount, m.rewardMoney) : `${m.backPct}% of what you lose${m.backUpTo == null ? '' : `, up to ${formatMoney(m.backUpTo, m.rewardMoney)}`}`;
+
+/** BT-305: "Net so far -R$ 100,00 · would pay B$ 10,00 now", and how it ended. */
+export function lossBackText(m: Pick<Mission, 'rewardAmount' | 'rewardMoney'>, p: Pick<MissionProgress, 'state'> & { back: LossBack }): string {
+  const { net, pays, pending } = p.back;
+  const amount = (n: number) => formatMoney(n, m.rewardMoney);
+  const so = `Net${p.state === 'active' || p.state === 'waiting' ? ' so far' : ''} ${formatMoney(net, 'real', true)}`;
+  if (p.state === 'claimed') return `${so} · paid ${amount(m.rewardAmount)}`;
+  if (p.state === 'done') return `${so} · pays ${amount(pays)}`;
+  if (p.state === 'nothing') return `${so} · nothing to claim`;
+  return `${so} · would pay ${amount(pays)} now${pending ? ` · ${pending} pending` : ''}`;
 }
 
 /** The conditions in words ("Basketball · odds 1.5 or more · solo bets"); "" when there are none. */

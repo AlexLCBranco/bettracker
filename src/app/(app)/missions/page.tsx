@@ -10,18 +10,20 @@ import { DateField } from '@/components/DateField';
 import { MONEY_OPTION_LABEL, MONEY_TEXT } from '@/components/moneyStyle';
 import { addDays, formatDate, parseDateInput, todayISO } from '@/lib/dates';
 import { betLabel } from '@/lib/dutch';
-import { conditionsText, COUNTS_LABEL, countsText, MISSION_COUNTS, missionProgress, ownDeposits, progressText, STATE_LABEL, timeLeftText, type Mission, type MissionCounts, type MissionInput, type MissionProgress, type MissionState, type TargetKind } from '@/lib/missions';
-import { formatMoney, parseNumber } from '@/lib/money';
+import { conditionsText, COUNTS_LABEL, countsText, lossBackText, MISSION_COUNTS, missionProgress, ownDeposits, progressText, rewardOf, rewardText, STATE_LABEL, timeLeftText, type Mission, type MissionCounts, type MissionInput, type MissionProgress, type MissionState, type TargetKind } from '@/lib/missions';
+import { formatMoney, MONEY_SYMBOL, ownProfit, parseNumber } from '@/lib/money';
 import { SITUATION_VIEW_LABEL } from '@/lib/situation';
 import { BET_TYPES, MONEY, RESULT_LABEL, SITUATIONS, type Bet, type BetType, type Money, type Situation } from '@/lib/types';
 
 const STATE_STYLE: Record<MissionState, string> = {
   active: 'bg-sky-400/20 text-sky-200',
+  waiting: 'bg-amber-400/20 text-amber-200',
   done: 'bg-emerald-400/20 text-emerald-200',
   claimed: 'bg-zinc-700/60 text-zinc-300',
+  nothing: 'bg-zinc-700/60 text-zinc-300',
   expired: 'bg-red-400/20 text-red-200',
 };
-const STATE_ORDER: MissionState[] = ['done', 'active', 'claimed', 'expired'];
+const STATE_ORDER: MissionState[] = ['done', 'waiting', 'active', 'claimed', 'nothing', 'expired'];
 
 export default function MissionsPage() {
   const { missions, bets, entries, loaded } = useApp();
@@ -72,6 +74,7 @@ function MissionCard({ m, p, today, onEdit }: { m: Mission; p: MissionProgress<B
   const [pick, setPick] = useState('');
   const [busy, setBusy] = useState(false);
   const conditions = conditionsText(m);
+  const reward = formatMoney(rewardOf(m, p), m.rewardMoney);
   const counting = new Set(p.bets.map((b) => b.id));
   const removed = bets.filter((b) => m.removed.includes(b.id));
   // bets to add by hand: this book's first, newest first (the list is long otherwise)
@@ -119,12 +122,12 @@ function MissionCard({ m, p, today, onEdit }: { m: Mission; p: MissionProgress<B
             {m.task}
           </p>
           <p className="text-xs text-zinc-500">
-            {conditions ? `Only: ${conditions} · ` : ''}Reward <span className={`font-semibold ${MONEY_TEXT[m.rewardMoney] || 'text-zinc-200'}`}>{formatMoney(m.rewardAmount, m.rewardMoney)}</span>
+            {conditions ? `Only: ${conditions} · ` : ''}Reward <span className={`font-semibold ${MONEY_TEXT[m.rewardMoney] || 'text-zinc-200'}`}>{rewardText(m)}</span>
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {p.state === 'done' && (
-            <button className="btn btn-primary" disabled={busy} onClick={() => void run(() => claimMission(m), `Claimed: ${formatMoney(m.rewardAmount, m.rewardMoney)} into the bankroll at ${m.book}`)} title="Put the reward into the bankroll (once; Ctrl+Z undoes)">
+            <button className="btn btn-primary" disabled={busy} onClick={() => void run(() => claimMission(m), `Claimed: ${reward} into the bankroll at ${m.book}`)} title="Put the reward into the bankroll (once; Ctrl+Z undoes)">
               Claim
             </button>
           )}
@@ -142,12 +145,14 @@ function MissionCard({ m, p, today, onEdit }: { m: Mission; p: MissionProgress<B
         </div>
       </div>
       <div>
-        <div className="h-2 overflow-hidden rounded-full bg-zinc-800" role="progressbar" aria-valuemin={0} aria-valuemax={m.target} aria-valuenow={Math.min(p.value, m.target)} aria-label="Mission progress">
-          <div className={`h-full rounded-full ${p.state === 'expired' ? 'bg-red-400/70' : p.ratio >= 1 ? 'bg-emerald-400' : 'bg-sky-400'}`} style={{ width: `${p.ratio * 100}%` }} />
-        </div>
+        {!p.back && (
+          <div className="h-2 overflow-hidden rounded-full bg-zinc-800" role="progressbar" aria-valuemin={0} aria-valuemax={m.target} aria-valuenow={Math.min(p.value, m.target)} aria-label="Mission progress">
+            <div className={`h-full rounded-full ${p.state === 'expired' ? 'bg-red-400/70' : p.ratio >= 1 ? 'bg-emerald-400' : 'bg-sky-400'}`} style={{ width: `${p.ratio * 100}%` }} />
+          </div>
+        )}
         <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-xs">
           <span className="tabular-nums text-zinc-200" data-testid="mission-progress">
-            {progressText(m, p)}
+            {p.back ? lossBackText(m, { state: p.state, back: p.back }) : progressText(m, p)}
             {p.keepToday && <span className="text-amber-300"> · bet today to keep it</span>}
             {p.state !== 'claimed' && ` · ${timeLeftText(p, m, today)}`}
           </span>
@@ -169,12 +174,13 @@ function MissionCard({ m, p, today, onEdit }: { m: Mission; p: MissionProgress<B
                   {m.added.includes(b.id) && <span className="ml-1 text-zinc-500">(added by hand)</span>}
                 </span>
                 <span className="flex shrink-0 items-center gap-2">
-                  {m.targetKind === 'won' && (
+                  {(m.targetKind === 'won' || p.back) && (
                     <span className={b.result === 'won' ? 'text-emerald-300' : 'text-zinc-500'} data-testid="mission-bet-result">
                       {RESULT_LABEL[b.result]}
                     </span>
                   )}
-                  <span className={`tabular-nums ${MONEY_TEXT[b.money]}`}>{formatMoney(b.stake, b.money)}</span>
+                  {/* BT-305: what the bets made, which is what comes back */}
+                  <span className={`tabular-nums ${MONEY_TEXT[b.money]}`}>{p.back && b.result !== 'pending' ? formatMoney(ownProfit(b), 'real', true) : formatMoney(b.stake, b.money)}</span>
                   <button className="text-zinc-500 hover:text-red-300" onClick={() => void takeOff(b.id)} title="This bet does not count toward the mission">
                     take off
                   </button>
@@ -209,7 +215,8 @@ function MissionCard({ m, p, today, onEdit }: { m: Mission; p: MissionProgress<B
   );
 }
 
-const TARGET_LABEL: Record<TargetKind, string> = { stake: 'Amount staked (R$)', bets: 'Number of bets', won: 'Bets won', streak: 'Days in a row', deposit: 'Amount deposited (R$)' };
+type EarnKind = Exclude<TargetKind, 'loss-back'>;
+const TARGET_LABEL: Record<EarnKind, string> = { stake: 'Amount staked (R$)', bets: 'Number of bets', won: 'Bets won', streak: 'Days in a row', deposit: 'Amount deposited (R$)' };
 
 function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void }) {
   const { saveMission, suggestFor, listFor, defaults, notify } = useApp();
@@ -217,8 +224,12 @@ function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void }) {
   const [book, setBook] = useState(edit?.book ?? defaults.book ?? '');
   const [counts, setCounts] = useState<MissionCounts>(edit?.counts ?? 'real');
   const [task, setTask] = useState(edit?.task ?? '');
-  const [targetKind, setTargetKind] = useState<TargetKind>(edit?.targetKind ?? 'stake');
-  const [target, setTarget] = useState(edit ? String(edit.target) : '');
+  const [targetKind, setTargetKind] = useState<EarnKind>(edit && edit.targetKind !== 'loss-back' ? edit.targetKind : 'stake');
+  const [target, setTarget] = useState(edit?.target ? String(edit.target) : '');
+  // BT-305: no target: part of what he lost comes back when it ends
+  const [lossBack, setLossBack] = useState(edit?.targetKind === 'loss-back');
+  const [backPct, setBackPct] = useState(edit?.backPct != null ? String(edit.backPct) : '');
+  const [upTo, setUpTo] = useState(edit?.backUpTo != null ? String(edit.backUpTo) : '');
   const [sport, setSport] = useState(edit?.sport ?? '');
   const [league, setLeague] = useState(edit?.league ?? '');
   const [minOdds, setMinOdds] = useState(edit?.minOdds != null ? String(edit.minOdds) : '');
@@ -233,7 +244,7 @@ function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void }) {
   const [gameDate, setGameDate] = useState(edit?.gameDate ? formatDate(edit.gameDate) : '');
   const [start, setStart] = useState(formatDate(edit?.startDate ?? today));
   const [end, setEnd] = useState(formatDate(edit?.endDate ?? addDays(today, 7)));
-  const [reward, setReward] = useState(edit ? String(edit.rewardAmount) : '');
+  const [reward, setReward] = useState(edit?.rewardAmount ? String(edit.rewardAmount) : '');
   const [rewardMoney, setRewardMoney] = useState<Money>(edit?.rewardMoney ?? 'bonus');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -245,14 +256,14 @@ function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void }) {
   }, [onClose]);
 
   // BT-304: no bets, so no boxes about which ones count, and what is typed in them is not saved
-  const deposit = targetKind === 'deposit';
+  const deposit = !lossBack && targetKind === 'deposit';
   const save = async () => {
     if (saving) return;
     const cond = (text: string) => (deposit ? '' : text.trim());
     if (!book.trim()) return setError('A mission needs a book');
     if (!task.trim()) return setError('Say what the mission asks for');
-    const t = parseNumber(target);
-    if (t == null || t <= 0) return setError('Target must be a number above 0');
+    const t = lossBack ? 0 : parseNumber(target);
+    if (t == null || (!lossBack && t <= 0)) return setError('Target must be a number above 0');
     const o = cond(minOdds) ? parseNumber(minOdds) : null;
     if (cond(minOdds) && (o == null || o <= 1)) return setError('Minimum total odds must be a decimal above 1');
     const ms = cond(minStake) ? parseNumber(minStake) : null;
@@ -268,11 +279,15 @@ function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void }) {
     const e = parseDateInput(end);
     if (!s || !e) return setError('Start and end must be dd/mm/yyyy');
     const r = parseNumber(reward);
-    if (r == null || r <= 0) return setError('Reward must be a number above 0');
+    if (!lossBack && (r == null || r <= 0)) return setError('Reward must be a number above 0');
+    const pct = lossBack ? parseNumber(backPct) : null;
+    if (lossBack && (pct == null || pct <= 0 || pct > 100)) return setError('Back % must be a number above 0, up to 100');
+    const cap = lossBack && upTo.trim() ? parseNumber(upTo) : null;
+    if (lossBack && upTo.trim() && (cap == null || cap <= 0)) return setError('Up to must be a number above 0');
     setSaving(true);
     setError('');
     try {
-      await saveMission({ book: book.trim(), counts, task: task.trim(), targetKind, target: t, sport: sport.trim(), league: league.trim(), minOdds: o, betType: betType || null, noCashOut, minStake: ms, minLegs: nl, minLegOdds: lo, situation, market: market.trim(), game: game.trim(), gameDate: gd, startDate: s, endDate: e, rewardAmount: r, rewardMoney }, edit?.id);
+      await saveMission({ book: book.trim(), counts, task: task.trim(), targetKind: lossBack ? 'loss-back' : targetKind, target: t, sport: sport.trim(), league: league.trim(), minOdds: o, betType: betType || null, noCashOut, minStake: ms, minLegs: nl, minLegOdds: lo, situation, market: market.trim(), game: game.trim(), gameDate: gd, startDate: s, endDate: e, ...(lossBack ? {} : { rewardAmount: r! }), rewardMoney, backPct: pct, backUpTo: cap }, edit?.id);
       notify(edit ? 'Mission saved' : 'Mission added');
       onClose();
     } catch (err) {
@@ -296,6 +311,13 @@ function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void }) {
         }}
       >
         <h2 className="text-lg font-semibold">{title}</h2>
+        <div role="radiogroup" aria-label="Kind of mission" className="inline-flex rounded-md border border-zinc-700 p-0.5 text-sm">
+          {[false, true].map((on) => (
+            <button key={String(on)} type="button" role="radio" aria-checked={lossBack === on} className={`rounded px-3 py-1 ${lossBack === on ? 'bg-emerald-500/20 text-white' : 'text-zinc-400 hover:text-white'}`} title={on ? 'No target: part of what you lose comes back when it ends' : 'Reach a target for a reward'} onClick={() => setLossBack(on)}>
+              {on ? 'Loss-back' : 'Bet to earn'}
+            </button>
+          ))}
+        </div>
         <div className="grid grid-cols-2 gap-3">
           <div className={deposit ? '' : 'grid grid-cols-2 gap-3'}>
             <L label="Book *">
@@ -313,9 +335,9 @@ function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void }) {
               </L>
             )}
           </div>
-          <L label="Reward *">
+          <L label={lossBack ? 'Paid in' : 'Reward *'}>
             <div className="flex gap-2">
-              <input className="field" inputMode="decimal" value={reward} onChange={(e) => setReward(e.target.value)} aria-label="Reward" placeholder="20" />
+              {!lossBack && <input className="field" inputMode="decimal" value={reward} onChange={(e) => setReward(e.target.value)} aria-label="Reward" placeholder="20" />}
               <select className="field w-44" value={rewardMoney} onChange={(e) => setRewardMoney(e.target.value as Money)} aria-label="Reward money">
                 {MONEY.map((m) => (
                   <option key={m} value={m}>
@@ -327,21 +349,32 @@ function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void }) {
           </L>
         </div>
         <L label="What to do *">
-          <input className="field" value={task} onChange={(e) => setTask(e.target.value)} aria-label="What to do" placeholder="bet R$ 100 on NBA for a R$ 20 bonus" maxLength={200} />
+          <input className="field" value={task} onChange={(e) => setTask(e.target.value)} aria-label="What to do" placeholder={lossBack ? 'lose this week, get 10% back' : 'bet R$ 100 on NBA for a R$ 20 bonus'} maxLength={200} />
         </L>
         <div className="grid grid-cols-2 gap-3">
-          <L label="Target *">
-            <div className="flex gap-2">
-              <select className="field w-52" value={targetKind} onChange={(e) => setTargetKind(e.target.value as TargetKind)} aria-label="Target type">
-                {(Object.keys(TARGET_LABEL) as TargetKind[]).map((k) => (
-                  <option key={k} value={k}>
-                    {k === 'stake' && counts === 'bonus' ? 'Amount staked (B$)' : TARGET_LABEL[k]}
-                  </option>
-                ))}
-              </select>
-              <input className="field" inputMode="decimal" value={target} onChange={(e) => setTarget(e.target.value)} aria-label="Target" placeholder={targetKind === 'stake' || deposit ? '100' : targetKind === 'streak' ? '3' : '5'} />
+          {lossBack ? (
+            <div className="grid grid-cols-2 gap-3">
+              <L label="Back % *">
+                <input className="field" inputMode="decimal" value={backPct} onChange={(e) => setBackPct(e.target.value)} aria-label="Back %" placeholder="10" title="Of the net loss on the bets that count" />
+              </L>
+              <L label={`Up to ${MONEY_SYMBOL[rewardMoney]}`}>
+                <input className="field" inputMode="decimal" value={upTo} onChange={(e) => setUpTo(e.target.value)} aria-label="Up to" placeholder="no limit" />
+              </L>
             </div>
-          </L>
+          ) : (
+            <L label="Target *">
+              <div className="flex gap-2">
+                <select className="field w-52" value={targetKind} onChange={(e) => setTargetKind(e.target.value as EarnKind)} aria-label="Target type">
+                  {(Object.keys(TARGET_LABEL) as EarnKind[]).map((k) => (
+                    <option key={k} value={k}>
+                      {k === 'stake' && counts === 'bonus' ? 'Amount staked (B$)' : TARGET_LABEL[k]}
+                    </option>
+                  ))}
+                </select>
+                <input className="field" inputMode="decimal" value={target} onChange={(e) => setTarget(e.target.value)} aria-label="Target" placeholder={targetKind === 'stake' || deposit ? '100' : targetKind === 'streak' ? '3' : '5'} />
+              </div>
+            </L>
+          )}
           <div className="grid grid-cols-2 gap-3">
             <L label="Start">
               <DateField value={start} onChange={setStart} aria-label="Start" />

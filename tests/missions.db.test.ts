@@ -107,6 +107,18 @@ describe('missions in the database', () => {
     expect(parseImport({ ...file, missions: [{ book: '' }] })).toEqual({ ok: false, error: 'Mission 1: A mission needs a book' });
   });
 
+  it('BT-305: a loss-back keeps the amount it was claimed at, and an undone claim forgets it', async () => {
+    const m = await db.createMission(input({ targetKind: 'loss-back', backPct: 10, backUpTo: 50, added: [], removed: [] }));
+    expect(await db.getMission(m.id)).toMatchObject({ targetKind: 'loss-back', target: 0, rewardAmount: 0, backPct: 10, backUpTo: 50 });
+    const claimed = (await db.claimMission(m.id, claimEntry({ ...m, rewardAmount: 12.5 }, '2026-12-11')))!;
+    expect([claimed.entry.amount, claimed.mission.rewardAmount]).toEqual([12.5, 12.5]);
+    const v = validateMission({ ...claimed.mission, task: 'renamed' });
+    expect(v.ok && (await db.updateMission(claimed.mission, v.value))).toMatchObject({ task: 'renamed', rewardAmount: 12.5, claimEntryId: claimed.entry.id });
+    await db.unclaimMission(claimed.mission);
+    expect(await db.getMission(m.id)).toMatchObject({ rewardAmount: 0, claimEntryId: null });
+    await db.deleteMission(m.id);
+  });
+
   it('the nightly backup has the table; deleting a claimed mission leaves its reward in the bankroll', async () => {
     const t = (await takeBackup(await db.db())).tables.find((x) => x.name === 'missions');
     expect(t?.rows.length).toBe(2);
