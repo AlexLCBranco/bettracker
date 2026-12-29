@@ -2,7 +2,8 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { validateEntry } from '@/lib/bankroll';
 import { isValidISODate } from '@/lib/dates';
 import { claimEntry, missionProgress, ownDeposits, rewardOf } from '@/lib/missions';
-import { claimMission, getMission, listBets, listEntries, listMissions, unclaimMission } from '@/lib/server/db';
+import { atCurrentUnit } from '@/lib/units';
+import { claimMission, getMission, getUnitSettings, listBets, listEntries, listMissions, unclaimMission } from '@/lib/server/db';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,7 +21,10 @@ export async function POST(request: NextRequest, ctx: RouteContext<'/api/mission
   if (mission.claimEntryId) return NextResponse.json({ error: 'This mission is already claimed' }, { status: 409 });
   const onDeposit = mission.targetKind === 'deposit';
   const deposits = onDeposit ? ownDeposits(await listEntries(), await listMissions()) : [];
-  const progress = missionProgress(mission, onDeposit ? [] : await listBets(), date, deposits);
+  // BT-312: H$ at today's 1u, as the card shows it
+  const { unitSizes } = await getUnitSettings();
+  const bets = onDeposit ? [] : (await listBets()).map((b) => atCurrentUnit(b, unitSizes.hypothetical));
+  const progress = missionProgress(mission, bets, date, deposits);
   if (progress.state !== 'done') return NextResponse.json({ error: progress.back ? 'There is nothing to claim' : 'The target is not met yet' }, { status: 400 });
   const reward = validateEntry(claimEntry({ ...mission, rewardAmount: rewardOf(mission, progress) }, date));
   if (!reward.ok) return NextResponse.json({ error: reward.error }, { status: 400 });

@@ -133,7 +133,7 @@ function MoneyTable<R extends Row>({ rows, first, columns, view, mark, testId }:
 const Mark = ({ word, className }: { word: string; className: string }) => <span className={`ml-2 rounded px-1 text-[10px] font-bold uppercase leading-4 tracking-wide ${className}`}>{word}</span>;
 
 export function MissionStats({ openCard }: { openCard(id: string): void }) {
-  const { missions, bets, entries, batches } = useApp();
+  const { missions, allBets: bets, entries, batches } = useApp();
   const [from, setFrom] = useView('from', '');
   const [to, setTo] = useView('to', '');
   const today = todayISO();

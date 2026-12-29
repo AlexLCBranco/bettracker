@@ -55,6 +55,8 @@ import { nationalTv } from '@/lib/boxScore';
 import { OccasionTicks, SpecialList } from './Occasion';
 import { stakeNote, winInfo } from '@/lib/ladderStart';
 import { isWinSource } from '@/lib/betSource';
+import { canGoApart } from '@/lib/missionLog';
+import { missionsFor } from '@/lib/missions';
 import { useWinNames } from './LadderMoney';
 import { useRouter } from 'next/navigation';
 import { dutchLadderPath, useHiddenLadder } from './useOpenLadder';
@@ -115,7 +117,7 @@ export const RungForm = (p: RungProps) => <FormBody req={p.req} rung={p} />;
 const markedForm = (f: BetForm): BetForm => ({ ...f, ...settleMarks(f.type, f.noBrainer, f.legs) });
 
 function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
-  const { bets, batches, defaults, presets, suggestFor, listFor, create, createMany, update, closeForm: closeWindow, undoGroup, shareActuals, notify, notifySaved, units, appSettings, labelTones, setLabelTone, pictures, loadPictures, addPictures, removePicture, nba, dutchNotes, names, removePlannedBet, saveSkippedBet, waitingLadders, saveLadderSeed, setSecondCopy } = useApp();
+  const { bets, batches, defaults, presets, suggestFor, listFor, create, createMany, update, closeForm: closeWindow, undoGroup, shareActuals, notify, notifySaved, units, appSettings, labelTones, setLabelTone, pictures, loadPictures, addPictures, removePicture, nba, dutchNotes, names, removePlannedBet, saveSkippedBet, waitingLadders, saveLadderSeed, setSecondCopy, missions, allBets, startedLadders } = useApp();
   const router = useRouter();
   const closeForm = () => (rung ? rung.keep(null) : closeWindow());
   // the label's tone, once picked here (null: the label's own)
@@ -199,7 +201,12 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
   // BT-120: the TV box follows the schedule's national TV until it is ticked or unticked by hand
   const [tvTouched, setTvTouched] = useState(!!editing || !!skipWas || !!(req?.mode === 'new' && req.prefill?.tvGame));
   // BT-136: what the bet is made from (legs of a PP batch); "Save and add another" starts a bet from nothing
-  const [from, setFrom] = useState(req?.mode === 'new' ? req.from : undefined);
+  const opened = req.mode === 'new' ? req.from : undefined;
+  const [from, setFrom] = useState(opened?.source.kind === 'mission' ? undefined : opened);
+  // BT-312: the mission it is made for ("For mission…"), of those it can count for
+  const madeFor = editing ? editing.source : opened?.source;
+  const wasFor = madeFor?.kind === 'mission' ? madeFor.mission : '';
+  const [forMission, setForMission] = useState(wasFor);
   // BT-142: the planned bet being placed: the first bet saved takes it off the plan
   const [placed, setPlaced] = useState(req?.mode === 'new' ? req.planned : undefined);
   // BT-187, BT-198, BT-265: the bets and planned picks copied into the form, while a leg of theirs is in it
@@ -370,6 +377,14 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
   const canSecond = !editing && !!rollover && !rollover.ladder && !rollover.twin && !shots && f.noBrainer;
   const secondOn = canSecond && (twicePick ?? true);
 
+  // BT-312: not in a shot, ladder or dutch, nor beside another origin; an H$ bet only when it can leave the log
+  const canMission = editing ? !editing.rolloverId && !editing.ladder && !editing.dutchId && (!editing.source || !!wasFor) : !rollover && !ladderOn && !skipOn && !from;
+  const offered = canMission && (f.money !== 'hypothetical' || !editing || !!wasFor || canGoApart({ ...editing, money: 'hypothetical' }, bets, startedLadders)) ? missionsFor(missions, allBets, f.money, todayISO(), wasFor) : [];
+  const mission = offered.find((m) => m.id === forMission);
+  const apart = mission?.counts === 'hypothetical';
+  /** What an edit does to the source: undefined = nothing (a mission that is gone says nothing any more, and is left). */
+  const newSource = !canMission || (mission?.id ?? '') === wasFor || (!mission && !missions.some((m) => m.id === wasFor)) ? undefined : mission ? { kind: 'mission' as const, mission: mission.id } : null;
+
   const save = async (another: boolean) => {
     if (saving) return;
     if (skipOn) return saveSkip(another);
@@ -394,7 +409,7 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
     // BT-137: a win's link is the ladder's: unticked, this is a plain bet
     const source = !from ? null : from.source.kind === 'pp-legs' ? settleSource(from.source, v.value.legs) : ladderOn ? from.source : null;
     const fromWin = isWinSource(from?.source);
-    const made = source ? { source } : {};
+    const made = source ? { source } : mission ? { source: { kind: 'mission' as const, mission: mission.id } } : {};
     // BT-165: read before the save, which forgets the boxes
     const what = rollover ? (rollover.ladder ? 'Rung added' : shots ? `Added to ${shots.length} banked bets` : 'Leg added') : 'Bet added';
     const said = offPlan.said(what);
@@ -436,7 +451,7 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
       let copies: Bet[] = [];
       let other: BetInput | undefined;
       if (editing) {
-        const patch = editPatch(editing, v.value, units.unitSizes, bankTick ? bankOn : undefined);
+        const patch = { ...editPatch(editing, v.value, units.unitSizes, apart ? false : bankTick ? bankOn : undefined), ...(newSource === undefined ? {} : { source: newSource }) };
         // only one of the two may have been cashed out
         const to = patch.result === 'cash-out' && (editing.result !== 'cash-out' || patch.cashout !== editing.cashout) ? await twice.ask('Cash out', [editing]) : { one: false };
         if (!to) return;
@@ -483,7 +498,7 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
           : await sharing(what, `rollover:${id}`, () => replacing(() => placing(start), `rollover:${id}`));
         setHanded(undefined);
       } else {
-        const input = { ...value, ...made, bankOnWin: bankOn && autoBankable(v.value) };
+        const input = { ...value, ...made, bankOnWin: !apart && bankOn && autoBankable(v.value) };
         saved = await sharing(what, undefined, () =>
           replacing(() =>
             placing(async () => {
@@ -504,7 +519,8 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
       await savePictures(saved.id, ...copies.map((b) => b.id));
       if (tonePick && f.label.trim() && tonePick !== toneOf(labelTones, f.label)) void setLabelTone(f.label, tonePick);
       setTonePick(null);
-      if (editing) notify('Bet updated');
+      if (apart && (!editing || newSource)) notify(`${editing ? 'Bet updated' : (said ?? 'Bet added')}: on the mission's card, not in the bet log`, 'ok', true);
+      else if (editing) notify('Bet updated');
       else if (shots) notify(said ?? what);
       // BT-123: a new bet's notice offers "Copy card"
       else if (!rollover && !hiddenLadder(saved, said)) notifySaved(second ? [saved, second] : [saved], handed?.note, said);
@@ -921,7 +937,7 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
 
         {/* BT-33: the balance of this money + book, and what the stake leaves (a warning, never a block) */}
         {twiceOn && <TwiceLine stake={stake} money={f.money} />}
-        {!editing && !skipOn && !shots && <BalanceHint money={f.money} book={f.book} stake={rollover ? 0 : (stake ?? 0) * (twiceOn ? 2 : 1)} ladder={ladderOn ? startId : undefined} />}
+        {!editing && !skipOn && !shots && !apart && <BalanceHint money={f.money} book={f.book} stake={rollover ? 0 : (stake ?? 0) * (twiceOn ? 2 : 1)} ladder={ladderOn ? startId : undefined} />}
         {!editing && !skipOn && !shots && !rollover && <BonusLimitHint money={f.money} book={f.book} stake={(stake ?? 0) * (twiceOn ? 2 : 1)} legs={f.type === 'solo' ? [f] : filled} date={gameDateISO ?? todayISO()} situation={f.situation} />}
 
         {shots && (
@@ -971,6 +987,27 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
           </div>
         )}
 
+        {offered.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 text-sm" data-testid="for-mission">
+            <label className="flex min-w-0 items-center gap-2 text-zinc-300">
+              For mission…
+              <select className="field w-80 py-0.5 text-xs" value={mission?.id ?? ''} onChange={(e) => setForMission(e.target.value)} aria-label="For mission">
+                <option value="">None</option>
+                {offered.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {`${m.book} · ${m.task}`}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {apart && (
+              <span className="text-xs text-amber-200" data-testid="for-mission-apart">
+                Kept on the mission&apos;s card: not in the bet log or any total
+              </span>
+            )}
+          </div>
+        )}
+
         <div className="flex flex-wrap items-center gap-x-5 gap-y-1" data-testid="tick-line">
           <label className="flex w-fit items-center gap-1.5 text-sm text-zinc-300" title="Marks the bet as a no brainer: its bet cell is highlighted in the table (X on a selected row)">
             <input type="checkbox" checked={f.noBrainer} onChange={(e) => setF((x) => withNoBrainer(x, e.target.checked))} aria-label="No brainer" />
@@ -1002,7 +1039,7 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
         {!skipOn && <ConfidencePicker value={f.confidence ?? null} onChange={(c) => set('confidence', c)} />}
         {f.special && <SpecialList special={f.special} choices={specialChoices(football, bets, f.special)} onChange={(s) => set('special', s)} />}
 
-        {bankTick && !skipOn && <BankOnWinTick on={bankOn} allowed={!ladderOn && odds != null && autoBankable({ odds, money: f.money, ladder: editing?.ladder ?? null, dutchId: editing?.dutchId ?? null })} onChange={setBankPick} />}
+        {bankTick && !skipOn && !apart && <BankOnWinTick on={bankOn} allowed={!ladderOn && odds != null && autoBankable({ odds, money: f.money, ladder: editing?.ladder ?? null, dutchId: editing?.dutchId ?? null })} onChange={setBankPick} />}
 
         {presets.length > 0 && !rollover && (
           <div className="flex flex-wrap items-center gap-2 text-xs">

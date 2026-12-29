@@ -29,6 +29,7 @@ import { applyDutchPatch, revertDutchPatch, toDutchNotes, type DutchNote, type D
 import { cleanNote, toDayNotes, withNote, type DayNote, type DayNotes } from '@/lib/dayNotes';
 import { normalize } from '@/lib/autocomplete';
 import { NO_SCHEDULE, teamIndex, type NbaSchedule } from '@/lib/boxScore';
+import { splitLog } from '@/lib/missionLog';
 import { missionMarks as computeMissionMarks, type Mission, type MissionInput } from '@/lib/missions';
 import { useMissionTurn } from './useNow';
 import { bumpCount, pictureCount, shrinkPicture, type Picture, type PictureInput, type Shrunk } from '@/lib/pictures';
@@ -151,7 +152,11 @@ interface AppCtx {
   /** BT-311: the bonus bets of the last save (their ids), asked about once: "Played with the mission's bonus?" (src/components/MissionBonus.tsx). */
   bonusSaved: string[];
   setBonusSaved(ids: string[]): void;
+  /** The bet log: what every list, count and total reads. */
   bets: Bet[];
+  /** BT-312: the H$ bets made for a hypothetical mission, which are in no log (src/lib/missionLog.ts), and both together: only to count a mission or to find a bet by its id. */
+  missionBets: Bet[];
+  allBets: Bet[];
   loaded: boolean;
   /** Writes not yet answered by the server (sent or waiting their turn). */
   saving: number;
@@ -472,9 +477,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const hypoUnitRef = useRef(hypoUnit);
   // BT-138: and a dutch's extra win put on a ladder is marked on both, here, from every bet: no page works it out again
   // (a ladder with no bet yet has its money too)
-  const waitingLadders = useMemo(() => waitingSeeds(ladderSeeds, bets, laddersByWin(bets)), [ladderSeeds, bets]);
-  const ladderAdds = useMemo(() => addsWaiting(waitingLadders, bets), [waitingLadders, bets]);
-  const shown = useMemo(() => withLadderWins(bets.map((b) => atCurrentUnit(b, hypoUnit)), waitingLadders), [bets, hypoUnit, waitingLadders]);
+  const { log, missionBets: apart } = useMemo(() => splitLog(bets, missions), [bets, missions]);
+  const waitingLadders = useMemo(() => waitingSeeds(ladderSeeds, log, laddersByWin(log)), [ladderSeeds, log]);
+  const ladderAdds = useMemo(() => addsWaiting(waitingLadders, log), [waitingLadders, log]);
+  const shown = useMemo(() => withLadderWins(log.map((b) => atCurrentUnit(b, hypoUnit)), waitingLadders), [log, hypoUnit, waitingLadders]);
+  const missionBets = useMemo(() => apart.map((b) => atCurrentUnit(b, hypoUnit)), [apart, hypoUnit]);
+  const allBets = useMemo(() => (missionBets.length ? [...shown, ...missionBets] : shown), [shown, missionBets]);
   const names = useMemo(() => betNames(bets), [bets]);
   const namesRef = useRef(names);
   const [updates] = useState(latestGate);
@@ -550,16 +558,28 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   // Reload all bets when the tab comes back into view (another tab, the phone or an e2e run may have changed them),
   // at most every few seconds, and only when nothing was written meanwhile.
+  const missionsRef = useRef(missions);
+  useEffect(() => {
+    missionsRef.current = missions;
+  }, [missions]);
   useEffect(() => {
     let lastAt = 0;
+    // BT-312: an H$ bet made for a mission this page has not seen (made on another device) must not show up in the log;
+    // a deleted mission is asked for once
+    const askedFor = new Set<string>();
+    const unseen = (bs: Bet[]) => [...new Set(bs.flatMap((b) => (b.money === 'hypothetical' && b.source?.kind === 'mission' ? [b.source.mission] : [])))].filter((id) => !askedFor.has(id) && !missionsRef.current.some((m) => m.id === id));
     const reload = () => {
       if (document.visibilityState !== 'visible' || Date.now() - lastAt < REFRESH_MIN_MS) return;
       lastAt = Date.now();
       const token = writes.begin();
       if (token == null) return;
       Promise.all([api<Bet[]>('/api/bets'), api<MoneyEntry[]>('/api/money'), api<PPBatch[]>('/api/pp')])
-        .then(([b, e, p]) => {
+        .then(async ([b, e, p]) => {
+          const ids = unseen(b);
+          const ms = ids.length ? await api<Mission[]>('/api/missions') : null;
           if (!writes.canApply(token)) return;
+          ids.forEach((id) => askedFor.add(id));
+          if (ms) setMissions(ms);
           setBets(b);
           setEntries(e);
           loadBatches(p);
@@ -1083,7 +1103,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const byEnd = (a: Mission, b: Mission) => (a.endDate !== b.endDate ? (a.endDate < b.endDate ? 1 : -1) : a.createdAt < b.createdAt ? 1 : -1);
   const putMission = useCallback((m: Mission) => setMissions((ms) => [...ms.filter((x) => x.id !== m.id), m].sort(byEnd)), []);
   const missionTurn = useMissionTurn(missions);
-  const missionMarks = useMemo(() => computeMissionMarks(missions, shown, today, missionTurn), [missions, shown, today, missionTurn]);
+  const missionMarks = useMemo(() => computeMissionMarks(missions, allBets, today, missionTurn), [missions, allBets, today, missionTurn]);
   const saveMission = useCallback(
     async (input: Partial<MissionInput>, id?: string) => {
       const m = id
@@ -1736,6 +1756,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     applyUnits,
     restoreRescale,
     bets: shown,
+    missionBets,
+    allBets,
     loaded,
     saving,
     loadError,

@@ -8,6 +8,7 @@ import { useApp } from '@/components/AppProvider';
 import { Autocomplete } from '@/components/Autocomplete';
 import { DateField } from '@/components/DateField';
 import { BonusReminders, MissionBonusLine } from '@/components/MissionBonus';
+import { HypoMissionBets } from '@/components/MissionBets';
 import { MissionBuilder } from '@/components/MissionBuilder';
 import { MissionStats } from '@/components/MissionStats';
 import { MONEY_OPTION_LABEL, MONEY_TEXT } from '@/components/moneyStyle';
@@ -15,11 +16,11 @@ import { useNow } from '@/components/useNow';
 import { useView } from '@/components/useView';
 import { addDays, formatDate, parseDateInput, parseTimeInput, todayISO } from '@/lib/dates';
 import { betLabel } from '@/lib/dutch';
-import { byDue, conditionsText, COUNTS_LABEL, countsText, dueText, lossBackText, MISSION_COUNTS, missionProgress, onlyText, ownDeposits, progressText, rewardOf, rewardText, STATE_LABEL, timeLeftText, type Mission, type MissionCounts, type MissionInput, type MissionProgress, type MissionState, type TargetKind } from '@/lib/missions';
+import { amountMoney, byDue, conditionsText, notCounting, COUNTS_LABEL, countsText, dueText, lossBackText, MISSION_COUNTS, missionProgress, onlyText, ownDeposits, progressText, rewardOf, rewardText, STATE_LABEL, timeLeftText, type Mission, type MissionCounts, type MissionInput, type MissionProgress, type MissionState, type TargetKind } from '@/lib/missions';
 import { TIER_LABEL, type BuildDraft, type System } from '@/lib/missionBuild';
 import { cardSystems, isFinished } from '@/lib/missionStats';
 import { systemText } from '@/lib/missionSystem';
-import { formatMoney, formatOdds, MONEY_SYMBOL, ownProfit, parseNumber } from '@/lib/money';
+import { formatMoney, formatOdds, MONEY_SYMBOL, ownProfit, parseNumber, profitMoney } from '@/lib/money';
 import { SITUATION_VIEW_LABEL } from '@/lib/situation';
 import { BET_TYPES, MONEY, RESULT_LABEL, SITUATIONS, type Bet, type BetType, type Money, type Situation } from '@/lib/types';
 
@@ -34,7 +35,7 @@ const STATE_STYLE: Record<MissionState, string> = {
 const STATE_ORDER: MissionState[] = ['done', 'waiting', 'active'];
 
 export default function MissionsPage() {
-  const { missions, bets, entries, loaded, saveMission, notify } = useApp();
+  const { missions, allBets: bets, entries, loaded, saveMission, notify } = useApp();
   const [form, setForm] = useState<{ edit?: Mission; key: number } | null>(null);
   // BT-306: the mission whose bets are being built, and the picks as each builder was left (the server has them a moment later)
   const [building, setBuilding] = useState<string | null>(null);
@@ -137,8 +138,13 @@ export default function MissionsPage() {
 const betLine = (b: Bet) => `${formatDate(b.placedDate).slice(0, 5)} · ${(b.betText || betLabel(b) || 'bet').slice(0, 70)}`;
 
 function MissionCard({ m, p, today, found, onEdit, onBuild }: { m: Mission; p: MissionProgress<Bet>; today: string; found: boolean; onEdit(): void; onBuild(): void }) {
-  const { bets, saveMission, removeMission, claimMission, unclaimMission, notify } = useApp();
-  const [open, setOpen] = useState(false);
+  const { allBets: bets, saveMission, removeMission, claimMission, unclaimMission, remove, undoGroup, notify } = useApp();
+  // BT-312: its bets are nowhere else, so the list is open
+  const hypo = m.counts === 'hypothetical';
+  const [open, setOpen] = useState(hypo);
+  const broken = useMemo(() => notCounting(m, bets).length, [m, bets]);
+  const made = useMemo(() => (hypo ? bets.filter((b) => b.money === 'hypothetical' && b.source?.kind === 'mission' && b.source.mission === m.id) : []), [hypo, m.id, bets]);
+  const [deleting, setDeleting] = useState(false);
   const systems = useMemo(() => cardSystems(m, bets), [m, bets]);
   const [shown, setShown] = useState<System | null>(found ? (systems[0]?.system ?? null) : null);
   const [pick, setPick] = useState('');
@@ -173,6 +179,15 @@ function MissionCard({ m, p, today, found, onEdit, onBuild }: { m: Mission; p: M
     } finally {
       setBusy(false);
     }
+  };
+
+  // BT-312: with the mission gone, its bets are ordinary bets of the log again
+  const deleteIt = (withBets: boolean) => {
+    const label = `Deleted mission: ${m.task.slice(0, 60)}`;
+    return run(
+      () => (withBets ? undoGroup(`${label}, with its bets`, undefined, async () => void (await Promise.all([...made.map((b) => remove(b.id)), removeMission(m)]))) : removeMission(m)),
+      withBets ? `${label}, with its bets` : label,
+    );
   };
 
   return (
@@ -216,11 +231,27 @@ function MissionCard({ m, p, today, found, onEdit, onBuild }: { m: Mission; p: M
           <button className="rounded px-1.5 py-0.5 text-xs text-zinc-400 hover:bg-zinc-800 hover:text-white" aria-label="Edit mission" title="Edit" onClick={onEdit}>
             ✎
           </button>
-          <button className="rounded px-1.5 py-0.5 text-xs text-red-300 hover:bg-zinc-800" aria-label="Delete mission" title="Delete (Ctrl+Z undoes)" onClick={() => void run(() => removeMission(m), `Deleted mission: ${m.task.slice(0, 60)}`)}>
+          <button className="rounded px-1.5 py-0.5 text-xs text-red-300 hover:bg-zinc-800" aria-label="Delete mission" title="Delete (Ctrl+Z undoes)" onClick={() => (made.length ? setDeleting(true) : void deleteIt(false))}>
             🗑
           </button>
         </div>
       </div>
+      {deleting && (
+        <div className="flex flex-wrap items-center gap-2 rounded border border-red-400/40 px-2 py-1.5 text-xs" role="group" aria-label="Delete mission: its bets" data-testid="mission-ask-delete">
+          <span className="text-zinc-200">
+            {made.length === 1 ? 'Its bet is' : `Its ${made.length} bets are`} not in the bet log. What becomes of {made.length === 1 ? 'it' : 'them'}?
+          </span>
+          <button className="btn py-1 text-xs" disabled={busy} onClick={() => void deleteIt(false)}>
+            Back in the log
+          </button>
+          <button className="btn py-1 text-xs text-red-300" disabled={busy} onClick={() => void deleteIt(true)}>
+            Delete with it
+          </button>
+          <button className="text-zinc-400 hover:text-white" onClick={() => setDeleting(false)}>
+            Cancel
+          </button>
+        </div>
+      )}
       <div>
         {!p.back && (
           <div className="h-2 overflow-hidden rounded-full bg-zinc-800" role="progressbar" aria-valuemin={0} aria-valuemax={m.target} aria-valuenow={Math.min(p.value, m.target)} aria-label="Mission progress">
@@ -236,6 +267,7 @@ function MissionCard({ m, p, today, found, onEdit, onBuild }: { m: Mission; p: M
           {m.targetKind !== 'deposit' && (
             <button className="text-zinc-400 hover:text-white" aria-expanded={open} onClick={() => setOpen((o) => !o)} data-testid="mission-bets-toggle">
               {open ? '▾' : '▸'} {p.bets.length} {p.bets.length === 1 ? 'bet counts' : 'bets count'}
+              {broken > 0 && ` · ${broken} ${broken === 1 ? 'does' : 'do'} not`}
             </button>
           )}
         </div>
@@ -278,7 +310,8 @@ function MissionCard({ m, p, today, found, onEdit, onBuild }: { m: Mission; p: M
           )}
         </div>
       ))}
-      {open && m.targetKind !== 'deposit' && (
+      {open && hypo && <HypoMissionBets mission={m} counting={p.bets} />}
+      {open && !hypo && m.targetKind !== 'deposit' && (
         <div className="space-y-2 border-t border-zinc-800 pt-2 text-xs" data-testid="mission-bets">
           {p.bets.length === 0 && <p className="text-zinc-500">No bet counts yet.</p>}
           <ul className="space-y-0.5">
@@ -295,7 +328,7 @@ function MissionCard({ m, p, today, found, onEdit, onBuild }: { m: Mission; p: M
                     </span>
                   )}
                   {/* BT-305: what the bets made, which is what comes back */}
-                  <span className={`tabular-nums ${MONEY_TEXT[b.money]}`}>{p.back && b.result !== 'pending' ? formatMoney(ownProfit(b), 'real', true) : formatMoney(b.stake, b.money)}</span>
+                  <span className={`tabular-nums ${MONEY_TEXT[b.money]}`}>{p.back && b.result !== 'pending' ? formatMoney(ownProfit(b), profitMoney(b.money), true) : formatMoney(b.stake, b.money)}</span>
                   <button className="text-zinc-500 hover:text-red-300" onClick={() => void takeOff(b.id)} title="This bet does not count toward the mission">
                     take off
                   </button>
@@ -363,7 +396,10 @@ function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void }) {
   const [startTime, setStartTime] = useState(edit?.startTime ?? '');
   const [endTime, setEndTime] = useState(edit?.endTime ?? '');
   const [reward, setReward] = useState(edit?.rewardAmount ? String(edit.rewardAmount) : '');
-  const [rewardMoney, setRewardMoney] = useState<Money>(edit?.rewardMoney ?? 'bonus');
+  const [rewardPick, setRewardMoney] = useState<Money>(edit?.rewardMoney ?? 'bonus');
+  // BT-312: a hypothetical mission pays in H$ (a deposit has no bets, so never that)
+  const hypo = counts === 'hypothetical' && (lossBack || targetKind !== 'deposit');
+  const rewardMoney = hypo ? 'hypothetical' : rewardPick;
   // BT-311: a bonus for one game only. Once claimed it is in the bankroll that way: undo the claim to change it
   const [onlyGame, setOnlyGame] = useState(edit?.only?.game ?? '');
   const [onlyDate, setOnlyDate] = useState(edit?.only ? formatDate(edit.only.date) : '');
@@ -453,7 +489,7 @@ function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void }) {
             </L>
             {!deposit && (
               <L label="Bets that count">
-                <select className="field" value={counts} onChange={(e) => setCounts(e.target.value as MissionCounts)} aria-label="Bets that count" title="Which bets fill the mission by themselves: a bonus rollover is often played with the bonus itself">
+                <select className="field" value={counts} onChange={(e) => setCounts(e.target.value as MissionCounts)} aria-label="Bets that count" title="Which bets fill the mission by themselves: a bonus rollover is often played with the bonus itself. Hypothetical: only H$ bets made for it, and they stay out of the bet log">
                   {MISSION_COUNTS.map((c) => (
                     <option key={c} value={c}>
                       {COUNTS_LABEL[c]}
@@ -466,7 +502,7 @@ function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void }) {
           <L label={lossBack ? 'Paid in' : 'Reward *'}>
             <div className="flex gap-2">
               {!lossBack && <input className="field" inputMode="decimal" value={reward} onChange={(e) => setReward(e.target.value)} aria-label="Reward" placeholder="20" />}
-              <select className="field w-44" value={rewardMoney} onChange={(e) => setRewardMoney(e.target.value as Money)} aria-label="Reward money">
+              <select className="field w-44" value={rewardMoney} onChange={(e) => setRewardMoney(e.target.value as Money)} aria-label="Reward money" disabled={hypo} title={hypo ? 'A hypothetical mission pays in H$' : undefined}>
                 {MONEY.map((m) => (
                   <option key={m} value={m}>
                     {MONEY_OPTION_LABEL[m]}
@@ -495,7 +531,7 @@ function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void }) {
                 <select className="field w-52" value={targetKind} onChange={(e) => setTargetKind(e.target.value as EarnKind)} aria-label="Target type">
                   {(Object.keys(TARGET_LABEL) as EarnKind[]).map((k) => (
                     <option key={k} value={k}>
-                      {k === 'stake' && counts === 'bonus' ? 'Amount staked (B$)' : TARGET_LABEL[k]}
+                      {k === 'stake' && (counts === 'bonus' || hypo) ? `Amount staked (${MONEY_SYMBOL[amountMoney({ counts })]})` : TARGET_LABEL[k]}
                     </option>
                   ))}
                 </select>

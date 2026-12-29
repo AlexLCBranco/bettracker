@@ -14,7 +14,8 @@ import { WhoIsThis } from './WhoIsThis';
 const TONE: Record<NoteKind, string> = { filled: 'text-zinc-300', settled: 'text-sky-300', corrected: 'text-amber-300', unread: 'text-zinc-400' };
 
 export function ResultsIn() {
-  const { resultNotes, bets, undoResults, seeResults, answerResult, nba, names, sameNames } = useApp();
+  // BT-312: a hypothetical mission's bets settle by themselves too; they have no row in the log to open
+  const { resultNotes, bets: log, allBets: bets, undoResults, seeResults, answerResult, nba, names, sameNames } = useApp();
   const open = useOpenRow();
   const notes = unseen(resultNotes);
   if (!notes.length) return null;
@@ -37,7 +38,7 @@ export function ResultsIn() {
       </header>
       <ul className="divide-y divide-zinc-800 overflow-y-auto">
         {notes.map((n, at) => {
-          const rows = betsOfKey(n.key, bets);
+          const rows = betsOfKey(n.key, log);
           const asks = (n.asks ?? []).filter((a) => askOpen(a, bets).length > 0);
           const checks = checksOpen(n, bets);
           const answered = n.kind === 'unread' && !!(n.asks || n.checks) && !asks.length && !checks.length;

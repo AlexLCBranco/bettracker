@@ -51,11 +51,14 @@ export interface BetWinSource {
   id: string;
 }
 
-/** BT-306: a bet logged by a mission's system builder (src/lib/missionSystem.ts). It only links: no total reads it. */
+/**
+ * BT-306: a bet logged by a mission's system builder (src/lib/missionSystem.ts); BT-312: or made for one by hand, with no
+ * `system`. It only links, but for an H$ bet of a hypothetical mission: that one is out of the log (src/lib/missionLog.ts).
+ */
 export interface MissionSource {
   kind: 'mission';
   mission: string;
-  system: System;
+  system?: System;
 }
 
 /** The wins a ladder can start from. */
@@ -93,7 +96,7 @@ export function readSource(raw: unknown): BetSource | null {
   }
   if (r.kind === 'dutch-win') return isId(r.dutch) ? { kind: 'dutch-win', dutch: r.dutch } : null;
   if (r.kind === 'bet-win') return isId(r.id) && (r.of === 'rollover' || r.of === 'dutch' || r.of === 'bet') ? { kind: 'bet-win', of: r.of, id: r.id } : null;
-  if (r.kind === 'mission') return isId(r.mission) && isSystem(r.system) ? { kind: 'mission', mission: r.mission, system: r.system } : null;
+  if (r.kind === 'mission') return isId(r.mission) && (r.system === undefined || isSystem(r.system)) ? { kind: 'mission', mission: r.mission, ...(r.system === undefined ? {} : { system: r.system }) } : null;
   if (r.kind !== 'pp-legs' || !isId(r.batch) || !place(r.count) || !Array.isArray(r.refs)) return null;
   const refs: PPLegRef[] = [];
   for (const x of r.refs.slice(0, 200) as (Record<string, unknown> | null)[]) {

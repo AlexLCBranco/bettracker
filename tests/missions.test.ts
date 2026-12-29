@@ -270,7 +270,9 @@ describe('BT-300: which money counts', () => {
     const { counts, ...old } = mission();
     expect(counts).toBe('real');
     expect(validateMission(old)).toMatchObject({ ok: true, value: { counts: 'real' } });
-    expect(validateMission({ ...old, counts: 'hypothetical' }).ok).toBe(false);
+    // BT-312: its own tests are tests/mission-log.test.ts
+    expect(validateMission({ ...old, counts: 'hypothetical' })).toMatchObject({ ok: true, value: { counts: 'hypothetical', rewardMoney: 'hypothetical' } });
+    expect(validateMission({ ...old, counts: 'nope' }).ok).toBe(false);
   });
 });
 

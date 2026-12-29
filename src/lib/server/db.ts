@@ -20,7 +20,7 @@ import { cleanReasons, reasonsJSON, sameReasons } from '../labelReasons';
 import { applyDutchPatch, isDutchType, noteReasons, toDutchNotes, type DutchNote, type DutchNotePatch, type DutchNotes } from '../dutchNotes';
 import { nameCasing, type NameCasing } from '../tidy';
 import { buildJSON, readBuild } from '../missionBuild';
-import { readOnlyOn, TARGET_KINDS, type Mission, type MissionInput } from '../missions';
+import { MISSION_COUNTS, readOnlyOn, TARGET_KINDS, type Mission, type MissionInput } from '../missions';
 import { cleanNote, type DayNote } from '../dayNotes';
 import { factsJSON, factsMark, readFacts } from '../facts';
 import { hadMark } from '../had';
@@ -568,7 +568,7 @@ export async function readPlannedDay(date: string): Promise<{ planned: PlannedBe
   const [planned, done] = await Promise.all([listPlannedBets(), c.execute({ sql: "SELECT data FROM planned_done WHERE json_extract(data, '$.date') = ? ORDER BY id", args: [date] })]);
   const left = done.rows.flatMap((r) => readLeftPlan(JSON.parse(s(r.data))) ?? []);
   const ids = left.flatMap((p) => p.bet ?? []);
-  const [bets, skipped] = await Promise.all([ids.length ? c.execute({ sql: `SELECT id FROM bets WHERE id IN (${marks(ids.length)})`, args: ids }) : null, left.some((p) => p.skip) ? listSkippedBets() : []]);
+  const [bets, skipped] = await Promise.all([ids.length ? c.execute({ sql: `SELECT id FROM bets WHERE id IN (${marks(ids.length)}) AND ${IN_LOG}`, args: ids }) : null, left.some((p) => p.skip) ? listSkippedBets() : []]);
   return { planned, left, bets: new Set(bets?.rows.map((r) => s(r.id))), skipped };
 }
 
@@ -603,7 +603,7 @@ export async function readPick(id: string): Promise<{ planned: PlannedBet | null
   const became = left?.bet ?? '';
   const ids = (
     await c.execute({
-      sql: "SELECT id FROM bets WHERE json_extract(angle, '$.pick') = ? OR id = ? OR dutch_id = (SELECT dutch_id FROM bets WHERE id = ? AND dutch_id != '') ORDER BY created_at, id",
+      sql: `SELECT id FROM bets WHERE (json_extract(angle, '$.pick') = ? OR id = ? OR dutch_id = (SELECT dutch_id FROM bets WHERE id = ? AND dutch_id != '')) AND ${IN_LOG} ORDER BY created_at, id`,
       args: [id, became, became],
     })
   ).rows.map((r) => s(r.id));
@@ -828,6 +828,12 @@ const withCounts = (b: Bet, counts: Map<string, PictureCounts>): Bet => {
 const marks = (n: number) => Array.from({ length: n }, () => '?').join(',');
 
 /**
+ * BT-312: a row of `bets` that is in the bet log: `isApart` (src/lib/missionLog.ts) in SQL. Every answer to the whiteboard and
+ * SelfChat asks for these only; `listBets` (the app, the missions, a backup) has them all.
+ */
+const IN_LOG = "NOT (bets.money = 'hypothetical' AND COALESCE(json_extract(bets.source, '$.kind'), '') = 'mission' AND json_extract(bets.source, '$.mission') IN (SELECT id FROM missions WHERE counts = 'hypothetical'))";
+
+/**
  * BT-81: what one day's cards need, without reading every bet: the bets whose game date is that day, every bet of
  * their dutches, rollovers and ladders (also the ones on other days, and the groups those reach: a shot started by a
  * dutch split, a dutch placed as a shot's leg), in listBets' order; those groups' labels; the label tones; and the
@@ -836,7 +842,7 @@ const marks = (n: number) => Array.from({ length: n }, () => '?').join(',');
 export async function readDay(date: string): Promise<{ bets: Bet[]; ladderSeeds: LadderSeed[]; dutchNotes: DutchNotes; names: NameCasing; labelTones: LabelTones }> {
   const c = await db();
   const onDay = "(game_date = ? OR (game_date = '' AND placed_date = ?))";
-  let rows = (await c.execute({ sql: `SELECT * FROM bets WHERE ${onDay} ORDER BY ${BET_ORDER}`, args: [date, date] })).rows;
+  let rows = (await c.execute({ sql: `SELECT * FROM bets WHERE ${onDay} AND ${IN_LOG} ORDER BY ${BET_ORDER}`, args: [date, date] })).rows;
   const groups = (key: 'dutch_id' | 'rollover_id') => [...new Set(rows.map((r) => s(r[key])).filter(Boolean))];
   let dutches = groups('dutch_id');
   let chains = groups('rollover_id');
@@ -859,7 +865,7 @@ export async function readDay(date: string): Promise<{ bets: Bet[]; ladderSeeds:
     own = [...new Set([...own, ...linked.map((l) => l.bet)])].filter(Boolean);
     chains = [...new Set([...chains, ...linked.map((l) => l.chain)])];
     const where = [onDay, dutches.length && `dutch_id IN (${marks(dutches.length)})`, chains.length && `rollover_id IN (${marks(chains.length)})`, own.length && `id IN (${marks(own.length)})`].filter(Boolean).join(' OR ');
-    rows = (await c.execute({ sql: `SELECT * FROM bets WHERE ${where} ORDER BY ${BET_ORDER}`, args: [date, date, ...dutches, ...chains, ...own] })).rows;
+    rows = (await c.execute({ sql: `SELECT * FROM bets WHERE (${where}) AND ${IN_LOG} ORDER BY ${BET_ORDER}`, args: [date, date, ...dutches, ...chains, ...own] })).rows;
     dutches = groups('dutch_id');
     chains = groups('rollover_id');
   }
@@ -874,7 +880,7 @@ export async function readDay(date: string): Promise<{ bets: Bet[]; ladderSeeds:
 export async function readLadders(): Promise<{ bets: Bet[]; batches: PPBatch[]; ladderSeeds: LadderSeed[]; skippedBets: SkippedBet[]; dutchNotes: DutchNotes; names: NameCasing; labelTones: LabelTones }> {
   const c = await db();
   const ladders = 'rollover_id IN (SELECT rollover_id FROM bets WHERE ladder IS NOT NULL AND rollover_id IS NOT NULL)';
-  const [rungs, ladderSeeds, skippedBets] = await Promise.all([c.execute(`SELECT * FROM bets WHERE ${ladders} ORDER BY ${BET_ORDER}`), listLadderSeeds(), listSkippedBets()]);
+  const [rungs, ladderSeeds, skippedBets] = await Promise.all([c.execute(`SELECT * FROM bets WHERE ${ladders} AND ${IN_LOG} ORDER BY ${BET_ORDER}`), listLadderSeeds(), listSkippedBets()]);
   let rows = rungs.rows;
   const sources = [...rows.map((r) => readSource(r.source)), ...ladderSeeds.flatMap((x) => seedParts(x).map((p) => p.source))].filter(isWinSource);
   const once = (ids: string[]) => [...new Set(ids)];
@@ -884,7 +890,7 @@ export async function readLadders(): Promise<{ bets: Bet[]; batches: PPBatch[]; 
   if (dutches.length + shots.length + own.length) {
     const also = [['dutch_id', dutches], ['rollover_id', shots], ['id', own]] as const;
     const where = [ladders, ...also.flatMap(([col, ids]) => (ids.length ? [`${col} IN (${marks(ids.length)})`] : []))].join(' OR ');
-    rows = (await c.execute({ sql: `SELECT * FROM bets WHERE ${where} ORDER BY ${BET_ORDER}`, args: [...dutches, ...shots, ...own] })).rows;
+    rows = (await c.execute({ sql: `SELECT * FROM bets WHERE (${where}) AND ${IN_LOG} ORDER BY ${BET_ORDER}`, args: [...dutches, ...shots, ...own] })).rows;
   }
   const groups = once(rows.flatMap((r) => [s(r.rollover_id), s(r.dutch_id)]).filter(Boolean));
   const [texts, batches] = await Promise.all([withTexts(c, rows, groups), Promise.all(once(sources.flatMap((x) => (x.kind === 'pp-win' ? [x.batch] : []))).map(getBatch))]);
@@ -1533,7 +1539,7 @@ function rowToMission(r: Row): Mission {
     id: s(r.id),
     book: s(r.book),
     task: s(r.task),
-    counts: r.counts === 'bonus' || r.counts === 'both' ? r.counts : 'real',
+    counts: MISSION_COUNTS.find((c) => c === r.counts) ?? 'real',
     targetKind: TARGET_KINDS.find((k) => k === r.target_kind) ?? 'stake',
     target: Number(r.target),
     sport: s(r.sport),

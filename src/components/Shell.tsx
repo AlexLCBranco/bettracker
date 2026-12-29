@@ -100,7 +100,7 @@ const LINKS = [
 ];
 
 function Frame({ children }: { children: ReactNode }) {
-  const { bets, batches, missions, entries, openNew, form, dutchForm, toast, loadError, moneyForm, openMoney, undo, lastUndo } = useApp();
+  const { bets, allBets, batches, missions, entries, openNew, form, dutchForm, toast, loadError, moneyForm, openMoney, undo, lastUndo } = useApp();
   const path = usePathname();
   const onPage = (href: string) => path === href || (href !== '/' && path.startsWith(`${href}/`));
   const due = useMemo(() => settleCount(bets, todayISO()), [bets]);
@@ -108,7 +108,7 @@ function Frame({ children }: { children: ReactNode }) {
   // BT-76: missions close to their end with work left
   const today = todayISO();
   const now = useNow();
-  const ending = useMemo(() => endingSoon(missions, bets, today, entries, undefined, now), [missions, bets, today, entries, now]);
+  const ending = useMemo(() => endingSoon(missions, allBets, today, entries, undefined, now), [missions, allBets, today, entries, now]);
   // BT-311: a bonus for one game only, on that game's day
   const toPlay = useMemo(() => bonusesToday(limitedBonuses(missions, entries, batches, bets), today), [missions, entries, batches, bets, today]);
   const [scope, setScope] = useMoneyScope();

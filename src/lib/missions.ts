@@ -5,13 +5,15 @@
 // included; BT-310: each with an hour of its own, or the whole day), not void, and meets every condition set (`matchesMission`, each one's words in `conditionsText`). Bookmaker
 // rules are often odd, so any bet can be added to or taken off a mission by hand: `added` and `removed` are bet ids,
 // and the hand always wins over the rule.
+// BT-312: a hypothetical mission (`counts`) is the other way round: only bets made for it count (`madeFor`), never one by the
+// rule alone, and the rule says which of those fit (`notCounting`: the others). Those bets are out of the log: src/lib/missionLog.ts.
 
 import { normalize } from './autocomplete';
 import type { EntryInput, MoneyEntry } from './bankroll';
 import { addDays, DAY_START_HOUR, formatDate, formatGameDay, isValidISODate, localMoment } from './dates';
 import { leagueMark } from './league';
 import { readBuild, type MissionBuild } from './missionBuild';
-import { formatMoney, formatOdds, ownProfit, ownStake } from './money';
+import { formatMoney, formatOdds, ownProfit, ownStake, profitMoney } from './money';
 import { situationOf } from './situation';
 import { BET_TYPES, MONEY, SITUATIONS, type Bet, type BetType, type Money, type Situation } from './types';
 import { isVoid } from './voidLegs';
@@ -23,10 +25,12 @@ export const TARGET_KINDS = ['stake', 'bets', 'won', 'streak', 'deposit', 'loss-
  * loss-back: no target: part of what he lost on them comes back when it ends (BT-305). */
 export type TargetKind = (typeof TARGET_KINDS)[number];
 
-/** BT-300: which bets count by their money. Never a hypothetical one. */
-export const MISSION_COUNTS = ['real', 'bonus', 'both'] as const;
+/** BT-300: which bets count by their money. BT-312: a hypothetical one only on a mission that is itself in H$. */
+export const MISSION_COUNTS = ['real', 'bonus', 'both', 'hypothetical'] as const;
 export type MissionCounts = (typeof MISSION_COUNTS)[number];
-export const COUNTS_LABEL: Record<MissionCounts, string> = { real: 'Real money', bonus: 'Bonus money', both: 'Real and bonus' };
+export const COUNTS_LABEL: Record<MissionCounts, string> = { real: 'Real money', bonus: 'Bonus money', both: 'Real and bonus', hypothetical: 'Hypothetical (H$)' };
+/** Can a bet in this money count toward the mission? */
+export const countsMoney = (m: Pick<Mission, 'counts'>, money: Money): boolean => (m.counts === 'both' ? money !== 'hypothetical' : m.counts === money);
 
 /** BT-311: a bonus that can only be played on one game, on its date, and only live or only pregame ("" = either). */
 export interface OnlyOn {
@@ -166,7 +170,7 @@ export function validateMission(raw: unknown): ValidatedMission {
   const task = str(r.task).slice(0, 200);
   if (!task) return { ok: false, error: 'Say what the mission asks for' };
   const counts = (r.counts ?? 'real') as MissionCounts;
-  if (!MISSION_COUNTS.includes(counts)) return { ok: false, error: 'The bets that count must be real money, bonus money or both' };
+  if (!MISSION_COUNTS.includes(counts)) return { ok: false, error: 'The bets that count must be real money, bonus money, both or hypothetical' };
   const targetKind = (r.targetKind ?? 'stake') as TargetKind;
   if (!TARGET_KINDS.includes(targetKind)) return { ok: false, error: 'Target must be an amount staked, a number of bets, a number of bets won, a number of days in a row, an amount deposited or a loss-back' };
   const lossBack = targetKind === 'loss-back';
@@ -228,7 +232,8 @@ export function validateMission(raw: unknown): ValidatedMission {
   }
   const rewardAmount = lossBack ? (claimEntryId ? (num(r.rewardAmount) ?? 0) : 0) : num(r.rewardAmount);
   if (rewardAmount == null || (!lossBack && rewardAmount <= 0)) return { ok: false, error: 'Reward must be a number above 0' };
-  const rewardMoney = (r.rewardMoney ?? 'bonus') as Money;
+  // BT-312: a rehearsal pays in H$
+  const rewardMoney = (counts === 'hypothetical' ? 'hypothetical' : (r.rewardMoney ?? 'bonus')) as Money;
   if (!MONEY.includes(rewardMoney)) return { ok: false, error: 'Reward must be real, bonus or hypothetical money' };
   const only = rewardMoney === 'bonus' ? readOnlyOn(r.only) : null;
   if (typeof only === 'string') return { ok: false, error: only };
@@ -265,7 +270,7 @@ export function onGame(m: Pick<Mission, 'game' | 'gameDate'>, b: MatchBet): bool
  * under odds 3.00"). None = it counts. One at a time, so `matchesMission` stops at the first.
  */
 function* misses(m: Rule, b: MatchBet, whole: WholeBet): Generator<string> {
-  if (b.money === 'hypothetical' || (m.counts !== 'both' && b.money !== m.counts)) yield 'in money it does not count';
+  if (!countsMoney(m, b.money)) yield 'in money it does not count';
   if (b.result === 'void') yield 'void';
   if (m.noCashOut && b.result === 'cash-out') yield 'cashed out';
   if (normalize(b.book) !== normalize(m.book)) yield 'at another book';
@@ -299,15 +304,32 @@ function wholeBets(m: Rule, bets: MatchBet[]): (b: MatchBet) => WholeBet {
   return (b) => ({ stake: b.splitFrom ? parts.get(b.splitFrom.bet) : undefined, situation: situation?.(b) });
 }
 
+const oldestFirst = (a: MatchBet, b: MatchBet) => (a.placedDate < b.placedDate ? -1 : a.placedDate > b.placedDate ? 1 : 0);
+
+/** BT-312: the bets made for a hypothetical mission: its source says so, or one of the log put on it by hand. */
+const madeFor = <B extends MatchBet>(m: Mission, bets: B[]): B[] =>
+  bets.filter((b) => b.money === 'hypothetical' && ((b.source?.kind === 'mission' && b.source.mission === m.id) || m.added.includes(b.id)));
+
+/** BT-312: the bets made for a hypothetical mission that break one of its conditions, with why; [] on every other mission. */
+export function notCounting<B extends MatchBet>(m: Mission, bets: B[]): { bet: B; why: string[] }[] {
+  if (m.counts !== 'hypothetical') return [];
+  const whole = wholeBets(m, bets);
+  return madeFor(m, bets)
+    .map((bet) => ({ bet, why: missReasons(m, bet, whole(bet)) }))
+    .filter((x) => x.why.length)
+    .sort((a, b) => oldestFirst(a.bet, b.bet));
+}
+
 /** The bets that count: the rule's, minus those taken off by hand, plus those added by hand. Oldest first. */
 export function missionBets<B extends MatchBet>(m: Mission, bets: B[]): B[] {
+  const whole = wholeBets(m, bets);
+  if (m.counts === 'hypothetical') return madeFor(m, bets).filter((b) => matchesMission(m, b, whole(b))).sort(oldestFirst);
   const added = new Set(m.added);
   const removed = new Set(m.removed);
-  const whole = wholeBets(m, bets);
   return bets
     // a part of a split shot follows what was done by hand with the bet it was
     .filter((b) => !removed.has(b.id) && (added.has(b.id) || (!removed.has(b.splitFrom?.bet ?? '') && (added.has(b.splitFrom?.bet ?? '') || matchesMission(m, b, whole(b))))))
-    .sort((a, b) => (a.placedDate < b.placedDate ? -1 : a.placedDate > b.placedDate ? 1 : 0));
+    .sort(oldestFirst);
 }
 
 /** Whole days from one local date to another, by calendar arithmetic (no time zones involved). */
@@ -344,7 +366,7 @@ export interface MissionProgress<B = MatchBet> {
 }
 
 export interface LossBack {
-  /** What the counting bets already settled made, real money. */
+  /** What the counting bets already settled made: real money, H$ on a hypothetical mission. */
   net: number;
   /** The reward that net gives: 0 when he is not down. */
   pays: number;
@@ -505,6 +527,12 @@ export function missionMarks(missions: Mission[], bets: MatchBet[], today: strin
   return out;
 }
 
+/** BT-312: what "For mission…" offers a bet in this money: the active missions it can count for, the nearest end first; `keep`: the one it is on already. */
+export const missionsFor = (missions: Mission[], bets: MatchBet[], money: Money, today: string, keep = '', now: string = localMoment()): Mission[] =>
+  missions
+    .filter((m) => m.targetKind !== 'deposit' && countsMoney(m, money) && (m.id === keep || missionProgress(m, bets, today, [], now).state === 'active'))
+    .sort((a, b) => a.endDate.localeCompare(b.endDate) || a.createdAt.localeCompare(b.createdAt));
+
 /** BT-311: "only on Brazil x Chile (05/01/2027), live". */
 export const onlyText = (o: OnlyOn): string => `only on ${o.game} (${formatDate(o.date)})${o.situation ? `, ${o.situation}` : ''}`;
 
@@ -518,8 +546,8 @@ export function claimEntry(m: Pick<Mission, 'id' | 'book' | 'task' | 'rewardAmou
   return { money: m.rewardMoney, direction: 'in', amount: m.rewardAmount, book: m.book, date: only && only.date < date ? only.date : date, note: `${CLAIM_NOTE}${m.task}`.slice(0, 200 - limit.length).trimEnd() + limit, expiry: only?.date ?? null, mission: m.id };
 }
 
-/** What a mission's amounts are written in: B$ when only bonus bets count. */
-export const amountMoney = (m: Pick<Mission, 'counts'>): Money => (m.counts === 'bonus' ? 'bonus' : 'real');
+/** What a mission's amounts are written in: B$ when only bonus bets count, H$ on a hypothetical one. */
+export const amountMoney = (m: Pick<Mission, 'counts'>): Money => (m.counts === 'both' ? 'real' : m.counts);
 
 /** "R$ 60,00 of R$ 100,00", "2 of 5 bets", "2 of 3 bets won", "2 of 3 days in a row" or "R$ 60,00 of R$ 100,00 deposited". */
 export function progressText(m: Pick<Mission, 'targetKind' | 'target' | 'counts'>, p: Pick<MissionProgress, 'value'>): string {
@@ -533,6 +561,8 @@ export function countsText(missions: (Pick<Mission, 'counts'> & { targetKind?: T
   const onBets = missions.filter((m) => m.targetKind !== 'deposit');
   if (onBets.length < missions.length) return onBets.length ? `${countsText(onBets)} and deposits` : 'deposits';
   const any = (c: MissionCounts) => missions.some((m) => m.counts === c);
+  const logged = missions.filter((m) => m.counts !== 'hypothetical');
+  if (logged.length < missions.length) return `${logged.length ? `${countsText(logged)} and the ` : ''}hypothetical bets made for them`;
   if (any('both') || (any('bonus') && any('real'))) return 'real-money and bonus-money bets';
   return any('bonus') ? 'bonus-money bets' : 'real-money bets';
 }
@@ -542,10 +572,10 @@ export const rewardText = (m: Pick<Mission, 'rewardAmount' | 'rewardMoney' | 'ba
   m.backPct == null ? formatMoney(m.rewardAmount, m.rewardMoney) : `${m.backPct}% of what you lose${m.backUpTo == null ? '' : `, up to ${formatMoney(m.backUpTo, m.rewardMoney)}`}`;
 
 /** BT-305: "Net so far -R$ 100,00 · would pay B$ 10,00 now", and how it ended. */
-export function lossBackText(m: Pick<Mission, 'rewardAmount' | 'rewardMoney'>, p: Pick<MissionProgress, 'state'> & { back: LossBack }): string {
+export function lossBackText(m: Pick<Mission, 'rewardAmount' | 'rewardMoney' | 'counts'>, p: Pick<MissionProgress, 'state'> & { back: LossBack }): string {
   const { net, pays, pending } = p.back;
   const amount = (n: number) => formatMoney(n, m.rewardMoney);
-  const so = `Net${p.state === 'active' || p.state === 'waiting' ? ' so far' : ''} ${formatMoney(net, 'real', true)}`;
+  const so = `Net${p.state === 'active' || p.state === 'waiting' ? ' so far' : ''} ${formatMoney(net, profitMoney(amountMoney(m)), true)}`;
   if (p.state === 'claimed') return `${so} · paid ${amount(m.rewardAmount)}`;
   if (p.state === 'done') return `${so} · pays ${amount(pays)}`;
   if (p.state === 'nothing') return `${so} · nothing to claim`;
@@ -555,7 +585,7 @@ export function lossBackText(m: Pick<Mission, 'rewardAmount' | 'rewardMoney'>, p
 /** The conditions in words ("Basketball · odds 1.5 or more · solo bets"); "" when there are none. */
 export function conditionsText(m: Pick<Mission, Conditions>): string {
   return [
-    m.counts === 'bonus' ? 'bonus-money bets' : m.counts === 'both' ? 'real-money and bonus-money bets' : '',
+    m.counts === 'bonus' ? 'bonus-money bets' : m.counts === 'both' ? 'real-money and bonus-money bets' : m.counts === 'hypothetical' ? 'hypothetical bets made for it' : '',
     m.sport,
     m.league,
     m.market,

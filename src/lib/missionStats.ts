@@ -131,7 +131,7 @@ export interface SystemRow extends MissionFigures {
 
 /** A mission by system: one that used two is in both, its bonus and what that paid shared by what was staked on each. */
 function partsOf(r: MissionRun): { key: System | 'none'; part: Part }[] {
-  const systemOf = (b: Bet) => (b.source?.kind === 'mission' && b.source.mission === r.mission.id ? b.source.system : 'none');
+  const systemOf = (b: Bet) => (b.source?.kind === 'mission' && b.source.mission === r.mission.id ? (b.source.system ?? 'none') : 'none');
   const logged = new Set<string>(r.mission.build?.logged.map((l) => l.system));
   const groups: { key: System | 'none'; bets: Bet[] }[] = [...SYSTEMS, 'none' as const].map((key) => ({ key, bets: r.bets.filter((b) => systemOf(b) === key) })).filter((g) => g.bets.length || logged.has(g.key));
   if (!groups.length) groups.push({ key: 'none', bets: [] });

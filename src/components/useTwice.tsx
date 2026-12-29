@@ -10,7 +10,7 @@ import { useApp } from './AppProvider';
 type Run = (bets: Bet[]) => unknown;
 
 export function useTwice() {
-  const { bets: all, dutchNotes, askBoth, update, undoGroup } = useApp();
+  const { allBets: all, dutchNotes, askBoth, update, undoGroup } = useApp();
   const twins = (bets: Bet[]) => twinRow(bets, all, dutchNotes);
   /** The two are not tied any more, whatever happens to them next. */
   const apart = (bets: Bet[]) => Promise.all([...(twinsOf(bets[0], all, dutchNotes)?.keys() ?? [])].map((id) => update(id, { pair: null }, {}).catch(() => undefined)));

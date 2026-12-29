@@ -118,7 +118,7 @@ import { DateField } from './DateField';
 import { OvertimeChip } from './OvertimeChip';
 import { overtimeOf } from '@/lib/overtime';
 
-const QUICK_RESULTS: { r: Result; key: string; cls: string }[] = [
+export const QUICK_RESULTS: { r: Result; key: string; cls: string }[] = [
   { r: 'won', key: 'W', cls: 'hover:bg-emerald-600/40 text-emerald-400' },
   { r: 'lost', key: 'L', cls: 'hover:bg-red-600/40 text-red-400' },
   { r: 'void', key: 'V', cls: 'hover:bg-zinc-600/40 text-zinc-300' },
@@ -2849,7 +2849,7 @@ function CashoutButton({ onClick }: { onClick(): void }) {
  * C (or the C button, or Cash-out on the result pill): the money returned or a percentage of the full payout, typed in
  * place (BT-34). The line under it shows both values and the profit. Enter saves, Esc closes (BT-26).
  */
-function CashoutBox({ bet, onDone, onClose }: { bet: Bet; onDone(amount: number): void; onClose(): void }) {
+export function CashoutBox({ bet, onDone, onClose }: { bet: Bet; onDone(amount: number): void; onClose(): void }) {
   const [text, setText] = useState('');
   const [mode, setMode] = useCashoutMode();
   const box = useRef<HTMLFormElement>(null);
@@ -3233,7 +3233,7 @@ function DutchNameInput({ value, onDone }: { value: string; onDone(v: string | n
 const RESULT_ICON: Partial<Record<Result, string>> = { won: '✓', lost: '✕', void: '○', 'cash-out': 'C', 'half-won': '½', 'half-lost': '½', pending: '?' };
 
 /** BT-154: a pending bet settled from its menu, by the same code as its buttons. */
-const settleItems = (b: Bet, settle: Settler, group: Bet[]): MenuItem[] => [
+export const settleItems = (b: Bet, settle: Settler, group: Bet[]): MenuItem[] => [
   ...(b.result !== 'pending'
     ? []
     : (['won', 'lost', 'void', 'cash-out', 'half-won', 'half-lost'] as const).map((r) => ({

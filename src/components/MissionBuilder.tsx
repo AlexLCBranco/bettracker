@@ -98,7 +98,7 @@ export function MissionBuilder({ mission: m, left, draft: before, onClose }: Pro
     setBusy(true);
     const { system } = open;
     const what = `Logged ${systemText(system, open.bets.length)}`;
-    const inputs = open.bets.map(({ input }) => ({ ...input!, source: { kind: 'mission' as const, mission: m.id, system }, bankOnWin: tickStarts(null, appSettings.bankWins) && autoBankable(input!) }));
+    const inputs = open.bets.map(({ input }) => ({ ...input!, source: { kind: 'mission' as const, mission: m.id, system }, bankOnWin: m.counts !== 'hypothetical' && tickStarts(null, appSettings.bankWins) && autoBankable(input!) }));
     const logged = m.build?.logged ?? [];
     // the amount typed was for these bets
     const next: BuildDraft = { ...raw, amount: '' };

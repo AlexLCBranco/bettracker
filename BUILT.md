@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-29
+- BT-312 — Hypothetical missions, kept out of the bet log (v0.356.0)
+  "Bets that count" in the mission form has "Hypothetical (H$)": the H$ bets you make for that mission ("Build", or "For mission…" in the bet window) are listed and settled on its card, and are in no list or total of the Bets log or Analytics.
 - BT-311 — A mission whose bonus can only be played on one game (v0.355.0)
   "Only to bet on" in the mission form (a game, its day, live or pregame): the claimed bonus runs out after that day, a line and the top bar remind you on it, a bonus bet on that game asks "Played with the mission's bonus?", and the card then says what it paid.
 - BT-310 — A mission's start and due hour (v0.354.0)
