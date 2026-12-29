@@ -38,17 +38,6 @@ A batch from the owner (2026-12-28, Claude chat, 24 numbered notes with pictures
 
 A batch from the owner (2026-12-28, Claude chat): missions he described one by one, all hypothetical ("its all hypotheticals man let me just go through scenarios and u add dtuff to the backlog"), then a list of other kinds of missions books run, written by Claude from general knowledge and not checked against his books, to which he said "add all these in". His words are in quotes. Every new condition and target below is off / absent on the missions already saved, and the hand (bets put on or taken off a mission) still wins over every rule.
 
-### BT-298 — Mission conditions on a combination: how many legs, and each leg's odds
-**In short:** Two new conditions: "At least N selections" and "Each selection at odds X or more".
-**Batch:** W
-**Why (Claude's list, owner: "add all these in"):** "Combination size: a combo with 3+ selections, each at 1.4+".
-**What:**
-1. `minLegs` (whole number, 2 or more; null = none): the bet counts only with that many legs not void.
-2. `minLegOdds` (decimal above 1; null = none): every leg not void has odds of that or more. A leg with no odds typed: the bet does not count by the rule (it can be put on by hand).
-3. Both sit in the Conditions row and in the "Only:" line ("3+ selections · each 1.4 or more"). The existing "Minimum odds" stays the bet's total odds; its label becomes "Minimum total odds".
-**Tests:** unit: each condition alone and together, a void leg, a leg with no odds.
-**Estimate:** build ~25 min · suite ~3 min
-
 ### BT-299 — Mission conditions: live or pregame, market, game
 **In short:** Three new conditions: only live or only pregame bets, only one market, only one game.
 **Batch:** W

@@ -174,7 +174,7 @@ describe('another amount than the extra', () => {
 });
 
 const TODAY = '2026-11-25';
-const mission: Mission = { id: 'm', book: 'Bet365', task: 't', targetKind: 'stake', target: 100, sport: '', minOdds: null, betType: null, noCashOut: false, minStake: null, startDate: '2026-11-01', endDate: '2026-11-30', rewardAmount: 1, rewardMoney: 'real', added: [], removed: [], claimEntryId: null, createdAt: 'x', updatedAt: 'x' } as unknown as Mission;
+const mission: Mission = { id: 'm', book: 'Bet365', task: 't', targetKind: 'stake', target: 100, sport: '', minOdds: null, betType: null, noCashOut: false, minStake: null, minLegs: null, minLegOdds: null, startDate: '2026-11-01', endDate: '2026-11-30', rewardAmount: 1, rewardMoney: 'real', added: [], removed: [], claimEntryId: null, createdAt: 'x', updatedAt: 'x' } as unknown as Mission;
 
 /** Every total of the app, as one net figure each. */
 const nets = (bets: Bet[]): Record<string, number> => ({

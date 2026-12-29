@@ -11,6 +11,7 @@ import type { EntryInput } from './bankroll';
 import { isValidISODate } from './dates';
 import { formatMoney, ownStake } from './money';
 import { BET_TYPES, MONEY, type Bet, type BetType, type Money } from './types';
+import { isVoid } from './voidLegs';
 
 export const TARGET_KINDS = ['stake', 'bets'] as const;
 /** stake: an amount staked in all; bets: a number of bets. */
@@ -31,6 +32,9 @@ export interface Mission {
   noCashOut: boolean;
   /** BT-297: a bet under this stake does not count. */
   minStake: number | null;
+  /** BT-298: at least this many selections not void, and each of those at these odds or more. */
+  minLegs: number | null;
+  minLegOdds: number | null;
   startDate: string;
   endDate: string;
   rewardAmount: number;
@@ -73,13 +77,23 @@ export function validateMission(raw: unknown): ValidatedMission {
   let minOdds: number | null = null;
   if (r.minOdds != null && r.minOdds !== '') {
     minOdds = num(r.minOdds);
-    if (minOdds == null || minOdds <= 1) return { ok: false, error: 'Minimum odds must be a decimal above 1' };
+    if (minOdds == null || minOdds <= 1) return { ok: false, error: 'Minimum total odds must be a decimal above 1' };
   }
   let minStake: number | null = null;
   if (r.minStake != null && r.minStake !== '') {
     minStake = num(r.minStake);
     if (minStake == null || minStake <= 0) return { ok: false, error: 'Minimum stake must be a number above 0' };
     minStake = round2(minStake);
+  }
+  let minLegs: number | null = null;
+  if (r.minLegs != null && r.minLegs !== '') {
+    minLegs = num(r.minLegs);
+    if (minLegs == null || minLegs < 2 || !Number.isInteger(minLegs)) return { ok: false, error: 'The number of selections must be a whole number, 2 or more' };
+  }
+  let minLegOdds: number | null = null;
+  if (r.minLegOdds != null && r.minLegOdds !== '') {
+    minLegOdds = num(r.minLegOdds);
+    if (minLegOdds == null || minLegOdds <= 1) return { ok: false, error: "Each selection's odds must be a decimal above 1" };
   }
   let betType: BetType | null = null;
   if (r.betType != null && r.betType !== '') {
@@ -100,12 +114,12 @@ export function validateMission(raw: unknown): ValidatedMission {
   const claimEntryId = typeof r.claimEntryId === 'string' && ID.test(r.claimEntryId) ? r.claimEntryId : null;
   return {
     ok: true,
-    value: { book, task, targetKind, target: targetKind === 'stake' ? round2(target) : target, sport: str(r.sport), minOdds, betType, noCashOut: r.noCashOut === true, minStake, startDate, endDate, rewardAmount: round2(rewardAmount), rewardMoney, added, removed, claimEntryId },
+    value: { book, task, targetKind, target: targetKind === 'stake' ? round2(target) : target, sport: str(r.sport), minOdds, betType, noCashOut: r.noCashOut === true, minStake, minLegs, minLegOdds, startDate, endDate, rewardAmount: round2(rewardAmount), rewardMoney, added, removed, claimEntryId },
   };
 }
 
 type MatchBet = Pick<Bet, 'id' | 'money' | 'book' | 'placedDate' | 'result' | 'odds' | 'type' | 'stake' | 'legs' | 'fromWin' | 'splitFrom'>;
-type Rule = Pick<Mission, 'book' | 'startDate' | 'endDate' | 'sport' | 'minOdds' | 'betType' | 'noCashOut' | 'minStake'>;
+type Rule = Pick<Mission, 'book' | 'startDate' | 'endDate' | 'sport' | 'minOdds' | 'betType' | 'noCashOut' | 'minStake' | 'minLegs' | 'minLegOdds'>;
 /** What a bet is as a whole, which the bet alone does not say; left out: the bet is all there is. */
 export interface WholeBet {
   /** BT-297: a split shot's parts added up. */
@@ -120,6 +134,10 @@ export function matchesMission(m: Rule, b: MatchBet, whole: WholeBet = {}): bool
   if (b.placedDate < m.startDate || b.placedDate > m.endDate) return false;
   if (m.minOdds != null && b.odds < m.minOdds) return false;
   if (m.minStake != null && (whole.stake ?? b.stake) < m.minStake) return false;
+  const live = b.legs.filter((l) => !isVoid(l));
+  if (m.minLegs != null && live.length < m.minLegs) return false;
+  // a selection with no odds typed is not known to be at them
+  if (m.minLegOdds != null && !(live.length > 0 && live.every((l) => ((b.type === 'solo' ? b.odds : l.odds) ?? 0) >= m.minLegOdds!))) return false;
   if (m.betType && b.type !== m.betType) return false;
   if (m.sport && !(b.legs.length > 0 && b.legs.every((l) => normalize(l.sport) === normalize(m.sport)))) return false;
   return true;
@@ -229,11 +247,13 @@ export function progressText(m: Pick<Mission, 'targetKind' | 'target'>, p: Pick<
 }
 
 /** The conditions in words ("Basketball · odds 1.5 or more · solo bets"); "" when there are none. */
-export function conditionsText(m: Pick<Mission, 'sport' | 'minOdds' | 'betType' | 'noCashOut' | 'minStake'>): string {
+export function conditionsText(m: Pick<Mission, 'sport' | 'minOdds' | 'betType' | 'noCashOut' | 'minStake' | 'minLegs' | 'minLegOdds'>): string {
   return [
     m.sport,
     m.minOdds != null ? `odds ${m.minOdds} or more` : '',
     m.minStake != null ? `${formatMoney(m.minStake)} or more a bet` : '',
+    m.minLegs != null ? `${m.minLegs}+ selections` : '',
+    m.minLegOdds != null ? `each ${m.minLegOdds} or more` : '',
     m.betType ? `${m.betType} bets` : '',
     m.noCashOut ? 'no cash-outs' : '',
   ]

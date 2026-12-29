@@ -213,6 +213,8 @@ function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void }) {
   const [betType, setBetType] = useState<BetType | ''>(edit?.betType ?? '');
   const [noCashOut, setNoCashOut] = useState(edit?.noCashOut ?? false);
   const [minStake, setMinStake] = useState(edit?.minStake != null ? String(edit.minStake) : '');
+  const [minLegs, setMinLegs] = useState(edit?.minLegs != null ? String(edit.minLegs) : '');
+  const [minLegOdds, setMinLegOdds] = useState(edit?.minLegOdds != null ? String(edit.minLegOdds) : '');
   const [start, setStart] = useState(formatDate(edit?.startDate ?? today));
   const [end, setEnd] = useState(formatDate(edit?.endDate ?? addDays(today, 7)));
   const [reward, setReward] = useState(edit ? String(edit.rewardAmount) : '');
@@ -233,9 +235,13 @@ function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void }) {
     const t = parseNumber(target);
     if (t == null || t <= 0) return setError('Target must be a number above 0');
     const o = minOdds.trim() ? parseNumber(minOdds) : null;
-    if (minOdds.trim() && (o == null || o <= 1)) return setError('Minimum odds must be a decimal above 1');
+    if (minOdds.trim() && (o == null || o <= 1)) return setError('Minimum total odds must be a decimal above 1');
     const ms = minStake.trim() ? parseNumber(minStake) : null;
     if (minStake.trim() && (ms == null || ms <= 0)) return setError('Minimum stake must be a number above 0');
+    const nl = minLegs.trim() ? parseNumber(minLegs) : null;
+    if (minLegs.trim() && (nl == null || nl < 2 || !Number.isInteger(nl))) return setError('The number of selections must be a whole number, 2 or more');
+    const lo = minLegOdds.trim() ? parseNumber(minLegOdds) : null;
+    if (minLegOdds.trim() && (lo == null || lo <= 1)) return setError("Each selection's odds must be a decimal above 1");
     const s = parseDateInput(start);
     const e = parseDateInput(end);
     if (!s || !e) return setError('Start and end must be dd/mm/yyyy');
@@ -244,7 +250,7 @@ function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void }) {
     setSaving(true);
     setError('');
     try {
-      await saveMission({ book: book.trim(), task: task.trim(), targetKind, target: t, sport: sport.trim(), minOdds: o, betType: betType || null, noCashOut, minStake: ms, startDate: s, endDate: e, rewardAmount: r, rewardMoney }, edit?.id);
+      await saveMission({ book: book.trim(), task: task.trim(), targetKind, target: t, sport: sport.trim(), minOdds: o, betType: betType || null, noCashOut, minStake: ms, minLegs: nl, minLegOdds: lo, startDate: s, endDate: e, rewardAmount: r, rewardMoney }, edit?.id);
       notify(edit ? 'Mission saved' : 'Mission added');
       onClose();
     } catch (err) {
@@ -315,8 +321,8 @@ function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void }) {
           <L label="Sport">
             <Autocomplete value={sport} onChange={setSport} getSuggestions={(q) => suggestFor('sport', q)} aria-label="Sport" />
           </L>
-          <L label="Minimum odds">
-            <input className="field" inputMode="decimal" value={minOdds} onChange={(e) => setMinOdds(e.target.value)} aria-label="Minimum odds" placeholder="1.5" />
+          <L label="Minimum total odds">
+            <input className="field" inputMode="decimal" value={minOdds} onChange={(e) => setMinOdds(e.target.value)} aria-label="Minimum total odds" placeholder="1.5" />
           </L>
           <L label="Minimum stake per bet">
             <input className="field" inputMode="decimal" value={minStake} onChange={(e) => setMinStake(e.target.value)} aria-label="Minimum stake per bet" placeholder="10" title="A bet under it does not count" />
@@ -330,6 +336,12 @@ function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void }) {
                 </option>
               ))}
             </select>
+          </L>
+          <L label="At least … selections">
+            <input className="field" inputMode="numeric" value={minLegs} onChange={(e) => setMinLegs(e.target.value)} aria-label="At least this many selections" placeholder="3" title="Only combinations with this many selections or more count; a void one is not counted" />
+          </L>
+          <L label="Each selection at odds">
+            <input className="field" inputMode="decimal" value={minLegOdds} onChange={(e) => setMinLegOdds(e.target.value)} aria-label="Each selection at odds" placeholder="1.4" title="Every selection has these odds or more; one with no odds typed: the bet does not count by itself" />
           </L>
           <label className="col-span-4 flex w-fit items-center gap-2 text-sm text-zinc-300" title="A bet you cash out leaves the mission by itself; one added by hand still counts">
             <input type="checkbox" checked={noCashOut} onChange={(e) => setNoCashOut(e.target.checked)} />

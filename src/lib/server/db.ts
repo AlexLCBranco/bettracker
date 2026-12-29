@@ -218,7 +218,9 @@ const SCHEMA = [
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     no_cash_out INTEGER NOT NULL DEFAULT 0,
-    min_stake REAL
+    min_stake REAL,
+    min_legs INTEGER,
+    min_leg_odds REAL
   )`,
   // BT-93: one note per day (the app's day, 'YYYY-MM-DD'); no row = no note
   `CREATE TABLE IF NOT EXISTS day_notes (
@@ -424,6 +426,9 @@ export async function migrate(c: Client): Promise<void> {
   if (!missionCols.has('no_cash_out')) await addColumn(c, 'ALTER TABLE missions ADD COLUMN no_cash_out INTEGER NOT NULL DEFAULT 0');
   // BT-297: a bet under this stake does not count; null = no minimum
   if (!missionCols.has('min_stake')) await addColumn(c, 'ALTER TABLE missions ADD COLUMN min_stake REAL');
+  // BT-298: at least so many selections, each at these odds or more; null = no such condition
+  if (!missionCols.has('min_legs')) await addColumn(c, 'ALTER TABLE missions ADD COLUMN min_legs INTEGER');
+  if (!missionCols.has('min_leg_odds')) await addColumn(c, 'ALTER TABLE missions ADD COLUMN min_leg_odds REAL');
   // BT-81: one day's bets and their groups are found without reading every bet
   await c.batch(
     ['CREATE INDEX IF NOT EXISTS bets_game_date ON bets (game_date)', 'CREATE INDEX IF NOT EXISTS bets_dutch ON bets (dutch_id)', 'CREATE INDEX IF NOT EXISTS bets_rollover ON bets (rollover_id)'],
@@ -1499,6 +1504,8 @@ function rowToMission(r: Row): Mission {
     betType: r.bet_type === 'solo' || r.bet_type === 'combination' ? r.bet_type : null,
     noCashOut: Number(r.no_cash_out) === 1,
     minStake: n(r.min_stake),
+    minLegs: n(r.min_legs),
+    minLegOdds: n(r.min_leg_odds),
     startDate: s(r.start_date),
     endDate: s(r.end_date),
     rewardAmount: Number(r.reward_amount),
@@ -1522,6 +1529,8 @@ const missionColumns = (m: MissionInput): [string, InValue][] => [
   ['bet_type', m.betType],
   ['no_cash_out', m.noCashOut ? 1 : 0],
   ['min_stake', m.minStake],
+  ['min_legs', m.minLegs],
+  ['min_leg_odds', m.minLegOdds],
   ['start_date', m.startDate],
   ['end_date', m.endDate],
   ['reward_amount', m.rewardAmount],

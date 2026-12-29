@@ -15,6 +15,8 @@ const mission = (over: Partial<Mission> = {}): Mission => ({
   betType: null,
   noCashOut: false,
   minStake: null,
+  minLegs: null,
+  minLegOdds: null,
   startDate: '2026-12-01',
   endDate: '2026-12-10',
   rewardAmount: 20,
@@ -149,6 +151,40 @@ describe('BT-297: a minimum stake per bet', () => {
   });
 });
 
+describe('BT-298: how many selections, and the odds of each', () => {
+  const combo = (odds: (number | null)[], last = {}) => at({ type: 'combination', odds: 5, legs: odds.map((o, i) => leg({ odds: o, ...(i === odds.length - 1 ? last : {}) })) });
+  it('at least so many selections, a void one not counted', () => {
+    const m = mission({ minLegs: 3 });
+    expect(matchesMission(m, combo([1.5, 1.5]))).toBe(false);
+    expect(matchesMission(m, combo([1.5, 1.5, 1.5]))).toBe(true);
+    expect(matchesMission(m, combo([1.5, 1.5, 1.5, 1.5]))).toBe(true);
+    expect(matchesMission(m, combo([1.5, 1.5, 1.5], { result: 'void' }))).toBe(false);
+    expect(matchesMission(m, at())).toBe(false);
+    expect(matchesMission(m, combo([]))).toBe(false);
+  });
+  it('each selection at these odds or more; no odds typed: not by the rule, only by hand', () => {
+    const m = mission({ minLegOdds: 1.4 });
+    expect(matchesMission(m, combo([1.4, 2]))).toBe(true);
+    expect(matchesMission(m, combo([1.39, 2]))).toBe(false);
+    expect(matchesMission(m, combo([2, null]))).toBe(false);
+    expect(matchesMission(m, combo([]))).toBe(false);
+    // a void selection is not asked, with or without odds
+    expect(matchesMission(m, combo([2, 2, 1.1], { result: 'void' }))).toBe(true);
+    expect(matchesMission(m, combo([2, 2, null], { result: 'void' }))).toBe(true);
+    // a solo bet's one selection is at the bet's odds
+    expect(matchesMission(m, at({ odds: 1.5, legs: [leg({ odds: 1.5 })] }))).toBe(true);
+    expect(matchesMission(m, at({ odds: 1.3, legs: [leg({ odds: 1.3 })] }))).toBe(false);
+    expect(missionBets({ ...m, added: ['x'] }, [{ ...combo([2, null]), id: 'x' }])).toHaveLength(1);
+  });
+  it('both together, on the card, and what is refused', () => {
+    const m = mission({ minLegs: 3, minLegOdds: 1.4 });
+    expect([[1.4, 1.4, 1.4], [1.4, 1.4], [1.4, 1.4, 1.3]].map((o) => matchesMission(m, combo(o)))).toEqual([true, false, false]);
+    expect(conditionsText(m)).toBe('3+ selections · each 1.4 or more');
+    expect(validateMission(m)).toMatchObject({ ok: true, value: { minLegs: 3, minLegOdds: 1.4 } });
+    for (const bad of [{ minLegs: 1 }, { minLegs: 2.5 }, { minLegOdds: 1 }]) expect(validateMission({ ...m, ...bad }).ok).toBe(false);
+  });
+});
+
 describe('time left', () => {
   it('daysBetween is plain calendar arithmetic, across months, years and leap days', () => {
     expect(daysBetween('2026-12-07', '2026-12-10')).toBe(3);
@@ -190,7 +226,7 @@ describe('validateMission and claimEntry', () => {
   const raw = { book: ' Bet365 ', task: ' bet R$ 100 on NBA ', target: 100, startDate: '2026-12-01', endDate: '2026-12-10', rewardAmount: 20 };
   it('fills the defaults: an amount staked, no conditions, a bonus reward, not claimed', () => {
     const v = validateMission(raw);
-    expect(v).toEqual({ ok: true, value: { book: 'Bet365', task: 'bet R$ 100 on NBA', targetKind: 'stake', target: 100, sport: '', minOdds: null, betType: null, noCashOut: false, minStake: null, startDate: '2026-12-01', endDate: '2026-12-10', rewardAmount: 20, rewardMoney: 'bonus', added: [], removed: [], claimEntryId: null } });
+    expect(v).toEqual({ ok: true, value: { book: 'Bet365', task: 'bet R$ 100 on NBA', targetKind: 'stake', target: 100, sport: '', minOdds: null, betType: null, noCashOut: false, minStake: null, minLegs: null, minLegOdds: null, startDate: '2026-12-01', endDate: '2026-12-10', rewardAmount: 20, rewardMoney: 'bonus', added: [], removed: [], claimEntryId: null } });
   });
   it('refuses what cannot be a mission', () => {
     const bad = (over: Record<string, unknown>) => validateMission({ ...raw, ...over }).ok;

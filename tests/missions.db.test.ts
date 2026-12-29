@@ -69,8 +69,8 @@ describe('missions in the database', () => {
   });
 
   it('BT-297 to BT-300: every other condition is saved, edited, exported and imported', async () => {
-    const conditions = { minStake: 10 };
-    const none = { minStake: null };
+    const conditions = { minStake: 10, minLegs: 3, minLegOdds: 1.4 };
+    const none = { minStake: null, minLegs: null, minLegOdds: null };
     const m = await db.createMission(input(conditions));
     expect(await db.getMission(m.id)).toMatchObject(conditions);
     const parsed = parseImport(JSON.parse(JSON.stringify(buildExport([], '0.0.0', undefined, [], [], [], [{ ...m, id: 'm-all' }]))));
@@ -86,10 +86,10 @@ describe('missions in the database', () => {
     const { createClient } = await import('@libsql/client');
     const c = createClient({ url: `file:${join(dir, 'old.db').replace(/\\/g, '/')}` });
     await db.migrate(c);
-    for (const col of ['no_cash_out', 'min_stake']) await c.execute(`ALTER TABLE missions DROP COLUMN ${col}`);
+    for (const col of ['no_cash_out', 'min_stake', 'min_legs', 'min_leg_odds']) await c.execute(`ALTER TABLE missions DROP COLUMN ${col}`);
     await c.execute("INSERT INTO missions (id, book, task, target_kind, target, start_date, end_date, reward_amount, created_at, updated_at) VALUES ('old', 'B', 't', 'stake', 10, '2026-12-01', '2026-12-10', 5, '', '')");
     await db.migrate(c);
-    expect((await c.execute('SELECT * FROM missions')).rows[0]).toMatchObject({ no_cash_out: 0, min_stake: null });
+    expect((await c.execute('SELECT * FROM missions')).rows[0]).toMatchObject({ no_cash_out: 0, min_stake: null, min_legs: null, min_leg_odds: null });
     c.close();
   });
 
