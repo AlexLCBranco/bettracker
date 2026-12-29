@@ -147,6 +147,7 @@ function MissionCard({ m, p, today, onEdit }: { m: Mission; p: MissionProgress<B
         <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-xs">
           <span className="tabular-nums text-zinc-200" data-testid="mission-progress">
             {progressText(m, p)}
+            {p.keepToday && <span className="text-amber-300"> · bet today to keep it</span>}
             {p.state !== 'claimed' && ` · ${timeLeftText(p, m, today)}`}
           </span>
           <button className="text-zinc-400 hover:text-white" aria-expanded={open} onClick={() => setOpen((o) => !o)} data-testid="mission-bets-toggle">
@@ -205,7 +206,7 @@ function MissionCard({ m, p, today, onEdit }: { m: Mission; p: MissionProgress<B
   );
 }
 
-const TARGET_LABEL: Record<TargetKind, string> = { stake: 'Amount staked (R$)', bets: 'Number of bets', won: 'Bets won' };
+const TARGET_LABEL: Record<TargetKind, string> = { stake: 'Amount staked (R$)', bets: 'Number of bets', won: 'Bets won', streak: 'Days in a row' };
 
 function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void }) {
   const { saveMission, suggestFor, listFor, defaults, notify } = useApp();
@@ -329,7 +330,7 @@ function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void }) {
                   </option>
                 ))}
               </select>
-              <input className="field" inputMode="decimal" value={target} onChange={(e) => setTarget(e.target.value)} aria-label="Target" placeholder={targetKind === 'stake' ? '100' : '5'} />
+              <input className="field" inputMode="decimal" value={target} onChange={(e) => setTarget(e.target.value)} aria-label="Target" placeholder={targetKind === 'stake' ? '100' : targetKind === 'streak' ? '3' : '5'} />
             </div>
           </L>
           <div className="grid grid-cols-2 gap-3">

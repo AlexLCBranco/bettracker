@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-29
+- BT-303 — A mission whose target is days in a row (v0.346.0)
+  A new target type, "Days in a row": the bar shows your longest run of days with a counting bet, and the card says "bet today to keep it" when the run needs one today.
 - BT-302 — A mission whose target is bets won (v0.345.0)
   A new target type in the mission form, "Bets won": only the counting bets that won fill the bar, and the card's list says how each one ended.
 - BT-300 — Which money counts toward a mission (v0.344.0)

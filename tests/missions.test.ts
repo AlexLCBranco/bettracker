@@ -306,6 +306,47 @@ describe('BT-302: bets won', () => {
   });
 });
 
+describe('BT-303: days in a row', () => {
+  const run3 = mission({ targetKind: 'streak', target: 3 });
+  const on = (...days: number[]) => days.map((d, i) => at({ id: `d${i}`, placedDate: `2026-12-${String(d).padStart(2, '0')}` }));
+  const p = (today: number, ...days: number[]) => missionProgress(run3, on(...days), `2026-12-${String(today).padStart(2, '0')}`);
+  it('a gap breaks the run, and the longest one counts wherever it falls', () => {
+    expect(p(6, 1, 2, 4)).toMatchObject({ value: 2, left: 1, state: 'active' });
+    expect(p(9, 1, 3, 4, 7)).toMatchObject({ value: 2 });
+    expect(p(6)).toMatchObject({ value: 0, keepToday: false });
+    expect(progressText(run3, p(6, 1, 2, 4))).toBe('2 of 3 days in a row');
+  });
+  it('two bets on one day are one day; the order they were logged in does not matter', () => {
+    expect(p(6, 2, 2, 1)).toMatchObject({ value: 2 });
+  });
+  it('a run that met the target stays Done once it breaks', () => {
+    expect(p(9, 1, 2, 3, 6)).toMatchObject({ value: 3, state: 'done', keepToday: false });
+    expect(p(12, 1, 2, 3)).toMatchObject({ state: 'done' });
+  });
+  it('only the days inside the dates, over a month end too', () => {
+    const m = mission({ targetKind: 'streak', target: 3, startDate: '2026-11-29', endDate: '2026-12-10', added: ['early'] });
+    const bets = ['2026-11-30', '2026-12-01'].map((placedDate) => at({ id: placedDate, placedDate }));
+    expect(missionProgress(m, bets, '2026-12-05').value).toBe(2);
+    // put on by hand, but the day before the mission's start
+    expect(missionProgress({ ...m, startDate: '2026-11-30' }, [...bets, at({ id: 'early', placedDate: '2026-11-29' })], '2026-12-05').value).toBe(2);
+  });
+  it('"bet today to keep it": the run shown goes up to yesterday and today has no bet yet', () => {
+    expect(p(5, 3, 4).keepToday).toBe(true);
+    expect(p(4, 3, 4).keepToday).toBe(false);
+    expect(p(6, 3, 4).keepToday).toBe(false);
+    // the run shown is the longer one, long broken
+    expect(p(7, 1, 2, 6).keepToday).toBe(false);
+    // the mission is over
+    expect(p(11, 9, 10)).toMatchObject({ state: 'expired', keepToday: false });
+    // never on another target
+    expect(missionProgress(mission({ targetKind: 'bets', target: 5 }), on(3, 4), '2026-12-05').keepToday).toBe(false);
+  });
+  it('the target is a whole number', () => {
+    expect(validateMission({ ...run3, target: 1.5 })).toEqual({ ok: false, error: 'A number of days must be a whole number' });
+    expect(validateMission(run3)).toMatchObject({ ok: true, value: { targetKind: 'streak' } });
+  });
+});
+
 describe('endingSoon and missionMarks', () => {
   const a = at({ id: 'a', stake: 30 });
   it('an active, running mission within two days of its end with work left', () => {

@@ -38,17 +38,6 @@ A batch from the owner (2026-12-28, Claude chat, 24 numbered notes with pictures
 
 A batch from the owner (2026-12-28, Claude chat): missions he described one by one, all hypothetical ("its all hypotheticals man let me just go through scenarios and u add dtuff to the backlog"), then a list of other kinds of missions books run, written by Claude from general knowledge and not checked against his books, to which he said "add all these in". His words are in quotes. Every new condition and target below is off / absent on the missions already saved, and the hand (bets put on or taken off a mission) still wins over every rule.
 
-### BT-303 — A mission whose target is days in a row
-**In short:** A target type "Days in a row": the bar counts the longest run of days with a counting bet.
-**Batch:** X
-**Why (Claude's list, owner: "add all these in"):** "Streaks: bet 3 days in a row".
-**What:**
-1. `streak` (whole number): the value is the longest run of consecutive app days (the bet's placed day, as the app counts days) inside the mission's dates with at least one counting bet.
-2. The card: "2 of 3 days in a row", and while active "bet today to keep it" when yesterday is in the run and today is not yet.
-**Chosen in Claude chat, not yet confirmed by the owner:** the longest run inside the dates completes it, wherever it falls.
-**Tests:** unit: a gap breaks the run; two bets on one day are one day; a run that meets the target then breaks stays Done.
-**Estimate:** build ~25 min · suite ~3 min
-
 ### BT-304 — A mission whose target is a deposit
 **In short:** A target type "Amount deposited": the bar fills from the real money put into that book in the Bankroll.
 **Batch:** X
