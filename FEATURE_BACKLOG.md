@@ -36,17 +36,6 @@ Blocked: waits for gauntlet GT-145
 
 A batch from the owner (2026-12-28, Claude chat, 24 numbered notes with pictures of his live apps; the bettracker ones are below). His words are in quotes. Pictures are not in the repo: what they showed is written in each item.
 
-### BT-285 — A "Bigger" button on the ladder's climb
-**In short:** "The climb" chart gets a button that opens it large, over the whole window.
-**Batch:** U
-**Why (owner, 2026-12-28, picture of "The climb" of a dead 4-rung ladder, the rungs' words small):** "i need a button to make this shit bigger".
-**What:**
-1. Where: `src/components/LadderClimb.tsx`. A button "Bigger" at the chart's top right opens the same chart in a window over the page, as large as the browser window allows, same proportions; Esc, a click outside or "Smaller" closes it.
-2. In the large one the words are sized again for the room (`climbSizes`, `fitNames`), so they get larger too; hover and clicks work as in the small one.
-3. On the Ladders page and wherever else the climb is drawn.
-**Tests:** e2e: open it → the chart is at least twice as wide and its text is larger; Esc closes.
-**Estimate:** build ~25 min · suite ~3 min
-
 ### BT-296 — A mission where cash-outs do not count
 **In short:** A tick in the mission form, "Cash-outs don't count", leaves cashed-out bets out of the mission by themselves.
 **Batch:** V

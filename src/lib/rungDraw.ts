@@ -146,8 +146,8 @@ export function typedDraw(legs: TypedLeg[], odds: number, on: RungDraw | null = 
 /** The app's smallest text. */
 export const SMALLEST = 9;
 
-/** The sizes to try for a ladder's words in the chart, largest first: fewer rungs, wider steps, bigger type. */
-export function climbSizes(rungs: number): number[] {
-  const most = Math.max(SMALLEST, Math.min(20, 24 - 2 * rungs));
+/** The sizes to try for a ladder's words in the chart, largest first: fewer rungs, wider steps, bigger type. `times`: how much larger than on the page the chart is drawn (BT-285). */
+export function climbSizes(rungs: number, times = 1): number[] {
+  const most = Math.max(SMALLEST, Math.floor(times * Math.min(20, 24 - 2 * rungs)));
   return Array.from({ length: most - SMALLEST + 1 }, (_, i) => most - i);
 }
