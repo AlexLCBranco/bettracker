@@ -5,6 +5,7 @@ import { combosOf } from '@/lib/missionSystem';
 import { validateMission, type Mission } from '@/lib/missions';
 import { bestAndWorst, cardSystems, isFinished, missionBooks, missionLostByOne, missionPoints, missionRuns, missionsBetween, missionTiers, missionTotal, orderRows, systemStats } from '@/lib/missionStats';
 import type { Bet, Result } from '@/lib/types';
+import { validateBatch, type PPBatch } from '@/lib/pp';
 import { bet, leg } from './helpers';
 
 const TODAY = '2026-12-20';
@@ -31,18 +32,36 @@ const b1 = betsOf('A', 'anchor', anchor, { barca: 'lost', real: 'won', a: 'won',
 const pairs = [pick('x', 'major', '2'), pick('y', 'major', '2'), pick('z', '', '4')];
 const m2 = mission('BB', { book: 'Betano', target: 100, startDate: '2026-12-03' }, [log('pairs', pairs)]);
 const b2 = betsOf('BB', 'pairs', pairs, { x: 'lost', y: 'won', z: 'lost' }, { book: 'Betano', placedDate: '2026-12-04' });
-const both = missionRuns([m2, m1], [...b1, ...b2], TODAY);
+// the 25 of bonus m1 paid, played on one PP at 3.00
+const batch = (from: string, result: string, over: Record<string, unknown> = {}): PPBatch => {
+  const v = validateBatch({ placedDate: '2026-12-12', book: 'Bet365', stake: 25, money: 'bonus', bonusFrom: from, legs: [{ id: 'l', selection: 'x', odds: 3, tier: 'mm', result }], tickets: [{ id: 't', number: 1, legIds: ['l'], placed: true }], ...over });
+  if (!v.ok) throw new Error(v.error);
+  return { ...v.value, id: `b-${from}-${result}`, createdAt: '2026-12-12T00:00:00Z', updatedAt: '' };
+};
+const run = (batches: PPBatch[]) => missionRuns([m2, m1], [...b1, ...b2], TODAY, [], [m2, m1], batches);
+const both = run([batch('A', 'won')]);
 
 describe('the money', () => {
-  it('the total is the bets and the bonus claimed, at its face value', () => {
+  it('the total is the bets and what the PP batch paid for the bonus claimed', () => {
     // 2 won at 3.00 (+40), 2 lost (-20); three lost (-30)
-    expect(missionTotal(both)).toMatchObject({ missions: 2, claimed: 1, expired: 1, bets: 7, won: 2, pending: 0, staked: { real: 70 }, net: { real: -10 }, bonus: { bonus: 25 }, plus: { real: 15, hypothetical: 0 } });
+    expect(missionTotal(both)).toMatchObject({ missions: 2, claimed: 1, expired: 1, bets: 7, won: 2, pending: 0, staked: { real: 70 }, net: { real: -10 }, bonus: { bonus: 25 }, paid: { real: 50, hypothetical: 0 }, unplayed: 0, plus: { real: 40, hypothetical: 0 } });
+  });
+
+  it('BT-309: a bonus on no batch, or on one still running, is apart and in no sum; one that lost paid 0', () => {
+    const apart = { bonus: { real: 0, bonus: 25 }, paid: null, unplayed: 25, plus: { real: -10 } };
+    expect(missionTotal(run([]))).toMatchObject(apart);
+    expect(missionTotal(run([batch('A', 'pending')]))).toMatchObject(apart);
+    expect(missionTotal(run([batch('A', 'lost')]))).toMatchObject({ paid: { real: 0 }, unplayed: 0, plus: { real: -10 } });
+    // nothing settled and nothing paid: "-", not 25
+    expect(missionTotal(missionRuns([m1], [], TODAY))).toMatchObject({ unplayed: 25, plus: null });
+    // a reward in real money is itself
+    expect(missionTotal(missionRuns([mission('A', { claimEntryId: 'e', rewardMoney: 'real' })], [], TODAY))).toMatchObject({ paid: { real: 25 }, unplayed: 0, plus: { real: 25 } });
   });
 
   it('per system, best plus/minus first; a heading orders by it', () => {
     const rows = systemStats(both);
     expect(rows.map((r) => [r.label, r.missions, r.claimed, r.expired, r.bets, r.won, r.staked.real, r.net!.real, r.bonus.bonus, r.plus!.real])).toEqual([
-      ['Anchor', 1, 1, 0, 4, 2, 40, 20, 25, 45],
+      ['Anchor', 1, 1, 0, 4, 2, 40, 20, 25, 70],
       ['Round robin pairs', 1, 0, 1, 3, 0, 30, -30, 0, -30],
     ]);
     expect(bestAndWorst(rows)).toEqual({ best: 'anchor', worst: 'pairs' });
@@ -54,15 +73,15 @@ describe('the money', () => {
     const typed = mission('CCC', { book: 'Superbet' });
     const plain = bet({ book: 'Superbet', stake: 40, odds: 2, result: 'lost', placedDate: '2026-12-02' });
     const rows = systemStats(missionRuns([m1, typed], [...b1, plain], TODAY));
-    expect(rows.map((r) => [r.label, r.plus!.real])).toEqual([['Anchor', 45], ['No system', -40]]);
+    expect(rows.map((r) => [r.label, r.plus!.real])).toEqual([['Anchor', 20], ['No system', -40]]);
     expect(bestAndWorst(rows)).toBeNull();
   });
 
   it('a mission with two systems shares its bonus by the stakes: the lines add up to the total', () => {
     const m = mission('D', { claimEntryId: 'e' }, [log('anchor', anchor), log('all-in', anchor)]);
-    const runs = missionRuns([m], [...betsOf('D', 'anchor', anchor, { barca: 'won', real: 'won', a: 'won', b: 'won' }), ...betsOf('D', 'all-in', anchor, { barca: 'won', real: 'won', a: 'won', b: 'won' })], TODAY);
+    const runs = missionRuns([m], [...betsOf('D', 'anchor', anchor, { barca: 'won', real: 'won', a: 'won', b: 'won' }), ...betsOf('D', 'all-in', anchor, { barca: 'won', real: 'won', a: 'won', b: 'won' })], TODAY, [], [m], [batch('D', 'won')]);
     const rows = systemStats(runs);
-    expect(rows.map((r) => [r.key, r.bonus.bonus])).toEqual([['anchor', 20], ['all-in', 5]]);
+    expect(rows.map((r) => [r.key, r.bonus.bonus, r.paid!.real])).toEqual([['anchor', 20, 40], ['all-in', 5, 10]]);
     expect(rows.reduce((s, r) => s + r.plus!.real, 0)).toBe(missionTotal(runs).plus!.real);
   });
 
@@ -78,11 +97,11 @@ describe('the money', () => {
     expect(systemStats(open)[0]).toMatchObject({ pending: 4, net: null, plus: null });
     expect(missionTiers(open, betsOf('A', 'anchor', anchor, {}))[0]).toMatchObject({ pending: 2, hitRate: null, implied: null });
     const play = betsOf('A', 'anchor', anchor, { barca: 'won', a: 'won' }, { money: 'hypothetical' });
-    expect(missionTotal(missionRuns([m1], play, TODAY))).toMatchObject({ net: { real: 0, hypothetical: 20 }, plus: { real: 25, hypothetical: 20 } });
+    expect(missionTotal(missionRuns([m1], play, TODAY))).toMatchObject({ net: { real: 0, hypothetical: 20 }, plus: { real: 0, hypothetical: 20 } });
   });
 
   it('per book, and by the day it started', () => {
-    expect(missionBooks(both).map((r) => [r.label, r.missions, r.claimed, r.plus!.real])).toEqual([['Bet365', 1, 1, 45], ['Betano', 1, 0, -30]]);
+    expect(missionBooks(both).map((r) => [r.label, r.missions, r.claimed, r.plus!.real])).toEqual([['Bet365', 1, 1, 70], ['Betano', 1, 0, -30]]);
     expect(missionsBetween([m1, m2], '2026-12-02', '').map((m) => m.id)).toEqual(['BB']);
     expect(missionsBetween([m1, m2], '', '2026-12-02').map((m) => m.id)).toEqual(['A']);
   });
@@ -121,7 +140,7 @@ describe('the picks', () => {
 
 it('the graph: a point per mission, oldest first, with the net so far', () => {
   expect(missionPoints(both, [...b1, ...b2])).toMatchObject([
-    { id: 'A', name: 'Bet365: task A', date: '2026-12-01', rates: { 'major-major': 0.5, major: 1 }, running: { real: 45 } },
-    { id: 'BB', name: 'Betano: task BB', rates: { 'major-major': null, major: 0.5 }, running: { real: 15 } },
+    { id: 'A', name: 'Bet365: task A', date: '2026-12-01', rates: { 'major-major': 0.5, major: 1 }, running: { real: 70 } },
+    { id: 'BB', name: 'Betano: task BB', rates: { 'major-major': null, major: 0.5 }, running: { real: 40 } },
   ]);
 });

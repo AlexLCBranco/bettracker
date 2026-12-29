@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-29
+- BT-309 — A mission's bonus followed into the PP batch it paid for (v0.353.0)
+  A PP batch on a bonus has "Bonus from mission", and a claimed mission's card has "Used on a PP batch…": the card and the Stats tab then say what that batch paid in real money, and the plus/minus counts that; a bonus not yet played stands apart, in no sum.
 - BT-308 — Missions' own stats and graph (v0.352.0)
   A Stats tab on the Missions page: the plus/minus of all missions with the bonus, each system, tier and book, the picks that lost a combination alone, and a graph mission by mission; claimed and expired cards are folded under "Finished" and keep their picks and results.
 - BT-307 — The builder offers the systems that fit the mission (v0.351.0)

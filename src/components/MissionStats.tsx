@@ -7,6 +7,7 @@ import { useMemo, type ReactNode } from 'react';
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useApp } from './AppProvider';
 import { DateField } from './DateField';
+import { MissionBonusLine } from './MissionBonus';
 import { MONEY_TEXT } from './moneyStyle';
 import { AXIS, COLORS, HitTable, TOOLTIP } from './pp/PPStats';
 import { useView } from './useView';
@@ -50,7 +51,19 @@ interface Column {
   cell(r: MissionFigures): ReactNode;
 }
 const claimed: Column = { key: 'claimed', label: 'Claimed', title: 'Of those, how many were claimed', cell: (r) => r.claimed };
-const plus: Column = { key: 'plus', label: 'With the bonus', title: "The bets' net plus the bonus claimed at its face value", cell: (r) => <Amounts of={r.plus} signed /> };
+const PAID = "What the bonuses claimed paid in real money: the bonus PPs of the PP batch each one was played on, once all are settled. A reward in real money is itself.";
+const paid: Column = {
+  key: 'paid',
+  label: 'Bonus paid',
+  title: PAID,
+  cell: (r) => (
+    <>
+      <Amounts of={r.paid} signed />
+      {r.unplayed > 0 && <span className="block whitespace-nowrap text-[11px] font-normal text-zinc-500">{formatMoney(r.unplayed, 'bonus')} not yet played</span>}
+    </>
+  ),
+};
+const plus: Column = { key: 'plus', label: 'With the bonus', title: "The bets' net plus what the bonuses paid", cell: (r) => <Amounts of={r.plus} signed /> };
 const SYSTEM_COLUMNS: Column[] = [
   { key: 'missions', label: 'Used', title: 'Missions that used it', cell: (r) => r.missions },
   claimed,
@@ -60,12 +73,14 @@ const SYSTEM_COLUMNS: Column[] = [
   { key: 'staked', label: 'Staked', title: 'What was put on them, pending ones too', cell: (r) => <Amounts of={r.staked} /> },
   { key: 'net', label: "Bets' net", title: 'What the settled bets made', cell: (r) => <Amounts of={r.net} signed /> },
   { key: 'bonus', label: 'Bonus claimed', title: 'A mission that used two systems is on both lines, its bonus shared by what was staked on each', cell: (r) => <Amounts of={r.bonus} /> },
+  paid,
   plus,
 ];
 const BOOK_COLUMNS: Column[] = [
   { key: 'missions', label: 'Missions', title: 'Missions at this book', cell: (r) => r.missions },
   claimed,
   { key: 'bonus', label: 'Bonus claimed', title: 'The rewards claimed', cell: (r) => <Amounts of={r.bonus} /> },
+  paid,
   plus,
 ];
 
@@ -117,11 +132,11 @@ function MoneyTable<R extends Row>({ rows, first, columns, view, mark, testId }:
 const Mark = ({ word, className }: { word: string; className: string }) => <span className={`ml-2 rounded px-1 text-[10px] font-bold uppercase leading-4 tracking-wide ${className}`}>{word}</span>;
 
 export function MissionStats({ openCard }: { openCard(id: string): void }) {
-  const { missions, bets, entries } = useApp();
+  const { missions, bets, entries, batches } = useApp();
   const [from, setFrom] = useView('from', '');
   const [to, setTo] = useView('to', '');
   const today = todayISO();
-  const runs = useMemo(() => missionRuns(missionsBetween(missions, parseDateInput(from) ?? '', parseDateInput(to) ?? ''), bets, today, entries, missions), [missions, bets, today, entries, from, to]);
+  const runs = useMemo(() => missionRuns(missionsBetween(missions, parseDateInput(from) ?? '', parseDateInput(to) ?? ''), bets, today, entries, missions, batches), [missions, bets, today, entries, batches, from, to]);
   const total = useMemo(() => missionTotal(runs), [runs]);
   const systems = useMemo(() => systemStats(runs), [runs]);
   const tiers = useMemo(() => missionTiers(runs, bets), [runs, bets]);
@@ -129,6 +144,7 @@ export function MissionStats({ openCard }: { openCard(id: string): void }) {
   const books = useMemo(() => missionBooks(runs), [runs]);
   const points = useMemo(() => missionPoints(runs, bets), [runs, bets]);
   const ends = bestAndWorst(systems);
+  const bonuses = runs.filter((r) => r.play).reverse();
   return (
     <div className="space-y-3" data-testid="mission-stats">
       <section className="card space-y-3 p-4">
@@ -155,12 +171,18 @@ export function MissionStats({ openCard }: { openCard(id: string): void }) {
           <Box label="Bets' net" title="What the settled bets of these missions made. A bet that counts for two missions is added once." testId="mission-total-net">
             <Amounts of={total.net} signed />
           </Box>
-          <Box label="Bonus claimed" sign="+" title="The rewards claimed" testId="mission-total-bonus">
-            <Amounts of={total.bonus} />
+          <Box label="Bonus paid" sign="+" title={PAID} testId="mission-total-paid">
+            <Amounts of={total.paid} signed />
           </Box>
-          <Box label="Plus/minus with the bonus" sign="=" title="The bets' net plus the bonus claimed at its face value" testId="mission-total-plus">
+          <Box label="Plus/minus with the bonus" sign="=" title="The bets' net plus what the bonuses paid" testId="mission-total-plus">
             <Amounts of={total.plus} signed />
           </Box>
+          {/* in no sum */}
+          {total.unplayed > 0 && (
+            <Box label="Bonus not yet played" title="Bonuses claimed that are on no PP batch, or on one still running: in no sum" testId="mission-total-unplayed">
+              <Amounts of={{ bonus: total.unplayed }} />
+            </Box>
+          )}
         </div>
       </section>
       {runs.length === 0 ? (
@@ -186,6 +208,21 @@ export function MissionStats({ openCard }: { openCard(id: string): void }) {
             </h2>
             <Charts points={points} openCard={openCard} />
           </section>
+          {bonuses.length > 0 && (
+            <section className="card p-3">
+              <h2 className="mb-2 text-sm font-semibold">Bonuses claimed</h2>
+              <ul className="space-y-2 text-sm">
+                {bonuses.map(({ mission: m }) => (
+                  <li key={m.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1" data-testid="mission-bonuses-row">
+                    <span className="min-w-0 text-zinc-200 [overflow-wrap:anywhere]">
+                      {m.book}: {m.task}
+                    </span>
+                    <MissionBonusLine mission={m} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           <div className="grid items-start gap-3 lg:grid-cols-2">
             <section className="card p-3">
               <h2 className="mb-2 text-sm font-semibold">Per tier</h2>

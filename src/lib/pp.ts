@@ -142,6 +142,8 @@ export interface PPBatch {
   bonus?: number | null;
   /** BT-134: the book's conditions for the bonus, in his words. */
   bonusNote?: string;
+  /** BT-309: the id of the mission whose bonus it was made with; read it with `missionOfBatch` (src/lib/missionBonus.ts). It only links. */
+  bonusFrom?: string;
   notes: string;
   /** Ordered: the first is the most confident ("Major-major"). */
   tiers: PPTier[];
@@ -630,6 +632,7 @@ export function validateBatch(raw: unknown): ValidatedBatch {
   const bonus = r.bonus == null || r.bonus === '' || money === 'bonus' ? null : round2(num(r.bonus) ?? 0);
   if (bonus != null && !(bonus > 0)) return { ok: false, error: 'The bonus must be a number above 0' };
   const bonusNote = str(r.bonusNote, 300);
+  const bonusFrom = typeof r.bonusFrom === 'string' && ID.test(r.bonusFrom) ? r.bonusFrom : '';
   // with a bonus the ceiling is what he adds of his own: none typed is 0
   const ceiling = r.ceiling == null || r.ceiling === '' ? (bonus != null ? 0 : null) : round2(num(r.ceiling) ?? -1);
   if (ceiling != null && !(bonus != null ? ceiling >= 0 : ceiling > 0)) return { ok: false, error: bonus != null ? 'Your own money must be a number, 0 or more' : 'The cost ceiling must be a number above 0' };
@@ -722,7 +725,7 @@ export function validateBatch(raw: unknown): ValidatedBatch {
   }
   tickets.sort((a, b) => a.number - b.number);
   const board = readBoard(r.board, legIds);
-  return { ok: true, value: { name, placedDate, book: str(r.book), stake, ...(size ? { size } : {}), ...(lowest != null ? { lowest } : {}), targetOdds, money, scheme, ...(ceiling != null ? { ceiling } : {}), ...(bonus != null ? { bonus } : {}), ...(bonusNote ? { bonusNote } : {}), notes: str(r.notes, 2000), tiers, legs, tickets, ...(board ? { board } : {}) } };
+  return { ok: true, value: { name, placedDate, book: str(r.book), stake, ...(size ? { size } : {}), ...(lowest != null ? { lowest } : {}), targetOdds, money, scheme, ...(ceiling != null ? { ceiling } : {}), ...(bonus != null ? { bonus } : {}), ...(bonusNote ? { bonusNote } : {}), ...(bonusFrom ? { bonusFrom } : {}), notes: str(r.notes, 2000), tiers, legs, tickets, ...(board ? { board } : {}) } };
 }
 
 /** A short random id for legs, tickets and tiers made in the browser. */

@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useApp } from '@/components/AppProvider';
 import { Autocomplete } from '@/components/Autocomplete';
 import { DateField } from '@/components/DateField';
+import { MissionBonusLine } from '@/components/MissionBonus';
 import { MissionBuilder } from '@/components/MissionBuilder';
 import { MissionStats } from '@/components/MissionStats';
 import { MONEY_OPTION_LABEL, MONEY_TEXT } from '@/components/moneyStyle';
@@ -234,6 +235,7 @@ function MissionCard({ m, p, today, found, onEdit, onBuild }: { m: Mission; p: M
           )}
         </div>
       </div>
+      <MissionBonusLine mission={m} />
       {systems.map(({ system, bets: made, picks }) => (
         <div key={system} className="text-xs" data-testid="mission-system">
           <button className="text-zinc-300 hover:text-white" aria-expanded={shown === system} onClick={() => setShown((s) => (s === system ? null : system))}>

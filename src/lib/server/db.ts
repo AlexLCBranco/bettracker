@@ -408,6 +408,8 @@ export async function migrate(c: Client): Promise<void> {
   // BT-134: the bonus that pays part of it, and the book's conditions (NULL = none, as every batch from before)
   if (!batchCols.has('bonus')) await addColumn(c, 'ALTER TABLE pp_batches ADD COLUMN bonus REAL');
   if (!batchCols.has('bonus_note')) await addColumn(c, 'ALTER TABLE pp_batches ADD COLUMN bonus_note TEXT');
+  // BT-309: the mission whose bonus it was made with (NULL = none, as every batch from before)
+  if (!batchCols.has('bonus_from')) await addColumn(c, 'ALTER TABLE pp_batches ADD COLUMN bonus_from TEXT');
   // PP board: the board's cards that are not legs, as JSON (NULL = never used, as every batch from before)
   if (!batchCols.has('board')) await addColumn(c, 'ALTER TABLE pp_batches ADD COLUMN board TEXT');
   // existing PPs have no stake of their own: they keep the batch's
@@ -1243,6 +1245,7 @@ async function readBatches(c: Client, id?: string): Promise<PPBatch[]> {
     ...(r.ceiling != null ? { ceiling: Number(r.ceiling) } : {}),
     ...(r.bonus != null ? { bonus: Number(r.bonus) } : {}),
     ...(r.bonus_note ? { bonusNote: s(r.bonus_note) } : {}),
+    ...(r.bonus_from ? { bonusFrom: s(r.bonus_from) } : {}),
     notes: s(r.notes),
     tiers: parseJSON(r.tiers, []),
     legs: legs.get(s(r.id)) ?? [],
@@ -1260,8 +1263,8 @@ export async function getBatch(id: string): Promise<PPBatch | null> {
 function batchStatements(b: PPBatch): InStatement[] {
   return [
     {
-      sql: 'INSERT OR REPLACE INTO pp_batches (id, name, placed_date, book, stake, target_odds, money, scheme, notes, tiers, created_at, updated_at, ceiling, size, lowest, bonus, bonus_note, board) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-      args: [b.id, b.name, b.placedDate, b.book, b.stake, b.targetOdds, b.money, b.scheme ? JSON.stringify(b.scheme) : null, b.notes, JSON.stringify(b.tiers), b.createdAt, b.updatedAt, b.ceiling ?? null, b.size ?? null, b.lowest ?? null, b.bonus ?? null, b.bonusNote || null, b.board ? JSON.stringify(b.board) : null],
+      sql: 'INSERT OR REPLACE INTO pp_batches (id, name, placed_date, book, stake, target_odds, money, scheme, notes, tiers, created_at, updated_at, ceiling, size, lowest, bonus, bonus_note, board, bonus_from) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+      args: [b.id, b.name, b.placedDate, b.book, b.stake, b.targetOdds, b.money, b.scheme ? JSON.stringify(b.scheme) : null, b.notes, JSON.stringify(b.tiers), b.createdAt, b.updatedAt, b.ceiling ?? null, b.size ?? null, b.lowest ?? null, b.bonus ?? null, b.bonusNote || null, b.board ? JSON.stringify(b.board) : null, b.bonusFrom || null],
     },
     { sql: 'DELETE FROM pp_legs WHERE batch_id = ?', args: [b.id] },
     { sql: 'DELETE FROM pp_tickets WHERE batch_id = ?', args: [b.id] },

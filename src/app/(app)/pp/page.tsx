@@ -10,11 +10,13 @@ import { Autocomplete } from '@/components/Autocomplete';
 import { DateField } from '@/components/DateField';
 import { MoneySelect } from '@/components/Money';
 import { MONEY_TEXT } from '@/components/moneyStyle';
+import { BonusFromField } from '@/components/MissionBonus';
 import { BonusField, BonusNoteField, parseOwn, useBonusAt } from '@/components/pp/Bonus';
 import { CeilingField, ceilingText, parseCeiling } from '@/components/pp/Ceiling';
 import { SizeSelect, SizeTag, sizeTitle, StakePer } from '@/components/pp/Size';
 import { AcrossBatches } from '@/components/pp/PPStats';
 import { formatDate, parseDateInput, todayISO } from '@/lib/dates';
+import { missionsToTie, usesBonus } from '@/lib/missionBonus';
 import { formatMoney, formatOdds, parseNumber, profitMoney } from '@/lib/money';
 import { batchSummary, DEFAULT_TARGET, DEFAULT_TIERS, defaultBatchName, isMixed, startingCeiling, startingSize } from '@/lib/pp';
 import { bookKey, DEFAULT_LOWEST, lowestAt, sizeAmount, stakeLabel, type PPSize } from '@/lib/ppSize';
@@ -92,7 +94,7 @@ export default function PPPage() {
 
 /** A new batch: name, date, book, size (BT-133) with its stake per PP, target odds, money, a cost ceiling if wanted (BT-132). It opens in edit mode to add legs. */
 function NewBatch({ onClose }: { onClose(): void }) {
-  const { batches, saveBatch, suggestFor, listFor, defaults, lowestBets, setLowestBet } = useApp();
+  const { batches, missions, saveBatch, suggestFor, listFor, defaults, lowestBets, setLowestBet } = useApp();
   const router = useRouter();
   const today = todayISO();
   const [name, setName] = useState('');
@@ -126,9 +128,13 @@ function NewBatch({ onClose }: { onClose(): void }) {
   const [bonus, setBonus] = useState('');
   const [own, setOwn] = useState('0,00');
   const [note, setNote] = useState('');
+  const [bonusFrom, setBonusFrom] = useState('');
   const bonusAt = useBonusAt(book, money);
   const withBonus = money !== 'bonus' && bonus.trim() !== '';
   const have = withBonus ? parseCeiling(bonus) : null;
+  // BT-309: whose bonus it is; one picked before the book or the money was changed does not stay
+  const fromMission = usesBonus({ money, bonus: have, tickets: [] });
+  const from = fromMission && missionsToTie(book, null, missions, batches).some((m) => m.id === bonusFrom) ? bonusFrom : '';
   const pickSize = (next: PPSize) => {
     if (next === 'custom') setTyped(stake);
     setSize(next);
@@ -156,7 +162,7 @@ function NewBatch({ onClose }: { onClose(): void }) {
     try {
       localStorage.setItem(LAST_MONEY, money);
       await saveLowest();
-      const b = await saveBatch({ name: name.trim() || defaultBatchName(d), placedDate: d, book: book.trim(), stake: s, size, lowest, targetOdds: t, money, scheme: null, ceiling: c, ...(have != null ? { bonus: have } : {}), ...(note.trim() && (withBonus || money === 'bonus') ? { bonusNote: note.trim() } : {}), notes: '', tiers: DEFAULT_TIERS, legs: [], tickets: [] });
+      const b = await saveBatch({ name: name.trim() || defaultBatchName(d), placedDate: d, book: book.trim(), stake: s, size, lowest, targetOdds: t, money, scheme: null, ceiling: c, ...(have != null ? { bonus: have } : {}), ...(note.trim() && (withBonus || money === 'bonus') ? { bonusNote: note.trim() } : {}), ...(from ? { bonusFrom: from } : {}), notes: '', tiers: DEFAULT_TIERS, legs: [], tickets: [] });
       router.push(`/pp/${b.id}?tab=board`);
     } catch (e) {
       setError((e as Error).message);
@@ -205,6 +211,7 @@ function NewBatch({ onClose }: { onClose(): void }) {
         <BonusField money={money} bonus={bonus} own={own} onBonus={setBonus} onOwn={setOwn} onUse={(n) => setBonus(ceilingText(n))} at={bonusAt} />
         {!withBonus && <CeilingField on={ceiling.on} text={ceiling.text} money={money} onToggle={(on) => setCeiling({ on })} onText={(text) => setCeiling({ text })} />}
         {(withBonus || money === 'bonus') && <BonusNoteField value={note} onChange={setNote} />}
+        {fromMission && <BonusFromField book={book} value={from} onChange={setBonusFrom} />}
         {have != null && bonusAt && have > bonusAt.balance && (
           <p className="text-xs text-amber-300" data-testid="bonus-warning">
             ⚠ More than the bonus balance at {bonusAt.book}: {formatMoney(bonusAt.balance, 'bonus')}

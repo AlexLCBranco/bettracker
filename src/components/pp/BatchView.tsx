@@ -61,6 +61,7 @@ import {
   type TicketStatus,
   type TicketView,
 } from '@/lib/pp';
+import { missionOfBatch } from '@/lib/missionBonus';
 import { sizeOf, stakeLabel, type PPSize } from '@/lib/ppSize';
 import { formatPercent } from '@/lib/stats';
 import { clashText, mmGroups, repeatText, sameGame, sameGameClashes, shotPairRepeats } from '@/lib/ppBuilder';
@@ -381,7 +382,8 @@ function BatchSystem({ batch }: { batch: PPBatch }) {
 }
 
 function Header({ batch, editing, save }:{ batch: PPBatch; editing: boolean; save(p: Partial<BatchInput>): unknown }) {
-  const { suggestFor, listFor, lowestBets, batches, notify } = useApp();
+  const { suggestFor, listFor, lowestBets, batches, missions, notify } = useApp();
+  const from = missionOfBatch(batch, missions, batches);
   const size = sizeOf(batch);
   // BT-133: a size has its own ceiling: say so when picking one changes it
   const changeSize = (next: PPSize) => {
@@ -431,6 +433,11 @@ function Header({ batch, editing, save }:{ batch: PPBatch; editing: boolean; sav
             {formatDate(batch.placedDate)} · {batch.book || 'no book'} · <StakePer batch={batch} /> · target {formatOdds(batch.targetOdds, 2)}
             {batch.notes && <span className="text-zinc-500"> · {batch.notes}</span>}
           </p>
+          {from && (
+            <p className="text-sm text-zinc-400 [overflow-wrap:anywhere]" data-testid="batch-mission">
+              Bonus from mission: <span className="text-zinc-200">{from.task}</span> ({formatMoney(from.rewardAmount, from.rewardMoney)})
+            </p>
+          )}
         </div>
       )}
       <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1 rounded-md border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-400" data-testid="batch-summary">

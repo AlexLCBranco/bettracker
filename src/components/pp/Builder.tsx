@@ -6,10 +6,12 @@
 import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useApp } from '@/components/AppProvider';
 import { BalanceHint } from '@/components/Bankroll';
+import { BonusFromField } from '@/components/MissionBonus';
 import { MONEY_TEXT } from '@/components/moneyStyle';
 import { OddsInput } from '@/components/OddsInput';
 import { formatMoney, formatOdds, MONEY_SYMBOL, oddsFromText, parseNumber, profitMoney } from '@/lib/money';
 import { isMixed, newestFirst, payWith, ppId, raisedAverage, stakeRule, ticketView, type BatchInput, type PPBatch, type PPTicket } from '@/lib/pp';
+import { missionOfBatch, usesBonus } from '@/lib/missionBonus';
 import { mostPaid } from '@/lib/ppBonus';
 import { effectiveScheme, evenCheck, evenGroups, fullGameText, generate, type MajorFix, majorSplits, nearestCounts, repeatText, shotPairRepeats, shotsForNoRepeats, type Split, majorLevels, mmGroups, perLevel, placeLine, preview, propose, roles, shotPlan, startingScheme, typicalShotOdds, type Generated, type PPScheme } from '@/lib/ppBuilder';
 import { sizeLabel, sizeOf, stakeLabel } from '@/lib/ppSize';
@@ -53,7 +55,7 @@ export const generatedPatch = (gen: Generated, pv: ReturnType<typeof preview>, m
 });
 
 export function Builder({ batch, save, editPool, scheme }: { batch: PPBatch; save(p: Partial<BatchInput>): unknown; editPool(): void; scheme: BatchScheme }) {
-  const { notify } = useApp();
+  const { notify, missions, batches } = useApp();
   const { s } = scheme;
   const set = <K extends keyof PPScheme>(k: K, v: PPScheme[K]) => scheme.setS((x) => ({ ...x, [k]: v }));
   const r = roles(batch.tiers);
@@ -140,6 +142,7 @@ export function Builder({ batch, save, editPool, scheme }: { batch: PPBatch; sav
           <BonusField money={batch.money} bonus={bonus.bonusText} own={bonus.ownText} onBonus={bonus.typeBonus} onOwn={bonus.typeOwn} onDone={bonus.done} onUse={bonus.use} at={bonusAt} locked={bonus.locked} />
           {noBonus && <CeilingField on={ceiling.on} text={ceiling.text} money={batch.money} onToggle={ceiling.toggle} onText={ceiling.type} onDone={ceiling.done} />}
           {(!noBonus || batch.money === 'bonus') && <BonusNoteField value={bonus.noteText} onChange={bonus.typeNote} onDone={bonus.done} />}
+          {usesBonus(batch) && <BonusFromField book={batch.book} batch={batch.id} value={missionOfBatch(batch, missions, batches)?.id ?? ''} onChange={(bonusFrom) => void save({ bonusFrom })} />}
         </div>
         {bonus.missing && (
           <p className="text-sm text-amber-300" role="alert" data-testid="bonus-missing">

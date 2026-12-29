@@ -5,9 +5,11 @@
 import { normalize } from './autocomplete';
 import type { MoneyEntry } from './bankroll';
 import { PICK_TIERS, SYSTEM_LABEL, SYSTEMS, TIER_LABEL, type MissionPick, type System } from './missionBuild';
+import { bonusPlay, type BonusPlay } from './missionBonus';
 import { betCount, missionProgress, ownDeposits, type Mission, type MissionState } from './missions';
 import { splitAmount, systemBets } from './missionSystem';
 import { oddsFromText, ownStake, profit, profitMoney } from './money';
+import type { PPBatch } from './pp';
 import { hitRow, type HitRow } from './ppStats';
 import type { Bet, Leg, Money, Result } from './types';
 
@@ -26,13 +28,15 @@ export interface MissionRun {
   state: MissionState;
   /** The bets its money is made of, void ones left out: those that count for it and those its builder logged. */
   bets: Bet[];
+  /** BT-309: what became of the bonus it paid; null with none claimed. */
+  play: BonusPlay | null;
 }
 
 /**
  * The missions run, oldest first (one still to start is not there). A bet is on one of them only, so that nothing is added
  * twice: the mission it was built for, else the first it counts for. `all`: every mission, whatever the dates.
  */
-export function missionRuns(missions: Mission[], bets: Bet[], today: string, entries: MoneyEntry[] = [], all: Mission[] = missions): MissionRun[] {
+export function missionRuns(missions: Mission[], bets: Bet[], today: string, entries: MoneyEntry[] = [], all: Mission[] = missions, batches: PPBatch[] = []): MissionRun[] {
   const deposits = ownDeposits(entries, all);
   const runs = [...missions]
     .sort((a, b) => (a.startDate === b.startDate ? (a.createdAt < b.createdAt ? -1 : 1) : a.startDate < b.startDate ? -1 : 1))
@@ -43,7 +47,7 @@ export function missionRuns(missions: Mission[], bets: Bet[], today: string, ent
   for (const { mission, progress } of runs) for (const b of progress.bets) if (!owner.has(b.id)) owner.set(b.id, mission.id);
   const mine = new Map<string, Bet[]>(runs.map((r) => [r.mission.id, []]));
   for (const b of bets) if (b.result !== 'void' && owner.has(b.id)) mine.get(owner.get(b.id)!)!.push(b);
-  return runs.filter((r) => !r.progress.notStarted || mine.get(r.mission.id)!.length).map(({ mission, progress }) => ({ mission, state: progress.state, bets: mine.get(mission.id)! }));
+  return runs.filter((r) => !r.progress.notStarted || mine.get(r.mission.id)!.length).map(({ mission, progress }) => ({ mission, state: progress.state, bets: mine.get(mission.id)!, play: bonusPlay(mission, batches) }));
 }
 
 /** What a net is in: bonus money wins real money. */
@@ -59,16 +63,25 @@ export interface MissionFigures {
   staked: Record<Money, number>;
   /** The settled bets' net; null with none settled. H$ is never added to the rest. */
   net: Record<NetMoney, number> | null;
-  /** The rewards claimed. */
+  /** The rewards claimed, at their face value: never added to real money. */
   bonus: Record<Money, number>;
-  /** The net and the bonus claimed at its face value; null with nothing settled and nothing claimed. */
+  /** BT-309: what those were worth: a bonus is what its PP batch's bonus PPs paid, once all settled; a reward in real money or H$ is itself. Null with none yet. */
+  paid: Record<NetMoney, number> | null;
+  /** The bonus claimed that is in no sum yet: on no PP batch, or on one still running. */
+  unplayed: number;
+  /** The net and `paid`; null with nothing settled and nothing paid. */
   plus: Record<NetMoney, number> | null;
 }
 
-/** A mission, or the part of one a system has: its bets and its share of the bonus claimed. */
-type Part = MissionRun & { bonus: number };
+/** A mission, or the part of one a system has: its bets and its share of the reward claimed and of what that paid (null: not yet). */
+type Part = MissionRun & { bonus: number; paid: number | null };
 const bonusOf = (r: MissionRun) => (r.state === 'claimed' ? r.mission.rewardAmount : 0);
-const whole = (r: MissionRun): Part => ({ ...r, bonus: bonusOf(r) });
+function paidOf(r: MissionRun): number | null {
+  if (r.state !== 'claimed') return null;
+  if (r.mission.rewardMoney !== 'bonus') return r.mission.rewardAmount;
+  return r.play?.state === 'paid' ? r.play.paid : null;
+}
+const whole = (r: MissionRun): Part => ({ ...r, bonus: bonusOf(r), paid: paidOf(r) });
 
 function figures(parts: Part[]): MissionFigures {
   const bets = parts.flatMap((p) => p.bets);
@@ -81,8 +94,15 @@ function figures(parts: Part[]): MissionFigures {
     const m = profitMoney(b.money) as NetMoney;
     net[m] = round2(net[m] + profit(b));
   }
-  for (const p of parts) bonus[p.mission.rewardMoney] = round2(bonus[p.mission.rewardMoney] + p.bonus);
-  const any = settled.length > 0 || Object.values(bonus).some((n) => n > 0);
+  const paid: Record<NetMoney, number> = { real: 0, hypothetical: 0 };
+  let unplayed = 0;
+  for (const p of parts) {
+    const money = p.mission.rewardMoney;
+    bonus[money] = round2(bonus[money] + p.bonus);
+    if (p.paid == null) unplayed = round2(unplayed + p.bonus);
+    else paid[profitMoney(money) as NetMoney] = round2(paid[profitMoney(money) as NetMoney] + p.paid);
+  }
+  const anyPaid = parts.some((p) => p.paid != null);
   return {
     missions: parts.length,
     claimed: parts.filter((p) => p.state === 'claimed').length,
@@ -93,7 +113,9 @@ function figures(parts: Part[]): MissionFigures {
     staked,
     net: settled.length ? net : null,
     bonus,
-    plus: any ? { real: round2(net.real + bonus.real + bonus.bonus), hypothetical: round2(net.hypothetical + bonus.hypothetical) } : null,
+    paid: anyPaid ? paid : null,
+    unplayed,
+    plus: settled.length || anyPaid ? { real: round2(net.real + paid.real), hypothetical: round2(net.hypothetical + paid.hypothetical) } : null,
   };
 }
 
@@ -104,15 +126,18 @@ export interface SystemRow extends MissionFigures {
   label: string;
 }
 
-/** A mission by system: one that used two is in both, its bonus shared by what was staked on each. */
+/** A mission by system: one that used two is in both, its bonus and what that paid shared by what was staked on each. */
 function partsOf(r: MissionRun): { key: System | 'none'; part: Part }[] {
   const systemOf = (b: Bet) => (b.source?.kind === 'mission' && b.source.mission === r.mission.id ? b.source.system : 'none');
   const logged = new Set<string>(r.mission.build?.logged.map((l) => l.system));
   const groups: { key: System | 'none'; bets: Bet[] }[] = [...SYSTEMS, 'none' as const].map((key) => ({ key, bets: r.bets.filter((b) => systemOf(b) === key) })).filter((g) => g.bets.length || logged.has(g.key));
   if (!groups.length) groups.push({ key: 'none', bets: [] });
   const stakes = groups.map((g) => g.bets.reduce((s, b) => s + ownStake(b), 0));
-  const shares = splitAmount(bonusOf(r), stakes.some((s) => s > 0) ? stakes : groups.map(() => 1));
-  return groups.map((g, i) => ({ key: g.key, part: { ...r, bets: g.bets, bonus: shares[i]! } }));
+  const share = (amount: number) => splitAmount(amount, stakes.some((s) => s > 0) ? stakes : groups.map(() => 1));
+  const bonus = share(bonusOf(r));
+  const all = paidOf(r);
+  const paid = all == null ? null : share(all);
+  return groups.map((g, i) => ({ key: g.key, part: { ...r, bets: g.bets, bonus: bonus[i]!, paid: paid && paid[i]! } }));
 }
 
 /** The systems used, best plus/minus first. */

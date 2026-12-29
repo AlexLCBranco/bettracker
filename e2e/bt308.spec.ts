@@ -37,7 +37,7 @@ test('BT-308: an Anchor settled and claimed is a line and a point in Stats, and 
   const book = page.getByTestId('mission-books-row').filter({ hasText: tag });
   await expect(book.locator('[data-col=claimed]')).toHaveText('1');
   await expect(book.locator('[data-col=bonus]')).toHaveText(/B\$\s25,00/);
-  await expect(book.locator('[data-col=plus]')).toHaveText(/\+R\$\s75,00/);
+  await expect(book.locator('[data-col=plus]')).toHaveText(/\+R\$\s50,00/); // BT-309: the bonus is not played yet: apart
   await expect(page.getByTestId('mission-lost-by-one-row').filter({ hasText: tag })).toContainText(`${tag} c ml killed 1`);
   await expect(page.getByTestId('mission-tiers').getByTestId('hit-row')).toContainText(['Major-major', 'Major']);
   if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-308.png`, fullPage: true });

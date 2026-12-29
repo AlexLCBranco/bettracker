@@ -49,9 +49,9 @@ it('a bonus is saved, changed, taken off, exported and imported', async () => {
     if (!v.ok) throw new Error(v.error);
     return v.value;
   };
-  const b = await db.saveBatch(ok({ bonus: 10, ceiling: 2.5, bonusNote: 'one bet' }));
+  const b = await db.saveBatch(ok({ bonus: 10, ceiling: 2.5, bonusNote: 'one bet', bonusFrom: 'mission-1' }));
   const read = (await db.getBatch(b.id))!;
-  expect(read).toMatchObject({ bonus: 10, ceiling: 2.5, bonusNote: 'one bet', tickets: [{ id: 't1', bonus: true }, { id: 't2' }] });
+  expect(read).toMatchObject({ bonus: 10, ceiling: 2.5, bonusNote: 'one bet', bonusFrom: 'mission-1', tickets: [{ id: 't1', bonus: true }, { id: 't2' }] });
   expect(read.tickets[1]).not.toHaveProperty('bonus');
 
   const parsed = parseImport(JSON.parse(JSON.stringify(buildExport([], '0.0.0', undefined, [], [read]))));
