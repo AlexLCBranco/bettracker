@@ -38,20 +38,6 @@ A batch from the owner (2026-12-28, Claude chat, 24 numbered notes with pictures
 
 A batch from the owner (2026-12-28, Claude chat): missions he described one by one, all hypothetical ("its all hypotheticals man let me just go through scenarios and u add dtuff to the backlog"), then a list of other kinds of missions books run, written by Claude from general knowledge and not checked against his books, to which he said "add all these in". His words are in quotes. Every new condition and target below is off / absent on the missions already saved, and the hand (bets put on or taken off a mission) still wins over every rule.
 
-### BT-307 — The builder offers the systems that fit the mission
-**In short:** With the picks typed, the builder shows every system side by side, priced, and only lets him take one that passes the mission's rules.
-**Batch:** Z
-**Why (owner):** "the website has to help me figure out the system too like with the pps".
-**What:**
-1. Where: `src/lib/missionSystem.ts`, `src/components/MissionBuilder.tsx`, after BT-306. As with PP setups (`src/lib/ppSetups.ts`): every offer is made and priced first, and one that does not fit is never offered as if it did.
-2. A line per setup the picks allow: Anchor, Round robin pairs, Round robin triples, All in; each in the stake mode chosen. Per line: how many bets, the smallest and largest stake, what a winning bet pays, what comes back if every pick wins, and what is left if exactly one pick loses (the worst such pick).
-3. A setup with any bet the mission would not count (minimum total odds, minimum stake per bet, a fixed number of bets, the other conditions) is greyed, says why in a few words ("3 of 8 under odds 3.00", "stakes under R$ 10,00"), and cannot be taken.
-4. Taking a line opens its table (BT-306), where prices can still be typed; a price that breaks a rule greys it again.
-5. No setup is marked as the best: the figures are shown, the choice is his.
-**Chosen in Claude chat, not yet confirmed by the owner:** which figures a line shows.
-**Tests:** unit: the lines for 1 major-major and 4 majors on a mission with minimum odds 3; the reasons. e2e: a setup that does not fit cannot be taken.
-**Estimate:** build ~60 min · suite ~3 min
-
 ### BT-308 — Missions' own stats and graph, like the PPs'
 **In short:** The Missions page gets a Stats tab: how each system and each tier of picks did, mission by mission and over all of them, with a graph over time.
 **Why (owner, 2026-12-28):** "oh yeah the history / ananlytics side hows that gonna work" … "like with the pps it has its own little graph and stuff". Nothing of missions is in Analytics, and BT-306 only says which system a mission used.

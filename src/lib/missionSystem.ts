@@ -134,12 +134,33 @@ export function buildSystem(system: System, { mission, draft, amount, today, day
 
 const payRate = (odds: number, money: Bet['money']) => (money === 'bonus' ? odds - 1 : odds);
 
-/** Why a system cannot be logged, in a few words: "3 of 8 under odds 3.00"; '' when every bet counts. */
+/** Why a system cannot be taken or logged, in a few words: "3 of 8 under odds 3.00", "stakes under R$ 10,00"; '' when every bet counts. */
 export function whyNot(b: BuiltSystem): string {
   if (b.none) return b.none;
   const by = new Map<string, number>();
   for (const x of b.bets) for (const why of x.misses) by.set(why, (by.get(why) ?? 0) + 1);
-  return [...by].map(([why, n]) => (n < b.bets.length ? `${n} of ${b.bets.length} ${why}` : why)).join(' · ');
+  return [...by].map(([why, n]) => (n < b.bets.length ? `${n} of ${b.bets.length} ${why}` : b.bets.length > 1 ? why.replace(/^with a (stake|selection) /, '$1s ') : why)).join(' · ');
+}
+
+export interface SystemFigures {
+  /** The smallest and the largest stake, and what a winning bet pays. */
+  stakes: [number, number];
+  pays: [number, number];
+  /** What comes back when every pick wins. */
+  all: number;
+  /** What comes back when one pick loses and every other wins: the pick that costs the most. */
+  oneLost: number;
+  worst: MissionPick;
+}
+
+/** BT-307: what a system does with the amount, from its bets as they are priced; null when it makes none. */
+export function systemFigures(b: BuiltSystem): SystemFigures | null {
+  if (!b.bets.length) return null;
+  const back = (bets: SystemBet[]) => Math.round(bets.reduce((s, x) => s + x.pays * 100, 0)) / 100;
+  const range = (ns: number[]): [number, number] => [Math.min(...ns), Math.max(...ns)];
+  const without = [...new Set(b.bets.flatMap((x) => x.picks))].map((pick) => ({ pick, left: back(b.bets.filter((x) => !x.picks.includes(pick))) }));
+  const worst = without.reduce((a, x) => (x.left < a.left ? x : a));
+  return { stakes: range(b.bets.map((x) => x.stake)), pays: range(b.bets.map((x) => x.pays)), all: back(b.bets), oneLost: worst.left, worst: worst.pick };
 }
 
 /** The bets logged for a mission, by system: what its card says. A bet deleted since is simply not there. */

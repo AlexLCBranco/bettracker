@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-29
+- BT-307 — The builder offers the systems that fit the mission (v0.351.0)
+  With the picks typed, the builder shows the four systems side by side (bets, stakes, what a win pays, what comes back if every pick wins or one loses); one that breaks the mission's rules says why and cannot be taken.
 - BT-306 — A mission's system builder: Anchor, Round robin, All in (v0.350.0)
   "Build" on the card of a mission that asks for an amount staked: type your picks, choose the system, and it makes the combinations with the stakes worked out and logs them; the card then lists them ("Anchor · 8 bets").
 - BT-305 — A loss-back mission (v0.349.0)

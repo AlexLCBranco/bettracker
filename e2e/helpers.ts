@@ -166,3 +166,14 @@ export async function newMission(page: Page, tag: string, target: string, fill: 
   await saved(page);
   return page.getByTestId('mission').filter({ hasText: tag });
 }
+
+/** BT-306: types picks in a mission's "Build the bets" window, from its first row on. */
+export async function addPicks(box: Locator, picks: [tier: string, selection: string, odds: string][]) {
+  for (const [i, [tier, selection, odds]] of picks.entries()) {
+    if (i >= (await box.getByTestId('builder-pick').count())) await box.getByRole('button', { name: 'Add pick' }).click();
+    const n = `Pick ${i + 1}`;
+    if (tier) await box.getByLabel(`${n} tier`).selectOption(tier);
+    await box.getByLabel(`${n} selection`).fill(selection);
+    await box.getByLabel(`${n} odds`).fill(odds);
+  }
+}

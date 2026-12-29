@@ -1,13 +1,14 @@
 'use client';
 
 // BT-306: "Build" on a mission's card: his picks, the system they are combined in, each combination with its price and its
-// stake, and "Log the bets". What a system makes and what the mission refuses is src/lib/missionSystem.ts.
+// stake, and "Log the bets". BT-307: every system is a line, made and priced; one the mission would refuse says why and is not
+// to be taken. None is marked as the best. What a system makes and what the mission refuses is src/lib/missionSystem.ts.
 
 import { useEffect, useEffectEvent, useMemo, useState, type ReactNode } from 'react';
 import { autoBankable, tickStarts } from '@/lib/autoBank';
 import { formatDate, parseDateInput, todayISO } from '@/lib/dates';
-import { MAX_PICKS, PICK_TIERS, SYSTEM_LABEL, SYSTEMS, TIER_LABEL, type BuildDraft, type MissionPick, type PickTier } from '@/lib/missionBuild';
-import { buildSystem, picksMissing, systemText, typedPicks, whyNot, type SystemBet } from '@/lib/missionSystem';
+import { MAX_PICKS, PICK_TIERS, SYSTEM_LABEL, SYSTEMS, TIER_LABEL, type BuildDraft, type MissionPick, type PickTier, type System } from '@/lib/missionBuild';
+import { buildSystem, picksMissing, systemFigures, systemText, typedPicks, whyNot, type BuiltSystem, type SystemBet } from '@/lib/missionSystem';
 import { amountMoney, conditionsText, type Mission } from '@/lib/missions';
 import { formatMoney, formatOdds, MONEY_SYMBOL, oddsFromText, parseNumber } from '@/lib/money';
 import { SITUATION_VIEW_LABEL } from '@/lib/situation';
@@ -71,6 +72,8 @@ export function MissionBuilder({ mission: m, left, draft: before, onClose }: Pro
   const of = { mission: m, draft, amount: typedAmount ?? 0, today, dayOf: (picks: MissionPick[]) => dayOf(picks) ?? today };
   const built = problem ? [] : SYSTEMS.map((s) => buildSystem(s, of));
   const open = built.find((b) => b.system === draft.system && !b.none);
+  // a price typed counts in every system with that bet, taken or not: cleared from here, a system it greyed can be taken again
+  const prices = Object.keys(draft.prices).length;
   const refused = open ? whyNot(open) : '';
   const offPlan = useOffPlan(open ? [{ legs: typedPicks(draft.picks), betText: '' }] : [], date ?? today, !!open);
 
@@ -213,12 +216,34 @@ export function MissionBuilder({ mission: m, left, draft: before, onClose }: Pro
             {problem}
           </p>
         ) : (
-          <div role="radiogroup" aria-label="System" className="flex flex-wrap gap-2">
-            {built.map((b) => (
-              <button key={b.system} type="button" role="radio" aria-checked={draft.system === b.system} disabled={!!b.none} data-system={b.system} className={`rounded-md border px-3 py-1.5 text-left text-sm disabled:opacity-50 ${draft.system === b.system ? 'border-emerald-500 bg-emerald-500/20 text-white' : 'border-zinc-700 text-zinc-300 enabled:hover:text-white'}`} onClick={() => patch({ system: b.system })}>
-                {b.none ? `${SYSTEM_LABEL[b.system]}: ${b.none}` : systemText(b.system, b.bets.length)}
-              </button>
-            ))}
+          <div className="space-y-2" role="radiogroup" aria-label="System">
+            <table className="w-full text-sm" data-testid="builder-systems">
+              <thead className="text-left text-xs text-zinc-500">
+                <tr>
+                  <th className="py-1 font-normal">System</th>
+                  <th className="w-16 text-right font-normal">Bets</th>
+                  <th className="w-44 text-right font-normal">Stake per bet</th>
+                  <th className="w-44 text-right font-normal">A winning bet pays</th>
+                  <th className="w-32 text-right font-normal">Every pick wins</th>
+                  <th className="w-32 text-right font-normal" title="Exactly one pick loses, the one that costs the most">
+                    One pick loses
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {built.map((b) => (
+                  <Offer key={b.system} b={b} money={money} taken={draft.system === b.system} onTake={(system) => patch({ system })} />
+                ))}
+              </tbody>
+            </table>
+            {prices > 0 && (
+              <p className="text-xs text-zinc-400">
+                {prices === 1 ? '1 price typed' : `${prices} prices typed`} over the estimates ·{' '}
+                <button type="button" className="text-indigo-200 hover:underline" title="Every bet is at its estimate again" onClick={() => patch({ prices: {} })}>
+                  Clear
+                </button>
+              </p>
+            )}
           </div>
         )}
         {open && (
@@ -269,6 +294,36 @@ export function MissionBuilder({ mission: m, left, draft: before, onClose }: Pro
   );
 }
 
+/** What a win pays: on bonus money, real money. */
+const paidIn = (money: ReturnType<typeof amountMoney>) => (money === 'bonus' ? 'real' : money);
+
+function Offer({ b, money, taken, onTake }: { b: BuiltSystem; money: ReturnType<typeof amountMoney>; taken: boolean; onTake(system: System): void }) {
+  const why = whyNot(b);
+  const x = systemFigures(b);
+  const range = ([low, high]: [number, number], as: typeof money) => (low === high ? formatMoney(low, as) : `${formatMoney(low, as)} to ${formatMoney(high, as)}`);
+  const cell = 'py-1.5 text-right align-top tabular-nums';
+  return (
+    <tr className={`border-t border-zinc-800 ${why ? 'text-zinc-500' : 'cursor-pointer text-zinc-200 hover:bg-zinc-800/50'} ${taken ? 'bg-emerald-500/10' : ''}`} data-testid="builder-system" data-system={b.system} data-refused={why ? '' : undefined} onClick={() => !why && onTake(b.system)}>
+      <td className="py-1.5 pr-3">
+        <label className="flex items-baseline gap-2">
+          <input type="radio" name="system" checked={taken} disabled={!!why} onChange={() => onTake(b.system)} className="accent-emerald-500" />
+          <span>
+            {SYSTEM_LABEL[b.system]}
+            {why && <span className="block text-xs text-amber-300/90">{why}</span>}
+          </span>
+        </label>
+      </td>
+      <td className={cell}>{b.bets.length || '-'}</td>
+      <td className={cell}>{x ? range(x.stakes, money) : '-'}</td>
+      <td className={cell}>{x ? range(x.pays, paidIn(money)) : '-'}</td>
+      <td className={cell}>{x ? formatMoney(x.all, paidIn(money)) : '-'}</td>
+      <td className={cell} title={x ? `${x.worst.selection.trim()} loses, every other pick wins` : undefined}>
+        {x ? formatMoney(x.oneLost, paidIn(money)) : '-'}
+      </td>
+    </tr>
+  );
+}
+
 function Row({ b, price, money, date, onPrice }: { b: SystemBet; price?: string; money: ReturnType<typeof amountMoney>; date: string | null; onPrice(price: string | null): void }) {
   const name = b.picks.map((p) => p.selection.trim()).join(' + ');
   return (
@@ -299,7 +354,7 @@ function Row({ b, price, money, date, onPrice }: { b: SystemBet; price?: string;
         {formatMoney(b.stake, money)}
       </td>
       <td className="py-1.5 text-right tabular-nums" data-testid="builder-pays">
-        {formatMoney(b.pays, money === 'bonus' ? 'real' : money)}
+        {formatMoney(b.pays, paidIn(money))}
       </td>
     </tr>
   );

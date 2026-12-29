@@ -190,6 +190,7 @@ the whole website, but a redesign wider than a backlog item asks for is talked t
   A loss-back (`loss-back`, BT-305) has no target: `lossBackOf` is its money (`ownProfit` of the settled counting bets), worked out once it is over and none is pending (states `waiting`, `nothing`). `rewardAmount` on it is 0 until claimed, then the amount claimed: read a reward with `rewardOf`.
   Its system builder (BT-306, `src/lib/missionSystem.ts`, window `src/components/MissionBuilder.tsx`; stake missions only) makes ordinary bets with `source` of kind `mission` (which only links); a bet is refused with the rule's own words (`missReasons`, the same generator as `matchesMission`).
   The picks, their tiers (his to choose, never suggested) and the systems logged stay on the mission (`build`, `src/lib/missionBuild.ts`), for good: never cleaned up with the bets.
+  Every system is offered as a line, made and priced first (BT-307, `systemFigures`); one with a bet the mission refuses (`whyNot`) cannot be taken, and none is marked as the best.
   A claim inserts the reward into the bankroll once
   (`claimMission` in `src/lib/server/db.ts`); missions never change the Bets or Analytics totals.
 - A pick's league (BT-301, `src/lib/league.ts`): `league` on the leg, a solo's too; read by a mission's League condition only. Missing in a form = not typed: it is filled in from My Slate's matches (`leagueOf` of `useGameNight`), both teams found, never guessed, never for the games a saved bet was opened with;

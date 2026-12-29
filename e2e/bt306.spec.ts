@@ -1,16 +1,5 @@
 // BT-306: "Build" on a mission's card makes its combinations out of his picks, with the stakes worked out, and logs them.
-import type { Locator } from '@playwright/test';
-import { betsTagged, expect, newMission, saved, test } from './helpers';
-
-const addPicks = async (box: Locator, picks: [tier: string, selection: string, odds: string][]) => {
-  for (const [i, [tier, selection, odds]] of picks.entries()) {
-    if (i >= (await box.getByTestId('builder-pick').count())) await box.getByRole('button', { name: 'Add pick' }).click();
-    const n = `Pick ${i + 1}`;
-    if (tier) await box.getByLabel(`${n} tier`).selectOption(tier);
-    await box.getByLabel(`${n} selection`).fill(selection);
-    await box.getByLabel(`${n} odds`).fill(odds);
-  }
-};
+import { addPicks, betsTagged, expect, newMission, saved, test } from './helpers';
 
 test('BT-306: an Anchor of 2 + 4 on a R$ 50 mission is logged as 8 bets, and Ctrl+Z takes them all away', async ({ page, request, tag }) => {
   const m = await newMission(page, tag, '50', async (form) => {
@@ -25,7 +14,7 @@ test('BT-306: an Anchor of 2 + 4 on a R$ 50 mission is logged as 8 bets, and Ctr
     ['major', `${tag} a ml`, '1.7'],
     ['major', `${tag} b ml`, '1.6'],
     ['major', `${tag} c ml`, '2'],
-    ['major', `${tag} d ml`, '1.45'],
+    ['major', `${tag} d ml`, '1.5'],
   ]);
 
   // the picks are there after the window, and the page, were closed
@@ -36,14 +25,16 @@ test('BT-306: an Anchor of 2 + 4 on a R$ 50 mission is logged as 8 bets, and Ctr
   await expect(box.getByLabel('Pick 6 selection')).toHaveValue(`${tag} d ml`);
   await expect(box.getByLabel('Pick 2 tier')).toHaveValue('major-major');
 
-  await box.locator('[data-system=anchor]').click();
+  await box.getByRole('radio', { name: 'Anchor' }).check();
   await expect(box.getByTestId('builder-bet')).toHaveCount(8);
   await expect(box.getByTestId('builder-total')).toHaveText(/R\$\s50,00/);
-  // 2 × 1.45 is under the mission's odds: nothing is logged until the book's price is typed
+  // the book pays less than the mission's odds on one: nothing is logged
+  const price = box.getByLabel(`Odds of ${tag} barca ml + ${tag} d ml`);
+  await price.fill('2.9');
+  await price.blur();
   await expect(box.getByTestId('builder-refused')).toContainText('1 of 8 under odds 3.00');
   await expect(log).toBeDisabled();
   if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-306.png` });
-  const price = box.getByLabel(`Odds of ${tag} barca ml + ${tag} d ml`);
   await price.fill('3.05');
   await price.blur();
   await expect(box.getByTestId('builder-refused')).toHaveCount(0);

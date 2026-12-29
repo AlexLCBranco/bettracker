@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { readSource } from '@/lib/betSource';
 import { readBuild, type BuildDraft, type MissionPick, type PickTier, type System } from '@/lib/missionBuild';
-import { buildSystem, combosOf, noSystem, picksMissing, splitAmount, systemBets, systemText, whyNot } from '@/lib/missionSystem';
+import { buildSystem, combosOf, noSystem, picksMissing, splitAmount, systemBets, systemFigures, systemText, whyNot } from '@/lib/missionSystem';
 import { matchesMission, missionProgress, validateMission, type Mission } from '@/lib/missions';
 import type { Bet } from '@/lib/types';
 import { bet } from './helpers';
@@ -103,9 +103,9 @@ describe('what the mission refuses', () => {
     expect(why({})).toBe('');
     expect(why({ betType: 'solo' })).toBe('not solo');
     expect(why({ sport: 'Basketball' })).toBe('not all Basketball');
-    expect(why({ minStake: 13 })).toMatch(/^with a stake under R\$\s13,00$/);
+    expect(why({ minStake: 13 })).toMatch(/^stakes under R\$\s13,00$/);
     expect(why({ minLegs: 3 })).toBe('under 3 selections');
-    expect(why({ minLegOdds: 1.8 })).toBe('with a selection under 1.80');
+    expect(why({ minLegOdds: 1.8 })).toBe('selections under 1.80');
     expect(why({ situation: 'live' })).toBe('not live');
     expect(why({ situation: 'live' }, { situation: 'live' })).toBe('');
     expect(why({ market: 'Corners' })).toBe('not all on Corners');
@@ -118,6 +118,40 @@ describe('what the mission refuses', () => {
   it('a pick on a later part of the game makes a live bet', () => {
     const two = [pick('top', 'major-major', '2'), pick('a', 'major', '1.7', { selection: 'a ml @2h' })];
     expect(build('anchor', { picks: two }).bets[0]!.input).toMatchObject({ situation: 'live', type: 'combination', legs: [{ part: 'full' }, { selection: 'a ml', part: '2h' }] });
+  });
+});
+
+describe('BT-307: the systems side by side', () => {
+  const four = [pick('top', 'major-major', '2'), pick('a', 'major', '1.5'), pick('b', 'major', '1.6'), pick('c', 'major', '1.4'), pick('d', 'major', '2')];
+  const line = (system: System, m = mission({ minOdds: 3 }), d: Partial<BuildDraft> = {}) => {
+    const b = build(system, { picks: four, ...d }, m);
+    return { b, why: whyNot(b), x: systemFigures(b)! };
+  };
+
+  it('1 major-major and 4 majors on a mission with minimum odds 3: what fits, and why the others do not', () => {
+    expect(line('anchor').why).toBe('1 of 4 under odds 3.00');
+    // 2 × 1.4, and four of the six pairs of majors
+    expect(line('pairs').why).toBe('5 of 10 under odds 3.00');
+    expect(line('triples').b.bets).toHaveLength(10);
+    expect(line('all-in').why).toBe('');
+    expect(line('anchor', mission()).why).toBe('');
+    // a price typed greys it, or lets it be taken
+    expect(line('anchor', undefined, { prices: { 'c+top': '3' } }).why).toBe('');
+    expect(line('all-in', undefined, { prices: { 'a+b+c+d+top': '2.9' } }).why).toBe('under odds 3.00');
+  });
+
+  it('each line: the stakes, what a win pays, every pick winning, and the worst single loss', () => {
+    const { x } = line('anchor', mission(), { sameStake: true });
+    expect(x.stakes).toEqual([12.5, 12.5]);
+    expect(x.pays).toEqual([35, 50]);
+    expect(x.all).toBe(162.5);
+    // the major-major is in every bet
+    expect([x.oneLost, x.worst.id]).toEqual([0, 'top']);
+    const pairs = line('pairs', mission(), { sameStake: true }).x;
+    // the bets without the first pick at 2: 1.5×1.6, 1.5×1.4, 1.5×2, 1.6×1.4, 1.6×2, 1.4×2, at 5 each
+    expect([pairs.oneLost, pairs.worst.id]).toEqual([78.7, 'top']);
+    expect(line('all-in', mission()).x).toMatchObject({ stakes: [50, 50], oneLost: 0 });
+    expect(systemFigures(build('triples', { picks: four.slice(0, 2) }))).toBeNull();
   });
 });
 
