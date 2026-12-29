@@ -2,11 +2,13 @@
 // each one checked against the mission's own rule as the bet it would be saved as. Pure; src/components/MissionBuilder.tsx
 // draws it.
 
+import type { copyLegs } from './copyBet';
 import { formatDate } from './dates';
 import { formToBet, legsOdds, newForm, type LegForm } from './form';
-import { comboKey, SYSTEM_LABEL, SYSTEMS, type BuildDraft, type MissionPick, type System } from './missionBuild';
+import { leagueMark } from './league';
+import { comboKey, MAX_PICKS, SYSTEM_LABEL, SYSTEMS, type BuildDraft, type MissionPick, type System } from './missionBuild';
 import { amountMoney, betCount, missReasons, type Mission } from './missions';
-import { oddsFromText, winReturn } from './money';
+import { formatOdds, oddsFromText, winReturn } from './money';
 import type { Bet, BetInput } from './types';
 
 /** What `POST /api/bets` takes at once. */
@@ -16,6 +18,21 @@ const MAX_ANCHORS = 3;
 const typed = (p: MissionPick) => [p.game, p.market, p.selection, p.odds].some((x) => x.trim());
 /** The rows with something in them (the sport and tier alone are not a pick). */
 export const typedPicks = (picks: MissionPick[]) => picks.filter(typed);
+
+/**
+ * A logged or planned bet's legs copied into the rows: the empty ones first (each keeps the tier chosen on it), then new
+ * ones at the end; no other row changes. Null when they do not all fit.
+ */
+export function withCopiedPicks(picks: MissionPick[], legs: ReturnType<typeof copyLegs>, newId: () => string): MissionPick[] | null {
+  const left = [...legs];
+  const fill = (row: MissionPick): MissionPick => {
+    const l = left.shift()!;
+    return { id: row.id, tier: row.tier, sport: l.sport || row.sport, ...leagueMark(l.league), game: l.game ?? '', market: l.market ?? '', selection: l.selection, odds: formatOdds(l.odds) };
+  };
+  const rows = picks.map((p) => (left.length && !typed(p) ? fill(p) : p));
+  while (left.length) rows.push(fill({ id: newId(), tier: '', sport: rows.at(-1)?.sport ?? '', game: '', market: '', selection: '', odds: '' }));
+  return rows.length > MAX_PICKS ? null : rows;
+}
 
 /** What is still missing in the picks; '' when they are ready. */
 export function picksMissing(picks: MissionPick[]): string {

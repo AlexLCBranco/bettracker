@@ -2,10 +2,11 @@
 import { describe, expect, it } from 'vitest';
 import { readSource } from '@/lib/betSource';
 import { readBuild, type BuildDraft, type MissionPick, type PickTier, type System } from '@/lib/missionBuild';
-import { buildSystem, combosOf, noSystem, picksMissing, splitAmount, systemBets, systemFigures, systemText, whyNot } from '@/lib/missionSystem';
+import { buildSystem, combosOf, noSystem, picksMissing, splitAmount, systemBets, systemFigures, systemText, whyNot, withCopiedPicks } from '@/lib/missionSystem';
 import { matchesMission, missionProgress, validateMission, type Mission } from '@/lib/missions';
 import type { Bet } from '@/lib/types';
-import { bet } from './helpers';
+import { copyLegs } from '@/lib/copyBet';
+import { bet, leg } from './helpers';
 
 const TODAY = '2026-12-05';
 const pick = (id: string, tier: PickTier | '', odds: string, over: Partial<MissionPick> = {}): MissionPick => ({ id, tier, sport: 'Football', game: '', market: 'Moneyline', selection: `${id} ml`, odds, ...over });
@@ -49,6 +50,28 @@ describe('the bets of each system', () => {
     expect(picksMissing([pick('a', '', '2'), pick('b', '', '')])).toBe('b ml: type its odds');
     expect(picksMissing([pick('a', '', '2'), pick('b', '', '2', { selection: '' })])).toBe('Pick 2: type its selection');
     expect(picksMissing([pick('a', '', '2'), pick('b', '', '-110')])).toBe('');
+  });
+});
+
+describe('picks copied from a bet', () => {
+  const empty = (id: string, tier: PickTier | '' = '') => pick(id, tier, '', { selection: '', market: '' });
+  let n = 0;
+  const copied = (rows: MissionPick[], b: Bet) => withCopiedPicks(rows, copyLegs({ kind: 'pending', bet: b }), () => `new${++n}`);
+  const solo = bet({ odds: 1.9, betText: 'Jokic 10 reb', legs: [leg({ sport: 'NBA', game: 'Nuggets vs Suns', market: 'Rebounds', selection: 'Jokic 10 reb', league: 'NBA Cup' })] });
+  const combo = bet({ type: 'combination', odds: 4.2, legs: [leg({ selection: 'Zion 20 pts', odds: 2 }), leg({ selection: 'Trae 8 ast', odds: 2.1 })] });
+
+  it('fills the first empty row, which keeps its tier, and changes no other', () => {
+    const rows = [pick('mine', 'major', '1.7'), empty('b', 'major-major'), empty('c')];
+    const got = copied(rows, solo)!;
+    expect(got).toEqual([rows[0], { id: 'b', tier: 'major-major', sport: 'NBA', league: 'NBA Cup', game: 'Nuggets vs Suns', market: 'Rebounds', selection: 'Jokic 10 reb', odds: '1.90' }, rows[2]]);
+  });
+  it('a combination is a row per leg, new ones when the empty ones run out', () => {
+    const got = copied([pick('mine', 'major', '1.7'), empty('b')], combo)!;
+    expect(got.map((p) => [p.selection, p.odds, p.tier])).toEqual([['mine ml', '1.7', 'major'], ['Zion 20 pts', '2.00', ''], ['Trae 8 ast', '2.10', '']]);
+    expect(new Set(got.map((p) => p.id)).size).toBe(3);
+  });
+  it('30 picks at most: past that nothing is copied', () => {
+    expect(copied(Array.from({ length: 29 }, (_, i) => pick(`p${i}`, '', '2')), combo)).toBeNull();
   });
 });
 

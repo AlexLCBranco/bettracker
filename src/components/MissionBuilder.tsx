@@ -6,15 +6,17 @@
 
 import { useEffect, useEffectEvent, useMemo, useState, type ReactNode } from 'react';
 import { autoBankable, tickStarts } from '@/lib/autoBank';
+import { copyLegs, type CopySource } from '@/lib/copyBet';
 import { formatDate, parseDateInput, todayISO } from '@/lib/dates';
 import { MAX_PICKS, PICK_TIERS, SYSTEM_LABEL, SYSTEMS, TIER_LABEL, type BuildDraft, type MissionPick, type PickTier, type System } from '@/lib/missionBuild';
-import { buildSystem, picksMissing, systemFigures, systemText, typedPicks, whyNot, type BuiltSystem, type SystemBet } from '@/lib/missionSystem';
+import { buildSystem, picksMissing, systemFigures, systemText, typedPicks, whyNot, withCopiedPicks, type BuiltSystem, type SystemBet } from '@/lib/missionSystem';
 import { amountMoney, conditionsText, type Mission } from '@/lib/missions';
 import { formatMoney, formatOdds, MONEY_SYMBOL, oddsFromText, parseNumber } from '@/lib/money';
 import { SITUATION_VIEW_LABEL } from '@/lib/situation';
 import { SITUATIONS, type Situation } from '@/lib/types';
 import { useApp } from './AppProvider';
 import { Autocomplete } from './Autocomplete';
+import { CopyFromBet } from './CopyFromBet';
 import { DateField } from './DateField';
 import { FORM_WINDOW, FormBar } from './FormBar';
 import { OddsInput } from './OddsInput';
@@ -64,6 +66,20 @@ export function MissionBuilder({ mission: m, left, draft: before, onClose }: Pro
     // a sport typed goes on to the empty rows under it, as in the bet form
     setPicks((all) => all.map((x, j) => (j === i ? { ...x, ...p } : p.sport !== undefined && j > i && !typedPicks([x]).length ? { ...x, sport: p.sport } : x)));
   const removed = useRemoved<MissionPick>('Pick', (at, pick) => setPicks((all) => all.toSpliced(at, 0, pick)));
+
+  const copyFrom = (from: CopySource): boolean => {
+    if (from.kind === 'dutch') return false;
+    const picks = withCopiedPicks(raw.picks, copyLegs(from), () => crypto.randomUUID());
+    if (!picks) {
+      notify(`${MAX_PICKS} picks at most`, 'error');
+      return false;
+    }
+    patch({ picks });
+    // the bets are over when their last game is
+    const day = from.kind === 'planned' ? from.pick.date : from.bet.gameDate;
+    if (!night.held && day > (parseDateInput(gameDate) ?? '')) setGameDate(formatDate(day));
+    return true;
+  };
 
   const missing = picksMissing(draft.picks);
   const typedAmount = draft.amount.trim() ? parseNumber(draft.amount) : left;
@@ -179,10 +195,12 @@ export function MissionBuilder({ mission: m, left, draft: before, onClose }: Pro
               </button>
             </div>
           ))}
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <button type="button" className="btn text-xs" disabled={draft.picks.length >= MAX_PICKS} onClick={() => setPicks((all) => [...all, newPick(all.at(-1)?.sport ?? (m.sport || defaults.sport))])}>
               Add pick
             </button>
+            {/* a dutch's splits are not picks to win together */}
+            <CopyFromBet noDutches onPick={copyFrom} />
             {removed.line}
           </div>
         </div>

@@ -17,12 +17,12 @@ const SHOWN = 50;
 /** Asked before a copy replaces something typed by hand. */
 export const replaceTyped = () => window.confirm('Replace what you typed?');
 
-/** `ladder`: the one the bet goes into. `dutches`: only those. `onPick`: false keeps the list open (nothing was filled). */
-export function CopyFromBet({ ladder, dutches, onPick }: { ladder?: string | null; dutches?: boolean; onPick(from: CopySource): boolean }) {
+/** `ladder`: the one the bet goes into. `dutches`: only those; `noDutches`: none of them. `onPick`: false keeps the list open (nothing was filled). */
+export function CopyFromBet({ ladder, dutches, noDutches, onPick }: { ladder?: string | null; dutches?: boolean; noDutches?: boolean; onPick(from: CopySource): boolean }) {
   const { bets, plannedBets, names, dutchNotes } = useApp();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
-  const all = useMemo(() => (open ? copyRows(bets, plannedBets, names, ladder, dutchNotes).filter((r) => !dutches || r.from.kind === 'dutch') : []), [open, bets, plannedBets, names, ladder, dutchNotes, dutches]);
+  const all = useMemo(() => (open ? copyRows(bets, plannedBets, names, ladder, dutchNotes).filter((r) => (r.from.kind === 'dutch' ? !noDutches : !dutches)) : []), [open, bets, plannedBets, names, ladder, dutchNotes, dutches, noDutches]);
   const found = searchRows(all, search);
   const shown = topRows(found, SHOWN);
   const close = () => {
@@ -52,7 +52,7 @@ export function CopyFromBet({ ladder, dutches, onPick }: { ladder?: string | nul
             }
           }}
         >
-          <input autoFocus type="search" className="field w-full" placeholder={dutches ? 'Search your dutches' : 'Search your bets, dutches and planned bets'} aria-label="Search bets to copy" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <input autoFocus type="search" className="field w-full" placeholder={dutches ? 'Search your dutches' : noDutches ? 'Search your bets and planned bets' : 'Search your bets, dutches and planned bets'} aria-label="Search bets to copy" value={search} onChange={(e) => setSearch(e.target.value)} />
           <div role="group" aria-label="Bets to copy" className="max-h-64 divide-y divide-zinc-800 overflow-y-auto rounded-md border border-zinc-800">
             {shown.map((r) => (
               <button key={r.key} type="button" className="flex w-full items-baseline gap-3 px-3 py-1.5 text-left text-sm hover:bg-zinc-900" onClick={() => pick(r.from)} data-testid="copy-row">

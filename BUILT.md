@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-29
+- "Copy from a bet…" when building a mission's bets (v0.361.0)
+  "Build the bets" fills its pick rows from a logged or planned bet, one row per leg; rows already filled stay, and the tier is yours to choose.
 - Empty mission conditions say "Any sport", "Any market", "Any stake" (v0.360.1)
   In the mission window an empty condition says in grey that anything counts, not a number that looks already typed.
 - A mission's "What to do" fills both ways (v0.360.0)
