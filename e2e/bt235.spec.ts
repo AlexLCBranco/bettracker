@@ -7,9 +7,9 @@ const fill = async (d: Locator, n: number) => {
   for (const [k, v] of Object.entries(LEG)) await d.getByLabel(`Leg ${n} ${k}`, { exact: true }).fill(v);
   await d.getByLabel(`Leg ${n} result`).selectOption('half-lost');
 };
-/** Every box of the leg row, by where it stands and whether its text fits. */
+/** Every box of the leg row's own line (its League is with the Part chips under it, BT-301), by where it stands and whether its text fits. */
 const boxes = (row: Locator) =>
-  row.locator('input.field, select.field').evaluateAll((all) => all.map((e) => ({ name: e.getAttribute('aria-label'), top: Math.round(e.getBoundingClientRect().top), width: Math.round(e.getBoundingClientRect().width), cut: e.scrollWidth > e.clientWidth })));
+  row.locator('input.field:not([aria-label$=" league"]), select.field').evaluateAll((all) => all.map((e) => ({ name: e.getAttribute('aria-label'), top: Math.round(e.getBoundingClientRect().top), width: Math.round(e.getBoundingClientRect().width), cut: e.scrollWidth > e.clientWidth })));
 
 test('BT-235: at 1900 px a leg is one row with every text whole; at 1024 px it wraps', async ({ page, request, tag }) => {
   await createBet(request, { betText: `${tag} first`, result: 'won', rolloverId: `${tag}-l`, ladder: { goalRungs: null, goalAmount: null, taken: false } });
