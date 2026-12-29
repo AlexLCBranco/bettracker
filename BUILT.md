@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-28
+- BT-284 — Number the wins or the losses (v0.338.0)
+  Click the wins or the losses in the record and tick "Number them": each bet it counted gets #1, #2, #3…, oldest first, so the top one is the record's own number; on Analytics the same click opens the list with the same tick.
 - BT-287 — The day's note on its own line, whole (v0.337.0)
   A day's yellow note stands right under the day's bar with every word of it; a click on it, or on the "✎" in the bar, writes it there.
 - BT-292 — Tonight panel: arrows and a date box (v0.336.0)

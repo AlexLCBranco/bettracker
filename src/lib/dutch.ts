@@ -188,12 +188,15 @@ export function dutchWithShots(dutch: Bet[], shots: Bet[][]): { profit: number; 
 /** What the headline record can show alone: its wins, its losses, or one of the names behind them. */
 export type CountedKind = OtherKind | 'won' | 'lost';
 
+/** Every row of these bets with what it counts as: the list all counts are made of. Null: not counted on its own (`rowOutcome`). */
+export function countedRows(bets: Bet[], chains = chainsOf(bets)): { row: BetRow; outcome: Result | GroupOutcome | null }[] {
+  const inChain = chainDutchIds(bets);
+  return groupRows(bets).map((row) => ({ row, outcome: rowOutcome(row, chains, inChain) }));
+}
+
 /** The bets countBets counts as `kind`, each with the whole of its dutch or shot. */
 export function countedAs(bets: Bet[], kind: CountedKind): Bet[] {
-  const record = recordBets(bets);
-  const chains = chainsOf(record);
-  const inChain = chainDutchIds(record);
-  const hit = new Set(groupRows(record).filter((r) => rowOutcome(r, chains, inChain) === kind).flatMap(rowBets).map((b) => b.id));
+  const hit = new Set(countedRows(recordBets(bets)).filter((x) => x.outcome === kind).flatMap((x) => rowBets(x.row)).map((b) => b.id));
   return withWholeGroups(bets, bets.filter((b) => hit.has(b.id)));
 }
 
@@ -233,9 +236,7 @@ export function countRows(bets: Bet[]): Counts {
   const c: Counts = { count: 0, pending: 0, wins: 0, losses: 0, implied: 0, other: {} };
   const other = (k: keyof OtherCounts) => (c.other[k] = (c.other[k] ?? 0) + 1);
   const chains = chainsOf(bets);
-  const inChain = chainDutchIds(bets);
-  for (const r of groupRows(bets)) {
-    const o = rowOutcome(r, chains, inChain);
+  for (const { row: r, outcome: o } of countedRows(bets, chains)) {
     if (o === null) continue;
     c.count++;
     if (o === 'pending') c.pending++;

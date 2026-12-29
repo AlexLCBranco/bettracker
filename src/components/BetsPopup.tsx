@@ -18,6 +18,7 @@ import { views } from '@/lib/viewHistory';
 import type { Behind, BehindLine } from '@/lib/who';
 import { Amounts, netAmounts, ResultSquare, settledNet } from './Amounts';
 import { useApp } from './AppProvider';
+import { NumberSwitch, type Numbering } from './Headline';
 import { GameLinkMarks } from './GameLinkMarks';
 import { betsOfKey, useOpenRow } from './useOpenLadder';
 
@@ -45,8 +46,8 @@ function place(box: HTMLElement, figure: string) {
   box.style.top = `${window.scrollY + (below ? at.bottom + GAP : at.top - GAP - box.offsetHeight)}px`;
 }
 
-/** `onOpen`: a line was clicked, on the Bets page itself (BT-275); anywhere else the line opens that page. */
-export function BetsPopup({ figure, of, roi, close, onOpen }: { figure: string; of: Behind; roi?: boolean; close(): void; onOpen?(key: string): void }) {
+/** `numbering`: the switch that puts each line's number of the record on it (BT-284). `onOpen`: a line was clicked, on the Bets page itself (BT-275); anywhere else the line opens that page. */
+export function BetsPopup({ figure, of, roi, numbering, close, onOpen }: { figure: string; of: Behind; roi?: boolean; numbering?: Numbering; close(): void; onOpen?(key: string): void }) {
   const box = useRef<HTMLDivElement>(null);
   const closing = useRef(close);
   useEffect(() => {
@@ -102,6 +103,7 @@ export function BetsPopup({ figure, of, roi, close, onOpen }: { figure: string; 
         <h3 className="min-w-0 flex-1 font-semibold text-zinc-100 [overflow-wrap:anywhere]" data-testid="bets-popup-title">
           {of.title}
         </h3>
+        {numbering && of.lines.length > 0 && <NumberSwitch {...numbering} className="pt-0.5" />}
         <button type="button" className="rounded px-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-white" title="Close (Esc)" aria-label="Close" onClick={close}>
           ✕
         </button>
@@ -125,7 +127,7 @@ export function BetsPopup({ figure, of, roi, close, onOpen }: { figure: string; 
             </thead>
             <tbody>
               {of.lines.map((l) => (
-                <PopupLine key={l.key} l={l} close={close} onOpen={onOpen} />
+                <PopupLine key={l.key} l={l} numbered={!!numbering?.on} close={close} onOpen={onOpen} />
               ))}
             </tbody>
             <tfoot data-testid="bets-popup-total">
@@ -158,7 +160,7 @@ export function BetsPopup({ figure, of, roi, close, onOpen }: { figure: string; 
 
 const Stakes = ({ of }: { of: Behind['stake'] }) => <Amounts of={of.map((s) => ({ ...s, paid: s.money }))} small />;
 
-function PopupLine({ l, close, onOpen }: { l: BehindLine; close(): void; onOpen?(key: string): void }) {
+function PopupLine({ l, numbered, close, onOpen }: { l: BehindLine; numbered: boolean; close(): void; onOpen?(key: string): void }) {
   const { bets: all, names, gameLinks, nba } = useApp();
   const openRow = useOpenRow();
   const router = useRouter();
@@ -192,6 +194,11 @@ function PopupLine({ l, close, onOpen }: { l: BehindLine; close(): void; onOpen?
         </button>
       </td>
       <td className="w-full px-2 py-1.5 [overflow-wrap:anywhere]">
+        {numbered && (
+          <span className="mr-1.5 text-xs font-semibold tabular-nums text-amber-300" data-testid="record-number">
+            #{l.n}
+          </span>
+        )}
         <button type="button" className="text-left text-zinc-100 hover:underline" title="Open it on the Bets page" onClick={() => (onOpen ? onOpen(l.key) : openRow(l.key, betsOfKey(l.key, all)))} data-testid="bets-popup-bet">
           {l.name}
         </button>

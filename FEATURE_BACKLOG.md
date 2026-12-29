@@ -36,19 +36,6 @@ Blocked: waits for gauntlet GT-145
 
 A batch from the owner (2026-12-28, Claude chat, 24 numbered notes with pictures of his live apps; the bettracker ones are below). His words are in quotes. Pictures are not in the repo: what they showed is written in each item.
 
-### BT-284 — Number the wins or the losses
-**In short:** A "Number them" switch puts #1, #2, #3… on each bet the record counted, so "99W / 91L" can be checked by eye.
-**Batch:** U
-**Why (owner, 2026-12-28, picture of "Win 52.1% 99W / 91L"):** "i should get the option of numbering each win to facilitate checking the math with a toggle so like lets say i have 91 losses iu should be able to see each loss with a number like #1 #2 #3".
-**What:**
-1. Where: `src/components/Headline.tsx` (the wins and the losses already filter the page to the bets they counted). While one of those two filters is on, a switch "Number them" shows beside it.
-2. On: every row the count counted gets a small "#1" … "#91" before its name, oldest first, so the last number is the header's number. A dutch is one number (it counts as one), on its main row; a won bet that became a ladder's rung 1 keeps its number (BT-251).
-3. The numbers come from the same list the count is made of (`countBets`, `src/lib/dutch.ts`), never counted a second way: if the last number and the header ever differ, that is a bug to fix, not to hide.
-4. Off by default, kept for the page (a step of ← →), and off again when the filter is left.
-5. Same switch on the Analytics page's record.
-**Tests:** unit: the numbers of a mix of solos, a dutch and a ladder end on the record's number. e2e: click "91L", switch on, the last row says "#91".
-**Estimate:** build ~40 min · suite ~3 min
-
 ### BT-285 — A "Bigger" button on the ladder's climb
 **In short:** "The climb" chart gets a button that opens it large, over the whole window.
 **Batch:** U

@@ -43,6 +43,7 @@ import { comboHits, dutchHits, missesTitle, multiWinLabel } from '@/lib/hits';
 import { splitGames, tidyText } from '@/lib/tidy';
 import { DutchSettleButtons } from './DutchSettle';
 import { LadderLinks } from './LadderLinks';
+import type { CountNumber } from '@/lib/countNumbers';
 import { RowMenu, type MenuItem } from './RowMenu';
 import { GameTarget } from './GameEditor';
 import { isNoBrainer, LegNoBrainerButton, NoBrainerButton, NoBrainerChip, useToggleLegNoBrainer, useToggleNoBrainer } from './NoBrainer';
@@ -592,6 +593,25 @@ interface TableProps {
   found?: Found | null;
   /** BT-142: rows above every bet (the planned bets), in the same columns. */
   top?: ReactNode;
+  /** BT-284: "Number them": the record's numbers, by row key. */
+  numbers?: ReadonlyMap<string, CountNumber[]> | null;
+}
+
+/** BT-284: the numbers of the row being drawn (a split shot's two halves in one row have both). */
+const RowNumbers = createContext<readonly CountNumber[]>([]);
+
+/** "#12" before the name of a row the record counted, on its main line only. */
+function RecordNumber() {
+  const mine = useContext(RowNumbers);
+  if (!mine.length) return null;
+  const said = mine.map((x) => `#${x.n}`).join(' ');
+  const { rung } = mine[0]!;
+  return (
+    <span className="mr-1.5 inline-block shrink-0 whitespace-nowrap text-xs font-semibold leading-5 tabular-nums text-amber-300" title={rung ? `${said} of the record: the won bet this ladder was started on, its first rung. The ladder itself is in no record.` : `${said} of the bets the record counted, oldest first`} data-testid="record-number">
+      {said}
+      {rung && ' · rung 1'}
+    </span>
+  );
 }
 
 export interface GamesControl {
@@ -618,7 +638,7 @@ export function BetTable(props: TableProps) {
   );
 }
 
-function Table({ days, selected, select, settle, annotating, annotate, rollover, multi = NO_KEYS, desc = NO_DESC, whatIf = NO_WHATIF, games = NO_GAMES, swing, order, empty = 'No bets yet. Type one in the quick-add line above.', weekly = false, ladderLog, stage, hideLegs = false, found, top }: TableProps) {
+function Table({ days, selected, select, settle, annotating, annotate, rollover, multi = NO_KEYS, desc = NO_DESC, whatIf = NO_WHATIF, games = NO_GAMES, swing, order, empty = 'No bets yet. Type one in the quick-add line above.', weekly = false, ladderLog, stage, hideLegs = false, found, top, numbers }: TableProps) {
   const own = useFolds(ladderLog ? 'ladders' : hideLegs);
   // the rungs of the ladder on stage start folded, whatever the box says, and keep their own clicks
   const folds: FoldControl = stage ? { isOpen: (key, _starts, always) => always || own.isOpen(`stage:${key}`, false, true), toggle: (key) => own.toggle(`stage:${key}`, true) } : own;
@@ -769,6 +789,7 @@ function Table({ days, selected, select, settle, annotating, annotate, rollover,
                   {d.heads?.has(r) && <GameHeading head={d.heads.get(r)!} />}
                   {/* a banked shot split in parts: what it was, once, over the parts that are on this day */}
                   {splitOf(r) && !twin && !(i > 0 && splitOf(r) === splitOf(rows[i - 1]!)) && <SplitLine group={splitOf(r)!} cols={COLS} />}
+                  <RowNumbers.Provider value={numbers ? [r, ...(twin ? [twin] : [])].flatMap((x) => numbers.get(rowKey(x)) ?? []) : []}>
                   {r.kind === 'bet' ? (
                     <BetRow b={r.bet} twin={other?.[0]} was={was} day={d.date} {...row} />
                   ) : r.kind === 'dutch' ? (
@@ -776,6 +797,7 @@ function Table({ days, selected, select, settle, annotating, annotate, rollover,
                   ) : (
                     <RolloverGroup rolloverId={r.rolloverId} bets={r.bets} twin={other} was={was} day={d.date} {...row} />
                   )}
+                  </RowNumbers.Provider>
                   {/* BT-47: the description, opened under its row (under a dutch's or chain's last line) */}
                   {r.kind === 'dutch' ? (
                     <DutchNotesRow dutchId={r.dutchId} bets={r.bets} control={desc} />
@@ -1211,6 +1233,7 @@ function DutchGroup({ bets, dutchId, twin, was, day, folds, selected, multi, des
         <td className={CELL}>
           <div className={`${TEXT} flex flex-wrap items-center gap-x-1.5`} data-testid="bet-text" title={names}>
             <span className="min-w-0">
+              <RecordNumber />
               {/* BT-88: "Dutch · Single player" first (a click on the type turns it to the other), then the name, in one flow so a long name wraps after the tag */}
               <span className="mr-1.5 inline-block whitespace-nowrap rounded border border-sky-400/40 bg-sky-400/10 px-1 align-[1px] text-[10px] font-bold uppercase leading-4 tracking-wide text-sky-300" data-testid="dutch-tag" data-ish={ish || undefined} title={`${dutchTag(kind, ish)} · ${DUTCH_LEVEL_LABEL[level]}${ish ? ' · its splits do not pay the same' : ''}`}>
                 {dutchWord(ish)} ·{' '}
@@ -1649,6 +1672,7 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, folds, selected,
             </div>
           )}
           <div className={`${TEXT} flex flex-wrap items-center gap-x-1.5`} data-testid="bet-text" title={names}>
+            <RecordNumber />
             {ladder ? (
               <>
                 <span data-testid="type">
@@ -2433,6 +2457,7 @@ function BetRow({ b, twin, was, folds, selected, multi, desc, select, settle, sp
                 {link.leg.dutch && !link.ladder && ' · dutch'}
               </span>
             )}
+            {!indent && <RecordNumber />}
             {/* a stand-alone solo is tagged "Solo", as a dutch is "Dutch ×n" (splits and a shot's bets have their own label) */}
             {solo && !indent && (
               <span className="mt-0.5 shrink-0 rounded border border-cyan-400/40 bg-cyan-400/15 px-1 text-[10px] font-bold uppercase leading-4 tracking-wide text-cyan-300" data-testid="type">

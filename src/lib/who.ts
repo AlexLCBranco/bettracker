@@ -9,7 +9,10 @@
 import { DIMENSION_LABEL, groupKeyFn, type Dimension } from './analytics';
 import { ONE_ON_ONE } from './bigSwings';
 import { nbaTeamName, teamOf } from './boxScore';
-import { countBets, countRows } from './dutch';
+import { countNumbers, type NumberedKind } from './countNumbers';
+import { countBets, countRows, recordBets, wonRungs } from './dutch';
+import type { DateRange } from './period';
+import { collapseRollovers } from './rollover';
 import { isOver, moneyBets, netsOf, newestOf, pastBet, pastBets, recordRows, rowsOf, whoId, whoOf, type MarketRecord, type PastBet, type RecordNet } from './marketRecord';
 import { realStake } from './money';
 import { normalize } from './normalize';
@@ -373,6 +376,8 @@ export interface BehindLine extends WhoRow {
   /** The bets of it the number counts (a rollover is one, "rollover:<id>"), and the rollovers they are in. */
   ids: string[];
   chains: string[];
+  /** BT-284: its number in the record. */
+  n?: number;
 }
 
 export interface Behind {
@@ -395,6 +400,15 @@ export function recordBehind({ label, bets, on, raw }: Pick<MarketRecord, 'label
   // the won bets that became a ladder's first rung are in the record, their money is the ladder's
   const all = figures([...rows.flatMap(([, g]) => g), ...on.filter((b) => b.rungOf)], raw);
   return { title: `${label} · ${sizeText(bets, rows.filter(([, g]) => g.some((b) => b.ladder)).length)}`, lines: rows.map((r) => toLine(r, raw, names)), all, stake: stakesOf(all, false) };
+}
+
+/** BT-284: the bets a record counts as won (or lost), newest first, each with its number: the first line's is the record's. `bets`: one kind of money's. */
+export function countBehind(bets: Bet[], kind: NumberedKind, range: DateRange, names: NameCasing): Behind {
+  // a won bet that became a ladder's first rung is that bet here, with what it won
+  const rows = new Map(recordRows([...collapseRollovers(bets), ...wonRungs(bets, range)], recordBets(bets, range)).map(([k, g]) => [k, g.map((b): Bet => ({ ...b, rungOf: undefined }))]));
+  const picked = countNumbers(bets, kind, range).reverse().map((x) => ({ n: x.n, row: [x.key, rows.get(x.key) ?? []] as [string, Bet[]] }));
+  const all = figures(picked.flatMap((x) => x.row[1]), bets);
+  return { title: `${kind === 'won' ? 'Won' : 'Lost'} · ${sizeText(picked.length, 0)}`, lines: picked.map((x) => ({ ...toLine(x.row, bets, names), n: x.n })), all, stake: stakesOf(all, false) };
 }
 
 /** The bets one number of the page counts, picked and added up by the number's own functions. Null when its line is gone. */

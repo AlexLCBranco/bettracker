@@ -34,7 +34,9 @@ import { ProfitChart } from '@/components/ProfitChart';
 import { Tile } from '@/components/Tile';
 import { formatPercent } from '@/lib/stats';
 import { cashoutVerdict } from '@/lib/woulda';
-import { AnalyticsHeadline, type AnalyticsGroup } from '@/components/Headline';
+import { BetsPopup } from '@/components/BetsPopup';
+import { AnalyticsHeadline, recordFigure, type AnalyticsGroup, type RecordPick } from '@/components/Headline';
+import { countBehind } from '@/lib/who';
 import { moneyGroups, netBoxes } from '@/lib/headline';
 import { bestWorst } from '@/lib/bestWorst';
 import { cumulativeProfit, summarize, summarizeUnits } from '@/lib/stats';
@@ -78,7 +80,7 @@ export default function AnalyticsPage() {
 }
 
 function Analytics() {
-  const { bets: all, loaded, dutchNotes, skippedBets, watched } = useApp();
+  const { bets: all, loaded, dutchNotes, names, skippedBets, watched } = useApp();
   const params = useSearchParams();
   const router = useRouter();
   const tab = parseTab(params.get('tab'));
@@ -175,6 +177,13 @@ function Analytics() {
     [money, previous, scope, unitsView, dutchNotes, range, prevRange],
   );
 
+  // BT-284: the wins or the losses clicked in the record; "Number them" goes with them, so it is off again once they are closed
+  const [record, setRecord] = useView<(RecordPick & { numbered?: boolean }) | null>('record-figure', null);
+  const behind = useMemo(() => {
+    const g = tab === 'overview' && record && moneyGroups(money, scope).find((x) => x.money === record.money);
+    return g ? countBehind(g.bets, record.kind, range, names) : null;
+  }, [tab, record, money, scope, range, names]);
+
   if (!loaded || moved) return <p className="py-10 text-center text-sm text-zinc-500">Loading…</p>;
 
   return (
@@ -211,6 +220,8 @@ function Analytics() {
         <>
           <AnalyticsHeadline
             groups={head}
+            picked={record}
+            pick={setRecord}
             vs={(g, k) => {
               const v = vsText(g, k);
               return v && (
@@ -220,6 +231,7 @@ function Analytics() {
               );
             }}
           />
+          {record && behind && <BetsPopup key={recordFigure(record)} figure={recordFigure(record)} of={behind} numbering={{ on: !!record.numbered, set: (on) => setRecord({ ...record, numbered: on }) }} close={() => setRecord(null)} />}
           {/* BT-26: moved here from the dashboard */}
           <section className="card p-5">
             <h2 className="mb-3 font-semibold">

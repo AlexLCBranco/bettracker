@@ -30,6 +30,7 @@ import { useView } from '@/components/useView';
 import { useFolds } from '@/components/useFolds';
 import { views, type How } from '@/lib/viewHistory';
 import { parseDateInput, todayISO } from '@/lib/dates';
+import { canNumber, numbersByRow } from '@/lib/countNumbers';
 import { chainDutchIds, countBets, rowKey, rowKeyOf } from '@/lib/dutch';
 import { useDescriptionControl } from '@/components/Description';
 import { betMatches, filterBets, NO_FILTERS, type Filters } from '@/lib/filters';
@@ -210,6 +211,13 @@ function Bets() {
     return (g && dateGroupRange(g)) ?? range;
   }, [groups, range]);
   const head = useMemo(() => headline(headBets, scope, unitsView, recordRange), [headBets, scope, unitsView, recordRange]);
+  // BT-284: "Number them", for the wins or the losses it was switched on for: off again once another filter, or none, is on
+  const [numberedAs, setNumberedAs] = useView<string>('numbered', '');
+  const numbered = canNumber(f.other) && numberedAs === f.other;
+  useEffect(() => {
+    if (numberedAs && !numbered) setNumberedAs('', 'quiet');
+  }, [numberedAs, numbered, setNumberedAs]);
+  const numbers = useMemo(() => (numbered && canNumber(f.other) ? numbersByRow(headBets, scope, f.other, recordRange) : null), [numbered, f.other, headBets, scope, recordRange]);
   const headCount = countBets(headBets, recordRange).count;
   const totalCount = countBets(scoped).count;
 
@@ -495,7 +503,7 @@ function Bets() {
       <h1 className="sr-only">Bets</h1>
       <RestoreRescale />
       <LadderReady />
-      <Headline groups={head} betCount={headCount} totalCount={totalCount} toSettle={counts.settle} openSettle={() => setTab('open')} unitsView={unitsView} other={{ picked: f.other, pick: (k) => set('other', f.other === k ? '' : k) }} period={<PeriodSwitch value={custom ? 'custom' : period} onChange={pickPeriod} />} swing={swingOn ? <SwingContext.Provider value><SwingTotal bets={headBets} testId="period-swing" /></SwingContext.Provider> : undefined} />
+      <Headline groups={head} betCount={headCount} totalCount={totalCount} toSettle={counts.settle} openSettle={() => setTab('open')} unitsView={unitsView} other={{ picked: f.other, pick: (k) => set('other', f.other === k ? '' : k) }} numbering={canNumber(f.other) ? { on: numbered, set: (on) => setNumberedAs(on ? f.other : '') } : null} period={<PeriodSwitch value={custom ? 'custom' : period} onChange={pickPeriod} />} swing={swingOn ? <SwingContext.Provider value><SwingTotal bets={headBets} testId="period-swing" /></SwingContext.Provider> : undefined} />
 
       {/* BT-57: Search stays visible; the other filters open from one button, and each one in use is a chip */}
       <div className="flex flex-wrap items-center gap-2" data-testid="filters">
@@ -675,6 +683,7 @@ function Bets() {
             games={games}
             swing={swing}
             order={order}
+            numbers={numbers}
             top={planned.rows}
             days={tableDays}
             hideLegs

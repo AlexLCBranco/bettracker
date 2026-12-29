@@ -3,9 +3,10 @@
 // BT-55: the Bets page's headline tiles: Net (with a sparkline and the small figures under it), Bankroll, Open. BT-193: the net's figures are boxes. BT-225: they read as one sum.
 
 import Link from 'next/link';
-import { useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { inLadders } from '@/lib/ladderLog';
 import { ladderBox, otherParts, sparkPath, type HeadlineGroup } from '@/lib/headline';
+import type { NumberedKind } from '@/lib/countNumbers';
 import type { CountedKind } from '@/lib/dutch';
 import { formatMoney } from '@/lib/money';
 import { formatPercent } from '@/lib/stats';
@@ -47,7 +48,7 @@ function Spark({ values }: { values: number[] }) {
  * to take the filter off). The pending count opens the bets settled as neither a win nor a loss (void, cash-out, half
  * results, a dutch that broke even), by name; each name filters the same way.
  */
-function WinLoss({ s, testId, other }: { s: HeadlineGroup['summary']; testId?: string; other?: OtherPick }) {
+function WinLoss({ s, testId, other, numbering }: { s: HeadlineGroup['summary']; testId?: string; other?: OtherPick; numbering?: Numbering | null }) {
   const [open, setOpen] = useState(false);
   const rest = otherParts(s.other);
   const pick = (k: CountedKind, text: string) => (
@@ -96,7 +97,22 @@ function WinLoss({ s, testId, other }: { s: HeadlineGroup['summary']; testId?: s
           </span>
         </>
       )}
+      {numbering && <NumberSwitch {...numbering} className="ml-2" />}
     </span>
+  );
+}
+
+/** BT-284: "Number them", there only while the wins or the losses are picked. */
+export interface Numbering {
+  on: boolean;
+  set(on: boolean): void;
+}
+export function NumberSwitch({ on, set, className = '' }: Numbering & { className?: string }) {
+  return (
+    <label className={`inline-flex h-4 items-center gap-1 whitespace-nowrap align-bottom text-xs text-zinc-300 ${className}`} title="Put #1, #2, #3… on each bet this record counted, oldest first: the last number is the record's" data-testid="number-them">
+      <input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} />
+      Number them
+    </label>
   );
 }
 
@@ -226,7 +242,7 @@ function NetBoxesRow({ g, id, children }: { g: NetGroupOf; id: string; children?
 }
 
 /** One money group's Net: its boxes, then ROI, win rate, wagered and bonus as small text. */
-function NetGroup({ g, many, other }: { g: HeadlineGroup; many: boolean; other?: OtherPick }) {
+function NetGroup({ g, many, other, numbering }: { g: HeadlineGroup; many: boolean; other?: OtherPick; numbering?: Numbering | null }) {
   const s = g.summary;
   const fmt = fmtOf(g);
   return (
@@ -244,7 +260,7 @@ function NetGroup({ g, many, other }: { g: HeadlineGroup; many: boolean; other?:
           <b className="font-semibold tabular-nums text-zinc-200" data-testid={many ? undefined : 'stat-winrate-value'}>
             {formatPercent(s.winRate)}
           </b>{' '}
-          <WinLoss s={s} testId={many ? undefined : 'stat-record'} other={other} />
+          <WinLoss s={s} testId={many ? undefined : 'stat-record'} other={other} numbering={numbering} />
           <LadderEnds ends={g.ends} lead=" · " />
         </span>
         <span data-testid={many ? undefined : 'stat-wagered-line'}>
@@ -284,12 +300,14 @@ export interface HeadlineProps {
   /** In the Net tile's corner: BT-56's period switch. */
   period?: ReactNode;
   other?: OtherPick;
+  /** BT-284: null while neither the wins nor the losses are picked. */
+  numbering?: Numbering | null;
   /** BT-97: the summed swing, while "Show total swing" is on. */
   swing?: ReactNode;
 }
 
 /** From 1815px the right panel stands beside the tiles (BT-219): Net takes more of what is left, so its boxes stay on one line. */
-export function Headline({ groups, betCount, totalCount, toSettle, openSettle, unitsView, period, other, swing }: HeadlineProps) {
+export function Headline({ groups, betCount, totalCount, toSettle, openSettle, unitsView, period, other, numbering, swing }: HeadlineProps) {
   const many = groups.length > 1;
   const allUnits = groups.every((g) => g.units);
   const bankroll = useBankrollSet();
@@ -303,8 +321,8 @@ export function Headline({ groups, betCount, totalCount, toSettle, openSettle, u
     >
       <Tile label="Net" testId="stat-net" className="min-w-[22rem] flex-[3] min-[1815px]:flex-[4]" right={period}>
         <div className="mt-1.5 space-y-3">
-          {groups.map((g) => (
-            <NetGroup key={g.money} g={g} many={many} other={other} />
+          {groups.map((g, i) => (
+            <NetGroup key={g.money} g={g} many={many} other={other} numbering={i ? null : numbering} />
           ))}
         </div>
         <p className="mt-1 text-[11px] text-zinc-500" data-testid="stat-wagered">
@@ -356,8 +374,15 @@ export interface AnalyticsGroup {
   previous?: HeadlineGroup['summary'] | null;
 }
 
+/** BT-284: the wins or the losses of one kind of money's record, clicked: the bets it counted open under it. */
+export interface RecordPick {
+  money: HeadlineGroup['money'];
+  kind: NumberedKind;
+}
+export const recordFigure = (p: RecordPick) => `record|${p.money}|${p.kind}`;
+
 /** BT-62: Analytics' headline: the Net boxes (BT-193), then ROI, Win rate, Bets, then the best and worst segment. */
-export function AnalyticsHeadline({ groups, vs }: { groups: AnalyticsGroup[]; vs?: (g: AnalyticsGroup, k: 'net' | 'roi' | 'winRate' | 'bets') => ReactNode }) {
+export function AnalyticsHeadline({ groups, picked, pick, vs }: { groups: AnalyticsGroup[]; picked: RecordPick | null; pick(p: RecordPick | null): void; vs?: (g: AnalyticsGroup, k: 'net' | 'roi' | 'winRate' | 'bets') => ReactNode }) {
   const many = groups.length > 1;
   const id = (base: string, g: AnalyticsGroup) => (many ? `${base}-${g.money}-value` : `${base}-value`);
   const each = (render: (g: AnalyticsGroup, fmt: ReturnType<typeof fmtOf>) => ReactNode) => (
@@ -398,7 +423,18 @@ export function AnalyticsHeadline({ groups, vs }: { groups: AnalyticsGroup[]; vs
               {formatPercent(g.summary.winRate)}
             </span>
             <p className="mt-1 text-xs text-zinc-500">
-              {g.summary.wins}W / {g.summary.losses}L
+              {(['won', 'lost'] as const).map((kind) => {
+                const p = { money: g.money, kind };
+                const open = !!picked && recordFigure(picked) === recordFigure(p);
+                return (
+                  <Fragment key={kind}>
+                    {kind === 'lost' && ' / '}
+                    <button type="button" className={`hover:text-zinc-200 hover:underline ${open ? 'font-semibold text-amber-300' : ''}`} title="Show the bets it counted" aria-haspopup="dialog" aria-expanded={open} data-figure={recordFigure(p)} onClick={() => pick(open ? null : p)}>
+                      {kind === 'won' ? `${g.summary.wins}W` : `${g.summary.losses}L`}
+                    </button>
+                  </Fragment>
+                );
+              })}
               <LadderEnds ends={g.ends} lead=" · " />
             </p>
             {vs?.(g, 'winRate')}
