@@ -131,7 +131,7 @@ describe('split a banked shot', () => {
   it('a mission still sees one bet, taken off or put on by hand as before', () => {
     const all = [shot({ money: 'real' })];
     const now = run(all, planSplit('r', all));
-    const m = { book: 'Bet365', targetKind: 'bets', target: 5, sport: '', minOdds: null, betType: null, startDate: '2026-11-01', endDate: '2026-12-01', added: [], removed: [], claimEntryId: null } as unknown as Mission;
+    const m = { book: 'Bet365', counts: 'real', targetKind: 'bets', target: 5, sport: '', minOdds: null, betType: null, startDate: '2026-11-01', endDate: '2026-12-01', added: [], removed: [], claimEntryId: null } as unknown as Mission;
     expect(missionProgress(m, now, '2026-11-20').value).toBe(1);
     expect(missionProgress({ ...m, targetKind: 'stake' }, now, '2026-11-20').value).toBe(2000);
     expect(missionProgress({ ...m, removed: [all[0]!.id] }, now, '2026-11-20').value).toBe(0);
