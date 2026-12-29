@@ -189,6 +189,8 @@ the whole website, but a redesign wider than a backlog item asks for is talked t
   The targets are `TARGET_KINDS` (BT-302 to BT-304): `won` is a plain win only, `streak` the longest run of days with a counting bet, `deposit` the real money he inserted at the book (`ownDeposits`: never a claim's entry; an entry the app starts making by itself is left out there), with no bets and no conditions (`withoutBets`).
   A claim inserts the reward into the bankroll once
   (`claimMission` in `src/lib/server/db.ts`); missions never change the Bets or Analytics totals.
+- A pick's league (BT-301, `src/lib/league.ts`): `league` on the leg, a solo's too; read by a mission's League condition only. Missing in a form = not typed: it is filled in from My Slate's matches (`leagueOf` of `useGameNight`), both teams found, never guessed, never for the games a saved bet was opened with;
+  '' = emptied by hand. A leg copied by hand carries it with `leagueMark`. A dutch has one box (`withDraftLeague`, `draftLeague`); splits on games of different leagues keep their own.
 - Bet cards for the gauntlet whiteboard (BT-81, BT-82). What a card says: `betCards` in `src/lib/cards.ts`, the one
   place. How it looks: `src/betkit/Cards.tsx`, used by "Copy cards" and the calendar's day cards; `src/betkit/Rows.tsx` (BT-144), the rows the
   whiteboard shows: the kit's `BetCards` draws rows unless given `look="cards"`. One day's cards:

@@ -12,7 +12,7 @@ import { normalize } from './normalize';
 import { bestSpelling, nameCasing, showGame, tidyGame, tidyNames, tidyUnits, type NameCasing } from './tidy';
 import type { Bet } from './types';
 
-export const FIELDS = ['book', 'sport', 'game', 'market', 'selection', 'betText', 'label'] as const;
+export const FIELDS = ['book', 'sport', 'game', 'market', 'selection', 'betText', 'label', 'league'] as const;
 export type Field = (typeof FIELDS)[number];
 
 interface Use {
@@ -38,10 +38,11 @@ export function betNames(bets: Bet[]): NameCasing {
 /** A value as suggested (BT-20): one game format, stat units in one form, known names cased properly. */
 function tidyValue(field: Field, value: string, names: NameCasing): string {
   const v = field === 'game' ? tidyGame(value) : field === 'selection' || field === 'market' || field === 'betText' ? tidyUnits(value.trim()) : value.trim();
-  return field === 'book' || field === 'sport' || field === 'label' ? v : tidyNames(v, names);
+  return field === 'book' || field === 'sport' || field === 'label' || field === 'league' ? v : tidyNames(v, names);
 }
 
-export function buildIndex(bets: Bet[]): SuggestIndex {
+/** `asked`: the leagues missions ask for (BT-301), so a bet's is typed the same way. */
+export function buildIndex(bets: Bet[], asked: { league: string; sport: string; createdAt: string }[] = []): SuggestIndex {
   const index = Object.fromEntries(FIELDS.map((f) => [f, new Map<string, Entry>()])) as SuggestIndex;
   const names = betNames(bets);
   const add = (field: Field, value: string, t: number, sport = '', market?: string) => {
@@ -70,8 +71,10 @@ export function buildIndex(bets: Bet[]): SuggestIndex {
       add('game', l.game, t, sport);
       add('market', l.market, t, sport);
       add('selection', l.selection, t, sport);
+      add('league', l.league ?? '', t, sport);
     }
   }
+  for (const m of asked) add('league', m.league, Date.parse(m.createdAt) || 0, normalize(m.sport));
   return index;
 }
 
@@ -84,7 +87,7 @@ const one = (vs: string[]) => {
 /** BT-109: the sport and market a bet's label is suggested for: the one all its legs share ('' when they differ). */
 export const labelContext = (legs: { sport: string; market: string }[]) => ({ sport: one(legs.map((l) => l.sport)), market: one(legs.map((l) => l.market)) });
 
-const LEG_FIELDS: Field[] = ['game', 'market', 'selection'];
+const LEG_FIELDS: Field[] = ['game', 'market', 'selection', 'league'];
 
 export interface SuggestOptions {
   sport?: string;

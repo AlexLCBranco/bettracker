@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-29
+- BT-301 — A league on football picks, and "only this league" on a mission (v0.348.0)
+  A League box on every pick (bet form, legs, dutch), filled in by itself when the game is starred in My Slate, and a League condition in the mission form; bets saved before have none and can be put on a mission by hand.
 - BT-304 — A mission whose target is a deposit (v0.347.0)
   A new target type, "Amount deposited": the bar fills from the real money you insert at that book in the Bankroll; a mission's own reward never counts as a deposit.
 - BT-303 — A mission whose target is days in a row (v0.346.0)

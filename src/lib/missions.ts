@@ -9,6 +9,7 @@
 import { normalize } from './autocomplete';
 import type { EntryInput, MoneyEntry } from './bankroll';
 import { formatDate, isValidISODate } from './dates';
+import { leagueMark } from './league';
 import { formatMoney, ownStake } from './money';
 import { situationOf } from './situation';
 import { BET_TYPES, MONEY, SITUATIONS, type Bet, type BetType, type Money, type Situation } from './types';
@@ -35,6 +36,8 @@ export interface Mission {
   target: number;
   /** Conditions, each optional: "" / null = none. */
   sport: string;
+  /** BT-301: every selection in this league. */
+  league: string;
   minOdds: number | null;
   betType: BetType | null;
   /** BT-296: a cashed-out bet does not count (false on every mission from before). */
@@ -80,7 +83,7 @@ export type ValidatedMission = { ok: true; value: MissionInput } | { ok: false; 
 /** BT-304: a deposit mission has no bets, so nothing that says which ones count is kept on it. */
 function withoutBets(r: Record<string, unknown>): Record<string, unknown> {
   const out = { ...r };
-  for (const k of ['counts', 'sport', 'minOdds', 'betType', 'noCashOut', 'minStake', 'minLegs', 'minLegOdds', 'situation', 'market', 'game', 'gameDate', 'added', 'removed']) delete out[k];
+  for (const k of ['counts', 'sport', 'league', 'minOdds', 'betType', 'noCashOut', 'minStake', 'minLegs', 'minLegOdds', 'situation', 'market', 'game', 'gameDate', 'added', 'removed']) delete out[k];
   return out;
 }
 
@@ -147,12 +150,12 @@ export function validateMission(raw: unknown): ValidatedMission {
   const claimEntryId = typeof r.claimEntryId === 'string' && ID.test(r.claimEntryId) ? r.claimEntryId : null;
   return {
     ok: true,
-    value: { book, counts, task, targetKind, target: isAmount(targetKind) ? round2(target) : target, sport: str(r.sport), minOdds, betType, noCashOut: r.noCashOut === true, minStake, minLegs, minLegOdds, situation, market: str(r.market), game, gameDate, startDate, endDate, rewardAmount: round2(rewardAmount), rewardMoney, added, removed, claimEntryId },
+    value: { book, counts, task, targetKind, target: isAmount(targetKind) ? round2(target) : target, sport: str(r.sport), league: leagueMark(r.league).league ?? '', minOdds, betType, noCashOut: r.noCashOut === true, minStake, minLegs, minLegOdds, situation, market: str(r.market), game, gameDate, startDate, endDate, rewardAmount: round2(rewardAmount), rewardMoney, added, removed, claimEntryId },
   };
 }
 
 type MatchBet = Bet;
-type Conditions = 'counts' | 'sport' | 'minOdds' | 'betType' | 'noCashOut' | 'minStake' | 'minLegs' | 'minLegOdds' | 'situation' | 'market' | 'game' | 'gameDate';
+type Conditions = 'counts' | 'sport' | 'league' | 'minOdds' | 'betType' | 'noCashOut' | 'minStake' | 'minLegs' | 'minLegOdds' | 'situation' | 'market' | 'game' | 'gameDate';
 type Rule = Pick<Mission, 'book' | 'startDate' | 'endDate' | Conditions>;
 /** What a bet is as a whole, which the bet alone does not say; left out: the bet is all there is. */
 export interface WholeBet {
@@ -185,6 +188,7 @@ export function matchesMission(m: Rule, b: MatchBet, whole: WholeBet = {}): bool
   if (m.minLegOdds != null && !(live.length > 0 && live.every((l) => ((b.type === 'solo' ? b.odds : l.odds) ?? 0) >= m.minLegOdds!))) return false;
   if (m.betType && b.type !== m.betType) return false;
   if (m.sport && !(b.legs.length > 0 && b.legs.every((l) => normalize(l.sport) === normalize(m.sport)))) return false;
+  if (m.league && !(b.legs.length > 0 && b.legs.every((l) => normalize(l.league ?? '') === normalize(m.league)))) return false;
   if (m.situation && (whole.situation ?? b.situation) !== m.situation) return false;
   if (m.market && !(b.legs.length > 0 && b.legs.every((l) => normalize(l.market) === normalize(m.market)))) return false;
   if (m.game && !onGame(m, b)) return false;
@@ -361,6 +365,7 @@ export function conditionsText(m: Pick<Mission, Conditions>): string {
   return [
     m.counts === 'bonus' ? 'bonus-money bets' : m.counts === 'both' ? 'real-money and bonus-money bets' : '',
     m.sport,
+    m.league,
     m.market,
     m.game && (m.gameDate ? `${m.game} (${formatDate(m.gameDate)})` : m.game),
     m.minOdds != null ? `odds ${m.minOdds} or more` : '',

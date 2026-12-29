@@ -6,6 +6,7 @@
 import { wholePart } from './part';
 import { betLabel, type BetRow } from './dutch';
 import { hadMark } from './had';
+import { leagueMark } from './league';
 import { planNote } from './ladderPlan';
 import { everyLeg, nbMark } from './noBrainer';
 import { legKey } from './actuals';
@@ -39,6 +40,7 @@ export function asLegs(b: Bet): LegInput[] {
       part: b.part ?? 'full',
       timeLeft: b.timeLeft ?? '',
       ...hadMark(b.had, l?.minIn),
+      ...leagueMark(l?.league),
       ...(b.overtime ? { overtime: b.overtime } : {}),
       ...nbMark(b.noBrainer),
     },
@@ -125,6 +127,7 @@ export interface NewLeg {
   timeLeft?: string;
   had?: number | null;
   minIn?: number | null;
+  league?: string;
   noBrainer?: boolean;
   date?: string;
   /** BT-198: a leg copied from a settled bet: how it went (won, lost or void); missing = pending. */
@@ -141,7 +144,7 @@ const priceOf = (l: NewLeg): { odds: number; fullOdds?: number } => (l.result ==
 /** The rung with one more leg: the odds multiply, the stake stays. */
 export const withLeg = (rung: Bet, leg: NewLeg) => withNewLegs(rung, [leg]);
 
-const typedLeg = (leg: NewLeg): LegInput => ({ sport: leg.sport ?? '', game: leg.game ?? '', market: leg.market ?? '', selection: leg.selection.trim(), odds: leg.odds, result: leg.result ?? 'pending', actual: leg.actual ?? '', part: leg.part ?? 'full', timeLeft: leg.timeLeft ?? '', ...hadMark(leg.had, leg.minIn), ...legMark(readOvertime(leg.overtime, leg.result ?? 'pending')), ...nbMark(leg.noBrainer) });
+const typedLeg = (leg: NewLeg): LegInput => ({ sport: leg.sport ?? '', game: leg.game ?? '', market: leg.market ?? '', selection: leg.selection.trim(), odds: leg.odds, result: leg.result ?? 'pending', actual: leg.actual ?? '', part: leg.part ?? 'full', timeLeft: leg.timeLeft ?? '', ...hadMark(leg.had, leg.minIn), ...leagueMark(leg.league), ...legMark(readOvertime(leg.overtime, leg.result ?? 'pending')), ...nbMark(leg.noBrainer) });
 
 /** These legs on the rung being played, whether it is one bet or a dutch (BT-197): what each of its bets becomes. */
 export function legsOnRung(chain: Bet[], added: NewLeg[]): RungPatches {

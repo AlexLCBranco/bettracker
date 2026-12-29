@@ -8,6 +8,7 @@ import type { Bet, Leg, Result, WouldHave } from './types';
 import { earlyRule } from './earlyLead';
 import { factsMark, legsBack } from './facts';
 import { hadMark } from './had';
+import { leagueMark } from './league';
 import { nbMark } from './noBrainer';
 import { ownIndexes, singlesOf } from './rungParts';
 import { legMark } from './overtime';
@@ -104,7 +105,7 @@ const pricesOf = (b: Bet, c: SettleChange | undefined) => (c && (c.odds !== unde
 
 // keeps every field of a leg but its id (BT-94's part / time left, BT-104's overtime mark): a settle changes results only
 const plainLegs = (b: Bet): Omit<Leg, 'id'>[] =>
-  b.legs.map((l) => ({ sport: l.sport, game: l.game, market: l.market, selection: l.selection, odds: l.odds, result: l.result, actual: l.actual, part: l.part, timeLeft: l.timeLeft, ...hadMark(l.had, l.minIn), ...legMark(l.overtime), ...nbMark(l.noBrainer), ...factsMark(l.facts) }));
+  b.legs.map((l) => ({ sport: l.sport, game: l.game, market: l.market, selection: l.selection, odds: l.odds, result: l.result, actual: l.actual, part: l.part, timeLeft: l.timeLeft, ...hadMark(l.had, l.minIn), ...leagueMark(l.league), ...legMark(l.overtime), ...nbMark(l.noBrainer), ...factsMark(l.facts) }));
 const legsAs = (b: Bet, result: (l: Leg) => Result): Omit<Leg, 'id'>[] => plainLegs(b).map((l, i) => ({ ...l, result: result(b.legs[i]!) }));
 
 export interface UndoEntry {

@@ -100,7 +100,7 @@ describe('where it is kept', () => {
     const back = parseImport(JSON.parse(JSON.stringify(buildExport([edited], '0.0.0'))));
     if (!back.ok) throw new Error(back.error);
     expect(back.bets[0]!.input.labelInjury).toEqual({ who: 'Hart', left: 'Q3 1:00' });
-    expect(toCSV([edited]).split('\r\n')[1]!.endsWith(',Hart · left Q3 1:00')).toBe(true);
+    expect(toCSV([edited]).split('\r\n')[1]!.endsWith(',Hart · left Q3 1:00,')).toBe(true);
     expect((await db.updateBet(edited, valid({ ...edited, labelInjury: null }))).labelInjury).toBeNull();
   });
   it('on a dutch as a whole, and goes when its label changes', async () => {

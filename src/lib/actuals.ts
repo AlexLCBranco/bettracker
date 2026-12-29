@@ -12,6 +12,7 @@ import { cleanWhy } from './labelWhy';
 import type { Bet, BetInput, LabelInjury, Leg, Result } from './types';
 import { factsMark } from './facts';
 import { countsOf, hadMark } from './had';
+import { leagueMark } from './league';
 import { bareLine, meets, partLine } from './line';
 import { legMark } from './overtime';
 import { readPart } from './part';
@@ -106,7 +107,7 @@ export function knownLegResults(b: Bet, siblings: Bet[] = []): Result[] {
 }
 
 // keeps every field of a leg but its id (BT-94's part / time left, BT-207's count, BT-104's overtime mark)
-const plain = (l: Leg | PlainLeg): PlainLeg => ({ sport: l.sport, game: l.game, market: l.market, selection: l.selection, odds: l.odds, result: l.result, actual: l.actual ?? '', part: l.part, timeLeft: l.timeLeft, ...hadMark(l.had, l.minIn), ...legMark(l.overtime), ...factsMark(l.facts) });
+const plain = (l: Leg | PlainLeg): PlainLeg => ({ sport: l.sport, game: l.game, market: l.market, selection: l.selection, odds: l.odds, result: l.result, actual: l.actual ?? '', part: l.part, timeLeft: l.timeLeft, ...hadMark(l.had, l.minIn), ...leagueMark(l.league), ...legMark(l.overtime), ...factsMark(l.facts) });
 
 /** The bet's legs with the results knownLegResults works out; null when nothing changes. */
 export function withKnownLegs(b: Bet, siblings: Bet[] = []): PlainLeg[] | null {

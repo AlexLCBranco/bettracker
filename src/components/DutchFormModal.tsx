@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { Field } from '@/lib/autocomplete';
-import { cutDraftParts, draftOnlyLive, draftPart, draftToBets, logDraft, planDutchEdit, resolvedBooks, resolvedPicks, type DraftLeg, type DutchDraft, type DutchDraftRow, type PickField, type ResolvedPick } from '@/lib/dutch';
+import { cutDraftParts, draftLeague, draftOnlyLive, draftPart, draftToBets, logDraft, planDutchEdit, resolvedBooks, resolvedPicks, withDraftLeague, withDraftLeagues, type DraftLeg, type DutchDraft, type DutchDraftRow, type PickField, type ResolvedPick } from '@/lib/dutch';
 import { outcomeTable, splitTotal } from '@/lib/dutching';
 import { formatMoney, formatOdds, oddsFromText } from '@/lib/money';
 import { RESULT_LABEL, RESULTS, type Bet, type BetInput, type Money, type Result } from '@/lib/types';
@@ -70,7 +70,9 @@ function Body() {
     saved: !!edit,
     set: (v) => setD((x) => ({ ...x, gameDate: v })),
   });
-  const d: DutchDraft = { ...draft, ...(autoMarket ? { markets: [market] } : {}), gameDate: night.value };
+  // BT-301: and each split's league its game's, when that is sure, until one is typed
+  const d: DutchDraft = withDraftLeagues({ ...draft, ...(autoMarket ? { markets: [market] } : {}), gameDate: night.value }, night.leagueOf);
+  const league = draftLeague(d);
   const cutParts = () => setD(cutDraftParts);
   /** A total in units ("1u") is worth another amount in another money: the splits follow it. */
   const setMoney = (m: Money) => {
@@ -357,6 +359,9 @@ function Body() {
           </L>
           <L label="Market(s)" group>
             <ChipsField chips={d.markets} filled={autoMarket} onChange={setMarkets} openList={() => listFor('market', d.sport, d.games[0])} suggest={(q) => suggestFor('market', q, d.sport, d.games[0])} label="Market(s)" noun="market" />
+          </L>
+          <L label="League">
+            <Autocomplete value={league.league} onChange={(v) => setD((x) => withDraftLeague(x, v))} getSuggestions={(q) => suggestFor('league', q, d.sport)} aria-label="League" placeholder={league.mixed ? 'more than one' : ''} title="The league of every selection; typed here, it goes on all of them" />
           </L>
           <L label="Placed date">
             <DateField value={d.placedDate} onChange={(v) => set('placedDate', v)} aria-label="Placed date" />

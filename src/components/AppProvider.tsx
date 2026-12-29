@@ -1269,7 +1269,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [notify, write],
   );
 
-  const index = useMemo(() => buildIndex(bets), [bets]);
+  const index = useMemo(() => buildIndex(bets, missions), [bets, missions]);
   // BT-73: a label typed on a dutch is suggested like any other
   const listFor = useCallback((field: 'sport' | 'book' | 'market', sport?: string, game?: string) => (field === 'market' ? openTop(index, field, 8, { sport, game }) : openAll(index, field)), [index]);
   const suggestFor = useCallback(

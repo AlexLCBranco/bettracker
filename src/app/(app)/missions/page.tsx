@@ -220,6 +220,7 @@ function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void }) {
   const [targetKind, setTargetKind] = useState<TargetKind>(edit?.targetKind ?? 'stake');
   const [target, setTarget] = useState(edit ? String(edit.target) : '');
   const [sport, setSport] = useState(edit?.sport ?? '');
+  const [league, setLeague] = useState(edit?.league ?? '');
   const [minOdds, setMinOdds] = useState(edit?.minOdds != null ? String(edit.minOdds) : '');
   const [betType, setBetType] = useState<BetType | ''>(edit?.betType ?? '');
   const [noCashOut, setNoCashOut] = useState(edit?.noCashOut ?? false);
@@ -271,7 +272,7 @@ function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void }) {
     setSaving(true);
     setError('');
     try {
-      await saveMission({ book: book.trim(), counts, task: task.trim(), targetKind, target: t, sport: sport.trim(), minOdds: o, betType: betType || null, noCashOut, minStake: ms, minLegs: nl, minLegOdds: lo, situation, market: market.trim(), game: game.trim(), gameDate: gd, startDate: s, endDate: e, rewardAmount: r, rewardMoney }, edit?.id);
+      await saveMission({ book: book.trim(), counts, task: task.trim(), targetKind, target: t, sport: sport.trim(), league: league.trim(), minOdds: o, betType: betType || null, noCashOut, minStake: ms, minLegs: nl, minLegOdds: lo, situation, market: market.trim(), game: game.trim(), gameDate: gd, startDate: s, endDate: e, rewardAmount: r, rewardMoney }, edit?.id);
       notify(edit ? 'Mission saved' : 'Mission added');
       onClose();
     } catch (err) {
@@ -355,6 +356,9 @@ function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void }) {
             <legend className="mb-1 text-xs text-zinc-500">Conditions (optional): only bets that meet them count</legend>
             <L label="Sport">
               <Autocomplete value={sport} onChange={setSport} getSuggestions={(q) => suggestFor('sport', q)} aria-label="Sport" />
+            </L>
+            <L label="League">
+              <Autocomplete value={league} onChange={setLeague} getSuggestions={(q) => suggestFor('league', q, sport)} aria-label="League" title="Every selection has this league typed on it" />
             </L>
             <L label="Market">
               <Autocomplete value={market} onChange={setMarket} openList={() => listFor('market', sport, game)} getSuggestions={(q) => suggestFor('market', q, sport, game)} aria-label="Market" />

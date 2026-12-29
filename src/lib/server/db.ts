@@ -23,6 +23,7 @@ import { TARGET_KINDS, type Mission, type MissionInput } from '../missions';
 import { cleanNote, type DayNote } from '../dayNotes';
 import { factsJSON, factsMark, readFacts } from '../facts';
 import { hadMark } from '../had';
+import { leagueMark } from '../league';
 import { readPart } from '../part';
 import { nbMark, settleMarks } from '../noBrainer';
 import { angleJSON, readAngle } from '../angle';
@@ -120,7 +121,8 @@ const SCHEMA = [
     overtime TEXT,
     no_brainer INTEGER NOT NULL DEFAULT 0,
     facts TEXT,
-    min_in REAL
+    min_in REAL,
+    league TEXT NOT NULL DEFAULT ''
   )`,
   `CREATE INDEX IF NOT EXISTS legs_bet ON legs (bet_id)`,
   // one-time data passes already run (BT-28)
@@ -394,6 +396,8 @@ export async function migrate(c: Client): Promise<void> {
   if (!legCols.has('facts')) await addColumn(c, 'ALTER TABLE legs ADD COLUMN facts TEXT');
   // BT-281: the minutes the player had when a "More" bet was placed (NULL = not given)
   if (!legCols.has('min_in')) await addColumn(c, 'ALTER TABLE legs ADD COLUMN min_in REAL');
+  // BT-301: the league; '' = not given, as every leg from before
+  if (!legCols.has('league')) await addColumn(c, "ALTER TABLE legs ADD COLUMN league TEXT NOT NULL DEFAULT ''");
   // BT-132: the most a PP batch may cost (NULL = no ceiling, as every batch from before)
   const batchCols = new Set((await c.execute('PRAGMA table_info(pp_batches)')).rows.map((r) => String(r.name)));
   if (!batchCols.has('ceiling')) await addColumn(c, 'ALTER TABLE pp_batches ADD COLUMN ceiling REAL');
@@ -438,6 +442,8 @@ export async function migrate(c: Client): Promise<void> {
   for (const col of ['situation', 'market', 'game', 'game_date']) if (!missionCols.has(col)) await addColumn(c, `ALTER TABLE missions ADD COLUMN ${col} TEXT NOT NULL DEFAULT ''`);
   // BT-300: which money counts: real, bonus or both
   if (!missionCols.has('counts')) await addColumn(c, "ALTER TABLE missions ADD COLUMN counts TEXT NOT NULL DEFAULT 'real'");
+  // BT-301: every selection in one league; '' = no such condition
+  if (!missionCols.has('league')) await addColumn(c, "ALTER TABLE missions ADD COLUMN league TEXT NOT NULL DEFAULT ''");
   // BT-81: one day's bets and their groups are found without reading every bet
   await c.batch(
     ['CREATE INDEX IF NOT EXISTS bets_game_date ON bets (game_date)', 'CREATE INDEX IF NOT EXISTS bets_dutch ON bets (dutch_id)', 'CREATE INDEX IF NOT EXISTS bets_rollover ON bets (rollover_id)'],
@@ -768,6 +774,7 @@ function rowToLeg(r: Row): Leg {
     part: readPart(r.part),
     timeLeft: s(r.time_left),
     ...hadMark(n(r.had), n(r.min_in)),
+    ...leagueMark(r.league),
     ...legMark(isOvertimeMark(r.overtime) ? r.overtime : null),
     ...nbMark(Number(r.no_brainer ?? 0)),
     ...factsMark(readFacts(r.facts)),
@@ -950,8 +957,8 @@ function writeStatements(bet: Bet): InStatement[] {
     },
     { sql: 'DELETE FROM legs WHERE bet_id = ?', args: [bet.id] },
     ...bet.legs.map((l, i) => ({
-      sql: 'INSERT INTO legs (id, bet_id, position, sport, game, market, selection, odds, result, actual, part, time_left, had, overtime, no_brainer, facts, min_in) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-      args: [l.id, bet.id, i, l.sport, l.game, l.market, l.selection, l.odds, l.result, l.actual, readPart(l.part), l.timeLeft ?? '', l.had ?? null, l.overtime ?? null, l.noBrainer ? 1 : 0, factsJSON(l.facts), l.minIn ?? null],
+      sql: 'INSERT INTO legs (id, bet_id, position, sport, game, market, selection, odds, result, actual, part, time_left, had, overtime, no_brainer, facts, min_in, league) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+      args: [l.id, bet.id, i, l.sport, l.game, l.market, l.selection, l.odds, l.result, l.actual, readPart(l.part), l.timeLeft ?? '', l.had ?? null, l.overtime ?? null, l.noBrainer ? 1 : 0, factsJSON(l.facts), l.minIn ?? null, l.league ?? ''],
     })),
   ];
 }
@@ -980,7 +987,7 @@ const COLUMNS = {
 } as const satisfies Partial<Record<keyof Bet, string>>;
 
 const sameLegs = (a: BetInput['legs'], b: Leg[]) =>
-  a.length === b.length && a.every((l, i) => (['sport', 'game', 'market', 'selection', 'odds', 'result', 'actual'] as const).every((k) => l[k] === b[i]![k]) && readPart(l.part) === readPart(b[i]!.part) && (l.timeLeft ?? '') === (b[i]!.timeLeft ?? '') && (l.had ?? null) === (b[i]!.had ?? null) && (l.minIn ?? null) === (b[i]!.minIn ?? null) && (l.overtime ?? null) === (b[i]!.overtime ?? null) && !!l.noBrainer === !!b[i]!.noBrainer && factsJSON(l.facts) === factsJSON(b[i]!.facts));
+  a.length === b.length && a.every((l, i) => (['sport', 'game', 'market', 'selection', 'odds', 'result', 'actual'] as const).every((k) => l[k] === b[i]![k]) && readPart(l.part) === readPart(b[i]!.part) && (l.timeLeft ?? '') === (b[i]!.timeLeft ?? '') && (l.had ?? null) === (b[i]!.had ?? null) && (l.minIn ?? null) === (b[i]!.minIn ?? null) && (l.league ?? '') === (b[i]!.league ?? '') && (l.overtime ?? null) === (b[i]!.overtime ?? null) && !!l.noBrainer === !!b[i]!.noBrainer && factsJSON(l.facts) === factsJSON(b[i]!.facts));
 
 /**
  * Writes only what differs from `existing` (the bet as the caller read it), then returns the bet as stored.
@@ -1033,8 +1040,8 @@ export async function updateBet(existing: Bet, given: BetInput): Promise<Bet> {
           ? [
               { sql: 'DELETE FROM legs WHERE bet_id = ?', args: [existing.id] },
               ...legs.map((l, i) => ({
-                sql: 'INSERT INTO legs (id, bet_id, position, sport, game, market, selection, odds, result, actual, part, time_left, had, overtime, no_brainer, facts, min_in) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-                args: [l.id, existing.id, i, l.sport, l.game, l.market, l.selection, l.odds, l.result, l.actual, readPart(l.part), l.timeLeft ?? '', l.had ?? null, l.overtime ?? null, l.noBrainer ? 1 : 0, factsJSON(l.facts), l.minIn ?? null],
+                sql: 'INSERT INTO legs (id, bet_id, position, sport, game, market, selection, odds, result, actual, part, time_left, had, overtime, no_brainer, facts, min_in, league) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                args: [l.id, existing.id, i, l.sport, l.game, l.market, l.selection, l.odds, l.result, l.actual, readPart(l.part), l.timeLeft ?? '', l.had ?? null, l.overtime ?? null, l.noBrainer ? 1 : 0, factsJSON(l.facts), l.minIn ?? null, l.league ?? ''],
               })),
             ]
           : []),
@@ -1510,6 +1517,7 @@ function rowToMission(r: Row): Mission {
     targetKind: TARGET_KINDS.find((k) => k === r.target_kind) ?? 'stake',
     target: Number(r.target),
     sport: s(r.sport),
+    league: s(r.league),
     minOdds: n(r.min_odds),
     betType: r.bet_type === 'solo' || r.bet_type === 'combination' ? r.bet_type : null,
     noCashOut: Number(r.no_cash_out) === 1,
@@ -1540,6 +1548,7 @@ const missionColumns = (m: MissionInput): [string, InValue][] => [
   ['target_kind', m.targetKind],
   ['target', m.target],
   ['sport', m.sport],
+  ['league', m.league],
   ['min_odds', m.minOdds],
   ['bet_type', m.betType],
   ['no_cash_out', m.noCashOut ? 1 : 0],

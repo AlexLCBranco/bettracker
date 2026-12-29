@@ -42,6 +42,8 @@ export interface Leg {
   had?: number | null;
   /** BT-281: with part More, the minutes the player had played when it was placed, as typed (src/lib/minutes.ts); a solo's is here too; missing / null = not given. */
   minIn?: number | null;
+  /** BT-301: the league, as typed or filled in (src/lib/league.ts); missing = not given. */
+  league?: string;
   /** BT-104: the game went to overtime: what it did to this leg (src/lib/overtime.ts); missing / null = no mark. */
   overtime?: OvertimeMark | null;
   /** The leg is a no brainer; missing = no. The bet's own mark follows its legs (src/lib/noBrainer.ts). */

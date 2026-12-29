@@ -54,13 +54,13 @@ export function withRungLegs(f: BetForm, legs: LegForm[], override: boolean): Be
 
 /** The builder has leg rows only: a solo copied into it is its first row, with everything it says of its pick. */
 export const asRows = (f: BetForm): BetForm =>
-  f.type !== 'solo' ? f : { ...f, type: 'combination', part: 'full', timeLeft: '', had: '', minIn: '', actual: '', overtime: null, copied: undefined, legs: [{ ...emptyLeg(f.sport), game: f.game, market: f.market, selection: f.selection, odds: f.odds, actual: f.actual, part: f.part, timeLeft: f.timeLeft, had: f.had, minIn: f.minIn, overtime: f.overtime, copied: f.copied, ...(f.noBrainer ? { noBrainer: true } : {}) }] };
+  f.type !== 'solo' ? f : { ...f, type: 'combination', part: 'full', timeLeft: '', had: '', minIn: '', league: undefined, actual: '', overtime: null, copied: undefined, legs: [{ ...emptyLeg(f.sport), game: f.game, market: f.market, selection: f.selection, odds: f.odds, actual: f.actual, part: f.part, timeLeft: f.timeLeft, had: f.had, minIn: f.minIn, league: f.league, overtime: f.overtime, copied: f.copied, ...(f.noBrainer ? { noBrainer: true } : {}) }] };
 
 /** What the builder saves, or hands to the window: one leg typed is a solo, as the window would have it; several are the combination they are. */
 export function asBetForm(f: BetForm): BetForm {
   const [l, more] = typedLegs(f.legs);
   if (!l || more) return f;
-  return { ...f, type: 'solo', sport: l.sport, game: l.game, market: l.market, selection: l.selection, actual: l.actual, part: l.part ?? 'full', timeLeft: l.timeLeft ?? '', had: l.had ?? '', minIn: l.minIn ?? '', overtime: l.overtime ?? null, copied: l.copied, noBrainer: !!l.noBrainer, result: f.result === 'pending' ? l.result : f.result, legs: [] };
+  return { ...f, type: 'solo', sport: l.sport, game: l.game, market: l.market, selection: l.selection, actual: l.actual, part: l.part ?? 'full', timeLeft: l.timeLeft ?? '', had: l.had ?? '', minIn: l.minIn ?? '', league: l.league, overtime: l.overtime ?? null, copied: l.copied, noBrainer: !!l.noBrainer, result: f.result === 'pending' ? l.result : f.result, legs: [] };
 }
 
 const isPick = (p: PlannedPick) => (l: LegForm) => normalize(l.selection) === normalize(p.selection);

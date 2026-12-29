@@ -3,6 +3,7 @@
 // storage, and what each match is comes from footykit's own snapshot. Only read here, never written. Pure.
 
 import { gameMatchKey } from './gamesInvolved';
+import { leagueMark } from './league';
 import { normalize } from './normalize';
 import { appDay, localDay } from './ramble';
 import { gameTeams, showGame } from './tidy';
@@ -20,8 +21,9 @@ interface FootballTeam {
 /** The part of footykit's snapshot (its src/data/snapshot.ts) read here. */
 export interface FootballSnapshot {
   teams: Record<string, FootballTeam>;
-  /** `t`: the kick-off (UTC); `tbd`: its hour is not decided; `h`, `a`: the home and away team's ids. */
-  matches: { id: string; t: string; tbd?: 1; h: string; a: string }[];
+  /** `t`: the kick-off (UTC); `tbd`: its hour is not decided; `h`, `a`: the home and away team's ids; `c`: its competition. */
+  matches: { id: string; t: string; tbd?: 1; h: string; a: string; c?: string }[];
+  comps?: Record<string, { name: string }>;
 }
 
 export interface SlateMatch {
@@ -32,6 +34,8 @@ export interface SlateMatch {
   start: string;
   /** Every way the two teams are written, to know a bet's game by. */
   teams: string[];
+  /** BT-301: the competition's name; missing = footykit does not say. */
+  league?: string;
 }
 
 /** The starred match ids; none when there are none or they do not read. */
@@ -60,7 +64,7 @@ export function slateMatches(snapshot: FootballSnapshot | null, picks: string[],
     const [home, away] = [snapshot.teams[m.h], snapshot.teams[m.a]];
     if (!home || !away) return [];
     const name = showGame(`${(home.short || home.name).trim()} vs ${(away.short || away.name).trim()}`, 'football');
-    return [{ key: gameMatchKey(name), name, start: m.tbd ? '' : new Date(t).toISOString(), teams: [home, away].flatMap((x) => [x.name, x.short, x.abbr]).filter(Boolean).map(normalize) }];
+    return [{ key: gameMatchKey(name), name, start: m.tbd ? '' : new Date(t).toISOString(), teams: [home, away].flatMap((x) => [x.name, x.short, x.abbr]).filter(Boolean).map(normalize), ...leagueMark(snapshot.comps?.[m.c ?? '']?.name) }];
   });
 }
 

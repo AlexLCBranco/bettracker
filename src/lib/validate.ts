@@ -15,6 +15,7 @@ import { readPlanned, withPlanned } from './ladderPlan';
 import { earlyRule } from './earlyLead';
 import { factsMark, withoutLead } from './facts';
 import { hadMark, readHad } from './had';
+import { leagueMark } from './league';
 import { readMinIn } from './minutes';
 import { injuryFor } from './injuryInfo';
 import { reasonsFor } from './labelReasons';
@@ -111,7 +112,7 @@ export function validateBet(raw: unknown): Validated {
     const lp = readGamePart(lr.part, lr.timeLeft, str(lr.selection), lr.had, lr.minIn);
     if (typeof lp === 'string') return { ok: false, error: lp };
     if (lp.cut && !legCut) legCut = { part: lp.part, timeLeft: lp.timeLeft, had: lp.had, minIn: lp.minIn };
-    legs.push({ sport: str(lr.sport), game: str(lr.game), market: str(lr.market), selection: lp.text, odds: legOdds, result: legResult, actual: str(lr.actual).slice(0, 200), part: lp.part, timeLeft: lp.timeLeft, ...hadMark(lp.had, lp.minIn), ...legMark(readOvertime(lr.overtime, legResult)), ...nbMark(lr.noBrainer), ...factsMark(lr.facts as Leg['facts']) });
+    legs.push({ sport: str(lr.sport), game: str(lr.game), market: str(lr.market), selection: lp.text, odds: legOdds, result: legResult, actual: str(lr.actual).slice(0, 200), part: lp.part, timeLeft: lp.timeLeft, ...hadMark(lp.had, lp.minIn), ...leagueMark(lr.league), ...legMark(readOvertime(lr.overtime, legResult)), ...nbMark(lr.noBrainer), ...factsMark(lr.facts as Leg['facts']) });
   }
 
   const gp = readGamePart(r.part, r.timeLeft, str(r.betText), r.had, r.minIn);

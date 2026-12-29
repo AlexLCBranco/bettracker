@@ -2,9 +2,11 @@
 
 // BT-277: the Game date box of a bet's form: the app's day of its game's start (`src/lib/gameNight.ts`) once the game is
 // found, until he changes it by hand. A saved bet keeps its date while its games are the ones it was opened with.
-import { useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { formatDate, parseDateInput } from '@/lib/dates';
 import { nightOf, nightText } from '@/lib/gameNight';
+import { gameMatchKey } from '@/lib/gamesInvolved';
+import { leagueOfGame, type LeagueOf } from '@/lib/league';
 import { gameTeams, isFootball } from '@/lib/tidy';
 import { useApp } from './AppProvider';
 import { useSlateAround } from './useMySlate';
@@ -30,6 +32,8 @@ export interface GameNight {
   release(): void;
   /** The small line under the box, for a game after midnight. */
   hint: ReactNode;
+  /** BT-301: a game's league, from the same matches; '' for the games a saved bet was opened with. */
+  leagueOf: LeagueOf;
 }
 
 export function useGameNight({ games, gameDate, placedDate, saved, held: heldBefore = false, set }: Props): GameNight {
@@ -37,6 +41,7 @@ export function useGameNight({ games, gameDate, placedDate, saved, held: heldBef
   const [held, setHeld] = useState(heldBefore);
   const key = JSON.stringify(games.filter((g) => g.game.trim()).map((g) => [g.game.trim(), g.sport]));
   const [opened] = useState(saved ? key : null);
+  const [had] = useState(() => new Set(saved ? games.map((g) => gameMatchKey(g.game)) : []));
   const typed = gameDate.trim() ? parseDateInput(gameDate) : null;
   const near = typed ?? (placedDate.trim() ? parseDateInput(placedDate) : null);
   const football = key !== '[]' && games.some((g) => isFootball(g.sport) && gameTeams(g.game).length === 2);
@@ -45,6 +50,7 @@ export function useGameNight({ games, gameDate, placedDate, saved, held: heldBef
     const named = (JSON.parse(key) as [string, string][]).map(([game, sport]) => ({ game, sport }));
     return near && named.length ? nightOf(named, near, { schedule: nba.schedule, teams: nba.teams, matches }) : null;
   }, [key, near, nba, matches]);
+  const leagueOf = useCallback<LeagueOf>((game, sport) => (had.has(gameMatchKey(game)) ? '' : leagueOfGame(game, sport, matches)), [had, matches]);
   // half a date in the box is being typed
   const follows = !!night && !held && key !== opened && (typed != null || !gameDate.trim());
   const value = follows && night.day !== typed ? formatDate(night.day) : gameDate;
@@ -59,6 +65,7 @@ export function useGameNight({ games, gameDate, placedDate, saved, held: heldBef
       set(v);
     },
     release: () => setHeld(false),
+    leagueOf,
     hint: text && (
       <span className="mt-0.5 block text-[11px] leading-tight text-zinc-500" data-testid="game-night">
         {text}

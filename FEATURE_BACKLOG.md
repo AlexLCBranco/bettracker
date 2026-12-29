@@ -38,19 +38,6 @@ A batch from the owner (2026-12-28, Claude chat, 24 numbered notes with pictures
 
 A batch from the owner (2026-12-28, Claude chat): missions he described one by one, all hypothetical ("its all hypotheticals man let me just go through scenarios and u add dtuff to the backlog"), then a list of other kinds of missions books run, written by Claude from general knowledge and not checked against his books, to which he said "add all these in". His words are in quotes. Every new condition and target below is off / absent on the missions already saved, and the hand (bets put on or taken off a mission) still wins over every rule.
 
-### BT-301 — A league on football picks, and "only this league" on a mission
-**In short:** A pick gets an optional League box, and a mission a League condition, so "Premier League only" counts by itself.
-**Batch:** Y
-**Why (owner):** "lets say the mision is to bet 50 bucks total on the premier league where every bet has to be odds 3 or higher and it has to be combinations so no singles". A leg has sport, game, market and selection, no league, so today the other football bets are taken off by hand.
-**What:**
-1. `league` on a leg (optional text; `Leg` in `src/lib/types.ts`, the bet form's leg row and the Solo form, the dutch form, the CSV and backup). Suggestions: the leagues typed before.
-2. It is filled by itself only when sure: when the game typed is found among footykit's matches already read for the rail (`src/lib/mySlate.ts`, BT-191) and that data names its competition. Check what the snapshot holds first; if it has no competition, the box is typed only. Never guessed.
-3. Mission condition `league`: every leg's league is that one (`normalize`). In the "Only:" line.
-4. Bets already saved have no league: they do not count toward a league mission by the rule, and can be put on by hand.
-**Chosen in Claude chat, not yet confirmed by the owner:** a typed box (with the automatic fill where sure) rather than working the league out from the teams' names; the box is offered for every sport but is of use in football.
-**Tests:** unit: the condition; a combination with one leg of another league. e2e: a Premier League mission counts a bet with the league typed and not one without.
-**Estimate:** build ~45 min · suite ~3 min
-
 ### BT-305 — A loss-back mission
 **In short:** A kind of mission with no target: its reward is a percentage of what he lost on the counting bets, worked out when it ends.
 **Batch:** Y
