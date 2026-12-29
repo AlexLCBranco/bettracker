@@ -191,19 +191,19 @@ export function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void
           <fieldset className="grid grid-cols-4 gap-3">
             <legend className="mb-1 text-xs text-zinc-500">Conditions (optional): only bets that meet them count</legend>
             <L label="Sport">
-              <Autocomplete value={sport} onChange={(v) => set('sport', v)} getSuggestions={(q) => suggestFor('sport', q)} aria-label="Sport" />
+              <Autocomplete value={sport} onChange={(v) => set('sport', v)} getSuggestions={(q) => suggestFor('sport', q)} aria-label="Sport" placeholder="Any sport" />
             </L>
             <L label="League">
-              <Autocomplete value={league} onChange={(v) => set('league', v)} getSuggestions={(q) => suggestFor('league', q, sport)} aria-label="League" title="Every selection has this league typed on it" />
+              <Autocomplete value={league} onChange={(v) => set('league', v)} getSuggestions={(q) => suggestFor('league', q, sport)} aria-label="League" placeholder="Any league" title="Every selection has this league typed on it" />
             </L>
             <L label="Market">
-              <Autocomplete value={market} onChange={(v) => set('market', v)} openList={() => listFor('market', sport, game)} getSuggestions={(q) => suggestFor('market', q, sport, game)} aria-label="Market" />
+              <Autocomplete value={market} onChange={(v) => set('market', v)} openList={() => listFor('market', sport, game)} getSuggestions={(q) => suggestFor('market', q, sport, game)} aria-label="Market" placeholder="Any market" />
             </L>
             <L label="Game">
-              <Autocomplete value={game} onChange={(v) => set('game', v)} getSuggestions={(q) => suggestFor('game', q, sport)} aria-label="Game" />
+              <Autocomplete value={game} onChange={(v) => set('game', v)} getSuggestions={(q) => suggestFor('game', q, sport)} aria-label="Game" placeholder="Any game" />
             </L>
             <L label="Game date">
-              <DateField value={gameDate} onChange={(v) => set('gameDate', v)} aria-label="Game date" placeholder="any" title="The date of that game; empty: whatever its date" />
+              <DateField value={gameDate} onChange={(v) => set('gameDate', v)} aria-label="Game date" placeholder="Any date" title="The date of that game; empty: whatever its date" />
             </L>
             <L label="Pregame or live">
               <select className="field" value={situation} onChange={(e) => set('situation', e.target.value as Situation | '')} aria-label="Pregame or live">
@@ -216,10 +216,10 @@ export function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void
               </select>
             </L>
             <L label="Minimum total odds">
-              <input className="field" inputMode="decimal" value={minOdds} onChange={(e) => set('minOdds', e.target.value)} aria-label="Minimum total odds" placeholder="1.5" />
+              <input className="field" inputMode="decimal" value={minOdds} onChange={(e) => set('minOdds', e.target.value)} aria-label="Minimum total odds" placeholder="No minimum" />
             </L>
             <L label="Minimum stake per bet">
-              <input className="field" inputMode="decimal" value={minStake} onChange={(e) => set('minStake', e.target.value)} aria-label="Minimum stake per bet" placeholder="10" title="A bet under it does not count" />
+              <input className="field" inputMode="decimal" value={minStake} onChange={(e) => set('minStake', e.target.value)} aria-label="Minimum stake per bet" placeholder="Any stake" title="A bet under it does not count" />
             </L>
             <L label="Bet type">
               <select className="field" value={betType} onChange={(e) => set('betType', e.target.value as BetType | '')} aria-label="Bet type">
@@ -232,10 +232,10 @@ export function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void
               </select>
             </L>
             <L label="At least … selections">
-              <input className="field" inputMode="numeric" value={minLegs} onChange={(e) => set('minLegs', e.target.value)} aria-label="At least this many selections" placeholder="3" title="Only combinations with this many selections or more count; a void one is not counted" />
+              <input className="field" inputMode="numeric" value={minLegs} onChange={(e) => set('minLegs', e.target.value)} aria-label="At least this many selections" placeholder="No minimum" title="Only combinations with this many selections or more count; a void one is not counted" />
             </L>
             <L label="Each selection at odds">
-              <input className="field" inputMode="decimal" value={minLegOdds} onChange={(e) => set('minLegOdds', e.target.value)} aria-label="Each selection at odds" placeholder="1.4" title="Every selection has these odds or more; one with no odds typed: the bet does not count by itself" />
+              <input className="field" inputMode="decimal" value={minLegOdds} onChange={(e) => set('minLegOdds', e.target.value)} aria-label="Each selection at odds" placeholder="No minimum" title="Every selection has these odds or more; one with no odds typed: the bet does not count by itself" />
             </L>
             <label className="col-span-4 flex w-fit items-center gap-2 text-sm text-zinc-300" title="A bet you cash out leaves the mission by itself; one added by hand still counts">
               <input type="checkbox" checked={noCashOut} onChange={(e) => set('noCashOut', e.target.checked)} />

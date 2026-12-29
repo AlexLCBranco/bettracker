@@ -3,7 +3,7 @@
 // `Draft` holds who said what: `hand` = the boxes he set himself, `typed` = the text he typed (null: it writes itself).
 
 import { addDays, formatDate, parseDateInput, parseTimeInput, todayISO } from './dates';
-import type { Mission, MissionCounts, TargetKind } from './missions';
+import { COUNTS_LABEL, type Mission, type MissionCounts, type TargetKind } from './missions';
 import { formatOdds, parseNumber } from './money';
 import { normalize } from './normalize';
 import { gameTeams, isFootball, tidyGame } from './tidy';
@@ -357,7 +357,7 @@ export function filledIn(d: Draft, read: Read): string[] {
   const f = draftBoxes(d, read);
   return keysOf(saidIn(d, read))
     .filter((k) => d.hand[k] === undefined && k !== 'targetKind' && k !== 'rewardMoney')
-    .map((k) => (typeof f[k] === 'boolean' ? LABEL[k] : `${LABEL[k]} ${f[k]}`));
+    .map((k) => (typeof f[k] === 'boolean' ? LABEL[k] : `${LABEL[k]} ${k === 'counts' ? COUNTS_LABEL[f.counts].toLowerCase().replace('h$', 'H$') : f[k]}`));
 }
 
 const KINDS: { kind: EarnKind | 'loss-back'; target: string }[] = [

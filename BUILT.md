@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-29
+- Empty mission conditions say "Any sport", "Any market", "Any stake" (v0.360.1)
+  In the mission window an empty condition says in grey that anything counts, not a number that looks already typed.
 - A mission's "What to do" fills both ways (v0.360.0)
   "What to do" writes itself from the other boxes, and what you type in it fills them; "?" lists the phrasings to click, and a line says what was filled in and what was not understood.
 - The mission window keeps what you typed (v0.359.1)

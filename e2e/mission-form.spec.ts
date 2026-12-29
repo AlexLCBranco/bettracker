@@ -85,3 +85,12 @@ test('"What to do" writes itself from the boxes, and what is typed in it fills t
   await edit.getByLabel('Target', { exact: true }).fill('70');
   await expect(edit.getByLabel('What to do')).toHaveValue(/^bet R\$ 70 on /);
 });
+
+test('an empty condition says that anything counts, never a number that looks typed', async ({ page }) => {
+  await page.goto('/missions');
+  await page.getByRole('button', { name: 'New mission' }).click();
+  const boxes = page.getByRole('dialog', { name: 'New mission' }).getByRole('group', { name: 'Conditions' }).locator('input:not([type=checkbox])');
+  expect(await boxes.evaluateAll((all) => all.map((x) => (x as HTMLInputElement).placeholder))).toEqual(['Any sport', 'Any league', 'Any market', 'Any game', 'Any date', 'No minimum', 'Any stake', 'No minimum', 'No minimum']);
+  // whole, not cut
+  for (const box of await boxes.all()) expect(await box.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+});
