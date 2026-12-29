@@ -14,6 +14,7 @@ const mission = (over: Partial<Mission> = {}): Mission => ({
   minOdds: null,
   betType: null,
   noCashOut: false,
+  minStake: null,
   startDate: '2026-12-01',
   endDate: '2026-12-10',
   rewardAmount: 20,
@@ -121,6 +122,33 @@ describe('BT-296: a mission where cash-outs do not count', () => {
   });
 });
 
+describe('BT-297: a minimum stake per bet', () => {
+  const m = mission({ targetKind: 'bets', target: 3, minStake: 10 });
+  it('under, at and over the minimum', () => {
+    expect([9.99, 10, 25].map((stake) => matchesMission(m, at({ stake })))).toEqual([false, true, true]);
+    expect(matchesMission(mission(), at({ stake: 0.5 }))).toBe(true);
+    // "3 bets of 10"
+    expect(missionProgress(m, [at({ stake: 10 }), at({ stake: 5 }), at({ stake: 12 })], '2026-12-07')).toMatchObject({ value: 2, left: 1 });
+    // the hand wins
+    expect(missionBets({ ...m, added: ['low'] }, [at({ id: 'low', stake: 5 })])).toHaveLength(1);
+  });
+  it('the parts of a split shot are judged by their stakes added up, and are one bet', () => {
+    const half = (n: number, stake: number) => at({ id: `h${n}`, stake, splitFrom: { id: 'g', n, bet: 'h1', odds: 2 } });
+    expect(missionProgress(m, [half(1, 5), half(2, 5)], '2026-12-07')).toMatchObject({ value: 1 });
+    expect(missionProgress(m, [half(1, 5), half(2, 4.99)], '2026-12-07')).toMatchObject({ value: 0 });
+    // to the cent: 3.3 + 3.4 + 3.3 is 10
+    expect(missionProgress(m, [half(1, 3.3), half(2, 3.4), half(3, 3.3)], '2026-12-07')).toMatchObject({ value: 1 });
+  });
+  it('the card says so; it must be above 0, and is absent on an older mission', () => {
+    expect(conditionsText(mission({ minOdds: 2, minStake: 10 })).replace(/\s/g, ' ')).toBe('odds 2 or more · R$ 10,00 or more a bet');
+    const { minStake, ...old } = m;
+    expect(minStake).toBe(10);
+    expect(validateMission(old)).toMatchObject({ ok: true, value: { minStake: null } });
+    expect(validateMission({ ...old, minStake: 10 })).toMatchObject({ ok: true, value: { minStake: 10 } });
+    expect(validateMission({ ...old, minStake: 0 }).ok).toBe(false);
+  });
+});
+
 describe('time left', () => {
   it('daysBetween is plain calendar arithmetic, across months, years and leap days', () => {
     expect(daysBetween('2026-12-07', '2026-12-10')).toBe(3);
@@ -162,7 +190,7 @@ describe('validateMission and claimEntry', () => {
   const raw = { book: ' Bet365 ', task: ' bet R$ 100 on NBA ', target: 100, startDate: '2026-12-01', endDate: '2026-12-10', rewardAmount: 20 };
   it('fills the defaults: an amount staked, no conditions, a bonus reward, not claimed', () => {
     const v = validateMission(raw);
-    expect(v).toEqual({ ok: true, value: { book: 'Bet365', task: 'bet R$ 100 on NBA', targetKind: 'stake', target: 100, sport: '', minOdds: null, betType: null, noCashOut: false, startDate: '2026-12-01', endDate: '2026-12-10', rewardAmount: 20, rewardMoney: 'bonus', added: [], removed: [], claimEntryId: null } });
+    expect(v).toEqual({ ok: true, value: { book: 'Bet365', task: 'bet R$ 100 on NBA', targetKind: 'stake', target: 100, sport: '', minOdds: null, betType: null, noCashOut: false, minStake: null, startDate: '2026-12-01', endDate: '2026-12-10', rewardAmount: 20, rewardMoney: 'bonus', added: [], removed: [], claimEntryId: null } });
   });
   it('refuses what cannot be a mission', () => {
     const bad = (over: Record<string, unknown>) => validateMission({ ...raw, ...over }).ok;

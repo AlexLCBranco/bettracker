@@ -148,3 +148,21 @@ export async function viewMenu(page: Page) {
   if (!(await panel.isVisible())) await page.getByTestId('view-menu').click();
   return panel;
 }
+
+/** Opens the New mission form at a book named as the tag, with dates every bet is in; `fill` does the rest, then it is saved. Gives the card. */
+export async function newMission(page: Page, tag: string, target: string, fill: (form: Locator) => Promise<void>): Promise<Locator> {
+  await page.goto('/missions');
+  await page.getByRole('button', { name: 'New mission' }).click();
+  const form = page.getByRole('dialog', { name: 'New mission' });
+  await form.getByLabel('Book').fill(tag);
+  await form.getByLabel('What to do').fill(`${tag} mission`);
+  await form.getByLabel('Target', { exact: true }).fill(target);
+  await form.getByLabel('Start').fill('01/01/2000');
+  await form.getByLabel('End').fill('31/12/2099');
+  await form.getByLabel('Reward', { exact: true }).fill('25');
+  await fill(form);
+  await form.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(form).toBeHidden();
+  await saved(page);
+  return page.getByTestId('mission').filter({ hasText: tag });
+}

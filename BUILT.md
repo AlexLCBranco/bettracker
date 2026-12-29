@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-29
+- BT-297 — A mission's minimum stake per bet (v0.341.0)
+  A new box in the mission form, "Minimum stake per bet": a bet under it does not count, so "make 3 bets of 10" counts only bets of 10 or more.
 - BT-296 — A mission where cash-outs do not count (v0.340.0)
   A tick in the mission form, "Cash-outs don't count": a bet you cash out leaves that mission by itself, and the card says "no cash-outs"; one added by hand still counts.
 

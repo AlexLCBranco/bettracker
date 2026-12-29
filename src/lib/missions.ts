@@ -2,7 +2,7 @@
 // is from the bets already logged, and its reward goes into the bankroll once, when claimed.
 //
 // A bet counts by itself when it is REAL money at the mission's book, placed from the start to the end date (both
-// included), not void, and meets every condition set (sport on every leg, minimum total odds, bet type, no cash-outs). Bookmaker
+// included), not void, and meets every condition set (`matchesMission`, each one's words in `conditionsText`). Bookmaker
 // rules are often odd, so any bet can be added to or taken off a mission by hand: `added` and `removed` are bet ids,
 // and the hand always wins over the rule.
 
@@ -29,6 +29,8 @@ export interface Mission {
   betType: BetType | null;
   /** BT-296: a cashed-out bet does not count (false on every mission from before). */
   noCashOut: boolean;
+  /** BT-297: a bet under this stake does not count. */
+  minStake: number | null;
   startDate: string;
   endDate: string;
   rewardAmount: number;
@@ -73,6 +75,12 @@ export function validateMission(raw: unknown): ValidatedMission {
     minOdds = num(r.minOdds);
     if (minOdds == null || minOdds <= 1) return { ok: false, error: 'Minimum odds must be a decimal above 1' };
   }
+  let minStake: number | null = null;
+  if (r.minStake != null && r.minStake !== '') {
+    minStake = num(r.minStake);
+    if (minStake == null || minStake <= 0) return { ok: false, error: 'Minimum stake must be a number above 0' };
+    minStake = round2(minStake);
+  }
   let betType: BetType | null = null;
   if (r.betType != null && r.betType !== '') {
     if (!BET_TYPES.includes(r.betType as BetType)) return { ok: false, error: 'Bet type must be solo or combination' };
@@ -92,32 +100,46 @@ export function validateMission(raw: unknown): ValidatedMission {
   const claimEntryId = typeof r.claimEntryId === 'string' && ID.test(r.claimEntryId) ? r.claimEntryId : null;
   return {
     ok: true,
-    value: { book, task, targetKind, target: targetKind === 'stake' ? round2(target) : target, sport: str(r.sport), minOdds, betType, noCashOut: r.noCashOut === true, startDate, endDate, rewardAmount: round2(rewardAmount), rewardMoney, added, removed, claimEntryId },
+    value: { book, task, targetKind, target: targetKind === 'stake' ? round2(target) : target, sport: str(r.sport), minOdds, betType, noCashOut: r.noCashOut === true, minStake, startDate, endDate, rewardAmount: round2(rewardAmount), rewardMoney, added, removed, claimEntryId },
   };
 }
 
 type MatchBet = Pick<Bet, 'id' | 'money' | 'book' | 'placedDate' | 'result' | 'odds' | 'type' | 'stake' | 'legs' | 'fromWin' | 'splitFrom'>;
-type Rule = Pick<Mission, 'book' | 'startDate' | 'endDate' | 'sport' | 'minOdds' | 'betType' | 'noCashOut'>;
+type Rule = Pick<Mission, 'book' | 'startDate' | 'endDate' | 'sport' | 'minOdds' | 'betType' | 'noCashOut' | 'minStake'>;
+/** What a bet is as a whole, which the bet alone does not say; left out: the bet is all there is. */
+export interface WholeBet {
+  /** BT-297: a split shot's parts added up. */
+  stake?: number;
+}
 
 /** The rule alone (no hand changes): does this bet count toward the mission? */
-export function matchesMission(m: Rule, b: MatchBet): boolean {
+export function matchesMission(m: Rule, b: MatchBet, whole: WholeBet = {}): boolean {
   if (b.money !== 'real' || b.result === 'void') return false;
   if (m.noCashOut && b.result === 'cash-out') return false;
   if (normalize(b.book) !== normalize(m.book)) return false;
   if (b.placedDate < m.startDate || b.placedDate > m.endDate) return false;
   if (m.minOdds != null && b.odds < m.minOdds) return false;
+  if (m.minStake != null && (whole.stake ?? b.stake) < m.minStake) return false;
   if (m.betType && b.type !== m.betType) return false;
   if (m.sport && !(b.legs.length > 0 && b.legs.every((l) => normalize(l.sport) === normalize(m.sport)))) return false;
   return true;
+}
+
+/** Each bet as a whole, among all the bets. */
+function wholeBets(bets: MatchBet[]): (b: MatchBet) => WholeBet {
+  const parts = new Map<string, number>();
+  for (const b of bets) if (b.splitFrom) parts.set(b.splitFrom.bet, round2((parts.get(b.splitFrom.bet) ?? 0) + b.stake));
+  return (b) => (b.splitFrom ? { stake: parts.get(b.splitFrom.bet) } : {});
 }
 
 /** The bets that count: the rule's, minus those taken off by hand, plus those added by hand. Oldest first. */
 export function missionBets<B extends MatchBet>(m: Mission, bets: B[]): B[] {
   const added = new Set(m.added);
   const removed = new Set(m.removed);
+  const whole = wholeBets(bets);
   return bets
     // a part of a split shot follows what was done by hand with the bet it was
-    .filter((b) => !removed.has(b.id) && (added.has(b.id) || (!removed.has(b.splitFrom?.bet ?? '') && (added.has(b.splitFrom?.bet ?? '') || matchesMission(m, b)))))
+    .filter((b) => !removed.has(b.id) && (added.has(b.id) || (!removed.has(b.splitFrom?.bet ?? '') && (added.has(b.splitFrom?.bet ?? '') || matchesMission(m, b, whole(b))))))
     .sort((a, b) => (a.placedDate < b.placedDate ? -1 : a.placedDate > b.placedDate ? 1 : 0));
 }
 
@@ -207,6 +229,14 @@ export function progressText(m: Pick<Mission, 'targetKind' | 'target'>, p: Pick<
 }
 
 /** The conditions in words ("Basketball · odds 1.5 or more · solo bets"); "" when there are none. */
-export function conditionsText(m: Pick<Mission, 'sport' | 'minOdds' | 'betType' | 'noCashOut'>): string {
-  return [m.sport, m.minOdds != null ? `odds ${m.minOdds} or more` : '', m.betType ? `${m.betType} bets` : '', m.noCashOut ? 'no cash-outs' : ''].filter(Boolean).join(' · ');
+export function conditionsText(m: Pick<Mission, 'sport' | 'minOdds' | 'betType' | 'noCashOut' | 'minStake'>): string {
+  return [
+    m.sport,
+    m.minOdds != null ? `odds ${m.minOdds} or more` : '',
+    m.minStake != null ? `${formatMoney(m.minStake)} or more a bet` : '',
+    m.betType ? `${m.betType} bets` : '',
+    m.noCashOut ? 'no cash-outs' : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
 }

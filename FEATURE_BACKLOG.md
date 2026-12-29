@@ -38,19 +38,6 @@ A batch from the owner (2026-12-28, Claude chat, 24 numbered notes with pictures
 
 A batch from the owner (2026-12-28, Claude chat): missions he described one by one, all hypothetical ("its all hypotheticals man let me just go through scenarios and u add dtuff to the backlog"), then a list of other kinds of missions books run, written by Claude from general knowledge and not checked against his books, to which he said "add all these in". His words are in quotes. Every new condition and target below is off / absent on the missions already saved, and the hand (bets put on or taken off a mission) still wins over every rule.
 
-### BT-297 — A mission's minimum stake per bet
-**In short:** A new condition, "Minimum stake per bet": a bet under it does not count toward the mission.
-**Batch:** W
-**Why (owner):** "some of these have a fixed amount of bets that u gotta make like 1 or 2 or 3 … one case for the second one would be the mision explicitly saying make 3 bets of 10 bucks". Today "Number of bets" counts a 50-cent bet as one.
-**What:**
-1. Where: `src/lib/missions.ts` (`Mission`, `validateMission`, `matchesMission`, `conditionsText`), the `missions` table (`src/lib/server/db.ts`), `MissionForm` in `src/app/(app)/missions/page.tsx`, the import and backup of missions. Same places for BT-298 to BT-300.
-2. `minStake` (null = none), a box in the Conditions row. A bet counts only when its stake is that or more; the parts of a split shot (`splitFrom`) are judged by their stakes added up.
-3. "3 bets of 10" is then: Number of bets 3, minimum stake 10.
-4. The card's "Only:" line says "R$ 10,00 or more a bet".
-**Chosen in Claude chat, not yet confirmed by the owner:** "of 10 bucks" read as at least 10, not exactly 10.
-**Tests:** unit: under, at and over the minimum; split halves. e2e: a 3-bet mission with minimum 10 ignores a bet of 5.
-**Estimate:** build ~25 min · suite ~3 min
-
 ### BT-298 — Mission conditions on a combination: how many legs, and each leg's odds
 **In short:** Two new conditions: "At least N selections" and "Each selection at odds X or more".
 **Batch:** W

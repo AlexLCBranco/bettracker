@@ -212,6 +212,7 @@ function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void }) {
   const [minOdds, setMinOdds] = useState(edit?.minOdds != null ? String(edit.minOdds) : '');
   const [betType, setBetType] = useState<BetType | ''>(edit?.betType ?? '');
   const [noCashOut, setNoCashOut] = useState(edit?.noCashOut ?? false);
+  const [minStake, setMinStake] = useState(edit?.minStake != null ? String(edit.minStake) : '');
   const [start, setStart] = useState(formatDate(edit?.startDate ?? today));
   const [end, setEnd] = useState(formatDate(edit?.endDate ?? addDays(today, 7)));
   const [reward, setReward] = useState(edit ? String(edit.rewardAmount) : '');
@@ -233,6 +234,8 @@ function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void }) {
     if (t == null || t <= 0) return setError('Target must be a number above 0');
     const o = minOdds.trim() ? parseNumber(minOdds) : null;
     if (minOdds.trim() && (o == null || o <= 1)) return setError('Minimum odds must be a decimal above 1');
+    const ms = minStake.trim() ? parseNumber(minStake) : null;
+    if (minStake.trim() && (ms == null || ms <= 0)) return setError('Minimum stake must be a number above 0');
     const s = parseDateInput(start);
     const e = parseDateInput(end);
     if (!s || !e) return setError('Start and end must be dd/mm/yyyy');
@@ -241,7 +244,7 @@ function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void }) {
     setSaving(true);
     setError('');
     try {
-      await saveMission({ book: book.trim(), task: task.trim(), targetKind, target: t, sport: sport.trim(), minOdds: o, betType: betType || null, noCashOut, startDate: s, endDate: e, rewardAmount: r, rewardMoney }, edit?.id);
+      await saveMission({ book: book.trim(), task: task.trim(), targetKind, target: t, sport: sport.trim(), minOdds: o, betType: betType || null, noCashOut, minStake: ms, startDate: s, endDate: e, rewardAmount: r, rewardMoney }, edit?.id);
       notify(edit ? 'Mission saved' : 'Mission added');
       onClose();
     } catch (err) {
@@ -258,7 +261,7 @@ function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void }) {
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="card w-full max-w-xl space-y-4 p-5"
+        className="card w-full max-w-2xl space-y-4 p-5"
         onSubmit={(e) => {
           e.preventDefault();
           void save();
@@ -307,13 +310,16 @@ function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void }) {
             </L>
           </div>
         </div>
-        <fieldset className="grid grid-cols-3 gap-3">
+        <fieldset className="grid grid-cols-4 gap-3">
           <legend className="mb-1 text-xs text-zinc-500">Conditions (optional): only bets that meet them count</legend>
           <L label="Sport">
             <Autocomplete value={sport} onChange={setSport} getSuggestions={(q) => suggestFor('sport', q)} aria-label="Sport" />
           </L>
           <L label="Minimum odds">
             <input className="field" inputMode="decimal" value={minOdds} onChange={(e) => setMinOdds(e.target.value)} aria-label="Minimum odds" placeholder="1.5" />
+          </L>
+          <L label="Minimum stake per bet">
+            <input className="field" inputMode="decimal" value={minStake} onChange={(e) => setMinStake(e.target.value)} aria-label="Minimum stake per bet" placeholder="10" title="A bet under it does not count" />
           </L>
           <L label="Bet type">
             <select className="field" value={betType} onChange={(e) => setBetType(e.target.value as BetType | '')} aria-label="Bet type">
@@ -325,7 +331,7 @@ function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void }) {
               ))}
             </select>
           </L>
-          <label className="col-span-3 flex w-fit items-center gap-2 text-sm text-zinc-300" title="A bet you cash out leaves the mission by itself; one added by hand still counts">
+          <label className="col-span-4 flex w-fit items-center gap-2 text-sm text-zinc-300" title="A bet you cash out leaves the mission by itself; one added by hand still counts">
             <input type="checkbox" checked={noCashOut} onChange={(e) => setNoCashOut(e.target.checked)} />
             Cash-outs don&apos;t count
           </label>

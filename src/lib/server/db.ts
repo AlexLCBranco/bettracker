@@ -1,5 +1,5 @@
 import 'server-only';
-import { createClient, type Client, type InStatement, type Row } from '@libsql/client';
+import { createClient, type Client, type InStatement, type InValue, type Row } from '@libsql/client';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { MONEY, type Bet, type BetInput, type Leg, type Money, type PlannedBet } from '../types';
@@ -217,7 +217,8 @@ const SCHEMA = [
     claim_entry_id TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
-    no_cash_out INTEGER NOT NULL DEFAULT 0
+    no_cash_out INTEGER NOT NULL DEFAULT 0,
+    min_stake REAL
   )`,
   // BT-93: one note per day (the app's day, 'YYYY-MM-DD'); no row = no note
   `CREATE TABLE IF NOT EXISTS day_notes (
@@ -421,6 +422,8 @@ export async function migrate(c: Client): Promise<void> {
   // BT-296: 1 = cashed-out bets do not count toward the mission
   const missionCols = new Set((await c.execute('PRAGMA table_info(missions)')).rows.map((r) => String(r.name)));
   if (!missionCols.has('no_cash_out')) await addColumn(c, 'ALTER TABLE missions ADD COLUMN no_cash_out INTEGER NOT NULL DEFAULT 0');
+  // BT-297: a bet under this stake does not count; null = no minimum
+  if (!missionCols.has('min_stake')) await addColumn(c, 'ALTER TABLE missions ADD COLUMN min_stake REAL');
   // BT-81: one day's bets and their groups are found without reading every bet
   await c.batch(
     ['CREATE INDEX IF NOT EXISTS bets_game_date ON bets (game_date)', 'CREATE INDEX IF NOT EXISTS bets_dutch ON bets (dutch_id)', 'CREATE INDEX IF NOT EXISTS bets_rollover ON bets (rollover_id)'],
@@ -1495,6 +1498,7 @@ function rowToMission(r: Row): Mission {
     minOdds: n(r.min_odds),
     betType: r.bet_type === 'solo' || r.bet_type === 'combination' ? r.bet_type : null,
     noCashOut: Number(r.no_cash_out) === 1,
+    minStake: n(r.min_stake),
     startDate: s(r.start_date),
     endDate: s(r.end_date),
     rewardAmount: Number(r.reward_amount),
@@ -1507,10 +1511,29 @@ function rowToMission(r: Row): Mission {
   };
 }
 
-const missionWrite = (m: Mission): InStatement => ({
-  sql: 'INSERT OR REPLACE INTO missions (id, book, task, target_kind, target, sport, min_odds, bet_type, start_date, end_date, reward_amount, reward_money, added, removed, claim_entry_id, created_at, updated_at, no_cash_out) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-  args: [m.id, m.book, m.task, m.targetKind, m.target, m.sport, m.minOdds, m.betType, m.startDate, m.endDate, m.rewardAmount, m.rewardMoney, JSON.stringify(m.added), JSON.stringify(m.removed), m.claimEntryId, m.createdAt, m.updatedAt, m.noCashOut ? 1 : 0],
-});
+/** What the owner sets on a mission, by column: written whole by a new one and by an edit. */
+const missionColumns = (m: MissionInput): [string, InValue][] => [
+  ['book', m.book],
+  ['task', m.task],
+  ['target_kind', m.targetKind],
+  ['target', m.target],
+  ['sport', m.sport],
+  ['min_odds', m.minOdds],
+  ['bet_type', m.betType],
+  ['no_cash_out', m.noCashOut ? 1 : 0],
+  ['min_stake', m.minStake],
+  ['start_date', m.startDate],
+  ['end_date', m.endDate],
+  ['reward_amount', m.rewardAmount],
+  ['reward_money', m.rewardMoney],
+  ['added', JSON.stringify(m.added)],
+  ['removed', JSON.stringify(m.removed)],
+];
+
+const missionWrite = (m: Mission): InStatement => {
+  const cols: [string, InValue][] = [['id', m.id], ...missionColumns(m), ['claim_entry_id', m.claimEntryId], ['created_at', m.createdAt], ['updated_at', m.updatedAt]];
+  return { sql: `INSERT OR REPLACE INTO missions (${cols.map(([c]) => c).join(', ')}) VALUES (${cols.map(() => '?').join(',')})`, args: cols.map(([, v]) => v) };
+};
 
 /** Newest end date first. */
 export async function listMissions(): Promise<Mission[]> {
@@ -1534,10 +1557,8 @@ export async function createMission(input: MissionInput, restore?: { id: string;
 /** Replaces everything but the claim, which only claimMission / unclaimMission change. */
 export async function updateMission(existing: Mission, input: MissionInput): Promise<Mission> {
   const at = new Date().toISOString();
-  await (await db()).execute({
-    sql: 'UPDATE missions SET book = ?, task = ?, target_kind = ?, target = ?, sport = ?, min_odds = ?, bet_type = ?, start_date = ?, end_date = ?, reward_amount = ?, reward_money = ?, added = ?, removed = ?, no_cash_out = ?, updated_at = ? WHERE id = ?',
-    args: [input.book, input.task, input.targetKind, input.target, input.sport, input.minOdds, input.betType, input.startDate, input.endDate, input.rewardAmount, input.rewardMoney, JSON.stringify(input.added), JSON.stringify(input.removed), input.noCashOut ? 1 : 0, at, existing.id],
-  });
+  const cols: [string, InValue][] = [...missionColumns(input), ['updated_at', at]];
+  await (await db()).execute({ sql: `UPDATE missions SET ${cols.map(([c]) => `${c} = ?`).join(', ')} WHERE id = ?`, args: [...cols.map(([, v]) => v), existing.id] });
   return (await getMission(existing.id)) ?? { ...existing, ...input, claimEntryId: existing.claimEntryId, updatedAt: at };
 }
 
