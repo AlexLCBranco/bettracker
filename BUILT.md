@@ -2,6 +2,10 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
+## 2026-12-29
+- BT-296 — A mission where cash-outs do not count (v0.340.0)
+  A tick in the mission form, "Cash-outs don't count": a bet you cash out leaves that mission by itself, and the card says "no cash-outs"; one added by hand still counts.
+
 ## 2026-12-28
 - BT-285 — A "Bigger" button on the ladder's climb (v0.339.0)
   "Bigger" at the top right of "The climb" opens it over the page, as large as the window allows, with its words and amounts larger too; Esc, a click outside or "Smaller" closes it.

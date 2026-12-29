@@ -36,20 +36,6 @@ Blocked: waits for gauntlet GT-145
 
 A batch from the owner (2026-12-28, Claude chat, 24 numbered notes with pictures of his live apps; the bettracker ones are below). His words are in quotes. Pictures are not in the repo: what they showed is written in each item.
 
-### BT-296 — A mission where cash-outs do not count
-**In short:** A tick in the mission form, "Cash-outs don't count", leaves cashed-out bets out of the mission by themselves.
-**Batch:** V
-**Why (owner, 2026-12-28, a mission he described):** "lets say i have to bet 50 bucks on the nba on odds 2+ where singles and combinations count where cash outs dont count done that u get 25 in bonus". Today only a void bet is left out (`matchesMission`, `src/lib/missions.ts`), so each cashed-out bet has to be taken off by hand.
-**What:**
-1. Where: `src/lib/missions.ts` (`Mission`, `validateMission`, `matchesMission`, `conditionsText`), the `missions` table in `src/lib/server/db.ts`, `MissionForm` in `src/app/(app)/missions/page.tsx`, the import and backup of missions.
-2. A new condition `noCashOut` (false on every mission already saved). The form: a tick box "Cash-outs don't count" in the Conditions row.
-3. On: a bet whose result is `cash-out` does not count by the rule. A pending bet counts, and stops counting the moment it is cashed out, so a mission can go from Done back to Active; a mission already claimed stays claimed.
-4. The hand still wins: a cashed-out bet added by hand counts.
-5. The card's "Only:" line says "no cash-outs".
-**Chosen in Claude chat, not yet confirmed by the owner:** a tick per mission, off by default (not a rule for every mission); a claimed mission never un-claims itself.
-**Tests:** unit: with the tick, a cash-out is out and the same bet pending is in; added by hand it is in. e2e: a mission of R$ 50 reaches Done on a bet, the bet is cashed out, the card is Active again at R$ 0.
-**Estimate:** build ~30 min · suite ~3 min
-
 A batch from the owner (2026-12-28, Claude chat): missions he described one by one, all hypothetical ("its all hypotheticals man let me just go through scenarios and u add dtuff to the backlog"), then a list of other kinds of missions books run, written by Claude from general knowledge and not checked against his books, to which he said "add all these in". His words are in quotes. Every new condition and target below is off / absent on the missions already saved, and the hand (bets put on or taken off a mission) still wins over every rule.
 
 ### BT-297 — A mission's minimum stake per bet

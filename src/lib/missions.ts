@@ -2,7 +2,7 @@
 // is from the bets already logged, and its reward goes into the bankroll once, when claimed.
 //
 // A bet counts by itself when it is REAL money at the mission's book, placed from the start to the end date (both
-// included), not void, and meets every condition set (sport on every leg, minimum total odds, bet type). Bookmaker
+// included), not void, and meets every condition set (sport on every leg, minimum total odds, bet type, no cash-outs). Bookmaker
 // rules are often odd, so any bet can be added to or taken off a mission by hand: `added` and `removed` are bet ids,
 // and the hand always wins over the rule.
 
@@ -27,6 +27,8 @@ export interface Mission {
   sport: string;
   minOdds: number | null;
   betType: BetType | null;
+  /** BT-296: a cashed-out bet does not count (false on every mission from before). */
+  noCashOut: boolean;
   startDate: string;
   endDate: string;
   rewardAmount: number;
@@ -90,16 +92,17 @@ export function validateMission(raw: unknown): ValidatedMission {
   const claimEntryId = typeof r.claimEntryId === 'string' && ID.test(r.claimEntryId) ? r.claimEntryId : null;
   return {
     ok: true,
-    value: { book, task, targetKind, target: targetKind === 'stake' ? round2(target) : target, sport: str(r.sport), minOdds, betType, startDate, endDate, rewardAmount: round2(rewardAmount), rewardMoney, added, removed, claimEntryId },
+    value: { book, task, targetKind, target: targetKind === 'stake' ? round2(target) : target, sport: str(r.sport), minOdds, betType, noCashOut: r.noCashOut === true, startDate, endDate, rewardAmount: round2(rewardAmount), rewardMoney, added, removed, claimEntryId },
   };
 }
 
 type MatchBet = Pick<Bet, 'id' | 'money' | 'book' | 'placedDate' | 'result' | 'odds' | 'type' | 'stake' | 'legs' | 'fromWin' | 'splitFrom'>;
-type Rule = Pick<Mission, 'book' | 'startDate' | 'endDate' | 'sport' | 'minOdds' | 'betType'>;
+type Rule = Pick<Mission, 'book' | 'startDate' | 'endDate' | 'sport' | 'minOdds' | 'betType' | 'noCashOut'>;
 
 /** The rule alone (no hand changes): does this bet count toward the mission? */
 export function matchesMission(m: Rule, b: MatchBet): boolean {
   if (b.money !== 'real' || b.result === 'void') return false;
+  if (m.noCashOut && b.result === 'cash-out') return false;
   if (normalize(b.book) !== normalize(m.book)) return false;
   if (b.placedDate < m.startDate || b.placedDate > m.endDate) return false;
   if (m.minOdds != null && b.odds < m.minOdds) return false;
@@ -204,6 +207,6 @@ export function progressText(m: Pick<Mission, 'targetKind' | 'target'>, p: Pick<
 }
 
 /** The conditions in words ("Basketball · odds 1.5 or more · solo bets"); "" when there are none. */
-export function conditionsText(m: Pick<Mission, 'sport' | 'minOdds' | 'betType'>): string {
-  return [m.sport, m.minOdds != null ? `odds ${m.minOdds} or more` : '', m.betType ? `${m.betType} bets` : ''].filter(Boolean).join(' · ');
+export function conditionsText(m: Pick<Mission, 'sport' | 'minOdds' | 'betType' | 'noCashOut'>): string {
+  return [m.sport, m.minOdds != null ? `odds ${m.minOdds} or more` : '', m.betType ? `${m.betType} bets` : '', m.noCashOut ? 'no cash-outs' : ''].filter(Boolean).join(' · ');
 }

@@ -57,6 +57,28 @@ describe('missions in the database', () => {
     expect(await db.listEntries()).toHaveLength(1);
   });
 
+  it('BT-296: "cash-outs do not count" is saved, edited, exported and imported', async () => {
+    const m = await db.createMission(input({ noCashOut: true }));
+    expect(await db.getMission(m.id)).toMatchObject({ noCashOut: true });
+    const parsed = parseImport(JSON.parse(JSON.stringify(buildExport([], '0.0.0', undefined, [], [], [], [{ ...m, id: 'm-strict' }]))));
+    if (!parsed.ok) throw new Error(parsed.error);
+    await db.importMissions(parsed.missions);
+    expect(await db.getMission('m-strict')).toMatchObject({ noCashOut: true });
+    expect(await db.updateMission(m, input())).toMatchObject({ noCashOut: false });
+    for (const id of [m.id, 'm-strict']) await db.deleteMission(id);
+  });
+
+  it('BT-296: a table from before gets the column, off on every mission in it', async () => {
+    const { createClient } = await import('@libsql/client');
+    const c = createClient({ url: `file:${join(dir, 'old.db').replace(/\\/g, '/')}` });
+    await db.migrate(c);
+    await c.execute('ALTER TABLE missions DROP COLUMN no_cash_out');
+    await c.execute("INSERT INTO missions (id, book, task, target_kind, target, start_date, end_date, reward_amount, created_at, updated_at) VALUES ('old', 'B', 't', 'stake', 10, '2026-12-01', '2026-12-10', 5, '', '')");
+    await db.migrate(c);
+    expect((await c.execute('SELECT no_cash_out FROM missions')).rows[0]).toMatchObject({ no_cash_out: 0 });
+    c.close();
+  });
+
   it('export → import: missions come along, the ones already here are left as they are', async () => {
     const here = await db.listMissions();
     const file = JSON.parse(JSON.stringify(buildExport([], '0.0.0', undefined, await db.listEntries(), [], [], [...here, { ...here[0]!, id: 'm-new', task: 'second', claimEntryId: null }])));

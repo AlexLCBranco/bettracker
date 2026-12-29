@@ -211,6 +211,7 @@ function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void }) {
   const [sport, setSport] = useState(edit?.sport ?? '');
   const [minOdds, setMinOdds] = useState(edit?.minOdds != null ? String(edit.minOdds) : '');
   const [betType, setBetType] = useState<BetType | ''>(edit?.betType ?? '');
+  const [noCashOut, setNoCashOut] = useState(edit?.noCashOut ?? false);
   const [start, setStart] = useState(formatDate(edit?.startDate ?? today));
   const [end, setEnd] = useState(formatDate(edit?.endDate ?? addDays(today, 7)));
   const [reward, setReward] = useState(edit ? String(edit.rewardAmount) : '');
@@ -240,7 +241,7 @@ function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void }) {
     setSaving(true);
     setError('');
     try {
-      await saveMission({ book: book.trim(), task: task.trim(), targetKind, target: t, sport: sport.trim(), minOdds: o, betType: betType || null, startDate: s, endDate: e, rewardAmount: r, rewardMoney }, edit?.id);
+      await saveMission({ book: book.trim(), task: task.trim(), targetKind, target: t, sport: sport.trim(), minOdds: o, betType: betType || null, noCashOut, startDate: s, endDate: e, rewardAmount: r, rewardMoney }, edit?.id);
       notify(edit ? 'Mission saved' : 'Mission added');
       onClose();
     } catch (err) {
@@ -324,6 +325,10 @@ function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void }) {
               ))}
             </select>
           </L>
+          <label className="col-span-3 flex w-fit items-center gap-2 text-sm text-zinc-300" title="A bet you cash out leaves the mission by itself; one added by hand still counts">
+            <input type="checkbox" checked={noCashOut} onChange={(e) => setNoCashOut(e.target.checked)} />
+            Cash-outs don&apos;t count
+          </label>
         </fieldset>
         {error && (
           <p role="alert" className="text-sm text-red-400">

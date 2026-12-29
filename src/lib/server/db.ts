@@ -216,7 +216,8 @@ const SCHEMA = [
     removed TEXT NOT NULL DEFAULT '[]',
     claim_entry_id TEXT,
     created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL
+    updated_at TEXT NOT NULL,
+    no_cash_out INTEGER NOT NULL DEFAULT 0
   )`,
   // BT-93: one note per day (the app's day, 'YYYY-MM-DD'); no row = no note
   `CREATE TABLE IF NOT EXISTS day_notes (
@@ -417,6 +418,9 @@ export async function migrate(c: Client): Promise<void> {
   if (!noteCols.has('label_link')) await addColumn(c, 'ALTER TABLE dutch_notes ADD COLUMN label_link TEXT');
   if (!noteCols.has('label_injury')) await addColumn(c, 'ALTER TABLE dutch_notes ADD COLUMN label_injury TEXT');
   if (!noteCols.has('label_reasons')) await addColumn(c, 'ALTER TABLE dutch_notes ADD COLUMN label_reasons TEXT');
+  // BT-296: 1 = cashed-out bets do not count toward the mission
+  const missionCols = new Set((await c.execute('PRAGMA table_info(missions)')).rows.map((r) => String(r.name)));
+  if (!missionCols.has('no_cash_out')) await addColumn(c, 'ALTER TABLE missions ADD COLUMN no_cash_out INTEGER NOT NULL DEFAULT 0');
   // BT-81: one day's bets and their groups are found without reading every bet
   await c.batch(
     ['CREATE INDEX IF NOT EXISTS bets_game_date ON bets (game_date)', 'CREATE INDEX IF NOT EXISTS bets_dutch ON bets (dutch_id)', 'CREATE INDEX IF NOT EXISTS bets_rollover ON bets (rollover_id)'],
@@ -1490,6 +1494,7 @@ function rowToMission(r: Row): Mission {
     sport: s(r.sport),
     minOdds: n(r.min_odds),
     betType: r.bet_type === 'solo' || r.bet_type === 'combination' ? r.bet_type : null,
+    noCashOut: Number(r.no_cash_out) === 1,
     startDate: s(r.start_date),
     endDate: s(r.end_date),
     rewardAmount: Number(r.reward_amount),
@@ -1503,8 +1508,8 @@ function rowToMission(r: Row): Mission {
 }
 
 const missionWrite = (m: Mission): InStatement => ({
-  sql: 'INSERT OR REPLACE INTO missions (id, book, task, target_kind, target, sport, min_odds, bet_type, start_date, end_date, reward_amount, reward_money, added, removed, claim_entry_id, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-  args: [m.id, m.book, m.task, m.targetKind, m.target, m.sport, m.minOdds, m.betType, m.startDate, m.endDate, m.rewardAmount, m.rewardMoney, JSON.stringify(m.added), JSON.stringify(m.removed), m.claimEntryId, m.createdAt, m.updatedAt],
+  sql: 'INSERT OR REPLACE INTO missions (id, book, task, target_kind, target, sport, min_odds, bet_type, start_date, end_date, reward_amount, reward_money, added, removed, claim_entry_id, created_at, updated_at, no_cash_out) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+  args: [m.id, m.book, m.task, m.targetKind, m.target, m.sport, m.minOdds, m.betType, m.startDate, m.endDate, m.rewardAmount, m.rewardMoney, JSON.stringify(m.added), JSON.stringify(m.removed), m.claimEntryId, m.createdAt, m.updatedAt, m.noCashOut ? 1 : 0],
 });
 
 /** Newest end date first. */
@@ -1530,8 +1535,8 @@ export async function createMission(input: MissionInput, restore?: { id: string;
 export async function updateMission(existing: Mission, input: MissionInput): Promise<Mission> {
   const at = new Date().toISOString();
   await (await db()).execute({
-    sql: 'UPDATE missions SET book = ?, task = ?, target_kind = ?, target = ?, sport = ?, min_odds = ?, bet_type = ?, start_date = ?, end_date = ?, reward_amount = ?, reward_money = ?, added = ?, removed = ?, updated_at = ? WHERE id = ?',
-    args: [input.book, input.task, input.targetKind, input.target, input.sport, input.minOdds, input.betType, input.startDate, input.endDate, input.rewardAmount, input.rewardMoney, JSON.stringify(input.added), JSON.stringify(input.removed), at, existing.id],
+    sql: 'UPDATE missions SET book = ?, task = ?, target_kind = ?, target = ?, sport = ?, min_odds = ?, bet_type = ?, start_date = ?, end_date = ?, reward_amount = ?, reward_money = ?, added = ?, removed = ?, no_cash_out = ?, updated_at = ? WHERE id = ?',
+    args: [input.book, input.task, input.targetKind, input.target, input.sport, input.minOdds, input.betType, input.startDate, input.endDate, input.rewardAmount, input.rewardMoney, JSON.stringify(input.added), JSON.stringify(input.removed), input.noCashOut ? 1 : 0, at, existing.id],
   });
   return (await getMission(existing.id)) ?? { ...existing, ...input, claimEntryId: existing.claimEntryId, updatedAt: at };
 }

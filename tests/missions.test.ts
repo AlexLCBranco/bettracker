@@ -1,6 +1,6 @@
 // BT-76: which bets count toward a mission, how far along it is, its state, and the bankroll entry a claim makes.
 import { describe, expect, it } from 'vitest';
-import { claimEntry, daysBetween, endingSoon, matchesMission, missionBets, missionMarks, missionProgress, timeLeftText, validateMission, type Mission } from '@/lib/missions';
+import { claimEntry, conditionsText, daysBetween, endingSoon, matchesMission, missionBets, missionMarks, missionProgress, timeLeftText, validateMission, type Mission } from '@/lib/missions';
 import { validateEntry } from '@/lib/bankroll';
 import { bet, leg } from './helpers';
 
@@ -13,6 +13,7 @@ const mission = (over: Partial<Mission> = {}): Mission => ({
   sport: '',
   minOdds: null,
   betType: null,
+  noCashOut: false,
   startDate: '2026-12-01',
   endDate: '2026-12-10',
   rewardAmount: 20,
@@ -95,6 +96,31 @@ describe('missionBets and missionProgress', () => {
   });
 });
 
+describe('BT-296: a mission where cash-outs do not count', () => {
+  const strict = mission({ target: 50, noCashOut: true });
+  const open = at({ id: 'a', stake: 50 });
+  const out = at({ id: 'a', stake: 50, result: 'cash-out', cashout: 40 });
+
+  it('a pending bet counts and stops counting once it is cashed out: Done goes back to Active', () => {
+    expect(missionProgress(strict, [open], '2026-12-07')).toMatchObject({ value: 50, state: 'done' });
+    expect(missionProgress(strict, [out], '2026-12-07')).toMatchObject({ value: 0, state: 'active' });
+    // without the tick a cash-out counts, as before
+    expect(missionProgress({ ...strict, noCashOut: false }, [out], '2026-12-07')).toMatchObject({ value: 50, state: 'done' });
+  });
+  it('added by hand it counts; a claimed mission stays claimed', () => {
+    expect(missionProgress({ ...strict, added: ['a'] }, [out], '2026-12-07')).toMatchObject({ value: 50, state: 'done' });
+    expect(missionProgress({ ...strict, claimEntryId: 'e1' }, [out], '2026-12-07').state).toBe('claimed');
+  });
+  it('the card says so; a mission saved without the field has it off', () => {
+    expect(conditionsText(mission({ minOdds: 2, noCashOut: true }))).toBe('odds 2 or more · no cash-outs');
+    expect(conditionsText(mission())).toBe('');
+    const { noCashOut, ...old } = strict;
+    expect(noCashOut).toBe(true);
+    expect(validateMission(old)).toMatchObject({ ok: true, value: { noCashOut: false } });
+    expect(validateMission(strict)).toMatchObject({ ok: true, value: { noCashOut: true } });
+  });
+});
+
 describe('time left', () => {
   it('daysBetween is plain calendar arithmetic, across months, years and leap days', () => {
     expect(daysBetween('2026-12-07', '2026-12-10')).toBe(3);
@@ -136,7 +162,7 @@ describe('validateMission and claimEntry', () => {
   const raw = { book: ' Bet365 ', task: ' bet R$ 100 on NBA ', target: 100, startDate: '2026-12-01', endDate: '2026-12-10', rewardAmount: 20 };
   it('fills the defaults: an amount staked, no conditions, a bonus reward, not claimed', () => {
     const v = validateMission(raw);
-    expect(v).toEqual({ ok: true, value: { book: 'Bet365', task: 'bet R$ 100 on NBA', targetKind: 'stake', target: 100, sport: '', minOdds: null, betType: null, startDate: '2026-12-01', endDate: '2026-12-10', rewardAmount: 20, rewardMoney: 'bonus', added: [], removed: [], claimEntryId: null } });
+    expect(v).toEqual({ ok: true, value: { book: 'Bet365', task: 'bet R$ 100 on NBA', targetKind: 'stake', target: 100, sport: '', minOdds: null, betType: null, noCashOut: false, startDate: '2026-12-01', endDate: '2026-12-10', rewardAmount: 20, rewardMoney: 'bonus', added: [], removed: [], claimEntryId: null } });
   });
   it('refuses what cannot be a mission', () => {
     const bad = (over: Record<string, unknown>) => validateMission({ ...raw, ...over }).ok;

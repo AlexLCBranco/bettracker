@@ -183,7 +183,7 @@ the whole website, but a redesign wider than a backlog item asks for is talked t
   a save that brings its own time keeps it, which is how undo puts the old one back. A skipped bet has none.
 - Analytics' "Part of game" (BT-140) is one block per sport (`partBySport` in `src/lib/analytics.ts`), the plain table with one sport only. A `sport` and a `part` filter together must match the same bet (`applyGroups`).
 - Missions (BT-76, `src/lib/missions.ts`, page `/missions`, table `missions`): a bet counts by itself when it is real
-  money at the mission's book, placed from the start to the end date, not void, and meets the conditions set; bets put
+  money at the mission's book, placed from the start to the end date, not void, and meets the conditions set (`noCashOut`, BT-296: a cashed-out bet is out); bets put
   on or taken off by hand always win over the rule. A claim inserts the reward into the bankroll once
   (`claimMission` in `src/lib/server/db.ts`); missions never change the Bets or Analytics totals.
 - Bet cards for the gauntlet whiteboard (BT-81, BT-82). What a card says: `betCards` in `src/lib/cards.ts`, the one
