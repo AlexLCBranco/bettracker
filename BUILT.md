@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-29
+- The mission window keeps what you typed (v0.359.1)
+  Once something is typed, a click outside the window does nothing, and Esc or Cancel asks before throwing it away.
 - BT-317 — CalendarKit's month pop-up picks the panel's day (v0.359.0)
   The panel's date box is now "‹", a calendar button, "›" and "Today": the button opens a month to click a day in, with a green dot on the days with a bet.
 - BT-316 — The panel's date in large type (v0.358.2)
