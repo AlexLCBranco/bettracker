@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-29
+- BT-304 — A mission whose target is a deposit (v0.347.0)
+  A new target type, "Amount deposited": the bar fills from the real money you insert at that book in the Bankroll; a mission's own reward never counts as a deposit.
 - BT-303 — A mission whose target is days in a row (v0.346.0)
   A new target type, "Days in a row": the bar shows your longest run of days with a counting bet, and the card says "bet today to keep it" when the run needs one today.
 - BT-302 — A mission whose target is bets won (v0.345.0)

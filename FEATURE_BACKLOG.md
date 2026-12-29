@@ -38,17 +38,6 @@ A batch from the owner (2026-12-28, Claude chat, 24 numbered notes with pictures
 
 A batch from the owner (2026-12-28, Claude chat): missions he described one by one, all hypothetical ("its all hypotheticals man let me just go through scenarios and u add dtuff to the backlog"), then a list of other kinds of missions books run, written by Claude from general knowledge and not checked against his books, to which he said "add all these in". His words are in quotes. Every new condition and target below is off / absent on the missions already saved, and the hand (bets put on or taken off a mission) still wins over every rule.
 
-### BT-304 — A mission whose target is a deposit
-**In short:** A target type "Amount deposited": the bar fills from the real money put into that book in the Bankroll.
-**Batch:** X
-**Why (Claude's list, owner: "add all these in"):** "Deposit: deposit 100, get 50". Today targets are stake or number of bets only.
-**What:**
-1. `deposit` (R$): the value is the sum of the bankroll's real-money entries going in at the mission's book, dated inside the mission's dates (`src/lib/bankroll.ts`). Left out: a mission's own claim (`claimEntryId`) and every entry the app makes by itself (read `bankroll.ts` for them first): only money he inserted.
-2. Such a mission has no conditions and no list of bets: those boxes and the "bets count" line are not drawn. The page needs the bankroll's entries, already in `useApp`.
-3. The card: "R$ 100,00 of R$ 100,00 deposited".
-**Tests:** unit: an entry before, inside and after the dates; another book; a claim's entry. e2e: insert R$ 100 at the book → Done.
-**Estimate:** build ~30 min · suite ~3 min
-
 ### BT-301 — A league on football picks, and "only this league" on a mission
 **In short:** A pick gets an optional League box, and a mission a League condition, so "Premier League only" counts by itself.
 **Batch:** Y

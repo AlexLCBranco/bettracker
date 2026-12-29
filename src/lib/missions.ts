@@ -7,7 +7,7 @@
 // and the hand always wins over the rule.
 
 import { normalize } from './autocomplete';
-import type { EntryInput } from './bankroll';
+import type { EntryInput, MoneyEntry } from './bankroll';
 import { formatDate, isValidISODate } from './dates';
 import { formatMoney, ownStake } from './money';
 import { situationOf } from './situation';
@@ -15,9 +15,9 @@ import { BET_TYPES, MONEY, SITUATIONS, type Bet, type BetType, type Money, type 
 import { isVoid } from './voidLegs';
 import { legsGames, watchKey } from './watched';
 
-export const TARGET_KINDS = ['stake', 'bets', 'won', 'streak'] as const;
+export const TARGET_KINDS = ['stake', 'bets', 'won', 'streak', 'deposit'] as const;
 /** stake: an amount staked in all; bets: a number of bets; won: how many of them won (BT-302);
- * streak: days in a row with one (BT-303). */
+ * streak: days in a row with one (BT-303); deposit: real money he put into the book, no bet at all (BT-304). */
 export type TargetKind = (typeof TARGET_KINDS)[number];
 
 /** BT-300: which bets count by their money. Never a hypothetical one. */
@@ -77,9 +77,19 @@ const ids = (v: unknown): string[] => (Array.isArray(v) ? [...new Set(v.filter((
 
 export type ValidatedMission = { ok: true; value: MissionInput } | { ok: false; error: string };
 
+/** BT-304: a deposit mission has no bets, so nothing that says which ones count is kept on it. */
+function withoutBets(r: Record<string, unknown>): Record<string, unknown> {
+  const out = { ...r };
+  for (const k of ['counts', 'sport', 'minOdds', 'betType', 'noCashOut', 'minStake', 'minLegs', 'minLegOdds', 'situation', 'market', 'game', 'gameDate', 'added', 'removed']) delete out[k];
+  return out;
+}
+
+/** The targets that are amounts of money; the others are whole numbers. */
+const isAmount = (k: TargetKind) => k === 'stake' || k === 'deposit';
+
 export function validateMission(raw: unknown): ValidatedMission {
   if (!raw || typeof raw !== 'object') return { ok: false, error: 'Mission must be an object' };
-  const r = raw as Record<string, unknown>;
+  const r = (raw as { targetKind?: unknown }).targetKind === 'deposit' ? withoutBets(raw as Record<string, unknown>) : (raw as Record<string, unknown>);
   const book = str(r.book);
   if (!book) return { ok: false, error: 'A mission needs a book' };
   const task = str(r.task).slice(0, 200);
@@ -87,10 +97,10 @@ export function validateMission(raw: unknown): ValidatedMission {
   const counts = (r.counts ?? 'real') as MissionCounts;
   if (!MISSION_COUNTS.includes(counts)) return { ok: false, error: 'The bets that count must be real money, bonus money or both' };
   const targetKind = (r.targetKind ?? 'stake') as TargetKind;
-  if (!TARGET_KINDS.includes(targetKind)) return { ok: false, error: 'Target must be an amount staked, a number of bets, a number of bets won or a number of days in a row' };
+  if (!TARGET_KINDS.includes(targetKind)) return { ok: false, error: 'Target must be an amount staked, a number of bets, a number of bets won, a number of days in a row or an amount deposited' };
   const target = num(r.target);
   if (target == null || target <= 0) return { ok: false, error: 'Target must be a number above 0' };
-  if (targetKind !== 'stake' && !Number.isInteger(target)) return { ok: false, error: `A number of ${targetKind === 'streak' ? 'days' : 'bets'} must be a whole number` };
+  if (!isAmount(targetKind) && !Number.isInteger(target)) return { ok: false, error: `A number of ${targetKind === 'streak' ? 'days' : 'bets'} must be a whole number` };
   let minOdds: number | null = null;
   if (r.minOdds != null && r.minOdds !== '') {
     minOdds = num(r.minOdds);
@@ -137,7 +147,7 @@ export function validateMission(raw: unknown): ValidatedMission {
   const claimEntryId = typeof r.claimEntryId === 'string' && ID.test(r.claimEntryId) ? r.claimEntryId : null;
   return {
     ok: true,
-    value: { book, counts, task, targetKind, target: targetKind === 'stake' ? round2(target) : target, sport: str(r.sport), minOdds, betType, noCashOut: r.noCashOut === true, minStake, minLegs, minLegOdds, situation, market: str(r.market), game, gameDate, startDate, endDate, rewardAmount: round2(rewardAmount), rewardMoney, added, removed, claimEntryId },
+    value: { book, counts, task, targetKind, target: isAmount(targetKind) ? round2(target) : target, sport: str(r.sport), minOdds, betType, noCashOut: r.noCashOut === true, minStake, minLegs, minLegOdds, situation, market: str(r.market), game, gameDate, startDate, endDate, rewardAmount: round2(rewardAmount), rewardMoney, added, removed, claimEntryId },
   };
 }
 
@@ -211,7 +221,7 @@ export function daysBetween(from: string, to: string): number {
 
 export interface MissionProgress<B = MatchBet> {
   bets: B[];
-  /** So far, in what the target counts: staked, bets, bets won, days in a row. */
+  /** So far, in what the target counts: staked, bets, bets won, days in a row, deposited. */
   value: number;
   /** What is still missing (0 once met). */
   left: number;
@@ -228,6 +238,19 @@ export interface MissionProgress<B = MatchBet> {
 
 /** How many bets these are: the parts of a split shot are one. */
 const betCount = (bets: MatchBet[]) => new Set(bets.map((b) => b.splitFrom?.bet ?? b.id)).size;
+
+/** How the note of a claim's entry starts: how one is known once its mission is deleted. */
+const CLAIM_NOTE = 'Mission: ';
+
+/** BT-304: the real money he put in himself, among the bankroll's entries: a claim is the one entry the app makes. */
+export function ownDeposits(entries: MoneyEntry[], missions: Pick<Mission, 'claimEntryId'>[]): MoneyEntry[] {
+  const claims = new Set(missions.map((m) => m.claimEntryId));
+  return entries.filter((e) => e.money === 'real' && e.direction === 'in' && !claims.has(e.id) && !e.note.startsWith(CLAIM_NOTE));
+}
+
+/** What went into the mission's book inside its dates. */
+const depositedOf = (m: Mission, deposits: MoneyEntry[]) =>
+  round2(deposits.filter((e) => normalize(e.book) === normalize(m.book) && e.date >= m.startDate && e.date <= m.endDate).reduce((s, e) => s + e.amount, 0));
 
 /**
  * BT-303: the longest run of days, inside the mission's dates, with a counting bet placed on each. `open`: a run that
@@ -249,23 +272,24 @@ function streakOf(m: Pick<Mission, 'startDate' | 'endDate'>, mine: MatchBet[], t
 }
 
 /** What the counting bets add to the target. Won is a plain win only: no half win, no cash-out. */
-function valueOf(kind: Exclude<TargetKind, 'streak'>, mine: MatchBet[]): number {
+function valueOf(kind: Exclude<TargetKind, 'streak' | 'deposit'>, mine: MatchBet[]): number {
   if (kind === 'bets') return betCount(mine);
   if (kind === 'won') return betCount(mine.filter((b) => b.result === 'won'));
   // BT-138: a dutch's win put on a ladder is not staked a second time
   return round2(mine.reduce((s, b) => s + ownStake(b), 0));
 }
 
-export function missionProgress<B extends MatchBet>(m: Mission, bets: B[], today: string): MissionProgress<B> {
-  const mine = missionBets(m, bets);
+/** `deposits`: what `ownDeposits` gives; only a deposit mission reads it. */
+export function missionProgress<B extends MatchBet>(m: Mission, bets: B[], today: string, deposits: MoneyEntry[] = []): MissionProgress<B> {
+  const mine = m.targetKind === 'deposit' ? [] : missionBets(m, bets);
   const streak = streakOf(m, mine, today);
-  const value = m.targetKind === 'streak' ? streak.days : valueOf(m.targetKind, mine);
+  const value = m.targetKind === 'deposit' ? depositedOf(m, deposits) : m.targetKind === 'streak' ? streak.days : valueOf(m.targetKind, mine);
   const met = value >= m.target;
   const state: MissionState = m.claimEntryId ? 'claimed' : met ? 'done' : today > m.endDate ? 'expired' : 'active';
   return {
     bets: mine,
     value,
-    left: met ? 0 : m.targetKind === 'stake' ? round2(m.target - value) : m.target - value,
+    left: met ? 0 : round2(m.target - value),
     ratio: Math.min(1, value / m.target),
     state,
     daysLeft: daysBetween(today, m.endDate),
@@ -289,9 +313,10 @@ export function timeLeftText(p: Pick<MissionProgress, 'daysLeft' | 'notStarted'>
 export const ENDING_SOON_DAYS = 2;
 
 /** Active missions already running whose end is near and whose target is not met. Soonest first. */
-export function endingSoon(missions: Mission[], bets: MatchBet[], today: string, within = ENDING_SOON_DAYS): { mission: Mission; progress: MissionProgress }[] {
+export function endingSoon(missions: Mission[], bets: MatchBet[], today: string, entries: MoneyEntry[] = [], within = ENDING_SOON_DAYS): { mission: Mission; progress: MissionProgress }[] {
+  const deposits = ownDeposits(entries, missions);
   return missions
-    .map((mission) => ({ mission, progress: missionProgress(mission, bets, today) }))
+    .map((mission) => ({ mission, progress: missionProgress(mission, bets, today, deposits) }))
     .filter((x) => x.progress.state === 'active' && !x.progress.notStarted && x.progress.daysLeft <= within)
     .sort((a, b) => a.progress.daysLeft - b.progress.daysLeft);
 }
@@ -309,21 +334,23 @@ export function missionMarks(missions: Mission[], bets: MatchBet[], today: strin
 
 /** The bankroll entry a claim inserts: the reward, at the mission's book, as its money type. */
 export function claimEntry(m: Pick<Mission, 'book' | 'task' | 'rewardAmount' | 'rewardMoney'>, date: string): EntryInput {
-  return { money: m.rewardMoney, direction: 'in', amount: m.rewardAmount, book: m.book, date, note: `Mission: ${m.task}`.slice(0, 200), expiry: null };
+  return { money: m.rewardMoney, direction: 'in', amount: m.rewardAmount, book: m.book, date, note: `${CLAIM_NOTE}${m.task}`.slice(0, 200), expiry: null };
 }
 
 /** What a mission's amounts are written in: B$ when only bonus bets count. */
 const amountMoney = (m: Pick<Mission, 'counts'>): Money => (m.counts === 'bonus' ? 'bonus' : 'real');
 
-/** "R$ 60,00 of R$ 100,00", "2 of 5 bets", "2 of 3 bets won" or "2 of 3 days in a row". */
+/** "R$ 60,00 of R$ 100,00", "2 of 5 bets", "2 of 3 bets won", "2 of 3 days in a row" or "R$ 60,00 of R$ 100,00 deposited". */
 export function progressText(m: Pick<Mission, 'targetKind' | 'target' | 'counts'>, p: Pick<MissionProgress, 'value'>): string {
   if (m.targetKind === 'streak') return `${p.value} of ${m.target} ${m.target === 1 ? 'day' : 'days'} in a row`;
   if (m.targetKind === 'bets' || m.targetKind === 'won') return `${p.value} of ${m.target} ${m.target === 1 ? 'bet' : 'bets'}${m.targetKind === 'won' ? ' won' : ''}`;
-  return `${formatMoney(p.value, amountMoney(m))} of ${formatMoney(m.target, amountMoney(m))}`;
+  return `${formatMoney(p.value, amountMoney(m))} of ${formatMoney(m.target, amountMoney(m))}${m.targetKind === 'deposit' ? ' deposited' : ''}`;
 }
 
-/** The money of the bets that fill these missions, for the page's own sentence. */
-export function countsText(missions: Pick<Mission, 'counts'>[]): string {
+/** What fills these missions, for the page's own sentence: "real-money bets", "real-money bets and deposits". */
+export function countsText(missions: (Pick<Mission, 'counts'> & { targetKind?: TargetKind })[]): string {
+  const onBets = missions.filter((m) => m.targetKind !== 'deposit');
+  if (onBets.length < missions.length) return onBets.length ? `${countsText(onBets)} and deposits` : 'deposits';
   const any = (c: MissionCounts) => missions.some((m) => m.counts === c);
   if (any('both') || (any('bonus') && any('real'))) return 'real-money and bonus-money bets';
   return any('bonus') ? 'bonus-money bets' : 'real-money bets';

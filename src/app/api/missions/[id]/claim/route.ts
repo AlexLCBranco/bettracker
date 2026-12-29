@@ -1,8 +1,8 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { validateEntry } from '@/lib/bankroll';
 import { isValidISODate } from '@/lib/dates';
-import { claimEntry, missionProgress } from '@/lib/missions';
-import { claimMission, getMission, listBets, unclaimMission } from '@/lib/server/db';
+import { claimEntry, missionProgress, ownDeposits } from '@/lib/missions';
+import { claimMission, getMission, listBets, listEntries, listMissions, unclaimMission } from '@/lib/server/db';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,7 +18,9 @@ export async function POST(request: NextRequest, ctx: RouteContext<'/api/mission
   const date = typeof body?.date === 'string' ? body.date : '';
   if (!isValidISODate(date)) return NextResponse.json({ error: 'Date must be a valid date' }, { status: 400 });
   if (mission.claimEntryId) return NextResponse.json({ error: 'This mission is already claimed' }, { status: 409 });
-  if (missionProgress(mission, await listBets(), date).state !== 'done') return NextResponse.json({ error: 'The target is not met yet' }, { status: 400 });
+  const onDeposit = mission.targetKind === 'deposit';
+  const deposits = onDeposit ? ownDeposits(await listEntries(), await listMissions()) : [];
+  if (missionProgress(mission, onDeposit ? [] : await listBets(), date, deposits).state !== 'done') return NextResponse.json({ error: 'The target is not met yet' }, { status: 400 });
   const reward = validateEntry(claimEntry(mission, date));
   if (!reward.ok) return NextResponse.json({ error: reward.error }, { status: 400 });
   const done = await claimMission(id, reward.value);

@@ -1,7 +1,7 @@
 // BT-76: which bets count toward a mission, how far along it is, its state, and the bankroll entry a claim makes.
 import { describe, expect, it } from 'vitest';
-import { claimEntry, conditionsText, countsText, daysBetween, endingSoon, matchesMission, missionBets, missionMarks, missionProgress, progressText, timeLeftText, validateMission, type Mission } from '@/lib/missions';
-import { validateEntry } from '@/lib/bankroll';
+import { claimEntry, conditionsText, countsText, daysBetween, endingSoon, matchesMission, missionBets, missionMarks, missionProgress, ownDeposits, progressText, timeLeftText, validateMission, type Mission } from '@/lib/missions';
+import { validateEntry, type MoneyEntry } from '@/lib/bankroll';
 import { bet, leg } from './helpers';
 
 const mission = (over: Partial<Mission> = {}): Mission => ({
@@ -344,6 +344,38 @@ describe('BT-303: days in a row', () => {
   it('the target is a whole number', () => {
     expect(validateMission({ ...run3, target: 1.5 })).toEqual({ ok: false, error: 'A number of days must be a whole number' });
     expect(validateMission(run3)).toMatchObject({ ok: true, value: { targetKind: 'streak' } });
+  });
+});
+
+describe('BT-304: an amount deposited', () => {
+  const put = mission({ targetKind: 'deposit', target: 100 });
+  const entry = (over: Partial<MoneyEntry> = {}): MoneyEntry => ({ id: 'e', money: 'real', direction: 'in', amount: 60, book: 'Bet365', date: '2026-12-03', note: '', expiry: null, createdAt: '', updatedAt: '', ...over });
+  const p = (entries: MoneyEntry[], missions: Mission[] = [put], today = '2026-12-05') => missionProgress(put, [at({ stake: 500 })], today, ownDeposits(entries, missions));
+  it('the real money put into that book inside the dates, both included; no bet counts', () => {
+    expect(p([])).toMatchObject({ value: 0, left: 100, bets: [], state: 'active' });
+    const dates = ['2026-11-30', '2026-12-01', '2026-12-10', '2026-12-11'].map((date) => entry({ id: date, date, amount: 30.1, book: ' bet365' }));
+    expect(p(dates)).toMatchObject({ value: 60.2, left: 39.8 });
+    expect(p([entry(), entry({ id: 'e2', amount: 40 })])).toMatchObject({ value: 100, left: 0, state: 'done' });
+    expect(progressText(put, p([entry()])).replace(/\s/g, ' ')).toBe('R$ 60,00 of R$ 100,00 deposited');
+  });
+  it('another book, a take-out, bonus and paper money are not deposits', () => {
+    expect(p([entry({ book: 'Betano' }), entry({ direction: 'out' }), entry({ money: 'bonus' }), entry({ money: 'hypothetical' })]).value).toBe(0);
+  });
+  it("a claim's entry is not one: its own, another mission's, or a deleted one's", () => {
+    const claimed = mission({ id: 'other', claimEntryId: 'claim', rewardMoney: 'real' });
+    expect(p([entry({ id: 'claim', note: 'renamed' })], [put, claimed]).value).toBe(0);
+    expect(p([entry({ ...claimEntry(claimed, '2026-12-03') })], [put]).value).toBe(0);
+  });
+  it('has no conditions, whatever was sent, and marks no bet', () => {
+    const v = validateMission({ ...put, target: 99.999, counts: 'bonus', sport: 'NBA', minOdds: 0.5, minStake: 10, noCashOut: true, market: 'x', added: ['a'], removed: ['b'] });
+    expect(v).toMatchObject({ ok: true, value: { targetKind: 'deposit', target: 100, counts: 'real', sport: '', minOdds: null, minStake: null, noCashOut: false, market: '', added: [], removed: [] } });
+    expect(v.ok && conditionsText(v.value)).toBe('');
+    expect(missionMarks([put], [at({ id: 'a' })], '2026-12-05').size).toBe(0);
+  });
+  it('the top bar reads the deposits too, and the page says what fills them', () => {
+    expect(endingSoon([put], [], '2026-12-10', [entry()])[0]?.progress.value).toBe(60);
+    expect(endingSoon([put], [], '2026-12-10', [entry({ amount: 100 })])).toEqual([]);
+    expect([countsText([put]), countsText([put, mission()])]).toEqual(['deposits', 'real-money bets and deposits']);
   });
 });
 

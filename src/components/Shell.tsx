@@ -97,14 +97,14 @@ const LINKS = [
 ];
 
 function Frame({ children }: { children: ReactNode }) {
-  const { bets, missions, openNew, form, dutchForm, toast, loadError, moneyForm, openMoney, undo, lastUndo } = useApp();
+  const { bets, missions, entries, openNew, form, dutchForm, toast, loadError, moneyForm, openMoney, undo, lastUndo } = useApp();
   const path = usePathname();
   const onPage = (href: string) => path === href || (href !== '/' && path.startsWith(`${href}/`));
   const due = useMemo(() => settleCount(bets, todayISO()), [bets]);
   const pending = useMemo(() => countBets(bets).pending, [bets]);
   // BT-76: missions close to their end with work left
   const today = todayISO();
-  const ending = useMemo(() => endingSoon(missions, bets, today), [missions, bets, today]);
+  const ending = useMemo(() => endingSoon(missions, bets, today, entries), [missions, bets, today, entries]);
   const [scope, setScope] = useMoneyScope();
   const [unitsView, setUnitsView] = useUnitsView();
 

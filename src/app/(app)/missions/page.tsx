@@ -10,7 +10,7 @@ import { DateField } from '@/components/DateField';
 import { MONEY_OPTION_LABEL, MONEY_TEXT } from '@/components/moneyStyle';
 import { addDays, formatDate, parseDateInput, todayISO } from '@/lib/dates';
 import { betLabel } from '@/lib/dutch';
-import { conditionsText, COUNTS_LABEL, countsText, MISSION_COUNTS, missionProgress, progressText, STATE_LABEL, timeLeftText, type Mission, type MissionCounts, type MissionInput, type MissionProgress, type MissionState, type TargetKind } from '@/lib/missions';
+import { conditionsText, COUNTS_LABEL, countsText, MISSION_COUNTS, missionProgress, ownDeposits, progressText, STATE_LABEL, timeLeftText, type Mission, type MissionCounts, type MissionInput, type MissionProgress, type MissionState, type TargetKind } from '@/lib/missions';
 import { formatMoney, parseNumber } from '@/lib/money';
 import { SITUATION_VIEW_LABEL } from '@/lib/situation';
 import { BET_TYPES, MONEY, RESULT_LABEL, SITUATIONS, type Bet, type BetType, type Money, type Situation } from '@/lib/types';
@@ -24,16 +24,17 @@ const STATE_STYLE: Record<MissionState, string> = {
 const STATE_ORDER: MissionState[] = ['done', 'active', 'claimed', 'expired'];
 
 export default function MissionsPage() {
-  const { missions, bets, loaded } = useApp();
+  const { missions, bets, entries, loaded } = useApp();
   const [form, setForm] = useState<{ edit?: Mission; key: number } | null>(null);
   const today = todayISO();
+  const deposits = useMemo(() => ownDeposits(entries, missions), [entries, missions]);
   const rows = useMemo(
     () =>
       missions
-        .map((m) => ({ m, p: missionProgress(m, bets, today) }))
+        .map((m) => ({ m, p: missionProgress(m, bets, today, deposits) }))
         // what needs something first: done (claim it), then active by nearest end, then the finished ones
         .sort((a, b) => STATE_ORDER.indexOf(a.p.state) - STATE_ORDER.indexOf(b.p.state) || (a.p.state === 'active' ? a.p.daysLeft - b.p.daysLeft : b.p.daysLeft - a.p.daysLeft)),
-    [missions, bets, today],
+    [missions, bets, today, deposits],
   );
   if (!loaded) return <p className="py-10 text-center text-sm text-zinc-500">Loading…</p>;
   return (
@@ -150,12 +151,14 @@ function MissionCard({ m, p, today, onEdit }: { m: Mission; p: MissionProgress<B
             {p.keepToday && <span className="text-amber-300"> · bet today to keep it</span>}
             {p.state !== 'claimed' && ` · ${timeLeftText(p, m, today)}`}
           </span>
-          <button className="text-zinc-400 hover:text-white" aria-expanded={open} onClick={() => setOpen((o) => !o)} data-testid="mission-bets-toggle">
-            {open ? '▾' : '▸'} {p.bets.length} {p.bets.length === 1 ? 'bet counts' : 'bets count'}
-          </button>
+          {m.targetKind !== 'deposit' && (
+            <button className="text-zinc-400 hover:text-white" aria-expanded={open} onClick={() => setOpen((o) => !o)} data-testid="mission-bets-toggle">
+              {open ? '▾' : '▸'} {p.bets.length} {p.bets.length === 1 ? 'bet counts' : 'bets count'}
+            </button>
+          )}
         </div>
       </div>
-      {open && (
+      {open && m.targetKind !== 'deposit' && (
         <div className="space-y-2 border-t border-zinc-800 pt-2 text-xs" data-testid="mission-bets">
           {p.bets.length === 0 && <p className="text-zinc-500">No bet counts yet.</p>}
           <ul className="space-y-0.5">
@@ -206,7 +209,7 @@ function MissionCard({ m, p, today, onEdit }: { m: Mission; p: MissionProgress<B
   );
 }
 
-const TARGET_LABEL: Record<TargetKind, string> = { stake: 'Amount staked (R$)', bets: 'Number of bets', won: 'Bets won', streak: 'Days in a row' };
+const TARGET_LABEL: Record<TargetKind, string> = { stake: 'Amount staked (R$)', bets: 'Number of bets', won: 'Bets won', streak: 'Days in a row', deposit: 'Amount deposited (R$)' };
 
 function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void }) {
   const { saveMission, suggestFor, listFor, defaults, notify } = useApp();
@@ -240,21 +243,24 @@ function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void }) {
     return () => document.removeEventListener('keydown', esc);
   }, [onClose]);
 
+  // BT-304: no bets, so no boxes about which ones count, and what is typed in them is not saved
+  const deposit = targetKind === 'deposit';
   const save = async () => {
     if (saving) return;
+    const cond = (text: string) => (deposit ? '' : text.trim());
     if (!book.trim()) return setError('A mission needs a book');
     if (!task.trim()) return setError('Say what the mission asks for');
     const t = parseNumber(target);
     if (t == null || t <= 0) return setError('Target must be a number above 0');
-    const o = minOdds.trim() ? parseNumber(minOdds) : null;
-    if (minOdds.trim() && (o == null || o <= 1)) return setError('Minimum total odds must be a decimal above 1');
-    const ms = minStake.trim() ? parseNumber(minStake) : null;
-    if (minStake.trim() && (ms == null || ms <= 0)) return setError('Minimum stake must be a number above 0');
-    const nl = minLegs.trim() ? parseNumber(minLegs) : null;
-    if (minLegs.trim() && (nl == null || nl < 2 || !Number.isInteger(nl))) return setError('The number of selections must be a whole number, 2 or more');
-    const lo = minLegOdds.trim() ? parseNumber(minLegOdds) : null;
-    if (minLegOdds.trim() && (lo == null || lo <= 1)) return setError("Each selection's odds must be a decimal above 1");
-    const gd = gameDate.trim() ? parseDateInput(gameDate) : '';
+    const o = cond(minOdds) ? parseNumber(minOdds) : null;
+    if (cond(minOdds) && (o == null || o <= 1)) return setError('Minimum total odds must be a decimal above 1');
+    const ms = cond(minStake) ? parseNumber(minStake) : null;
+    if (cond(minStake) && (ms == null || ms <= 0)) return setError('Minimum stake must be a number above 0');
+    const nl = cond(minLegs) ? parseNumber(minLegs) : null;
+    if (cond(minLegs) && (nl == null || nl < 2 || !Number.isInteger(nl))) return setError('The number of selections must be a whole number, 2 or more');
+    const lo = cond(minLegOdds) ? parseNumber(minLegOdds) : null;
+    if (cond(minLegOdds) && (lo == null || lo <= 1)) return setError("Each selection's odds must be a decimal above 1");
+    const gd = cond(gameDate) ? parseDateInput(gameDate) : '';
     if (gd == null) return setError('The game date must be dd/mm/yyyy');
     if (gd && !game.trim()) return setError('Say which game, or take the game date off');
     const s = parseDateInput(start);
@@ -290,19 +296,21 @@ function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void }) {
       >
         <h2 className="text-lg font-semibold">{title}</h2>
         <div className="grid grid-cols-2 gap-3">
-          <div className="grid grid-cols-2 gap-3">
+          <div className={deposit ? '' : 'grid grid-cols-2 gap-3'}>
             <L label="Book *">
               <Autocomplete value={book} onChange={setBook} openList={() => listFor('book')} getSuggestions={(q) => suggestFor('book', q)} aria-label="Book" autoFocus={!edit} />
             </L>
-            <L label="Bets that count">
-              <select className="field" value={counts} onChange={(e) => setCounts(e.target.value as MissionCounts)} aria-label="Bets that count" title="Which bets fill the mission by themselves: a bonus rollover is often played with the bonus itself">
-                {MISSION_COUNTS.map((c) => (
-                  <option key={c} value={c}>
-                    {COUNTS_LABEL[c]}
-                  </option>
-                ))}
-              </select>
-            </L>
+            {!deposit && (
+              <L label="Bets that count">
+                <select className="field" value={counts} onChange={(e) => setCounts(e.target.value as MissionCounts)} aria-label="Bets that count" title="Which bets fill the mission by themselves: a bonus rollover is often played with the bonus itself">
+                  {MISSION_COUNTS.map((c) => (
+                    <option key={c} value={c}>
+                      {COUNTS_LABEL[c]}
+                    </option>
+                  ))}
+                </select>
+              </L>
+            )}
           </div>
           <L label="Reward *">
             <div className="flex gap-2">
@@ -323,14 +331,14 @@ function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void }) {
         <div className="grid grid-cols-2 gap-3">
           <L label="Target *">
             <div className="flex gap-2">
-              <select className="field w-48" value={targetKind} onChange={(e) => setTargetKind(e.target.value as TargetKind)} aria-label="Target type">
+              <select className="field w-52" value={targetKind} onChange={(e) => setTargetKind(e.target.value as TargetKind)} aria-label="Target type">
                 {(Object.keys(TARGET_LABEL) as TargetKind[]).map((k) => (
                   <option key={k} value={k}>
                     {k === 'stake' && counts === 'bonus' ? 'Amount staked (B$)' : TARGET_LABEL[k]}
                   </option>
                 ))}
               </select>
-              <input className="field" inputMode="decimal" value={target} onChange={(e) => setTarget(e.target.value)} aria-label="Target" placeholder={targetKind === 'stake' ? '100' : targetKind === 'streak' ? '3' : '5'} />
+              <input className="field" inputMode="decimal" value={target} onChange={(e) => setTarget(e.target.value)} aria-label="Target" placeholder={targetKind === 'stake' || deposit ? '100' : targetKind === 'streak' ? '3' : '5'} />
             </div>
           </L>
           <div className="grid grid-cols-2 gap-3">
@@ -342,57 +350,59 @@ function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void }) {
             </L>
           </div>
         </div>
-        <fieldset className="grid grid-cols-4 gap-3">
-          <legend className="mb-1 text-xs text-zinc-500">Conditions (optional): only bets that meet them count</legend>
-          <L label="Sport">
-            <Autocomplete value={sport} onChange={setSport} getSuggestions={(q) => suggestFor('sport', q)} aria-label="Sport" />
-          </L>
-          <L label="Market">
-            <Autocomplete value={market} onChange={setMarket} openList={() => listFor('market', sport, game)} getSuggestions={(q) => suggestFor('market', q, sport, game)} aria-label="Market" />
-          </L>
-          <L label="Game">
-            <Autocomplete value={game} onChange={setGame} getSuggestions={(q) => suggestFor('game', q, sport)} aria-label="Game" />
-          </L>
-          <L label="Game date">
-            <DateField value={gameDate} onChange={setGameDate} aria-label="Game date" placeholder="any" title="The date of that game; empty: whatever its date" />
-          </L>
-          <L label="Pregame or live">
-            <select className="field" value={situation} onChange={(e) => setSituation(e.target.value as Situation | '')} aria-label="Pregame or live">
-              <option value="">Any</option>
-              {SITUATIONS.map((x) => (
-                <option key={x} value={x}>
-                  {SITUATION_VIEW_LABEL[x]}
-                </option>
-              ))}
-            </select>
-          </L>
-          <L label="Minimum total odds">
-            <input className="field" inputMode="decimal" value={minOdds} onChange={(e) => setMinOdds(e.target.value)} aria-label="Minimum total odds" placeholder="1.5" />
-          </L>
-          <L label="Minimum stake per bet">
-            <input className="field" inputMode="decimal" value={minStake} onChange={(e) => setMinStake(e.target.value)} aria-label="Minimum stake per bet" placeholder="10" title="A bet under it does not count" />
-          </L>
-          <L label="Bet type">
-            <select className="field" value={betType} onChange={(e) => setBetType(e.target.value as BetType | '')} aria-label="Bet type">
-              <option value="">Any</option>
-              {BET_TYPES.map((t) => (
-                <option key={t} value={t}>
-                  {t === 'solo' ? 'Solo' : 'Combination'}
-                </option>
-              ))}
-            </select>
-          </L>
-          <L label="At least … selections">
-            <input className="field" inputMode="numeric" value={minLegs} onChange={(e) => setMinLegs(e.target.value)} aria-label="At least this many selections" placeholder="3" title="Only combinations with this many selections or more count; a void one is not counted" />
-          </L>
-          <L label="Each selection at odds">
-            <input className="field" inputMode="decimal" value={minLegOdds} onChange={(e) => setMinLegOdds(e.target.value)} aria-label="Each selection at odds" placeholder="1.4" title="Every selection has these odds or more; one with no odds typed: the bet does not count by itself" />
-          </L>
-          <label className="col-span-4 flex w-fit items-center gap-2 text-sm text-zinc-300" title="A bet you cash out leaves the mission by itself; one added by hand still counts">
-            <input type="checkbox" checked={noCashOut} onChange={(e) => setNoCashOut(e.target.checked)} />
-            Cash-outs don&apos;t count
-          </label>
-        </fieldset>
+        {!deposit && (
+          <fieldset className="grid grid-cols-4 gap-3">
+            <legend className="mb-1 text-xs text-zinc-500">Conditions (optional): only bets that meet them count</legend>
+            <L label="Sport">
+              <Autocomplete value={sport} onChange={setSport} getSuggestions={(q) => suggestFor('sport', q)} aria-label="Sport" />
+            </L>
+            <L label="Market">
+              <Autocomplete value={market} onChange={setMarket} openList={() => listFor('market', sport, game)} getSuggestions={(q) => suggestFor('market', q, sport, game)} aria-label="Market" />
+            </L>
+            <L label="Game">
+              <Autocomplete value={game} onChange={setGame} getSuggestions={(q) => suggestFor('game', q, sport)} aria-label="Game" />
+            </L>
+            <L label="Game date">
+              <DateField value={gameDate} onChange={setGameDate} aria-label="Game date" placeholder="any" title="The date of that game; empty: whatever its date" />
+            </L>
+            <L label="Pregame or live">
+              <select className="field" value={situation} onChange={(e) => setSituation(e.target.value as Situation | '')} aria-label="Pregame or live">
+                <option value="">Any</option>
+                {SITUATIONS.map((x) => (
+                  <option key={x} value={x}>
+                    {SITUATION_VIEW_LABEL[x]}
+                  </option>
+                ))}
+              </select>
+            </L>
+            <L label="Minimum total odds">
+              <input className="field" inputMode="decimal" value={minOdds} onChange={(e) => setMinOdds(e.target.value)} aria-label="Minimum total odds" placeholder="1.5" />
+            </L>
+            <L label="Minimum stake per bet">
+              <input className="field" inputMode="decimal" value={minStake} onChange={(e) => setMinStake(e.target.value)} aria-label="Minimum stake per bet" placeholder="10" title="A bet under it does not count" />
+            </L>
+            <L label="Bet type">
+              <select className="field" value={betType} onChange={(e) => setBetType(e.target.value as BetType | '')} aria-label="Bet type">
+                <option value="">Any</option>
+                {BET_TYPES.map((t) => (
+                  <option key={t} value={t}>
+                    {t === 'solo' ? 'Solo' : 'Combination'}
+                  </option>
+                ))}
+              </select>
+            </L>
+            <L label="At least … selections">
+              <input className="field" inputMode="numeric" value={minLegs} onChange={(e) => setMinLegs(e.target.value)} aria-label="At least this many selections" placeholder="3" title="Only combinations with this many selections or more count; a void one is not counted" />
+            </L>
+            <L label="Each selection at odds">
+              <input className="field" inputMode="decimal" value={minLegOdds} onChange={(e) => setMinLegOdds(e.target.value)} aria-label="Each selection at odds" placeholder="1.4" title="Every selection has these odds or more; one with no odds typed: the bet does not count by itself" />
+            </L>
+            <label className="col-span-4 flex w-fit items-center gap-2 text-sm text-zinc-300" title="A bet you cash out leaves the mission by itself; one added by hand still counts">
+              <input type="checkbox" checked={noCashOut} onChange={(e) => setNoCashOut(e.target.checked)} />
+              Cash-outs don&apos;t count
+            </label>
+          </fieldset>
+        )}
         {error && (
           <p role="alert" className="text-sm text-red-400">
             {error}

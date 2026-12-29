@@ -186,6 +186,7 @@ the whole website, but a redesign wider than a backlog item asks for is talked t
   the money the mission counts (`counts`, BT-300: real, bonus or both; never hypothetical), at the mission's book, placed from the start to the end date, not void, and meets the conditions set; bets put
   on or taken off by hand always win over the rule. THE rule is `matchesMission` (BT-296 to BT-299); what one bet does not say alone it takes as `whole`: a split shot's parts added up for the minimum stake,
   pregame or live of the whole dutch or chain (`situation.ts`). Sport, market, game and each selection's odds ask for EVERY leg (a void leg is left out of the number of selections and of their odds only). A new condition: its words go in `conditionsText`, its column in `missionColumns` (`db.ts`), and older missions have it off.
+  The targets are `TARGET_KINDS` (BT-302 to BT-304): `won` is a plain win only, `streak` the longest run of days with a counting bet, `deposit` the real money he inserted at the book (`ownDeposits`: never a claim's entry; an entry the app starts making by itself is left out there), with no bets and no conditions (`withoutBets`).
   A claim inserts the reward into the bankroll once
   (`claimMission` in `src/lib/server/db.ts`); missions never change the Bets or Analytics totals.
 - Bet cards for the gauntlet whiteboard (BT-81, BT-82). What a card says: `betCards` in `src/lib/cards.ts`, the one
