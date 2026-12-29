@@ -10,7 +10,7 @@ import { DateField } from '@/components/DateField';
 import { MONEY_OPTION_LABEL, MONEY_TEXT } from '@/components/moneyStyle';
 import { addDays, formatDate, parseDateInput, todayISO } from '@/lib/dates';
 import { betLabel } from '@/lib/dutch';
-import { conditionsText, missionProgress, progressText, STATE_LABEL, timeLeftText, type Mission, type MissionInput, type MissionProgress, type MissionState, type TargetKind } from '@/lib/missions';
+import { conditionsText, COUNTS_LABEL, countsText, MISSION_COUNTS, missionProgress, progressText, STATE_LABEL, timeLeftText, type Mission, type MissionCounts, type MissionInput, type MissionProgress, type MissionState, type TargetKind } from '@/lib/missions';
 import { formatMoney, parseNumber } from '@/lib/money';
 import { SITUATION_VIEW_LABEL } from '@/lib/situation';
 import { BET_TYPES, MONEY, SITUATIONS, type Bet, type BetType, type Money, type Situation } from '@/lib/types';
@@ -41,7 +41,7 @@ export default function MissionsPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold">Missions</h1>
-          <p className="text-sm text-zinc-400">Tasks a bookmaker sets for a bonus. Progress fills by itself from your real-money bets at that book; claim the reward when it is done.</p>
+          <p className="text-sm text-zinc-400">Tasks a bookmaker sets for a bonus. Progress fills by itself from your {countsText(missions)} at that book; claim the reward when it is done.</p>
         </div>
         <button className="btn btn-primary" onClick={() => setForm({ key: Date.now() })}>
           New mission
@@ -206,6 +206,7 @@ function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void }) {
   const { saveMission, suggestFor, listFor, defaults, notify } = useApp();
   const today = todayISO();
   const [book, setBook] = useState(edit?.book ?? defaults.book ?? '');
+  const [counts, setCounts] = useState<MissionCounts>(edit?.counts ?? 'real');
   const [task, setTask] = useState(edit?.task ?? '');
   const [targetKind, setTargetKind] = useState<TargetKind>(edit?.targetKind ?? 'stake');
   const [target, setTarget] = useState(edit ? String(edit.target) : '');
@@ -258,7 +259,7 @@ function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void }) {
     setSaving(true);
     setError('');
     try {
-      await saveMission({ book: book.trim(), task: task.trim(), targetKind, target: t, sport: sport.trim(), minOdds: o, betType: betType || null, noCashOut, minStake: ms, minLegs: nl, minLegOdds: lo, situation, market: market.trim(), game: game.trim(), gameDate: gd, startDate: s, endDate: e, rewardAmount: r, rewardMoney }, edit?.id);
+      await saveMission({ book: book.trim(), counts, task: task.trim(), targetKind, target: t, sport: sport.trim(), minOdds: o, betType: betType || null, noCashOut, minStake: ms, minLegs: nl, minLegOdds: lo, situation, market: market.trim(), game: game.trim(), gameDate: gd, startDate: s, endDate: e, rewardAmount: r, rewardMoney }, edit?.id);
       notify(edit ? 'Mission saved' : 'Mission added');
       onClose();
     } catch (err) {
@@ -283,9 +284,20 @@ function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void }) {
       >
         <h2 className="text-lg font-semibold">{title}</h2>
         <div className="grid grid-cols-2 gap-3">
-          <L label="Book *">
-            <Autocomplete value={book} onChange={setBook} openList={() => listFor('book')} getSuggestions={(q) => suggestFor('book', q)} aria-label="Book" autoFocus={!edit} />
-          </L>
+          <div className="grid grid-cols-2 gap-3">
+            <L label="Book *">
+              <Autocomplete value={book} onChange={setBook} openList={() => listFor('book')} getSuggestions={(q) => suggestFor('book', q)} aria-label="Book" autoFocus={!edit} />
+            </L>
+            <L label="Bets that count">
+              <select className="field" value={counts} onChange={(e) => setCounts(e.target.value as MissionCounts)} aria-label="Bets that count" title="Which bets fill the mission by themselves: a bonus rollover is often played with the bonus itself">
+                {MISSION_COUNTS.map((c) => (
+                  <option key={c} value={c}>
+                    {COUNTS_LABEL[c]}
+                  </option>
+                ))}
+              </select>
+            </L>
+          </div>
           <L label="Reward *">
             <div className="flex gap-2">
               <input className="field" inputMode="decimal" value={reward} onChange={(e) => setReward(e.target.value)} aria-label="Reward" placeholder="20" />
@@ -308,7 +320,7 @@ function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void }) {
               <select className="field w-48" value={targetKind} onChange={(e) => setTargetKind(e.target.value as TargetKind)} aria-label="Target type">
                 {(Object.keys(TARGET_LABEL) as TargetKind[]).map((k) => (
                   <option key={k} value={k}>
-                    {TARGET_LABEL[k]}
+                    {k === 'stake' && counts === 'bonus' ? 'Amount staked (B$)' : TARGET_LABEL[k]}
                   </option>
                 ))}
               </select>

@@ -182,9 +182,11 @@ the whole website, but a redesign wider than a backlog item asks for is talked t
 - Confidence (BT-157, `src/lib/confidence.ts`): 1 to 5 or none on each bet, its own mark: no stake, unit, no brainer rule or total reads it. `confidenceAt` moves only when the number does (`confidenceTime`, applied in `createBets` / `updateBet`);
   a save that brings its own time keeps it, which is how undo puts the old one back. A skipped bet has none.
 - Analytics' "Part of game" (BT-140) is one block per sport (`partBySport` in `src/lib/analytics.ts`), the plain table with one sport only. A `sport` and a `part` filter together must match the same bet (`applyGroups`).
-- Missions (BT-76, `src/lib/missions.ts`, page `/missions`, table `missions`): a bet counts by itself when it is real
-  money at the mission's book, placed from the start to the end date, not void, and meets the conditions set (`noCashOut`, BT-296: a cashed-out bet is out); bets put
-  on or taken off by hand always win over the rule. A claim inserts the reward into the bankroll once
+- Missions (BT-76, `src/lib/missions.ts`, page `/missions`, table `missions`): a bet counts by itself when it is in
+  the money the mission counts (`counts`, BT-300: real, bonus or both; never hypothetical), at the mission's book, placed from the start to the end date, not void, and meets the conditions set; bets put
+  on or taken off by hand always win over the rule. THE rule is `matchesMission` (BT-296 to BT-299); what one bet does not say alone it takes as `whole`: a split shot's parts added up for the minimum stake,
+  pregame or live of the whole dutch or chain (`situation.ts`). Sport, market, game and each selection's odds ask for EVERY leg (a void leg is left out of the number of selections and of their odds only). A new condition: its words go in `conditionsText`, its column in `missionColumns` (`db.ts`), and older missions have it off.
+  A claim inserts the reward into the bankroll once
   (`claimMission` in `src/lib/server/db.ts`); missions never change the Bets or Analytics totals.
 - Bet cards for the gauntlet whiteboard (BT-81, BT-82). What a card says: `betCards` in `src/lib/cards.ts`, the one
   place. How it looks: `src/betkit/Cards.tsx`, used by "Copy cards" and the calendar's day cards; `src/betkit/Rows.tsx` (BT-144), the rows the

@@ -1,7 +1,7 @@
 // BT-76: missions. A bookmaker sets a task ("bet R$ 100 on NBA for a R$ 20 bonus"); a mission tracks how far along it
 // is from the bets already logged, and its reward goes into the bankroll once, when claimed.
 //
-// A bet counts by itself when it is REAL money at the mission's book, placed from the start to the end date (both
+// A bet counts by itself when it is in the money the mission counts (`counts`, BT-300: real unless told), at its book, placed from the start to the end date (both
 // included), not void, and meets every condition set (`matchesMission`, each one's words in `conditionsText`). Bookmaker
 // rules are often odd, so any bet can be added to or taken off a mission by hand: `added` and `removed` are bet ids,
 // and the hand always wins over the rule.
@@ -19,9 +19,15 @@ export const TARGET_KINDS = ['stake', 'bets'] as const;
 /** stake: an amount staked in all; bets: a number of bets. */
 export type TargetKind = (typeof TARGET_KINDS)[number];
 
+/** BT-300: which bets count by their money. Never a hypothetical one. */
+export const MISSION_COUNTS = ['real', 'bonus', 'both'] as const;
+export type MissionCounts = (typeof MISSION_COUNTS)[number];
+export const COUNTS_LABEL: Record<MissionCounts, string> = { real: 'Real money', bonus: 'Bonus money', both: 'Real and bonus' };
+
 export interface Mission {
   id: string;
   book: string;
+  counts: MissionCounts;
   /** What to do, in the owner's own words. */
   task: string;
   targetKind: TargetKind;
@@ -77,6 +83,8 @@ export function validateMission(raw: unknown): ValidatedMission {
   if (!book) return { ok: false, error: 'A mission needs a book' };
   const task = str(r.task).slice(0, 200);
   if (!task) return { ok: false, error: 'Say what the mission asks for' };
+  const counts = (r.counts ?? 'real') as MissionCounts;
+  if (!MISSION_COUNTS.includes(counts)) return { ok: false, error: 'The bets that count must be real money, bonus money or both' };
   const targetKind = (r.targetKind ?? 'stake') as TargetKind;
   if (!TARGET_KINDS.includes(targetKind)) return { ok: false, error: 'Target must be an amount staked or a number of bets' };
   const target = num(r.target);
@@ -128,12 +136,12 @@ export function validateMission(raw: unknown): ValidatedMission {
   const claimEntryId = typeof r.claimEntryId === 'string' && ID.test(r.claimEntryId) ? r.claimEntryId : null;
   return {
     ok: true,
-    value: { book, task, targetKind, target: targetKind === 'stake' ? round2(target) : target, sport: str(r.sport), minOdds, betType, noCashOut: r.noCashOut === true, minStake, minLegs, minLegOdds, situation, market: str(r.market), game, gameDate, startDate, endDate, rewardAmount: round2(rewardAmount), rewardMoney, added, removed, claimEntryId },
+    value: { book, counts, task, targetKind, target: targetKind === 'stake' ? round2(target) : target, sport: str(r.sport), minOdds, betType, noCashOut: r.noCashOut === true, minStake, minLegs, minLegOdds, situation, market: str(r.market), game, gameDate, startDate, endDate, rewardAmount: round2(rewardAmount), rewardMoney, added, removed, claimEntryId },
   };
 }
 
 type MatchBet = Bet;
-type Conditions = 'sport' | 'minOdds' | 'betType' | 'noCashOut' | 'minStake' | 'minLegs' | 'minLegOdds' | 'situation' | 'market' | 'game' | 'gameDate';
+type Conditions = 'counts' | 'sport' | 'minOdds' | 'betType' | 'noCashOut' | 'minStake' | 'minLegs' | 'minLegOdds' | 'situation' | 'market' | 'game' | 'gameDate';
 type Rule = Pick<Mission, 'book' | 'startDate' | 'endDate' | Conditions>;
 /** What a bet is as a whole, which the bet alone does not say; left out: the bet is all there is. */
 export interface WholeBet {
@@ -154,7 +162,7 @@ function onGame(m: Pick<Mission, 'game' | 'gameDate'>, b: MatchBet): boolean {
 
 /** The rule alone (no hand changes): does this bet count toward the mission? */
 export function matchesMission(m: Rule, b: MatchBet, whole: WholeBet = {}): boolean {
-  if (b.money !== 'real' || b.result === 'void') return false;
+  if (b.money === 'hypothetical' || (m.counts !== 'both' && b.money !== m.counts) || b.result === 'void') return false;
   if (m.noCashOut && b.result === 'cash-out') return false;
   if (normalize(b.book) !== normalize(m.book)) return false;
   if (b.placedDate < m.startDate || b.placedDate > m.endDate) return false;
@@ -270,20 +278,31 @@ export function claimEntry(m: Pick<Mission, 'book' | 'task' | 'rewardAmount' | '
   return { money: m.rewardMoney, direction: 'in', amount: m.rewardAmount, book: m.book, date, note: `Mission: ${m.task}`.slice(0, 200), expiry: null };
 }
 
+/** What a mission's amounts are written in: B$ when only bonus bets count. */
+const amountMoney = (m: Pick<Mission, 'counts'>): Money => (m.counts === 'bonus' ? 'bonus' : 'real');
+
 /** "R$ 60,00 of R$ 100,00" or "2 of 5 bets". */
-export function progressText(m: Pick<Mission, 'targetKind' | 'target'>, p: Pick<MissionProgress, 'value'>): string {
+export function progressText(m: Pick<Mission, 'targetKind' | 'target' | 'counts'>, p: Pick<MissionProgress, 'value'>): string {
   if (m.targetKind === 'bets') return `${p.value} of ${m.target} ${m.target === 1 ? 'bet' : 'bets'}`;
-  return `${formatMoney(p.value)} of ${formatMoney(m.target)}`;
+  return `${formatMoney(p.value, amountMoney(m))} of ${formatMoney(m.target, amountMoney(m))}`;
+}
+
+/** The money of the bets that fill these missions, for the page's own sentence. */
+export function countsText(missions: Pick<Mission, 'counts'>[]): string {
+  const any = (c: MissionCounts) => missions.some((m) => m.counts === c);
+  if (any('both') || (any('bonus') && any('real'))) return 'real-money and bonus-money bets';
+  return any('bonus') ? 'bonus-money bets' : 'real-money bets';
 }
 
 /** The conditions in words ("Basketball · odds 1.5 or more · solo bets"); "" when there are none. */
 export function conditionsText(m: Pick<Mission, Conditions>): string {
   return [
+    m.counts === 'bonus' ? 'bonus-money bets' : m.counts === 'both' ? 'real-money and bonus-money bets' : '',
     m.sport,
     m.market,
     m.game && (m.gameDate ? `${m.game} (${formatDate(m.gameDate)})` : m.game),
     m.minOdds != null ? `odds ${m.minOdds} or more` : '',
-    m.minStake != null ? `${formatMoney(m.minStake)} or more a bet` : '',
+    m.minStake != null ? `${formatMoney(m.minStake, amountMoney(m))} or more a bet` : '',
     m.minLegs != null ? `${m.minLegs}+ selections` : '',
     m.minLegOdds != null ? `each ${m.minLegOdds} or more` : '',
     m.situation ? `${m.situation} bets` : '',

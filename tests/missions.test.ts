@@ -1,12 +1,13 @@
 // BT-76: which bets count toward a mission, how far along it is, its state, and the bankroll entry a claim makes.
 import { describe, expect, it } from 'vitest';
-import { claimEntry, conditionsText, daysBetween, endingSoon, matchesMission, missionBets, missionMarks, missionProgress, timeLeftText, validateMission, type Mission } from '@/lib/missions';
+import { claimEntry, conditionsText, countsText, daysBetween, endingSoon, matchesMission, missionBets, missionMarks, missionProgress, progressText, timeLeftText, validateMission, type Mission } from '@/lib/missions';
 import { validateEntry } from '@/lib/bankroll';
 import { bet, leg } from './helpers';
 
 const mission = (over: Partial<Mission> = {}): Mission => ({
   id: 'm1',
   book: 'Bet365',
+  counts: 'real',
   task: 'bet R$ 100 on NBA',
   targetKind: 'stake',
   target: 100,
@@ -237,6 +238,33 @@ describe('BT-299: live or pregame, one market, one game', () => {
   });
 });
 
+describe('BT-300: which money counts', () => {
+  const bets = (['real', 'bonus', 'hypothetical'] as const).map((money) => at({ id: money, money, stake: 40, odds: 1.6 }));
+  const of = (counts: Mission['counts'], over: Partial<Mission> = {}) => missionProgress(mission({ counts, ...over }), bets, '2026-12-07');
+  it('real, bonus, or both; never a hypothetical bet by the rule', () => {
+    expect(of('real').bets.map((b) => b.id)).toEqual(['real']);
+    expect(of('bonus').bets.map((b) => b.id)).toEqual(['bonus']);
+    expect(of('both').bets.map((b) => b.id)).toEqual(['real', 'bonus']);
+    expect(of('both').value).toBe(80);
+    expect(of('bonus', { added: ['hypothetical'] }).value).toBe(80);
+  });
+  it('a rollover played with the bonus: its amounts are in B$', () => {
+    const m = mission({ counts: 'bonus', target: 100, minOdds: 1.5, minStake: 10 });
+    const text = (s: string) => s.replace(/\s/g, ' ');
+    expect(text(progressText(m, of('bonus')))).toBe('B$ 40,00 of B$ 100,00');
+    expect(text(conditionsText(m))).toBe('bonus-money bets · odds 1.5 or more · B$ 10,00 or more a bet');
+    expect(conditionsText(mission({ counts: 'both' }))).toBe('real-money and bonus-money bets');
+  });
+  it("the page's sentence follows the missions there; an older mission counts real money", () => {
+    const say = (...counts: Mission['counts'][]) => countsText(counts.map((c) => ({ counts: c })));
+    expect([say(), say('real'), say('bonus', 'bonus'), say('real', 'bonus'), say('both')]).toEqual(['real-money bets', 'real-money bets', 'bonus-money bets', 'real-money and bonus-money bets', 'real-money and bonus-money bets']);
+    const { counts, ...old } = mission();
+    expect(counts).toBe('real');
+    expect(validateMission(old)).toMatchObject({ ok: true, value: { counts: 'real' } });
+    expect(validateMission({ ...old, counts: 'hypothetical' }).ok).toBe(false);
+  });
+});
+
 describe('time left', () => {
   it('daysBetween is plain calendar arithmetic, across months, years and leap days', () => {
     expect(daysBetween('2026-12-07', '2026-12-10')).toBe(3);
@@ -278,7 +306,7 @@ describe('validateMission and claimEntry', () => {
   const raw = { book: ' Bet365 ', task: ' bet R$ 100 on NBA ', target: 100, startDate: '2026-12-01', endDate: '2026-12-10', rewardAmount: 20 };
   it('fills the defaults: an amount staked, no conditions, a bonus reward, not claimed', () => {
     const v = validateMission(raw);
-    expect(v).toEqual({ ok: true, value: { book: 'Bet365', task: 'bet R$ 100 on NBA', targetKind: 'stake', target: 100, sport: '', minOdds: null, betType: null, noCashOut: false, minStake: null, minLegs: null, minLegOdds: null, situation: '', market: '', game: '', gameDate: '', startDate: '2026-12-01', endDate: '2026-12-10', rewardAmount: 20, rewardMoney: 'bonus', added: [], removed: [], claimEntryId: null } });
+    expect(v).toEqual({ ok: true, value: { book: 'Bet365', counts: 'real', task: 'bet R$ 100 on NBA', targetKind: 'stake', target: 100, sport: '', minOdds: null, betType: null, noCashOut: false, minStake: null, minLegs: null, minLegOdds: null, situation: '', market: '', game: '', gameDate: '', startDate: '2026-12-01', endDate: '2026-12-10', rewardAmount: 20, rewardMoney: 'bonus', added: [], removed: [], claimEntryId: null } });
   });
   it('refuses what cannot be a mission', () => {
     const bad = (over: Record<string, unknown>) => validateMission({ ...raw, ...over }).ok;

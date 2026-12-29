@@ -38,18 +38,6 @@ A batch from the owner (2026-12-28, Claude chat, 24 numbered notes with pictures
 
 A batch from the owner (2026-12-28, Claude chat): missions he described one by one, all hypothetical ("its all hypotheticals man let me just go through scenarios and u add dtuff to the backlog"), then a list of other kinds of missions books run, written by Claude from general knowledge and not checked against his books, to which he said "add all these in". His words are in quotes. Every new condition and target below is off / absent on the missions already saved, and the hand (bets put on or taken off a mission) still wins over every rule.
 
-### BT-300 — Which money counts toward a mission
-**In short:** A choice on the mission: real-money bets (as today), bonus-money bets, or both.
-**Batch:** W
-**Why (Claude's list, owner: "add all these in"):** "Bonus rollover: wager the bonus 5× at odds 1.5+ before withdrawing": a rollover is often played with the bonus itself, and today only real-money bets count.
-**What:**
-1. `counts` on the mission: `real` (default, and every mission already saved), `bonus`, `both`. Hypothetical money: BT-312.
-2. `matchesMission` reads it in place of its fixed "real money only". The form: a small select "Bets that count" beside the Book; the page's sentence "from your real-money bets" follows the choice.
-3. A rollover is typed as: Amount staked = the bonus × the times, minimum total odds, bets that count = bonus (or both).
-4. CLAUDE.md's Missions line is updated in the same commit.
-**Tests:** unit: the three choices over a real, a bonus and a hypothetical bet.
-**Estimate:** build ~20 min · suite ~3 min
-
 ### BT-302 — A mission whose target is bets won
 **In short:** A third target type, "Bets won": only the counting bets that won move the bar.
 **Batch:** X

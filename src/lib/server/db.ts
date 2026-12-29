@@ -224,7 +224,8 @@ const SCHEMA = [
     situation TEXT NOT NULL DEFAULT '',
     market TEXT NOT NULL DEFAULT '',
     game TEXT NOT NULL DEFAULT '',
-    game_date TEXT NOT NULL DEFAULT ''
+    game_date TEXT NOT NULL DEFAULT '',
+    counts TEXT NOT NULL DEFAULT 'real'
   )`,
   // BT-93: one note per day (the app's day, 'YYYY-MM-DD'); no row = no note
   `CREATE TABLE IF NOT EXISTS day_notes (
@@ -435,6 +436,8 @@ export async function migrate(c: Client): Promise<void> {
   if (!missionCols.has('min_leg_odds')) await addColumn(c, 'ALTER TABLE missions ADD COLUMN min_leg_odds REAL');
   // BT-299: only live or pregame, one market, one game on one date; '' = no such condition
   for (const col of ['situation', 'market', 'game', 'game_date']) if (!missionCols.has(col)) await addColumn(c, `ALTER TABLE missions ADD COLUMN ${col} TEXT NOT NULL DEFAULT ''`);
+  // BT-300: which money counts: real, bonus or both
+  if (!missionCols.has('counts')) await addColumn(c, "ALTER TABLE missions ADD COLUMN counts TEXT NOT NULL DEFAULT 'real'");
   // BT-81: one day's bets and their groups are found without reading every bet
   await c.batch(
     ['CREATE INDEX IF NOT EXISTS bets_game_date ON bets (game_date)', 'CREATE INDEX IF NOT EXISTS bets_dutch ON bets (dutch_id)', 'CREATE INDEX IF NOT EXISTS bets_rollover ON bets (rollover_id)'],
@@ -1503,6 +1506,7 @@ function rowToMission(r: Row): Mission {
     id: s(r.id),
     book: s(r.book),
     task: s(r.task),
+    counts: r.counts === 'bonus' || r.counts === 'both' ? r.counts : 'real',
     targetKind: r.target_kind === 'bets' ? 'bets' : 'stake',
     target: Number(r.target),
     sport: s(r.sport),
@@ -1532,6 +1536,7 @@ function rowToMission(r: Row): Mission {
 const missionColumns = (m: MissionInput): [string, InValue][] => [
   ['book', m.book],
   ['task', m.task],
+  ['counts', m.counts],
   ['target_kind', m.targetKind],
   ['target', m.target],
   ['sport', m.sport],
