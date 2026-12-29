@@ -40,18 +40,6 @@ A batch from the owner (2026-12-28, Claude chat): missions he described one by o
 
 From the owner's batch of 2026-12-28 (Claude chat, 18 items with pictures).
 
-### BT-317 — CalendarKit's month pop-up picks the panel's day
-**In short:** The panel's date box is replaced by a small calendar button that opens a month to click a day in, as in CalendarKit.
-**Batch:** E
-**Why (owner, 2026-12-28, pictures of the panel's "24/12/2026" box and of CalendarKit's calendar icon):** "gimme the calendar date picker that calendarkit has".
-**What:**
-1. Where: the date box of `DayRail.tsx`. `DateField` gets a `calendar` look (the rule "every date box is DateField" stays): "‹", a calendar button, "›", and "Today".
-2. The button opens a month pop-up copied from the PRIVATE CalendarKit's (its `src/components/PeriodNav.tsx`; change it there first if it must change): month and year with arrows, the days in a grid, today ringed, the picked day filled. A click on a day picks it and closes; Esc or a click outside closes.
-3. Days with a bet of his carry a small dot (from the bets already loaded; no request).
-4. Picking a day is the same step of ← → as today (`rail-date`).
-**Tests:** e2e: open, change month, pick a day, the panel shows it; Esc closes; the dot is on a day with a bet.
-**Estimate:** build ~40 min · suite ~3 min
-
 ### BT-318 — A player's page shows his face and who he is
 **In short:** A player's page in Players & teams starts with his face, number, team, age, year in the league, draft pick, college and home town.
 **Batch:** F

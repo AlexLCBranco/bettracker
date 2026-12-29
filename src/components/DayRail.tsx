@@ -102,36 +102,6 @@ export function DayRail({ bets, open, onClose, onOpen, game, onGame }: { bets: B
   );
 }
 
-/** BT-292: the day's box: typed, it goes there on Enter or when left; an arrow goes at once. */
-function DayPick({ date, onDate }: { date: string; onDate(d: string): void }) {
-  const [typed, setTyped] = useState<string | null>(null);
-  const go = (text: string) => {
-    const to = parseDateInput(text);
-    setTyped(null);
-    if (to && to !== date) onDate(to);
-  };
-  const shown = typed ?? formatDate(date);
-  return (
-    <DateField
-      small
-      className="w-28 shrink-0"
-      value={shown}
-      onChange={setTyped}
-      onStep={go}
-      onBlur={() => go(shown)}
-      onKeyDown={(e) => {
-        if (e.key !== 'Enter' && e.key !== 'Escape') return;
-        e.preventDefault();
-        e.stopPropagation();
-        if (e.key === 'Enter') go(shown);
-        else setTyped(null);
-      }}
-      title="The day shown here: dd/mm, today or tomorrow. The table stays as it is"
-      aria-label="Day shown"
-    />
-  );
-}
-
 function Day({ bets: saved, date, onDate, game, onGame }: { bets: Bet[]; date: string; onDate(d: string): void; game: string | null; onGame(g: GamePick | null): void }) {
   const { nba, names, plannedBets, dayNotes, openNew } = useApp();
   const popups = useContext(MarkContext);
@@ -140,6 +110,7 @@ function Day({ bets: saved, date, onDate, game, onGame }: { bets: Bet[]; date: s
   const its = now ? "today's" : "this day's";
   // BT-277: one saved a day late is on its game's night here
   const bets = useMemo(() => onTheirNights(saved, nba.schedule, nba.teams), [saved, nba]);
+  const betDays = useMemo(() => new Set(bets.map((b) => b.gameDate || b.placedDate)), [bets]);
   const money = useMemo(() => dayMoney(betsOfDay(bets, date)), [bets, date]);
   const slate = useMySlate(date);
   const [hidden, flip] = useHiddenSports();
@@ -150,17 +121,12 @@ function Day({ bets: saved, date, onDate, game, onGame }: { bets: Bet[]; date: s
   return (
     <div className="space-y-5" data-testid="rail-day">
       <section data-testid="rail-money">
-        {/* the box is last and never moves, so an arrow can be clicked again and again */}
+        {/* BT-317: the buttons are last and never move, so an arrow can be clicked again and again */}
         <div className="flex items-center gap-2">
           <h2 className="min-w-0 flex-1 text-base font-semibold text-white" data-testid="rail-title">
             {now ? `Tonight · ${formatGameDay(date)}` : formatGameDay(date)}
           </h2>
-          {!now && (
-            <button type="button" className="shrink-0 text-xs font-semibold text-indigo-200 hover:underline" title="Back to today" onClick={() => onDate(today)} data-testid="rail-today">
-              Today
-            </button>
-          )}
-          <DayPick date={date} onDate={onDate} />
+          <DateField calendar={betDays} className="shrink-0" value={formatDate(date)} onChange={(v) => onDate(parseDateInput(v)!)} aria-label="Day shown" />
         </div>
         <div className="mt-1 flex empty:hidden">
           <BigDayChip date={date} />

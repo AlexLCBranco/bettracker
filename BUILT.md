@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-29
+- BT-317 — CalendarKit's month pop-up picks the panel's day (v0.359.0)
+  The panel's date box is now "‹", a calendar button, "›" and "Today": the button opens a month to click a day in, with a green dot on the days with a bet.
 - BT-316 — The panel's date in large type (v0.358.2)
   The title of the panel at the right of the Bets page reads "Tonight · Tue 29 Dec", the date as large and white as the word; another day is its date alone.
 - BT-315 — The TV mark sits under the time in the panel's games (v0.358.1)

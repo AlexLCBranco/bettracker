@@ -1,7 +1,7 @@
 // BT-69: the Analytics Calendar's month (runs in 3 time zones: dates are strings, never UTC maths).
 import { describe, expect, it } from 'vitest';
 import { waitingTotals } from '@/lib/bankedDays';
-import { addMonths, calendarMonth, isMonth, monthTitle } from '@/lib/calendar';
+import { addMonths, calendarMonth, isMonth, monthCells, monthTitle } from '@/lib/calendar';
 import { todayISO } from '@/lib/dates';
 import { dateGroupRange, groupHref, matchGroup, parseGroups } from '@/lib/groupFilter';
 import { bet, dutchBets } from './helpers';
@@ -172,5 +172,17 @@ describe('Day / Week filters (Bets page)', () => {
     expect(matchGroup(d, { kind: 'day', key: '2026-12-02' }).bets).toHaveLength(2);
     expect(matchGroup(d, { kind: 'day', key: '2026-12-03' }).bets).toHaveLength(0);
     expect(day(calendarMonth(d, '2026-12', '2026-12-06'), '2026-12-02').bets).toBe(1);
+  });
+});
+
+describe('monthCells (BT-317)', () => {
+  it('weeks from Sunday, nothing before the 1st or after the last day', () => {
+    const oct = monthCells('2026-10');
+    expect([oct.length, oct.indexOf('2026-10-01'), oct.filter(Boolean).length, oct.at(-1)]).toEqual([35, 4, 31, '2026-10-31']);
+    // a 1st on a Sunday and on a Monday, a leap February, the turn of the year
+    expect(monthCells('2026-11').indexOf('2026-11-01')).toBe(0);
+    expect(monthCells('2026-06').indexOf('2026-06-01')).toBe(1);
+    expect(monthCells('2028-02').filter(Boolean)).toHaveLength(29);
+    expect(monthCells('2026-12').filter(Boolean).at(-1)).toBe('2026-12-31');
   });
 });

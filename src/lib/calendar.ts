@@ -83,6 +83,18 @@ export function addMonths(month: string, n: number): string {
   return `${yy}-${String(mm + 1).padStart(2, '0')}`;
 }
 
+/** BT-317: a month's days in weeks from Sunday, as calendarkit's date picker has them; null: a place before the 1st or after the last day. */
+export function monthCells(month: string): (string | null)[] {
+  const first = `${month}-01`;
+  const next = `${addMonths(month, 1)}-01`;
+  const cells: (string | null)[] = [];
+  // the week's Sunday is the day before its Monday, or the 1st itself
+  const monday = weekStart(addDays(first, 1));
+  for (let d = addDays(monday, -1); d < next; d = addDays(d, 1)) cells.push(d < first ? null : d);
+  while (cells.length % 7) cells.push(null);
+  return cells;
+}
+
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 /** "2026-12" → "December 2026". */
 export const monthTitle = (month: string) => `${MONTH_NAMES[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
