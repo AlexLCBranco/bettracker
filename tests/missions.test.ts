@@ -284,6 +284,28 @@ describe('time left', () => {
   });
 });
 
+describe('BT-302: bets won', () => {
+  const won2 = mission({ targetKind: 'won', target: 2 });
+  const all = [at({ id: 'w', result: 'won' }), at({ id: 'l', result: 'lost' }), at({ id: 'p', result: 'pending' }), at({ id: 'h', result: 'half-won' }), at({ id: 'c', result: 'cash-out', cashout: 90 })];
+  it('only a plain win moves the bar; the others still count as bets', () => {
+    const p = missionProgress(won2, all, '2026-12-05');
+    expect(p).toMatchObject({ value: 1, left: 1, ratio: 0.5, state: 'active' });
+    expect(p.bets).toHaveLength(5);
+    expect(progressText(won2, p)).toBe('1 of 2 bets won');
+    const done = missionProgress(won2, [...all, at({ id: 'w2', result: 'won' })], '2026-12-05');
+    expect(done).toMatchObject({ value: 2, left: 0, state: 'done' });
+  });
+  it('the parts of a split shot are one win; another book is none', () => {
+    const half = (id: string) => at({ id, result: 'won', splitFrom: { bet: 'x', group: 'g' } as never });
+    expect(missionProgress(won2, [half('a'), half('b'), at({ id: 'o', result: 'won', book: 'Betano' })], '2026-12-05').value).toBe(1);
+  });
+  it('the target is a whole number', () => {
+    const raw = { ...won2, target: 2.5 };
+    expect(validateMission(raw).ok).toBe(false);
+    expect(validateMission({ ...raw, target: 2 })).toMatchObject({ ok: true, value: { targetKind: 'won', target: 2 } });
+  });
+});
+
 describe('endingSoon and missionMarks', () => {
   const a = at({ id: 'a', stake: 30 });
   it('an active, running mission within two days of its end with work left', () => {

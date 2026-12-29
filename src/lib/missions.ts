@@ -15,8 +15,8 @@ import { BET_TYPES, MONEY, SITUATIONS, type Bet, type BetType, type Money, type 
 import { isVoid } from './voidLegs';
 import { legsGames, watchKey } from './watched';
 
-export const TARGET_KINDS = ['stake', 'bets'] as const;
-/** stake: an amount staked in all; bets: a number of bets. */
+export const TARGET_KINDS = ['stake', 'bets', 'won'] as const;
+/** stake: an amount staked in all; bets: a number of bets; won: how many of them won (BT-302). */
 export type TargetKind = (typeof TARGET_KINDS)[number];
 
 /** BT-300: which bets count by their money. Never a hypothetical one. */
@@ -86,10 +86,10 @@ export function validateMission(raw: unknown): ValidatedMission {
   const counts = (r.counts ?? 'real') as MissionCounts;
   if (!MISSION_COUNTS.includes(counts)) return { ok: false, error: 'The bets that count must be real money, bonus money or both' };
   const targetKind = (r.targetKind ?? 'stake') as TargetKind;
-  if (!TARGET_KINDS.includes(targetKind)) return { ok: false, error: 'Target must be an amount staked or a number of bets' };
+  if (!TARGET_KINDS.includes(targetKind)) return { ok: false, error: 'Target must be an amount staked, a number of bets or a number of bets won' };
   const target = num(r.target);
   if (target == null || target <= 0) return { ok: false, error: 'Target must be a number above 0' };
-  if (targetKind === 'bets' && !Number.isInteger(target)) return { ok: false, error: 'A number of bets must be a whole number' };
+  if (targetKind !== 'stake' && !Number.isInteger(target)) return { ok: false, error: 'A number of bets must be a whole number' };
   let minOdds: number | null = null;
   if (r.minOdds != null && r.minOdds !== '') {
     minOdds = num(r.minOdds);
@@ -210,7 +210,7 @@ export function daysBetween(from: string, to: string): number {
 
 export interface MissionProgress<B = MatchBet> {
   bets: B[];
-  /** Staked so far, or bets so far. */
+  /** So far, in what the target counts: staked, bets, bets won. */
   value: number;
   /** What is still missing (0 once met). */
   left: number;
@@ -223,10 +223,20 @@ export interface MissionProgress<B = MatchBet> {
   notStarted: boolean;
 }
 
+/** How many bets these are: the parts of a split shot are one. */
+const betCount = (bets: MatchBet[]) => new Set(bets.map((b) => b.splitFrom?.bet ?? b.id)).size;
+
+/** What the counting bets add to the target. Won is a plain win only: no half win, no cash-out. */
+function valueOf(kind: TargetKind, mine: MatchBet[]): number {
+  if (kind === 'bets') return betCount(mine);
+  if (kind === 'won') return betCount(mine.filter((b) => b.result === 'won'));
+  // BT-138: a dutch's win put on a ladder is not staked a second time
+  return round2(mine.reduce((s, b) => s + ownStake(b), 0));
+}
+
 export function missionProgress<B extends MatchBet>(m: Mission, bets: B[], today: string): MissionProgress<B> {
   const mine = missionBets(m, bets);
-  // BT-138: a dutch's win put on a ladder is not staked a second time
-  const value = m.targetKind === 'stake' ? round2(mine.reduce((s, b) => s + ownStake(b), 0)) : new Set(mine.map((b) => b.splitFrom?.bet ?? b.id)).size;
+  const value = valueOf(m.targetKind, mine);
   const met = value >= m.target;
   const state: MissionState = m.claimEntryId ? 'claimed' : met ? 'done' : today > m.endDate ? 'expired' : 'active';
   return {
@@ -281,9 +291,9 @@ export function claimEntry(m: Pick<Mission, 'book' | 'task' | 'rewardAmount' | '
 /** What a mission's amounts are written in: B$ when only bonus bets count. */
 const amountMoney = (m: Pick<Mission, 'counts'>): Money => (m.counts === 'bonus' ? 'bonus' : 'real');
 
-/** "R$ 60,00 of R$ 100,00" or "2 of 5 bets". */
+/** "R$ 60,00 of R$ 100,00", "2 of 5 bets" or "2 of 3 bets won". */
 export function progressText(m: Pick<Mission, 'targetKind' | 'target' | 'counts'>, p: Pick<MissionProgress, 'value'>): string {
-  if (m.targetKind === 'bets') return `${p.value} of ${m.target} ${m.target === 1 ? 'bet' : 'bets'}`;
+  if (m.targetKind === 'bets' || m.targetKind === 'won') return `${p.value} of ${m.target} ${m.target === 1 ? 'bet' : 'bets'}${m.targetKind === 'won' ? ' won' : ''}`;
   return `${formatMoney(p.value, amountMoney(m))} of ${formatMoney(m.target, amountMoney(m))}`;
 }
 

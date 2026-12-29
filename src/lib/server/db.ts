@@ -19,7 +19,7 @@ import { cleanInjury, injuryFor, injuryJSON, sameInjury } from '../injuryInfo';
 import { cleanReasons, reasonsJSON, sameReasons } from '../labelReasons';
 import { applyDutchPatch, isDutchType, noteReasons, toDutchNotes, type DutchNote, type DutchNotePatch, type DutchNotes } from '../dutchNotes';
 import { nameCasing, type NameCasing } from '../tidy';
-import type { Mission, MissionInput } from '../missions';
+import { TARGET_KINDS, type Mission, type MissionInput } from '../missions';
 import { cleanNote, type DayNote } from '../dayNotes';
 import { factsJSON, factsMark, readFacts } from '../facts';
 import { hadMark } from '../had';
@@ -1507,7 +1507,7 @@ function rowToMission(r: Row): Mission {
     book: s(r.book),
     task: s(r.task),
     counts: r.counts === 'bonus' || r.counts === 'both' ? r.counts : 'real',
-    targetKind: r.target_kind === 'bets' ? 'bets' : 'stake',
+    targetKind: TARGET_KINDS.find((k) => k === r.target_kind) ?? 'stake',
     target: Number(r.target),
     sport: s(r.sport),
     minOdds: n(r.min_odds),

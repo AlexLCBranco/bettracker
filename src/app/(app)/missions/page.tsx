@@ -13,7 +13,7 @@ import { betLabel } from '@/lib/dutch';
 import { conditionsText, COUNTS_LABEL, countsText, MISSION_COUNTS, missionProgress, progressText, STATE_LABEL, timeLeftText, type Mission, type MissionCounts, type MissionInput, type MissionProgress, type MissionState, type TargetKind } from '@/lib/missions';
 import { formatMoney, parseNumber } from '@/lib/money';
 import { SITUATION_VIEW_LABEL } from '@/lib/situation';
-import { BET_TYPES, MONEY, SITUATIONS, type Bet, type BetType, type Money, type Situation } from '@/lib/types';
+import { BET_TYPES, MONEY, RESULT_LABEL, SITUATIONS, type Bet, type BetType, type Money, type Situation } from '@/lib/types';
 
 const STATE_STYLE: Record<MissionState, string> = {
   active: 'bg-sky-400/20 text-sky-200',
@@ -165,6 +165,11 @@ function MissionCard({ m, p, today, onEdit }: { m: Mission; p: MissionProgress<B
                   {m.added.includes(b.id) && <span className="ml-1 text-zinc-500">(added by hand)</span>}
                 </span>
                 <span className="flex shrink-0 items-center gap-2">
+                  {m.targetKind === 'won' && (
+                    <span className={b.result === 'won' ? 'text-emerald-300' : 'text-zinc-500'} data-testid="mission-bet-result">
+                      {RESULT_LABEL[b.result]}
+                    </span>
+                  )}
                   <span className={`tabular-nums ${MONEY_TEXT[b.money]}`}>{formatMoney(b.stake, b.money)}</span>
                   <button className="text-zinc-500 hover:text-red-300" onClick={() => void takeOff(b.id)} title="This bet does not count toward the mission">
                     take off
@@ -200,7 +205,7 @@ function MissionCard({ m, p, today, onEdit }: { m: Mission; p: MissionProgress<B
   );
 }
 
-const TARGET_LABEL: Record<TargetKind, string> = { stake: 'Amount staked (R$)', bets: 'Number of bets' };
+const TARGET_LABEL: Record<TargetKind, string> = { stake: 'Amount staked (R$)', bets: 'Number of bets', won: 'Bets won' };
 
 function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void }) {
   const { saveMission, suggestFor, listFor, defaults, notify } = useApp();

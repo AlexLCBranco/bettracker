@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-29
+- BT-302 — A mission whose target is bets won (v0.345.0)
+  A new target type in the mission form, "Bets won": only the counting bets that won fill the bar, and the card's list says how each one ended.
 - BT-300 — Which money counts toward a mission (v0.344.0)
   A new choice in the mission form, "Bets that count": real money (as before), bonus money, or both, so a bonus rollover played with the bonus itself fills by itself.
 - BT-299 — Mission conditions: live or pregame, market, game (v0.343.0)

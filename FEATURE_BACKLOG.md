@@ -38,18 +38,6 @@ A batch from the owner (2026-12-28, Claude chat, 24 numbered notes with pictures
 
 A batch from the owner (2026-12-28, Claude chat): missions he described one by one, all hypothetical ("its all hypotheticals man let me just go through scenarios and u add dtuff to the backlog"), then a list of other kinds of missions books run, written by Claude from general knowledge and not checked against his books, to which he said "add all these in". His words are in quotes. Every new condition and target below is off / absent on the missions already saved, and the hand (bets put on or taken off a mission) still wins over every rule.
 
-### BT-302 — A mission whose target is bets won
-**In short:** A third target type, "Bets won": only the counting bets that won move the bar.
-**Batch:** X
-**Why (Claude's list, owner: "add all these in"):** "Win-based: win 3 bets this week". Today a mission counts bets placed, never results.
-**What:**
-1. Where: `TARGET_KINDS`, `missionProgress`, `progressText` (`src/lib/missions.ts`), `TARGET_LABEL` in the form. Same places for BT-303 and BT-304.
-2. `won`: the value is the number of counting bets whose result is won (a split shot's parts are one bet, as in "Number of bets"). Pending, lost, half results and cash-outs do not add.
-3. The card: "2 of 3 bets won", and the list of counting bets shows each one's result.
-**Chosen in Claude chat, not yet confirmed by the owner:** a half-won bet and a cash-out in profit are not a win here.
-**Tests:** unit: won, lost, pending, half-won and cash-out over a target of 2.
-**Estimate:** build ~25 min · suite ~3 min
-
 ### BT-303 — A mission whose target is days in a row
 **In short:** A target type "Days in a row": the bar counts the longest run of days with a counting bet.
 **Batch:** X
