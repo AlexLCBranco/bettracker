@@ -10,6 +10,7 @@ import { BUILD_INFO } from '@/lib/build-info';
 import { AppProvider, useApp } from './AppProvider';
 import { SecondCopyAsk } from './SecondCopy';
 import { useNow } from './useNow';
+import { BonusAsk } from './MissionBonus';
 import { BothOrOne } from './useTwice';
 import { useCopyCards } from './CardsCopy';
 import { PICTURE_COPIED } from './picture';
@@ -27,6 +28,7 @@ import { OddsTips } from './OddsTips';
 import { focusOddsBox, ODDS_KEY, OddsBox } from './OddsBox';
 import { isUndoKey } from '@/lib/undo';
 import { CHANNEL, tabLock } from '@/lib/oneTab';
+import { bonusesToday, limitedBonuses, remindText } from '@/lib/missionBonus';
 import { dueText, endingSoon, progressText, timeLeftText } from '@/lib/missions';
 
 export function Shell({ children }: { children: ReactNode }) {
@@ -98,7 +100,7 @@ const LINKS = [
 ];
 
 function Frame({ children }: { children: ReactNode }) {
-  const { bets, missions, entries, openNew, form, dutchForm, toast, loadError, moneyForm, openMoney, undo, lastUndo } = useApp();
+  const { bets, batches, missions, entries, openNew, form, dutchForm, toast, loadError, moneyForm, openMoney, undo, lastUndo } = useApp();
   const path = usePathname();
   const onPage = (href: string) => path === href || (href !== '/' && path.startsWith(`${href}/`));
   const due = useMemo(() => settleCount(bets, todayISO()), [bets]);
@@ -107,6 +109,8 @@ function Frame({ children }: { children: ReactNode }) {
   const today = todayISO();
   const now = useNow();
   const ending = useMemo(() => endingSoon(missions, bets, today, entries, undefined, now), [missions, bets, today, entries, now]);
+  // BT-311: a bonus for one game only, on that game's day
+  const toPlay = useMemo(() => bonusesToday(limitedBonuses(missions, entries, batches, bets), today), [missions, entries, batches, bets, today]);
   const [scope, setScope] = useMoneyScope();
   const [unitsView, setUnitsView] = useUnitsView();
 
@@ -178,15 +182,15 @@ function Frame({ children }: { children: ReactNode }) {
                     {due}
                   </Link>
                 )}
-                {l.href === '/missions' && ending.length > 0 && (
+                {l.href === '/missions' && ending.length + toPlay.length > 0 && (
                   <Link
                     href="/missions"
                     className="ml-1.5 rounded-full bg-amber-500 px-1.5 py-0.5 text-xs font-bold text-black"
                     data-testid="missions-ending"
-                    aria-label={`${ending.length} ${ending.length === 1 ? 'mission ends' : 'missions end'} soon with work left`}
-                    title={ending.map((x) => `${x.mission.book}: ${x.mission.task} (${progressText(x.mission, x.progress)}, ${[timeLeftText(x.progress, x.mission, today), dueText(x.mission, today)].filter(Boolean).join(', ')})`).join('\n')}
+                    aria-label={[ending.length ? `${ending.length} ${ending.length === 1 ? 'mission ends' : 'missions end'} soon with work left` : '', toPlay.length ? `${toPlay.length} ${toPlay.length === 1 ? 'bonus' : 'bonuses'} to play today` : ''].filter(Boolean).join(', ')}
+                    title={[...toPlay.map((x) => `${x.mission.book}: ${remindText(x)}`), ...ending.map((x) => `${x.mission.book}: ${x.mission.task} (${progressText(x.mission, x.progress)}, ${[timeLeftText(x.progress, x.mission, today), dueText(x.mission, today)].filter(Boolean).join(', ')})`)].join('\n')}
                   >
-                    {ending.length}
+                    {ending.length + toPlay.length}
                   </Link>
                 )}
               </span>
@@ -221,6 +225,7 @@ function Frame({ children }: { children: ReactNode }) {
       )}
       <OddsTips />
       <ResultOffer />
+      <BonusAsk />
       <ResultsIn />
       <SiteVersion />
     </div>

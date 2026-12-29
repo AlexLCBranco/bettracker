@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useApp } from '@/components/AppProvider';
 import { Autocomplete } from '@/components/Autocomplete';
 import { DateField } from '@/components/DateField';
-import { MissionBonusLine } from '@/components/MissionBonus';
+import { BonusReminders, MissionBonusLine } from '@/components/MissionBonus';
 import { MissionBuilder } from '@/components/MissionBuilder';
 import { MissionStats } from '@/components/MissionStats';
 import { MONEY_OPTION_LABEL, MONEY_TEXT } from '@/components/moneyStyle';
@@ -15,7 +15,7 @@ import { useNow } from '@/components/useNow';
 import { useView } from '@/components/useView';
 import { addDays, formatDate, parseDateInput, parseTimeInput, todayISO } from '@/lib/dates';
 import { betLabel } from '@/lib/dutch';
-import { byDue, conditionsText, COUNTS_LABEL, countsText, dueText, lossBackText, MISSION_COUNTS, missionProgress, ownDeposits, progressText, rewardOf, rewardText, STATE_LABEL, timeLeftText, type Mission, type MissionCounts, type MissionInput, type MissionProgress, type MissionState, type TargetKind } from '@/lib/missions';
+import { byDue, conditionsText, COUNTS_LABEL, countsText, dueText, lossBackText, MISSION_COUNTS, missionProgress, onlyText, ownDeposits, progressText, rewardOf, rewardText, STATE_LABEL, timeLeftText, type Mission, type MissionCounts, type MissionInput, type MissionProgress, type MissionState, type TargetKind } from '@/lib/missions';
 import { TIER_LABEL, type BuildDraft, type System } from '@/lib/missionBuild';
 import { cardSystems, isFinished } from '@/lib/missionStats';
 import { systemText } from '@/lib/missionSystem';
@@ -89,6 +89,7 @@ export default function MissionsPage() {
           New mission
         </button>
       </div>
+      <BonusReminders openCard={openCard} />
       <div role="tablist" aria-label="Missions" className="flex items-center gap-1 border-b border-zinc-800">
         {(['missions', 'stats'] as const).map((t) => (
           <button
@@ -193,6 +194,7 @@ function MissionCard({ m, p, today, found, onEdit, onBuild }: { m: Mission; p: M
           </p>
           <p className="text-xs text-zinc-500">
             {conditions ? `Only: ${conditions} · ` : ''}Reward <span className={`font-semibold ${MONEY_TEXT[m.rewardMoney] || 'text-zinc-200'}`}>{rewardText(m)}</span>
+            {m.only && ` · ${onlyText(m.only)}`}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1">
@@ -362,6 +364,11 @@ function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void }) {
   const [endTime, setEndTime] = useState(edit?.endTime ?? '');
   const [reward, setReward] = useState(edit?.rewardAmount ? String(edit.rewardAmount) : '');
   const [rewardMoney, setRewardMoney] = useState<Money>(edit?.rewardMoney ?? 'bonus');
+  // BT-311: a bonus for one game only. Once claimed it is in the bankroll that way: undo the claim to change it
+  const [onlyGame, setOnlyGame] = useState(edit?.only?.game ?? '');
+  const [onlyDate, setOnlyDate] = useState(edit?.only ? formatDate(edit.only.date) : '');
+  const [onlySituation, setOnlySituation] = useState<Situation | ''>(edit?.only?.situation ?? '');
+  const claimed = !!edit?.claimEntryId;
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -402,10 +409,13 @@ function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void }) {
     if (lossBack && (pct == null || pct <= 0 || pct > 100)) return setError('Back % must be a number above 0, up to 100');
     const cap = lossBack && upTo.trim() ? parseNumber(upTo) : null;
     if (lossBack && upTo.trim() && (cap == null || cap <= 0)) return setError('Up to must be a number above 0');
+    const od = rewardMoney === 'bonus' && onlyDate.trim() ? parseDateInput(onlyDate) : '';
+    if (od == null) return setError('The date of the game the bonus is for must be dd/mm/yyyy');
+    const only = rewardMoney === 'bonus' && (onlyGame.trim() || od) ? { game: onlyGame.trim(), date: od, situation: onlySituation } : null;
     setSaving(true);
     setError('');
     try {
-      await saveMission({ book: book.trim(), counts, task: task.trim(), targetKind: lossBack ? 'loss-back' : targetKind, target: t, sport: sport.trim(), league: league.trim(), minOdds: o, betType: betType || null, noCashOut, minStake: ms, minLegs: nl, minLegOdds: lo, situation, market: market.trim(), game: game.trim(), gameDate: gd, startDate: s, endDate: e, startTime: st || null, endTime: et || null, ...(lossBack ? {} : { rewardAmount: r! }), rewardMoney, backPct: pct, backUpTo: cap }, edit?.id);
+      await saveMission({ book: book.trim(), counts, task: task.trim(), targetKind: lossBack ? 'loss-back' : targetKind, target: t, sport: sport.trim(), league: league.trim(), minOdds: o, betType: betType || null, noCashOut, minStake: ms, minLegs: nl, minLegOdds: lo, situation, market: market.trim(), game: game.trim(), gameDate: gd, startDate: s, endDate: e, startTime: st || null, endTime: et || null, ...(lossBack ? {} : { rewardAmount: r! }), rewardMoney, backPct: pct, backUpTo: cap, ...(claimed ? {} : { only }) }, edit?.id);
       notify(edit ? 'Mission saved' : 'Mission added');
       onClose();
     } catch (err) {
@@ -562,6 +572,39 @@ function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void }) {
               <input type="checkbox" checked={noCashOut} onChange={(e) => setNoCashOut(e.target.checked)} />
               Cash-outs don&apos;t count
             </label>
+          </fieldset>
+        )}
+        {rewardMoney === 'bonus' && (
+          <fieldset className="grid grid-cols-[2fr_1fr_1fr] gap-3" disabled={claimed} title={claimed ? 'The bonus is in the bankroll like this: undo the claim to change it' : undefined}>
+            <legend className="mb-1 text-xs text-zinc-500">
+              Only to bet on (optional): a bonus for one game only
+              {!claimed && !deposit && game.trim() && (
+                <button
+                  type="button"
+                  className="ml-2 text-emerald-400 hover:underline"
+                  title="The game in the conditions above"
+                  onClick={() => {
+                    setOnlyGame(game);
+                    setOnlyDate(gameDate);
+                  }}
+                >
+                  the same game
+                </button>
+              )}
+            </legend>
+            <L label="Only on">
+              <Autocomplete value={onlyGame} onChange={setOnlyGame} getSuggestions={(q) => suggestFor('game', q, sport)} aria-label="Bonus only on" />
+            </L>
+            <L label="On the day">
+              <DateField value={onlyDate} onChange={setOnlyDate} aria-label="Bonus day" placeholder="dd/mm/yyyy" title="The date of that game: the bonus is gone the day after" />
+            </L>
+            <L label="Live / pregame">
+              <select className="field" value={onlySituation} onChange={(e) => setOnlySituation(e.target.value as Situation | '')} aria-label="Bonus live or pregame">
+                <option value="">Either</option>
+                <option value="live">Live only</option>
+                <option value="pregame">Pregame only</option>
+              </select>
+            </L>
           </fieldset>
         )}
         {error && (

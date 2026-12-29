@@ -148,6 +148,9 @@ interface AppCtx {
   /** BT-237: the no brainer whose other copy waits for "Where does it go?" (src/components/SecondCopy.tsx). */
   secondCopy: SecondCopy | null;
   setSecondCopy(ask: SecondCopy | null): void;
+  /** BT-311: the bonus bets of the last save (their ids), asked about once: "Played with the mission's bonus?" (src/components/MissionBonus.tsx). */
+  bonusSaved: string[];
+  setBonusSaved(ids: string[]): void;
   bets: Bet[];
   loaded: boolean;
   /** Writes not yet answered by the server (sent or waiting their turn). */
@@ -486,6 +489,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const nowMarked = useCallback(() => withLadderWins(betsRef.current, waitingRef.current), []);
   const [bothAsk, setBothAsk] = useState<BothAsk | null>(null);
   const [secondCopy, setSecondCopy] = useState<SecondCopy | null>(null);
+  const [bonusSaved, setBonusSaved] = useState<string[]>([]);
   const askBoth = useCallback((title: string) => new Promise<BothAnswer>((answer) => setBothAsk({ title, answer: (a) => (setBothAsk(null), answer(a)) })), []);
   const formKey = useRef(0);
 
@@ -659,6 +663,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const input = tidyPatch(raw, namesRef.current);
       const bet = await write<Bet>('/api/bets', { method: 'POST', body: JSON.stringify(input) });
       setBets((bs) => [bet, ...bs]);
+      if (bet.money === 'bonus') setBonusSaved([bet.id]);
       if (undo) history.record({ label: undo.label ?? `Added: ${describe(bet)}`, key: undo.key ?? keyOf(bet, [bet, ...betsRef.current]), revert: () => drop([bet.id]) });
       return bet;
     },
@@ -670,6 +675,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const inputs = raw.map((i) => tidyPatch(i, namesRef.current));
       const made = await write<Bet[]>('/api/bets', { method: 'POST', body: JSON.stringify(inputs) });
       setBets((bs) => [...[...made].reverse(), ...bs]);
+      const onBonus = made.filter((b) => b.money === 'bonus').map((b) => b.id);
+      if (onBonus.length) setBonusSaved(onBonus);
       if (undo && made.length)
         history.record({
           label: undo.label ?? (made.length === 1 ? `Added: ${describe(made[0]!)}` : `Added ${made.length} bets`),
@@ -1671,6 +1678,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     askBoth,
     secondCopy,
     setSecondCopy,
+    bonusSaved,
+    setBonusSaved,
     pictures,
     loadPictures,
     addPictures,

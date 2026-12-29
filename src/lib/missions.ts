@@ -28,6 +28,13 @@ export const MISSION_COUNTS = ['real', 'bonus', 'both'] as const;
 export type MissionCounts = (typeof MISSION_COUNTS)[number];
 export const COUNTS_LABEL: Record<MissionCounts, string> = { real: 'Real money', bonus: 'Bonus money', both: 'Real and bonus' };
 
+/** BT-311: a bonus that can only be played on one game, on its date, and only live or only pregame ("" = either). */
+export interface OnlyOn {
+  game: string;
+  date: string;
+  situation: Situation | '';
+}
+
 export interface Mission {
   id: string;
   book: string;
@@ -66,6 +73,10 @@ export interface Mission {
   /** BT-305, on a loss-back mission only: the percentage of the loss that comes back, and at most how much (null = no limit). */
   backPct: number | null;
   backUpTo: number | null;
+  /** BT-311: what the reward can be played on, for one in bonus money; null = anything. */
+  only: OnlyOn | null;
+  /** BT-311: the bonus bets it was played with (ids; one that is gone is simply not found). */
+  bonusBets: string[];
   /** Bet ids put on / taken off by hand. */
   added: string[];
   removed: string[];
@@ -121,6 +132,18 @@ function afterEnd(m: Dates, date: string, createdAt: string | undefined): boolea
   const due = dueOf(m);
   if (!due || date !== lastDay(m)) return date > lastDay(m);
   return (savedAt(createdAt) ?? '') >= due;
+}
+
+/** BT-311: as sent, stored or in a file: null = no limit; a text = what is wrong with it. */
+export function readOnlyOn(raw: unknown): OnlyOn | null | string {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const game = str(r.game).slice(0, 100);
+  const date = str(r.date);
+  if (!game) return date ? 'Say which game the bonus is for, or take its date off' : null;
+  if (!isValidISODate(date)) return 'The game the bonus is for needs its date';
+  const situation = (r.situation ?? '') as Situation | '';
+  if (situation && !SITUATIONS.includes(situation)) return 'The bonus must be for live or pregame bets, or either';
+  return { game, date, situation };
 }
 
 export type ValidatedMission = { ok: true; value: MissionInput } | { ok: false; error: string };
@@ -207,11 +230,13 @@ export function validateMission(raw: unknown): ValidatedMission {
   if (rewardAmount == null || (!lossBack && rewardAmount <= 0)) return { ok: false, error: 'Reward must be a number above 0' };
   const rewardMoney = (r.rewardMoney ?? 'bonus') as Money;
   if (!MONEY.includes(rewardMoney)) return { ok: false, error: 'Reward must be real, bonus or hypothetical money' };
+  const only = rewardMoney === 'bonus' ? readOnlyOn(r.only) : null;
+  if (typeof only === 'string') return { ok: false, error: only };
   const removed = ids(r.removed);
   const added = ids(r.added).filter((id) => !removed.includes(id));
   return {
     ok: true,
-    value: { book, counts, task, targetKind, target: isAmount(targetKind) ? round2(target) : target, sport: str(r.sport), league: leagueMark(r.league).league ?? '', minOdds, betType, noCashOut: r.noCashOut === true, minStake, minLegs, minLegOdds, situation, market: str(r.market), game, gameDate, startDate, endDate, startTime, endTime, rewardAmount: round2(rewardAmount), rewardMoney, backPct, backUpTo, added, removed, claimEntryId, build: readBuild(r.build) },
+    value: { book, counts, task, targetKind, target: isAmount(targetKind) ? round2(target) : target, sport: str(r.sport), league: leagueMark(r.league).league ?? '', minOdds, betType, noCashOut: r.noCashOut === true, minStake, minLegs, minLegOdds, situation, market: str(r.market), game, gameDate, startDate, endDate, startTime, endTime, rewardAmount: round2(rewardAmount), rewardMoney, backPct, backUpTo, only, bonusBets: ids(r.bonusBets), added, removed, claimEntryId, build: readBuild(r.build) },
   };
 }
 
@@ -227,7 +252,7 @@ export interface WholeBet {
 }
 
 /** Every selection of a bet is on one game, however its teams are typed; one that names two games is not. */
-function onGame(m: Pick<Mission, 'game' | 'gameDate'>, b: MatchBet): boolean {
+export function onGame(m: Pick<Mission, 'game' | 'gameDate'>, b: MatchBet): boolean {
   const date = b.gameDate || b.placedDate;
   return b.legs.length > 0 && b.legs.every((l) => {
     const games = legsGames([l], date);
@@ -375,7 +400,7 @@ const CLAIM_NOTE = 'Mission: ';
 /** BT-304: the real money he put in himself, among the bankroll's entries: a claim is the one entry the app makes. */
 export function ownDeposits(entries: MoneyEntry[], missions: Pick<Mission, 'claimEntryId'>[]): MoneyEntry[] {
   const claims = new Set(missions.map((m) => m.claimEntryId));
-  return entries.filter((e) => e.money === 'real' && e.direction === 'in' && !claims.has(e.id) && !e.note.startsWith(CLAIM_NOTE));
+  return entries.filter((e) => e.money === 'real' && e.direction === 'in' && !claims.has(e.id) && !e.mission && !e.note.startsWith(CLAIM_NOTE));
 }
 
 /** What went into the mission's book inside its dates (and hours). */
@@ -480,9 +505,17 @@ export function missionMarks(missions: Mission[], bets: MatchBet[], today: strin
   return out;
 }
 
-/** The bankroll entry a claim inserts: the reward, at the mission's book, as its money type. */
-export function claimEntry(m: Pick<Mission, 'book' | 'task' | 'rewardAmount' | 'rewardMoney'>, date: string): EntryInput {
-  return { money: m.rewardMoney, direction: 'in', amount: m.rewardAmount, book: m.book, date, note: `${CLAIM_NOTE}${m.task}`.slice(0, 200), expiry: null };
+/** BT-311: "only on Brazil x Chile (05/01/2027), live". */
+export const onlyText = (o: OnlyOn): string => `only on ${o.game} (${formatDate(o.date)})${o.situation ? `, ${o.situation}` : ''}`;
+
+/**
+ * The bankroll entry a claim inserts: the reward, at the mission's book, as its money type. BT-311: one for a game only is
+ * gone after that game's date; claimed later than that, it is dated then: he had it by the game.
+ */
+export function claimEntry(m: Pick<Mission, 'id' | 'book' | 'task' | 'rewardAmount' | 'rewardMoney' | 'only'>, date: string): EntryInput {
+  const only = m.rewardMoney === 'bonus' ? m.only : null;
+  const limit = only ? ` · ${onlyText(only)}` : '';
+  return { money: m.rewardMoney, direction: 'in', amount: m.rewardAmount, book: m.book, date: only && only.date < date ? only.date : date, note: `${CLAIM_NOTE}${m.task}`.slice(0, 200 - limit.length).trimEnd() + limit, expiry: only?.date ?? null, mission: m.id };
 }
 
 /** What a mission's amounts are written in: B$ when only bonus bets count. */

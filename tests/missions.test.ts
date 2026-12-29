@@ -32,6 +32,8 @@ const mission = (over: Partial<Mission> = {}): Mission => ({
   rewardMoney: 'bonus',
   backPct: null,
   backUpTo: null,
+  only: null,
+  bonusBets: [],
   added: [],
   removed: [],
   claimEntryId: null,
@@ -408,7 +410,7 @@ describe('validateMission and claimEntry', () => {
   const raw = { book: ' Bet365 ', task: ' bet R$ 100 on NBA ', target: 100, startDate: '2026-12-01', endDate: '2026-12-10', rewardAmount: 20 };
   it('fills the defaults: an amount staked, no conditions, a bonus reward, not claimed', () => {
     const v = validateMission(raw);
-    expect(v).toEqual({ ok: true, value: { book: 'Bet365', counts: 'real', task: 'bet R$ 100 on NBA', targetKind: 'stake', target: 100, sport: '', league: '', minOdds: null, betType: null, noCashOut: false, minStake: null, minLegs: null, minLegOdds: null, situation: '', market: '', game: '', gameDate: '', startDate: '2026-12-01', startTime: null, endTime: null, endDate: '2026-12-10', rewardAmount: 20, rewardMoney: 'bonus', backPct: null, backUpTo: null, added: [], removed: [], claimEntryId: null, build: null } });
+    expect(v).toEqual({ ok: true, value: { book: 'Bet365', counts: 'real', task: 'bet R$ 100 on NBA', targetKind: 'stake', target: 100, sport: '', league: '', minOdds: null, betType: null, noCashOut: false, minStake: null, minLegs: null, minLegOdds: null, situation: '', market: '', game: '', gameDate: '', startDate: '2026-12-01', startTime: null, endTime: null, endDate: '2026-12-10', rewardAmount: 20, rewardMoney: 'bonus', backPct: null, backUpTo: null, only: null, bonusBets: [], added: [], removed: [], claimEntryId: null, build: null } });
   });
   it('refuses what cannot be a mission', () => {
     const bad = (over: Record<string, unknown>) => validateMission({ ...raw, ...over }).ok;
@@ -430,7 +432,7 @@ describe('validateMission and claimEntry', () => {
   });
   it('the claim is a valid bankroll entry: the reward, in, at the book, as its money type', () => {
     const e = claimEntry(mission(), '2026-12-07');
-    expect(e).toEqual({ money: 'bonus', direction: 'in', amount: 20, book: 'Bet365', date: '2026-12-07', note: 'Mission: bet R$ 100 on NBA', expiry: null });
+    expect(e).toEqual({ money: 'bonus', direction: 'in', amount: 20, book: 'Bet365', date: '2026-12-07', note: 'Mission: bet R$ 100 on NBA', expiry: null, mission: 'm1' });
     expect(validateEntry(e)).toEqual({ ok: true, value: e });
   });
 });

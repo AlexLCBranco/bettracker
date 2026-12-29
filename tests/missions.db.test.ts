@@ -80,6 +80,26 @@ describe('missions in the database', () => {
     for (const id of [m.id, 'm-hours']) await db.deleteMission(id);
   });
 
+  it('BT-311: a bonus for one game: saved, claimed with the mission on its entry, exported and imported', async () => {
+    const only = { game: 'Brazil x Chile', date: '2026-12-15', situation: 'live' };
+    const before = (await db.listEntries()).length;
+    const m = await db.createMission(input({ only, bonusBets: ['b1'] }));
+    expect(await db.getMission(m.id)).toMatchObject({ only, bonusBets: ['b1'] });
+    const { entry, mission } = (await db.claimMission(m.id, claimEntry(m, '2026-12-12')))!;
+    expect(await db.getEntry(entry.id)).toMatchObject({ mission: m.id, expiry: '2026-12-15' });
+    // an entry edited by hand still knows its mission
+    expect(await db.updateEntry(entry, { ...entry, note: 'renamed' })).toMatchObject({ mission: m.id });
+    const parsed = parseImport(JSON.parse(JSON.stringify(buildExport([], '0.0.0', undefined, [{ ...entry, id: 'e-in' }], [], [], [{ ...mission, id: 'm-only' }]))));
+    if (!parsed.ok) throw new Error(parsed.error);
+    expect(parsed.entries[0]).toMatchObject({ mission: m.id });
+    await db.importMissions(parsed.missions);
+    expect(await db.getMission('m-only')).toMatchObject({ only, bonusBets: ['b1'] });
+    await db.unclaimMission(mission);
+    expect(await db.listEntries()).toHaveLength(before);
+    expect(await db.updateMission(m, input())).toMatchObject({ only: null, bonusBets: [] });
+    for (const id of [m.id, 'm-only']) await db.deleteMission(id);
+  });
+
   it('BT-297 to BT-300: every other condition is saved, edited, exported and imported', async () => {
     const conditions = { counts: 'both', minStake: 10, minLegs: 3, minLegOdds: 1.4, situation: 'live', market: 'Points', game: 'Lakers vs Celtics', gameDate: '2026-12-04' };
     const none = { counts: 'real', minStake: null, minLegs: null, minLegOdds: null, situation: '', market: '', game: '', gameDate: '' };
@@ -98,10 +118,12 @@ describe('missions in the database', () => {
     const { createClient } = await import('@libsql/client');
     const c = createClient({ url: `file:${join(dir, 'old.db').replace(/\\/g, '/')}` });
     await db.migrate(c);
-    for (const col of ['no_cash_out', 'min_stake', 'min_legs', 'min_leg_odds', 'situation', 'market', 'game', 'game_date', 'counts']) await c.execute(`ALTER TABLE missions DROP COLUMN ${col}`);
+    for (const col of ['no_cash_out', 'min_stake', 'min_legs', 'min_leg_odds', 'situation', 'market', 'game', 'game_date', 'counts', 'only_on', 'bonus_bets']) await c.execute(`ALTER TABLE missions DROP COLUMN ${col}`);
+    await c.execute('ALTER TABLE money_entries DROP COLUMN mission');
     await c.execute("INSERT INTO missions (id, book, task, target_kind, target, start_date, end_date, reward_amount, created_at, updated_at) VALUES ('old', 'B', 't', 'stake', 10, '2026-12-01', '2026-12-10', 5, '', '')");
     await db.migrate(c);
-    expect((await c.execute('SELECT * FROM missions')).rows[0]).toMatchObject({ no_cash_out: 0, min_stake: null, min_legs: null, min_leg_odds: null, situation: '', market: '', game: '', game_date: '', counts: 'real' });
+    expect((await c.execute('SELECT * FROM missions')).rows[0]).toMatchObject({ no_cash_out: 0, min_stake: null, min_legs: null, min_leg_odds: null, situation: '', market: '', game: '', game_date: '', counts: 'real', only_on: null, bonus_bets: '[]' });
+    expect((await c.execute('PRAGMA table_info(money_entries)')).rows.map((r) => r.name)).toContain('mission');
     c.close();
   });
 

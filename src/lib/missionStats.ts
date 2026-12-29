@@ -41,13 +41,16 @@ export function missionRuns(missions: Mission[], bets: Bet[], today: string, ent
   const runs = [...missions]
     .sort((a, b) => (a.startDate === b.startDate ? (a.createdAt < b.createdAt ? -1 : 1) : a.startDate < b.startDate ? -1 : 1))
     .map((mission) => ({ mission, progress: missionProgress(mission, bets, today, deposits, now) }));
+  const plays = new Map(runs.map(({ mission }) => [mission.id, bonusPlay(mission, batches, bets)]));
+  // BT-311: a bet a bonus was played with is what that bonus paid, never a mission's own bet as well
+  const paidWith = new Set([...plays.values()].flatMap((p) => p?.bets.map((b) => b.id) ?? []));
   const owner = new Map<string, string>();
   const ids = new Set(missions.map((m) => m.id));
   for (const b of bets) if (ids.has(builtFor(b) ?? '')) owner.set(b.id, builtFor(b)!);
   for (const { mission, progress } of runs) for (const b of progress.bets) if (!owner.has(b.id)) owner.set(b.id, mission.id);
   const mine = new Map<string, Bet[]>(runs.map((r) => [r.mission.id, []]));
-  for (const b of bets) if (b.result !== 'void' && owner.has(b.id)) mine.get(owner.get(b.id)!)!.push(b);
-  return runs.filter((r) => !r.progress.notStarted || mine.get(r.mission.id)!.length).map(({ mission, progress }) => ({ mission, state: progress.state, bets: mine.get(mission.id)!, play: bonusPlay(mission, batches) }));
+  for (const b of bets) if (b.result !== 'void' && owner.has(b.id) && !paidWith.has(b.id)) mine.get(owner.get(b.id)!)!.push(b);
+  return runs.filter((r) => !r.progress.notStarted || mine.get(r.mission.id)!.length).map(({ mission, progress }) => ({ mission, state: progress.state, bets: mine.get(mission.id)!, play: plays.get(mission.id)! }));
 }
 
 /** What a net is in: bonus money wins real money. */
@@ -65,9 +68,9 @@ export interface MissionFigures {
   net: Record<NetMoney, number> | null;
   /** The rewards claimed, at their face value: never added to real money. */
   bonus: Record<Money, number>;
-  /** BT-309: what those were worth: a bonus is what its PP batch's bonus PPs paid, once all settled; a reward in real money or H$ is itself. Null with none yet. */
+  /** BT-309: what those were worth: a bonus is what its PP batch's bonus PPs, or the bets it was played with, paid, once all settled; a reward in real money or H$ is itself. Null with none yet. */
   paid: Record<NetMoney, number> | null;
-  /** The bonus claimed that is in no sum yet: on no PP batch, or on one still running. */
+  /** The bonus claimed that is in no sum yet: on no PP batch or bet, or on one still running. */
   unplayed: number;
   /** The net and `paid`; null with nothing settled and nothing paid. */
   plus: Record<NetMoney, number> | null;

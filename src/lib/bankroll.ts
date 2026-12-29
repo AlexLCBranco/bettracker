@@ -33,6 +33,8 @@ export interface MoneyEntry {
   note: string;
   /** Bonus inserted only: the last day it can be used; null = does not expire. */
   expiry: string | null;
+  /** BT-311: the mission whose claim put it in (missing on claims from before). What the bonus is limited to is read there. */
+  mission?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -66,7 +68,7 @@ export function validateEntry(raw: unknown): ValidatedEntry {
     if (!isValidISODate(expiry)) return { ok: false, error: 'Expiry must be a valid date' };
     if (expiry < date) return { ok: false, error: 'Expiry is before the date' };
   }
-  return { ok: true, value: { money, direction, amount, book, date, note: str(r.note).slice(0, 200), expiry } };
+  return { ok: true, value: { money, direction, amount, book, date, note: str(r.note).slice(0, 200), expiry, ...(/^[A-Za-z0-9_-]{1,100}$/.test(str(r.mission)) ? { mission: str(r.mission) } : {}) } };
 }
 
 /** What a bet looks like to the bankroll (PP tickets map onto it too, BT-30). */

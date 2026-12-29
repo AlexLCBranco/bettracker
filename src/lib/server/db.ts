@@ -20,7 +20,7 @@ import { cleanReasons, reasonsJSON, sameReasons } from '../labelReasons';
 import { applyDutchPatch, isDutchType, noteReasons, toDutchNotes, type DutchNote, type DutchNotePatch, type DutchNotes } from '../dutchNotes';
 import { nameCasing, type NameCasing } from '../tidy';
 import { buildJSON, readBuild } from '../missionBuild';
-import { TARGET_KINDS, type Mission, type MissionInput } from '../missions';
+import { readOnlyOn, TARGET_KINDS, type Mission, type MissionInput } from '../missions';
 import { cleanNote, type DayNote } from '../dayNotes';
 import { factsJSON, factsMark, readFacts } from '../facts';
 import { hadMark } from '../had';
@@ -138,6 +138,7 @@ const SCHEMA = [
     date TEXT NOT NULL,
     note TEXT NOT NULL DEFAULT '',
     expiry TEXT,
+    mission TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
   )`,
@@ -454,6 +455,12 @@ export async function migrate(c: Client): Promise<void> {
   for (const col of ['start_time', 'end_time']) if (!missionCols.has(col)) await addColumn(c, `ALTER TABLE missions ADD COLUMN ${col} TEXT`);
   // BT-306: the system builder's picks and the systems logged (JSON); null = never built
   if (!missionCols.has('build')) await addColumn(c, 'ALTER TABLE missions ADD COLUMN build TEXT');
+  // BT-311: the one game its bonus can be played on (JSON; null = any), and the bonus bets it was played with (ids as a JSON list)
+  if (!missionCols.has('only_on')) await addColumn(c, 'ALTER TABLE missions ADD COLUMN only_on TEXT');
+  if (!missionCols.has('bonus_bets')) await addColumn(c, "ALTER TABLE missions ADD COLUMN bonus_bets TEXT NOT NULL DEFAULT '[]'");
+  // BT-311: the mission a claim's entry is from; null = none, or claimed before
+  const entryCols = new Set((await c.execute('PRAGMA table_info(money_entries)')).rows.map((r) => String(r.name)));
+  if (!entryCols.has('mission')) await addColumn(c, 'ALTER TABLE money_entries ADD COLUMN mission TEXT');
   // BT-81: one day's bets and their groups are found without reading every bet
   await c.batch(
     ['CREATE INDEX IF NOT EXISTS bets_game_date ON bets (game_date)', 'CREATE INDEX IF NOT EXISTS bets_dutch ON bets (dutch_id)', 'CREATE INDEX IF NOT EXISTS bets_rollover ON bets (rollover_id)'],
@@ -1141,6 +1148,7 @@ function rowToEntry(r: Row): MoneyEntry {
     date: s(r.date),
     note: s(r.note),
     expiry: r.expiry == null || r.expiry === '' ? null : s(r.expiry),
+    ...(r.mission ? { mission: s(r.mission) } : {}),
     createdAt: s(r.created_at),
     updatedAt: s(r.updated_at),
   };
@@ -1152,8 +1160,8 @@ export async function listEntries(): Promise<MoneyEntry[]> {
 }
 
 const entryWrite = (e: MoneyEntry): InStatement => ({
-  sql: 'INSERT OR REPLACE INTO money_entries (id, money, direction, amount, book, date, note, expiry, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)',
-  args: [e.id, e.money, e.direction, e.amount, e.book, e.date, e.note, e.expiry, e.createdAt, e.updatedAt],
+  sql: 'INSERT OR REPLACE INTO money_entries (id, money, direction, amount, book, date, note, expiry, mission, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+  args: [e.id, e.money, e.direction, e.amount, e.book, e.date, e.note, e.expiry, e.mission ?? null, e.createdAt, e.updatedAt],
 });
 
 /** Creates an entry; `restore` puts back a deleted one with its id and timestamps (undo). */
@@ -1520,6 +1528,7 @@ export async function importDayNotes(items: DayNote[]): Promise<{ added: number;
 // ---- BT-76: missions ----
 
 function rowToMission(r: Row): Mission {
+  const only = readOnlyOn(parseJSON<unknown>(r.only_on, null));
   return {
     id: s(r.id),
     book: s(r.book),
@@ -1547,6 +1556,8 @@ function rowToMission(r: Row): Mission {
     backPct: n(r.back_pct),
     backUpTo: n(r.back_up_to),
     rewardMoney: r.reward_money === 'real' || r.reward_money === 'hypothetical' ? r.reward_money : 'bonus',
+    only: typeof only === 'string' ? null : only,
+    bonusBets: parseJSON<string[]>(r.bonus_bets, []),
     added: parseJSON<string[]>(r.added, []),
     removed: parseJSON<string[]>(r.removed, []),
     claimEntryId: r.claim_entry_id == null || r.claim_entry_id === '' ? null : s(r.claim_entry_id),
@@ -1583,6 +1594,8 @@ const missionColumns = (m: MissionInput): [string, InValue][] => [
   ['reward_money', m.rewardMoney],
   ['back_pct', m.backPct],
   ['back_up_to', m.backUpTo],
+  ['only_on', m.only ? JSON.stringify(m.only) : null],
+  ['bonus_bets', JSON.stringify(m.bonusBets)],
   ['added', JSON.stringify(m.added)],
   ['removed', JSON.stringify(m.removed)],
   ['build', buildJSON(m.build)],

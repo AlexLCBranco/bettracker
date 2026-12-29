@@ -38,20 +38,6 @@ A batch from the owner (2026-12-28, Claude chat, 24 numbered notes with pictures
 
 A batch from the owner (2026-12-28, Claude chat): missions he described one by one, all hypothetical ("its all hypotheticals man let me just go through scenarios and u add dtuff to the backlog"), then a list of other kinds of missions books run, written by Claude from general knowledge and not checked against his books, to which he said "add all these in". His words are in quotes. Every new condition and target below is off / absent on the missions already saved, and the hand (bets put on or taken off a mission) still wins over every rule.
 
-### BT-311 — A mission whose bonus can only be played on one game
-**In short:** A mission's reward can be tied to a game ("only on Brazil x …, live"): the claim puts it in the bankroll with that limit, the app reminds him on the game's day, and the bet placed with it is tied back to the mission.
-**Why (owner, 2026-12-28):** "one other type of bonus is like bet on a game and ull get a nonus to bet on that game exclusively so bet 10 bucks on this dumbass brasil friendly game and ull get 10 bucks IN BONUS TO BET ON THAT SAME BRASIL FRIENDLY LIVE".
-**What:**
-1. Needs BT-299 (the mission's Game condition and live / pregame): the first half, "bet 10 on this game", is a mission with that game as its condition.
-2. Where: `Mission`, the form, `claimEntry` (`src/lib/missions.ts`), the bankroll's entries (`src/lib/bankroll.ts`), the bet form, the mission's card. Reward, new optional part "Only to bet on": a game and its date (filled with the mission's own Game condition by one click, "the same game"), and live only / pregame only / either.
-3. Claim: the bonus entry gets the game's date as its `expiry` (the bankroll already drops an expired bonus) and its note says the limit ("Mission: … · only on Brazil x …, live"). `MoneyEntry` keeps the mission's id so the limit can be read back, never from the note's words.
-4. On the game's day, while that bonus is not yet played: a line on the Missions page and in the top bar's mark ("R$ 10 bonus to play on Brazil x … today, live"). No game time is fetched for it: the day only.
-5. A bet saved in bonus money at that book on that game (and live, when the limit says so) is offered "Played with the mission's bonus?" once; yes ties the bet to the mission. The card then says what it paid, and BT-308 / BT-309 count that bet's real winnings as the bonus's worth, as they do a PP batch's.
-6. The app only warns, never refuses: a bonus bet on another game saves as today.
-**Chosen in Claude chat, not yet confirmed by the owner:** the whole design: the limit as part of the reward, the reminder by day only, tying the bonus bet by a question after its save.
-**Tests:** unit: the claim's entry (expiry, mission id), the reminder's day, which bet is offered the tie. e2e: a game mission done and claimed, a live bonus bet on that game tied, the card shows what it paid.
-**Estimate:** build ~70 min · suite ~3 min
-
 ### BT-312 — Hypothetical missions, kept out of the bet log
 **In short:** A mission can be in H$ ("bet H$ 1000 on the NBA by Friday for H$ 1000 of bonus"), and the H$ bets made for it count nowhere in the Bets log, its record or Analytics.
 **Why (owner, 2026-12-28):** "hypotheticals gotta work too here cause ill log some shit as example once this gets built so the mission will be like bet H$1000 on the nba by friday to get 1000 in hyupothetical bonus money so the hypothetical money wagered on these missions doesnt count on the actual bet log for the shots". His shots are logged in H$, so a mission's H$ bets must never mix with them.

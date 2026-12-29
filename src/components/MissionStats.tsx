@@ -181,7 +181,7 @@ export function MissionStats({ openCard }: { openCard(id: string): void }) {
           </Box>
           {/* in no sum */}
           {total.unplayed > 0 && (
-            <Box label="Bonus not yet played" title="Bonuses claimed that are on no PP batch, or on one still running: in no sum" testId="mission-total-unplayed">
+            <Box label="Bonus not yet played" title="Bonuses claimed that are on no PP batch or bet, or on one still running: in no sum" testId="mission-total-unplayed">
               <Amounts of={{ bonus: total.unplayed }} />
             </Box>
           )}

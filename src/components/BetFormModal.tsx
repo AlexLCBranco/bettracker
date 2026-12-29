@@ -12,6 +12,7 @@ import { isFootball } from '@/lib/tidy';
 import { formatMoney, formatOdds, MONEY_SYMBOL, oddsFromText, parseNumber, profitMoney, winReturn } from '@/lib/money';
 import { MONEY_OPTION_LABEL, MONEY_TEXT } from './moneyStyle';
 import { BalanceHint } from './Bankroll';
+import { BonusLimitHint } from './MissionBonus';
 import { soloSettle } from '@/lib/actuals';
 import { BET_TYPES, RESULT_LABEL, RESULTS, type Bet, type BetInput, type PlannedPick } from '@/lib/types';
 import { clashText, teamClashes } from '@/lib/clash';
@@ -921,6 +922,7 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
         {/* BT-33: the balance of this money + book, and what the stake leaves (a warning, never a block) */}
         {twiceOn && <TwiceLine stake={stake} money={f.money} />}
         {!editing && !skipOn && !shots && <BalanceHint money={f.money} book={f.book} stake={rollover ? 0 : (stake ?? 0) * (twiceOn ? 2 : 1)} ladder={ladderOn ? startId : undefined} />}
+        {!editing && !skipOn && !shots && !rollover && <BonusLimitHint money={f.money} book={f.book} stake={(stake ?? 0) * (twiceOn ? 2 : 1)} legs={f.type === 'solo' ? [f] : filled} date={gameDateISO ?? todayISO()} situation={f.situation} />}
 
         {shots && (
           <div className="space-y-2 rounded-md border border-sky-500/40 bg-sky-500/10 px-3 py-2 text-sm text-sky-200">

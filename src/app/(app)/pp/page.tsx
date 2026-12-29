@@ -94,7 +94,7 @@ export default function PPPage() {
 
 /** A new batch: name, date, book, size (BT-133) with its stake per PP, target odds, money, a cost ceiling if wanted (BT-132). It opens in edit mode to add legs. */
 function NewBatch({ onClose }: { onClose(): void }) {
-  const { batches, missions, saveBatch, suggestFor, listFor, defaults, lowestBets, setLowestBet } = useApp();
+  const { batches, bets, missions, saveBatch, suggestFor, listFor, defaults, lowestBets, setLowestBet } = useApp();
   const router = useRouter();
   const today = todayISO();
   const [name, setName] = useState('');
@@ -134,7 +134,7 @@ function NewBatch({ onClose }: { onClose(): void }) {
   const have = withBonus ? parseCeiling(bonus) : null;
   // BT-309: whose bonus it is; one picked before the book or the money was changed does not stay
   const fromMission = usesBonus({ money, bonus: have, tickets: [] });
-  const from = fromMission && missionsToTie(book, null, missions, batches).some((m) => m.id === bonusFrom) ? bonusFrom : '';
+  const from = fromMission && missionsToTie(book, null, missions, batches, bets).some((m) => m.id === bonusFrom) ? bonusFrom : '';
   const pickSize = (next: PPSize) => {
     if (next === 'custom') setTyped(stake);
     setSize(next);
