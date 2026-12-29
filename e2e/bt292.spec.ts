@@ -19,16 +19,20 @@ test('BT-292: the day before with its games and bets, a date typed, and back to 
   const title = page.getByTestId('rail-title');
   const box = rail.getByLabel('Day shown');
   const table = () => page.getByTestId('bet-table').locator('tr[data-key]').evaluateAll((els) => els.map((e) => `${e.getAttribute('data-key')} ${Math.round(e.getBoundingClientRect().top)}`));
-  await expect(title).toHaveText('Tonight');
+  await expect(title).toHaveText('Tonight · Fri 23 Oct');
   await expect(box).toHaveValue('23/10/2026');
   await expect(rail.getByTestId('rail-stake')).toContainText('70,00');
   await expect(rail.getByTestId('rail-today')).toHaveCount(0);
+  // BT-316: the date in the title itself, on one line, white and as large
+  const oneLine = () => title.evaluate((e) => [e.childElementCount, getComputedStyle(e).fontSize, Math.round(e.getBoundingClientRect().height)]);
+  expect(await oneLine()).toEqual([0, '16px', 24]);
   const before = await table();
   const at = (await rail.getByLabel('Day before').boundingBox())!;
 
   await rail.getByLabel('Day before').click();
-  await expect(title).toHaveText('Thu, 22 Oct');
+  await expect(title).toHaveText('Thu 22 Oct');
   await expect(rail).not.toContainText('Tonight');
+  expect(await oneLine()).toEqual([0, '16px', 24]);
   await expect(page.getByTestId('rail-game')).toHaveText([/20:00.*Cavaliers @ 76ers$/, /22:30.*Nuggets.*@ Thunder.*1 bet/]);
   await expect(rail.getByTestId('rail-so-far')).toContainText('30,00');
   await expect(rail.getByTestId('rail-slate')).toHaveAttribute('href', new RegExp(`on=${DAY}$`));
@@ -47,20 +51,20 @@ test('BT-292: the day before with its games and bets, a date typed, and back to 
 
   // a step of ← →
   await page.goBack();
-  await expect(title).toHaveText('Tonight');
+  await expect(title).toHaveText('Tonight · Fri 23 Oct');
   await page.goForward();
-  await expect(title).toHaveText('Thu, 22 Oct');
+  await expect(title).toHaveText('Thu 22 Oct');
 
   await rail.getByTestId('rail-today').click();
-  await expect(title).toHaveText('Tonight');
+  await expect(title).toHaveText('Tonight · Fri 23 Oct');
   await expect(rail.getByTestId('rail-nightly')).toBeVisible();
   if (process.env.SHOT) await rail.screenshot({ path: `${process.env.SHOT}-292b.png` });
 
   // typed: it goes there when it is whole, not letter by letter
   await box.fill('30/10');
-  await expect(title).toHaveText('Tonight');
+  await expect(title).toHaveText('Tonight · Fri 23 Oct');
   await box.press('Enter');
-  await expect(title).toHaveText('Fri, 30 Oct');
+  await expect(title).toHaveText('Fri 30 Oct');
   await expect(box).toHaveValue('30/10/2026');
   await expect(page.getByTestId('rail-game')).toHaveText([/Hornets.*Wizards/]);
   await box.fill('nonsense');
@@ -69,5 +73,5 @@ test('BT-292: the day before with its games and bets, a date typed, and back to 
   expect(await table()).toEqual(before);
 
   await page.reload();
-  await expect(title).toHaveText('Tonight');
+  await expect(title).toHaveText('Tonight · Fri 23 Oct');
 });

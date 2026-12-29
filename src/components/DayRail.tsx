@@ -7,7 +7,7 @@
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { gameMarks } from '@/lib/boxScore';
 import { rowCard } from '@/lib/cards';
-import { formatDate, formatDayHeader, parseDateInput, todayISO } from '@/lib/dates';
+import { formatDate, formatDayHeader, formatGameDay, parseDateInput, todayISO } from '@/lib/dates';
 import { footballDayUrl, nbaSlateUrl, nightlyUrl } from '@/lib/dayLinks';
 import { betGames, betsOfDay, dayMoney, railGames, railLines, rowOfKey, shownGames, startTime, toWin, whenText, type MoneyAmounts } from '@/lib/dayRail';
 import { notesOf, SLOT_FIELD, SLOT_LABEL, type Texts } from '@/lib/descriptions';
@@ -152,12 +152,10 @@ function Day({ bets: saved, date, onDate, game, onGame }: { bets: Bet[]; date: s
       <section data-testid="rail-money">
         {/* the box is last and never moves, so an arrow can be clicked again and again */}
         <div className="flex items-center gap-2">
-          <h2 className="min-w-0 flex-1 text-base font-semibold text-zinc-100" data-testid="rail-title">
-            {now ? 'Tonight' : formatDayHeader(date)}
+          <h2 className="min-w-0 flex-1 text-base font-semibold text-white" data-testid="rail-title">
+            {now ? `Tonight · ${formatGameDay(date)}` : formatGameDay(date)}
           </h2>
-          {now ? (
-            <span className="shrink-0 text-xs text-zinc-500">{formatDayHeader(date)}</span>
-          ) : (
+          {!now && (
             <button type="button" className="shrink-0 text-xs font-semibold text-indigo-200 hover:underline" title="Back to today" onClick={() => onDate(today)} data-testid="rail-today">
               Today
             </button>

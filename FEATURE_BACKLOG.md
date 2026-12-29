@@ -40,14 +40,6 @@ A batch from the owner (2026-12-28, Claude chat): missions he described one by o
 
 From the owner's batch of 2026-12-28 (Claude chat, 18 items with pictures).
 
-### BT-316 — The panel's date in large type
-**In short:** The "Tonight" panel says its date in large white type next to the title.
-**Batch:** E
-**Why (owner, 2026-12-28, picture: "Tonight" large, "Mon, 28 Dec" small and grey at the far right):** "the date also has to be more highlighted".
-**What:** `src/components/DayRail.tsx`: the title line reads "Tonight · Mon 28 Dec", the date in the title's size and white. Another day: the date alone, as now, in that size. The big-day chip stays under it.
-**Tests:** e2e: the date is in the title line at the title's type size, for today and for another day.
-**Estimate:** build ~10 min · suite ~3 min
-
 ### BT-317 — CalendarKit's month pop-up picks the panel's day
 **In short:** The panel's date box is replaced by a small calendar button that opens a month to click a day in, as in CalendarKit.
 **Batch:** E
