@@ -39,7 +39,7 @@ import { MarketRecords } from './MarketRecord';
 import { RAIL, useRailTop } from './railRoom';
 import { GameBets } from './GameBets';
 import { MarkContext, MarkPopups } from './MarkPopups';
-import { RailTeams } from './RailTeams';
+import { RailTeams, RailTime } from './RailTeams';
 import { WatchButtons } from './Watched';
 import { watchGames, watchKey } from '@/lib/watched';
 import { ConfidenceMark } from './Confidence';
@@ -235,6 +235,7 @@ function Day({ bets: saved, date, onDate, game, onGame }: { bets: Bet[]; date: s
         <ul className="-mx-1.5 mt-1">
           {games.map((g) => {
             const on = game === g.key;
+            const lines = railLines(g);
             return (
               <li key={g.key} className="flex items-center">
                 <button
@@ -259,8 +260,8 @@ function Day({ bets: saved, date, onDate, game, onGame }: { bets: Bet[]; date: s
                   data-testid="rail-game"
                   data-game={g.key}
                 >
-                  <span className="w-10 shrink-0 text-xs tabular-nums text-zinc-500">{startTime(g.start)}</span>
-                  <RailTeams lines={railLines(g)} name={g.name} className={g.bets ? 'text-zinc-100' : 'text-zinc-400'} />
+                  <RailTime g={g} teams={lines.length > 0} />
+                  <RailTeams lines={lines} name={g.name} className={g.bets ? 'text-zinc-100' : 'text-zinc-400'} />
                   {g.bets > 0 && (
                     <span className="shrink-0 rounded-full bg-emerald-500/20 px-1.5 text-xs font-semibold text-emerald-200" title="" data-mark="" onMouseEnter={(e) => popups?.show(e.currentTarget, { game: g.key, team: '', kind: 'bets' })} onMouseLeave={() => popups?.leave()} data-testid="rail-game-bets">
                       {g.bets} {g.bets === 1 ? 'bet' : 'bets'}

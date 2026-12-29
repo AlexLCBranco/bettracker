@@ -1,7 +1,7 @@
 'use client';
 
 import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import type { RailLine } from '@/lib/dayRail';
+import { startTime, type RailGame, type RailLine } from '@/lib/dayRail';
 import { b2bTitle, restWords, shownRest, stretchTitle } from '@/lib/teamNights';
 import { b2bLook, CHIP, restLook, stretchLook, TV_LOOK } from './markLooks';
 import { MarkContext, type MarkKind } from './MarkPopups';
@@ -19,10 +19,29 @@ export function RailTeams({ lines, name, className }: { lines: RailLine[]; name:
 }
 
 /**
+ * BT-315: a game's start, on the line of its first team, and its TV mark right under it, on the second's. A game that names
+ * no two teams has its start in the middle, as its name.
+ */
+export function RailTime({ g, teams }: { g: Pick<RailGame, 'start' | 'nba'>; teams: boolean }) {
+  return (
+    <span className={`flex w-10 shrink-0 flex-col items-start text-xs leading-5 text-zinc-500 ${teams ? 'h-10' : ''}`}>
+      <span className="h-5 tabular-nums" data-testid="rail-time">
+        {startTime(g.start)}
+      </span>
+      {g.nba?.tv && (
+        <span className="flex h-5 items-center">
+          <Mark l={{ game: g.nba.id, tricode: '' }} kind="tv" look={TV_LOOK} label={`National TV: ${g.nba.tv}`} testId="rail-tv" />
+        </span>
+      )}
+    </span>
+  );
+}
+
+/**
  * BT-226: a mark opens its pop-up (MarkPopups): on hover, kept by a click, which is never a click on the game's row it
  * stands in. The empty title keeps the row's own hover text away from it.
  */
-function Mark({ l, kind = 'nights', label, look, testId, leg }: { l: RailLine; kind?: MarkKind; label: string; look: { className: string; text: ReactNode }; testId: string; leg?: string }) {
+function Mark({ l, kind = 'nights', label, look, testId, leg }: { l: Pick<RailLine, 'game' | 'tricode'>; kind?: MarkKind; label: string; look: { className: string; text: ReactNode }; testId: string; leg?: string }) {
   const marks = useContext(MarkContext);
   const of = { game: l.game, team: l.tricode, kind };
   return (
@@ -94,9 +113,6 @@ function TeamLine({ l }: { l: RailLine }) {
           <Mark l={l} look={stretchLook(l.threeInFour)} label={stretchTitle(l.name, l.threeInFour)} testId="rail-3in4" />
         )}
         {rest && <Mark l={l} kind="rest" look={restLook(rest)} label={`${l.name}: ${restWords(l.rest).join(', ')}`} testId="rail-rest" leg={rest.side} />}
-        {l.tv && (
-          <Mark l={l} kind="tv" look={TV_LOOK} label={`National TV: ${l.tv}`} testId="rail-tv" />
-        )}
       </span>
     </span>
   );

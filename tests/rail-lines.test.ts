@@ -10,15 +10,16 @@ const games = [['1', '2026-12-12', 'PHI', 'BOS'], ['2', DAY, 'PHI', 'ORL', `${DA
 const list = (game?: string, sport = 'Football') => railGames(DAY, game ? [bet({ gameDate: DAY, legs: [leg({ game, sport })] })] : [], { teams: [], games: games as never }, teamIndex());
 
 describe('the lines of a game', () => {
-  it('NBA: away, then "@" home with the TV; each its own marks', () => {
+  it('NBA: away, then "@" home, each its own marks; the TV is of the game (BT-315)', () => {
     expect(railLines(list()[0]!)).toEqual([
-      { game: '2', before: '', name: '76ers', tricode: 'PHI', b2b: [2], threeInFour: null, rest: null, tv: '' },
-      { game: '2', before: '@', name: 'Magic', tricode: 'ORL', b2b: [1], threeInFour: ['2026-12-11', DAY, '2026-12-14'], rest: { after: 2, before: null }, tv: 'ESPN' },
+      { game: '2', before: '', name: '76ers', tricode: 'PHI', b2b: [2], threeInFour: null, rest: null },
+      { game: '2', before: '@', name: 'Magic', tricode: 'ORL', b2b: [1], threeInFour: ['2026-12-11', DAY, '2026-12-14'], rest: { after: 2, before: null } },
     ]);
+    expect(list()[0]!.nba!.tv).toBe('ESPN');
   });
   it('football: home, then "x" away, no marks', () => {
     const g = list('Flamengo vs Palmeiras').find((x) => x.sport === 'Football')!;
-    expect(railLines(g).map((l) => [l.before, l.name, l.b2b.length, l.tv])).toEqual([['', 'Flamengo', 0, ''], ['x', 'Palmeiras', 0, '']]);
+    expect(railLines(g).map((l) => [l.before, l.name, l.b2b.length])).toEqual([['', 'Flamengo', 0], ['x', 'Palmeiras', 0]]);
   });
   it('a game that names no two teams has none: its text is shown', () => {
     expect(railLines(list('Wimbledon final', 'Tennis').find((x) => x.sport === null)!)).toEqual([]);

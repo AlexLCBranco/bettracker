@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-29
+- BT-315 — The TV mark sits under the time in the panel's games (v0.358.1)
+  In the "Tonight" panel a game's TV mark is right under its start time, lined up with it.
 - BT-314 — The calendar's day view as rows, not cards (v0.358.0)
   A day opened from the calendar is one line per bet, result first, by start time; a click on a line opens its legs, splits or rungs, the arrow at its end opens the bet; "Order" and "Rows | Cards" are at the top right and remembered.
 - BT-313 — Order a day's bets "Pregame first" or "Live first" (v0.357.0)

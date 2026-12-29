@@ -40,14 +40,6 @@ A batch from the owner (2026-12-28, Claude chat): missions he described one by o
 
 From the owner's batch of 2026-12-28 (Claude chat, 18 items with pictures).
 
-### BT-315 — The TV mark sits under the time in the panel's games
-**In short:** In the "Tonight" panel a game's TV mark moves under its start time, lined up with it.
-**Batch:** E
-**Why (owner, 2026-12-28, picture of four games, "TV" at the far end of the second team's line):** "the tv labels are on the wrong place it should be under the time but like aligned".
-**What:** `src/components/RailTeams.tsx`: a game is two lines, the time on the first. The TV mark goes on the second line in the time's column, its left edge on the time's left edge. It leaves the row of chips, so those lines get that room back. Its hover stays.
-**Tests:** e2e: the TV mark's left edge equals the time's, on the second line, and no game changes height.
-**Estimate:** build ~15 min · suite ~3 min
-
 ### BT-316 — The panel's date in large type
 **In short:** The "Tonight" panel says its date in large white type next to the title.
 **Batch:** E

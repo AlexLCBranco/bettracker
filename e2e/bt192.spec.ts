@@ -5,7 +5,7 @@ const DAY = '2026-10-22';
 const at = (id: string, date: string, away: string, home: string, tv = '') => [`00226000${id}`, date, away, home, `${date}T23:30:00Z`, tv];
 const schedule = { teams: [], games: [at('01', '2026-10-21', 'POR', 'SAS'), at('02', '2026-10-21', 'MIN', 'HOU'), at('05', DAY, 'POR', 'MIN', 'ESPN'), at('07', DAY, 'MIA', 'CHI')] };
 
-test('BT-192: the marks on two lines, the time and the bet count once across both', async ({ page, request, tag }) => {
+test('BT-192: the marks on two lines, the bet count once across both', async ({ page, request, tag }) => {
   test.skip(!!process.env.E2E_BASE_URL, 'the live schedule and the live day are not the test’s');
   await page.route('**/api/nba-schedule', (r) => r.fulfill({ json: schedule }));
   await page.clock.setFixedTime(new Date(`${DAY}T15:00:00-03:00`));
@@ -17,16 +17,20 @@ test('BT-192: the marks on two lines, the time and the bet count once across bot
   const game = page.getByTestId('rail-game').filter({ has: page.locator('[data-team=POR]') });
   const [por, min] = [game.locator('[data-team=POR]'), game.locator('[data-team=MIN]')];
   for (const t of [por, min]) await expect(t.getByTestId('rail-b2b')).toHaveCount(1);
-  await expect(por.getByTestId('rail-tv')).toHaveCount(0);
-  await expect(min.getByTestId('rail-tv')).toHaveCount(1);
   const [a, b, all] = [(await por.boundingBox())!, (await min.boundingBox())!, (await game.boundingBox())!];
   expect(b.y).toBeGreaterThanOrEqual(a.y + a.height);
   await expect(game.getByTestId('rail-game-bets')).toHaveText('1 bet');
   // across both lines: in the middle of the row
-  for (const el of [game.getByText('20:30', { exact: true }), game.getByTestId('rail-game-bets')]) {
-    const box = (await el.boundingBox())!;
-    expect(Math.abs(box.y + box.height / 2 - (all.y + all.height / 2))).toBeLessThanOrEqual(1.5);
-  }
+  const middle = (r: { y: number; height: number }) => r.y + r.height / 2;
+  expect(Math.abs(middle((await game.getByTestId('rail-game-bets').boundingBox())!) - middle(all))).toBeLessThanOrEqual(1.5);
+  // BT-315: the time on the first line, the TV mark under it on the second, their left edges the same; in no team's chips
+  const [time, tv] = [(await game.getByTestId('rail-time').boundingBox())!, (await game.getByTestId('rail-tv').boundingBox())!];
+  await expect(game.getByTestId('rail-time')).toHaveText('20:30');
+  expect(Math.abs(middle(time) - middle(a))).toBeLessThanOrEqual(1);
+  expect(Math.abs(middle(tv) - middle(b))).toBeLessThanOrEqual(1);
+  expect(tv.x).toBeCloseTo(time.x, 0);
+  await expect(page.getByTestId('rail-team').getByTestId('rail-tv')).toHaveCount(0);
+  await expect(page.getByTestId('rail-tv')).toHaveCount(1);
   const football = page.getByTestId('rail-game').filter({ hasText: 'Wolverhampton' });
   await expect(football.getByTestId('rail-team')).toHaveText([/Wolverhampton Wanderers$/, /^\s*x\s*Borussia Mönchengladbach$/]);
   // every game is as tall as the others, and no line runs out of its place
