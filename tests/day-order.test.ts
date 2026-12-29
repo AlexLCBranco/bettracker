@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { teamIndex, type NbaSchedule } from '@/lib/boxScore';
 import { DAY_ORDERS, gameState, orderDays, orderRows, readOrder, type DayOrder } from '@/lib/dayOrder';
 import { rowKey } from '@/lib/dutch';
+import { situationOf } from '@/lib/situation';
 import type { Bet, Leg } from '@/lib/types';
 import { rowKeys, tabDays } from '@/lib/view';
 
@@ -108,6 +109,27 @@ describe('the order of a day', () => {
     expect(keys('nb')).toEqual(['nb', 'early2', 'none', RO, 'won', 'late1']);
     const today = made.map((b) => (b.id === 'ro2' ? { ...b, noBrainer: true } : b));
     expect(keys('nb', today).slice(0, 2)).toEqual([RO, 'nb']);
+  });
+
+  it('BT-313: pregame or live first: a dutch with one live split is live, a ladder goes by its first bet', () => {
+    const ladder = { rolloverId: 'l', ladder: { goal: null, goalRungs: null } as unknown as Bet['ladder'] };
+    const bets = [
+      bet('l1', { ...ladder, placedDate: BEFORE, gameDate: BEFORE, result: 'won' }),
+      bet('pre'),
+      bet('d1', { dutchId: 'd' }),
+      bet('d2', { dutchId: 'd', situation: 'live' }),
+      bet('live', { situation: 'live' }),
+      bet('l2', { ...ladder, situation: 'live' }),
+      bet('pre2'),
+    ];
+    expect(keys('added', bets)).toEqual(['pre2', 'rollover:l', 'live', 'dutch:d', 'pre']);
+    expect(keys('pregame', bets)).toEqual(['pre2', 'rollover:l', 'pre', 'live', 'dutch:d']);
+    expect(keys('live', bets)).toEqual(['live', 'dutch:d', 'pre2', 'rollover:l', 'pre']);
+    // a shot whose dutch is on another day goes by that dutch
+    const away = [bet('a1', { dutchId: 'a', rolloverId: 's', placedDate: BEFORE, gameDate: BEFORE, result: 'won', banked: true }), bet('a2', { dutchId: 'a', placedDate: BEFORE, gameDate: BEFORE, situation: 'live' })];
+    const shot = [...away, bet('x', { rolloverId: 's' }), bet('y')];
+    const ordered = orderRows([{ kind: 'rollover', rolloverId: 's', bets: [shot[2]!] }, { kind: 'bet', bet: shot[3]! }], 'pregame', DAY, { ...ctx, situation: situationOf(shot) });
+    expect(ordered.map(rowKey)).toEqual(['bet:y', 'rollover:s']);
   });
 
   it('a dutch and the shot it started move together, as the one bet they are', () => {

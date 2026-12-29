@@ -40,16 +40,6 @@ A batch from the owner (2026-12-28, Claude chat): missions he described one by o
 
 From the owner's batch of 2026-12-28 (Claude chat, 18 items with pictures).
 
-### BT-313 — Order a day's bets "Pregame first" or "Live first"
-**In short:** The order menu of a day's bets gets two more choices: "Pregame first" and "Live first".
-**Batch:** D
-**Why (owner, 2026-12-28, picture of the order menu: As added … No brainers first):** "one of the orders should be pregame first/live first".
-**What:**
-1. `src/lib/dayOrder.ts`, `src/components/DayOrder.tsx`: two new entries after "Pending first". Pregame or live is `src/lib/situation.ts`'s rule and nothing else (a dutch is live when any split is, a rollover or ladder goes by its first bet).
-2. Inside each half the day's own order is kept. Whole blocks move, as with every other order.
-**Tests:** unit: both orders on a day with a live dutch, a ladder and plain bets. e2e: picking each one.
-**Estimate:** build ~15 min · suite ~3 min
-
 ### BT-314 — The calendar's day view as rows, not cards
 **In short:** A day opened from the calendar shows one line per bet with the result first, so the whole night reads at a glance; the cards stay one click away.
 **Batch:** D

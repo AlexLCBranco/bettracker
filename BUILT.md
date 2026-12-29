@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-29
+- BT-313 — Order a day's bets "Pregame first" or "Live first" (v0.357.0)
+  Two new choices in the "Order" menu of a day; a dutch with a live split counts as live, a ladder or rollover goes by its first bet.
 - BT-312 — Hypothetical missions, kept out of the bet log (v0.356.0)
   "Bets that count" in the mission form has "Hypothetical (H$)": the H$ bets you make for that mission ("Build", or "For mission…" in the bet window) are listed and settled on its card, and are in no list or total of the Bets log or Analytics.
 - BT-311 — A mission whose bonus can only be played on one game (v0.355.0)

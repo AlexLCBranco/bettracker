@@ -40,6 +40,7 @@ import { daysWithGame, hasGame } from '@/lib/gamesInvolved';
 import type { Found } from '@/lib/rungsShown';
 import { betStart } from '@/lib/boxScore';
 import { orderDays } from '@/lib/dayOrder';
+import { situationOf } from '@/lib/situation';
 import type { GamesControl } from '@/components/BetTable';
 import { formatMoney } from '@/lib/money';
 import { byMoney } from '@/lib/scope';
@@ -191,10 +192,11 @@ function Bets() {
   }, [scoped, inPeriod, f, custom, range, groups, gameFilter, dutchNotes, watched]);
   // BT-203: the order of each day's bets, before the keys, so the arrows follow what is drawn
   const order = useDayOrder();
+  const situation = useMemo(() => situationOf(all), [all]);
   const days = useMemo(() => {
     const d = tabDays(filtered, tab, today, startOf);
-    return orderDays(gameFilter ? daysWithGame(d, gameFilter.key) : d, order.order, { ...nba, names });
-  }, [filtered, tab, today, gameFilter, startOf, order.order, nba, names]);
+    return orderDays(gameFilter ? daysWithGame(d, gameFilter.key) : d, order.order, { ...nba, names, situation });
+  }, [filtered, tab, today, gameFilter, startOf, order.order, nba, names, situation]);
   const shown = useMemo(() => tabBets(days), [days]);
   const allKeys = useMemo(() => rowKeys(days), [days]);
   // BT-149: the half of a split shot drawn in the other half's row: the arrows skip it, and picking that row picks both

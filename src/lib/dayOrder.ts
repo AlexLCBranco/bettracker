@@ -5,11 +5,12 @@ import { betGames, hasStarted } from './dayRail';
 import { countRows, rowBets, type BetRow } from './dutch';
 import { gameMatchKey } from './gamesInvolved';
 import type { NbaSchedule } from './boxScore';
+import { situationOf } from './situation';
 import { blockAt, tiedRows, type DayGroup } from './table';
 import type { NameCasing } from './tidy';
 import type { Bet } from './types';
 
-export const DAY_ORDERS = ['added', 'newest', 'oldest', 'game', 'start', 'wins', 'losses', 'pending', 'nb'] as const;
+export const DAY_ORDERS = ['added', 'newest', 'oldest', 'game', 'start', 'wins', 'losses', 'pending', 'pregame', 'live', 'nb'] as const;
 export type DayOrder = (typeof DAY_ORDERS)[number];
 export const ORDER_LABEL: Record<DayOrder, string> = {
   added: 'As added',
@@ -20,6 +21,8 @@ export const ORDER_LABEL: Record<DayOrder, string> = {
   wins: 'Wins first',
   losses: 'Losses first',
   pending: 'Pending first',
+  pregame: 'Pregame first',
+  live: 'Live first',
   nb: 'No brainers first',
 };
 export const readOrder = (v: unknown): DayOrder => (DAY_ORDERS.includes(v as DayOrder) ? (v as DayOrder) : 'added');
@@ -28,6 +31,8 @@ export interface OrderContext {
   schedule: NbaSchedule;
   teams: Map<string, string>;
   names?: NameCasing;
+  /** BT-313: what each bet counts as (`situationOf` over all the bets); not given, the rows' own bets decide. */
+  situation?: ReturnType<typeof situationOf>;
 }
 
 /** BT-253: the line over a game's bets with the order on "By game". */
@@ -122,6 +127,12 @@ export function orderRows(rows: BetRow[], order: DayOrder, date: string, ctx: Or
         return first((b) => countRows(b.bets).losses > 0);
       case 'pending':
         return first((b) => countRows(b.bets).pending > 0);
+      case 'pregame':
+      case 'live': {
+        // a block is one bet, whichever of its bets is asked
+        const of = ctx.situation ?? situationOf(all.flatMap((b) => b.bets));
+        return first((b) => of(b.bets[0]!) === order);
+      }
       case 'nb':
         // only a pick played this day: a rollover's no brainer of another day does not count here
         return first((b) => b.bets.some((x) => played(x) && (x.noBrainer || x.legs.some((l) => l.noBrainer))));
