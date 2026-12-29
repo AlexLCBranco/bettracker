@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-29
+- A mission's "What to do" fills both ways (v0.360.0)
+  "What to do" writes itself from the other boxes, and what you type in it fills them; "?" lists the phrasings to click, and a line says what was filled in and what was not understood.
 - The mission window keeps what you typed (v0.359.1)
   Once something is typed, a click outside the window does nothing, and Esc or Cancel asks before throwing it away.
 - BT-317 — CalendarKit's month pop-up picks the panel's day (v0.359.0)

@@ -2,9 +2,11 @@
 
 // BT-76: the window a mission is made and edited in.
 
-import { useEffect, useEffectEvent, useState, type ReactNode } from 'react';
-import { addDays, formatDate, parseDateInput, parseTimeInput, todayISO } from '@/lib/dates';
-import { amountMoney, COUNTS_LABEL, MISSION_COUNTS, type Mission, type MissionCounts, type TargetKind } from '@/lib/missions';
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from 'react';
+import { openAll } from '@/lib/autocomplete';
+import { parseDateInput, parseTimeInput, todayISO } from '@/lib/dates';
+import { amountMoney, COUNTS_LABEL, MISSION_COUNTS, type Mission, type MissionCounts } from '@/lib/missions';
+import { addOns, draftBoxes, draftTask, filledIn, keptByHand, leftText, nameIndex, newDraft, notRead, paysHypo, phrasings, readTask, withAddOn, withBox, withPhrase, withText, type Boxes, type Draft, type EarnKind, type Read } from '@/lib/missionText';
 import { MONEY_SYMBOL, parseNumber } from '@/lib/money';
 import { SITUATION_VIEW_LABEL } from '@/lib/situation';
 import { BET_TYPES, MONEY, SITUATIONS, type BetType, type Money, type Situation } from '@/lib/types';
@@ -13,62 +15,29 @@ import { Autocomplete } from './Autocomplete';
 import { DateField } from './DateField';
 import { MONEY_OPTION_LABEL } from './moneyStyle';
 
-type EarnKind = Exclude<TargetKind, 'loss-back'>;
 const TARGET_LABEL: Record<EarnKind, string> = { stake: 'Amount staked (R$)', bets: 'Number of bets', won: 'Bets won', streak: 'Days in a row', deposit: 'Amount deposited (R$)' };
 
-/** The form's boxes, as typed. */
-const boxesOf = (edit: Mission | undefined, today: string, book: string | undefined) => ({
-  book: edit?.book ?? book ?? '',
-  counts: edit?.counts ?? ('real' as MissionCounts),
-  task: edit?.task ?? '',
-  targetKind: edit && edit.targetKind !== 'loss-back' ? edit.targetKind : ('stake' as EarnKind),
-  target: edit?.target ? String(edit.target) : '',
-  // BT-305: no target: part of what he lost comes back when it ends
-  lossBack: edit?.targetKind === 'loss-back',
-  backPct: edit?.backPct != null ? String(edit.backPct) : '',
-  upTo: edit?.backUpTo != null ? String(edit.backUpTo) : '',
-  sport: edit?.sport ?? '',
-  league: edit?.league ?? '',
-  minOdds: edit?.minOdds != null ? String(edit.minOdds) : '',
-  betType: edit?.betType ?? ('' as BetType | ''),
-  noCashOut: edit?.noCashOut ?? false,
-  minStake: edit?.minStake != null ? String(edit.minStake) : '',
-  minLegs: edit?.minLegs != null ? String(edit.minLegs) : '',
-  minLegOdds: edit?.minLegOdds != null ? String(edit.minLegOdds) : '',
-  situation: edit?.situation ?? ('' as Situation | ''),
-  market: edit?.market ?? '',
-  game: edit?.game ?? '',
-  gameDate: edit?.gameDate ? formatDate(edit.gameDate) : '',
-  start: formatDate(edit?.startDate ?? today),
-  end: formatDate(edit?.endDate ?? addDays(today, 7)),
-  // BT-310: an hour on each, or the whole day
-  startTime: edit?.startTime ?? '',
-  endTime: edit?.endTime ?? '',
-  reward: edit?.rewardAmount ? String(edit.rewardAmount) : '',
-  rewardMoney: edit?.rewardMoney ?? ('bonus' as Money),
-  // BT-311: a bonus for one game only. Once claimed it is in the bankroll that way: undo the claim to change it
-  onlyGame: edit?.only?.game ?? '',
-  onlyDate: edit?.only ? formatDate(edit.only.date) : '',
-  onlySituation: edit?.only?.situation ?? ('' as Situation | ''),
-});
-type Boxes = ReturnType<typeof boxesOf>;
-
 export function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void }) {
-  const { saveMission, suggestFor, listFor, defaults, notify } = useApp();
+  const { index, saveMission, suggestFor, listFor, defaults, notify } = useApp();
   const today = todayISO();
-  const [opened] = useState(() => boxesOf(edit, today, defaults.book));
-  const [f, setF] = useState(opened);
-  const set = <K extends keyof Boxes>(k: K, v: Boxes[K]) => setF((was) => ({ ...was, [k]: v }));
-  const { book, counts, task, targetKind, target, lossBack, backPct, upTo, sport, league, minOdds, betType, noCashOut, minStake, minLegs, minLegOdds, situation, market, game, gameDate, start, end, startTime, endTime, reward, onlyGame, onlyDate, onlySituation } = f;
-  // BT-312: a hypothetical mission pays in H$ (a deposit has no bets, so never that)
-  const hypo = counts === 'hypothetical' && (lossBack || targetKind !== 'deposit');
+  const names = useMemo(() => nameIndex({ sport: openAll(index, 'sport'), league: openAll(index, 'league'), market: openAll(index, 'market'), game: openAll(index, 'game') }), [index]);
+  const read = useCallback((text: string) => readTask(text, names, today), [names, today]);
+  // the boxes and "What to do" fill each other in: src/lib/missionText.ts
+  const [opened] = useState(() => newDraft(edit, today, defaults.book, read));
+  const [draft, setDraft] = useState(opened);
+  const f = useMemo(() => draftBoxes(draft, read), [draft, read]);
+  const task = draftTask(draft, read);
+  const set = <K extends keyof Boxes>(k: K, v: Boxes[K]) => setDraft((d) => withBox(d, k, v, read));
+  const { book, counts, targetKind, target, lossBack, backPct, upTo, sport, league, minOdds, betType, noCashOut, minStake, minLegs, minLegOdds, situation, market, game, gameDate, start, end, startTime, endTime, reward, onlyGame, onlyDate, onlySituation } = f;
+  const hypo = paysHypo(f);
   const rewardMoney = hypo ? 'hypothetical' : f.rewardMoney;
   const claimed = !!edit?.claimEntryId;
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
   // what was typed is only here: a click beside the window leaves it open, Esc and Cancel ask first
-  const dirty = JSON.stringify(f) !== JSON.stringify(opened);
+  const [before] = useState(() => JSON.stringify([f, task]));
+  const dirty = JSON.stringify([f, task]) !== before;
   const leave = () => {
     if (!dirty || window.confirm('Throw away what you typed?')) onClose();
   };
@@ -85,7 +54,6 @@ export function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void
     if (saving) return;
     const cond = (text: string) => (deposit ? '' : text.trim());
     if (!book.trim()) return setError('A mission needs a book');
-    if (!task.trim()) return setError('Say what the mission asks for');
     const t = lossBack ? 0 : parseNumber(target);
     if (t == null || (!lossBack && t <= 0)) return setError('Target must be a number above 0');
     const o = cond(minOdds) ? parseNumber(minOdds) : null;
@@ -113,6 +81,8 @@ export function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void
     const od = rewardMoney === 'bonus' && onlyDate.trim() ? parseDateInput(onlyDate) : '';
     if (od == null) return setError('The date of the game the bonus is for must be dd/mm/yyyy');
     const only = rewardMoney === 'bonus' && (onlyGame.trim() || od) ? { game: onlyGame.trim(), date: od, situation: onlySituation } : null;
+    // last: it writes itself once the rest is there
+    if (!task.trim()) return setError('Say what the mission asks for');
     setSaving(true);
     setError('');
     try {
@@ -177,9 +147,7 @@ export function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void
             </div>
           </L>
         </div>
-        <L label="What to do *">
-          <input className="field" value={task} onChange={(e) => set('task', e.target.value)} aria-label="What to do" placeholder={lossBack ? 'lose this week, get 10% back' : 'bet R$ 100 on NBA for a R$ 20 bonus'} maxLength={200} />
-        </L>
+        <TaskBox draft={draft} task={task} read={read} today={today} onDraft={setDraft} />
         <div className="grid grid-cols-[4fr_5fr] gap-3">
           {lossBack ? (
             <div className="grid grid-cols-2 gap-3">
@@ -326,6 +294,72 @@ export function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void
   );
 }
 
+/** "What to do": written from the boxes, or typed and read into them, with the phrasings it reads one click away. */
+function TaskBox({ draft, task, read, today, onDraft }: { draft: Draft; task: string; read: Read; today: string; onDraft(d: Draft): void }) {
+  const [help, setHelp] = useState(false);
+  const box = useRef<HTMLInputElement>(null);
+  const f = draftBoxes(draft, read);
+  const filled = filledIn(draft, read);
+  const kept = keptByHand(draft, read);
+  const unread = notRead(draft, read);
+  const option = 'rounded px-2 py-1 text-left text-sm text-zinc-200 hover:bg-zinc-800 hover:text-white';
+  return (
+    <div
+      className="space-y-1"
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape' || !help) return;
+        // closes the list, not the window
+        e.preventDefault();
+        e.stopPropagation();
+        setHelp(false);
+      }}
+    >
+      <div className="flex items-end gap-2">
+        <L label="What to do *" className="flex-1">
+          <input ref={box} className="field" value={task} onChange={(e) => onDraft(withText(draft, e.target.value, read))} onBlur={() => onDraft(leftText(draft))} aria-label="What to do" placeholder="fills in from the boxes, or type it and the boxes fill in" maxLength={200} />
+        </L>
+        <button type="button" className={`btn px-3 ${help ? 'bg-zinc-800' : ''}`} aria-label="Phrasings" aria-expanded={help} title="What you can type here, to click" onClick={() => setHelp((o) => !o)}>
+          ?
+        </button>
+      </div>
+      {help && (
+        <div className="space-y-2 rounded-md border border-zinc-700 bg-zinc-900 p-2" data-testid="mission-phrasings">
+          <div className="flex flex-col">
+            {phrasings(f).map((p) => (
+              <button
+                key={p}
+                type="button"
+                className={option}
+                onClick={() => {
+                  onDraft(withPhrase(draft, p, read));
+                  box.current?.focus();
+                }}
+              >
+                {p}
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-1 border-t border-zinc-800 pt-2">
+            <span className="px-2 text-xs text-zinc-500">Add</span>
+            {addOns(today).map((a) => (
+              <button key={a} type="button" className={`${option} border border-zinc-700`} onClick={() => onDraft(withAddOn(draft, a, read))}>
+                {a}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {draft.typed != null && (filled.length > 0 || kept.length > 0 || (unread.length > 0 && !draft.saved)) && (
+        <p className="text-xs text-zinc-400 [overflow-wrap:anywhere]" data-testid="mission-read">
+          {filled.length > 0 && <>Filled in: {filled.join(' · ')}</>}
+          {unread.length > 0 && <span className="block text-amber-300">Not understood: {unread.join(' · ')}</span>}
+          {kept.length > 0 && <span className="block text-amber-300">Left as you set it: {kept.join(', ')}</span>}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** An hour beside a date; "18" or "18h30" becomes "18:00" or "18:30" when it is left. */
 function HourBox({ value, onChange, label, title }: { value: string; onChange(v: string): void; label: string; title: string }) {
   const bad = value.trim() !== '' && !parseTimeInput(value);
@@ -343,9 +377,9 @@ function HourBox({ value, onChange, label, title }: { value: string; onChange(v:
   );
 }
 
-function L({ label, children }: { label: string; children: ReactNode }) {
+function L({ label, className = '', children }: { label: string; className?: string; children: ReactNode }) {
   return (
-    <label className="flex min-w-0 flex-col gap-1">
+    <label className={`flex min-w-0 flex-col gap-1 ${className}`}>
       <span className="text-xs text-zinc-400">{label}</span>
       {children}
     </label>

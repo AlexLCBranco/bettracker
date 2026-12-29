@@ -203,6 +203,8 @@ the whole website, but a redesign wider than a backlog item asks for is talked t
   Which bet it can be played on is `fitsBonus` / `betsToTie`; asked once after a save (`BonusAsk`), never refused. A bet tied is the bonus's worth in `bonusPlay`, as a PP batch is, and then no mission's own bet in the Stats.
   A claim inserts the reward into the bankroll once
   (`claimMission` in `src/lib/server/db.ts`); missions never change the Bets or Analytics totals.
+- The mission window (`src/components/MissionForm.tsx`): "What to do" and its boxes fill each other in, by `src/lib/missionText.ts` only: `writeTask` (boxes to words), `readTask` (words to boxes; never a guess, the rest is said as "Not understood"). A box set by hand wins over the text, his own wording over the boxes.
+  A new condition gets its words in both, and a line in `tests/mission-text.test.ts`, which reads back whatever is written. Every phrasing offered (`phrasings`, `addOns`) must be read whole. Typed boxes are only lost after a question (`dirty`).
 - A pick's league (BT-301, `src/lib/league.ts`): `league` on the leg, a solo's too; read by a mission's League condition only. Missing in a form = not typed: it is filled in from My Slate's matches (`leagueOf` of `useGameNight`), both teams found, never guessed, never for the games a saved bet was opened with;
   '' = emptied by hand. A leg copied by hand carries it with `leagueMark`. A dutch has one box (`withDraftLeague`, `draftLeague`); splits on games of different leagues keep their own.
 - Bet cards for the gauntlet whiteboard (BT-81, BT-82). What a card says: `betCards` in `src/lib/cards.ts`, the one
