@@ -3,6 +3,8 @@
 // shape here. Nothing is cleaned up when the origin is deleted: a source that finds nothing simply shows no link, and
 // one put back by undo finds it again.
 
+import { isSystem, type System } from './missionBuild';
+
 /** BT-136: one bet leg and the PP leg (or the part of a combo) it was picked from. */
 export interface PPLegRef {
   /** The PP leg's id in its batch. */
@@ -49,6 +51,13 @@ export interface BetWinSource {
   id: string;
 }
 
+/** BT-306: a bet logged by a mission's system builder (src/lib/missionSystem.ts). It only links: no total reads it. */
+export interface MissionSource {
+  kind: 'mission';
+  mission: string;
+  system: System;
+}
+
 /** The wins a ladder can start from. */
 export type WinSource = PPWinSource | DutchWinSource | BetWinSource;
 export const isWinSource = (s: BetSource | null | undefined): s is WinSource => s?.kind === 'pp-win' || s?.kind === 'dutch-win' || s?.kind === 'bet-win';
@@ -59,7 +68,7 @@ export const movesMoney = (s: BetSource | null | undefined): s is WinSource => s
 /** A win's name: in the dismissals, and to find the ladder started from it. */
 export const winKey = (s: WinSource): string => (s.kind === 'pp-win' ? `pp:${s.batch}:${s.ticket}` : s.kind === 'dutch-win' ? `dutch:${s.dutch}` : `${s.of}-win:${s.id}`);
 
-export type BetSource = PPLegsSource | WinSource;
+export type BetSource = PPLegsSource | MissionSource | WinSource;
 
 const ID = /^[A-Za-z0-9_-]{1,100}$/;
 const isId = (v: unknown): v is string => typeof v === 'string' && ID.test(v);
@@ -84,6 +93,7 @@ export function readSource(raw: unknown): BetSource | null {
   }
   if (r.kind === 'dutch-win') return isId(r.dutch) ? { kind: 'dutch-win', dutch: r.dutch } : null;
   if (r.kind === 'bet-win') return isId(r.id) && (r.of === 'rollover' || r.of === 'dutch' || r.of === 'bet') ? { kind: 'bet-win', of: r.of, id: r.id } : null;
+  if (r.kind === 'mission') return isId(r.mission) && isSystem(r.system) ? { kind: 'mission', mission: r.mission, system: r.system } : null;
   if (r.kind !== 'pp-legs' || !isId(r.batch) || !place(r.count) || !Array.isArray(r.refs)) return null;
   const refs: PPLegRef[] = [];
   for (const x of r.refs.slice(0, 200) as (Record<string, unknown> | null)[]) {

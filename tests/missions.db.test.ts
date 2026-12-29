@@ -127,3 +127,18 @@ describe('missions in the database', () => {
     expect(await db.listEntries()).toHaveLength(1);
   });
 });
+
+describe('BT-306: the system builder on a mission', () => {
+  it('its picks and the systems logged are saved, kept by an edit, exported and imported', async () => {
+    const pick = { id: 'p1', tier: 'major' as const, sport: 'Football', game: '', market: '', selection: 'barca ml', odds: '1.7' };
+    const build = { draft: { picks: [pick], system: 'anchor' as const, sameStake: false, amount: '', situation: 'pregame' as const, prices: { 'p1+p2': '3.5' } }, logged: [{ system: 'anchor' as const, sameStake: false, picks: [pick], at: '2026-12-05T10:00:00.000Z' }] };
+    const m = await db.createMission(input({ build }));
+    expect((await db.getMission(m.id))!.build).toEqual(build);
+    const { id: _id, createdAt: _c, updatedAt: _u, ...rest } = m;
+    void [_id, _c, _u];
+    expect((await db.updateMission(m, input({ ...rest, task: 'renamed' }))).build).toEqual(build);
+    const file = parseImport(JSON.parse(JSON.stringify(buildExport([], '1.0.0', undefined, [], [], [], [(await db.getMission(m.id))!]))));
+    expect(file.ok && file.missions[0]!.build).toEqual(build);
+    await db.deleteMission(m.id);
+  });
+});

@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-29
+- BT-306 — A mission's system builder: Anchor, Round robin, All in (v0.350.0)
+  "Build" on the card of a mission that asks for an amount staked: type your picks, choose the system, and it makes the combinations with the stakes worked out and logs them; the card then lists them ("Anchor · 8 bets").
 - BT-305 — A loss-back mission (v0.349.0)
   A switch at the top of the mission form, "Bet to earn" / "Loss-back": the card shows your net on the counting bets and what it would pay now, and when it is over and all settled you claim that percentage of the loss.
 - BT-301 — A league on football picks, and "only this league" on a mission (v0.348.0)

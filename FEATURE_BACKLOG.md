@@ -38,27 +38,6 @@ A batch from the owner (2026-12-28, Claude chat, 24 numbered notes with pictures
 
 A batch from the owner (2026-12-28, Claude chat): missions he described one by one, all hypothetical ("its all hypotheticals man let me just go through scenarios and u add dtuff to the backlog"), then a list of other kinds of missions books run, written by Claude from general knowledge and not checked against his books, to which he said "add all these in". His words are in quotes. Every new condition and target below is off / absent on the missions already saved, and the hand (bets put on or taken off a mission) still wins over every rule.
 
-### BT-306 — A mission's system builder: Anchor, Round robin, All in
-**In short:** From a mission's card, "Build" takes his picks and makes the mission's combinations in one of three systems, with the stakes worked out, then logs them as bets.
-**Batch:** Z
-**Why (owner):** "i would also need the website to help me log the system im using or help me build a system". "i currently have 2 systems for those: i either get one major major (combines with everything) and whatever amount of majors … so 5 bets of 10 bucks where it goes mjmj + mj 1 --- mjmj + mj 2... or i make every bet combined with every bet so 1 combined with 2 3 4 and 2 combined with 3 4 and it keeps going … or i just make 1 singular combination of bet 1 and bet 2 for the full amount so 3 systems". On more than one major-major: "it could be 1 or 2 or 3 mjms where like barcelona ml combined with the 4 mjs and then real madrid ml combined with those same 4 mjs". On triples: "doing triples by hand was way too complicated for me". On stakes: "i wanna make the payout of each the same or relatively close so mjmj is lets say 2 and that combines with everything but some mjs will be 1,7 some of them will be 1,6 some of them 2 it varies"; equal stakes when the book has "a rule of like every bet should have the same stake". Names: "whatever round robin it is"; "All in" for "the one with the full stake all or nothing".
-**What:**
-1. Where: a new `src/lib/missionSystem.ts` (the combinations and stakes, pure, tested) and `src/components/MissionBuilder.tsx`, opened by "Build" on an active mission's card (`src/app/(app)/missions/page.tsx`). Only for a mission whose target is an amount staked.
-2. The picks: a list of rows, each a leg as in the bet form (sport, game, market, selection, odds; `Autocomplete` as there) plus its tier, **Major-major** or **Major**, chosen by him. The app never decides or suggests a tier (the PP board's rule).
-3. The three systems (the words on screen):
-   - **Anchor**: each major-major with each major, a two-leg combination each. 1 to 3 major-majors: 1 with 4 majors = 4 bets, 2 with 4 = 8, 3 with 4 = 12.
-   - **Round robin**: every pick with every other, tiers ignored. Size "Pairs" (4 picks = 6 bets) or "Triples" (4 picks = 4 bets).
-   - **All in**: every pick in one combination, for the whole amount.
-4. Each combination's odds are its legs multiplied, shown "estimated", and the book's price can be typed over each (the app's rule for a combination's total).
-5. Stakes: the amount to split starts at what the mission still lacks and can be typed. "Same payout" (default): stakes in proportion to 1 / odds, to the cent, adding up to the amount exactly (the cent left over goes on the largest stake). "Same stake": the amount divided evenly, same rule for the cent. The table shows each bet's stake and what it pays.
-6. A combination that would not count for the mission (`matchesMission` on the bet as it would be saved: total odds, bet type, sport, and the conditions of BT-297 to BT-301 where built) is marked with its reason, and "Log the bets" waits until none is.
-7. "Log the bets" makes them as ordinary pending bets (`POST /api/bets`, real money or what the mission counts, the mission's book, today), one undo step. Each bet says where it came from: `source` of a new kind `mission` (`src/lib/betSource.ts`) with the mission's id and the system; the mission's card then says "Anchor · 8 bets" and lists them. No total reads it; nothing is cleaned up on a delete.
-8. The picks typed, their tiers and the system are kept on the mission (a JSON column): before logging so the window can be closed and opened again, and after it for good, for the card and for BT-308.
-9. Never a PP batch: PP batches are out of the Bets log, and a mission counts bets.
-**Chosen in Claude chat, not yet confirmed by the owner:** the name "Anchor"; "Same payout" as the default with "Same stake" a switch in the builder (not a rule saved on the mission); All in takes every pick typed, not only two; the builder is for stake-amount missions only.
-**Tests:** unit: the bets of each system for 1, 2 and 3 major-majors, pairs and triples; same-payout stakes add up to the cent and pay within a cent of each other (2.0 with 1.7, 1.6, 2.0 on R$ 50: 17.17, 18.24, 14.59); a combination under the minimum odds is refused with its reason. e2e: build an Anchor of 2 + 4 on a R$ 50 mission, log, the card is Done with 8 bets and Ctrl+Z takes all 8 away.
-**Estimate:** build ~110 min · suite ~4 min
-
 ### BT-307 — The builder offers the systems that fit the mission
 **In short:** With the picks typed, the builder shows every system side by side, priced, and only lets him take one that passes the mission's rules.
 **Batch:** Z

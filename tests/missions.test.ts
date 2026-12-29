@@ -32,6 +32,7 @@ const mission = (over: Partial<Mission> = {}): Mission => ({
   added: [],
   removed: [],
   claimEntryId: null,
+  build: null,
   createdAt: '2026-12-01T10:00:00.000Z',
   updatedAt: '2026-12-01T10:00:00.000Z',
   ...over,
@@ -404,7 +405,7 @@ describe('validateMission and claimEntry', () => {
   const raw = { book: ' Bet365 ', task: ' bet R$ 100 on NBA ', target: 100, startDate: '2026-12-01', endDate: '2026-12-10', rewardAmount: 20 };
   it('fills the defaults: an amount staked, no conditions, a bonus reward, not claimed', () => {
     const v = validateMission(raw);
-    expect(v).toEqual({ ok: true, value: { book: 'Bet365', counts: 'real', task: 'bet R$ 100 on NBA', targetKind: 'stake', target: 100, sport: '', league: '', minOdds: null, betType: null, noCashOut: false, minStake: null, minLegs: null, minLegOdds: null, situation: '', market: '', game: '', gameDate: '', startDate: '2026-12-01', endDate: '2026-12-10', rewardAmount: 20, rewardMoney: 'bonus', backPct: null, backUpTo: null, added: [], removed: [], claimEntryId: null } });
+    expect(v).toEqual({ ok: true, value: { book: 'Bet365', counts: 'real', task: 'bet R$ 100 on NBA', targetKind: 'stake', target: 100, sport: '', league: '', minOdds: null, betType: null, noCashOut: false, minStake: null, minLegs: null, minLegOdds: null, situation: '', market: '', game: '', gameDate: '', startDate: '2026-12-01', endDate: '2026-12-10', rewardAmount: 20, rewardMoney: 'bonus', backPct: null, backUpTo: null, added: [], removed: [], claimEntryId: null, build: null } });
   });
   it('refuses what cannot be a mission', () => {
     const bad = (over: Record<string, unknown>) => validateMission({ ...raw, ...over }).ok;

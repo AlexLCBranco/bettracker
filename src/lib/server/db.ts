@@ -19,6 +19,7 @@ import { cleanInjury, injuryFor, injuryJSON, sameInjury } from '../injuryInfo';
 import { cleanReasons, reasonsJSON, sameReasons } from '../labelReasons';
 import { applyDutchPatch, isDutchType, noteReasons, toDutchNotes, type DutchNote, type DutchNotePatch, type DutchNotes } from '../dutchNotes';
 import { nameCasing, type NameCasing } from '../tidy';
+import { buildJSON, readBuild } from '../missionBuild';
 import { TARGET_KINDS, type Mission, type MissionInput } from '../missions';
 import { cleanNote, type DayNote } from '../dayNotes';
 import { factsJSON, factsMark, readFacts } from '../facts';
@@ -447,6 +448,8 @@ export async function migrate(c: Client): Promise<void> {
   // BT-305: a loss-back mission: the percentage that comes back, and at most how much; null = not one, or no limit
   if (!missionCols.has('back_pct')) await addColumn(c, 'ALTER TABLE missions ADD COLUMN back_pct REAL');
   if (!missionCols.has('back_up_to')) await addColumn(c, 'ALTER TABLE missions ADD COLUMN back_up_to REAL');
+  // BT-306: the system builder's picks and the systems logged (JSON); null = never built
+  if (!missionCols.has('build')) await addColumn(c, 'ALTER TABLE missions ADD COLUMN build TEXT');
   // BT-81: one day's bets and their groups are found without reading every bet
   await c.batch(
     ['CREATE INDEX IF NOT EXISTS bets_game_date ON bets (game_date)', 'CREATE INDEX IF NOT EXISTS bets_dutch ON bets (dutch_id)', 'CREATE INDEX IF NOT EXISTS bets_rollover ON bets (rollover_id)'],
@@ -1540,6 +1543,7 @@ function rowToMission(r: Row): Mission {
     added: parseJSON<string[]>(r.added, []),
     removed: parseJSON<string[]>(r.removed, []),
     claimEntryId: r.claim_entry_id == null || r.claim_entry_id === '' ? null : s(r.claim_entry_id),
+    build: r.build == null ? null : readBuild(s(r.build)),
     createdAt: s(r.created_at),
     updatedAt: s(r.updated_at),
   };
@@ -1572,6 +1576,7 @@ const missionColumns = (m: MissionInput): [string, InValue][] => [
   ['back_up_to', m.backUpTo],
   ['added', JSON.stringify(m.added)],
   ['removed', JSON.stringify(m.removed)],
+  ['build', buildJSON(m.build)],
 ];
 
 const missionWrite = (m: Mission): InStatement => {

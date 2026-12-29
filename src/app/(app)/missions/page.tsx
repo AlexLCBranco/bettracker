@@ -7,11 +7,14 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useApp } from '@/components/AppProvider';
 import { Autocomplete } from '@/components/Autocomplete';
 import { DateField } from '@/components/DateField';
+import { MissionBuilder } from '@/components/MissionBuilder';
 import { MONEY_OPTION_LABEL, MONEY_TEXT } from '@/components/moneyStyle';
 import { addDays, formatDate, parseDateInput, todayISO } from '@/lib/dates';
 import { betLabel } from '@/lib/dutch';
 import { conditionsText, COUNTS_LABEL, countsText, lossBackText, MISSION_COUNTS, missionProgress, ownDeposits, progressText, rewardOf, rewardText, STATE_LABEL, timeLeftText, type Mission, type MissionCounts, type MissionInput, type MissionProgress, type MissionState, type TargetKind } from '@/lib/missions';
-import { formatMoney, MONEY_SYMBOL, ownProfit, parseNumber } from '@/lib/money';
+import type { BuildDraft, System } from '@/lib/missionBuild';
+import { systemBets, systemText } from '@/lib/missionSystem';
+import { formatMoney, formatOdds, MONEY_SYMBOL, ownProfit, parseNumber } from '@/lib/money';
 import { SITUATION_VIEW_LABEL } from '@/lib/situation';
 import { BET_TYPES, MONEY, RESULT_LABEL, SITUATIONS, type Bet, type BetType, type Money, type Situation } from '@/lib/types';
 
@@ -26,8 +29,11 @@ const STATE_STYLE: Record<MissionState, string> = {
 const STATE_ORDER: MissionState[] = ['done', 'waiting', 'active', 'claimed', 'nothing', 'expired'];
 
 export default function MissionsPage() {
-  const { missions, bets, entries, loaded } = useApp();
+  const { missions, bets, entries, loaded, saveMission, notify } = useApp();
   const [form, setForm] = useState<{ edit?: Mission; key: number } | null>(null);
+  // BT-306: the mission whose bets are being built, and the picks as each builder was left (the server has them a moment later)
+  const [building, setBuilding] = useState<string | null>(null);
+  const [drafts, setDrafts] = useState<Record<string, BuildDraft>>({});
   const today = todayISO();
   const deposits = useMemo(() => ownDeposits(entries, missions), [entries, missions]);
   const rows = useMemo(
@@ -38,6 +44,12 @@ export default function MissionsPage() {
         .sort((a, b) => STATE_ORDER.indexOf(a.p.state) - STATE_ORDER.indexOf(b.p.state) || (a.p.state === 'active' ? a.p.daysLeft - b.p.daysLeft : b.p.daysLeft - a.p.daysLeft)),
     [missions, bets, today, deposits],
   );
+  const built = rows.find((r) => r.m.id === building);
+  const leave = (m: Mission, draft: BuildDraft, changed: boolean) => {
+    setBuilding(null);
+    setDrafts((d) => ({ ...d, [m.id]: draft }));
+    if (changed) saveMission({ build: { logged: m.build?.logged ?? [], draft } }, m.id).catch((e: Error) => notify(e.message, 'error'));
+  };
   if (!loaded) return <p className="py-10 text-center text-sm text-zinc-500">Loading…</p>;
   return (
     <div className="space-y-4">
@@ -57,10 +69,11 @@ export default function MissionsPage() {
       ) : (
         <div className="grid gap-3 xl:grid-cols-2" data-testid="missions">
           {rows.map(({ m, p }) => (
-            <MissionCard key={m.id} m={m} p={p} today={today} onEdit={() => setForm({ edit: m, key: Date.now() })} />
+            <MissionCard key={m.id} m={m} p={p} today={today} onEdit={() => setForm({ edit: m, key: Date.now() })} onBuild={() => setBuilding(m.id)} />
           ))}
         </div>
       )}
+      {built && <MissionBuilder key={built.m.id} mission={built.m} left={built.p.left} draft={drafts[built.m.id] ?? built.m.build?.draft ?? null} onClose={(draft, changed) => leave(built.m, draft, changed)} />}
       {form && <MissionForm key={form.key} edit={form.edit} onClose={() => setForm(null)} />}
     </div>
   );
@@ -68,9 +81,11 @@ export default function MissionsPage() {
 
 const betLine = (b: Bet) => `${formatDate(b.placedDate).slice(0, 5)} · ${(b.betText || betLabel(b) || 'bet').slice(0, 70)}`;
 
-function MissionCard({ m, p, today, onEdit }: { m: Mission; p: MissionProgress<Bet>; today: string; onEdit(): void }) {
+function MissionCard({ m, p, today, onEdit, onBuild }: { m: Mission; p: MissionProgress<Bet>; today: string; onEdit(): void; onBuild(): void }) {
   const { bets, saveMission, removeMission, claimMission, unclaimMission, notify } = useApp();
   const [open, setOpen] = useState(false);
+  const systems = useMemo(() => systemBets(m, bets), [m, bets]);
+  const [shown, setShown] = useState<System | null>(null);
   const [pick, setPick] = useState('');
   const [busy, setBusy] = useState(false);
   const conditions = conditionsText(m);
@@ -126,6 +141,11 @@ function MissionCard({ m, p, today, onEdit }: { m: Mission; p: MissionProgress<B
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1">
+          {p.state === 'active' && m.targetKind === 'stake' && (
+            <button className="btn text-xs" onClick={onBuild} title="Make this mission's combinations out of your picks, with the stakes worked out">
+              Build
+            </button>
+          )}
           {p.state === 'done' && (
             <button className="btn btn-primary" disabled={busy} onClick={() => void run(() => claimMission(m), `Claimed: ${reward} into the bankroll at ${m.book}`)} title="Put the reward into the bankroll (once; Ctrl+Z undoes)">
               Claim
@@ -163,6 +183,27 @@ function MissionCard({ m, p, today, onEdit }: { m: Mission; p: MissionProgress<B
           )}
         </div>
       </div>
+      {systems.map(({ system, bets: made }) => (
+        <div key={system} className="text-xs" data-testid="mission-system">
+          <button className="text-zinc-300 hover:text-white" aria-expanded={shown === system} onClick={() => setShown((s) => (s === system ? null : system))}>
+            {shown === system ? '▾' : '▸'} {systemText(system, made)}
+          </button>
+          {shown === system && (
+            <ul className="mt-1 space-y-0.5">
+              {made.map((b) => (
+                <li key={b.id} className="flex items-start justify-between gap-2" data-testid="mission-system-bet">
+                  <span className="min-w-0 text-zinc-300 [overflow-wrap:anywhere]">{b.betText || betLabel(b)}</span>
+                  <span className="flex shrink-0 items-center gap-2 tabular-nums">
+                    <span className={b.result === 'won' ? 'text-emerald-300' : 'text-zinc-500'}>{RESULT_LABEL[b.result]}</span>
+                    <span className="text-zinc-400">{formatOdds(b.odds)}</span>
+                    <span className={MONEY_TEXT[b.money]}>{formatMoney(b.stake, b.money)}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      ))}
       {open && m.targetKind !== 'deposit' && (
         <div className="space-y-2 border-t border-zinc-800 pt-2 text-xs" data-testid="mission-bets">
           {p.bets.length === 0 && <p className="text-zinc-500">No bet counts yet.</p>}

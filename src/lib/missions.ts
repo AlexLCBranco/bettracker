@@ -10,7 +10,8 @@ import { normalize } from './autocomplete';
 import type { EntryInput, MoneyEntry } from './bankroll';
 import { formatDate, isValidISODate } from './dates';
 import { leagueMark } from './league';
-import { formatMoney, ownProfit, ownStake } from './money';
+import { readBuild, type MissionBuild } from './missionBuild';
+import { formatMoney, formatOdds, ownProfit, ownStake } from './money';
 import { situationOf } from './situation';
 import { BET_TYPES, MONEY, SITUATIONS, type Bet, type BetType, type Money, type Situation } from './types';
 import { isVoid } from './voidLegs';
@@ -67,6 +68,8 @@ export interface Mission {
   removed: string[];
   /** The money entry the claim inserted; null = not claimed. */
   claimEntryId: string | null;
+  /** BT-306: the picks in its system builder, and the systems logged; null = never built. */
+  build: MissionBuild | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -167,7 +170,7 @@ export function validateMission(raw: unknown): ValidatedMission {
   const added = ids(r.added).filter((id) => !removed.includes(id));
   return {
     ok: true,
-    value: { book, counts, task, targetKind, target: isAmount(targetKind) ? round2(target) : target, sport: str(r.sport), league: leagueMark(r.league).league ?? '', minOdds, betType, noCashOut: r.noCashOut === true, minStake, minLegs, minLegOdds, situation, market: str(r.market), game, gameDate, startDate, endDate, rewardAmount: round2(rewardAmount), rewardMoney, backPct, backUpTo, added, removed, claimEntryId },
+    value: { book, counts, task, targetKind, target: isAmount(targetKind) ? round2(target) : target, sport: str(r.sport), league: leagueMark(r.league).league ?? '', minOdds, betType, noCashOut: r.noCashOut === true, minStake, minLegs, minLegOdds, situation, market: str(r.market), game, gameDate, startDate, endDate, rewardAmount: round2(rewardAmount), rewardMoney, backPct, backUpTo, added, removed, claimEntryId, build: readBuild(r.build) },
   };
 }
 
@@ -191,26 +194,36 @@ function onGame(m: Pick<Mission, 'game' | 'gameDate'>, b: MatchBet): boolean {
   });
 }
 
-/** The rule alone (no hand changes): does this bet count toward the mission? */
-export function matchesMission(m: Rule, b: MatchBet, whole: WholeBet = {}): boolean {
-  if (b.money === 'hypothetical' || (m.counts !== 'both' && b.money !== m.counts) || b.result === 'void') return false;
-  if (m.noCashOut && b.result === 'cash-out') return false;
-  if (normalize(b.book) !== normalize(m.book)) return false;
-  if (b.placedDate < m.startDate || b.placedDate > m.endDate) return false;
-  if (m.minOdds != null && b.odds < m.minOdds) return false;
-  if (m.minStake != null && (whole.stake ?? b.stake) < m.minStake) return false;
+/**
+ * THE rule (no hand changes): each condition this bet does not meet, in a few words that also read after a count ("3 of 8
+ * under odds 3.00"). None = it counts. One at a time, so `matchesMission` stops at the first.
+ */
+function* misses(m: Rule, b: MatchBet, whole: WholeBet): Generator<string> {
+  if (b.money === 'hypothetical' || (m.counts !== 'both' && b.money !== m.counts)) yield 'in money it does not count';
+  if (b.result === 'void') yield 'void';
+  if (m.noCashOut && b.result === 'cash-out') yield 'cashed out';
+  if (normalize(b.book) !== normalize(m.book)) yield 'at another book';
+  if (b.placedDate < m.startDate) yield 'placed before it starts';
+  if (b.placedDate > m.endDate) yield 'placed after it ends';
+  if (m.minOdds != null && b.odds < m.minOdds) yield `under odds ${formatOdds(m.minOdds)}`;
+  if (m.minStake != null && (whole.stake ?? b.stake) < m.minStake) yield `with a stake under ${formatMoney(m.minStake, amountMoney(m))}`;
   const live = b.legs.filter((l) => !isVoid(l));
-  if (m.minLegs != null && live.length < m.minLegs) return false;
+  if (m.minLegs != null && live.length < m.minLegs) yield `under ${m.minLegs} selections`;
   // a selection with no odds typed is not known to be at them
-  if (m.minLegOdds != null && !(live.length > 0 && live.every((l) => ((b.type === 'solo' ? b.odds : l.odds) ?? 0) >= m.minLegOdds!))) return false;
-  if (m.betType && b.type !== m.betType) return false;
-  if (m.sport && !(b.legs.length > 0 && b.legs.every((l) => normalize(l.sport) === normalize(m.sport)))) return false;
-  if (m.league && !(b.legs.length > 0 && b.legs.every((l) => normalize(l.league ?? '') === normalize(m.league)))) return false;
-  if (m.situation && (whole.situation ?? b.situation) !== m.situation) return false;
-  if (m.market && !(b.legs.length > 0 && b.legs.every((l) => normalize(l.market) === normalize(m.market)))) return false;
-  if (m.game && !onGame(m, b)) return false;
-  return true;
+  if (m.minLegOdds != null && !(live.length > 0 && live.every((l) => ((b.type === 'solo' ? b.odds : l.odds) ?? 0) >= m.minLegOdds!))) yield `with a selection under ${formatOdds(m.minLegOdds)}`;
+  if (m.betType && b.type !== m.betType) yield `not ${m.betType}`;
+  const all = (ok: (l: MatchBet['legs'][number]) => boolean) => b.legs.length > 0 && b.legs.every(ok);
+  if (m.sport && !all((l) => normalize(l.sport) === normalize(m.sport))) yield `not all ${m.sport}`;
+  if (m.league && !all((l) => normalize(l.league ?? '') === normalize(m.league))) yield `not all in ${m.league}`;
+  if (m.situation && (whole.situation ?? b.situation) !== m.situation) yield `not ${m.situation}`;
+  if (m.market && !all((l) => normalize(l.market) === normalize(m.market))) yield `not all on ${m.market}`;
+  if (m.game && !onGame(m, b)) yield `not all on ${m.game}`;
 }
+
+/** The rule alone (no hand changes): does this bet count toward the mission? */
+export const matchesMission = (m: Rule, b: MatchBet, whole: WholeBet = {}): boolean => !!misses(m, b, whole).next().done;
+/** BT-306: every reason it does not; [] = it counts. */
+export const missReasons = (m: Rule, b: MatchBet, whole: WholeBet = {}): string[] => [...misses(m, b, whole)];
 
 /** Each bet as a whole, among all the bets. */
 function wholeBets(m: Rule, bets: MatchBet[]): (b: MatchBet) => WholeBet {
@@ -285,7 +298,7 @@ function lossBackState(m: Mission, back: LossBack, today: string): MissionState 
 export const rewardOf = (m: Pick<Mission, 'rewardAmount'>, p: Pick<MissionProgress, 'back' | 'state'>): number => (p.back && p.state !== 'claimed' ? p.back.pays : m.rewardAmount);
 
 /** How many bets these are: the parts of a split shot are one. */
-const betCount = (bets: MatchBet[]) => new Set(bets.map((b) => b.splitFrom?.bet ?? b.id)).size;
+export const betCount = (bets: MatchBet[]) => new Set(bets.map((b) => b.splitFrom?.bet ?? b.id)).size;
 
 /** How the note of a claim's entry starts: how one is known once its mission is deleted. */
 const CLAIM_NOTE = 'Mission: ';
@@ -392,7 +405,7 @@ export function claimEntry(m: Pick<Mission, 'book' | 'task' | 'rewardAmount' | '
 }
 
 /** What a mission's amounts are written in: B$ when only bonus bets count. */
-const amountMoney = (m: Pick<Mission, 'counts'>): Money => (m.counts === 'bonus' ? 'bonus' : 'real');
+export const amountMoney = (m: Pick<Mission, 'counts'>): Money => (m.counts === 'bonus' ? 'bonus' : 'real');
 
 /** "R$ 60,00 of R$ 100,00", "2 of 5 bets", "2 of 3 bets won", "2 of 3 days in a row" or "R$ 60,00 of R$ 100,00 deposited". */
 export function progressText(m: Pick<Mission, 'targetKind' | 'target' | 'counts'>, p: Pick<MissionProgress, 'value'>): string {
