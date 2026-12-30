@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-30
+- The "G2/4" chip has its own room beside the TV mark (v0.368.1)
+  With both, the chip ran a few pixels past its place, toward the team's name.
 - BT-326 — Tonight panel: which meeting of the season, and his bets on the earlier ones (v0.368.0)
   Each NBA game in the panel has a "G2/4" chip under its time; a green dot on it means you bet an earlier meeting, and pointing at it lists the meetings with their scores and your bets.
 - BT-325 — Busy-stretch chip: which game it is, on its corner (v0.367.0)

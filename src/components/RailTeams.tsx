@@ -26,7 +26,7 @@ export function RailTeams({ lines, name, className }: { lines: RailLine[]; name:
  */
 export function RailTime({ g, teams, meeting }: { g: Pick<RailGame, 'start' | 'nba'>; teams: boolean; meeting?: Pick<Meetings, 'n' | 'of'> & { bet: boolean } }) {
   return (
-    <span className={`flex w-12 shrink-0 flex-col items-start text-xs leading-5 text-zinc-500 ${teams ? 'h-10' : ''}`}>
+    <span className={`flex w-14 shrink-0 flex-col items-start text-xs leading-5 text-zinc-500 ${teams ? 'h-10' : ''}`}>
       <span className="h-5 tabular-nums" data-testid="rail-time">
         {startTime(g.start)}
       </span>

@@ -28,11 +28,12 @@ test('BT-326: the chip, its dot and the bets of the earlier meetings; a click op
   const other = page.getByTestId('rail-game').filter({ has: page.locator('[data-team=MIA]') }).getByTestId('rail-meeting');
   await expect(other).toHaveText('G2/2');
   await expect(other.getByTestId('meeting-bet')).toHaveCount(0);
-  // beside the TV mark, whole, in the time's own column
-  const [tv, c, names] = [(await game.getByTestId('rail-tv').boundingBox())!, (await chip.boundingBox())!, (await game.getByTestId('rail-game-name').boundingBox())!];
+  // beside the TV mark, whole, in the time's own column; with wider letters too, as GitHub's Linux browser draws them
+  await page.addStyleTag({ content: '[data-testid=rail-tv], [data-testid=rail-meeting] { letter-spacing: 0.3px !important }' });
+  const [tv, c, column] = [(await game.getByTestId('rail-tv').boundingBox())!, (await chip.boundingBox())!, (await game.getByTestId('rail-time').evaluate((e) => e.parentElement!.getBoundingClientRect().right))];
   expect(Math.abs(tv.y - c.y)).toBeLessThanOrEqual(1);
   expect(c.x).toBeGreaterThanOrEqual(tv.x + tv.width);
-  expect(c.x + c.width).toBeLessThanOrEqual(names.x);
+  expect(c.x + c.width).toBeLessThanOrEqual(column);
 
   await chip.hover();
   const popup = page.getByRole('dialog', { name: 'Meetings this season' });
