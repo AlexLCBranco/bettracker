@@ -9,6 +9,7 @@ import { oneLadder, listLadders } from '@/lib/ladderCard';
 
 const dir = mkdtempSync(join(tmpdir(), 'bettracker-ladders-'));
 process.env.NBA_SCHEDULE_FILE = 'tests/fixtures/nba-schedule.json';
+process.env.FOOTBALL_SNAPSHOT_FILE = 'tests/fixtures/football-snapshot.json';
 process.env.TURSO_DATABASE_URL = `file:${join(dir, 'test.db').replace(/\\/g, '/')}`;
 
 const db = await import('@/lib/server/db');
@@ -76,4 +77,10 @@ it('304 once the reader holds that stamp; 404 in plain words for a ladder that i
     const none = await get(`?id=${id}`);
     expect([none.status, await none.json()]).toEqual([404, { error: 'This ladder is not in bettracker any more' }]);
   }
+});
+
+it("BT-279: a football leg on the card links to its match's board; a match not found has no link", async () => {
+  await add({ rolloverId: 'ro-foot', ladder, type: 'combination', gameDate: '2026-10-20', legs: ['Coventry x Chelsea', 'Flamengo x Palmeiras'].map((game) => ({ sport: 'Football', game, market: '', selection: game, odds: 1.5 })) });
+  const { rows } = (await (await get('?id=ro-foot')).json()).ladder as { rows: { kind: string; url?: string }[] };
+  expect(rows.filter((x) => x.kind === 'leg').map((x) => x.url)).toEqual(['https://gauntlet-home.vercel.app/?match=401876543', undefined]);
 });

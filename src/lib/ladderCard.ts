@@ -9,6 +9,7 @@ import { betLine, betRungLine, dutchRungLine, legLine, legLines, nameOf, rowCard
 import { formatDate } from './dates';
 import { ladderBoardUrl } from './dayLinks';
 import type { DutchNotes } from './dutchNotes';
+import type { FindMatch } from './footballMatch';
 import { rungNames } from './dutchName';
 import { gameFinder, type PastGames } from './gameLegs';
 import { EMPTY_BOARD, ladderBoard, type LadderBoard } from './ladderBoard';
@@ -136,6 +137,8 @@ export interface LaddersInput {
   batches?: PPBatch[];
   /** BT-170: the NBA schedule, to find a leg's board; left out = no such links. */
   schedule?: NbaSchedule;
+  /** BT-279: finds a football leg's match, for its board; left out = no such links. */
+  football?: FindMatch;
   ladderSeeds?: LadderSeed[];
   skippedBets?: SkippedBet[];
   dutchNotes?: DutchNotes;
@@ -205,7 +208,7 @@ function rowsOf(id: string, bets: Bet[], o: LaddersInput): LadderRow[] {
             ? [{ ...lineRow('rung', String(at + 1), dutchRungLine(splits, whole, o), money, rowUrl(`bet:${b.id}`)), ...(splits.some((x) => x.noBrainer) ? { noBrainer: true } : {}), ...(more ? { note: `+ ${formatMoney(more, money)} added` } : {}) }]
             : []),
           lineRow('leg', '', { ...splitLine(b, splits, { names: o.names }), ...(b.noBrainer ? { noBrainer: true } : {}) }, undefined, rowUrl(`bet:${b.id}`)),
-          ...singles.map((l, j) => lineRow('leg', '', legLine(l, j, b, o.names), undefined, boardMark(l, b.gameDate, schedule, teams)?.url)),
+          ...singles.map((l, j) => lineRow('leg', '', legLine(l, j, b, o.names), undefined, boardMark(l, b.gameDate, schedule, teams, o.football)?.url)),
           ...skipped,
         ];
       }
@@ -216,8 +219,8 @@ function rowsOf(id: string, bets: Bet[], o: LaddersInput): LadderRow[] {
           ...(more ? { note: `+ ${formatMoney(more, b.money)} added` } : {}),
         },
         // BT-205: one plain bet: its own line under the rung's, with its game (a combination entered without legs has none)
-        ...(b.type === 'solo' ? [{ ...lineRow('leg', '', { ...line, stake: '', actual: '', cashout: undefined, overtime: undefined, lead: undefined, ...(b.noBrainer ? { noBrainer: true } : {}) }, undefined, b.legs[0] && boardMark(b.legs[0], b.gameDate, schedule, teams)?.url), note: line.game }] : []),
-        ...legs.map((l, j) => lineRow('leg', '', l, undefined, boardMark(b.legs[j]!, b.gameDate, schedule, teams)?.url)),
+        ...(b.type === 'solo' ? [{ ...lineRow('leg', '', { ...line, stake: '', actual: '', cashout: undefined, overtime: undefined, lead: undefined, ...(b.noBrainer ? { noBrainer: true } : {}) }, undefined, b.legs[0] && boardMark(b.legs[0], b.gameDate, schedule, teams, o.football)?.url), note: line.game }] : []),
+        ...legs.map((l, j) => lineRow('leg', '', l, undefined, boardMark(b.legs[j]!, b.gameDate, schedule, teams, o.football)?.url)),
         ...skipped,
       ];
     }),

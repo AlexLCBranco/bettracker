@@ -46,6 +46,6 @@ export default defineConfig({
         port: PORT,
         timeout: 240_000,
         reuseExistingServer: false,
-        env: { APP_PASSWORD: TEST_PASSWORD, TURSO_DATABASE_URL: `file:data/e2e${OWN}.db`, E2E_INSECURE_COOKIE: '1', RAMBLE_KEY: TEST_RAMBLE_KEY, NBA_SCHEDULE_FILE: 'tests/fixtures/nba-schedule.json', BOX_SCORES_DIR: 'tests/fixtures/box-scores' },
+        env: { APP_PASSWORD: TEST_PASSWORD, TURSO_DATABASE_URL: `file:data/e2e${OWN}.db`, E2E_INSECURE_COOKIE: '1', RAMBLE_KEY: TEST_RAMBLE_KEY, NBA_SCHEDULE_FILE: 'tests/fixtures/nba-schedule.json', FOOTBALL_SNAPSHOT_FILE: 'tests/fixtures/football-snapshot.json', BOX_SCORES_DIR: 'tests/fixtures/box-scores' },
       },
 });

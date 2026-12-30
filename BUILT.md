@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-29
+- BT-279 — "BOARD" on football bets too (v0.362.0)
+  A football bet whose match is in FootyKit has BOARD after SS and FM: it opens that match's board on the whiteboard, from the row, a leg, the panel, the bets pop-up and the whiteboard's ladder card.
 - "Copy from a bet…" when building a mission's bets (v0.361.0)
   "Build the bets" fills its pick rows from a logged or planned bet, one row per leg; rows already filled stay, and the tier is yours to choose.
 - Empty mission conditions say "Any sport", "Any market", "Any stake" (v0.360.1)

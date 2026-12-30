@@ -20,6 +20,7 @@ import { Amounts, netAmounts, ResultSquare, settledNet } from './Amounts';
 import { useApp } from './AppProvider';
 import { NumberSwitch, type Numbering } from './Headline';
 import { GameLinkMarks } from './GameLinkMarks';
+import { useFindMatch } from './useMySlate';
 import { betsOfKey, useOpenRow } from './useOpenLadder';
 
 const GAP = 6;
@@ -176,12 +177,15 @@ function PopupLine({ l, numbered, close, onOpen }: { l: BehindLine; numbered: bo
     return row ? rowDate(row) : l.date;
   }, [l, all]);
   // each bet's own day finds its game: a rollover's legs are on several
-  const { games, pasted } = useMemo(() => {
+  const bets = useMemo(() => {
     const [ids, chains] = [new Set(l.ids), new Set(l.chains)];
-    const bets = all.filter((b) => ids.has(b.id) || (!!b.rolloverId && chains.has(b.rolloverId)));
-    const marks = gameMarks(linksForBets(gameLinks, bets), bets, nba.schedule, nba.teams);
+    return all.filter((b) => ids.has(b.id) || (!!b.rolloverId && chains.has(b.rolloverId)));
+  }, [l, all]);
+  const findMatch = useFindMatch(bets);
+  const { games, pasted } = useMemo(() => {
+    const marks = gameMarks(linksForBets(gameLinks, bets), bets, nba.schedule, nba.teams, findMatch);
     return { games: betGames(bets, nba.schedule, nba.teams, names).map((g) => ({ ...g, marks: marks.filter((m) => m.game === g.key) })), pasted: marks.filter((m) => !m.game) };
-  }, [l, all, gameLinks, nba, names]);
+  }, [bets, gameLinks, nba, names, findMatch]);
   const cell = 'px-2 py-1.5 text-right align-top tabular-nums';
   return (
     <tr className="border-t border-zinc-800 hover:bg-zinc-800/50" data-testid="bets-popup-line" data-row={l.key}>

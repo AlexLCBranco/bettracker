@@ -53,7 +53,7 @@ import { minutesText } from '@/lib/minutes';
 import { BigDayChip } from './BigDay';
 import { useUnitsView } from './Money';
 import { useHiddenSports } from './useHiddenSports';
-import { useMySlate } from './useMySlate';
+import { useFindMatch, useMySlate } from './useMySlate';
 import { useView } from './useView';
 import { MONEY_OPTION_LABEL, MONEY_TEXT } from './moneyStyle';
 import { NoBrainerChip } from './NoBrainer';
@@ -299,7 +299,7 @@ function BetDetail({ row, bets: shown, onClose, onOpen }: { row: BetRow; bets: B
   const card = rowCard(row, { names, dutchNotes, all, unitsView });
   const games = betGames(bets, nba.schedule, nba.teams, names);
   const watching = watchGames(bets, names);
-  const marks = gameMarks(linksForBets(gameLinks, bets), bets, nba.schedule, nba.teams);
+  const marks = gameMarks(linksForBets(gameLinks, bets), bets, nba.schedule, nba.teams, useFindMatch(bets));
   // a link pasted by hand is the whole row's
   const pasted = marks.filter((m) => !m.game);
   const money = profitMoney(card.money);

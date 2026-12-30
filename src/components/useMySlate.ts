@@ -2,7 +2,10 @@
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { addDays } from '@/lib/dates';
+import { matchFinder, type FindMatch } from '@/lib/footballMatch';
 import { FOOTBALL_SNAPSHOT, isSnapshot, PICKS_KEY, readPicks, slateMatches, type FootballSnapshot, type SlateMatch } from '@/lib/mySlate';
+import { isFootball } from '@/lib/tidy';
+import type { Bet } from '@/lib/types';
 
 // a star clicked in another tab
 const watch = (cb: () => void) => {
@@ -17,7 +20,11 @@ const picksText = () => {
   }
 };
 
-/** Asked for once per page load, and only when something is starred; a failure is asked again the next time. */
+/** BT-279: finds a football bet's match, once the snapshot is here. */
+let finder: FindMatch | null = null;
+const waiting = new Set<() => void>();
+
+/** Asked for once per page load, and only when something is starred or a football bet is shown (BT-279); a failure is asked again the next time. */
 let asked: Promise<FootballSnapshot | null> | null = null;
 const load = () =>
   (asked ??= fetch(FOOTBALL_SNAPSHOT)
@@ -26,6 +33,10 @@ const load = () =>
     .catch(() => null)
     .then((s) => {
       if (!s) asked = null;
+      else if (!finder) {
+        finder = matchFinder(s);
+        waiting.forEach((cb) => cb());
+      }
       return s;
     }));
 
@@ -62,4 +73,23 @@ export function useMySlate(date: string): { matches: SlateMatch[]; failed: boole
 export function useSlateAround(date: string | null): SlateMatch[] {
   const { picks, snapshot } = useStarred(date != null);
   return useMemo(() => (date ? [0, -1, 1].flatMap((n) => slateMatches(snapshot, picks, addDays(date, n))) : []), [snapshot, picks, date]);
+}
+
+const whenFound = (cb: () => void) => {
+  waiting.add(cb);
+  return () => waiting.delete(cb);
+};
+/** Every row with a football bet wants it: after a failure they do not ask again, one request a page load. */
+let wantedOnce = false;
+
+/** BT-279: what finds the match of these bets' football legs; undefined while it is not known, or none of them is football. */
+export function useFindMatch(bets: Pick<Bet, 'legs'>[]): FindMatch | undefined {
+  const wanted = bets.some((b) => b.legs.some((l) => isFootball(l.sport)));
+  const find = useSyncExternalStore(whenFound, () => (wanted ? finder : null), () => null);
+  useEffect(() => {
+    if (!wanted || wantedOnce) return;
+    wantedOnce = true;
+    void load();
+  }, [wanted]);
+  return find ?? undefined;
 }

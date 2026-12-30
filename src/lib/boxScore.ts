@@ -2,11 +2,13 @@
 // feed (scheduleLeagueV2.json, read on the server once a day from calendarkit's daily snapshot of it:
 // src/lib/server/nbaSchedule.ts) from the row's two teams and its game date, and gets a "BOX" mark (NBA.com's box score), a Hoops Junkie mark, (BT-152) an "HR" mark (the game in Hoop Rotations) and (BT-126) a "CAL" mark (calendarkit's matchup page) and (BT-242) a "BOARD" mark (its board on the whiteboard). Football:
 // (BT-153) an "SS" and an "FM" mark, the first result for the match and its date on Sofascore and on FotMob (as footykit builds its
-// player links): their match ids are not known here, so it can land on an earlier meeting of the same teams. A link pasted by hand (BT-42) stays first.
+// player links): their match ids are not known here, so it can land on an earlier meeting of the same teams; then (BT-279) a "BOARD" mark
+// too, when the match is found in footykit's data (src/lib/footballMatch.ts). A link pasted by hand (BT-42) stays first.
 
 import { normalize } from './autocomplete';
 import { seasonDays, type FeedGame, type SeasonDay } from './bigDay';
-import { CALENDARKIT_URL, gameBoardUrl } from './dayLinks';
+import { CALENDARKIT_URL, gameBoardUrl, matchBoardUrl } from './dayLinks';
+import type { FindMatch, FootballMatch } from './footballMatch';
 import { siteMark, siteName, type GameLink } from './gameLinks';
 import { gameTeams, isFootball, splitGames, tidyGame } from './tidy';
 import type { Bet, Leg } from './types';
@@ -164,11 +166,16 @@ export const calendarkitMatchupUrl = (g: Pick<NbaGame, 'id'>) => `${CALENDARKIT_
 /** The whiteboard's board of a game, as a mark: the one rule for it (BT-242), whatever the bet's market. */
 const boardOf = (g: NbaGame): GameMark => ({ site: 'gameboard', url: gameBoardUrl(g.id), mark: 'BOARD', title: `Open the game's board on the whiteboard: ${g.away} @ ${g.home}` });
 
-/** BT-170: the board of a leg's game (the first one found, when its text holds two); null when it is no NBA game the schedule has. */
-export function boardMark(leg: Pick<Leg, 'game'>, gameDate: string, schedule: NbaSchedule, index: Map<string, string>): GameMark | null {
+/** BT-279: the same of a football match. */
+const matchBoardOf = (m: FootballMatch): GameMark => ({ site: 'gameboard', url: matchBoardUrl(m.id), mark: 'BOARD', title: `Open the match's board on the whiteboard: ${m.name}` });
+
+/** BT-170: the board of a leg's game (the first one found, when its text holds two); null when it is no NBA game the schedule has, nor (BT-279) a football match `football` finds. */
+export function boardMark(leg: Pick<Leg, 'game' | 'sport'>, gameDate: string, schedule: NbaSchedule, index: Map<string, string>, football?: FindMatch): GameMark | null {
   for (const game of splitGames(leg.game)) {
     const g = findNbaGame(schedule, index, game, gameDate);
     if (g) return boardOf(g);
+    const match = isFootball(leg.sport) ? football?.(game, gameDate) : null;
+    if (match) return matchBoardOf(match);
   }
   return null;
 }
@@ -195,9 +202,9 @@ export const pasted = (l: GameLink): GameMark => ({ site: l.site, url: l.url, ma
 /**
  * The marks of a row: its pasted links first, then the ones worked out for each of its games (each game once; a site
  * pasted by hand is not added again). Nothing for a game that cannot be found. A leg whose game text holds two games
- * ("Celtics @ Warriors / Nuggets @ Bulls") gets the marks of each.
+ * ("Celtics @ Warriors / Nuggets @ Bulls") gets the marks of each. `football`: finds a football match's board (BT-279).
  */
-export function gameMarks(links: GameLink[], bets: Pick<Bet, 'legs' | 'gameDate'>[], schedule: NbaSchedule, index: Map<string, string>): GameMark[] {
+export function gameMarks(links: GameLink[], bets: Pick<Bet, 'legs' | 'gameDate'>[], schedule: NbaSchedule, index: Map<string, string>, football?: FindMatch): GameMark[] {
   const out = links.map(pasted);
   const have = new Set(out.map((m) => m.site));
   const seen = new Set<string>();
@@ -222,6 +229,8 @@ export function gameMarks(links: GameLink[], bets: Pick<Bet, 'legs' | 'gameDate'
       if (sides.length !== 2 || !isFootball(l.sport)) continue;
       for (const [site, domain] of [['sofascore', 'sofascore.com'], ['fotmob.com', 'fotmob.com']] as const)
         add({ site, url: firstMatchUrl(domain, sides[0]!, sides[1]!, b.gameDate), mark: siteMark(site), title: `Find ${sides[0]} vs ${sides[1]} on ${siteName(site)}` }, `${normalize(l.game)}|${b.gameDate}`, l.game);
+      const match = football?.(l.game, b.gameDate);
+      if (match) add(matchBoardOf(match), match.id, l.game);
     }
   return out;
 }

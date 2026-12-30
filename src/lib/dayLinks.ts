@@ -21,6 +21,9 @@ export const whiteboardDayUrl = (iso: string) => `${GAUNTLET_URL}?date=${iso}`;
 /** BT-169, BT-170: the gauntlet's own board of one NBA game (gauntlet GT-60, its `src/games/gameBoards.ts`), by the NBA's game id. */
 export const gameBoardUrl = (id: string) => `${GAUNTLET_URL}?game=${encodeURIComponent(id)}`;
 
+/** BT-279: the gauntlet's own board of one football match (gauntlet GT-145, the same file: `MATCH_PARAM`), by footykit's match id. */
+export const matchBoardUrl = (id: string) => `${GAUNTLET_URL}?match=${encodeURIComponent(id)}`;
+
 /** BT-245: the gauntlet's board of one ladder, playing or over (gauntlet GT-137), by the ladder's id. */
 export const ladderBoardUrl = (id: string) => `${GAUNTLET_URL}?ladder=${encodeURIComponent(id)}`;
 
