@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-30
+- BT-318 — A player's page shows his face and who he is (v0.364.0)
+  In Players & teams an NBA player's page starts with his photo, number, team, age, year in the league, draft pick, college and home town; a name two players share shows none of it.
 - Opening a bet from a ladder's climb always shows it selected (v0.363.1)
   Now and then the Bets page loaded a second time and nothing was selected.
 

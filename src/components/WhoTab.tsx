@@ -18,6 +18,7 @@ import { useApp } from './AppProvider';
 import { BetsPopup } from './BetsPopup';
 import { BigSwings } from './BigSwings';
 import { LineHits } from './LineHits';
+import { PlayerHead } from './PlayerHead';
 import { RowMenu, type MenuItem } from './RowMenu';
 import { Tile, type Opens } from './Tile';
 import { betsOfKey, useOpenRow } from './useOpenLadder';
@@ -240,18 +241,19 @@ function Page({ who, bets, everyPeriod, people, ctx, units, showAll }: { who: Wh
   return (
     <div className="space-y-6" data-testid="who-page" data-who={who.id}>
       <section className="card space-y-4 p-5">
-        <Back />
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h2 className="text-xl font-bold" data-testid="who-name">
-            {who.name}
-          </h2>
-          <OnlyTag />
-          <span className="text-sm text-zinc-400">
-            {[who.sport, kind === 'team' ? 'Team' : 'Player'].filter(Boolean).join(' · ')}
-            {who.aka.length > 0 && ` · also ${who.aka.map((a) => a.name).join(', ')}`}
-          </span>
-          <RowMenu label={`More for ${who.name}`} items={items} />
-        </div>
+        <PlayerHead who={who} back={<Back />}>
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <h2 className="text-xl font-bold" data-testid="who-name">
+              {who.name}
+            </h2>
+            <OnlyTag />
+            <span className="text-sm text-zinc-400">
+              {[who.sport, kind === 'team' ? 'Team' : 'Player'].filter(Boolean).join(' · ')}
+              {who.aka.length > 0 && ` · also ${who.aka.map((a) => a.name).join(', ')}`}
+            </span>
+            <RowMenu label={`More for ${who.name}`} items={items} />
+          </div>
+        </PlayerHead>
         {joining && (
           <SameAs
             who={who}

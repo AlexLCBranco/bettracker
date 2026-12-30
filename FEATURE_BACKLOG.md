@@ -26,22 +26,6 @@ A batch from the owner (2026-12-28, Claude chat, 24 numbered notes with pictures
 
 A batch from the owner (2026-12-28, Claude chat): missions he described one by one, all hypothetical ("its all hypotheticals man let me just go through scenarios and u add dtuff to the backlog"), then a list of other kinds of missions books run, written by Claude from general knowledge and not checked against his books, to which he said "add all these in". His words are in quotes. Every new condition and target below is off / absent on the missions already saved, and the hand (bets put on or taken off a mission) still wins over every rule.
 
-From the owner's batch of 2026-12-28 (Claude chat, 18 items with pictures).
-
-### BT-318 — A player's page shows his face and who he is
-**In short:** A player's page in Players & teams starts with his face, number, team, age, year in the league, draft pick, college and home town.
-**Batch:** F
-Blocked: waits for statmuse-builder SM-42
-**Why (owner, 2026-12-28, pictures of Acuff's page with no face and of StatMuse Builder's line "SAC · 20 · Rookie · Draft 2026, pick 7 · Arkansas 2025-26 · Detroit, MI" with his picture and #5):** "these player pages gotta have their face man i need all this information of the second image in there".
-**What:**
-1. Where: `src/components/WhoTab.tsx`, the head of a player's page (NBA players only).
-2. The data is StatMuse Builder's, never a second copy kept by hand: its `data/players.json` (SM-42) read on the server from that repo's `main` on GitHub, kept a day, sent to the page with the player. No request to a Vercel site.
-3. Shown: his picture and number at the left of his name; under the name the same line as StatMuse Builder's, with its links (team, draft, college season).
-4. Which player: the page's own name through the joined names and nicknames (`whoOf`, `src/lib/nicknames.ts`). No sure match, or a name two players share: no face and no line, never a guess.
-5. The file unreadable: the page as today, nothing said.
-**Tests:** unit: the match (full name, joined name, nickname, shared name → none). e2e: a player's page shows the face and line from a fixture file; an unknown name shows neither.
-**Estimate:** build ~45 min · suite ~3 min
-
 A batch from the owner (2026-12-29, Claude chat, 27 numbered notes with pictures of his live apps; the bettracker ones are below, each with its number in that list). His words are in quotes. Pictures are not in the repo: what they showed is written in each item. Choices he made in the chat are written as decided; what Claude chat chose alone is under "Chosen in Claude chat, not yet confirmed by the owner".
 
 ### BT-323 — Hover "At stake" / "If all win": every bet behind the number

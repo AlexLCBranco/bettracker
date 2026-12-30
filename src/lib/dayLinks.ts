@@ -27,6 +27,9 @@ export const matchBoardUrl = (id: string) => `${GAUNTLET_URL}?match=${encodeURIC
 /** BT-245: the gauntlet's board of one ladder, playing or over (gauntlet GT-137), by the ladder's id. */
 export const ladderBoardUrl = (id: string) => `${GAUNTLET_URL}?ladder=${encodeURIComponent(id)}`;
 
+/** BT-318: StatMuse Builder's Team leaders for one team (its `src/domain/url.ts`), by the team's name ("Kings"); it still says "Timberwolves". */
+export const teamLeadersUrl = (team: string) => `https://statmuse-builder.vercel.app/?mode=leaders&team=${encodeURIComponent(team === 'Wolves' ? 'Timberwolves' : team)}`;
+
 /** BT-210: NBA Nightly, the night's games. It has no address for another day, so only the app's today (it ends at 5h) has the link. */
 const NIGHTLY_URL = 'https://nba-nightly.vercel.app/';
 export const nightlyUrl = (iso: string, now?: Date): string | null => (iso === todayISO(now) ? NIGHTLY_URL : null);

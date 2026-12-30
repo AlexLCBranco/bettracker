@@ -207,7 +207,7 @@ function fits(typed: string[], name: string[]): boolean {
 }
 
 /** The players a name (or any of the names he joined with it) can be: a full name is that player, whoever else it fits. */
-export function playersNamed(players: BoxPlayer[], names: string[]): BoxPlayer[] {
+export function playersNamed<P extends { name: string }>(players: P[], names: string[]): P[] {
   const typed = names.map(wordsOf);
   const full = players.filter((p) => typed.some((t) => t.join(' ') === wordsOf(p.name).join(' ')));
   return full.length ? full : players.filter((p) => typed.some((t) => fits(t, wordsOf(p.name))));
