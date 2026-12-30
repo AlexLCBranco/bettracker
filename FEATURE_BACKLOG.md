@@ -28,18 +28,6 @@ A batch from the owner (2026-12-28, Claude chat): missions he described one by o
 
 A batch from the owner (2026-12-29, Claude chat, 27 numbered notes with pictures of his live apps; the bettracker ones are below, each with its number in that list). His words are in quotes. Pictures are not in the repo: what they showed is written in each item. Choices he made in the chat are written as decided; what Claude chat chose alone is under "Chosen in Claude chat, not yet confirmed by the owner".
 
-### BT-327 — Bet window: "You bet this matchup before"
-**In short:** Once the game is typed in the bet window, a line under it names the bets he made on earlier meetings of the same two teams.
-**Batch:** I
-**Why (owner, 2026-12-29, note 6):** as BT-326; this is the second place he agreed to ("im fine with that"), so the reminder is there at the moment he places the bet.
-**What:**
-1. Where: under the Game box of the bet form and of the dutch form, and of each leg row whose game differs.
-2. When the game is an NBA game found on the schedule and BT-326's rule finds bets on an earlier meeting this season: "You bet this matchup before: Pacers ML · won · 12 Dec", newest first, three at most, then "and 2 more". Each is a link that opens that bet in a new tab.
-3. No earlier bet, or a game not found: no line, no room kept.
-4. It reads the bets already loaded: no request.
-**Tests:** unit: the line's words for one, three and five earlier bets. e2e: typing a game with an earlier bet shows the line; another game shows none.
-**Estimate:** build ~35 min · suite ~3 min
-
 ### BT-328 — Bet window: bet text from the selection, league from the game
 **In short:** A solo's Bet text fills itself with the selection, and League fills itself with "NBA" or the football competition of the game.
 **Batch:** I

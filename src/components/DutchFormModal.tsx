@@ -18,6 +18,7 @@ import { Autocomplete } from './Autocomplete';
 import { SituationSelect } from './SituationSelect';
 import { DateField } from './DateField';
 import { useGameNight } from './useGameNight';
+import { BetsBefore, useBetsBefore } from './BetsBefore';
 import { MoneySelect } from './Money';
 import { OddsInput } from './OddsInput';
 import { OutcomeTable } from './OutcomeTable';
@@ -172,6 +173,16 @@ function Body() {
   // BT-22: a team in two games on the game date (this dutch's games and every other bet's)
   const gameDateISO = (d.gameDate.trim() ? parseDateInput(d.gameDate) : null) ?? (d.placedDate.trim() ? parseDateInput(d.placedDate) : null);
   const editIds = new Set(edit?.bets.map((b) => b.id));
+  // BT-327: his bets on the teams' earlier meetings: under the Game(s) box, and on a leg's row when its game is not in there
+  const before = useBetsBefore(
+    [
+      ...d.games.map((game) => ({ key: 'games', game })),
+      ...picks.game.rows.flatMap((legs, i) => legs.map((p, k) => ({ key: `${i}.${k}`, game: p.value ?? '' }))),
+      ...picks.game.shared.map((p, k) => ({ key: `s${k}`, game: p.value ?? '' })),
+    ],
+    gameDateISO,
+    [...editIds],
+  );
   const clashes = gameDateISO ? teamClashes([...d.games, ...[...picks.game.rows.flat(), ...picks.game.shared].map((p) => p.value ?? '')], gameDateISO, bets.filter((b) => !editIds.has(b.id))) : [];
   // BT-120: the dutch's games (chips and picks) checked against the NBA schedule's national TV
   const tvOn = gameDateISO ? nationalTv(nba.schedule, nba.teams, [...d.games, ...[...picks.game.rows.flat(), ...picks.game.shared].map((p) => p.value ?? '')], gameDateISO) : '';
@@ -300,7 +311,7 @@ function Body() {
       />
     </td>
   );
-  const pickCells = (label: string, legPicks: { game: ResolvedPick; market: ResolvedPick }, leg: DraftLeg, onPick: (patch: Partial<DraftLeg>) => void) =>
+  const pickCells = (label: string, at: string, legPicks: { game: ResolvedPick; market: ResolvedPick }, leg: DraftLeg, onPick: (patch: Partial<DraftLeg>) => void) =>
     (['game', 'market'] as const).map((f) => (
       <td key={f} className="py-1 pl-3">
         <PickCell
@@ -313,6 +324,7 @@ function Body() {
           suggest={(q) => suggestFor(f as Field, q, d.sport, leg.game || d.games[0])}
           onPick={(v) => onPick({ [f]: f === 'market' && autoMarket && v === market ? '' : v })}
         />
+        {f === 'game' && <BetsBefore list={before.get(at)} />}
       </td>
     ));
 
@@ -354,9 +366,12 @@ function Body() {
           <L label="Sport">
             <Autocomplete ref={first} value={d.sport} onChange={(v) => set('sport', v)} openList={() => listFor('sport')} getSuggestions={(q) => suggestFor('sport', q)} aria-label="Sport" />
           </L>
-          <L label="Game(s)" group>
-            <ChipsField chips={d.games} onChange={(c) => setChips('game', c)} suggest={(q) => suggestFor('game', q, d.sport)} label="Game(s)" noun="game" />
-          </L>
+          <div className="min-w-0">
+            <L label="Game(s)" group>
+              <ChipsField chips={d.games} onChange={(c) => setChips('game', c)} suggest={(q) => suggestFor('game', q, d.sport)} label="Game(s)" noun="game" />
+            </L>
+            <BetsBefore list={before.get('games')} />
+          </div>
           <L label="Market(s)" group>
             <ChipsField chips={d.markets} filled={autoMarket} onChange={setMarkets} openList={() => listFor('market', d.sport, d.games[0])} suggest={(q) => suggestFor('market', q, d.sport, d.games[0])} label="Market(s)" noun="market" />
           </L>
@@ -482,7 +497,7 @@ function Body() {
                     ) : (
                       <>
                         {partCell(`Selection ${i + 1}`, r.legs[0]!, (p) => setLeg(i, 0, p))}
-                        {pickCells(`Selection ${i + 1}`, { game: picks.game.rows[i]![0]!, market: picks.market.rows[i]![0]! }, r.legs[0]!, (p) => setLeg(i, 0, p))}
+                        {pickCells(`Selection ${i + 1}`, `${i}.0`, { game: picks.game.rows[i]![0]!, market: picks.market.rows[i]![0]! }, r.legs[0]!, (p) => setLeg(i, 0, p))}
                       </>
                     )}
                     {edit && (
@@ -537,7 +552,7 @@ function Body() {
                           {d.shared.length > 0 && k === r.legs.length - 1 ? `+ shared: ${d.shared.map((x) => x.selection).join(', ')}` : ''}
                         </td>
                         {partCell(`Selection ${i + 1} leg ${k + 1}`, l, (p) => setLeg(i, k, p))}
-                        {pickCells(`Selection ${i + 1} leg ${k + 1}`, { game: picks.game.rows[i]![k]!, market: picks.market.rows[i]![k]! }, l, (p) => setLeg(i, k, p))}
+                        {pickCells(`Selection ${i + 1} leg ${k + 1}`, `${i}.${k}`, { game: picks.game.rows[i]![k]!, market: picks.market.rows[i]![k]! }, l, (p) => setLeg(i, k, p))}
                         {edit && <td />}
                       </tr>
                     ))}
@@ -560,7 +575,7 @@ function Body() {
                   on every bet
                 </td>
                 {partCell(`Shared leg ${k + 1}`, l, (p) => setShared(k, p), true)}
-                {pickCells(`Shared leg ${k + 1}`, { game: picks.game.shared[k]!, market: picks.market.shared[k]! }, l, (p) => setShared(k, p))}
+                {pickCells(`Shared leg ${k + 1}`, `s${k}`, { game: picks.game.shared[k]!, market: picks.market.shared[k]! }, l, (p) => setShared(k, p))}
                 {edit && <td />}
               </tr>
             ))}

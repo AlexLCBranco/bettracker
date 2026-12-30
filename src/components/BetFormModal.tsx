@@ -67,6 +67,7 @@ import { useOffPlan, useTakeOff } from './OffPlan';
 import { DateField } from './DateField';
 import { withLeagues } from '@/lib/league';
 import { useGameNight } from './useGameNight';
+import { BetsBefore, useBetsBefore } from './BetsBefore';
 import { FORM_WINDOW, FormBar } from './FormBar';
 import { TwiceLine, TwiceTick } from './TwiceTick';
 import { InjuryBox } from './InjuryBox';
@@ -611,6 +612,8 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
   const wide = f.type === 'combination' || !!rollover?.ladder;
   const gameDateISO = (f.gameDate.trim() ? parseDateInput(f.gameDate) : null) ?? (f.placedDate.trim() ? parseDateInput(f.placedDate) : null);
   const clashes = gameDateISO ? teamClashes(f.type === 'solo' ? [f.game] : f.legs.map((l) => l.game), gameDateISO, bets.filter((b) => b.id !== editing?.id)) : [];
+  // BT-327: his bets on the two teams' earlier meetings, by box
+  const before = useBetsBefore(f.type === 'solo' ? [{ key: 'solo', game: f.game }] : f.legs.map((l, i) => ({ key: `leg${i}`, game: l.game })), gameDateISO, editing ? [editing.id] : []);
   // BT-120: the game's national TV, from the NBA schedule ('' = not found or none); football gets its own occasions
   const tvOn = gameDateISO ? nationalTv(nba.schedule, nba.teams, f.type === 'solo' ? [f.game] : f.legs.map((l) => l.game), gameDateISO) : '';
   // the box as shown and saved: the schedule's say until ticked or unticked by hand
@@ -665,6 +668,7 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
             <input className="field" value={l.actual} onChange={(e) => setLeg(i, { actual: e.target.value })} placeholder="11, 111-112" aria-label={`Leg ${i + 1} actual`} />
           </L>
         </div>
+        <BetsBefore list={before.get(`leg${i}`)} />
         {/* BT-94: the leg's part of the game */}
         <div className="flex flex-wrap items-center gap-2">
           <PartChips small part={l.part} timeLeft={l.timeLeft} label={`Leg ${i + 1} part of game`} onChange={(part, timeLeft) => setLeg(i, { part, timeLeft })} had={l.had} onHad={(had) => setLeg(i, { had })} minIn={l.minIn} onMin={isFootball(l.sport) ? undefined : (minIn) => setLeg(i, { minIn })} estimated={estimated(l.selection)} />
@@ -1096,9 +1100,12 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
             <L label="Sport">
               <Autocomplete value={f.sport} onChange={(v) => set('sport', v)} openList={() => listFor('sport')} getSuggestions={(q) => suggestFor('sport', q)} aria-label="Sport" />
             </L>
-            <L label="Game">
-              <Autocomplete value={f.game} onChange={(v) => set('game', v)} getSuggestions={(q) => suggestFor('game', q, f.sport)} aria-label="Game" />
-            </L>
+            <div className="min-w-0">
+              <L label="Game">
+                <Autocomplete value={f.game} onChange={(v) => set('game', v)} getSuggestions={(q) => suggestFor('game', q, f.sport)} aria-label="Game" />
+              </L>
+              <BetsBefore list={before.get('solo')} />
+            </div>
             <L label="Market">
               <Autocomplete value={f.market} onChange={(v) => set('market', v)} openList={() => listFor('market', f.sport, f.game)} getSuggestions={(q) => suggestFor('market', q, f.sport, f.game)} aria-label="Market" />
             </L>

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Activity, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { todayISO } from '@/lib/dates';
 import { countBets } from '@/lib/dutch';
 import { settleCount } from '@/lib/view';
@@ -34,11 +34,20 @@ import { dueText, endingSoon, progressText, timeLeftText } from '@/lib/missions'
 export function Shell({ children }: { children: ReactNode }) {
   const { active, takeOver } = useOneTab();
   // another tab took over: the app unmounts here (no reloads, shortcuts or saves) and loads afresh on "Use here"
-  if (!active) return <OtherTab onUseHere={takeOver} />;
+  // BT-327: with a bet being typed it is only put to sleep (an Activity runs no effect while hidden, and runs them all again
+  // after, so it still loads afresh): a link in the form opens a new tab, and what is typed is there on "Use here"
+  const [typing, setTyping] = useState(false);
   return (
-    <AppProvider>
-      <Frame>{children}</Frame>
-    </AppProvider>
+    <>
+      {(active || typing) && (
+        <Activity mode={active ? 'visible' : 'hidden'}>
+          <AppProvider>
+            <Frame onTyping={setTyping}>{children}</Frame>
+          </AppProvider>
+        </Activity>
+      )}
+      {!active && <OtherTab onUseHere={takeOver} />}
+    </>
   );
 }
 
@@ -99,9 +108,13 @@ const LINKS = [
   { href: '/missions', label: 'Missions' },
 ];
 
-function Frame({ children }: { children: ReactNode }) {
+function Frame({ children, onTyping }: { children: ReactNode; onTyping(on: boolean): void }) {
   const { bets, allBets, batches, missions, entries, openNew, form, dutchForm, toast, loadError, moneyForm, openMoney, undo, lastUndo } = useApp();
   const path = usePathname();
+  // the Ladders page has the next rung's form on it
+  const typing = !!form || !!dutchForm || path.startsWith('/ladders');
+  // no cleanup: falling asleep must not take it back
+  useEffect(() => onTyping(typing), [typing, onTyping]);
   const onPage = (href: string) => path === href || (href !== '/' && path.startsWith(`${href}/`));
   const due = useMemo(() => settleCount(bets, todayISO()), [bets]);
   const pending = useMemo(() => countBets(bets).pending, [bets]);
