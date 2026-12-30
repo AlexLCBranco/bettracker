@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-30
+- BT-326 — Tonight panel: which meeting of the season, and his bets on the earlier ones (v0.368.0)
+  Each NBA game in the panel has a "G2/4" chip under its time; a green dot on it means you bet an earlier meeting, and pointing at it lists the meetings with their scores and your bets.
 - BT-325 — Busy-stretch chip: which game it is, on its corner (v0.367.0)
   The purple "3in4" chip in the panel and in a team's games pop-up has a small round number on its top right corner: 2 is the 2nd game of the stretch; its hover says "2nd of 3 games in 4 days".
 - BT-324 — Sport chips say shown or hidden with a mark (v0.366.0)

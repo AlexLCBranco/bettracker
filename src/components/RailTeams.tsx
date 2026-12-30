@@ -1,9 +1,10 @@
 'use client';
 
 import { useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import type { Meetings } from '@/lib/meetings';
 import { startTime, type RailGame, type RailLine } from '@/lib/dayRail';
 import { b2bTitle, restWords, shownRest, stretchTitle } from '@/lib/teamNights';
-import { b2bLook, CHIP, restLook, stretchLook, TV_LOOK } from './markLooks';
+import { b2bLook, CHIP, meetingLook, restLook, stretchLook, TV_LOOK } from './markLooks';
 import { MarkContext, type MarkKind } from './MarkPopups';
 
 /**
@@ -20,17 +21,19 @@ export function RailTeams({ lines, name, className }: { lines: RailLine[]; name:
 
 /**
  * BT-315: a game's start, on the line of its first team, and its TV mark right under it, on the second's. A game that names
- * no two teams has its start in the middle, as its name.
+ * no two teams has its start in the middle, as its name. BT-326: which meeting of the season it is, beside the TV mark; `bet`:
+ * he bet an earlier one.
  */
-export function RailTime({ g, teams }: { g: Pick<RailGame, 'start' | 'nba'>; teams: boolean }) {
+export function RailTime({ g, teams, meeting }: { g: Pick<RailGame, 'start' | 'nba'>; teams: boolean; meeting?: Pick<Meetings, 'n' | 'of'> & { bet: boolean } }) {
   return (
-    <span className={`flex w-10 shrink-0 flex-col items-start text-xs leading-5 text-zinc-500 ${teams ? 'h-10' : ''}`}>
+    <span className={`flex w-12 shrink-0 flex-col items-start text-xs leading-5 text-zinc-500 ${teams ? 'h-10' : ''}`}>
       <span className="h-5 tabular-nums" data-testid="rail-time">
         {startTime(g.start)}
       </span>
-      {g.nba?.tv && (
-        <span className="flex h-5 items-center">
-          <Mark l={{ game: g.nba.id, tricode: '' }} kind="tv" look={TV_LOOK} label={`National TV: ${g.nba.tv}`} testId="rail-tv" />
+      {g.nba && (g.nba.tv || meeting) && (
+        <span className="flex h-5 items-center gap-0.5">
+          {g.nba.tv && <Mark l={{ game: g.nba.id, tricode: '' }} kind="tv" look={TV_LOOK} label={`National TV: ${g.nba.tv}`} testId="rail-tv" />}
+          {meeting && <Mark l={{ game: g.nba.id, tricode: '' }} kind="meetings" look={meetingLook(meeting)} label={`Meeting ${meeting.n} of ${meeting.of} this season${meeting.bet ? ', you bet an earlier one' : ''}`} testId="rail-meeting" />}
         </span>
       )}
     </span>

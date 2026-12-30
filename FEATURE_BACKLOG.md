@@ -28,21 +28,6 @@ A batch from the owner (2026-12-28, Claude chat): missions he described one by o
 
 A batch from the owner (2026-12-29, Claude chat, 27 numbered notes with pictures of his live apps; the bettracker ones are below, each with its number in that list). His words are in quotes. Pictures are not in the repo: what they showed is written in each item. Choices he made in the chat are written as decided; what Claude chat chose alone is under "Chosen in Claude chat, not yet confirmed by the owner".
 
-### BT-326 — Tonight panel: which meeting of the season, and his bets on the earlier ones
-**In short:** Each NBA game in the panel gets a "G2/2" chip; a dot on it means he bet an earlier meeting, and pointing at it lists those meetings with his bets.
-**Batch:** H
-**Why (owner, 2026-12-29, note 6, picture of the Slate card's "↗ G2/2" button):** "i need a way of seeing the bets i made on earlier games of the same matchup happening like the pacers are playing the clippers today i vaguely remember betting on the pacers ml so instead of having to seacrh manually it should appear next to the games on bettracker somehow similarly with this button maybe". Of three places offered he took the chip in the panel plus a line in the bet window (BT-327): "im fine with that".
-**What:**
-1. Where: a game's line in the "Tonight" list, from the schedule already loaded (the whole season): no new request.
-2. The chip "G2/2": this game's number among the two teams' meetings this season, and how many there are. The rule for what counts as a meeting is CalendarKit's season-series chip (its private build): copy it, change it there first.
-3. A small dot on the chip when he has a bet, of any kind of money, on an earlier meeting this season.
-4. Its pop-up (the panel's own, `MarkPopups`): the earlier meetings, newest first, each with its date and final score, and under it his bets on that game as the "1 bet" pop-up draws them (`GameBets`: pick, odds, stake, how it ended). A click on a bet opens it. A meeting he did not bet on is one line with date and score. Later meetings are listed with their dates.
-5. A bet is on a meeting by the game's teams and day (`watchKey`), however it was typed. A ladder or rollover is its rung on that game.
-6. NBA only. The chip follows the same rules as the other marks: one line height, a name goes short before a chip is cut.
-**Chosen in Claude chat, not yet confirmed by the owner:** this season's meetings only.
-**Tests:** unit: the game's number and the earlier meetings from a fixture schedule; which bets are on a meeting. e2e: a game with an earlier bet shows the dot and the bet in the pop-up; one without shows the chip only.
-**Estimate:** build ~75 min · suite ~4 min
-
 ### BT-327 — Bet window: "You bet this matchup before"
 **In short:** Once the game is typed in the bet window, a line under it names the bets he made on earlier meetings of the same two teams.
 **Batch:** I

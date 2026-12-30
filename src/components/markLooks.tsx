@@ -45,6 +45,17 @@ export const stretchLook = (dates: string[], nth = 0): Look => ({
 });
 export const TV_LOOK: Look = { className: 'rounded-[3px] border border-[#3fb68b] font-semibold text-[#3fb68b]', text: 'TV' };
 
+/** BT-326: calendarkit's "G2/4" (its .ck-series), and a dot on its corner when he bet an earlier meeting. */
+export const meetingLook = ({ n, of, bet }: { n: number; of: number; bet: boolean }): Look => ({
+  className: 'relative rounded-[3px] border border-[#2a2f3a] font-semibold tabular-nums text-[#8b93a3]',
+  text: (
+    <>
+      G{n}/{of}
+      {bet && <i className="absolute -right-[3px] -top-[3px] h-[6px] w-[6px] rounded-full bg-emerald-400" data-testid="meeting-bet" />}
+    </>
+  ),
+});
+
 const REST = {
   long: { after: 'border-[#3fc8d8] bg-[#3fc8d8] font-bold text-[#062a30]', before: 'border-[#3fc8d8] font-bold text-[#3fc8d8]' },
   short: { after: 'border-[#3fc8d8]/35 bg-[#3fc8d8]/10 font-semibold text-[#3fc8d8]/70', before: 'border-[#3fc8d8]/35 font-semibold text-[#3fc8d8]/70' },

@@ -18,6 +18,7 @@ import { boxCheck, ownLeg } from '@/lib/extras';
 import { dutchLabel, dutchTexts, groupLink, rolloverLabel } from '@/lib/dutchNotes';
 import { linksForBets } from '@/lib/gameLinks';
 import { onTheirNights } from '@/lib/gameNight';
+import { betOn, meetingsOf } from '@/lib/meetings';
 import { formatMoney, ownProfit, profitMoney } from '@/lib/money';
 import { groupTags } from '@/lib/occasion';
 import { pickForm } from '@/lib/planForm';
@@ -38,7 +39,7 @@ import { GameLinkMarks } from './GameLinkMarks';
 import { MarketRecords } from './MarketRecord';
 import { RAIL, useRailTop } from './railRoom';
 import { DayStakes } from './DayStakes';
-import { GameBets } from './GameBets';
+import { GameBets, MeetingBets } from './GameBets';
 import { intoList, MarkContext, MarkPopups, type ListKind } from './MarkPopups';
 import { RailTeams, RailTime } from './RailTeams';
 import { WatchButtons } from './Watched';
@@ -95,7 +96,7 @@ export function DayRail({ bets, open, onClose, onOpen, game, onGame }: { bets: B
   return (
     <aside ref={box} className={`card ${RAIL} p-4 text-sm`} aria-label={row ? 'Bet' : date === today ? 'Today' : formatDayHeader(date)} data-testid="day-rail">
       {row ? <BetDetail key={open} row={row} bets={bets} onClose={onClose} onOpen={onOpen} /> : (
-        <MarkPopups list={(kind, of) => (kind === 'bets' ? <GameBets bets={bets} date={date} game={of} onOpen={onOpen} /> : <DayStakes bets={bets} date={date} money={of as Money} kind={kind} onOpen={onOpen} />)}>
+        <MarkPopups list={(kind, of) => (kind === 'bets' ? <GameBets bets={bets} date={date} game={of} onOpen={onOpen} /> : kind === 'meetings' ? <MeetingBets game={of} onOpen={onOpen} /> : <DayStakes bets={bets} date={date} money={of as Money} kind={kind} onOpen={onOpen} />)}>
           <Day bets={bets} date={date} onDate={(d) => setPicked(d === today ? null : d)} game={game} onGame={onGame} />
         </MarkPopups>
       )}
@@ -104,7 +105,7 @@ export function DayRail({ bets, open, onClose, onOpen, game, onGame }: { bets: B
 }
 
 function Day({ bets: saved, date, onDate, game, onGame }: { bets: Bet[]; date: string; onDate(d: string): void; game: string | null; onGame(g: GamePick | null): void }) {
-  const { nba, names, plannedBets, dayNotes, openNew } = useApp();
+  const { bets: all, nba, names, plannedBets, dayNotes, openNew } = useApp();
   const popups = useContext(MarkContext);
   const today = todayISO();
   const now = date === today;
@@ -117,6 +118,15 @@ function Day({ bets: saved, date, onDate, game, onGame }: { bets: Bet[]; date: s
   const [hidden, flip] = useHiddenSports();
   const every = useMemo(() => railGames(date, bets, nba.schedule, nba.teams, names, slate.matches), [date, bets, nba, names, slate.matches]);
   const { games, chips } = useMemo(() => shownGames(every, hidden), [every, hidden]);
+  // BT-326: of any kind of money, whatever the money switch shows
+  const meetings = useMemo(() => {
+    const found = every.flatMap((g) => {
+      const m = g.nba && meetingsOf(nba.schedule, g.nba.id);
+      return m ? [[g.key, m] as const] : [];
+    });
+    const bet = betOn(found.flatMap(([, m]) => m.earlier), onTheirNights(all, nba.schedule, nba.teams));
+    return new Map(found.map(([key, m]) => [key, { n: m.n, of: m.of, bet: m.earlier.some((x) => bet.has(x.key)) }]));
+  }, [every, all, nba]);
   const nightly = nightlyUrl(date);
   const planned = plannedBets.filter((p) => p.date === date).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   return (
@@ -222,7 +232,7 @@ function Day({ bets: saved, date, onDate, game, onGame }: { bets: Bet[]; date: s
                   data-testid="rail-game"
                   data-game={g.key}
                 >
-                  <RailTime g={g} teams={lines.length > 0} />
+                  <RailTime g={g} teams={lines.length > 0} meeting={meetings.get(g.key)} />
                   <RailTeams lines={lines} name={g.name} className={g.bets ? 'text-zinc-100' : 'text-zinc-400'} />
                   {g.bets > 0 && (
                     <span className="shrink-0 rounded-full bg-emerald-500/20 px-1.5 text-xs font-semibold text-emerald-200" title="" data-mark="" onMouseEnter={(e) => popups?.show(e.currentTarget, { game: g.key, team: '', kind: 'bets' })} onMouseLeave={() => popups?.leave()} data-testid="rail-game-bets">

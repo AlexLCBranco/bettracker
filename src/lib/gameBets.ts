@@ -6,10 +6,12 @@ import { betRungLine, dutchRungLine, rowCard } from './cards';
 import { chainDutchIds, groupRows, rowKey, withWholeGroups } from './dutch';
 import { dutchWord, isDutchIsh } from './dutchName';
 import { betLegs, gameFinder } from './gameLegs';
-import { gameMatchKey, hasGame } from './gamesInvolved';
+import { gameMatchKey } from './gamesInvolved';
 import { chainLegs, chainSummary, isLadder } from './rollover';
+import { splitGames } from './tidy';
 import { twinRow } from './twice';
 import type { Bet, Money, Result, Situation } from './types';
+import { watchKey } from './watched';
 
 export interface GameBetLeg {
   text: string;
@@ -35,14 +37,21 @@ export interface GameBet {
 }
 
 /** `bets`: every bet the money switch shows; `date` and `game` (`RailGame.key`): the line of the list, counted by the same bets. A ladder or rollover is said by its bets on this game, not as a whole. */
-export function gameBets(bets: Bet[], date: string, game: string, o: CardOptions = {}): GameBet[] {
-  const mine = bets.filter((b) => (b.gameDate || b.placedDate) === date && hasGame(b, game));
+export const gameBets = (bets: Bet[], date: string, game: string, o: CardOptions = {}): GameBet[] => betsOn(bets, date, (text) => gameMatchKey(text) === game, o);
+
+/** BT-326: the bets on a game by its key of watched.ts, which finds it however its teams were typed ("BOS vs NYK"). */
+export const meetingBets = (bets: Bet[], date: string, key: string, o: CardOptions = {}): GameBet[] =>
+  betsOn(bets, date, (text, sport) => splitGames(text).some((g) => watchKey(g, sport, date) === key), o);
+
+/** `is`: whether a leg's game is the one asked for. */
+function betsOn(bets: Bet[], date: string, is: (game: string, sport: string) => boolean, o: CardOptions): GameBet[] {
+  const mine = bets.filter((b) => (b.gameDate || b.placedDate) === date && b.legs.some((l) => is(l.game, l.sport)));
   const on = new Set(mine.map((b) => b.id));
   const whole = withWholeGroups(bets, mine);
   const inChain = chainDutchIds(whole);
   const nba = gameFinder();
   const legsOf = (group: Bet[]): GameBetLeg[] => {
-    const legs = betLegs(group, nba, o.names).map((l) => ({ text: l.text, here: gameMatchKey(l.game) === game, result: l.result }));
+    const legs = betLegs(group, nba, o.names).map((l) => ({ text: l.text, here: is(l.game, ''), result: l.result }));
     if (!legs.some((l) => l.here)) return legs.map((l) => ({ ...l, here: true }));
     return [...legs.filter((l) => l.here), ...legs.filter((l) => !l.here)];
   };

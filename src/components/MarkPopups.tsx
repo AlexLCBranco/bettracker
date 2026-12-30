@@ -21,8 +21,8 @@ const BAR = 60;
 const TRAVEL_MS = 300;
 
 /** The pop-ups that are a list of bets, each with its name: the page gives what is in them. */
-const LISTS = { bets: 'Bets on this game', stake: 'Bets at stake', 'all-win': 'If all win' } as const;
-/** "bets": the bets on the game (BT-272). "stake", "all-win": the bets behind the day's number (BT-323). */
+const LISTS = { bets: 'Bets on this game', meetings: 'Meetings this season', stake: 'Bets at stake', 'all-win': 'If all win' } as const;
+/** "bets": the bets on the game (BT-272). "meetings": the two teams' other games of the season (BT-326). "stake", "all-win": the bets behind the day's number (BT-323). */
 export type ListKind = keyof typeof LISTS;
 /** "around": a team's name (BT-243), its games around this one. */
 export type MarkKind = 'nights' | 'rest' | 'tv' | 'around' | ListKind;
@@ -101,12 +101,12 @@ export function MarkPopups({ children, list }: { children: ReactNode; list(kind:
   );
 }
 
-/** Over the mark, or under it where there is no room ("around" and the day's money: at the panel's left, so it covers no game of the list and not the other number; "bets": under its game's line, or over that where there is more room); false once the mark is gone or scrolled out of the panel. */
+/** Over the mark, or under it where there is no room ("around" and the day's money: at the panel's left, so it covers no game of the list and not the other number; "bets" and "meetings": under their game's line, or over that where there is more room); false once the mark is gone or scrolled out of the panel. */
 function place(box: HTMLElement, el: HTMLElement, kind: MarkKind): boolean {
   const at = el.getBoundingClientRect();
   const panel = el.closest('.rail')?.getBoundingClientRect();
   if (!el.isConnected || (panel && (at.bottom < panel.top || at.top > panel.bottom))) return false;
-  if (kind === 'bets') {
+  if (kind === 'bets' || kind === 'meetings') {
     box.style.maxHeight = '';
     // clear of the game's whole line, not of the chip alone
     const line = (el.closest('button') ?? el).getBoundingClientRect();
@@ -114,7 +114,7 @@ function place(box: HTMLElement, el: HTMLElement, kind: MarkKind): boolean {
     const over = line.top - BAR;
     const below = box.offsetHeight <= under || under >= over;
     box.style.maxHeight = `${below ? under : over}px`;
-    box.style.left = `${Math.max(8, Math.min(at.right, document.body.clientWidth - 8) - box.offsetWidth)}px`;
+    box.style.left = `${Math.max(8, Math.min(kind === 'bets' ? at.right : line.right, document.body.clientWidth - 8) - box.offsetWidth)}px`;
     box.style.top = `${below ? line.bottom : line.top - box.offsetHeight}px`;
     return true;
   }
