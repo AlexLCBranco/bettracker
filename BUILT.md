@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-30
+- BT-323 — Hover "At stake" / "If all win": every bet behind the number (v0.365.0)
+  Pointing at either line of the panel lists every bet it counts, by game, with what each adds; dutches say which case is counted, and a click opens the bet.
 - BT-318 — A player's page shows his face and who he is (v0.364.0)
   In Players & teams an NBA player's page starts with his photo, number, team, age, year in the league, draft pick, college and home town; a name two players share shows none of it.
 - Opening a bet from a ladder's climb always shows it selected (v0.363.1)

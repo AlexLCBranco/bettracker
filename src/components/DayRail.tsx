@@ -25,7 +25,7 @@ import { notPlaced } from '@/lib/plannedBets';
 import { chainSummary } from '@/lib/rollover';
 import { shotLine } from '@/lib/shotRow';
 import { tidyText } from '@/lib/tidy';
-import type { Bet } from '@/lib/types';
+import type { Bet, Money } from '@/lib/types';
 import { formatUnits } from '@/lib/units';
 import { whyText } from '@/lib/labelReasons';
 import { LabelChip } from './Annotator';
@@ -37,8 +37,9 @@ import { AllWinOdds, ProfitText } from './BetTable';
 import { GameLinkMarks } from './GameLinkMarks';
 import { MarketRecords } from './MarketRecord';
 import { RAIL, useRailTop } from './railRoom';
+import { DayStakes } from './DayStakes';
 import { GameBets } from './GameBets';
-import { MarkContext, MarkPopups } from './MarkPopups';
+import { intoList, MarkContext, MarkPopups, type ListKind } from './MarkPopups';
 import { RailTeams, RailTime } from './RailTeams';
 import { WatchButtons } from './Watched';
 import { watchGames, watchKey } from '@/lib/watched';
@@ -94,7 +95,7 @@ export function DayRail({ bets, open, onClose, onOpen, game, onGame }: { bets: B
   return (
     <aside ref={box} className={`card ${RAIL} p-4 text-sm`} aria-label={row ? 'Bet' : date === today ? 'Today' : formatDayHeader(date)} data-testid="day-rail">
       {row ? <BetDetail key={open} row={row} bets={bets} onClose={onClose} onOpen={onOpen} /> : (
-        <MarkPopups bets={(g) => <GameBets bets={bets} date={date} game={g} onOpen={onOpen} />}>
+        <MarkPopups list={(kind, of) => (kind === 'bets' ? <GameBets bets={bets} date={date} game={of} onOpen={onOpen} /> : <DayStakes bets={bets} date={date} money={of as Money} kind={kind} onOpen={onOpen} />)}>
           <Day bets={bets} date={date} onDate={(d) => setPicked(d === today ? null : d)} game={game} onGame={onGame} />
         </MarkPopups>
       )}
@@ -158,10 +159,10 @@ function Day({ bets: saved, date, onDate, game, onGame }: { bets: Bet[]; date: s
               {(money.length > 1 || m.money !== 'real') && <dt className={`col-span-2 text-xs ${MONEY_TEXT[m.money] || 'text-zinc-300'}`}>{MONEY_OPTION_LABEL[m.money]}</dt>}
               {m.pending && (
                 <>
-                  <Line label="At stake" title={`The bets on ${its} games not settled yet; a rollover or ladder counts its first stake`} testId="rail-stake">
+                  <Line label="At stake" list={{ kind: 'stake', money: m.money }} testId="rail-stake">
                     <span className={MONEY_TEXT[m.money] || 'text-zinc-100'}>{amount('stake')}</span>
                   </Line>
-                  <Line label="If all win" title="The profit if every one of those bets wins" testId="rail-all-win">
+                  <Line label="If all win" list={{ kind: 'all-win', money: m.money }} testId="rail-all-win">
                     <span className="text-emerald-400">{amount('ifAllWin', true)}</span>
                   </Line>
                 </>
@@ -214,13 +215,7 @@ function Day({ bets: saved, date, onDate, game, onGame }: { bets: Bet[]; date: s
                     if (chip && e.currentTarget.matches(':focus-visible')) popups?.show(chip, { game: g.key, team: '', kind: 'bets' });
                   }}
                   onBlur={() => popups?.leave()}
-                  onKeyDown={(e) => {
-                    const first = e.key === 'ArrowDown' && document.querySelector<HTMLElement>('[data-testid=game-bet]');
-                    if (!first) return;
-                    e.preventDefault();
-                    e.stopPropagation();
-                    first.focus();
-                  }}
+                  onKeyDown={intoList}
                   data-testid="rail-game"
                   data-game={g.key}
                 >
@@ -279,16 +274,40 @@ function DayButton({ href, title, testId, children }: { href: string | undefined
   );
 }
 
-function Line({ label, title, testId, children }: { label: string; title: string; testId: string; children: ReactNode }) {
+/** `list` (BT-323): pointing at the line, or its number with the keyboard, lists the bets behind it; a click keeps the list. */
+function Line({ label, title, testId, list, children }: { label: string; title?: string; testId: string; list?: { kind: ListKind; money: Money }; children: ReactNode }) {
+  const popups = useContext(MarkContext);
+  const row = useRef<HTMLDivElement>(null);
+  const of = list && { game: list.money, team: '', kind: list.kind };
   return (
-    <>
+    <div
+      ref={row}
+      className={`col-span-2 grid grid-cols-subgrid ${of ? '-mx-1.5 cursor-help rounded px-1.5 hover:bg-zinc-800' : ''}`}
+      data-mark={of && ''}
+      onMouseEnter={of && ((e) => popups?.show(e.currentTarget, of))}
+      onMouseLeave={of && (() => popups?.leave())}
+      onClick={of && ((e) => popups?.pin(e.currentTarget, of))}
+    >
       <dt className="text-zinc-400 [overflow-wrap:anywhere]" title={title}>
         {label}
       </dt>
       <dd className="text-right font-semibold tabular-nums" data-testid={testId}>
-        {children}
+        {of ? (
+          <button
+            type="button"
+            className="cursor-help rounded text-right outline-none focus-visible:ring-1 focus-visible:ring-emerald-500"
+            aria-haspopup="dialog"
+            onFocus={(e) => e.currentTarget.matches(':focus-visible') && row.current && popups?.show(row.current, of)}
+            onBlur={() => popups?.leave()}
+            onKeyDown={intoList}
+          >
+            {children}
+          </button>
+        ) : (
+          children
+        )}
       </dd>
-    </>
+    </div>
   );
 }
 

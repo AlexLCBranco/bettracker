@@ -25,6 +25,13 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
  * of a ladder's dutch one side wins, the one that pays most.
  */
 export function chainIfWon(raw: Bet[], all: Bet[] = raw): number {
+  const misses = chainMisses(raw);
+  const won = raw.map((b): Bet => (misses.has(b.id) ? { ...b, result: 'lost' } : b.result === 'pending' ? { ...b, result: 'won', banked: false, ...(b.ladder ? { ladder: { ...b.ladder, taken: true } } : {}) } : b));
+  return chainSummary(won, all).profit;
+}
+
+/** The splits of a ladder's dutch that `chainIfWon` counts as lost (their ids). */
+export function chainMisses(raw: Bet[]): Set<string> {
   const misses = new Set<string>();
   if (isLadder(raw))
     for (const leg of chainLegs(raw)) {
@@ -33,8 +40,7 @@ export function chainIfWon(raw: Bet[], all: Bet[] = raw): number {
       const waiting = leg.filter((b) => b.result === 'pending' && !(singles && ownResult(b, leg) !== 'pending')).sort((a, b) => winReturn(b) - winReturn(a));
       for (const b of waiting.slice(1)) misses.add(b.id);
     }
-  const won = raw.map((b): Bet => (misses.has(b.id) ? { ...b, result: 'lost' } : b.result === 'pending' ? { ...b, result: 'won', banked: false, ...(b.ladder ? { ladder: { ...b.ladder, taken: true } } : {}) } : b));
-  return chainSummary(won, all).profit;
+  return misses;
 }
 
 export interface MoneyAmounts {
@@ -54,36 +60,48 @@ export interface DayMoney extends MoneyAmounts {
   units: MoneyAmounts | null;
 }
 
-function amounts(bets: Bet[]): MoneyAmounts & { pending: boolean; settled: boolean } {
-  const out = { stake: 0, ifAllWin: 0, soFar: 0, pending: false, settled: false };
-  const add = (one: Bet, ifWon: () => number) => {
-    if (one.result === 'pending') {
-      out.pending = true;
-      out.stake += ownStake(one);
-      out.ifAllWin += ifWon();
-    } else {
-      out.settled = true;
-      out.soFar += profit(one);
-    }
+/** What the day's money counts as one: a bet (a dutch's split is one), or a whole rollover or ladder. */
+export interface MoneyItem extends MoneyAmounts {
+  bets: Bet[];
+  pending: boolean;
+}
+
+/** The items a day's money is the sum of, always in the same order for the same bets: the figures and the lists behind them (BT-323) both read it. */
+export function moneyItems(bets: Bet[]): MoneyItem[] {
+  const out: MoneyItem[] = [];
+  const add = (of: Bet[], one: Bet, ifWon: () => number) => {
+    const pending = one.result === 'pending';
+    out.push({ bets: of, pending, stake: pending ? ownStake(one) : 0, ifAllWin: pending ? ifWon() : 0, soFar: pending ? 0 : profit(one) });
   };
-  for (const b of bets) if (!b.rolloverId) add(b, () => profit({ ...b, result: 'won' }));
+  for (const b of bets) if (!b.rolloverId) add([b], b, () => profit({ ...b, result: 'won' }));
   for (const chain of chainsOf(bets).values()) {
     // money banked, waiting for its next bet: nothing of it is in play today
     if (chainSummary(chain, bets).outcome === 'open') continue;
-    add(chainAsBet(chain, bets), () => chainIfWon(chain, bets));
+    add(chain, chainAsBet(chain, bets), () => chainIfWon(chain, bets));
   }
-  return { ...out, stake: round2(out.stake), ifAllWin: round2(out.ifAllWin), soFar: round2(out.soFar) };
+  return out;
+}
+
+function amounts(bets: Bet[]): MoneyAmounts & { pending: boolean; settled: boolean } {
+  const items = moneyItems(bets);
+  const sum = (k: keyof MoneyAmounts) => round2(items.reduce((s, x) => s + x[k], 0));
+  return { stake: sum('stake'), ifAllWin: sum('ifAllWin'), soFar: sum('soFar'), pending: items.some((x) => x.pending), settled: items.some((x) => !x.pending) };
 }
 
 /** The bets under a day on the All tab, each once. */
 export const betsOfDay = (bets: Bet[], date: string): Bet[] => tabBets(tabDays(bets, 'all', date).filter((d) => d.date === date));
 
+/** The bets of a day counted under each kind of money: a ladder that began on bonus money goes on in real money, but it is one bet, of its first bet's kind. */
+export function byKind(bets: Bet[]): (money: Money) => Bet[] {
+  const kindOf = new Map<string, Money>([...chainsOf(bets)].map(([id, chain]) => [id, chainSummary(chain).bets[0]!.money]));
+  return (money) => bets.filter((b) => (b.rolloverId ? kindOf.get(b.rolloverId) : b.money) === money);
+}
+
 /** A day's money, one entry per kind in use, never added together. `bets`: the day's (betsOfDay). */
 export function dayMoney(bets: Bet[]): DayMoney[] {
-  // a ladder that began on bonus money goes on in real money: it is one bet, of its first bet's kind
-  const kindOf = new Map<string, Money>([...chainsOf(bets)].map(([id, chain]) => [id, chainSummary(chain).bets[0]!.money]));
+  const kind = byKind(bets);
   return MONEY.flatMap((money) => {
-    const mine = bets.filter((b) => (b.rolloverId ? kindOf.get(b.rolloverId) : b.money) === money);
+    const mine = kind(money);
     const a = amounts(mine);
     if (!a.pending && !a.settled) return [];
     const u = asUnitBets(mine);

@@ -28,19 +28,6 @@ A batch from the owner (2026-12-28, Claude chat): missions he described one by o
 
 A batch from the owner (2026-12-29, Claude chat, 27 numbered notes with pictures of his live apps; the bettracker ones are below, each with its number in that list). His words are in quotes. Pictures are not in the repo: what they showed is written in each item. Choices he made in the chat are written as decided; what Claude chat chose alone is under "Chosen in Claude chat, not yet confirmed by the owner".
 
-### BT-323 — Hover "At stake" / "If all win": every bet behind the number
-**In short:** Pointing at the day's "At stake" or "If all win" in the panel lists every bet in it, small, and for "If all win" what each one adds.
-**Batch:** H
-**Why (owner, 2026-12-29, note 7, picture of "At stake 5u H$ 5.000,00 · If all win +9,05u +H$ 9.046,44"):** "hovering over the units should get me a popup with every bet like with the individual bet buttons in that section but with all the bets for the day so they have to be smaller and in the if they all win imma need something there to cause i think that counts double dutch wins too so a breakdown of what needs to happen sounds redundant but i think its worth it".
-**What:**
-1. Where: the two lines of `src/components/DayRail.tsx`, in the panel's own pop-up (`MarkPopups`, a new kind; never a second pop-up system).
-2. "At stake": one short line per bet the number counts (pick, odds, stake), smaller than the "1 bet" pop-up's blocks, grouped by game. A click opens the bet.
-3. "If all win": the same lines, each with what it adds to the number, and the lines always add up to the number shown (picked and added by the figure's own function, as BT-214).
-4. Dutches: under each dutch, in words, which case the number counts (for example "both sides win: +2,10u" or "its normal win: +0,62u"). The builder reads how `ifAllWin` counts a dutch today and writes that; if it counts every split winning, the pop-up's first line says so: "Dutches are counted with every side winning."
-5. One list per kind of money, as the lines are.
-**Tests:** unit: the lines add up to both numbers, with a dutch, a rollover and a ladder in the day. e2e: the pop-up opens on both lines; a click opens the bet.
-**Estimate:** build ~60 min · suite ~4 min
-
 ### BT-324 — Sport chips say shown or hidden with a mark
 **In short:** The "NBA" and "Football" chips over the panel's games get a green check when that sport's games are shown and a red cross when they are hidden.
 **Batch:** H

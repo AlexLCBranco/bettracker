@@ -3,9 +3,9 @@
 // BT-226: the pop-up of the marks in the "Tonight" list, as on calendarkit (its src/slate/tooltip.tsx and tooltip.css,
 // whose colours these are): one at a time, over the panel and never inside it, so nothing of it is cut and no line moves.
 // A hover shows it, a click keeps it until a click elsewhere, Escape or a second click. BT-272: a game's bets too (its
-// "1 bet" chip), never kept: a click there is the row's.
+// "1 bet" chip), never kept: a click there is the row's. BT-323: the bets behind the day's money too.
 
-import { createContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { startTime } from '@/lib/dayRail';
 import { formatDayHeader } from '@/lib/dates';
@@ -20,13 +20,26 @@ const BAR = 60;
 /** The way from the mark to the pop-up. */
 const TRAVEL_MS = 300;
 
-/** "around": a team's name (BT-243), its games around this one. "bets": the bets on the game (BT-272). */
-export type MarkKind = 'nights' | 'rest' | 'tv' | 'around' | 'bets';
+/** The pop-ups that are a list of bets, each with its name: the page gives what is in them. */
+const LISTS = { bets: 'Bets on this game', stake: 'Bets at stake', 'all-win': 'If all win' } as const;
+/** "bets": the bets on the game (BT-272). "stake", "all-win": the bets behind the day's number (BT-323). */
+export type ListKind = keyof typeof LISTS;
+/** "around": a team's name (BT-243), its games around this one. */
+export type MarkKind = 'nights' | 'rest' | 'tv' | 'around' | ListKind;
+const isList = (kind: MarkKind): kind is ListKind => kind in LISTS;
+/** ↓ on what has the focus goes into the list open on it. */
+export function intoList(e: KeyboardEvent<HTMLElement>) {
+  const first = e.key === 'ArrowDown' && document.querySelector<HTMLElement>('[data-testid=mark-popup][role=dialog] button');
+  if (!first) return;
+  e.preventDefault();
+  e.stopPropagation();
+  first.focus();
+}
 /** A name is passed on the way to other things: its row waits this long. */
 const NAME_MS = 200;
 
 interface MarkOf {
-  /** The NBA's id of the game the mark is on; for "bets" the list's own key of it. */
+  /** The NBA's id of the game the mark is on; for "bets" the list's own key of it; for "stake" and "all-win" the kind of money. */
   game: string;
   team: string;
   kind: MarkKind;
@@ -44,8 +57,8 @@ interface Open {
   pinned: boolean;
 }
 
-/** `bets`: what a game's "bets" pop-up holds. */
-export function MarkPopups({ children, bets }: { children: ReactNode; bets(game: string): ReactNode }) {
+/** `list`: what a list's pop-up holds. */
+export function MarkPopups({ children, list }: { children: ReactNode; list(kind: ListKind, game: string): ReactNode }) {
   const [open, setOpen] = useState<Open | null>(null);
   const closing = useRef<ReturnType<typeof setTimeout>>(undefined);
   const opening = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -83,12 +96,12 @@ export function MarkPopups({ children, bets }: { children: ReactNode; bets(game:
   return (
     <MarkContext.Provider value={actions}>
       {children}
-      {open && <Popup open={open} keep={actions.keep} leave={actions.leave} close={actions.close} bets={bets} />}
+      {open && <Popup open={open} keep={actions.keep} leave={actions.leave} close={actions.close} list={list} />}
     </MarkContext.Provider>
   );
 }
 
-/** Over the mark, or under it where there is no room ("around": at the panel's left, so it covers no game of the list; "bets": under its game's line, or over that where there is more room); false once the mark is gone or scrolled out of the panel. */
+/** Over the mark, or under it where there is no room ("around" and the day's money: at the panel's left, so it covers no game of the list and not the other number; "bets": under its game's line, or over that where there is more room); false once the mark is gone or scrolled out of the panel. */
 function place(box: HTMLElement, el: HTMLElement, kind: MarkKind): boolean {
   const at = el.getBoundingClientRect();
   const panel = el.closest('.rail')?.getBoundingClientRect();
@@ -105,8 +118,9 @@ function place(box: HTMLElement, el: HTMLElement, kind: MarkKind): boolean {
     box.style.top = `${below ? line.bottom : line.top - box.offsetHeight}px`;
     return true;
   }
+  if (isList(kind)) box.style.maxHeight = `${window.innerHeight - BAR - 8}px`;
   const { offsetWidth: w, offsetHeight: h } = box;
-  if (kind === 'around' && panel) {
+  if ((kind === 'around' || isList(kind)) && panel) {
     box.style.left = `${Math.max(8, panel.left - GAP - w)}px`;
     box.style.top = `${Math.max(BAR, Math.min(at.top + at.height / 2 - h / 2, window.innerHeight - h - 8))}px`;
     return true;
@@ -117,13 +131,13 @@ function place(box: HTMLElement, el: HTMLElement, kind: MarkKind): boolean {
   return true;
 }
 
-function Popup({ open, keep, leave, close, bets }: { open: Open; keep(): void; leave(): void; close(): void; bets(game: string): ReactNode }) {
+function Popup({ open, keep, leave, close, list }: { open: Open; keep(): void; leave(): void; close(): void; list(kind: ListKind, game: string): ReactNode }) {
   const { nba } = useApp();
   const box = useRef<HTMLDivElement>(null);
   const { el, of, pinned } = open;
   const { kind } = of;
   const around = useMemo(() => (of.kind === 'around' ? gamesAround(nba.schedule, of.game, of.team) : []), [nba.schedule, of]);
-  const tip = useMemo(() => (of.kind === 'around' || of.kind === 'bets' ? null : of.kind === 'tv' ? tvTip(nba.schedule, of.game) : nightsTip(nba.schedule, of.game, of.team, of.kind)), [nba.schedule, of]);
+  const tip = useMemo(() => (of.kind === 'around' || isList(of.kind) ? null : of.kind === 'tv' ? tvTip(nba.schedule, of.game) : nightsTip(nba.schedule, of.game, of.team, of.kind)), [nba.schedule, of]);
   // after every drawing: the list under it can have changed
   useLayoutEffect(() => {
     if (box.current && !place(box.current, el, kind)) close();
@@ -135,11 +149,11 @@ function Popup({ open, keep, leave, close, bets }: { open: Open; keep(): void; l
       if (e.target instanceof Node && box.current?.contains(e.target)) return;
       if (!pinned || !box.current || !place(box.current, el, kind)) close();
     };
-    const key = (e: KeyboardEvent) => {
+    const key = (e: globalThis.KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       e.stopPropagation();
-      // back to the game's line it was opened from
-      if (box.current?.contains(document.activeElement)) el.closest('button')?.focus();
+      // back to the line it was opened from
+      if (box.current?.contains(document.activeElement)) (el.closest('button') ?? el.querySelector('button'))?.focus();
       close();
     };
     const away = (e: PointerEvent) => {
@@ -157,14 +171,14 @@ function Popup({ open, keep, leave, close, bets }: { open: Open; keep(): void; l
       document.removeEventListener('pointerdown', away, true);
     };
   }, [el, pinned, kind, close]);
-  if (!tip && !around.length && kind !== 'bets') return null;
+  if (!tip && !around.length && !isList(kind)) return null;
   // with no squares there is nothing to click in it: the marks it lies over still take the pointer
   return createPortal(
     <div
       ref={box}
-      role={kind === 'bets' ? 'dialog' : 'tooltip'}
-      aria-label={kind === 'bets' ? 'Bets on this game' : undefined}
-      className={`fixed left-0 top-0 z-20 w-max max-w-[calc(100vw-16px)] rounded-[5px] border border-[#2a2f3a] bg-[#05070a] px-2 py-[3px] text-xs font-medium leading-[1.45] text-[#e6e8ec] shadow-2xl ${tip && !tip.days.length ? 'pointer-events-none' : ''} ${kind === 'bets' ? 'overflow-y-auto overscroll-contain' : ''}`}
+      role={isList(kind) ? 'dialog' : 'tooltip'}
+      aria-label={isList(kind) ? LISTS[kind] : undefined}
+      className={`fixed left-0 top-0 z-20 w-max max-w-[calc(100vw-16px)] rounded-[5px] border border-[#2a2f3a] bg-[#05070a] px-2 py-[3px] text-xs font-medium leading-[1.45] text-[#e6e8ec] shadow-2xl ${tip && !tip.days.length ? 'pointer-events-none' : ''} ${isList(kind) ? 'overflow-y-auto overscroll-contain' : ''}`}
       onMouseEnter={keep}
       onMouseLeave={leave}
       onFocus={keep}
@@ -172,7 +186,7 @@ function Popup({ open, keep, leave, close, bets }: { open: Open; keep(): void; l
       data-testid="mark-popup"
       data-pinned={pinned || undefined}
     >
-      {kind === 'bets' && bets(of.game)}
+      {isList(kind) && list(kind, of.game)}
       {tip && <Words tip={tip} />}
       {around.length > 0 && <Around games={around} />}
       {!!tip?.days.length && (
