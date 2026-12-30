@@ -214,9 +214,9 @@ const Around = ({ games }: { games: AroundGame[] }) => (
 );
 
 function AroundBox({ g }: { g: AroundGame }) {
-  const { b2b, threeInFour, rest } = g.nights;
+  const { b2b, threeInFour, nth, rest } = g.nights;
   const gap = b2b.length && threeInFour ? null : shownRest(rest);
-  const looks = [...(b2b.length ? [b2bLook(b2b)] : []), ...(threeInFour ? [stretchLook(threeInFour)] : []), ...(gap ? [restLook(gap)] : [])];
+  const looks = [...(b2b.length ? [b2bLook(b2b)] : []), ...(threeInFour ? [stretchLook(threeInFour, nth)] : []), ...(gap ? [restLook(gap)] : [])];
   return (
     <a
       href={g.url}
@@ -241,7 +241,7 @@ function AroundBox({ g }: { g: AroundGame }) {
       )}
       <span className="flex min-h-[15px] gap-0.5">
         {looks.map((l, i) => (
-          <span key={i} className={`${CHIP} ${l.className}`}>
+          <span key={i} className={`${CHIP} ${l.className}`} style={l.style}>
             {l.text}
           </span>
         ))}

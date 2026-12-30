@@ -28,21 +28,6 @@ A batch from the owner (2026-12-28, Claude chat): missions he described one by o
 
 A batch from the owner (2026-12-29, Claude chat, 27 numbered notes with pictures of his live apps; the bettracker ones are below, each with its number in that list). His words are in quotes. Pictures are not in the repo: what they showed is written in each item. Choices he made in the chat are written as decided; what Claude chat chose alone is under "Chosen in Claude chat, not yet confirmed by the owner".
 
-### BT-325 — Busy-stretch chip: which game it is, on the chip's corner
-**In short:** The purple "3in4" chip in the panel gets a small number on its top right corner: 2 means tonight is the 2nd game of the stretch.
-**Batch:** H
-**Why (owner, 2026-12-29, note 15, picture of the purple "3in4" chip):** "i gotta know what number the game is inside of this it has to say 1st 2nd 3rd 4th shit like that gimme some design options for this thing". Four looks were drawn in chat ("3in4·2nd", "2/3 in 4", dots, "2nd of 3in4"); he asked for another: "i was thinking the number on the top right corner of the chip somehow it cant make the chip insanely bigger man". Of three corner looks he picked the filled round badge: "im leaning E but the number has to be a little smaller".
-**What:**
-1. Where: `stretchLook` (`src/components/markLooks.tsx`), the chip of the "Tonight" list and of a team's games pop-up; the position is this game's place among the stretch's dates (`src/lib/teamNights.ts`).
-2. A filled round badge rides the chip's top right corner: light purple (the chip's text colour) with the chip's dark background colour as its digit. The chip's own width and text do not change; the badge sticks out a few pixels up and to the right and never covers the chip's text.
-3. Its digit is clearly smaller than the chip's text, and never under 7px: draw it at 7px first, at the owner's size (about 1900 x 870). The size is one constant, so he can ask for another in one line.
-4. Longer stretches ("4in6", "5in7") the same way, with 4 or 5.
-5. The chip's pop-up and hover say it in words too: "2nd of 3 games in 4 days".
-6. A team's line that is scaled down because its chips do not fit counts the badge in its width.
-7. CalendarKit is not changed: its chips already write the position in words ("3in4·2nd"). The owner knows this look is the panel's only.
-**Tests:** unit: the position for the 1st, 2nd and last game, and for a merged stretch. e2e: the badge's digit, that the chip's width is unchanged, and the hover's words.
-**Estimate:** build ~35 min · suite ~3 min
-
 ### BT-326 — Tonight panel: which meeting of the season, and his bets on the earlier ones
 **In short:** Each NBA game in the panel gets a "G2/2" chip; a dot on it means he bet an earlier meeting, and pointing at it lists those meetings with his bets.
 **Batch:** H

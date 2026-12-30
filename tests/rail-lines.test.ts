@@ -13,7 +13,7 @@ describe('the lines of a game', () => {
   it('NBA: away, then "@" home, each its own marks; the TV is of the game (BT-315)', () => {
     expect(railLines(list()[0]!)).toEqual([
       { game: '2', before: '', name: '76ers', tricode: 'PHI', b2b: [2], threeInFour: null, rest: null },
-      { game: '2', before: '@', name: 'Magic', tricode: 'ORL', b2b: [1], threeInFour: ['2026-12-11', DAY, '2026-12-14'], rest: { after: 2, before: null } },
+      { game: '2', before: '@', name: 'Magic', tricode: 'ORL', b2b: [1], threeInFour: ['2026-12-11', DAY, '2026-12-14'], nth: 2, rest: { after: 2, before: null } },
     ]);
     expect(list()[0]!.nba!.tv).toBe('ESPN');
   });

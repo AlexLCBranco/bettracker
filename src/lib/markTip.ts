@@ -4,7 +4,7 @@
 
 import { hoopsJunkieUrl, type NbaSchedule } from './boxScore';
 import { addDays } from './dates';
-import { daysBetween, restWords, slateTv, stretchDays, stretchLabel, teamGames, teamNights, type TeamNights } from './teamNights';
+import { daysBetween, restWords, ordinal, slateTv, stretchLabel, stretchPlace, teamGames, teamNights, type TeamNights } from './teamNights';
 
 type Game = NbaSchedule['games'][number];
 
@@ -41,7 +41,6 @@ const ROW_MAX = 9;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 /** "Oct 21". */
 export const shortDate = (iso: string) => `${MONTHS[Number(iso.slice(5, 7)) - 1]} ${Number(iso.slice(8, 10))}`;
-const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')}`;
 
 function gameOf([id, date, away, home, , tv, score]: Game, team: string): TipGame {
   const atHome = home === team;
@@ -107,17 +106,15 @@ export function nightsTip(schedule: NbaSchedule, gameId: string, team: string, m
   const games = teamGames(schedule, team);
   const at = games.findIndex((g) => g[0] === gameId);
   if (at < 0) return null;
-  const { b2b, threeInFour, rest } = teamNights(schedule, gameId, team);
+  const { b2b, threeInFour, nth = 0, rest } = teamNights(schedule, gameId, team);
   const side = (i: number) => (games[i]![3] === team ? 'H' : 'A');
   const words = b2b.map((night) => {
     const first = night === 2 ? at - 1 : at;
     return `${team} — ${night}/2 · ${side(first)}${side(first + 1)} (${ordinal(night)} night of a back-to-back)`;
   });
   if (threeInFour) {
-    const place = ordinal(threeInFour.indexOf(games[at]![1]) + 1);
-    const chip = `${stretchLabel(threeInFour)} · ${place}`;
-    if (!words.length) words.push(`${team} — ${chip}`);
-    words.push(`${chip}: ${threeInFour.length} games in ${stretchDays(threeInFour)} days (${shortDate(threeInFour[0]!)} – ${shortDate(threeInFour.at(-1)!)}), tonight the ${place}`);
+    if (!words.length) words.push(`${team} — ${stretchLabel(threeInFour)} · ${ordinal(nth)}`);
+    words.push(`${stretchLabel(threeInFour)}: ${stretchPlace(threeInFour, nth)} (${shortDate(threeInFour[0]!)} – ${shortDate(threeInFour.at(-1)!)})`);
   }
   const record = recordLine(games, at, team);
   if (record) words.push(record);

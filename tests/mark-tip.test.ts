@@ -34,7 +34,7 @@ const squares = (id: string, team: string, from = schedule) => nightsTip(from, `
 describe('the pop-up of a B2B or 3in4 mark', () => {
   it('a 3 in 4: its three games, the day off between them, this game marked, the score once played', () => {
     const tip = nightsTip(schedule, '0022600002', 'PHI')!;
-    expect(tip.lines).toEqual(['PHI — 2/2 · AH (2nd night of a back-to-back)', '3in4 · 2nd: 3 games in 4 days (Dec 13 – Dec 16), tonight the 2nd', 'Record going in: 1-0']);
+    expect(tip.lines).toEqual(['PHI — 2/2 · AH (2nd night of a back-to-back)', '3in4: 2nd of 3 games in 4 days (Dec 13 – Dec 16)', 'Record going in: 1-0']);
     expect(squares('02', 'PHI')).toEqual([['12-13', 'game', '@ NYK'], ['12-14', 'tonight', 'vs ORL'], ['12-15', 'rest', 0], ['12-16', 'game', '@ MIA']]);
     expect(tip.days[0]!.game).toMatchObject({ result: 'win', score: '101-99', url: 'https://hoopsjunkie.io/games/2026-12-13/phi-vs-nyk' });
     expect(tip.days[1]!.game).toMatchObject({ result: null, score: '', tv: 'ESPN · ABC' });
@@ -66,9 +66,11 @@ describe('the pop-up of a B2B or 3in4 mark', () => {
     const dates = ['2026-12-01', '2026-12-03', '2026-12-04', '2026-12-06', '2026-12-12', '2026-12-13', '2026-12-15'];
     const long = saved(dates.map((d, i) => feed(`1${i}`, d, i % 2 ? 'PHI' : 'DEN', i % 2 ? 'DEN' : 'PHI')));
     for (const i of [0, 1, 2, 3]) expect(teamNights(long, `002260001${i}`, 'PHI').threeInFour).toEqual(dates.slice(0, 4));
+    // BT-325: which game of the merged stretch each one is
+    expect(dates.map((_, i) => teamNights(long, `002260001${i}`, 'PHI').nth)).toEqual([1, 2, 3, 4, 1, 2, 3]);
     for (const i of [4, 5, 6]) expect(teamNights(long, `002260001${i}`, 'PHI').threeInFour).toEqual(dates.slice(4));
     expect(stretchLabel(dates.slice(0, 4))).toBe('4in6');
-    expect(nightsTip(long, '0022600010', 'PHI')!.lines).toEqual(['PHI — 4in6 · 1st', '4in6 · 1st: 4 games in 6 days (Dec 1 – Dec 6), tonight the 1st', 'Record going in: 0-0']);
+    expect(nightsTip(long, '0022600010', 'PHI')!.lines).toEqual(['PHI — 4in6 · 1st', '4in6: 1st of 4 games in 6 days (Dec 1 – Dec 6)', 'Record going in: 0-0']);
     expect(squares('10', 'PHI', long).filter(([, k]) => k !== 'rest')).toHaveLength(4);
   });
 

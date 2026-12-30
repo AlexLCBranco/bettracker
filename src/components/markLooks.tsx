@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { stretchLabel, type TeamNights } from '@/lib/teamNights';
 
 // How calendarkit's marks look (its fatigue.css, --ck-tv, --ck-rest), for the "Tonight" list and the pop-up of a team's
@@ -10,6 +10,7 @@ const DOT = <i className="h-[3px] w-[3px] rounded-full bg-[#1f1a02]" />;
 
 interface Look {
   className: string;
+  style?: CSSProperties;
   text: ReactNode;
 }
 
@@ -21,7 +22,27 @@ export const b2bLook = (b2b: TeamNights['b2b']): Look => ({
     </>
   ),
 });
-export const stretchLook = (dates: string[]): Look => ({ className: 'rounded-full border border-[#4c3d75] bg-[#2a2140] font-semibold text-[#c4b5fd]', text: stretchLabel(dates) });
+
+/** BT-325: the size of the digit on the stretch chip's corner, in px (the chip's own text is 9). Never under 7. */
+const NTH_PX = 7;
+const BADGE = NTH_PX + 2;
+/** Past the chip's text: its padding and border are 4px wide, so this much of the badge sticks out. */
+const BADGE_OUT = BADGE - 4;
+/** The longer stretch or "3in4", and which of its games this one is: a filled round badge on the top right corner, clear of the chip's text. The chip's own size does not change; its margin keeps the badge clear of what comes next, and in the line's width. */
+export const stretchLook = (dates: string[], nth = 0): Look => ({
+  className: 'relative rounded-full border border-[#4c3d75] bg-[#2a2140] font-semibold text-[#c4b5fd]',
+  style: nth ? { marginRight: BADGE_OUT } : undefined,
+  text: (
+    <>
+      {stretchLabel(dates)}
+      {nth > 0 && (
+        <span className="absolute flex items-center justify-center rounded-full bg-[#c4b5fd] font-bold leading-none text-[#2a2140]" style={{ width: BADGE, height: BADGE, fontSize: NTH_PX, top: -4, right: -BADGE_OUT - 1 }} data-testid="stretch-nth">
+          {nth}
+        </span>
+      )}
+    </>
+  ),
+});
 export const TV_LOOK: Look = { className: 'rounded-[3px] border border-[#3fb68b] font-semibold text-[#3fb68b]', text: 'TV' };
 
 const REST = {

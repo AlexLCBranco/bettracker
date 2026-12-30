@@ -1,6 +1,6 @@
 'use client';
 
-import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { startTime, type RailGame, type RailLine } from '@/lib/dayRail';
 import { b2bTitle, restWords, shownRest, stretchTitle } from '@/lib/teamNights';
 import { b2bLook, CHIP, restLook, stretchLook, TV_LOOK } from './markLooks';
@@ -41,7 +41,7 @@ export function RailTime({ g, teams }: { g: Pick<RailGame, 'start' | 'nba'>; tea
  * BT-226: a mark opens its pop-up (MarkPopups): on hover, kept by a click, which is never a click on the game's row it
  * stands in. The empty title keeps the row's own hover text away from it.
  */
-function Mark({ l, kind = 'nights', label, look, testId, leg }: { l: Pick<RailLine, 'game' | 'tricode'>; kind?: MarkKind; label: string; look: { className: string; text: ReactNode }; testId: string; leg?: string }) {
+function Mark({ l, kind = 'nights', label, look, testId, leg }: { l: Pick<RailLine, 'game' | 'tricode'>; kind?: MarkKind; label: string; look: { className: string; style?: CSSProperties; text: ReactNode }; testId: string; leg?: string }) {
   const marks = useContext(MarkContext);
   const of = { game: l.game, team: l.tricode, kind };
   return (
@@ -50,6 +50,7 @@ function Mark({ l, kind = 'nights', label, look, testId, leg }: { l: Pick<RailLi
       aria-label={label}
       title=""
       className={`${CHIP} ${look.className} cursor-help`}
+      style={look.style}
       data-testid={testId}
       data-leg={leg}
       data-mark=""
@@ -96,7 +97,7 @@ function TeamLine({ l }: { l: RailLine }) {
     return () => watch.disconnect();
   }, [canShort]);
   return (
-    <span ref={box} className="block overflow-hidden whitespace-nowrap" data-short={tight || undefined} data-team={l.tricode || l.name} data-testid="rail-team">
+    <span ref={box} className="block overflow-x-clip whitespace-nowrap" data-short={tight || undefined} data-team={l.tricode || l.name} data-testid="rail-team">
       <span style={scale < 1 ? { transform: `scale(${scale})` } : undefined} className="flex h-5 w-max origin-left items-center gap-1 leading-5">
         <span className="w-4 shrink-0 text-center text-zinc-500">{l.before && ` ${l.before} `}</span>
         {l.game ? (
@@ -110,7 +111,7 @@ function TeamLine({ l }: { l: RailLine }) {
           <Mark l={l} look={b2bLook(l.b2b)} label={b2bTitle(l.name, l.b2b)} testId="rail-b2b" leg={l.b2b.join(' ')} />
         )}
         {l.threeInFour && (
-          <Mark l={l} look={stretchLook(l.threeInFour)} label={stretchTitle(l.name, l.threeInFour)} testId="rail-3in4" />
+          <Mark l={l} look={stretchLook(l.threeInFour, l.nth)} label={stretchTitle(l.name, l.threeInFour, l.nth ?? 0)} testId="rail-3in4" />
         )}
         {rest && <Mark l={l} kind="rest" look={restLook(rest)} label={`${l.name}: ${restWords(l.rest).join(', ')}`} testId="rail-rest" leg={rest.side} />}
       </span>

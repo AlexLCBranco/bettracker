@@ -34,11 +34,11 @@ test('BT-226: hover shows it, a click keeps it, Escape or a click elsewhere clos
   const tops = () => page.getByTestId('rail-game').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().top));
   const chip = por.getByTestId('rail-3in4');
   // 19, 21, 22 and 24: two sets that share games are one stretch
-  await expect(chip).toHaveText('4in6');
+  await expect(chip).toHaveText('4in63');
   const before = await tops();
 
   await chip.hover();
-  await expect(popup).toContainText('4in6 · 3rd: 4 games in 6 days (Oct 19 – Oct 24), tonight the 3rd');
+  await expect(popup).toContainText('4in6: 3rd of 4 games in 6 days (Oct 19 – Oct 24)');
   await expect(popup).toContainText('POR — 2/2 · AA (2nd night of a back-to-back)');
   await expect(popup.getByTestId('mark-game')).toHaveText(['@ DAL90-100', '@ SAS110-101TV', '@ MINTV', 'vs LAL']);
   await expect(popup.locator('[data-kind=tonight]')).toHaveAttribute('data-date', DAY);

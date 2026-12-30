@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { teamIndex, type NbaSchedule } from '@/lib/boxScore';
 import { railGames } from '@/lib/dayRail';
-import { b2bTitle, restWords, shownRest, slateTv, teamNights } from '@/lib/teamNights';
+import { b2bTitle, restWords, shownRest, slateTv, stretchTitle, teamNights } from '@/lib/teamNights';
 import { bet, leg } from './helpers';
 
 const g = (id: string, date: string, away: string, home: string, tv?: string): NbaSchedule['games'][number] => [id, date, away, home, `${date}T23:30:00Z`, tv];
@@ -39,6 +39,10 @@ describe('BT-179: a team’s nights', () => {
   it('3 in 4 on each of its three games; 3 in 5 is none; preseason never counts', () => {
     const set = ['2026-12-13', '2026-12-14', '2026-12-16'];
     for (const id of ['0022600001', '0022600002', '0022600005']) expect(on(id, 'PHI').threeInFour).toEqual(set);
+    // BT-325: 1st, 2nd and last game of it, and in words
+    expect(['0022600001', '0022600002', '0022600005'].map((id) => on(id, 'PHI').nth)).toEqual([1, 2, 3]);
+    expect(stretchTitle('76ers', set, 2)).toBe('76ers: 2nd of 3 games in 4 days (13/12, 14/12, 16/12)');
+    expect(on('0022600002', 'ORL').nth).toBeUndefined();
     expect(on('0022600002', 'ORL').threeInFour).toBeNull();
     expect(on('0022600005', 'MIA')).toEqual({ b2b: [], threeInFour: null, rest: { after: null, before: 2 } });
     expect(on('0022600003', 'CHA')).toEqual({ b2b: [], threeInFour: null, rest: null });
