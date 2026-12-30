@@ -28,19 +28,6 @@ A batch from the owner (2026-12-28, Claude chat): missions he described one by o
 
 A batch from the owner (2026-12-29, Claude chat, 27 numbered notes with pictures of his live apps; the bettracker ones are below, each with its number in that list). His words are in quotes. Pictures are not in the repo: what they showed is written in each item. Choices he made in the chat are written as decided; what Claude chat chose alone is under "Chosen in Claude chat, not yet confirmed by the owner".
 
-### BT-328 — Bet window: bet text from the selection, league from the game
-**In short:** A solo's Bet text fills itself with the selection, and League fills itself with "NBA" or the football competition of the game.
-**Batch:** I
-**Why (owner, 2026-12-29, note 23, picture of the form: Sport "Soccer", Game "example", Market "4q pts", Selection "bronson 4 4q pts", Bet text and League empty):** "the bet text should be pre filled with the selection text and the league should be filled automatically by whatever game it is right can the website handle those".
-**What:**
-1. Bet text, Solo: an empty Bet text shows and saves the Selection's text, as a combination's already follows its legs (`autoText`, `withAutoText` in `src/lib/form.ts`, BT-266): it follows the selection until he types his own, and a saved text that only repeats the selection is read as empty again. The box's label says "Bet text (from the selection, until you type your own)".
-2. League, NBA: a game found on the NBA schedule fills "NBA".
-3. League, football: today it is filled only from the matches he starred in footykit's My Slate (`leagueOfGame`, `src/lib/league.ts`). It is filled from any match in footykit's data whose two teams are both found, starred or not. That needs footykit's `snapshot.json` without a star: it is asked for once, only when a bet window is open on a football bet, never on a page load (BT-191's rule for the panel does not move).
-4. The rules of BT-301 stay: never guessed (a game not found, or found in two competitions: empty), a League typed or emptied by hand stays, never for the games a saved bet was opened with.
-5. A mission's League condition reads these as it reads a typed one.
-**Tests:** unit: a solo's text follows and stops following; "NBA" for a found game; a football match not starred; a game in two competitions gives none. e2e: both boxes fill for an NBA solo; an unknown game leaves League empty.
-**Estimate:** build ~50 min · suite ~4 min
-
 ### BT-329 — Analytics: TV games, NBA only
 **In short:** Analytics' Overview gets a "TV game" breakdown for NBA bets: how he does on national TV games and on the others.
 **Batch:** J

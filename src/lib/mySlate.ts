@@ -54,13 +54,13 @@ export const isSnapshot = (x: unknown): x is FootballSnapshot => {
   return !!s && Array.isArray(s.matches) && !!s.teams && typeof s.teams === 'object';
 };
 
-/** The starred matches of one of the app's days (My Slate's own day rule: it ends at 05:00). */
-export function slateMatches(snapshot: FootballSnapshot | null, picks: string[], date: string): SlateMatch[] {
+/** The starred matches of one of the app's days (My Slate's own day rule: it ends at 05:00); 'all': every match, for a League box only (BT-328). */
+export function slateMatches(snapshot: FootballSnapshot | null, picks: string[] | 'all', date: string): SlateMatch[] {
   if (!snapshot || !picks.length) return [];
-  const starred = new Set(picks);
+  const starred = picks === 'all' ? null : new Set(picks);
   return snapshot.matches.flatMap((m) => {
     const t = Date.parse(m.t);
-    if (!starred.has(m.id) || Number.isNaN(t) || (m.tbd ? localDay(t) : appDay(t)) !== date) return [];
+    if ((starred && !starred.has(m.id)) || Number.isNaN(t) || (m.tbd ? localDay(t) : appDay(t)) !== date) return [];
     const [home, away] = [snapshot.teams[m.h], snapshot.teams[m.a]];
     if (!home || !away) return [];
     const name = showGame(`${(home.short || home.name).trim()} vs ${(away.short || away.name).trim()}`, 'football');

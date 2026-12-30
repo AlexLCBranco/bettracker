@@ -8,7 +8,8 @@ import { copyInto, copyLegs } from '@/lib/copyBet';
 import { draftLeague, draftToBets, editDutchDraft, newDutchDraft, planDutchEdit, withDraftLeague, withDraftLeagues, type DutchDraft } from '@/lib/dutch';
 import { blankLeg, duplicateForm, emptyLeg, formFromBet, formToBet, newForm, nextForm, withType, type BetForm } from '@/lib/form';
 import { asLegs, withLeg } from '@/lib/ladderLegs';
-import { leagueOfGame, withLeagues } from '@/lib/league';
+import { teamIndex, type NbaSchedule } from '@/lib/boxScore';
+import { leagueOfGame, nbaLeague, withLeagues } from '@/lib/league';
 import { conditionsText, matchesMission, validateMission, type Mission } from '@/lib/missions';
 import { slateMatches, type FootballSnapshot } from '@/lib/mySlate';
 import { asBetForm, asRows } from '@/lib/nextRung';
@@ -52,6 +53,21 @@ describe('filled in by itself', () => {
     expect(leagueOf('chelsea vs ARSENAL FC', 'Futebol')).toBe(PL);
     for (const [game, sport] of [['Arsenal', 'Football'], ['Arsenal x Roma', 'Football'], ['Lazio x Roma', 'Football'], ['Arsenal x Chelsea', ''], ['Arsenal x Chelsea', 'Basketball'], ['', 'Football']]) expect(leagueOf(game!, sport!), game).toBe('');
     expect(leagueOfGame('Arsenal x Chelsea', 'Football', [...matches, { ...matches[0]!, league: 'FA Cup' }])).toBe('');
+  });
+  it('BT-328: a match nobody starred; one found in two competitions gives none', () => {
+    expect(slateMatches(snapshot, [], DAY)).toEqual([]);
+    expect(leagueOfGame('Arsenal x Chelsea', 'Football', slateMatches(snapshot, 'all', DAY))).toBe(PL);
+    const twice = { ...snapshot, comps: { ...snapshot.comps, fa: { name: 'FA Cup' } }, matches: [...snapshot.matches, { id: 'c', t: '2026-12-14T18:00Z', h: '2', a: '1', c: 'fa' }] };
+    expect(leagueOfGame('Arsenal x Chelsea', 'Football', [DAY, '2026-12-14'].flatMap((d) => slateMatches(twice, 'all', d)))).toBe('');
+  });
+  it('BT-328: "NBA" for a game on its schedule', () => {
+    const nba: NbaSchedule = { teams: [], games: [['0022600300', DAY, 'IND', 'LAC'], ['0022600301', DAY, 'MIA', 'CHI']] };
+    const of = (game: string, sport = 'NBA', date = DAY) => nbaLeague(game, sport, date, nba, teamIndex());
+    for (const game of ['Pacers @ Clippers', 'LAC vs IND', 'Pacers @ Clippers / Heat @ Bulls']) expect(of(game), game).toBe('NBA');
+    expect(of('Pacers @ Clippers', '')).toBe('NBA');
+    for (const game of ['', 'Pacers', 'Pacers @ Lakers', 'Pacers @ Clippers / Lakers @ Celtics', 'Arsenal x Chelsea']) expect(of(game), game).toBe('');
+    expect(of('Pacers @ Clippers', 'NBA', '2027-02-01')).toBe('');
+    expect(of('Pacers @ Clippers', 'Football')).toBe('');
   });
   it('in a form: a typed one stays, one emptied by hand too', () => {
     const f = { ...newForm({ book: '', sport: 'Football', situation: 'pregame', type: 'solo' }, DAY), game: 'Arsenal x Chelsea' };

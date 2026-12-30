@@ -116,15 +116,13 @@ export const blankLeg = (l: Partial<LegForm>): boolean =>
   l.given !== undefined && (!l.sport?.trim() || l.sport === l.given) && ![l.game, l.market, l.selection, l.odds, l.actual, l.had, l.minIn, l.timeLeft, l.league].some((x) => x?.trim()) && readPart(l.part) === 'full' && (l.result ?? 'pending') === 'pending' && !l.overtime;
 export const typedLegs = <T extends Partial<LegForm>>(legs: T[]): T[] => legs.filter((l) => !blankLeg(l));
 
-/** BT-266: the bet text a combination's legs make ("a + b"), an "@2h" still typed on one left out; '' for a Solo or while no leg has a selection. */
-export const autoText = (f: Pick<BetForm, 'type' | 'legs'>): string =>
-  f.type === 'solo'
-    ? ''
-    : typedLegs(f.legs)
-        .map((l) => (cutPartEnding(l.selection)?.text ?? l.selection).trim())
-        .filter(Boolean)
-        .join(' + ');
-/** An empty `betText` is the automatic one: a text that only says what the legs do is read as that, so it goes on following them. */
+/** BT-266, BT-328: the bet text the picks make: a combination's legs ("a + b"), a Solo's selection; an "@2h" still typed on one left out, '' while none has a selection. */
+export const autoText = (f: Pick<BetForm, 'type' | 'legs' | 'selection'>): string =>
+  (f.type === 'solo' ? [f] : typedLegs(f.legs))
+    .map((l) => (cutPartEnding(l.selection)?.text ?? l.selection).trim())
+    .filter(Boolean)
+    .join(' + ');
+/** An empty `betText` is the automatic one: a text that only says what the picks do is read as that, so it goes on following them. */
 export const withAutoText = (f: BetForm): BetForm => (f.betText && normalize(f.betText) === normalize(autoText(f)) ? { ...f, betText: '' } : f);
 
 /**
@@ -143,6 +141,12 @@ export function withPartOnLegs(f: BetForm, typed = false): BetForm {
 export function withTextEnding(f: BetForm): BetForm {
   const cut = withPartEnding(f.betText, f.timeLeft, f.had, f.minIn);
   return cut ? withPartOnLegs({ ...f, betText: cut.text, part: cut.part, timeLeft: cut.timeLeft, had: cut.had, minIn: cut.minIn }, true) : f;
+}
+
+/** BT-328: the same for a Solo's selection, which its text follows: "Shai 12 @4q" is "Shai 12" on the 4th quarter. */
+export function withSoloEnding(f: BetForm): BetForm {
+  const cut = f.type === 'solo' ? withPartEnding(f.selection, f.timeLeft, f.had, f.minIn) : null;
+  return cut ? { ...f, selection: cut.text, part: cut.part, timeLeft: cut.timeLeft, had: cut.had, minIn: cut.minIn } : f;
 }
 
 /** BT-234: a combination opens with two leg rows. Only as it starts: a row taken off by hand stays off. */
@@ -360,7 +364,7 @@ export const formOnlyLive = (f: BetForm): boolean => onlyLive({ part: f.type !==
 
 /** `sizes`: the unit sizes, so a stake typed in units ("1,5u", BT-38) becomes money; a prefix ("H$2u") picks the money. */
 export function formToBet(form: BetForm, today = todayISO(), sizes: UnitSizes = NO_UNITS): Validated {
-  const f = form.type === 'solo' ? form : withPartOnLegs(withTextEnding(form));
+  const f = form.type === 'solo' ? withSoloEnding(form) : withPartOnLegs(withTextEnding(form));
   const st = readStake(f.stake, f.money, sizes);
   if (!st) return { ok: false, error: 'Stake is required' };
   if (!st.ok) return { ok: false, error: st.error };
@@ -436,8 +440,11 @@ export function formToBet(form: BetForm, today = todayISO(), sizes: UnitSizes = 
 /** `bankOnWin`: the Edit bet form's tick (BT-101); left out, the bet keeps its own. Either way only where it can apply. */
 export function editPatch(editing: Bet, value: BetInput, sizes: UnitSizes = NO_UNITS, bankOnWin?: boolean): BetInput {
   const money = editing.rolloverId ? editing.money : value.money;
+  // BT-328: a dutch's split has its pick on its leg only (the table edits it there): the automatic text is not put on it
+  const bare = !!editing.dutchId && !editing.betText && value.type === 'solo' && normalize(value.betText) === normalize(value.legs[0]?.selection ?? '');
   return {
     ...value,
+    ...(bare ? { betText: '' } : {}),
     dutchId: editing.dutchId,
     rolloverId: editing.rolloverId,
     banked: editing.banked,

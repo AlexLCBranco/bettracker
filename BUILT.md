@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-30
+- BT-328 — Bet window: Bet text from the selection, League from the game (v0.370.0)
+  A Solo's Bet text writes itself from the selection until you type your own, and League fills in with "NBA" or the football match's competition, starred in FootyKit or not.
 - BT-327 — Bet window: "You bet this matchup before" (v0.369.0)
   Under the Game box of the bet and dutch windows a line names your bets on earlier meetings of the two teams this season; a click opens the bet in a new tab, and what you were typing is still there after "Use here".
 - The "G2/4" chip has its own room beside the TV mark (v0.368.1)

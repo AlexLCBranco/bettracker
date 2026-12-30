@@ -6,10 +6,10 @@ import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { formatDate, parseDateInput } from '@/lib/dates';
 import { nightOf, nightText } from '@/lib/gameNight';
 import { gameMatchKey } from '@/lib/gamesInvolved';
-import { leagueOfGame, type LeagueOf } from '@/lib/league';
+import { leagueOfGame, nbaLeague, type LeagueOf } from '@/lib/league';
 import { gameTeams, isFootball } from '@/lib/tidy';
 import { useApp } from './AppProvider';
-import { useSlateAround } from './useMySlate';
+import { useMatchesAround, useSlateAround } from './useMySlate';
 
 interface Props {
   games: { game: string; sport: string }[];
@@ -32,7 +32,7 @@ export interface GameNight {
   release(): void;
   /** The small line under the box, for a game after midnight. */
   hint: ReactNode;
-  /** BT-301: a game's league, from the same matches; '' for the games a saved bet was opened with. */
+  /** BT-301, BT-328: a game's league, from the NBA schedule or any match footykit has; '' for the games a saved bet was opened with. */
   leagueOf: LeagueOf;
   /** BT-306: the Game date of a bet on only some of these games: their own night, unless the box was set by hand; null while no date reads. */
   dayOf(games: { game: string; sport: string }[]): string | null;
@@ -46,13 +46,16 @@ export function useGameNight({ games, gameDate, placedDate, saved, held: heldBef
   const [had] = useState(() => new Set(saved ? games.map((g) => gameMatchKey(g.game)) : []));
   const typed = gameDate.trim() ? parseDateInput(gameDate) : null;
   const near = typed ?? (placedDate.trim() ? parseDateInput(placedDate) : null);
-  const football = key !== '[]' && games.some((g) => isFootball(g.sport) && gameTeams(g.game).length === 2);
+  const played = games.filter((g) => isFootball(g.sport) && gameTeams(g.game).length === 2);
+  const football = played.length > 0;
   const matches = useSlateAround(football ? near : null);
+  // the ones a saved bet was opened with are not filled in
+  const leagues = useMatchesAround(played.some((g) => !had.has(gameMatchKey(g.game))) ? near : null);
   const night = useMemo(() => {
     const named = (JSON.parse(key) as [string, string][]).map(([game, sport]) => ({ game, sport }));
     return near && named.length ? nightOf(named, near, { schedule: nba.schedule, teams: nba.teams, matches }) : null;
   }, [key, near, nba, matches]);
-  const leagueOf = useCallback<LeagueOf>((game, sport) => (had.has(gameMatchKey(game)) ? '' : leagueOfGame(game, sport, matches)), [had, matches]);
+  const leagueOf = useCallback<LeagueOf>((game, sport) => (had.has(gameMatchKey(game)) ? '' : leagueOfGame(game, sport, leagues) || (near ? nbaLeague(game, sport, near, nba.schedule, nba.teams) : '')), [had, leagues, near, nba]);
   const dayOf = useCallback((some: { game: string; sport: string }[]) => (near && !held ? (nightOf(some, near, { schedule: nba.schedule, teams: nba.teams, matches })?.day ?? near) : near), [near, held, nba, matches]);
   // half a date in the box is being typed
   const follows = !!night && !held && key !== opened && (typed != null || !gameDate.trim());

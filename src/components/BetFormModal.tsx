@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNod
 import { autoBankable, tickStarts } from '@/lib/autoBank';
 import { BankOnWinTick } from './BankOnWin';
 import { parseDateInput, todayISO } from '@/lib/dates';
-import { autoText, blankLeg, defaultStake, editPatch, emptyLeg, formFromBet, formOnlyLive, formToBet, legChanged, legsOdds, newForm, onePick, nextForm, typedLegs, withAutoText, withMoney, withSizes, overridesLegs, withLegs, withNoBrainer, withPartEnding, withPartOnLegs, withTextEnding, withTwoRows, withType, type BetForm, type LegForm } from '@/lib/form';
+import { autoText, blankLeg, defaultStake, editPatch, emptyLeg, formFromBet, formOnlyLive, formToBet, legChanged, legsOdds, newForm, onePick, nextForm, typedLegs, withAutoText, withMoney, withSizes, overridesLegs, withLegs, withNoBrainer, withPartEnding, withPartOnLegs, withSoloEnding, withTextEnding, withTwoRows, withType, type BetForm, type LegForm } from '@/lib/form';
 import { ActualHint, PartChips } from './PartChips';
 import { partOfLegs } from '@/lib/part';
 import { pickText, readHad } from '@/lib/had';
@@ -166,9 +166,9 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
   const f = useMemo<BetForm>(() => withLeagues(nightDate === raw.gameDate ? raw : { ...raw, gameDate: nightDate }, leagueOf), [raw, nightDate, leagueOf]);
   // BT-289: a bet opened with the label on it is not filled in by itself: opening one changes nothing
   const [hurtBefore] = useState(() => isInjuryLabel(f.label));
-  // BT-266: the bet text follows the legs while `betText` is empty; emptied by hand, it is back when the box is left
+  // BT-266, BT-328: the bet text follows the legs, or a Solo's selection, while `betText` is empty; emptied by hand, it is back when the box is left
   const [textEmptied, setTextEmptied] = useState(false);
-  const textNow = autoText(f);
+  const textNow = f.type === 'solo' && editing?.dutchId && !editing.betText ? '' : autoText(f);
   // opened before the app had loaded: the unit sizes come later, and a stake nobody typed starts at 1u then
   const [sizes, setSizes] = useState(units.unitSizes);
   if (sizes !== units.unitSizes) {
@@ -1110,7 +1110,7 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
               <Autocomplete value={f.market} onChange={(v) => set('market', v)} openList={() => listFor('market', f.sport, f.game)} getSuggestions={(q) => suggestFor('market', q, f.sport, f.game)} aria-label="Market" />
             </L>
             <L label="Selection">
-              <Autocomplete value={f.selection} onChange={(v) => set('selection', v)} getSuggestions={(q) => suggestFor('selection', q, f.sport, f.game)} aria-label="Selection" />
+              <Autocomplete value={f.selection} onChange={(v) => set('selection', v)} getSuggestions={(q) => suggestFor('selection', q, f.sport, f.game)} aria-label="Selection" onBlur={() => setF(withSoloEnding)} />
             </L>
           </div>
         ) : (
@@ -1142,7 +1142,7 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
         )}
 
         <div className={f.type === 'solo' ? 'grid grid-cols-[3fr_1fr] gap-3' : ''}>
-          <L label={textNow && !f.betText ? 'Bet text (from the legs, until you type your own)' : 'Bet text'}>
+          <L label={textNow && !f.betText ? `Bet text (from the ${f.type === 'solo' ? 'selection' : 'legs'}, until you type your own)` : 'Bet text'}>
             <Autocomplete value={f.betText || (textEmptied ? '' : textNow)} onChange={(v) => (set('betText', v), setTextEmptied(!v))} getSuggestions={(q) => suggestFor('betText', q)} aria-label="Bet text" placeholder='ends with "@2h", "@4q", "@more 5 min left in 3q had 18 min 24"? it sets Part of game' title='"had 18" is what he had coming in, "min 24" the minutes he had played' onBlur={() => {
               setTextEmptied(false);
               // BT-94: an "@2h" ending moves into the chips below

@@ -53,8 +53,10 @@ export const factsJSON = (f: LegFacts | null | undefined) => {
 type Sent = Omit<Leg, 'id'>;
 type Whole = Pick<Bet, 'type' | 'betText' | 'gameDate' | 'part' | 'had'>;
 const words = (s: unknown) => normalize(typeof s === 'string' ? toWolves(s) : '');
+/** A solo's own words, when they say more than its selection (BT-328: the text follows it by itself, which is no other pick). */
+const ownWords = (l: Sent, b: Whole) => (words(b.betText) === words(l.selection) ? '' : words(b.betText));
 /** What makes a leg the pick it is; a solo's part and count are its bet's. */
-const pickKey = (l: Sent, b: Whole, had = true) => JSON.stringify([words(l.sport), words(l.game), words(l.market), words(l.selection), b.gameDate, ...(b.type === 'solo' ? [words(b.betText), readPart(b.part), had ? (b.had ?? null) : ''] : ['', readPart(l.part), had ? (l.had ?? null) : ''])]);
+const pickKey = (l: Sent, b: Whole, had = true) => JSON.stringify([words(l.sport), words(l.game), words(l.market), words(l.selection), b.gameDate, ...(b.type === 'solo' ? [ownWords(l, b), readPart(b.part), had ? (b.had ?? null) : ''] : ['', readPart(l.part), had ? (l.had ?? null) : ''])]);
 
 /** The legs of an edited bet with the facts they had, where the edit does not say and the pick is the same. */
 export function keepFacts(before: Bet, after: Whole, legs: Sent[]): Sent[] {

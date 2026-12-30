@@ -1,6 +1,7 @@
-// BT-301: the league of a pick: typed, or filled in from footykit's My Slate (src/lib/mySlate.ts) when both teams of the
-// game are found there. Never guessed. Read by a mission's League condition only.
+// BT-301: the league of a pick: typed, or filled in: "NBA" for a game on its schedule, a football match's competition
+// from footykit's data, starred there or not (BT-328), when both teams of the game are found. Never guessed. Read by a mission's League condition only.
 
+import { findNbaGame, type NbaSchedule } from './boxScore';
 import type { BetForm } from './form';
 import type { SlateMatch } from './mySlate';
 import { normalize } from './normalize';
@@ -20,6 +21,12 @@ export function leagueOfGame(game: string, sport: string, matches: SlateMatch[])
   if (!isFootball(sport) || sides.length !== 2 || splitGames(game).length !== 1) return '';
   const found = new Set(matches.filter((m) => sides.every((s) => m.teams.includes(s))).map((m) => m.league ?? ''));
   return found.size === 1 ? [...found][0]! : '';
+}
+
+/** BT-328: "NBA" when every game named is on its schedule, on or around this day; '' when not. */
+export function nbaLeague(game: string, sport: string, date: string, schedule: NbaSchedule, teams: Map<string, string>): string {
+  const games = splitGames(game);
+  return !isFootball(sport) && games.length && games.every((g) => findNbaGame(schedule, teams, g, date)) ? 'NBA' : '';
 }
 
 export type LeagueOf = (game: string, sport: string) => string;

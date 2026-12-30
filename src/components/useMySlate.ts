@@ -40,13 +40,13 @@ const load = () =>
       return s;
     }));
 
-/** What is starred, and the snapshot it is in: asked for only while `wanted`. */
-function useStarred(wanted: boolean) {
+/** What is starred, and the snapshot it is in: asked for only while `wanted`, and with something starred unless `anyway`. */
+function useStarred(wanted: boolean, anyway = false) {
   const text = useSyncExternalStore(watch, picksText, () => null);
   const picks = useMemo(() => readPicks(text), [text]);
   const [snapshot, setSnapshot] = useState<FootballSnapshot | null>(null);
   const [failed, setFailed] = useState(false);
-  const any = wanted && picks.length > 0;
+  const any = wanted && (anyway || picks.length > 0);
   useEffect(() => {
     if (!any) return;
     let live = true;
@@ -73,6 +73,12 @@ export function useMySlate(date: string): { matches: SlateMatch[]; failed: boole
 export function useSlateAround(date: string | null): SlateMatch[] {
   const { picks, snapshot } = useStarred(date != null);
   return useMemo(() => (date ? [0, -1, 1].flatMap((n) => slateMatches(snapshot, picks, addDays(date, n))) : []), [snapshot, picks, date]);
+}
+
+/** BT-328: every match of a day and the ones next to it, starred or not, for a bet window's League box; null: nothing is asked for. */
+export function useMatchesAround(date: string | null): SlateMatch[] {
+  const { snapshot } = useStarred(date != null, true);
+  return useMemo(() => (date ? [0, -1, 1].flatMap((n) => slateMatches(snapshot, 'all', addDays(date, n))) : []), [snapshot, date]);
 }
 
 const whenFound = (cb: () => void) => {
