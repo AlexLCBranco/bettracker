@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-30
+- BT-324 — Sport chips say shown or hidden with a mark (v0.366.0)
+  The "NBA" and "Football" chips over the panel's games have a green check while that sport's games are shown and a red cross while the ones with no bet are hidden.
 - BT-323 — Hover "At stake" / "If all win": every bet behind the number (v0.365.0)
   Pointing at either line of the panel lists every bet it counts, by game, with what each adds; dutches say which case is counted, and a click opens the bet.
 - BT-318 — A player's page shows his face and who he is (v0.364.0)

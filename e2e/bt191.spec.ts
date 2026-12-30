@@ -19,19 +19,24 @@ test('BT-191: My Slate is listed, a hidden sport keeps its game with a bet, and 
   const [fla, ars, san, cavs, okc] = ['flamengo vs palmeiras', 'arsenal vs chelsea', 'bahia vs santos', '76ers vs cavaliers', 'nuggets vs thunder'];
   await expect.poll(keys).toEqual([fla, ars, cavs, okc, san]);
   const chip = page.locator('[data-testid=rail-sport][data-sport=Football]');
-  await expect(chip).toHaveText('Football');
+  await expect(chip).toHaveText('✓Football');
+  await expect(chip).toHaveAttribute('title', 'Football games are shown. Click to hide the ones with no bet.');
   await chip.click();
-  await expect(chip).toHaveText('Football · 2 hidden');
+  await expect(chip).toHaveText('✕Football · 2 hidden');
   await expect.poll(keys).toEqual([cavs, okc, san]);
   if (process.env.SHOT) await page.getByTestId('day-rail').screenshot({ path: `${process.env.SHOT}-191.png` });
 
   await page.reload();
-  await expect(chip).toHaveText('Football · 2 hidden');
+  await expect(chip).toHaveText('✕Football · 2 hidden');
   await expect.poll(keys).toEqual([cavs, okc, san]);
   await chip.click();
   await expect.poll(keys).toEqual([fla, ars, cavs, okc, san]);
+  // BT-324: the mark flips with the click
+  await expect(chip).toHaveText('✓Football');
   // the click is a step of ← →
   await page.goBack();
-  await expect(chip).toHaveText('Football · 2 hidden');
+  await expect(chip).toHaveText('✕Football · 2 hidden');
+  await expect(chip).toHaveAttribute('title', 'Football games with no bet are hidden. Click to show them.');
+  await expect(page.locator('[data-testid=rail-sport][data-sport=NBA]')).toHaveText('✓NBA');
   expect(asked).toBe(2);
 });

@@ -186,11 +186,14 @@ function Day({ bets: saved, date, onDate, game, onGame }: { bets: Bet[]; date: s
               type="button"
               className={`rounded-full border px-2 text-[11px] leading-5 ${c.on ? 'border-zinc-600 text-zinc-200 hover:border-zinc-400' : 'border-dashed border-zinc-700 text-zinc-500 hover:text-zinc-300'}`}
               aria-pressed={c.on}
-              title={c.on ? `Hide the ${c.sport} games with no bet` : `Show every ${c.sport} game again`}
+              title={c.on ? `${c.sport} games are shown. Click to hide the ones with no bet.` : `${c.sport} games with no bet are hidden. Click to show them.`}
               onClick={() => flip(c.sport)}
               data-testid="rail-sport"
               data-sport={c.sport}
             >
+              <span className={`mr-1 font-bold ${c.on ? 'text-emerald-400' : 'text-red-400'}`} aria-hidden data-testid="rail-sport-mark">
+                {c.on ? '✓' : '✕'}
+              </span>
               {c.sport}
               {!c.on && ` · ${c.hidden} hidden`}
             </button>

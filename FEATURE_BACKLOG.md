@@ -28,14 +28,6 @@ A batch from the owner (2026-12-28, Claude chat): missions he described one by o
 
 A batch from the owner (2026-12-29, Claude chat, 27 numbered notes with pictures of his live apps; the bettracker ones are below, each with its number in that list). His words are in quotes. Pictures are not in the repo: what they showed is written in each item. Choices he made in the chat are written as decided; what Claude chat chose alone is under "Chosen in Claude chat, not yet confirmed by the owner".
 
-### BT-324 — Sport chips say shown or hidden with a mark
-**In short:** The "NBA" and "Football" chips over the panel's games get a green check when that sport's games are shown and a red cross when they are hidden.
-**Batch:** H
-**Why (owner, 2026-12-29, note 10, picture of "GAMES (NBA) (Football)"):** "gimme a green v check if the games of that league are selected and the negative equivalent if they arent selected".
-**What:** Where: the sport chips of the panel (`useHiddenSports`, `shownGames`). A shown sport's chip starts with a green "✓", a hidden one with a red "✕" and its name dimmed. The click and what it hides stay as today (games with no bet only). The chip's hover says "NBA games are shown. Click to hide the ones with no bet." / the reverse.
-**Tests:** e2e: both states of a chip, and the mark flips with the click.
-**Estimate:** build ~15 min · suite ~2 min
-
 ### BT-325 — Busy-stretch chip: which game it is, on the chip's corner
 **In short:** The purple "3in4" chip in the panel gets a small number on its top right corner: 2 means tonight is the 2nd game of the stretch.
 **Batch:** H
