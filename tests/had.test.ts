@@ -36,7 +36,7 @@ describe('the grey words after the pick (BT-288)', () => {
   it('the two bets of the picture', () => {
     const naw = on('NAW 4 4Q pts', { had: 11, actual: '1 pts', result: 'lost' });
     const zion = on('Zion 7 more pts', { part: 'more', had: 18, actual: '29 total', result: 'won' });
-    expect([naw, zion].map(hadText)).toEqual(['got 1 of 4 · 11 → 12', 'got 11 of 7 · 18 → 29']);
+    expect([naw, zion].map(hadText)).toEqual(['got 1 pts · 11 → 12', 'got 11 pts · 18 → 29']);
     expect([naw, zion].map(restOfActual)).toEqual(['', '']);
   });
   it('before the number is known', () => {
@@ -50,24 +50,38 @@ describe('the grey words after the pick (BT-288)', () => {
   it('an under', () => {
     const under = on('NAW under 4.5 4q pts', { had: 11 });
     expect(hadText(under)).toBe('max 4 · has 11');
-    expect(hadText({ ...under, actual: '6' })).toBe('got 6, max 4 · 11 → 17');
+    expect(hadText({ ...under, actual: '6' })).toBe('got 6 pts, max 4 · 11 → 17');
   });
   it('with no "had": only what he made', () => {
-    expect(hadText(on('NAW 4 4Q pts', { had: null, actual: '1 pts' }))).toBe('got 1 of 4');
+    expect(hadText(on('NAW 4 4Q pts', { had: null, actual: '1 pts' }))).toBe('got 1 pts');
     // the whole game's number says nothing of the part
     expect(gotText(on('NAW 4 4Q pts', { had: null, actual: '12 total' }))).toBe('');
     expect(gotText(on('NAW 4 4Q pts', { had: null, actual: '28', result: 'lost' }))).toBe('');
   });
+  it('the stat is the pick’s own word (BT-321)', () => {
+    const got = (selection: string, over: object = {}) => hadText(on(selection, { had: null, actual: '6', ...over }));
+    expect(got('Harden 2 4q pts')).toBe('got 6 pts');
+    expect(got('Harden 2 4q ass')).toBe('got 6 ass');
+    expect(got('Harden 5 more assists', { part: 'more', had: 3 })).toBe('got 6 assists · 3 → 9');
+    expect(got('Harden over 3.5 pts + reb 4q')).toBe('got 6 pts+reb');
+    expect(got('Harden 5 reb + 3 blk 4q')).toBe('got 6 reb');
+    expect(got('Curry 2 4q 3pm')).toBe('got 6 3pm');
+    expect(got('Harden under 4.5 4q ass', { had: 1 })).toBe('got 6 ass, max 4 · 1 → 7');
+    // no stat it can read: the number alone
+    expect(got('Harden 5 more', { part: 'more' })).toBe('got 6');
+    expect(got('Arsenal over 2.5 corners 2h', { part: '2h', had: 4 })).toBe('got 6 · 4 → 10');
+    expect(got('Blocker under 7.5 4q')).toBe('got 6, max 7');
+  });
   it('never on the full game, and other words typed stay', () => {
     expect(saidActual({ selection: 'Acuff 30 pts', actual: '28 pts' })).toBe('28 pts');
     expect(saidActual(on('Kings 4q', { actual: '28-20' }))).toBe('28-20');
-    expect(saidActual(on('NAW 4 4Q pts', { had: 11, actual: '1 pts, fouled out' }))).toBe('got 1 of 4 · 11 → 12 · 1 pts, fouled out');
+    expect(saidActual(on('NAW 4 4Q pts', { had: 11, actual: '1 pts, fouled out' }))).toBe('got 1 pts · 11 → 12 · 1 pts, fouled out');
   });
   it('on the whiteboard’s cards: a solo, a leg', () => {
     const solo = bet({ betText: 'NAW 4 4Q pts', part: '4q', had: 11, result: 'lost', legs: [leg({ selection: 'NAW 4 4Q pts', actual: '1 pts', result: 'lost' })] });
-    expect(rowCard({ kind: 'bet', bet: solo }).actual).toBe('got 1 of 4 · 11 → 12');
+    expect(rowCard({ kind: 'bet', bet: solo }).actual).toBe('got 1 pts · 11 → 12');
     const combo = bet({ type: 'combination', result: 'lost', legs: [leg({ selection: 'NAW 4 4Q pts', part: '4q', had: 11, actual: '1 pts', result: 'lost' }), leg({ selection: 'Kings ML' })] });
-    expect(rowCard({ kind: 'bet', bet: combo }).lines[0]!.actual).toBe('got 1 of 4 · 11 → 12');
+    expect(rowCard({ kind: 'bet', bet: combo }).lines[0]!.actual).toBe('got 1 pts · 11 → 12');
   });
 });
 

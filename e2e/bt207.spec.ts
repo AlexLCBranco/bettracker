@@ -36,7 +36,7 @@ test('BT-207: a 4Q bet with 26 coming in shows what it needed; it can be filled 
   await page.getByLabel('Search bets').fill(tag);
   await page.getByLabel('Search bets').blur();
   const row = (text: string) => page.getByTestId('bet-row').filter({ hasText: text });
-  await expect(row('Acuff 4').getByTestId('had')).toHaveText('· got 2 of 4 · 26 → 28');
+  await expect(row('Acuff 4').getByTestId('had')).toHaveText('· got 2 pts · 26 → 28');
   await expect(row('Acuff 4').getByTestId('actual')).toHaveCount(0);
   await expect(row('Quick').getByTestId('had')).toHaveText('· needs 12 · has 9');
 

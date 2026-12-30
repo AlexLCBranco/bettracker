@@ -27,7 +27,12 @@ const NUM = /-?\d+(?:[.,]\d+)?/;
 const num = (s: string) => Number(s.replace(',', '.'));
 
 /** Stat words a bare line ends with ("25 pts", "8 assists"). */
-export const STAT = /^(?:pts?|points?|reb|rebs|rebounds?|ast|asts|ass|assists?|stl|stls|steals?|blk|blks|blocks?|tov|turnovers?|pra|3pm|threes|sog|goals?)$/i;
+const STAT_WORD = 'pts?|points?|reb|rebs|rebounds?|ast|asts|ass|assists?|stl|stls|steals?|blk|blks|blocks?|tov|turnovers?|pra|3pm|threes|sog|goals?';
+export const STAT = new RegExp(`^(?:${STAT_WORD})$`, 'i');
+const STAT_SUM = new RegExp(`(?<![\\p{L}\\p{N}])(?:${STAT_WORD})(?:\\s*[+/&]\\s*(?:${STAT_WORD}))*(?![\\p{L}\\p{N}])`, 'iu');
+
+/** BT-321: the stat of a pick's line in the pick's own words ("pts", "ass", "pts+reb"); '' when it names none. "10 reb + 3 blk" is two lines: the first one's. */
+export const statWords = (selection: string) => STAT_SUM.exec(selection)?.[0].replace(/\s+/g, '') ?? '';
 
 /**
  * Owner, 2026-12-11: a line with no "+", "over" or "under" is a "+" line: "Morant 25 pts" = 25+. The line is the

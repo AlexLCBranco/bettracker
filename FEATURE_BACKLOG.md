@@ -44,17 +44,6 @@ Blocked: waits for statmuse-builder SM-42
 
 A batch from the owner (2026-12-29, Claude chat, 27 numbered notes with pictures of his live apps; the bettracker ones are below, each with its number in that list). His words are in quotes. Pictures are not in the repo: what they showed is written in each item. Choices he made in the chat are written as decided; what Claude chat chose alone is under "Chosen in Claude chat, not yet confirmed by the owner".
 
-### BT-321 — "got 6 pts" instead of "got 6 of 2"
-**In short:** The grey words after a pick on part of a game say what he got with the stat's name, like "got 6 pts".
-**Batch:** G
-**Why (owner, 2026-12-29, note 16, picture of "Harden 2 4q pts · got 6 of 2"):** "here instead of saying 'got 6 of 2' say 'got 6 pts'".
-**What:**
-1. Where: `gotText` / `hadText` (`src/lib/had.ts`, BT-288), and so every place that shows them (the row, the cards, the whiteboard's card through `saidActual`).
-2. "got 6 of 2" becomes "got 6 pts": the number, then the stat as the pick names it (pts, ass, reb …; the pick's own word). The "of 2" goes. An under keeps its "max": "got 6 pts, max 4". The rest of the line ("· 11 → 12") stays.
-3. A pick whose stat cannot be read keeps the number alone: "got 6".
-**Tests:** unit: points, assists, an under, a pick with no readable stat, with and without "had".
-**Estimate:** build ~15 min · suite ~2 min
-
 ### BT-322 — "Wolves" everywhere instead of "Timberwolves"
 **In short:** The team is written "Wolves" everywhere in the app, and old bets that say "Timberwolves" can be renamed in one click.
 **Batch:** G

@@ -22,7 +22,7 @@ test('BT-281: the minutes played after the bet', async ({ page, request, tag }) 
     await page.goto('/');
     await page.getByRole('tab', { name: /^All/ }).click();
     const row = (text: string) => page.getByTestId('bet-row').filter({ hasText: text });
-    await expect(row('Wembanyama 15').getByTestId('had')).toHaveText(/^ ?· got 18 of 15 · \d+ min post$/);
+    await expect(row('Wembanyama 15').getByTestId('had')).toHaveText(/^ ?· got 18 pts · \d+ min post$/);
     await saved(page);
     await page.getByTestId('results-in').getByRole('button', { name: 'Got it' }).click();
     // not known when it was placed: nothing said

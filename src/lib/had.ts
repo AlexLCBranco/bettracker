@@ -5,7 +5,7 @@
 // The final number typed on such a bet is the part's ("2" in the 4Q); "28 total" says it is the whole game's. With the
 // count coming in the other one is worked out.
 
-import { finalNumber, meets, partLine, STAT, type Line } from './line';
+import { finalNumber, meets, partLine, STAT, statWords, type Line } from './line';
 import { PART_LABEL, readPart, type GamePart } from './part';
 import type { Leg } from './types';
 
@@ -34,7 +34,7 @@ export function gameLine(selection: string, of: Counted): Line | null {
 
 type Picked = Pick<Leg, 'selection' | 'actual'> & Counted & Partial<Pick<Leg, 'result'>>;
 
-/** BT-288: "got 1 of 4 · 11 → 12": what he made in the part of what the pick asks for there, then what he had coming in and ended on. '' when it is not known, or the pick is no line. */
+/** BT-288, BT-321: "got 1 pts · 11 → 12": what he made in the part, in the pick's own word for the stat (an under says its "max" too), then what he had coming in and ended on. '' when it is not known, or the pick is no line. */
 export function gotText(leg: Picked): string {
   if (readPart(leg.part) === 'full') return '';
   const line = partLine(leg.selection);
@@ -44,7 +44,8 @@ export function gotText(leg: Picked): string {
   // a number that does not go with the result is not the part's: left as he typed it
   if ((leg.result === 'won' || leg.result === 'lost') && meets(line, got.part) !== (leg.result === 'won')) return '';
   const { side, needed } = line;
-  return `got ${got.part}${side === 'under' ? `, max ${needed}` : ` of ${needed}`}${leg.had == null ? '' : ` · ${leg.had} → ${got.game}`}`;
+  const stat = statWords(leg.selection);
+  return `got ${got.part}${stat && ` ${stat}`}${side === 'under' ? `, max ${needed}` : ''}${leg.had == null ? '' : ` · ${leg.had} → ${got.game}`}`;
 }
 
 /** The grey words after a pick on part of a game: `gotText`, or before that is known "needs 4 · has 11" ("needed", "had" once it is over). '' without the count. */

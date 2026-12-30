@@ -199,7 +199,7 @@ const situationOf = (bets: Bet[]): BetCard['situation'] => (bets.every((b) => b.
 
 /** What happened on a bet: a solo's actual; a combination's legs that have one, "Jokic 12+ ass 11 · Celtics ML 111-112". */
 function actualOf(b: Bet, names?: NameCasing): string {
-  // BT-288: on part of a game, "got 1 of 4 · 11 → 12"
+  // BT-288: on part of a game, "got 1 pts · 11 → 12"
   if (b.type === 'solo') return b.legs[0] ? saidActual(ownLeg(b, 0)) : '';
   return b.legs.flatMap((l, i) => (l.actual.trim() ? [`${legName(l, i, names)} ${saidActual(l)}`] : [])).join(' · ');
 }

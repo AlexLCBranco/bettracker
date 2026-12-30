@@ -55,7 +55,7 @@ function CashoutLine({ c }: { c: CardCashout }) {
 /** BT-257: the numbers behind what happened, a line each. */
 export const Extras = ({ of }: { of: { extras?: string[] } }) => of.extras?.map((l) => <span key={l} className="block w-full text-[11px] font-normal leading-4 text-zinc-500" data-testid="card-extras">{l}</span>);
 
-/** What happened, after the pick: BT-288's "got 1 of 4 · 11 → 12" has an arrow of its own. */
+/** What happened, after the pick: BT-288's "got 1 pts · 11 → 12" has an arrow of its own. */
 export const afterPick = (actual: string, before = '') => (/^got \d/.test(actual) ? `${before}${actual}` : `→ ${actual}`);
 
 /** BT-186: a card's lines as drawn: a ladder's dutch rung above its splits. */

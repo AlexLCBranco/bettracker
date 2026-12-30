@@ -1,4 +1,4 @@
-// BT-290: a "More" bet saved during the game: "got 13 of 5 · 20 → 33 · 14 min post · at Q3 4:12 (est)", the long words in the hover.
+// BT-290: a "More" bet saved during the game: "got 13 pts · 20 → 33 · 14 min post · at Q3 4:12 (est)", the long words in the hover.
 import type { ResultNote } from '../src/lib/results';
 import { createBet, expect, saved, test } from './helpers';
 
@@ -21,7 +21,7 @@ test('BT-290: the minutes and the moment of the bet, in a few words', async ({ p
     await page.goto('/');
     await page.getByRole('tab', { name: /^All/ }).click();
     const had = page.getByTestId('bet-row').getByTestId('had');
-    await expect(had).toHaveText(/^ · got \d+ of 5 · 2 → \d+ · \d+ min post · at Q[1-4] \d+:\d\d \(est\)$/);
+    await expect(had).toHaveText(/^ · got \d+ pts · 2 → \d+ · \d+ min post · at Q[1-4] \d+:\d\d \(est\)$/);
     await expect(had.getByTestId('minutes')).toHaveAttribute('title', /^Played \d+ min after the bet was placed \(estimated from the time you saved the bet\)\. Placed at Q/);
     await saved(page);
     if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-290.png` });

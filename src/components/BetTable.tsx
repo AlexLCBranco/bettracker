@@ -311,7 +311,7 @@ function partOf(x: { part?: GamePart; timeLeft?: string }): Part {
   return t ? { text: t, node: <PartTag text={t} /> } : null;
 }
 
-/** BT-207: grey after a pick on part of a game: "· got 1 of 4 · 11 → 12" (BT-288), and BT-290's "· 9 min post · at Q3 4:12 (est)". */
+/** BT-207: grey after a pick on part of a game: "· got 1 pts · 11 → 12" (BT-288), and BT-290's "· 9 min post · at Q3 4:12 (est)". */
 function HadNote({ leg }: { leg: Leg }) {
   const [had, minutes] = [hadText(leg), minutesText(leg)];
   return had || minutes ? (

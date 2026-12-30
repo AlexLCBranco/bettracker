@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-29
+- BT-321 — "got 6 pts" instead of "got 6 of 2" (v0.362.3)
+  After a pick on part of a game the grey words say what he got with the pick's own word for the stat; an under still says its "max".
 - BT-320 — A click anywhere on a banked line ticks it (v0.362.2)
   In the odds box's "Add to a banked bet" list a click on a line, or Space or Enter, only ticks it; the button under the list opens the bet window for the ticked ones.
 - BT-319 — "Ladder death" in the calendar day's top right corner (v0.362.1)
