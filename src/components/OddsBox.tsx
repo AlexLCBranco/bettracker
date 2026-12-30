@@ -5,9 +5,9 @@
 // bet. The readout hangs under the box, so the top bar keeps its height.
 // BT-79: "Place this bet" next to the readout (and Enter) opens the New bet form with those odds filled in. Nothing
 // is saved until the form is.
-// BT-124: "Add to a banked bet" beside it lists the banked shots with the total odds each would reach; a pick opens that
-// shot's next leg ("+ Add leg") with the typed odds filled in. Esc or a click outside closes the list.
-// BT-260: a tick on several of them, then "Add to 3 banked bets": the same bet on each, typed once.
+// BT-124: "Add to a banked bet" beside it lists the banked shots with the total odds each would reach. Esc or a click outside closes the list.
+// BT-320: a click anywhere on a line only ticks it; the button under the list opens the ticked shot's next leg ("+ Add leg")
+// with the typed odds filled in, or (BT-260) one window for several: the same bet on each, typed once.
 
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -43,6 +43,7 @@ export function OddsBox() {
   const [picking, setPicking] = useState(false);
   const [ticks, setTicks] = useState<string[]>([]);
   const ticked = choices.map((c) => c.item.rolloverId).filter((id) => ticks.includes(id));
+  const tick = (id: string) => setTicks((t) => (t.includes(id) ? t.filter((x) => x !== id) : [...t, id]));
   const wrap = useRef<HTMLDivElement>(null);
   const showPick = picking && choices.length > 0;
   useEffect(() => {
@@ -134,7 +135,7 @@ export function OddsBox() {
                 setPicking((p) => !p);
               }}
               aria-expanded={showPick}
-              title="Put these odds on a banked bet as its next leg: pick one from the list, or tick several"
+              title="Put these odds on a banked bet as its next leg: tick one or several in the list"
               data-testid="odds-bank"
             >
               Add to a banked bet
@@ -149,23 +150,27 @@ export function OddsBox() {
           </p>
           <ul className="max-h-[60vh] space-y-1 overflow-y-auto">
             {choices.map(({ item, label, result }) => (
-              <li key={item.rolloverId} className="flex items-center gap-1">
-                <input
-                  type="checkbox"
-                  className="ml-1 shrink-0"
-                  checked={ticks.includes(item.rolloverId)}
-                  onChange={(e) => setTicks((t) => (e.target.checked ? [...t, item.rolloverId] : t.filter((x) => x !== item.rolloverId)))}
-                  aria-label={`Tick ${label || 'banked bet'}`}
-                  title="Tick several, then add the same bet to all of them with the button below"
-                />
-                <button
-                  type="button"
-                  className="flex min-w-0 flex-1 items-baseline gap-2 rounded px-1.5 py-1 text-left hover:bg-zinc-800 focus:bg-zinc-800 focus:outline-none"
-                  onClick={() => bankInto([item.rolloverId], result.next)}
-                  title="Opens this bet's next leg with these odds filled in. Nothing is saved until you save the form."
+              <li key={item.rolloverId}>
+                <label
+                  className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 focus-within:bg-zinc-800 hover:bg-zinc-800"
+                  title="Tick one or several, then press the button below"
                   data-testid="odds-bank-item"
                   data-rollover-id={item.rolloverId}
                 >
+                  <input
+                    type="checkbox"
+                    className="shrink-0"
+                    checked={ticks.includes(item.rolloverId)}
+                    onChange={() => tick(item.rolloverId)}
+                    onKeyDown={(e) => {
+                      // Space is the box's own key
+                      if (e.key !== 'Enter') return;
+                      e.preventDefault();
+                      e.stopPropagation();
+                      if (!e.repeat) tick(item.rolloverId);
+                    }}
+                    aria-label={`Tick ${label || 'banked bet'}`}
+                  />
                   <span className="min-w-0 flex-1 truncate text-zinc-200" data-testid="odds-bank-label">
                     {label || 'Banked bet'}
                   </span>
@@ -176,12 +181,12 @@ export function OddsBox() {
                     {formatOdds(result.odds, 2)}
                     {result.tier && <span className="ml-1 rounded bg-sky-500/15 px-1 text-[10px] font-bold uppercase leading-4 tracking-wide text-sky-200">{result.tier}</span>}
                   </span>
-                </button>
+                </label>
               </li>
             ))}
           </ul>
           {ticked.length > 0 && (
-            <button type="button" className="btn btn-primary mt-2 w-full justify-center" onClick={() => bankInto(ticked, next!)} title="Opens the bet window once: saving puts the bet on each ticked one, with its own banked money" data-testid="odds-bank-many">
+            <button type="button" className="btn btn-primary mt-2 w-full justify-center" onClick={() => bankInto(ticked, next!)} title={ticked.length === 1 ? "Opens this bet's next leg with these odds filled in. Nothing is saved until you save the form." : 'Opens the bet window once: saving puts the bet on each ticked one, with its own banked money'} data-testid="odds-bank-many">
               Add to {ticked.length} banked {ticked.length === 1 ? 'bet' : 'bets'}
             </button>
           )}

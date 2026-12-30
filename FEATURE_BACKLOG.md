@@ -44,18 +44,6 @@ Blocked: waits for statmuse-builder SM-42
 
 A batch from the owner (2026-12-29, Claude chat, 27 numbered notes with pictures of his live apps; the bettracker ones are below, each with its number in that list). His words are in quotes. Pictures are not in the repo: what they showed is written in each item. Choices he made in the chat are written as decided; what Claude chat chose alone is under "Chosen in Claude chat, not yet confirmed by the owner".
 
-### BT-320 — Banked list: a click anywhere on a line ticks it
-**In short:** In "Add to a banked bet", clicking a line only ticks it; nothing opens until the button under the list is pressed.
-**Batch:** G
-**Why (owner, 2026-12-29, note 3, picture of the list under "Add to a banked bet", 17 banked lines each with a tick box):** "clicking anywhere inside a banked bet here just marks them as one of the selected ones i dont wanna go to the banked bet from here im just selecting them".
-**What:**
-1. Where: the list of `src/components/OddsBox.tsx` (BT-260's ticks). Today a click on a line's text opens that bet's next leg at once.
-2. A click anywhere on a line ticks or unticks it, the same as its box. The line no longer opens anything.
-3. The button under the list adds the bet to every ticked line, as today; with one line ticked it does what a click on the line did before. With none ticked it is not there.
-4. Keyboard: Space or Enter on a line ticks it.
-**Tests:** e2e: a click on a line's name ticks it and opens no window; one ticked line plus the button opens that bet's next leg; two ticked add to both.
-**Estimate:** build ~20 min · suite ~3 min
-
 ### BT-321 — "got 6 pts" instead of "got 6 of 2"
 **In short:** The grey words after a pick on part of a game say what he got with the stat's name, like "got 6 pts".
 **Batch:** G

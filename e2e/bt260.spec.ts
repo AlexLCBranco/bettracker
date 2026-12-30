@@ -15,7 +15,10 @@ test('BT-260: two banked bets ticked, one save adds the leg to both, Ctrl+Z take
   await expect(list.getByTestId('odds-bank-many')).toHaveCount(0);
   await list.getByLabel(`Tick ${tag} a`).check();
   await expect(list.getByTestId('odds-bank-many')).toHaveText('Add to 1 banked bet');
-  await list.getByLabel(`Tick ${tag} b`).check();
+  // BT-320: a click on the line's name ticks it too, and opens nothing
+  await list.getByText(`${tag} b`, { exact: true }).click();
+  await expect(list.getByLabel(`Tick ${tag} b`)).toBeChecked();
+  await expect(page.getByRole('dialog', { name: /^Add (rollover|to)/ }).filter({ has: page.getByLabel('Bet text') })).toHaveCount(0);
   await list.getByLabel(`Tick ${tag} c`).check();
   await list.getByLabel(`Tick ${tag} c`).uncheck();
   await page.screenshot({ path: 'test-results/bt260-list.png' });

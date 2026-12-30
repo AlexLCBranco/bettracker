@@ -1,5 +1,5 @@
 // BT-124: the top bar's odds box puts its odds on a banked bet: "Add to a banked bet" lists the banked shots with the
-// total odds each would reach, and a pick opens that shot's next leg with the odds filled in.
+// total odds each would reach, and the ticked one's next leg opens with the odds filled in (BT-320: a click on a line only ticks it).
 import { betsTagged, createBet, expect, saved, test } from './helpers';
 
 const rid = (tag: string, s: string) => `${tag}-${s}`.replace(/[^A-Za-z0-9_-]/g, '');
@@ -13,7 +13,7 @@ test('BT-124: no "Add to a banked bet" with nothing banked', async ({ page }) =>
   await expect(page.getByTestId('odds-bank')).toHaveCount(0);
 });
 
-test('BT-124: the list shows totals, Esc changes nothing, a pick opens the next leg and saving makes a rollover', async ({ page, request, tag }) => {
+test('BT-124: the list shows totals, Esc changes nothing, the ticked line opens its next leg and saving makes a rollover', async ({ page, request, tag }) => {
   // R$ 100 @ 1.55 won and banked (R$ 155); H$ 50 @ 1.30 banked later (H$ 65)
   const older = await createBet(request, { betText: `${tag} older`, stake: 100, odds: 1.55, result: 'won', money: 'real', rolloverId: rid(tag, 'a'), banked: true, placedDate: '2000-01-02', gameDate: '2000-01-02' });
   const newer = await createBet(request, { betText: `${tag} newer`, stake: 50, odds: 1.3, result: 'won', money: 'hypothetical', rolloverId: rid(tag, 'b'), banked: true, placedDate: '2000-01-03', gameDate: '2000-01-03' });
@@ -45,10 +45,24 @@ test('BT-124: the list shows totals, Esc changes nothing, a pick opens the next 
   await expect(list).toBeHidden();
   expect((await betsTagged(request, tag)).length).toBe(2);
 
-  // fractional odds work too: 1/5 = 1.20; the pick opens the older shot's next leg with them
+  // fractional odds work too: 1/5 = 1.20; a click on the older shot's name only ticks it, the button opens its next leg with them
   await box.fill('1/5');
   await page.getByTestId('odds-bank').click();
-  await item(older).click();
+  await expect(list.getByTestId('odds-bank-many')).toHaveCount(0);
+  await item(older).getByTestId('odds-bank-label').click();
+  await expect(item(older).getByRole('checkbox')).toBeChecked();
+  await expect(page.getByRole('dialog', { name: 'Add rollover leg' })).toHaveCount(0);
+  // the keyboard: Enter and Space on the line; another click unticks it
+  await page.keyboard.press('Enter');
+  await expect(item(older).getByRole('checkbox')).not.toBeChecked();
+  await expect(list.getByTestId('odds-bank-many')).toHaveCount(0);
+  await page.keyboard.press('Space');
+  await expect(item(older).getByRole('checkbox')).toBeChecked();
+  await item(older).getByTestId('odds-bank-total').click();
+  await expect(item(older).getByRole('checkbox')).not.toBeChecked();
+  await item(older).getByTestId('odds-bank-label').click();
+  await expect(list).toBeVisible();
+  await list.getByRole('button', { name: 'Add to 1 banked bet' }).click();
   const form = page.getByRole('dialog', { name: 'Add rollover leg' });
   await expect(form).toBeVisible();
   await expect(form.getByLabel('Stake')).toHaveValue('155');

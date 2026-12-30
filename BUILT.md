@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-29
+- BT-320 — A click anywhere on a banked line ticks it (v0.362.2)
+  In the odds box's "Add to a banked bet" list a click on a line, or Space or Enter, only ticks it; the button under the list opens the bet window for the ticked ones.
 - BT-319 — "Ladder death" in the calendar day's top right corner (v0.362.1)
   On the Analytics calendar, how a ladder ended ("1 ladder death") stands in the day's top right corner; the line under the net has only the record and the banked wins.
 - BT-279 — "BOARD" on football bets too (v0.362.0)
