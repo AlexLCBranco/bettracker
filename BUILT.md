@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-29
+- BT-319 — "Ladder death" in the calendar day's top right corner (v0.362.1)
+  On the Analytics calendar, how a ladder ended ("1 ladder death") stands in the day's top right corner; the line under the net has only the record and the banked wins.
 - BT-279 — "BOARD" on football bets too (v0.362.0)
   A football bet whose match is in FootyKit has BOARD after SS and FM: it opens that match's board on the whiteboard, from the row, a leg, the panel, the bets pop-up and the whiteboard's ladder card.
 - "Copy from a bet…" when building a mission's bets (v0.361.0)

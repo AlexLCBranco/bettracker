@@ -44,17 +44,6 @@ Blocked: waits for statmuse-builder SM-42
 
 A batch from the owner (2026-12-29, Claude chat, 27 numbered notes with pictures of his live apps; the bettracker ones are below, each with its number in that list). His words are in quotes. Pictures are not in the repo: what they showed is written in each item. Choices he made in the chat are written as decided; what Claude chat chose alone is under "Chosen in Claude chat, not yet confirmed by the owner".
 
-### BT-319 — Calendar day: "ladder death" sits in the top right corner
-**In short:** On a day of the Analytics calendar, "1 ladder death" moves out of the record line to the day's top right corner.
-**Batch:** G
-**Why (owner, 2026-12-29, note 1, picture of a day cell: "27", "-5,48u", then "4W-8L 1 ladder death 3 banked · 1.59 1.59 1.76" wrapping on two lines):** "ladder death should be placed on the top right corner".
-**What:**
-1. Where: the day cell of the Analytics calendar (`src/components/CalendarView.tsx`, `LadderEnds`).
-2. Every way a ladder ended that day ("1 ladder death", "1 ladder won", "1 ladder cashed") is drawn in the cell's top right corner, level with the day's number, in its own colour as today. It leaves the record line, which then holds the record and the banked wins only.
-3. Its click (opens the ladder) and its hover stay. Nothing is cut with "…": two kinds on one day stack in that corner.
-**Tests:** e2e: a day with a dead ladder shows it in the corner and not in the record line; the click opens the ladder.
-**Estimate:** build ~20 min · suite ~3 min
-
 ### BT-320 — Banked list: a click anywhere on a line ticks it
 **In short:** In "Add to a banked bet", clicking a line only ticks it; nothing opens until the button under the list is pressed.
 **Batch:** G

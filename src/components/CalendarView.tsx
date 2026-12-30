@@ -19,6 +19,7 @@ import { footballDayUrl, nbaSlateUrl, whiteboardDayUrl } from '@/lib/dayLinks';
 import { addMonths, calendarMonth, monthTitle, type CalendarDay } from '@/lib/calendar';
 import { formatDayHeader } from '@/lib/dates';
 import { firstLine } from '@/lib/dayNotes';
+import { endPieces } from '@/lib/ladderEnds';
 import { formatPercent } from '@/lib/stats';
 import type { Bet, Money } from '@/lib/types';
 
@@ -243,6 +244,7 @@ function DayCell({ d, fmt, open, show, note, isOpen, tipUp, listUp, first }: Cel
   // BT-195: pointing at the banked line shows its list in place of the day's tip
   const [listing, setListing] = useState(false);
   const label = formatDayHeader(d.date);
+  const ends = endPieces(d.ends).length;
   const dm = label.replace(/^\w+, /, '');
   const buttons = dayButtons(d.bets + d.ladders, !!note);
   const href: Record<'nba' | 'football' | 'board', { url: string; title: string }> = {
@@ -267,27 +269,30 @@ function DayCell({ d, fmt, open, show, note, isOpen, tipUp, listUp, first }: Cel
         data-open={isOpen ? 'true' : undefined}
       >
         <span className="absolute left-1.5 top-1 text-xs tabular-nums text-zinc-500">{d.day}</span>
-        {/* BT-199: between the day's number and its pending dot */}
-        <span className="absolute left-6 right-4 top-0.5 flex">
+        {/* beside the day's number: the big day (BT-199, the one that gives way), how its ladders ended (BT-319), then the dot of a day with pending bets (BT-92) */}
+        <span className="absolute left-6 right-1.5 top-0.5 flex items-start gap-1">
           <BigDayChip date={d.date} />
+          <span className="ml-auto flex shrink-0 items-start gap-1">
+            <LadderEnds ends={d.ends} stack className="flex flex-col items-end text-[11px] leading-[14px]" />
+            {d.pending > 0 && <span className="mt-1 h-1.5 w-1.5 rounded-full bg-zinc-400" title={`${d.pending} pending`} data-testid="cal-pending" />}
+          </span>
         </span>
-        {/* a day with pending bets (no button says so: kept, BT-92) */}
-        {d.pending > 0 && <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-zinc-400" title={`${d.pending} pending`} data-testid="cal-pending" />}
+        {/* BT-319: the figures stand clear of the corner's lines, as far as the day has room */}
+        {ends > 0 && <span className="min-h-0 shrink" style={{ height: ends * 14 }} aria-hidden />}
         {settled && (
           <>
-            <span className={`text-xl font-semibold leading-[22px] tabular-nums ${netTone(d.net)}`} data-testid="cal-net">
+            <span className={`shrink-0 text-xl font-semibold leading-[22px] tabular-nums ${netTone(d.net)}`} data-testid="cal-net">
               {fmt(d.net!, true)}
             </span>
           </>
         )}
         {/* BT-195: the wins banked that day, beside the record and never in it */}
-        <span className="max-w-full text-center text-[11px] leading-[14px]">
+        <span className="max-w-full shrink-0 text-center text-[11px] leading-[14px]">
           {d.wins + d.losses > 0 && (
             <span className="mr-0.5 whitespace-nowrap text-xs tabular-nums text-zinc-400" data-testid="cal-record">
               {record(d.wins, d.losses)}
             </span>
           )}{' '}
-          <LadderEnds ends={d.ends} />{' '}
           <BankedLine wins={d.banked} className="text-[11px]" testId="cal-banked" onPoint={setListing} />
         </span>
       </button>
