@@ -1,6 +1,6 @@
 'use client';
 
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Fragment, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useApp } from '@/components/AppProvider';
 import { BulkBar } from '@/components/BulkBar';
@@ -302,10 +302,12 @@ function Bets() {
   const [whatIfId, setWhatIfId] = useState<string | null>(null);
   const whatIf = useMemo(() => ({ openId: whatIfId, toggle: (id: string) => setWhatIfId((x) => (x === id ? null : id)), close: () => setWhatIfId(null) }), [whatIfId]);
   // BT-49: the top bar's Banked list places a leg here: ?tab=banked&sel=rollover:<id>&leg=<odds> opens "+ Add leg"
-  // BT-155: `sel` and `leg` are used once, then leave the address (no reload, no request), so a reload or a bookmark selects nothing
+  // BT-155: `sel` and `leg` are used once, then leave the address so a reload or a bookmark selects nothing.
+  // Through the router, never history.replaceState: Next may still be loading this page, and an address changed behind its back made it reload the whole page
   const legParam = params.get('leg');
   // BT-260: `also`: the other ticked shots the same leg goes on
   const alsoParam = params.get('also');
+  const router = useRouter();
   const legDone = useRef<string | null>(null);
   const widen = useWiden();
   useEffect(() => {
@@ -334,8 +336,8 @@ function Bets() {
     q.delete('sel');
     q.delete('leg');
     q.delete('also');
-    window.history.replaceState(null, '', `${window.location.pathname}${q.size ? `?${q}` : ''}`);
-  }, [loaded, legParam, alsoParam, selParam, tabParam, all, rollover, params, setPicked, revealKey, widen]);
+    router.replace(q.size ? `/?${q}` : '/', { scroll: false });
+  }, [loaded, legParam, alsoParam, selParam, tabParam, all, rollover, params, setPicked, revealKey, widen, router]);
 
   // BT-171: "Place" on the whiteboard's planned picks: /?place=<id> opens the bet window with that pick, once
   const placeParam = params.get('place');
@@ -349,8 +351,8 @@ function Bets() {
     else notify('That pick is not on the plan any more', 'error');
     const q = new URLSearchParams(params.toString());
     q.delete('place');
-    window.history.replaceState(null, '', `${window.location.pathname}${q.size ? `?${q}` : ''}`);
-  }, [loaded, placeParam, params, plannedBets, openNew, notify]);
+    router.replace(q.size ? `/?${q}` : '/', { scroll: false });
+  }, [loaded, placeParam, params, plannedBets, openNew, notify, router]);
 
   // BT-45: several rows selected at once (drag, Ctrl / Shift+click, Ctrl+A); the single keyboard row stays as it was
   const [multiRaw, setMulti] = useState<ReadonlySet<string>>(new Set());

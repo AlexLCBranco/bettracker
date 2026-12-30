@@ -2,6 +2,10 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
+## 2026-12-30
+- Opening a bet from a ladder's climb always shows it selected (v0.363.1)
+  Now and then the Bets page loaded a second time and nothing was selected.
+
 ## 2026-12-29
 - BT-322 — "Wolves" everywhere instead of "Timberwolves" (v0.363.0)
   The app writes "Wolves" for Minnesota, and "Fix old bets" (Analytics, Part of game) lists every bet, planned pick and skipped bet that still says "Timberwolves", with one button to rename them.
