@@ -44,18 +44,6 @@ Blocked: waits for statmuse-builder SM-42
 
 A batch from the owner (2026-12-29, Claude chat, 27 numbered notes with pictures of his live apps; the bettracker ones are below, each with its number in that list). His words are in quotes. Pictures are not in the repo: what they showed is written in each item. Choices he made in the chat are written as decided; what Claude chat chose alone is under "Chosen in Claude chat, not yet confirmed by the owner".
 
-### BT-322 — "Wolves" everywhere instead of "Timberwolves"
-**In short:** The team is written "Wolves" everywhere in the app, and old bets that say "Timberwolves" can be renamed in one click.
-**Batch:** G
-**Why (owner, 2026-12-29, note 2, picture of a row "Timberwolves @ Nuggets" with its buttons wrapping):** "can u change everywhere thats written as timberolves to wolves for the sake of space does that break everything". Checked in Claude chat: games are matched by team code and "wolves" is already a known way to write Minnesota (`SHORT` in `src/lib/boxScore.ts`), so nothing breaks.
-**What:**
-1. The name the app writes for MIN is "Wolves" (`TEAMS` / `nbaTeamName` in `src/lib/boxScore.ts`); "Timberwolves" and "Minnesota Timberwolves" stay known ways to write it, so every match by name still finds the team.
-2. Saved bets are never changed silently: "Fix old bets" lists every bet, leg, planned pick and skipped bet whose game, selection or bet text has the word "Timberwolves", with one button that writes "Wolves" in its place (one undo step). Watched marks, links and results keep working, since they go by the team's code.
-3. Players & teams: "Timberwolves" and "Wolves" are one team there without him joining them.
-4. Suggestions in the forms offer "Wolves", not both.
-**Tests:** unit: both names give MIN; the rename's changes for a bet, a leg and a planned pick. e2e: a new game from the panel reads "Wolves @ Nuggets"; "Fix old bets" renames an old one and its watched mark stays.
-**Estimate:** build ~40 min · suite ~4 min
-
 ### BT-323 — Hover "At stake" / "If all win": every bet behind the number
 **In short:** Pointing at the day's "At stake" or "If all win" in the panel lists every bet in it, small, and for "If all win" what each one adds.
 **Batch:** H

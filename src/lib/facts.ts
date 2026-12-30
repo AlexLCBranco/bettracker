@@ -5,6 +5,7 @@
 import { normalize } from './normalize';
 import { readPart } from './part';
 import type { Bet, Leg, LegFacts, MinutesFact } from './types';
+import { toWolves } from './wolves';
 
 const count = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 999;
 /** Seconds played: a game with many overtimes too. */
@@ -51,7 +52,7 @@ export const factsJSON = (f: LegFacts | null | undefined) => {
 
 type Sent = Omit<Leg, 'id'>;
 type Whole = Pick<Bet, 'type' | 'betText' | 'gameDate' | 'part' | 'had'>;
-const words = (s: unknown) => normalize(typeof s === 'string' ? s : '');
+const words = (s: unknown) => normalize(typeof s === 'string' ? toWolves(s) : '');
 /** What makes a leg the pick it is; a solo's part and count are its bet's. */
 const pickKey = (l: Sent, b: Whole, had = true) => JSON.stringify([words(l.sport), words(l.game), words(l.market), words(l.selection), b.gameDate, ...(b.type === 'solo' ? [words(b.betText), readPart(b.part), had ? (b.had ?? null) : ''] : ['', readPart(l.part), had ? (l.had ?? null) : ''])]);
 

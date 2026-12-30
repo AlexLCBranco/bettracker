@@ -10,6 +10,7 @@
 import { ALWAYS_LABELS, isStarterLabel, starterLabels } from './labelStarters';
 import { normalize } from './normalize';
 import { bestSpelling, nameCasing, showGame, tidyGame, tidyNames, tidyUnits, type NameCasing } from './tidy';
+import { toWolves } from './wolves';
 import type { Bet } from './types';
 
 export const FIELDS = ['book', 'sport', 'game', 'market', 'selection', 'betText', 'label', 'league'] as const;
@@ -38,7 +39,8 @@ export function betNames(bets: Bet[]): NameCasing {
 /** A value as suggested (BT-20): one game format, stat units in one form, known names cased properly. */
 function tidyValue(field: Field, value: string, names: NameCasing): string {
   const v = field === 'game' ? tidyGame(value) : field === 'selection' || field === 'market' || field === 'betText' ? tidyUnits(value.trim()) : value.trim();
-  return field === 'book' || field === 'sport' || field === 'label' || field === 'league' ? v : tidyNames(v, names);
+  // BT-322: one name for the team, however the old bets write it
+  return field === 'book' || field === 'sport' || field === 'label' || field === 'league' ? v : toWolves(tidyNames(v, names));
 }
 
 /** `asked`: the leagues missions ask for (BT-301), so a bet's is typed the same way. */

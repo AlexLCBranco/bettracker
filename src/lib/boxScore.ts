@@ -54,7 +54,7 @@ const TEAMS: [tricode: string, city: string, name: string][] = [
   ['ATL', 'Atlanta', 'Hawks'], ['BOS', 'Boston', 'Celtics'], ['BKN', 'Brooklyn', 'Nets'], ['CHA', 'Charlotte', 'Hornets'], ['CHI', 'Chicago', 'Bulls'],
   ['CLE', 'Cleveland', 'Cavaliers'], ['DAL', 'Dallas', 'Mavericks'], ['DEN', 'Denver', 'Nuggets'], ['DET', 'Detroit', 'Pistons'], ['GSW', 'Golden State', 'Warriors'],
   ['HOU', 'Houston', 'Rockets'], ['IND', 'Indiana', 'Pacers'], ['LAC', 'LA', 'Clippers'], ['LAL', 'Los Angeles', 'Lakers'], ['MEM', 'Memphis', 'Grizzlies'],
-  ['MIA', 'Miami', 'Heat'], ['MIL', 'Milwaukee', 'Bucks'], ['MIN', 'Minnesota', 'Timberwolves'], ['NOP', 'New Orleans', 'Pelicans'], ['NYK', 'New York', 'Knicks'],
+  ['MIA', 'Miami', 'Heat'], ['MIL', 'Milwaukee', 'Bucks'], ['MIN', 'Minnesota', 'Wolves'], ['NOP', 'New Orleans', 'Pelicans'], ['NYK', 'New York', 'Knicks'],
   ['OKC', 'Oklahoma City', 'Thunder'], ['ORL', 'Orlando', 'Magic'], ['PHI', 'Philadelphia', '76ers'], ['PHX', 'Phoenix', 'Suns'], ['POR', 'Portland', 'Trail Blazers'],
   ['SAC', 'Sacramento', 'Kings'], ['SAS', 'San Antonio', 'Spurs'], ['TOR', 'Toronto', 'Raptors'], ['UTA', 'Utah', 'Jazz'], ['WAS', 'Washington', 'Wizards'],
 ];
@@ -70,7 +70,7 @@ const SHORT: Record<string, string[]> = {
   ATL: ['atl hawks'], BOS: ['celts', 'cs'], BKN: ['bk', 'brk', 'bkn nets'], CHA: ['cha', 'cho', 'bugs'], CHI: ['chi'],
   CLE: ['cavs'], DAL: ['mavs'], DEN: ['nugs'], DET: ['stons'], GSW: ['dubs', 'gs', 'golden state', 'warriors', 'gsw'],
   HOU: ['rox'], IND: ['indy'], LAC: ['clips', 'la clippers', 'los angeles clippers'], LAL: ['la lakers', 'los angeles lakers', 'lakeshow'], MEM: ['grizz', 'grizzles'],
-  MIA: [], MIL: [], MIN: ['wolves', 'twolves', 't-wolves', 'minny'], NOP: ['pels', 'no', 'nola'], NYK: ['ny', 'ny knicks'],
+  MIA: [], MIL: [], MIN: ['timberwolves', 'minnesota timberwolves', 'twolves', 't-wolves', 'minny'], NOP: ['pels', 'no', 'nola'], NYK: ['ny', 'ny knicks'],
   OKC: ['thunder'], ORL: [], PHI: ['sixers', 'philly', '76ers'], PHX: ['pho'], POR: ['blazers', 'trailblazers', 'trail blazers'],
   SAC: [], SAS: ['sa', 'san antonio'], TOR: ['raps'], UTA: [], WAS: ['wiz', 'wsh'],
 };

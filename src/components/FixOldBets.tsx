@@ -2,7 +2,7 @@
 
 // BT-94: "Fix old bets": bets from before the Part of game field whose text has "2h" / "4q" / "more (…)" in it, each
 // offered its value. Nothing changes without a click; Set (one bet) and Set all (every bet listed) are one undo step
-// each. BT-267: and the bets on a part none of their legs is on. BT-254: over them, the bets saved as Pregame on a part of the game that cannot be, with one button for all. BT-277: and the ones on a game after midnight saved on the next day. Skip hides a bet from the list in this browser (its text only looked alike).
+// each. BT-267: and the bets on a part none of their legs is on. BT-254: over them, the bets saved as Pregame on a part of the game that cannot be, with one button for all. BT-277: and the ones on a game after midnight saved on the next day. BT-322: and everything that says "Timberwolves". Skip hides a bet from the list in this browser (its text only looked alike).
 import { useMemo, useState } from 'react';
 import { useApp } from './AppProvider';
 import { formatDate } from '@/lib/dates';
@@ -10,6 +10,8 @@ import { findOldBets, fixPatch, offTheirLegs, PART_LABEL, partTag, readPart } fr
 import type { Bet } from '@/lib/types';
 import { lateBets, movedMarks, nightText } from '@/lib/gameNight';
 import { wrongPregame } from '@/lib/onlyLive';
+import { asBet } from '@/lib/skippedBets';
+import { findWolves, toWolves, wolvesCount } from '@/lib/wolves';
 import { PartTag } from './PartChips';
 
 const SKIPPED = 'bettracker.partFix.skipped';
@@ -24,7 +26,7 @@ function readSkipped(): Set<string> {
 }
 
 export function FixOldBets() {
-  const { bets, update, undoGroup, notify, nba, watched, changeWatched, gameLinks, addGameLink } = useApp();
+  const { bets, allBets, plannedBets, skippedBets, writeWolves, update, undoGroup, notify, nba, watched, changeWatched, gameLinks, addGameLink } = useApp();
   const [open, setOpen] = useState(false);
   const [skipped, setSkipped] = useState<Set<string>>(() => (typeof window === 'undefined' ? new Set() : readSkipped()));
   const fixes = useMemo(() => findOldBets(bets).filter((f) => !skipped.has(f.bet.id)), [bets, skipped]);
@@ -34,7 +36,10 @@ export function FixOldBets() {
   const [openLegs, setOpenLegs] = useState(false);
   const late = useMemo(() => lateBets(bets, nba.schedule, nba.teams), [bets, nba]);
   const [openLate, setOpenLate] = useState(false);
-  if (!fixes.length && !pregame.length && !offLegs.length && !late.length) return null;
+  const wolves = useMemo(() => findWolves(allBets, plannedBets, skippedBets), [allBets, plannedBets, skippedBets]);
+  const [openWolves, setOpenWolves] = useState(false);
+  const named = wolvesCount(wolves);
+  if (!fixes.length && !pregame.length && !offLegs.length && !late.length && !named) return null;
 
   const toNights = () => {
     const said = `Moved ${late.length} ${late.length === 1 ? 'bet to its' : 'bets to their'} night`;
@@ -76,8 +81,45 @@ export function FixOldBets() {
     localStorage.setItem(SKIPPED, JSON.stringify([...next]));
   };
 
+  /** The texts of a bet that change, as they would read. */
+  const renamed = (b: Pick<Bet, 'betText' | 'legs' | 'ladder'>) => {
+    const texts = [b.betText || b.legs.map((l) => l.selection).filter(Boolean).join(' + '), ...b.legs.map((l) => l.game), ...(b.ladder?.planned ?? []).filter((p) => toWolves(p.selection) !== p.selection).map((p) => `planned: ${p.selection}`)];
+    return [...new Set(texts.filter(Boolean).map(toWolves))].join(' · ');
+  };
+  const wolvesRows = [
+    ...wolves.bets.map(({ bet }) => ({ id: bet.id, date: bet.gameDate || bet.placedDate, text: renamed(bet), kind: '' })),
+    ...wolves.planned.map(({ now }) => ({ id: now.id, date: now.date, text: [now.selection, now.game].filter(Boolean).join(' · '), kind: 'planned' })),
+    ...wolves.skipped.map(({ was }) => ({ id: was.id, date: was.bet.gameDate || was.bet.placedDate, text: renamed(asBet(was)), kind: 'skipped' })),
+  ];
+
   return (
     <div className="mt-4 rounded border border-zinc-800 p-3 text-sm" data-testid="fix-old-bets">
+      {named > 0 && (
+        <div className={fixes.length || offLegs.length || pregame.length || late.length ? 'mb-3 border-b border-zinc-800 pb-3' : ''} data-testid="fix-wolves">
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" className="btn text-xs" aria-expanded={openWolves} onClick={() => setOpenWolves((o) => !o)}>
+              Fix old bets: Timberwolves ({named})
+            </button>
+            <span className="text-xs text-zinc-500">The app writes Wolves now; these still say Timberwolves.</span>
+            {openWolves && (
+              <button type="button" className="btn btn-primary ml-auto text-xs" onClick={writeWolves}>
+                Write Wolves in all {named}
+              </button>
+            )}
+          </div>
+          {openWolves && (
+            <ul className="mt-3 divide-y divide-zinc-800">
+              {wolvesRows.map((r) => (
+                <li key={r.id} className="flex items-start gap-3 py-1.5" data-testid="fix-wolves-row">
+                  <span className="w-24 shrink-0 text-xs text-zinc-500">{r.date ? formatDate(r.date) : ''}</span>
+                  <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{r.text}</span>
+                  {r.kind && <span className="shrink-0 text-xs text-zinc-500">{r.kind}</span>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
       {late.length > 0 && (
         <div className={fixes.length || offLegs.length || pregame.length ? 'mb-3 border-b border-zinc-800 pb-3' : ''} data-testid="fix-night">
           <div className="flex flex-wrap items-center gap-2">

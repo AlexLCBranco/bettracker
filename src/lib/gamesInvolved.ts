@@ -4,6 +4,7 @@
 // "A vs B" equals "B vs A"; games typed differently beyond that stay two rows.
 
 import { normalize } from './autocomplete';
+import { teamIndex, teamOf } from './boxScore';
 import { rowBets, type BetRow } from './dutch';
 import { linksFor, type GameLink } from './gameLinks';
 import { profit, profitMoney } from './money';
@@ -12,12 +13,19 @@ import { dayGroups, displayGame, type DayGroup } from './table';
 import { gameTeams, tidyGame, type NameCasing } from './tidy';
 import type { Bet, Money } from './types';
 
+let nbaTeams: Map<string, string> | undefined;
+/**
+ * BT-322: "Wolves" against an NBA team is "timberwolves" in a key, so both names are one game. The old name is the one kept:
+ * SelfChat's rambles hang on these keys (src/lib/ramble.ts). Against anyone else it is Wolverhampton.
+ */
+const sideKey = (side: string, other: string) => (side === 'wolves' && teamOf((nbaTeams ??= teamIndex()), other) ? 'timberwolves' : side);
+
 /** The key a game is matched by: tidied, case and accents ignored, its two sides in a fixed order. "" for no game. */
 export function gameMatchKey(game: string): string {
   const t = tidyGame(game);
   if (!t) return '';
-  const teams = gameTeams(t);
-  if (teams.length === 2) return teams.map(normalize).sort().join(' vs ');
+  const teams = gameTeams(t).map(normalize);
+  if (teams.length === 2) return teams.map((x, i) => sideKey(x, teams[1 - i]!)).sort().join(' vs ');
   return normalize(t);
 }
 

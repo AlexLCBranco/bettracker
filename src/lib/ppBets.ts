@@ -10,6 +10,7 @@ import { normalize } from './normalize';
 import { withVoidParts, type PPBatch, type PPLeg, type PPLegResult } from './pp';
 import { applyChange, beforeOf, betResultChanges, legResultChanges, type SettleChange } from './settle';
 import type { Bet, Leg, Result } from './types';
+import { toWolves } from './wolves';
 
 /** What can be ticked: a leg, or one part of a combo. A whole combo is every part that still counts. */
 export interface Pick1 {
@@ -127,7 +128,7 @@ type BetLeg = Pick<Leg, 'selection'>;
  * whose text was changed is the one in the same place while the bet still has as many legs and no other ref has it.
  */
 export function refLegs(source: PPLegsSource, legs: BetLeg[]): (number | null)[] {
-  const is = (i: number, r: PPLegRef) => !!legs[i] && normalize(legs[i]!.selection) === normalize(r.text);
+  const is = (i: number, r: PPLegRef) => !!legs[i] && normalize(toWolves(legs[i]!.selection)) === normalize(toWolves(r.text));
   const named = source.refs.map((r) => {
     if (is(r.at, r)) return r.at;
     const i = legs.findIndex((_, j) => is(j, r));

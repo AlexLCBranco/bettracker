@@ -9,6 +9,7 @@ import type { BetForm } from '@/lib/form';
 import { latestGate } from '@/lib/latest';
 import { loadWhenQuiet, REFRESH_MIN_MS, refreshGate } from '@/lib/refresh';
 import { tidyBet, type NameCasing } from '@/lib/tidy';
+import { findWolves, wolvesCount } from '@/lib/wolves';
 import { asBet, SKIP_RESULT_LABEL, type SkippedBet } from '@/lib/skippedBets';
 import { formFromSkip } from '@/lib/skipForm';
 import type { Bet, BetInput, Ladder, LadderAdd, Money, PlannedBet, PlannedPick } from '@/lib/types';
@@ -332,6 +333,8 @@ interface AppCtx {
   /** BT-146: the skipped bets, H$ ones at today's 1u like the bets. Each change is one undo step; `was`: the one being changed. */
   skippedBets: SkippedBet[];
   saveSkippedBet(x: SkippedBet, was?: SkippedBet): void;
+  /** BT-322: writes "Wolves" in place of "Timberwolves" on every bet, planned pick and skipped bet, in one undo step. */
+  writeWolves(): void;
   removeSkippedBet(x: SkippedBet): void;
   planOpen: boolean;
   setPlanOpen(open: boolean): void;
@@ -1067,6 +1070,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
     },
     [history, putSkipped, notify],
   );
+  // BT-322: from the skipped bets as stored: the ones shown have their stake at today's 1u
+  const writeWolves = useCallback(() => {
+    const fix = findWolves(allBets, plannedBets, skipped);
+    const n = wolvesCount(fix);
+    const said = `"Wolves" written in ${n} ${n === 1 ? 'place' : 'places'}`;
+    void history
+      .group(said, undefined, () =>
+        Promise.all([
+          ...fix.bets.map(({ bet, patch }) => update(bet.id, patch, {}).catch(() => undefined)),
+          ...fix.planned.map(({ was, now }) => (history.record({ label: said, revert: () => putPlanned(now.id, was, now) }), putPlanned(now.id, now, was))),
+          ...fix.skipped.map(({ was, now }) => (history.record({ label: said, revert: () => putSkipped(now.id, was, now) }), putSkipped(now.id, now, was))),
+        ]),
+      )
+      .then(() => notify(said, 'ok', true));
+  }, [history, update, putPlanned, putSkipped, notify, allBets, plannedBets, skipped]);
   const removeSkippedBet = useCallback(
     (x: SkippedBet) => {
       const label = `Skipped bet removed: ${describe(asBet(x))}`;
@@ -1750,6 +1768,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     removePlannedBet,
     skippedBets,
     saveSkippedBet,
+    writeWolves,
     removeSkippedBet,
     planOpen,
     setPlanOpen,

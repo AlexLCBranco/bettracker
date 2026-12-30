@@ -7,6 +7,7 @@ import { countsOf, pickText } from './had';
 import { minutesText } from './minutes';
 import { isFootball } from './tidy';
 import type { Bet, Leg, Result } from './types';
+import { toWolves } from './wolves';
 
 /** A leg with its own words, part and result: a solo's are its bet's. */
 export const ownLeg = (b: Bet, i: number): Leg => {
@@ -19,7 +20,9 @@ export const onAssists = (leg: Pick<Leg, 'selection' | 'market' | 'sport'>) => !
 
 /** The quieter lines under "What happened"; none before the game. BT-281: the minutes after the bet stand with the numbers. */
 export function extraLines(leg: Pick<Leg, 'facts' | 'part' | 'minIn' | 'timeLeft'>): string[] {
-  const { box = [], pot } = leg.facts ?? {};
+  const { pot } = leg.facts ?? {};
+  // BT-322: the app's own words, some read before the team's name changed
+  const box = (leg.facts?.box ?? []).map(toWolves);
   const said = [...(pot == null ? [] : [`${pot} potential assists`]), minutesText(leg)].filter(Boolean).join(' · ');
   if (!said) return box;
   return box.length ? box.map((l, i) => (i ? l : `${l} · ${said}`)) : [said];

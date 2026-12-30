@@ -4,6 +4,7 @@
 
 import { normalize } from './autocomplete';
 import type { Bet } from './types';
+import { toWolves } from './wolves';
 
 export interface GameLink {
   /** The game's normalized text (`gameKey`). */
@@ -18,6 +19,8 @@ export interface GameLink {
 export const MAX_LINKS_PER_GAME = 2;
 
 export const gameKey = (game: string) => normalize(game.trim());
+/** BT-322: a link pasted on a "Timberwolves" game is the "Wolves" one's too, whichever way it was saved. */
+const sameGame = (link: GameLink, key: string) => normalize(toWolves(link.game)) === normalize(toWolves(key));
 
 /** The site of a pasted address, or null when it is not a valid http(s) URL. */
 export function siteOf(text: string): { site: string; name: string; url: string } | null {
@@ -52,7 +55,7 @@ export function linksFor(links: GameLink[], game: string, date: string): GameLin
   const k = gameKey(game);
   if (!k) return [];
   const order = (s: string) => (s === 'hoopsjunkie' ? 0 : s === 'sofascore' ? 1 : 2);
-  return links.filter((l) => l.game === k && l.date === date).sort((a, b) => order(a.site) - order(b.site) || a.site.localeCompare(b.site));
+  return links.filter((l) => l.date === date && sameGame(l, k)).sort((a, b) => order(a.site) - order(b.site) || a.site.localeCompare(b.site));
 }
 
 /** Every game's links for a row's bets (each bet's games on its game date), each link once. */
@@ -79,8 +82,10 @@ export function addLink(links: GameLink[], game: string, date: string, text: str
   if (!s) return { ok: false, error: 'Not a web address: paste a link starting with https://' };
   const k = gameKey(game);
   if (!k) return { ok: false, error: 'Add the game first' };
-  const link: GameLink = { game: k, date, site: s.site, url: s.url };
-  const mine = linksFor(links, game, date).filter((l) => l.site !== s.site);
+  const on = linksFor(links, game, date);
+  // in the place of the one it replaces, under the name that one was saved with
+  const link: GameLink = { game: on.find((l) => l.site === s.site)?.game ?? k, date, site: s.site, url: s.url };
+  const mine = on.filter((l) => l.site !== s.site);
   if (mine.length >= MAX_LINKS_PER_GAME) return { ok: false, error: `Up to ${MAX_LINKS_PER_GAME} links per game: remove one first` };
-  return { ok: true, link, links: [...links.filter((l) => !(l.game === k && l.date === date && l.site === s.site)), link] };
+  return { ok: true, link, links: [...links.filter((l) => !(l.game === link.game && l.date === date && l.site === s.site)), link] };
 }

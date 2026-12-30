@@ -12,6 +12,7 @@ import { oddsFromText, ownStake, profit, profitMoney } from './money';
 import type { PPBatch } from './pp';
 import { hitRow, type HitRow } from './ppStats';
 import type { Bet, Leg, Money, Result } from './types';
+import { toWolves } from './wolves';
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -190,7 +191,7 @@ export interface PickResult {
 
 /** The pick a leg was made from (a leg has no id of it): its selection says so, or, edited since, all the rest. */
 function pickOf(leg: Leg, picks: MissionPick[]): MissionPick | null {
-  const same = (a: string, b: string) => normalize(a) === normalize(b);
+  const same = (a: string, b: string) => normalize(toWolves(a)) === normalize(toWolves(b));
   let best: { pick: MissionPick | null; score: number } = { pick: null, score: 0 };
   for (const pick of picks) {
     const [game, market, odds] = [same(pick.game, leg.game), same(pick.market, leg.market), oddsFromText(pick.odds) === leg.odds];

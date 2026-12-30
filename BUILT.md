@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-29
+- BT-322 — "Wolves" everywhere instead of "Timberwolves" (v0.363.0)
+  The app writes "Wolves" for Minnesota, and "Fix old bets" (Analytics, Part of game) lists every bet, planned pick and skipped bet that still says "Timberwolves", with one button to rename them.
 - BT-321 — "got 6 pts" instead of "got 6 of 2" (v0.362.3)
   After a pick on part of a game the grey words say what he got with the pick's own word for the stat; an under still says its "max".
 - BT-320 — A click anywhere on a banked line ticks it (v0.362.2)
