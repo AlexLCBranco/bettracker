@@ -70,6 +70,19 @@ Blocked: waits for calendarkit CK-201. Checked 2026-12-31: CK-201 is still plann
 **Tests:** e2e: the overflow walk at the three widths, in the full check.
 **Estimate:** build ~90 min · suite ~5 min
 
+### BT-352 — Put bets already logged on a mission, from the Missions page
+**In short:** A mission's card can take several bets and dutches from the log at once, each with the stake it has on the mission, without leaving the Missions page.
+**Why (owner, 2026-12-31, Claude Code chat, "i should be able to do this from the misions tab man add this to the list"):** he had four settled H$ bets of 1.000 each in the log (two solos, two dutches) and wanted them on an H$ mission of 2.000 at Old Book as 500 each. He opened "Build" for it, which cannot do it: it combines picks and takes no dutch. Today it means duplicating each bet on the Bets page, setting the stake, both dates and the result again, and adding the dutches on the card one by one before they are settled.
+**What:**
+1. A button on the card of a mission that bets count for (not a deposit mission): "Add logged bets…". It opens a list of the log's bets with a search box and ticks, newest first; a dutch is one row, settled ones are there too.
+2. Each ticked row has a stake box. A dutch takes one total, split over its sides in the proportions it was logged with. The window shows what the ticked bets add up to beside what the mission still needs.
+3. The bets land on the mission as copies with that stake: odds, legs, placed date, game date, results and labels come from the original, so nothing is typed or settled again. The bets copied from are not changed.
+4. A row the mission would refuse says why before saving, in the rule's own words (`missReasons`), each split of a dutch by itself.
+5. Everything saved in one go is one undo step.
+**Watch out for:** a copy of a won bet must not be banked by itself (`bankOnWin` off, as `takeOut` in `src/components/MissionBets.tsx` does), and a copy on an H$ mission has `source` of kind `mission`, so it is in no total of the log (BT-312). A mission with a start or due hour goes by when a bet was saved (BT-310): a copy made later must go by the original's `createdAt`, or it is refused.
+**Chosen by Claude, not yet confirmed by the owner:** copies, not moving the originals (he said "lets say i put 500 on each of these" while the originals stay at 1u); H$ missions only at first, because a copy on a real or bonus mission would be a second bet in the log and count twice in the totals. "Add a bet by hand" stays as it is.
+**Tests:** unit: a dutch's total split in its own proportions, a cash-out copied at another stake, the refusal of one split only. e2e: an H$ mission of 2000 and four settled bets of 1000 (two solos, two dutches), all ticked at 500, gives 2000 of 2000 and "Claim"; the log and its totals are unchanged; one Undo takes all of it back.
+
 ## Held (needs the owner's "go"; never built from "build the backlog")
 
 ### BT-294 — A mission's target and reward in units
