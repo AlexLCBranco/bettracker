@@ -30,21 +30,6 @@ A batch from the owner (2026-12-29, Claude chat, 27 numbered notes with pictures
 
 A batch from the owner (2026-12-31, Claude chat, 24 numbered notes with pictures of his live apps; the bettracker ones are below, each with its number in that list). His words are in quotes. Pictures are not in the repo: what they showed is written in each item. Choices he made in the chat are written as decided; what Claude chat chose alone is under "Chosen in Claude chat, not yet confirmed by the owner" in the item.
 
-### BT-337 — Football bets on a half: the form speaks football, with the scoreline
-**In short:** On a football bet the "Had coming in" and "What happened" boxes take a scoreline ("1-0") and their hints stop talking about points.
-**Batch:** A
-**Why (owner, 2026-12-31, note 3, "for soccer 2h goals it has to be dynamic i dont know if its planned to be built or already built by now anyway im thinking like scoreline makes sense here for 2h soccer shit"):** the picture showed the bet window on "Brighton 2h G" (Sport Soccer, Market "2h G", part of game 2H) with "Had coming in" showing 26, "What happened" showing "24 pts" and the hint "The number in the 2H; for the whole game write \"28 total\"". Not built and not planned before this item.
-**What:**
-1. Where: `BetFormModal.tsx` and the other places that draw these two boxes (BT-207, BT-257), when the bet's sport is football.
-2. "Had coming in" becomes "Score coming in" and takes a scoreline, home first: "1-0". Its placeholder is "0-0".
-3. "What happened" takes a scoreline too: its placeholder is "2-1" and its hint reads "The final score, home first".
-4. The row reads the two together: "Brighton 2h G · was 0-1 → 1-2" and, for a team-goals market ("G", "2h G", "2G"), says what the team needed and got in that part ("needed 1 in the 2H · scored 1").
-5. Part of game chips on a football bet are Full game · 1H · 2H · ET · More; the quarters and OT are not offered. Bets already saved keep what they have.
-6. Where the app already reads a football final score by itself, it fills the box the same way it fills an NBA number; where it does not, nothing is fetched new in this item.
-**Chosen in Claude chat, not yet confirmed by the owner:** the label "Score coming in", the placeholders and the hint text; "ET" for extra time.
-**Tests:** unit: scoreline parser ("1-0", "1 - 0", "1x0"), needed/got for a team-goals market per part. e2e: a football 2H bet shows the football labels and the row line; an NBA bet is unchanged.
-**Estimate:** build ~40 min · suite ~3 min
-
 ### BT-338 — Bet window: put this bet on a banked bet as its closer
 **In short:** A button in the normal bet window opens the banked list and turns the bet being typed into a banked bet's closer, keeping what is typed.
 **Batch:** A

@@ -104,7 +104,7 @@ export function QuickAdd() {
       // BT-94: an "@2h" ending
       part: p.part ?? ('full' as const),
       timeLeft: p.timeLeft ?? '',
-      had: p.had == null ? '' : String(p.had),
+      had: p.scoreIn ?? (p.had == null ? '' : String(p.had)),
       minIn: p.minIn == null ? '' : String(p.minIn),
       // BT-17: a solo, or a combination with its legs; never a combination without legs (the last-used type)
       type: legs ? ('combination' as const) : ('solo' as const),

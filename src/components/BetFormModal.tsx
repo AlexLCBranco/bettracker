@@ -668,13 +668,13 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
             </select>
           </L>
           <L label="Actual" className={LEG_BOX.actual}>
-            <input className="field" value={l.actual} onChange={(e) => setLeg(i, { actual: e.target.value })} placeholder="11, 111-112" aria-label={`Leg ${i + 1} actual`} />
+            <input className="field" value={l.actual} onChange={(e) => setLeg(i, { actual: e.target.value })} placeholder={isFootball(l.sport) ? '2-1' : '11, 111-112'} aria-label={`Leg ${i + 1} actual`} />
           </L>
         </div>
         <BetsBefore list={before.get(`leg${i}`)} />
         {/* BT-94: the leg's part of the game */}
         <div className="flex flex-wrap items-center gap-2">
-          <PartChips small part={l.part} timeLeft={l.timeLeft} label={`Leg ${i + 1} part of game`} onChange={(part, timeLeft) => setLeg(i, { part, timeLeft })} had={l.had} onHad={(had) => setLeg(i, { had })} minIn={l.minIn} onMin={isFootball(l.sport) ? undefined : (minIn) => setLeg(i, { minIn })} estimated={estimated(l.selection)} />
+          <PartChips small football={isFootball(l.sport)} part={l.part} timeLeft={l.timeLeft} label={`Leg ${i + 1} part of game`} onChange={(part, timeLeft) => setLeg(i, { part, timeLeft })} had={l.had} onHad={(had) => setLeg(i, { had })} minIn={l.minIn} onMin={isFootball(l.sport) ? undefined : (minIn) => setLeg(i, { minIn })} estimated={estimated(l.selection)} />
           <label className="flex items-center gap-1 text-xs text-zinc-400">
             League
             <Autocomplete className="field w-36 py-0.5 text-xs" value={l.league ?? ''} onChange={(v) => setLeg(i, { league: v })} getSuggestions={(q) => suggestFor('league', q, l.sport)} aria-label={`Leg ${i + 1} league`} />
@@ -1176,7 +1176,7 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
         {/* not a <label>: a click on its caption would press the first chip */}
         <div className="flex min-w-0 flex-col gap-1">
           <span className="text-xs text-zinc-400">Part of game</span>
-          <PartChips {...(partLegs ? { ...partLegs, fromLegs: partLegs } : { part: f.part, timeLeft: f.timeLeft })} onChange={(part, timeLeft) => setF((x) => ({ ...x, part, timeLeft }))} had={f.had} onHad={onePick(f) ? (had) => set('had', had) : undefined} minIn={f.minIn} onMin={onePick(f) && !isFootball(f.sport) ? (minIn) => set('minIn', minIn) : undefined} estimated={estimated(f.selection)} />
+          <PartChips football={f.type === 'solo' || !filled.length ? isFootball(f.sport) : filled.every((l) => isFootball(l.sport))} {...(partLegs ? { ...partLegs, fromLegs: partLegs } : { part: f.part, timeLeft: f.timeLeft })} onChange={(part, timeLeft) => setF((x) => ({ ...x, part, timeLeft }))} had={f.had} onHad={onePick(f) ? (had) => set('had', had) : undefined} minIn={f.minIn} onMin={onePick(f) && !isFootball(f.sport) ? (minIn) => set('minIn', minIn) : undefined} estimated={estimated(f.selection)} />
         </div>
 
         {/* BT-27: a label chip and what actually happened (a combination's actuals are on its legs) */}
@@ -1204,7 +1204,7 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
           {f.type === 'solo' && (
             <L label="What happened">
               <span className="relative block">
-                <input className="field" value={f.actual} onChange={(e) => set('actual', e.target.value)} placeholder="24 pts" aria-label="What happened" />
+                <input className="field" value={f.actual} onChange={(e) => set('actual', e.target.value)} placeholder={isFootball(f.sport) ? '2-1' : '24 pts'} aria-label="What happened" />
                 {/* 2026-12-05: a selection that is a line ("Shai 30+") offers to settle the bet from what happened */}
                 {settleAs && (
                   <button type="button" tabIndex={-1} className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded border border-zinc-700 bg-zinc-900 px-1.5 text-[11px] text-zinc-300 hover:text-white" title={`${f.selection} with ${f.actual}: set the result to ${RESULT_LABEL[settleAs]}`} onClick={() => set('result', settleAs)} data-testid="settle-from-actual">
@@ -1212,7 +1212,7 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
                   </button>
                 )}
               </span>
-              <ActualHint leg={{ selection: pickText(f.selection, f.betText), actual: f.actual, part: f.part, had: soloHad, result: f.result }} />
+              <ActualHint leg={{ selection: pickText(f.selection, f.betText), actual: f.actual, part: f.part, had: soloHad, result: f.result, sport: f.sport }} />
             </L>
           )}
         </div>

@@ -40,7 +40,7 @@ export function asLegs(b: Bet): LegInput[] {
       actual: l?.actual ?? '',
       part: b.part ?? 'full',
       timeLeft: b.timeLeft ?? '',
-      ...hadMark(b.had, l?.minIn),
+      ...hadMark(b.had, l?.minIn, l?.scoreIn),
       ...leagueMark(l?.league),
       ...spotMark(l?.spot),
       ...(b.overtime ? { overtime: b.overtime } : {}),
@@ -129,6 +129,7 @@ export interface NewLeg {
   timeLeft?: string;
   had?: number | null;
   minIn?: number | null;
+  scoreIn?: string | null;
   league?: string;
   spot?: string;
   noBrainer?: boolean;
@@ -147,7 +148,7 @@ const priceOf = (l: NewLeg): { odds: number; fullOdds?: number } => (l.result ==
 /** The rung with one more leg: the odds multiply, the stake stays. */
 export const withLeg = (rung: Bet, leg: NewLeg) => withNewLegs(rung, [leg]);
 
-const typedLeg = (leg: NewLeg): LegInput => ({ sport: leg.sport ?? '', game: leg.game ?? '', market: leg.market ?? '', selection: leg.selection.trim(), odds: leg.odds, result: leg.result ?? 'pending', actual: leg.actual ?? '', part: leg.part ?? 'full', timeLeft: leg.timeLeft ?? '', ...hadMark(leg.had, leg.minIn), ...leagueMark(leg.league), ...spotMark(leg.spot), ...legMark(readOvertime(leg.overtime, leg.result ?? 'pending')), ...nbMark(leg.noBrainer) });
+const typedLeg = (leg: NewLeg): LegInput => ({ sport: leg.sport ?? '', game: leg.game ?? '', market: leg.market ?? '', selection: leg.selection.trim(), odds: leg.odds, result: leg.result ?? 'pending', actual: leg.actual ?? '', part: leg.part ?? 'full', timeLeft: leg.timeLeft ?? '', ...hadMark(leg.had, leg.minIn, leg.scoreIn), ...leagueMark(leg.league), ...spotMark(leg.spot), ...legMark(readOvertime(leg.overtime, leg.result ?? 'pending')), ...nbMark(leg.noBrainer) });
 
 /** These legs on the rung being played, whether it is one bet or a dutch (BT-197): what each of its bets becomes. */
 export function legsOnRung(chain: Bet[], added: NewLeg[]): RungPatches {

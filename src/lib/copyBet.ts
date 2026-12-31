@@ -231,6 +231,7 @@ export function copyLegs(from: PickSource): (Omit<NewLeg, 'odds'> & { odds: numb
     part: l.part,
     timeLeft: l.timeLeft,
     had: l.had,
+    scoreIn: l.scoreIn,
     league: l.league,
     spot: l.spot,
     noBrainer: l.noBrainer,

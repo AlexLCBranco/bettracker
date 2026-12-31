@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-31
+- BT-337 — Football bets on a half: the form speaks football, with the scoreline (v0.379.0)
+  On a football bet the boxes take scores ("0-1", home first), the parts are 1H, 2H, ET and More, and the row says "was 0-1 → 1-2 · needed 1 in the 2H · scored 1".
 - BT-336 — Settling a pick settles the same pick everywhere (v0.378.0)
   Won, Lost or Void on a bet or leg is set on every other open bet and leg on that same pick; the notice names them and one Undo takes it all back.
 - BT-335 — A loud warning on a spot you keep losing (v0.377.0)

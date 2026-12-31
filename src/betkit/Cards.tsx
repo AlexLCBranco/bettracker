@@ -58,7 +58,7 @@ function CashoutLine({ c }: { c: CardCashout }) {
 export const Extras = ({ of }: { of: { extras?: string[] } }) => of.extras?.map((l) => <span key={l} className="block w-full text-[11px] font-normal leading-4 text-zinc-500" data-testid="card-extras">{l}</span>);
 
 /** What happened, after the pick: BT-288's "got 1 pts · 11 → 12" has an arrow of its own. */
-export const afterPick = (actual: string, before = '') => (/^got \d/.test(actual) ? `${before}${actual}` : `→ ${actual}`);
+export const afterPick = (actual: string, before = '') => (/^(?:got|was) \d/.test(actual) ? `${before}${actual}` : `→ ${actual}`);
 
 /** BT-186: a card's lines as drawn: a ladder's dutch rung above its splits. */
 export const drawnLines = (card: BetCard) => card.lines.flatMap((l) => (l.rung ? [l.rung, l] : [l]));

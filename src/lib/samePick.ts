@@ -41,7 +41,7 @@ function pickOf(b: Bet, l: Leg, teams: Map<string, string>, sides: Set<string>, 
   const part = said?.part ?? (typed === 'full' && /\bmore\b/i.test(text) ? 'more' : typed);
   // "More" counts from the moment it was placed: the same pick only from the same moment
   const left = on.timeLeft?.trim() || said?.timeLeft;
-  const from = part !== 'more' ? '' : left ? normalize(left) : on.had != null ? `had ${on.had}` : l.id;
+  const from = part !== 'more' ? '' : left ? normalize(left) : on.had != null ? `had ${on.had}` : l.scoreIn ? `at ${l.scoreIn}` : l.id;
   const day = b.gameDate || b.placedDate;
   const games = legsGames([l], day).map((g) => g.key);
   const sport = sportKey(l.sport);

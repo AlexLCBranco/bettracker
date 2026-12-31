@@ -126,7 +126,7 @@ export function minutesOn(box: BoxScore, player: BoxPlayer, on: GamePart | undef
   // BT-290: never the end of the game, which is no moment of it
   const at = by == null ? null : Math.min(Math.round(by), startOf(box.periods + 1) - 1);
   if (part === 'more') return by == null ? game : { ...game, in: mins(0, by), at };
-  if (part === 'ot' && box.periods < 5) return game;
+  if ((part === 'ot' && box.periods < 5) || part === 'et') return game;
   const [first, last] = part === 'ot' ? [5, box.periods] : part === '1h' ? [1, 2] : part === '2h' ? [3, 4] : [Number(part[0]), Number(part[0])];
   const [from, to] = [startOf(first), startOf(last + 1)];
   // saved while that part was on; after it, it was only written down late

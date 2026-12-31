@@ -312,7 +312,7 @@ export function readPlayer(line: PlayerLine, boxes: BoxScore[]): PlayerRead {
   const words = at.map((i) => WORD[STATS[i]!]).join('+');
   let value: number | null;
   // the periods it counts; null: the whole game. After the bet ("More") nothing else is known
-  const on: [number, number] | null = part === 'full' || part === 'more' ? null : part === 'ot' ? [5, box.periods] : part === '1h' ? [1, 2] : part === '2h' ? [3, 4] : [Number(part[0]), Number(part[0])];
+  const on: [number, number] | null = part === 'full' || part === 'more' || part === 'et' ? null : part === 'ot' ? [5, box.periods] : part === '1h' ? [1, 2] : part === '2h' ? [3, 4] : [Number(part[0]), Number(part[0])];
   if (part === 'full') value = game;
   else if (part === 'more') value = line.had == null ? null : game - line.had;
   else value = on && (part !== 'ot' || box.periods > 4) ? inPeriods(...on) : null;

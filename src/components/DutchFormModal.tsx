@@ -33,8 +33,9 @@ import { useOffPlan } from './OffPlan';
 import { useDropOriginal } from './DropOriginal';
 import { OvertimePicker } from './OvertimePicker';
 import { MIN_TITLE } from '@/lib/minutes';
-import { PartChips } from './PartChips';
-import { PART_LABEL, PARTS, type GamePart } from '@/lib/part';
+import { cameIn, PartChips } from './PartChips';
+import { isFootball } from '@/lib/tidy';
+import { PART_LABEL, partsFor, type GamePart } from '@/lib/part';
 import { dutchMarket, followsSelections, withoutMarkets } from '@/lib/dutchMarket';
 import { FORM_WINDOW, FormBar } from './FormBar';
 import { TwiceLine, TwiceTick } from './TwiceTick';
@@ -306,6 +307,7 @@ function Body() {
         {...draftPart(d, l, shared)}
         own={!!l.part}
         had={l.had}
+        football={isFootball(l.sport || d.sport)}
         minIn={l.minIn}
         onMin={(minIn) => onPick({ minIn })}
         label={label}
@@ -433,7 +435,7 @@ function Body() {
         {/* BT-231: once for every split; not a <label>: a click on its caption would press the first chip */}
         <div className="flex min-w-0 flex-col gap-1">
           <span className="text-xs text-zinc-400">Part of game (every split)</span>
-          <PartChips part={d.part} timeLeft={d.timeLeft} onChange={(part, timeLeft) => setD((x) => ({ ...x, part, timeLeft }))} />
+          <PartChips football={isFootball(d.sport)} part={d.part} timeLeft={d.timeLeft} onChange={(part, timeLeft) => setD((x) => ({ ...x, part, timeLeft }))} />
         </div>
 
         <table className="w-full text-sm" aria-label="Bets to log">
@@ -780,19 +782,19 @@ function ChipsField({ chips, filled, onChange, suggest, openList, label, noun }:
 }
 
 /** BT-231: a split's part of the game (grey while it is the dutch's), and what the player had coming in. */
-function PartCell(props: { part: GamePart; timeLeft: string; own: boolean; had?: string; minIn?: string; onMin(m: string): void; label: string; onPart(p: GamePart): void; onTimeLeft(t: string): void; onHad(h: string): void }) {
+function PartCell(props: { football: boolean; part: GamePart; timeLeft: string; own: boolean; had?: string; minIn?: string; onMin(m: string): void; label: string; onPart(p: GamePart): void; onTimeLeft(t: string): void; onHad(h: string): void }) {
   const { part, label } = props;
   return (
     <span className="flex flex-wrap items-center gap-1">
       <select className={`field w-20 py-0.5 text-xs ${props.own ? '' : 'text-zinc-500'}`} value={part} onChange={(e) => props.onPart(e.target.value as GamePart)} aria-label={`${label} part of game`} title={props.own ? 'Its own part of the game' : 'Follows the part of game above'}>
-        {PARTS.map((p) => (
+        {partsFor(props.football, part).map((p) => (
           <option key={p} value={p}>
             {PART_LABEL[p]}
           </option>
         ))}
       </select>
-      {part === 'more' && <input className="field py-0.5 text-xs" value={props.timeLeft} onChange={(e) => props.onTimeLeft(e.target.value)} placeholder="5 min left in 3Q" aria-label={`${label} time left`} maxLength={60} />}
-      {part !== 'full' && <input className="field w-12 py-0.5 text-xs" inputMode="decimal" value={props.had ?? ''} onChange={(e) => props.onHad(e.target.value)} placeholder="had" title="Had coming in: what the player already had when you placed it, in the stat of the bet" aria-label={`${label} had coming in`} maxLength={6} />}
+      {part === 'more' && <input className="field py-0.5 text-xs" value={props.timeLeft} onChange={(e) => props.onTimeLeft(e.target.value)} placeholder={props.football ? '20 min left in 2H' : '5 min left in 3Q'} aria-label={`${label} time left`} maxLength={60} />}
+      {part !== 'full' && <input className="field w-12 py-0.5 text-xs" inputMode={cameIn(props.football).inputMode} value={props.had ?? ''} onChange={(e) => props.onHad(e.target.value)} placeholder={props.football ? '0-0' : 'had'} title={`${cameIn(props.football).name}: ${cameIn(props.football).title}`} aria-label={`${label} ${cameIn(props.football).name.toLowerCase()}`} maxLength={7} />}
       {part === 'more' && <input className="field w-12 py-0.5 text-xs" inputMode="decimal" value={props.minIn ?? ''} onChange={(e) => props.onMin(e.target.value)} placeholder="min" title={`Min coming in: ${MIN_TITLE}`} aria-label={`${label} min coming in`} maxLength={4} />}
     </span>
   );

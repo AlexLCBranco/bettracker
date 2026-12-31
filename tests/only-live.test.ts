@@ -15,7 +15,7 @@ const saved = (over: Partial<BetForm>) => {
 
 describe('BT-254: the rule', () => {
   it('for every part', () => {
-    expect(PARTS.filter((part) => onlyLive({ part }))).toEqual(['2h', '2q', '3q', '4q', 'ot', 'more']);
+    expect(PARTS.filter((part) => onlyLive({ part }))).toEqual(['2h', '2q', '3q', '4q', 'ot', 'et', 'more']);
     expect(onlyLive({})).toBe(false);
     for (const part of PARTS) {
       expect(saved({ part }), part).toBe(onlyLive({ part }) ? 'live' : 'pregame');

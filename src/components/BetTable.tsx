@@ -40,7 +40,7 @@ import { earlierKey, earlierRungs, earlierText, foundEarlier, type Found } from 
 import { Autocomplete } from './Autocomplete';
 import { OddsInput } from './OddsInput';
 import { comboHits, dutchHits, missesTitle, multiWinLabel } from '@/lib/hits';
-import { splitGames, tidyText } from '@/lib/tidy';
+import { isFootball, splitGames, tidyText } from '@/lib/tidy';
 import { DutchSettleButtons } from './DutchSettle';
 import { LadderLinks } from './LadderLinks';
 import type { CountNumber } from '@/lib/countNumbers';
@@ -90,7 +90,8 @@ import { CopyCardsButton, useCopyCards } from './CardsCopy';
 import { partTag, type GamePart } from '@/lib/part';
 import { gotText, hadText, otherCount, pickText, readHad, restOfActual } from '@/lib/had';
 import { hasMinutes, MIN_ERROR, MIN_TITLE, minutesText, minutesTitle, readMinIn } from '@/lib/minutes';
-import { PartTag } from './PartChips';
+import { cameIn, PartTag } from './PartChips';
+import { readScoreIn, readScoreline, SCORE_IN_ERROR } from '@/lib/footballScore';
 import { useWatchItems, WatchedMark } from './Watched';
 import { SwingRank, SwingRanksProvider } from './SwingList';
 import { SwingContext, SwingLine, SwingSwitch, SwingTotal, type SwingControl } from './Swing';
@@ -360,16 +361,20 @@ function Actual({ leg, at }: { leg: Leg; at: { bet: string; i: number } }) {
 }
 
 /** What the two boxes hold. */
-type CameIn = { had: number | null; minIn: number | null };
+type CameIn = { had: number | null; minIn: number | null; scoreIn: string | null };
 
 /** BT-207: "Had coming in…" from a row's menu; BT-281: on a "More" bet his minutes too. Enter saves, Esc closes; an empty box takes the number off. */
 function HadEditor({ leg, onSave, onClose }: { leg: Leg; onSave(is: CameIn): void; onClose(): void }) {
-  const [text, setText] = useState(leg.had == null ? '' : String(leg.had));
-  const had = readHad(parseNumber(text));
+  const [text, setText] = useState(leg.scoreIn ?? (leg.had == null ? '' : String(leg.had)));
+  // BT-337: football has the score there
+  const football = isFootball(leg.sport);
+  const box = cameIn(football);
+  const scoreIn = football ? readScoreIn(text) : null;
+  const had = scoreIn || readScoreline(text) ? null : readHad(parseNumber(text));
   const [minText, setMinText] = useState(leg.minIn == null ? '' : String(leg.minIn));
   const minIn = readMinIn(parseNumber(minText));
   const badMin = !!minText.trim() && minIn == null;
-  const bad = (!!text.trim() && had == null) || badMin;
+  const bad = (!!text.trim() && had == null && !scoreIn) || badMin;
   return (
     <form
       className="mt-1 flex flex-wrap items-center gap-2 text-xs"
@@ -386,12 +391,12 @@ function HadEditor({ leg, onSave, onClose }: { leg: Leg; onSave(is: CameIn): voi
         e.preventDefault();
         if (bad) return;
         onClose();
-        if (had !== (leg.had ?? null) || minIn !== (leg.minIn ?? null)) onSave({ had, minIn });
+        if (had !== (leg.had ?? null) || minIn !== (leg.minIn ?? null) || scoreIn !== (leg.scoreIn ?? null)) onSave({ had, minIn, scoreIn });
       }}
     >
       <label className="flex items-center gap-2 text-zinc-400">
-        Had coming in
-        <input autoFocus className="field w-16 py-0.5 text-xs" inputMode="decimal" value={text} maxLength={6} placeholder="26" onChange={(e) => setText(e.target.value)} />
+        {box.name}
+        <input autoFocus className="field w-16 py-0.5 text-xs" inputMode={box.inputMode} value={text} maxLength={7} placeholder={box.placeholder} onChange={(e) => setText(e.target.value)} />
       </label>
       {hasMinutes(leg) && (
         <label className="flex items-center gap-2 text-zinc-400" title={MIN_TITLE}>
@@ -402,13 +407,13 @@ function HadEditor({ leg, onSave, onClose }: { leg: Leg; onSave(is: CameIn): voi
       <button type="submit" className="btn py-0.5 text-xs">
         Save
       </button>
-      <span className={bad ? 'text-amber-300' : 'text-zinc-500'}>{badMin ? MIN_ERROR : bad ? 'A number, 0 or more' : [hadText({ ...leg, had }), minutesText({ ...leg, minIn })].filter(Boolean).join(' · ')}</span>
+      <span className={bad ? 'text-amber-300' : 'text-zinc-500'}>{badMin ? MIN_ERROR : bad ? (football ? SCORE_IN_ERROR : 'A number, 0 or more') : [hadText({ ...leg, had, scoreIn }), minutesText({ ...leg, minIn })].filter(Boolean).join(' · ')}</span>
     </form>
   );
 }
 
 /** The menu's way in, on a pick that is on part of a game. */
-const hadItem = (on: { part?: GamePart }, open: () => void): MenuItem[] => (partTag(on.part) ? [{ label: 'Had coming in…', icon: '+', onClick: open }] : []);
+const hadItem = (on: { part?: GamePart }, sport: string | undefined, open: () => void): MenuItem[] => (partTag(on.part) ? [{ label: `${cameIn(isFootball(sport ?? '')).name}…`, icon: '+', onClick: open }] : []);
 
 /**
  * BT-26: the Bet cell's second line, "game · sport · market · book" plus tags and the result sub-line.
@@ -2262,7 +2267,7 @@ function SingleLegRow({ leg: l, n, splits, groupTone: rail, last, selected, onSe
         {l.overtime && <OvertimeChip mark={l.overtime} className="ml-1 align-middle" />}
       </td>
       <td className={ACTIONS}>
-        <RowMenu bare label={`Single leg ${n} actions`} onPoint={() => onSelect(true)} items={[...legItems(l, over, onPick), ...leadItem(first, at(first), () => settle.settleLead(splits, first, at(first))), ...hadItem(l, () => setHadOpen(true)), ...spotItem(splits, [l]), ...watchItems([first], l), { label: l.noBrainer ? 'Remove no brainer' : 'Mark no brainer', icon: '★', onClick: () => void toggleNB() }]} />
+        <RowMenu bare label={`Single leg ${n} actions`} onPoint={() => onSelect(true)} items={[...legItems(l, over, onPick), ...leadItem(first, at(first), () => settle.settleLead(splits, first, at(first))), ...hadItem(l, l.sport, () => setHadOpen(true)), ...spotItem(splits, [l]), ...watchItems([first], l), { label: l.noBrainer ? 'Remove no brainer' : 'Mark no brainer', icon: '★', onClick: () => void toggleNB() }]} />
       </td>
     </tr>
   );
@@ -2419,7 +2424,7 @@ function BetRow({ b, twin, was, folds, selected, multi, desc, select, settle, sp
     if (solo) return void save({ had: is.had, legs: b.legs.map((l) => ({ ...l, ...is })) });
     const same = legKey(b.legs[i]!);
     const on = (group.some((x) => x.id === b.id) ? group : [b]).filter((x) => x.type === 'combination' && x.legs.some((l) => legKey(l) === same && partTag(l.part)));
-    void undoGroup('Had coming in saved', undefined, () => Promise.all(on.map((x) => update(x.id, { legs: x.legs.map((l) => (legKey(l) === same ? { ...l, ...is } : l)) }, {}).catch(() => undefined))));
+    void undoGroup(`${is.scoreIn ? 'Score' : 'Had'} coming in saved`, undefined, () => Promise.all(on.map((x) => update(x.id, { legs: x.legs.map((l) => (legKey(l) === same ? { ...l, ...is } : l)) }, {}).catch(() => undefined))));
   };
   // BT-186: the splits of a ladder's dutch settle a leg they share together
   const group = split?.group ?? (link?.ladder ? link.leg.bets : [b]);
@@ -2623,7 +2628,7 @@ function BetRow({ b, twin, was, folds, selected, multi, desc, select, settle, sp
                   ...settleItems(b, settle, group),
                   ...(bankable ? [{ label: 'Bank for rollover', icon: '⤴', onClick: () => rollover.bank(b) }] : []),
                   { label: 'Label / result', icon: '#', onClick: annotateHere },
-                  ...(solo ? hadItem(b, () => setHadOpen(0)) : []),
+                  ...(solo ? hadItem(b, leg0?.sport, () => setHadOpen(0)) : []),
                   ...(ppBatch ? [{ label: 'Open the PP batch', icon: '↗', onClick: openBatch }] : []),
                   { label: 'Edit', icon: '✎', onClick: () => openEdit(b) },
                   ...spotItem([b], mineLegs),
@@ -2698,7 +2703,7 @@ function BetRow({ b, twin, was, folds, selected, multi, desc, select, settle, sp
                       ...(shot?.menu.filter((m) => !m.danger) ?? []),
                       ...(bankable && !shot ? [{ label: 'Bank for rollover', icon: '⤴', onClick: () => rollover.bank(b) }] : []),
                       ...(b.rolloverId && !nested ? [{ label: `Remove from ${link?.ladder ? 'ladder' : 'rollover'}`, icon: '⤓', onClick: () => rollover.detach(b) }] : []),
-                      ...(solo ? hadItem(b, () => setHadOpen(0)) : []),
+                      ...(solo ? hadItem(b, leg0?.sport, () => setHadOpen(0)) : []),
                       ...(ppBatch ? [{ label: 'Open the PP batch', icon: '↗', onClick: openBatch }] : []),
                       { label: 'Duplicate', icon: '⧉', onClick: () => openNew(duplicateForm(b)) },
                       ...(!indent && !shot ? twinItem([b], rowId) : []),
@@ -2752,7 +2757,7 @@ function BetRow({ b, twin, was, folds, selected, multi, desc, select, settle, sp
                 <div className="flex items-start gap-1.5">
                   <span className="mt-px shrink-0 text-[10px] leading-4 text-zinc-500">Leg {i + 1}</span>
                   <div className="min-w-0 flex-1 [overflow-wrap:anywhere]" data-testid="bet-text">
-                    <Cell bare flow={!!l.actual || l.had != null || !!board} kind="text" field="selection" sport={l.sport} game={l.game} value={l.selection} display={tidyText(l.selection, names)} label={`Leg ${i + 1} selection`} extraClass="text-zinc-200" onSave={(v) => saveLeg(i, { selection: v })} />
+                    <Cell bare flow={!!l.actual || l.had != null || !!l.scoreIn || !!board} kind="text" field="selection" sport={l.sport} game={l.game} value={l.selection} display={tidyText(l.selection, names)} label={`Leg ${i + 1} selection`} extraClass="text-zinc-200" onSave={(v) => saveLeg(i, { selection: v })} />
                     <HadNote leg={l} />
                     <Actual leg={l} at={{ bet: b.id, i }} />
                     {board && <GameLinkMarks links={[board]} />}
@@ -2793,7 +2798,7 @@ function BetRow({ b, twin, was, folds, selected, multi, desc, select, settle, sp
                   items={[
                     ...legItems(l, b, (r) => settle.settleLeg(group, b, i, r)),
                     ...(combo ? leadItem(b, i, () => settle.settleLead(group, b, i)) : []),
-                    ...hadItem(l, () => setHadOpen(i)),
+                    ...hadItem(l, l.sport, () => setHadOpen(i)),
                     ...(combo && !nested ? [{ label: l.noBrainer ? 'Remove no brainer' : 'Mark no brainer', icon: '★', onClick: () => toggleLegNB(b, i) }] : []),
                     { label: 'Edit bet', icon: '✎', onClick: () => openEdit(b) },
                     ...spotItem(group.some((x) => x.id === b.id) ? group : [b], [l]),

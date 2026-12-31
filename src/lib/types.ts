@@ -40,6 +40,8 @@ export interface Leg {
   timeLeft?: string;
   /** BT-207: what the player had when a bet on part of a game was placed, in the line's stat (src/lib/had.ts); missing / null = not given. */
   had?: number | null;
+  /** BT-337: the score when a football bet on part of a match was placed, "1-0", home first (src/lib/footballScore.ts); a solo's is here too; missing / null = not given. */
+  scoreIn?: string | null;
   /** BT-281: with part More, the minutes the player had played when it was placed, as typed (src/lib/minutes.ts); a solo's is here too; missing / null = not given. */
   minIn?: number | null;
   /** BT-301: the league, as typed or filled in (src/lib/league.ts); missing = not given. */

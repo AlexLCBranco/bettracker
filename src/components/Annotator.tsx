@@ -21,6 +21,7 @@ import { Autocomplete } from './Autocomplete';
 import { OvertimePicker } from './OvertimePicker';
 import { pickText } from '@/lib/had';
 import { ActualHint } from './PartChips';
+import { isFootball } from '@/lib/tidy';
 import { InjuryBox } from './InjuryBox';
 import { ReasonsBox } from './ReasonsBox';
 
@@ -177,6 +178,7 @@ export function Annotator(props: Props) {
   const dutchNote = groupId ? dutchNotes[groupId] : undefined;
   const initialLabel = props.kind === 'dutch' ? dutchLabel(dutchNote, props.bets) : props.kind === 'rollover' ? rolloverLabel(dutchNote) : props.bet.label;
 
+  const footballSolo = isFootball(soloBet?.legs[0]?.sport ?? '');
   const [line, setLine] = useState(() => (soloBet ? soloLine(soloBet) : ''));
   const initialLink = props.kind === 'bet' ? (props.bet.labelLink ?? '') : groupLink(dutchNote);
   // BT-86: the label field holds the label, then its link ("lost by one https://…")
@@ -297,8 +299,8 @@ export function Annotator(props: Props) {
     >
       {soloBet ? (
         <label className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="text-[11px] text-zinc-500">What happened, then #label, then a link if any (e.g. 24 pts #lost by one)</span>
-          <Autocomplete autoFocus className="field py-0.5 text-xs" value={line} onChange={setLine} getSuggestions={lineSuggestions} onAccept={(v) => picked(parseSoloLine(v).label)} aria-label="Actual result and label" placeholder="24 pts #lost by one" />
+          <span className="text-[11px] text-zinc-500">What happened, then #label, then a link if any (e.g. {footballSolo ? '2-1' : '24 pts'} #lost by one)</span>
+          <Autocomplete autoFocus className="field py-0.5 text-xs" value={line} onChange={setLine} getSuggestions={lineSuggestions} onAccept={(v) => picked(parseSoloLine(v).label)} aria-label="Actual result and label" placeholder={`${footballSolo ? '2-1' : '24 pts'} #lost by one`} />
           {soloBet.legs[0] && <ActualHint leg={{ ...soloBet.legs[0], part: soloBet.part, had: soloBet.had, selection: pickText(soloBet.legs[0].selection, soloBet.betText), actual: parseSoloLine(line).actual, result: soloBet.result }} />}
         </label>
       ) : (
@@ -330,7 +332,7 @@ export function Annotator(props: Props) {
                 className="field py-0.5 text-xs"
                 value={l.actual}
                 aria-label={`Actual: ${l.name}`}
-                placeholder="what happened"
+                placeholder={isFootball(l.leg.sport) ? '2-1' : 'what happened'}
                 onChange={(e) => setLegs((ls) => ls.map((x, j) => (j === i ? { ...x, actual: e.target.value } : x)))}
               />
               <ActualHint leg={{ ...l.leg, actual: l.actual, result: l.result ?? l.leg.result }} />

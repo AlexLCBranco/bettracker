@@ -181,8 +181,8 @@ export function toCSV(bets: Bet[]): string {
       b.placedDate, b.gameDate, b.book, b.type, b.situation,
       joinLegs(b.legs, 'sport'), joinLegs(b.legs, 'game'), joinLegs(b.legs, 'market'), joinLegs(b.legs, 'selection'), b.betText,
       b.stake, b.odds, b.result, b.cashout, b.result === 'pending' ? null : ownProfit(b), b.legs.length, b.preAnalysis, b.liveAnalysis, b.postAnalysis, b.id, b.dutchId, b.money, b.label, joinLegs(b.legs, 'actual'), b.rolloverId, b.banked ? 1 : 0, b.ladder ? JSON.stringify(b.ladder) : null, b.wouldHave, b.unitSize, b.noBrainer ? 1 : 0, b.labelLink ?? '', b.part ?? 'full', b.timeLeft ?? '', overtimeOf(b) ?? '', b.labelWhy ?? '', b.tvGame ? 1 : 0, (b.special ?? []).join(' | '), b.confidence ?? null, b.confidenceAt ?? null,
-      // BT-207: one per leg, in the legs' order
-      b.legs.some((l) => l.had != null) ? b.legs.map((l) => l.had ?? '').join(' | ') : '',
+      // BT-207 (BT-337: a football leg's score): one per leg, in the legs' order
+      b.legs.some((l) => l.had != null || l.scoreIn) ? b.legs.map((l) => l.scoreIn ?? l.had ?? '').join(' | ') : '',
       (b.labelReasons ?? []).join(' | '),
       b.legs.some((l) => l.minIn != null) ? b.legs.map((l) => l.minIn ?? '').join(' | ') : '',
       injuryWords(b.labelInjury),

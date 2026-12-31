@@ -12,6 +12,8 @@ import { isReallySolo } from './quickadd';
 import { everyLeg, nbMark, settleMarks } from './noBrainer';
 import { legMark, type OvertimeMark } from './overtime';
 import { readHad } from './had';
+import { readScoreIn, readScoreline, SCORE_IN_ERROR } from './footballScore';
+import { isFootball } from './tidy';
 import { leagueMark } from './league';
 import { spotMark } from './spot';
 import { MIN_ERROR, readMinIn } from './minutes';
@@ -107,8 +109,11 @@ export interface BetForm {
   copied?: string;
 }
 
-const hadBox = (had: number | null | undefined) => (had == null ? '' : String(had));
-const hadOf = (x: { had?: string }) => (x.had?.trim() ? parseNumber(x.had) : null);
+const hadBox = (had: number | null | undefined, scoreIn?: string | null) => scoreIn || (had == null ? '' : String(had));
+/** BT-337: on football the box takes the score; a number saved before that stays one. */
+const scoreOf = (x: { had?: string; sport?: string }) => (isFootball(x.sport ?? '') ? readScoreIn(x.had) : null);
+const hadOf = (x: { had?: string; sport?: string }) => (x.had?.trim() && !scoreOf(x) ? parseNumber(x.had) : null);
+const badHad = (x: { part?: GamePart; had?: string; sport?: string }) => readPart(x.part) !== 'full' && !!x.had?.trim() && !scoreOf(x) && (readScoreline(x.had) != null || readHad(hadOf(x)) == null);
 const minOf = (x: { part?: GamePart; minIn?: string }) => (readPart(x.part) === 'more' && x.minIn?.trim() ? parseNumber(x.minIn) : null);
 
 /** The bet is one pick, so "Had coming in" is on it: a solo, or a "combination" that will be saved as one (no legs, its text not "a + b"). */
@@ -274,7 +279,7 @@ export function formFromBet(b: Bet): BetForm {
     preAnalysis: b.preAnalysis,
     liveAnalysis: b.liveAnalysis,
     postAnalysis: b.postAnalysis,
-    legs: b.type === 'combination' ? b.legs.map((l) => ({ sport: l.sport, game: l.game, market: l.market, selection: l.selection, odds: formatOdds(l.odds), result: l.result, actual: l.actual, part: readPart(l.part), timeLeft: l.timeLeft ?? '', had: hadBox(l.had), minIn: hadBox(l.minIn), ...leagueMark(l.league), ...spotMark(l.spot), overtime: l.overtime ?? null, ...nbMark(l.noBrainer) })) : [],
+    legs: b.type === 'combination' ? b.legs.map((l) => ({ sport: l.sport, game: l.game, market: l.market, selection: l.selection, odds: formatOdds(l.odds), result: l.result, actual: l.actual, part: readPart(l.part), timeLeft: l.timeLeft ?? '', had: hadBox(l.had, l.scoreIn), minIn: hadBox(l.minIn), ...leagueMark(l.league), ...spotMark(l.spot), overtime: l.overtime ?? null, ...nbMark(l.noBrainer) })) : [],
     money: b.money,
     label: b.label,
     labelWhy: b.labelWhy ?? '',
@@ -287,7 +292,7 @@ export function formFromBet(b: Bet): BetForm {
     special: b.special ?? null,
     part: readPart(b.part),
     timeLeft: b.timeLeft ?? '',
-    had: hadBox(b.had),
+    had: hadBox(b.had, solo?.scoreIn),
     minIn: hadBox(solo?.minIn),
     ...leagueMark(solo?.league),
     ...spotMark(solo?.spot),
@@ -397,14 +402,15 @@ export function formToBet(form: BetForm, today = todayISO(), sizes: UnitSizes = 
   const fromLegs = f.type !== 'solo' && typed.length > 0;
   const only = fromLegs && typed.length === 1 ? typed[0]! : null;
   const counts = [...(onePick(f) ? [f] : []), ...(f.type === 'solo' ? [] : typed)];
-  if (counts.some((x) => readPart(x.part) !== 'full' && x.had?.trim() && readHad(parseNumber(x.had)) == null)) return { ok: false, error: 'Had coming in must be a number (0 or more)' };
+  const wrong = counts.find(badHad);
+  if (wrong) return { ok: false, error: isFootball(wrong.sport ?? '') ? SCORE_IN_ERROR : 'Had coming in must be a number (0 or more)' };
   if (counts.some((x) => readPart(x.part) === 'more' && x.minIn?.trim() && readMinIn(minOf(x)) == null)) return { ok: false, error: MIN_ERROR };
   const legs =
     f.type === 'solo'
-      ? [{ sport: f.sport, game: f.game, market: f.market, selection: f.selection, odds, result: f.result, actual: f.actual, minIn: minOf(f), ...leagueMark(f.league), ...spotMark(f.spot) }]
+      ? [{ sport: f.sport, game: f.game, market: f.market, selection: f.selection, odds, result: f.result, actual: f.actual, minIn: minOf(f), scoreIn: scoreOf(f), ...leagueMark(f.league), ...spotMark(f.spot) }]
       : typed.map((l) => {
           const lo = l.odds.trim() ? oddsFromText(l.odds) : null;
-          return { sport: l.sport, game: l.game, market: l.market, selection: l.selection, odds: l.odds.trim() && lo == null ? NaN : lo, result: l.result, actual: l.actual, part: l.part ?? 'full', timeLeft: l.timeLeft ?? '', had: hadOf(l), minIn: minOf(l), ...leagueMark(l.league), ...spotMark(l.spot), ...legMark(l.overtime), ...nbMark(l.noBrainer) };
+          return { sport: l.sport, game: l.game, market: l.market, selection: l.selection, odds: l.odds.trim() && lo == null ? NaN : lo, result: l.result, actual: l.actual, part: l.part ?? 'full', timeLeft: l.timeLeft ?? '', had: hadOf(l), minIn: minOf(l), scoreIn: scoreOf(l), ...leagueMark(l.league), ...spotMark(l.spot), ...legMark(l.overtime), ...nbMark(l.noBrainer) };
         });
   return validateBet({
     book: f.book,
@@ -474,5 +480,5 @@ export function editPatch(editing: Bet, value: BetInput, sizes: UnitSizes = NO_U
 export function withPartEnding(text: string, timeLeft = '', had = '', minIn = ''): { text: string; part: GamePart; timeLeft: string; had: string; minIn: string } | null {
   const cut = cutPartEnding(text);
   if (!cut) return null;
-  return { text: cut.text, part: cut.part, timeLeft: cut.part === 'more' ? cut.timeLeft || timeLeft : '', had: cut.had == null ? had : String(cut.had), minIn: cut.minIn == null ? minIn : String(cut.minIn) };
+  return { text: cut.text, part: cut.part, timeLeft: cut.part === 'more' ? cut.timeLeft || timeLeft : '', had: cut.scoreIn ?? (cut.had == null ? had : String(cut.had)), minIn: cut.minIn == null ? minIn : String(cut.minIn) };
 }

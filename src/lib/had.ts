@@ -7,6 +7,8 @@
 
 import { finalNumber, meets, partLine, STAT, statWords, type Line } from './line';
 import { PART_LABEL, readPart, type GamePart } from './part';
+import { besideScore, bothScores, scoreHint, scoreText } from './footballScore';
+import { isFootball } from './tidy';
 import type { Leg } from './types';
 
 /** A stored or typed count; null for none or anything that is not one. */
@@ -14,8 +16,8 @@ export function readHad(v: unknown): number | null {
   return typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 9999 ? v : null;
 }
 
-/** The count, and BT-281's minutes, as a leg carries them: only when there are some. */
-export const hadMark = (had: number | null | undefined, minIn?: number | null): { had?: number; minIn?: number } => ({ ...(had == null ? {} : { had }), ...(minIn == null ? {} : { minIn }) });
+/** The count, BT-281's minutes and BT-337's score, as a leg carries them: only when there are some. */
+export const hadMark = (had: number | null | undefined, minIn?: number | null, scoreIn?: string | null): { had?: number; minIn?: number; scoreIn?: string } => ({ ...(had == null ? {} : { had }), ...(minIn == null ? {} : { minIn }), ...(scoreIn ? { scoreIn } : {}) });
 
 /** The text a solo bet's line is read from: its selection, else its bet text (a quick bet has only that). */
 export const pickText = (selection: string, betText: string) => (partLine(selection) || !partLine(betText) ? selection || betText : betText);
@@ -32,11 +34,12 @@ export function gameLine(selection: string, of: Counted): Line | null {
   return of.had == null ? null : { side: line.side, needed: round(line.needed + of.had) };
 }
 
-type Picked = Pick<Leg, 'selection' | 'actual'> & Counted & Partial<Pick<Leg, 'result'>>;
+type Picked = Pick<Leg, 'selection' | 'actual'> & Counted & Partial<Pick<Leg, 'result' | 'sport' | 'game' | 'market' | 'scoreIn'>>;
 
 /** BT-288, BT-321: "got 1 pts · 11 → 12": what he made in the part, in the pick's own word for the stat (an under says its "max" too), then what he had coming in and ended on. '' when it is not known, or the pick is no line. */
 export function gotText(leg: Picked): string {
   if (readPart(leg.part) === 'full') return '';
+  if (bothScores(leg)) return scoreText(leg);
   const line = partLine(leg.selection);
   const got = line && countsOf(leg);
   // less than nothing: the count or the number is wrong
@@ -48,9 +51,9 @@ export function gotText(leg: Picked): string {
   return `got ${got.part}${stat && ` ${stat}`}${side === 'under' ? `, max ${needed}` : ''}${leg.had == null ? '' : ` · ${leg.had} → ${got.game}`}`;
 }
 
-/** The grey words after a pick on part of a game: `gotText`, or before that is known "needs 4 · has 11" ("needed", "had" once it is over). '' without the count. */
+/** The grey words after a pick on part of a game: `gotText`, or before that is known "needs 4 · has 11" ("needed", "had" once it is over). '' without the count. BT-337: a football pick has its scores instead. */
 export function hadText(leg: Picked): string {
-  const got = gotText(leg);
+  const got = scoreText(leg) || gotText(leg);
   if (got || leg.had == null || readPart(leg.part) === 'full') return got;
   const over = !!leg.actual.trim() || (!!leg.result && leg.result !== 'pending');
   const line = partLine(leg.selection);
@@ -62,6 +65,7 @@ export function hadText(leg: Picked): string {
 export function restOfActual(leg: Picked): string {
   const text = leg.actual.trim();
   if (!gotText(leg)) return text;
+  if (bothScores(leg)) return besideScore(text);
   const words = text.replace(/-?\d+(?:[.,]\d+)?/, ' ').split(/[\s+/&]+/).filter(Boolean);
   return words.every((w) => STAT.test(w) || /^(?:total|more)$/i.test(w)) ? '' : text;
 }
@@ -105,5 +109,5 @@ export function otherCount(leg: Parameters<typeof countsOf>[0]): string {
   return finalNumber(leg.actual) === c.game && c.game !== c.part ? `${c.part} ${inPart(leg.part)}` : `${c.game} in the game`;
 }
 
-/** Which number the "What happened" box wants, on a bet on part of a game. */
-export const actualHint = (part: GamePart | undefined) => (readPart(part) === 'full' ? '' : `The number ${inPart(part)}; for the whole game write "28 total"`);
+/** Which number the "What happened" box wants, on a bet on part of a game; on football the score (BT-337). */
+export const actualHint = (part: GamePart | undefined, sport = '') => (isFootball(sport) ? scoreHint(part) : readPart(part) === 'full' ? '' : `The number ${inPart(part)}; for the whole game write "28 total"`);

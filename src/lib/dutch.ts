@@ -11,6 +11,8 @@ import { validateBet } from './validate';
 import { legMark, type OvertimeMark } from './overtime';
 import { cutPartEnding, readPart, type GamePart } from './part';
 import { readHad } from './had';
+import { readScoreIn, readScoreline, SCORE_IN_ERROR } from './footballScore';
+import { isFootball } from './tidy';
 import { leagueMark, type LeagueOf } from './league';
 import { spotMark } from './spot';
 import { normalize } from './normalize';
@@ -392,7 +394,7 @@ export function cutDraftParts(d: DutchDraft): DutchDraft {
     const cut = cutPartEnding(l.selection);
     if (!cut) return l;
     found = true;
-    return { ...l, selection: cut.text, part: cut.part, timeLeft: cut.part === 'more' ? cut.timeLeft || l.timeLeft : '', had: cut.had != null ? String(cut.had) : l.had, minIn: cut.minIn != null ? String(cut.minIn) : l.minIn };
+    return { ...l, selection: cut.text, part: cut.part, timeLeft: cut.part === 'more' ? cut.timeLeft || l.timeLeft : '', had: cut.scoreIn ?? (cut.had != null ? String(cut.had) : l.had), minIn: cut.minIn != null ? String(cut.minIn) : l.minIn };
   };
   const shared = d.shared.map(cutLeg);
   const rows = d.rows.map((r) => ({ ...r, selection: r.selection.split(' + ').map((s) => cutPartEnding(s)?.text ?? s).join(' + '), legs: r.legs.map(cutLeg) }));
@@ -449,7 +451,7 @@ function draftOf(bets: Bet[], full = false): Omit<DutchDraft, 'placedDate' | 'ga
     const on = partOf(b, l);
     const had = b.type === 'combination' ? l.had : b.had;
     const own = shared ? on.part !== 'full' : on.part !== main.part || on.timeLeft !== main.timeLeft;
-    return { selection: l.selection, odds: l.odds, game: l.game, market: l.market, ...(own ? on : {}), ...(had != null ? { had: String(had) } : {}), ...(l.minIn != null ? { minIn: String(l.minIn) } : {}), ...(oneLeague ? {} : { league: l.league ?? '' }), ...(oneSpot ? {} : { spot: l.spot ?? '' }) };
+    return { selection: l.selection, odds: l.odds, game: l.game, market: l.market, ...(own ? on : {}), ...(l.scoreIn ? { had: l.scoreIn } : had != null ? { had: String(had) } : {}), ...(l.minIn != null ? { minIn: String(l.minIn) } : {}), ...(oneLeague ? {} : { league: l.league ?? '' }), ...(oneSpot ? {} : { spot: l.spot ?? '' }) };
   };
   return {
     rows: bets.map((b) => ({
@@ -571,10 +573,12 @@ export function draftToBets(typed: DutchDraft, lastBook: string, dutchId: string
   // the count is there on part of a game only
   const onPart = (l: DraftLeg, shared = false) => {
     const on = draftPart(d, l, shared);
-    return { ...on, had: on.part !== 'full' && l.had?.trim() ? parseNumber(l.had) : null, minIn: on.part === 'more' && l.minIn?.trim() ? parseNumber(l.minIn) : null };
+    const scoreIn = on.part !== 'full' && isFootball(l.sport || d.sport) ? readScoreIn(l.had) : null;
+    return { ...on, scoreIn, had: on.part !== 'full' && l.had?.trim() && !scoreIn ? parseNumber(l.had) : null, minIn: on.part === 'more' && l.minIn?.trim() ? parseNumber(l.minIn) : null };
   };
   const typedHad = [...d.rows.flatMap((r) => r.legs.map((l) => ({ l, shared: false }))), ...d.shared.map((l) => ({ l, shared: true }))];
-  if (typedHad.some(({ l, shared }) => draftPart(d, l, shared).part !== 'full' && l.had?.trim() && readHad(parseNumber(l.had)) == null)) return { ok: false, error: 'Had coming in must be a number (0 or more)' };
+  const wrong = typedHad.find(({ l, shared }) => l.had?.trim() && draftPart(d, l, shared).part !== 'full' && !onPart(l, shared).scoreIn && (readScoreline(l.had) || readHad(parseNumber(l.had)) == null));
+  if (wrong) return { ok: false, error: isFootball(wrong.l.sport || d.sport) ? SCORE_IN_ERROR : 'Had coming in must be a number (0 or more)' };
   if (typedHad.some(({ l, shared }) => draftPart(d, l, shared).part === 'more' && l.minIn?.trim() && readMinIn(parseNumber(l.minIn)) == null)) return { ok: false, error: MIN_ERROR };
   const books = resolvedBooks(d.rows, lastBook);
   const situation = draftOnlyLive(d) ? 'live' : d.situation;

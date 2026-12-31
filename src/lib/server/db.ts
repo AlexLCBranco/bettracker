@@ -124,6 +124,7 @@ const SCHEMA = [
     no_brainer INTEGER NOT NULL DEFAULT 0,
     facts TEXT,
     min_in REAL,
+    score_in TEXT,
     league TEXT NOT NULL DEFAULT '',
     spot TEXT NOT NULL DEFAULT ''
   )`,
@@ -400,6 +401,7 @@ export async function migrate(c: Client): Promise<void> {
   if (!legCols.has('facts')) await addColumn(c, 'ALTER TABLE legs ADD COLUMN facts TEXT');
   // BT-281: the minutes the player had when a "More" bet was placed (NULL = not given)
   if (!legCols.has('min_in')) await addColumn(c, 'ALTER TABLE legs ADD COLUMN min_in REAL');
+  if (!legCols.has('score_in')) await addColumn(c, 'ALTER TABLE legs ADD COLUMN score_in TEXT');
   // BT-301: the league; '' = not given, as every leg from before
   if (!legCols.has('league')) await addColumn(c, "ALTER TABLE legs ADD COLUMN league TEXT NOT NULL DEFAULT ''");
   // BT-333: the spot; '' = none
@@ -794,7 +796,7 @@ function rowToLeg(r: Row): Leg {
     actual: s(r.actual),
     part: readPart(r.part),
     timeLeft: s(r.time_left),
-    ...hadMark(n(r.had), n(r.min_in)),
+    ...hadMark(n(r.had), n(r.min_in), r.score_in as string | null),
     ...leagueMark(r.league),
     ...spotMark(r.spot),
     ...legMark(isOvertimeMark(r.overtime) ? r.overtime : null),
@@ -985,8 +987,8 @@ function writeStatements(bet: Bet): InStatement[] {
     },
     { sql: 'DELETE FROM legs WHERE bet_id = ?', args: [bet.id] },
     ...bet.legs.map((l, i) => ({
-      sql: 'INSERT INTO legs (id, bet_id, position, sport, game, market, selection, odds, result, actual, part, time_left, had, overtime, no_brainer, facts, min_in, league, spot) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-      args: [l.id, bet.id, i, l.sport, l.game, l.market, l.selection, l.odds, l.result, l.actual, readPart(l.part), l.timeLeft ?? '', l.had ?? null, l.overtime ?? null, l.noBrainer ? 1 : 0, factsJSON(l.facts), l.minIn ?? null, l.league ?? '', l.spot ?? ''],
+      sql: 'INSERT INTO legs (id, bet_id, position, sport, game, market, selection, odds, result, actual, part, time_left, had, overtime, no_brainer, facts, min_in, league, spot, score_in) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+      args: [l.id, bet.id, i, l.sport, l.game, l.market, l.selection, l.odds, l.result, l.actual, readPart(l.part), l.timeLeft ?? '', l.had ?? null, l.overtime ?? null, l.noBrainer ? 1 : 0, factsJSON(l.facts), l.minIn ?? null, l.league ?? '', l.spot ?? '', l.scoreIn ?? null],
     })),
   ];
 }
@@ -1015,7 +1017,7 @@ const COLUMNS = {
 } as const satisfies Partial<Record<keyof Bet, string>>;
 
 const sameLegs = (a: BetInput['legs'], b: Leg[]) =>
-  a.length === b.length && a.every((l, i) => (['sport', 'game', 'market', 'selection', 'odds', 'result', 'actual'] as const).every((k) => l[k] === b[i]![k]) && readPart(l.part) === readPart(b[i]!.part) && (l.timeLeft ?? '') === (b[i]!.timeLeft ?? '') && (l.had ?? null) === (b[i]!.had ?? null) && (l.minIn ?? null) === (b[i]!.minIn ?? null) && (l.league ?? '') === (b[i]!.league ?? '') && (l.spot ?? '') === (b[i]!.spot ?? '') && (l.overtime ?? null) === (b[i]!.overtime ?? null) && !!l.noBrainer === !!b[i]!.noBrainer && factsJSON(l.facts) === factsJSON(b[i]!.facts));
+  a.length === b.length && a.every((l, i) => (['sport', 'game', 'market', 'selection', 'odds', 'result', 'actual'] as const).every((k) => l[k] === b[i]![k]) && readPart(l.part) === readPart(b[i]!.part) && (l.timeLeft ?? '') === (b[i]!.timeLeft ?? '') && (l.had ?? null) === (b[i]!.had ?? null) && (l.minIn ?? null) === (b[i]!.minIn ?? null) && (l.scoreIn ?? null) === (b[i]!.scoreIn ?? null) && (l.league ?? '') === (b[i]!.league ?? '') && (l.spot ?? '') === (b[i]!.spot ?? '') && (l.overtime ?? null) === (b[i]!.overtime ?? null) && !!l.noBrainer === !!b[i]!.noBrainer && factsJSON(l.facts) === factsJSON(b[i]!.facts));
 
 /**
  * Writes only what differs from `existing` (the bet as the caller read it), then returns the bet as stored.
@@ -1068,8 +1070,8 @@ export async function updateBet(existing: Bet, given: BetInput): Promise<Bet> {
           ? [
               { sql: 'DELETE FROM legs WHERE bet_id = ?', args: [existing.id] },
               ...legs.map((l, i) => ({
-                sql: 'INSERT INTO legs (id, bet_id, position, sport, game, market, selection, odds, result, actual, part, time_left, had, overtime, no_brainer, facts, min_in, league, spot) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-                args: [l.id, existing.id, i, l.sport, l.game, l.market, l.selection, l.odds, l.result, l.actual, readPart(l.part), l.timeLeft ?? '', l.had ?? null, l.overtime ?? null, l.noBrainer ? 1 : 0, factsJSON(l.facts), l.minIn ?? null, l.league ?? '', l.spot ?? ''],
+                sql: 'INSERT INTO legs (id, bet_id, position, sport, game, market, selection, odds, result, actual, part, time_left, had, overtime, no_brainer, facts, min_in, league, spot, score_in) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                args: [l.id, existing.id, i, l.sport, l.game, l.market, l.selection, l.odds, l.result, l.actual, readPart(l.part), l.timeLeft ?? '', l.had ?? null, l.overtime ?? null, l.noBrainer ? 1 : 0, factsJSON(l.facts), l.minIn ?? null, l.league ?? '', l.spot ?? '', l.scoreIn ?? null],
               })),
             ]
           : []),

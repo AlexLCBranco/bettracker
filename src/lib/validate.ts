@@ -14,6 +14,7 @@ import { readAdded, withAdded } from './ladderAdds';
 import { readPlanned, withPlanned } from './ladderPlan';
 import { earlyRule } from './earlyLead';
 import { factsMark, withoutLead } from './facts';
+import { readScoreIn } from './footballScore';
 import { hadMark, readHad } from './had';
 import { leagueMark } from './league';
 import { spotMark } from './spot';
@@ -32,12 +33,12 @@ export type Validated = { ok: true; value: BetInput } | { ok: false; error: stri
 
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 /** BT-94: a part of the game, its time left (kept only on More) and BT-207's count coming in (never on Full game); a text ending "@2h" sets it and is cut. */
-function readGamePart(rawPart: unknown, rawTime: unknown, text: string, rawHad?: unknown, rawMin?: unknown): { part: GamePart; timeLeft: string; had: number | null; minIn: number | null; text: string; cut?: true } | string {
+function readGamePart(rawPart: unknown, rawTime: unknown, text: string, rawHad?: unknown, rawMin?: unknown, rawScore?: unknown): { part: GamePart; timeLeft: string; had: number | null; minIn: number | null; scoreIn: string | null; text: string; cut?: true } | string {
   if (rawPart != null && rawPart !== '' && !isPart(rawPart)) return 'Part of game is not valid';
   const cut = cutPartEnding(text);
-  if (cut) return { part: cut.part, timeLeft: cut.part === 'more' ? cut.timeLeft || tidyTimeLeft(str(rawTime)) : '', had: cut.part === 'full' ? null : (cut.had ?? readHad(rawHad)), minIn: cut.part === 'more' ? (cut.minIn ?? readMinIn(rawMin)) : null, text: cut.text, cut: true };
+  if (cut) return { part: cut.part, timeLeft: cut.part === 'more' ? cut.timeLeft || tidyTimeLeft(str(rawTime)) : '', had: cut.part === 'full' ? null : (cut.had ?? readHad(rawHad)), minIn: cut.part === 'more' ? (cut.minIn ?? readMinIn(rawMin)) : null, scoreIn: cut.part === 'full' ? null : (cut.scoreIn ?? readScoreIn(rawScore)), text: cut.text, cut: true };
   const part = readPart(rawPart);
-  return { part, timeLeft: part === 'more' ? tidyTimeLeft(str(rawTime)) : '', had: part === 'full' ? null : readHad(rawHad), minIn: part === 'more' ? readMinIn(rawMin) : null, text };
+  return { part, timeLeft: part === 'more' ? tidyTimeLeft(str(rawTime)) : '', had: part === 'full' ? null : readHad(rawHad), minIn: part === 'more' ? readMinIn(rawMin) : null, scoreIn: part === 'full' ? null : readScoreIn(rawScore), text };
 }
 
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
@@ -102,7 +103,7 @@ export function validateBet(raw: unknown): Validated {
 
   const rawLegs = Array.isArray(r.legs) ? r.legs : [];
   let legs: Omit<Leg, 'id'>[] = [];
-  let legCut: { part: GamePart; timeLeft: string; had: number | null; minIn: number | null } | null = null;
+  let legCut: { part: GamePart; timeLeft: string; had: number | null; minIn: number | null; scoreIn: string | null } | null = null;
   for (const l of rawLegs) {
     if (!l || typeof l !== 'object') return { ok: false, error: 'Each leg must be an object' };
     const lr = l as Record<string, unknown>;
@@ -110,10 +111,10 @@ export function validateBet(raw: unknown): Validated {
     if (!RESULTS.includes(legResult)) return { ok: false, error: 'Leg result is not valid' };
     const legOdds = lr.odds == null || lr.odds === '' ? null : num(lr.odds);
     if (lr.odds != null && lr.odds !== '' && (legOdds == null || legOdds <= 1)) return { ok: false, error: 'Leg odds must be above 1' };
-    const lp = readGamePart(lr.part, lr.timeLeft, str(lr.selection), lr.had, lr.minIn);
+    const lp = readGamePart(lr.part, lr.timeLeft, str(lr.selection), lr.had, lr.minIn, lr.scoreIn);
     if (typeof lp === 'string') return { ok: false, error: lp };
-    if (lp.cut && !legCut) legCut = { part: lp.part, timeLeft: lp.timeLeft, had: lp.had, minIn: lp.minIn };
-    legs.push({ sport: str(lr.sport), game: str(lr.game), market: str(lr.market), selection: lp.text, odds: legOdds, result: legResult, actual: str(lr.actual).slice(0, 200), part: lp.part, timeLeft: lp.timeLeft, ...hadMark(lp.had, lp.minIn), ...leagueMark(lr.league), ...spotMark(lr.spot), ...legMark(readOvertime(lr.overtime, legResult)), ...nbMark(lr.noBrainer), ...factsMark(lr.facts as Leg['facts']) });
+    if (lp.cut && !legCut) legCut = { part: lp.part, timeLeft: lp.timeLeft, had: lp.had, minIn: lp.minIn, scoreIn: lp.scoreIn };
+    legs.push({ sport: str(lr.sport), game: str(lr.game), market: str(lr.market), selection: lp.text, odds: legOdds, result: legResult, actual: str(lr.actual).slice(0, 200), part: lp.part, timeLeft: lp.timeLeft, ...hadMark(lp.had, lp.minIn, lp.scoreIn), ...leagueMark(lr.league), ...spotMark(lr.spot), ...legMark(readOvertime(lr.overtime, legResult)), ...nbMark(lr.noBrainer), ...factsMark(lr.facts as Leg['facts']) });
   }
 
   const gp = readGamePart(r.part, r.timeLeft, str(r.betText), r.had, r.minIn);
@@ -138,6 +139,10 @@ export function validateBet(raw: unknown): Validated {
     const minIn = gp.part === 'more' ? (gp.minIn ?? readMinIn((rawLegs[0] as Record<string, unknown> | undefined)?.minIn)) : null;
     if (minIn == null) delete legs[0]!.minIn;
     else legs[0]!.minIn = minIn;
+    // BT-337: the same for the score
+    const scoreIn = gp.part === 'full' ? null : (gp.scoreIn ?? readScoreIn((rawLegs[0] as Record<string, unknown> | undefined)?.scoreIn));
+    if (scoreIn == null) delete legs[0]!.scoreIn;
+    else legs[0]!.scoreIn = scoreIn;
   }
 
   // BT-20: one game format, stat units in one form (name casing is applied by the client, which knows the names)

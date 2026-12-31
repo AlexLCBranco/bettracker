@@ -5,7 +5,7 @@ import { cutPartEnding, readPart, type GamePart } from './part';
 import type { BetInput, Situation } from './types';
 
 /** The parts of a game that are only there once it is on. The first quarter and half can be bet before tip-off. */
-const LATER: ReadonlySet<GamePart> = new Set(['more', '2q', '3q', '4q', '2h', 'ot']);
+const LATER: ReadonlySet<GamePart> = new Set(['more', '2q', '3q', '4q', '2h', 'ot', 'et']);
 export const ONLY_LIVE = 'A bet on this part of the game is placed during the game';
 
 type OnPart = { part?: GamePart; betText?: string; legs?: { part?: GamePart; selection?: string }[] };

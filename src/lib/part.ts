@@ -2,8 +2,12 @@
 // 1H / 2H / 1Q–4Q / OT count only that whole half or quarter; More is "X more from here", with the time that was
 // left when it was placed kept as typed ("5 min left in 3Q").
 
-export const PARTS = ['full', '1h', '2h', '1q', '2q', '3q', '4q', 'ot', 'more'] as const;
+export const PARTS = ['full', '1h', '2h', '1q', '2q', '3q', '4q', 'ot', 'et', 'more'] as const;
 export type GamePart = (typeof PARTS)[number];
+
+/** BT-337: the parts offered: a football match has no quarters and its extra time is ET. `now`, the one a bet is on, is always among them. */
+export const partsFor = (football: boolean, now?: GamePart): GamePart[] =>
+  PARTS.filter((p) => p === now || (football ? ['full', '1h', '2h', 'et', 'more'].includes(p) : p !== 'et'));
 
 export const PART_LABEL: Record<GamePart, string> = {
   full: 'Full game',
@@ -14,6 +18,7 @@ export const PART_LABEL: Record<GamePart, string> = {
   '3q': '3Q',
   '4q': '4Q',
   ot: 'OT',
+  et: 'ET',
   more: 'More',
 };
 
@@ -73,14 +78,15 @@ export const offTheirLegs = <T extends WithLegs>(bets: T[]): PartFix<T>[] =>
 /**
  * The `@` ending of a typed text: "Shai 12 pts @2h" → "Shai 12 pts" + 2H; "Jokic 5 pts @more 5 min left in 3q" →
  * "Jokic 5 pts" + More, "5 min left in 3Q". BT-207: "@4q had 26" also says what he had coming in.
+ * BT-337: on a football match "@2h had 0-1", the score.
  * BT-281: after "@more", "min 24" at the very end is the minutes he had played ("5 min left" is the time left: its number comes first). Only at the end of the text; null when there is none.
  */
-export function cutPartEnding(text: string): { text: string; part: GamePart; timeLeft: string; had?: number; minIn?: number } | null {
-  const m = /(^|\s)@(?:(1h|2h|1q|2q|3q|4q|ot|full)(?:,?\s+had\s+(\d{1,4}(?:[.,]\d+)?))?|more(?:\s+(?!(?:had|min)\s+\d)(.*?))?(?:,?\s+had\s+(\d{1,4}(?:[.,]\d+)?)(?:,?\s+min\s+(\d{1,2}))?|(?<!\d),?\s+min\s+(\d{1,2}))?)\s*$/i.exec(text);
+export function cutPartEnding(text: string): { text: string; part: GamePart; timeLeft: string; had?: number; scoreIn?: string; minIn?: number } | null {
+  const m = /(^|\s)@(?:(1h|2h|1q|2q|3q|4q|ot|et|full)(?:,?\s+had\s+(\d{1,2}-\d{1,2}|\d{1,4}(?:[.,]\d+)?))?|more(?:\s+(?!(?:had|min)\s+\d)(.*?))?(?:,?\s+had\s+(\d{1,2}-\d{1,2}|\d{1,4}(?:[.,]\d+)?)(?:,?\s+min\s+(\d{1,2}))?|(?<!\d),?\s+min\s+(\d{1,2}))?)\s*$/i.exec(text);
   if (!m) return null;
   const rest = text.slice(0, m.index).trim();
   const [count, min] = [m[3] ?? m[5], m[6] ?? m[7]];
-  const had = count ? { had: Number(count.replace(',', '.')) } : {};
+  const had = !count ? {} : count.includes('-') ? { scoreIn: count } : { had: Number(count.replace(',', '.')) };
   if (m[2]) return { text: rest, part: m[2].toLowerCase() as GamePart, timeLeft: '', ...had };
   return { text: rest, part: 'more', timeLeft: tidyTimeLeft(m[4] ?? ''), ...had, ...(min ? { minIn: Number(min) } : {}) };
 }
