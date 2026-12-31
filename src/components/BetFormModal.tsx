@@ -66,6 +66,8 @@ import { originalsOf, useDropOriginal } from './DropOriginal';
 import { useOffPlan, useTakeOff } from './OffPlan';
 import { DateField } from './DateField';
 import { withLeagues } from '@/lib/league';
+import { SPOT } from '@/lib/spot';
+import { SpotBox } from './Spot';
 import { useGameNight } from './useGameNight';
 import { BetsBefore, useBetsBefore } from './BetsBefore';
 import { FORM_WINDOW, FormBar } from './FormBar';
@@ -676,6 +678,11 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
             League
             <Autocomplete className="field w-36 py-0.5 text-xs" value={l.league ?? ''} onChange={(v) => setLeg(i, { league: v })} getSuggestions={(q) => suggestFor('league', q, l.sport)} aria-label={`Leg ${i + 1} league`} />
           </label>
+          {/* BT-333: no <label>, which would press a chip */}
+          <span className="flex min-w-0 items-center gap-1 text-xs text-zinc-400">
+            {SPOT}
+            <SpotBox small chips={3} value={l.spot ?? ''} onChange={(v) => setLeg(i, { spot: v })} label={`Leg ${i + 1} spot`} />
+          </span>
           <ActualHint leg={{ ...l, had: readHad(parseNumber(l.had ?? '')) }} />
           {/* BT-104 */}
           <OvertimePicker value={l.overtime ?? null} result={l.result} name={`leg ${i + 1}`} onChange={(overtime) => setLeg(i, { overtime })} />
@@ -1156,6 +1163,12 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
             </L>
           )}
         </div>
+        {f.type === 'solo' && (
+          <div className="flex min-w-0 flex-col gap-1">
+            <span className="text-xs text-zinc-400">{SPOT}</span>
+            <SpotBox value={f.spot ?? ''} onChange={(v) => set('spot', v)} placeholder="the kind of situation it is" />
+          </div>
+        )}
         {/* not a <label>: a click on its caption would press the first chip */}
         <div className="flex min-w-0 flex-col gap-1">
           <span className="text-xs text-zinc-400">Part of game</span>

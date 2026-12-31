@@ -231,7 +231,7 @@ export function useRollover(settle: Settler): Rollover {
       const rung = playingDutch(chain)?.[0] ?? playingRung(chain);
       if (!rung) return outcome === 'open' ? self.addLeg(chain, undefined, ready) : self.startFromPlan(chain, ready);
       const sport = asLegs(rung).at(-1)!.sport;
-      const on = legsOnRung(chain, ready.map((p) => ({ selection: p.selection, odds: p.odds!, sport, date: p.date, why: p.why })));
+      const on = legsOnRung(chain, ready.map((p) => ({ selection: p.selection, odds: p.odds!, sport, date: p.date, why: p.why, spot: p.spot })));
       if (!on.ok) return notify(on.error, 'error');
       const patchOf = (b: Bet) => on.patches.find((p) => p.id === b.id)?.patch;
       // BT-212: on its twin's rung too, the same as every edit

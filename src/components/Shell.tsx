@@ -12,6 +12,7 @@ import { SecondCopyAsk } from './SecondCopy';
 import { useNow } from './useNow';
 import { BonusAsk } from './MissionBonus';
 import { BothOrOne } from './useTwice';
+import { SpotWindow } from './Spot';
 import { useCopyCards } from './CardsCopy';
 import { PICTURE_COPIED } from './picture';
 import type { Bet } from '@/lib/types';
@@ -219,6 +220,7 @@ function Frame({ children, onTyping }: { children: ReactNode; onTyping(on: boole
       <DutchFormModal />
       <MoneyFormModal />
       <BothOrOne />
+      <SpotWindow />
       <SecondCopyAsk />
       {toast && (
         <div role="status" className={`fixed bottom-6 left-6 z-50 rounded-md border px-4 py-2 text-sm shadow-lg ${toast.kind === 'error' ? 'border-red-700 bg-red-950 text-red-200' : 'border-zinc-700 bg-zinc-900 text-zinc-100'}`}>

@@ -113,8 +113,8 @@ describe('kept', () => {
     const back = parseImport(JSON.parse(JSON.stringify(buildExport([made], '1.0.0'))));
     expect(back.ok && leagues(back.bets[0]!.input.legs)).toEqual([PL, undefined]);
     const [head, row] = toCSV([made]).split('\r\n');
-    expect(head!.endsWith(',league')).toBe(true);
-    expect(row!.endsWith(`,${PL} | `)).toBe(true);
+    expect(head!.endsWith(',league,spot')).toBe(true);
+    expect(row!.endsWith(`,${PL} | ,`)).toBe(true);
   });
   it('suggests the ones typed before, on bets and on missions', () => {
     const index = buildIndex([solo], [{ league: 'LaLiga', sport: '', createdAt: '2026-12-01T00:00:00Z' }]);

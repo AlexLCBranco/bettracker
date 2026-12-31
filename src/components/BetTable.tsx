@@ -78,6 +78,9 @@ import { halfTexts, inHalf, partOf as splitPart, splitOffered } from '@/lib/spli
 import { AddLeg } from './AddLeg';
 import { HalvesChip, PartChip, SplitLine, TwiceChip, useSplitWas } from './SplitShot';
 import { findTwin } from '@/lib/twice';
+import { SpotChip } from './SpotChip';
+import { useSpotItem } from './Spot';
+import { commonSpot, spotOfBets } from '@/lib/spot';
 import { useTwice } from './useTwice';
 import { halvesLine, shotLine, shotRows } from '@/lib/shotRow';
 import { dutchWaiting, ownIndexes, ownText, singlesOdds, singlesOf, splitView, voidedOdds } from '@/lib/rungParts';
@@ -1165,6 +1168,7 @@ function DutchGroup({ bets, dutchId, twin, was, day, folds, selected, multi, des
   const twice = useTwice();
   const twinItem = useTwinItem();
   const watchItems = useWatchItems();
+  const spotItem = useSpotItem();
   // BT-38: the units view, when every split has a unit size
   const [unitsView] = useUnitsView();
   const ub = unitsView || bets[0]!.money === 'hypothetical' ? asUnitBets(bets) : null;
@@ -1264,6 +1268,7 @@ function DutchGroup({ bets, dutchId, twin, was, day, folds, selected, multi, des
                 {multiWin}
               </span>
             )}
+            <SpotChip spot={spotOfBets(bets)} />
             {nb && <NoBrainerChip />}
             <SwingRank bets={bets} />
             {/* BT-120 */}
@@ -1388,6 +1393,7 @@ function DutchGroup({ bets, dutchId, twin, was, day, folds, selected, multi, des
                   },
                   { label: 'Label / result', icon: '#', onClick: annotateHere },
                   { label: 'Rename dutch', icon: '✎', onClick: () => setRenaming(true) },
+                  ...spotItem(bets),
                   ...watchItems(bets),
                   { label: nb ? 'Remove no brainer' : 'Mark no brainer', icon: '★', onClick: () => void toggleNB(bets) },
                 ]}
@@ -2053,6 +2059,7 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, folds, selected,
 function DutchRungRow({ goesOn, splits, n, groupTone: rail, current, selected, onSelect, settle, rollover, unitsView, unfolded, onFold, last }: { goesOn: boolean; splits: Bet[]; n: number; groupTone: Tone; current: boolean; selected: boolean; onSelect(quiet?: boolean): void; settle: Settler; rollover: Rollover; unitsView: boolean; unfolded: boolean; onFold(): void; last: boolean }) {
   const { dutchNotes, names } = useApp();
   const watchItems = useWatchItems();
+  const spotItem = useSpotItem();
   const id = splits[0]!.dutchId!;
   const s = dutchSummary(splits);
   const singles = singlesOf(splits);
@@ -2096,6 +2103,7 @@ function DutchRungRow({ goesOn, splits, n, groupTone: rail, current, selected, o
             <span data-testid="dutch-name">{dutchName(dutchNotes[id], splits, names)}</span>
             <span className="ml-1 whitespace-nowrap text-xs font-normal text-zinc-500">×{splits.length}</span>
             {multiWin && <span className="ml-1.5 inline-block whitespace-nowrap rounded bg-emerald-400/20 px-1 align-[1px] text-[10px] font-bold uppercase leading-4 tracking-wide text-emerald-200">{multiWin}</span>}
+            <SpotChip spot={commonSpot(ownLegsOf(splits))} />
             {nb && <NoBrainerChip />}
             <SwingRank bets={splits} />
           </div>
@@ -2131,7 +2139,7 @@ function DutchRungRow({ goesOn, splits, n, groupTone: rail, current, selected, o
             <DutchSettleButtons dutchId={id} bets={waiting} onSettle={(a) => settle.settleDutch(id, waiting, a)} />
           )}
           <span className={HOVER_ONLY} data-testid="row-actions">
-            <RowMenu label="More dutch actions" onPoint={() => onSelect(true)} items={[...dutchSettleItems(id, waiting, settle), ...hiddenItems, { label: nb ? 'Remove no brainer' : 'Mark no brainer', icon: '★', onClick: () => void toggleNB(splits) }, ...watchItems(splits), { label: 'Remove from ladder', icon: '⤓', onClick: () => rollover.detach(splits[0]!) }]} />
+            <RowMenu label="More dutch actions" onPoint={() => onSelect(true)} items={[...dutchSettleItems(id, waiting, settle), ...hiddenItems, { label: nb ? 'Remove no brainer' : 'Mark no brainer', icon: '★', onClick: () => void toggleNB(splits) }, ...spotItem(splits, ownLegsOf(splits)), ...watchItems(splits), { label: 'Remove from ladder', icon: '⤓', onClick: () => rollover.detach(splits[0]!) }]} />
           </span>
         </span>
         )}
@@ -2144,6 +2152,7 @@ function DutchRungRow({ goesOn, splits, n, groupTone: rail, current, selected, o
 function SoloRungRow({ b, goesOn, twin, n, groupTone: rail, current, selected, onSelect, settle, rollover, onFold, open }: { b: Bet; goesOn: boolean; twin?: Bet; n: number; groupTone: Tone; current: boolean; selected: boolean; onSelect(quiet?: boolean): void; settle: Settler; rollover: Rollover; onFold(): void; open?(): void }) {
   const { names } = useApp();
   const watchItems = useWatchItems();
+  const spotItem = useSpotItem();
   const toggleNB = useToggleNoBrainer();
   const tone = betTone(b);
   const [unitsView] = useUnitsView();
@@ -2181,7 +2190,7 @@ function SoloRungRow({ b, goesOn, twin, n, groupTone: rail, current, selected, o
       </td>
       <td className={ACTIONS}>
         <span className={HOVER_ONLY} data-testid="row-actions">
-          <RowMenu label="More rung actions" onPoint={() => onSelect(true)} items={[...settleItems(b, settle, [b]), { label: b.noBrainer ? 'Remove no brainer' : 'Mark no brainer', icon: '★', onClick: () => void toggleNB([b]) }, ...watchItems([b]), { label: 'Remove from ladder', icon: '⤓', onClick: () => rollover.detach(b) }]} />
+          <RowMenu label="More rung actions" onPoint={() => onSelect(true)} items={[...settleItems(b, settle, [b]), { label: b.noBrainer ? 'Remove no brainer' : 'Mark no brainer', icon: '★', onClick: () => void toggleNB([b]) }, ...spotItem([b]), ...watchItems([b]), { label: 'Remove from ladder', icon: '⤓', onClick: () => rollover.detach(b) }]} />
         </span>
       </td>
     </tr>
@@ -2203,6 +2212,7 @@ function SingleLegRow({ leg: l, n, splits, groupTone: rail, last, selected, onSe
   const findMatch = useFindMatch(splits);
   const [hadOpen, setHadOpen] = useState(false);
   const watchItems = useWatchItems();
+  const spotItem = useSpotItem();
   const at = (b: Bet) => b.legs.findIndex((x) => legKey(x) === legKey(l));
   const first = splits[0]!;
   const save = (patch: Partial<Leg>) => undoGroup('Leg changed', `rollover:${first.rolloverId}`, () => Promise.all(splits.map((b) => update(b.id, { legs: b.legs.map((x, j) => (j === at(b) ? { ...x, ...patch } : x)) }, {}).catch(() => undefined))));
@@ -2228,6 +2238,7 @@ function SingleLegRow({ leg: l, n, splits, groupTone: rail, last, selected, onSe
             <HadNote leg={l} />
             <Actual leg={l} at={{ bet: first.id, i: at(first) }} />
             {board && <GameLinkMarks links={[board]} />}
+            <SpotChip spot={l.spot} />
             {l.noBrainer && <NoBrainerChip />}
           </div>
         </div>
@@ -2251,11 +2262,14 @@ function SingleLegRow({ leg: l, n, splits, groupTone: rail, last, selected, onSe
         {l.overtime && <OvertimeChip mark={l.overtime} className="ml-1 align-middle" />}
       </td>
       <td className={ACTIONS}>
-        <RowMenu bare label={`Single leg ${n} actions`} onPoint={() => onSelect(true)} items={[...legItems(l, over, onPick), ...leadItem(first, at(first), () => settle.settleLead(splits, first, at(first))), ...hadItem(l, () => setHadOpen(true)), ...watchItems([first], l), { label: l.noBrainer ? 'Remove no brainer' : 'Mark no brainer', icon: '★', onClick: () => void toggleNB() }]} />
+        <RowMenu bare label={`Single leg ${n} actions`} onPoint={() => onSelect(true)} items={[...legItems(l, over, onPick), ...leadItem(first, at(first), () => settle.settleLead(splits, first, at(first))), ...hadItem(l, () => setHadOpen(true)), ...spotItem(splits, [l]), ...watchItems([first], l), { label: l.noBrainer ? 'Remove no brainer' : 'Mark no brainer', icon: '★', onClick: () => void toggleNB() }]} />
       </td>
     </tr>
   );
 }
+
+/** The legs of a rung's dutch that are the dutch's: not the singles next to it. */
+const ownLegsOf = (splits: Bet[]): Leg[] => splits.flatMap((b) => ownIndexes(b, singlesOf(splits)).map((i) => b.legs[i]!));
 
 const LADDER_LINK = 'underline decoration-zinc-600 underline-offset-2 hover:text-white';
 
@@ -2330,6 +2344,7 @@ function BetRow({ b, twin, was, folds, selected, multi, desc, select, settle, sp
   const twice = useTwice();
   const twinItem = useTwinItem();
   const watchItems = useWatchItems();
+  const spotItem = useSpotItem();
   const router = useRouter();
   const toggleLegNB = useToggleLegNoBrainer();
   // BT-136: the PP batch it was logged from, while that has the leg still
@@ -2357,6 +2372,10 @@ function BetRow({ b, twin, was, folds, selected, multi, desc, select, settle, sp
   const rungSplits = link?.ladder && link.leg.dutch ? link.leg.bets : [];
   const singles = singlesOf(rungSplits);
   const ownLegs = new Set(ownIndexes(b, singles));
+  const mineLegs = b.legs.filter((_, i) => ownLegs.has(i));
+  // BT-333: a spot every split has is said once, on the dutch's row
+  const groupSpot = split ? spotOfBets(split.group) : link?.leg.dutch ? commonSpot(ownLegsOf(link.leg.bets)) : '';
+  const rowSpot = groupSpot ? '' : commonSpot(mineLegs);
   const mine = singles.length ? splitView(b, rungSplits) : b;
   const times = singles.length ? singlesOdds(singles) : null;
   const expanded = showsLegs(b, folds, link?.ladder, rungSplits);
@@ -2477,6 +2496,7 @@ function BetRow({ b, twin, was, folds, selected, multi, desc, select, settle, sp
               )}
               {soloLeg && <HadNote leg={soloLeg} />}
               {soloLeg && <Actual leg={soloLeg} at={{ bet: b.id, i: 0 }} />}
+              <SpotChip spot={rowSpot} />
               {!indent && b.splitFrom && (twin ? <HalvesChip /> : <PartChip bets={[b]} />)}
               {!indent && twice.twins([b]) && <TwiceChip />}
               {!nested && <CancelledChip bets={[b]} />}
@@ -2606,6 +2626,7 @@ function BetRow({ b, twin, was, folds, selected, multi, desc, select, settle, sp
                   ...(solo ? hadItem(b, () => setHadOpen(0)) : []),
                   ...(ppBatch ? [{ label: 'Open the PP batch', icon: '↗', onClick: openBatch }] : []),
                   { label: 'Edit', icon: '✎', onClick: () => openEdit(b) },
+                  ...spotItem([b], mineLegs),
                   ...watchItems([b]),
                 ]}
               />
@@ -2681,6 +2702,7 @@ function BetRow({ b, twin, was, folds, selected, multi, desc, select, settle, sp
                       ...(ppBatch ? [{ label: 'Open the PP batch', icon: '↗', onClick: openBatch }] : []),
                       { label: 'Duplicate', icon: '⧉', onClick: () => openNew(duplicateForm(b)) },
                       ...(!indent && !shot ? twinItem([b], rowId) : []),
+                      ...spotItem([b], mineLegs),
                       ...watchItems([b]),
                       ...(!nested && !link && canBeRungOne(b) ? [{ label: 'Start ladder', icon: '⇈', onClick: () => rollover.startLadder(b) }] : []),
                       {
@@ -2734,6 +2756,7 @@ function BetRow({ b, twin, was, folds, selected, multi, desc, select, settle, sp
                     <HadNote leg={l} />
                     <Actual leg={l} at={{ bet: b.id, i }} />
                     {board && <GameLinkMarks links={[board]} />}
+                    {!rowSpot && !groupSpot && <SpotChip spot={l.spot} />}
                     {combo && l.noBrainer && !nested && <NoBrainerChip />}
                   </div>
                 </div>
@@ -2773,6 +2796,7 @@ function BetRow({ b, twin, was, folds, selected, multi, desc, select, settle, sp
                     ...hadItem(l, () => setHadOpen(i)),
                     ...(combo && !nested ? [{ label: l.noBrainer ? 'Remove no brainer' : 'Mark no brainer', icon: '★', onClick: () => toggleLegNB(b, i) }] : []),
                     { label: 'Edit bet', icon: '✎', onClick: () => openEdit(b) },
+                    ...spotItem(group.some((x) => x.id === b.id) ? group : [b], [l]),
                     ...watchItems([b], l),
                   ]}
                 />

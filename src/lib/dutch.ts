@@ -12,6 +12,7 @@ import { legMark, type OvertimeMark } from './overtime';
 import { cutPartEnding, readPart, type GamePart } from './part';
 import { readHad } from './had';
 import { leagueMark, type LeagueOf } from './league';
+import { spotMark } from './spot';
 import { normalize } from './normalize';
 import { MIN_ERROR, readMinIn } from './minutes';
 import { onlyLive } from './onlyLive';
@@ -292,6 +293,8 @@ export interface DraftLeg {
   minIn?: string;
   /** BT-301: its own league, where the dutch's box does not speak for every leg; missing = the dutch's. */
   league?: string;
+  /** BT-333: its own spot, in the same way. */
+  spot?: string;
 }
 
 export interface DutchDraftRow {
@@ -328,6 +331,8 @@ export interface DutchDraft {
   timeLeft?: string;
   /** BT-301: the league of every leg but the ones with their own; missing = not typed, '' = emptied by hand. */
   league?: string;
+  /** BT-333: the spot of every leg but the ones with their own; '' or missing = none. */
+  spot?: string;
   situation: Situation;
   /** Real (R$) or hypothetical (H$) money, for every bet of the dutch (BT-14). */
   money: Money;
@@ -438,13 +443,13 @@ function draftOf(bets: Bet[], full = false): Omit<DutchDraft, 'placedDate' | 'ga
     }
   const main = [...seen.values()].sort((x, y) => y.n - x.n)[0] ?? { part: 'full' as GamePart, timeLeft: '' };
   const allLegs = bets.flatMap((b) => b.legs);
-  const leagues = distinct(allLegs.map((l) => l.league ?? ''));
-  const oneLeague = leagues.length < 2 && allLegs.every((l) => (l.league ?? '') === (leagues[0] ?? ''));
+  const isOne = (k: 'league' | 'spot') => allLegs.every((l) => (l[k] ?? '') === (allLegs[0]?.[k] ?? ''));
+  const [oneLeague, oneSpot] = [isOne('league'), isOne('spot')];
   const pick = (b: Bet, l: Leg, shared = false): DraftLeg => {
     const on = partOf(b, l);
     const had = b.type === 'combination' ? l.had : b.had;
     const own = shared ? on.part !== 'full' : on.part !== main.part || on.timeLeft !== main.timeLeft;
-    return { selection: l.selection, odds: l.odds, game: l.game, market: l.market, ...(own ? on : {}), ...(had != null ? { had: String(had) } : {}), ...(l.minIn != null ? { minIn: String(l.minIn) } : {}), ...(oneLeague ? {} : { league: l.league ?? '' }) };
+    return { selection: l.selection, odds: l.odds, game: l.game, market: l.market, ...(own ? on : {}), ...(had != null ? { had: String(had) } : {}), ...(l.minIn != null ? { minIn: String(l.minIn) } : {}), ...(oneLeague ? {} : { league: l.league ?? '' }), ...(oneSpot ? {} : { spot: l.spot ?? '' }) };
   };
   return {
     rows: bets.map((b) => ({
@@ -457,7 +462,8 @@ function draftOf(bets: Bet[], full = false): Omit<DutchDraft, 'placedDate' | 'ga
     shared: sharedNames.map((n) => pick(bets[0]!, bets[0]!.legs.find((l) => isLeg(l.selection, n))!, true)),
     part: main.part,
     timeLeft: main.timeLeft,
-    ...(oneLeague ? leagueMark(leagues[0]) : {}),
+    ...(oneLeague ? leagueMark(allLegs[0]?.league) : {}),
+    ...(oneSpot ? spotMark(allLegs[0]?.spot) : {}),
     sport: bets[0]!.legs[0]?.sport ?? '',
     games: distinct(allLegs.map((l) => l.game)),
     markets: distinct(allLegs.map((l) => l.market)),
@@ -521,16 +527,26 @@ export function withDraftLeagues(d: DutchDraft, leagueOf: LeagueOf): DutchDraft 
 }
 
 /** What the dutch's League box says: the one every leg has; `mixed`: they have not the same one. */
-export function draftLeague(d: DutchDraft): { league: string; mixed: boolean } {
-  const all = [...d.rows.flatMap((r) => r.legs), ...d.shared].map((l) => l.league ?? d.league ?? '');
+const draftOne = (d: DutchDraft, k: 'league' | 'spot'): { text: string; mixed: boolean } => {
+  const all = [...d.rows.flatMap((r) => r.legs), ...d.shared].map((l) => l[k] ?? d[k] ?? '');
   const mixed = all.some((x) => normalize(x) !== normalize(all[0] ?? ''));
-  return { league: mixed ? '' : (all[0] ?? d.league ?? ''), mixed };
+  return { text: mixed ? '' : (all[0] ?? d[k] ?? ''), mixed };
+};
+export function draftLeague(d: DutchDraft): { league: string; mixed: boolean } {
+  const { text, mixed } = draftOne(d, 'league');
+  return { league: text, mixed };
 }
+/** BT-333: its Spot box, the same way. */
+export const draftSpot = (d: DutchDraft) => draftOne(d, 'spot');
 
 /** Typed in that box: every leg's. */
 export const withDraftLeague = (d: DutchDraft, league: string): DutchDraft => {
   const clear = (l: DraftLeg): DraftLeg => ({ ...l, league: undefined });
   return { ...d, league, rows: d.rows.map((r) => ({ ...r, legs: r.legs.map(clear) })), shared: d.shared.map(clear) };
+};
+export const withDraftSpot = (d: DutchDraft, spot: string): DutchDraft => {
+  const clear = (l: DraftLeg): DraftLeg => ({ ...l, spot: undefined });
+  return { ...d, spot, rows: d.rows.map((r) => ({ ...r, legs: r.legs.map(clear) })), shared: d.shared.map(clear) };
 };
 
 /** BT-254: a dutch with a split on a later part of the game is live as a whole. */
@@ -572,7 +588,7 @@ export function draftToBets(typed: DutchDraft, lastBook: string, dutchId: string
     const combo = legs.length >= 2;
     // BT-198: a leg of a copied split has its own result; one nobody marked follows a split that won or came back whole
     const legResult = (l: DraftLeg): Result => (!combo ? result : (l.result ?? 'pending') === 'pending' && (result === 'won' || result === 'void') ? result : (l.result ?? 'pending'));
-    const leg = (x: (typeof legs)[number], selection: string, odds: number | null) => ({ sport: x.l.sport || d.sport, game: x.game, market: x.market, selection, odds, result: legResult(x.l), actual: x.l.actual ?? '', ...x.on, ...leagueMark(x.l.league ?? d.league), ...(combo ? { ...legMark(x.l.overtime), ...(d.noBrainer ? {} : nbMark(x.l.noBrainer)) } : {}) });
+    const leg = (x: (typeof legs)[number], selection: string, odds: number | null) => ({ sport: x.l.sport || d.sport, game: x.game, market: x.market, selection, odds, result: legResult(x.l), actual: x.l.actual ?? '', ...x.on, ...leagueMark(x.l.league ?? d.league), ...spotMark(x.l.spot ?? d.spot), ...(combo ? { ...legMark(x.l.overtime), ...(d.noBrainer ? {} : nbMark(x.l.noBrainer)) } : {}) });
     const made = combo ? legs.map((x) => leg(x, x.l.selection, x.l.odds)) : [leg(legs[0]!, legs[0]!.l.selection || r.selection, r.odds)];
     const voided = combo && made.some(isVoid);
     // a combination is on part of the game when all of it is

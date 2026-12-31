@@ -13,7 +13,7 @@ import { bestSpelling, nameCasing, showGame, tidyGame, tidyNames, tidyUnits, typ
 import { toWolves } from './wolves';
 import type { Bet } from './types';
 
-export const FIELDS = ['book', 'sport', 'game', 'market', 'selection', 'betText', 'label', 'league'] as const;
+export const FIELDS = ['book', 'sport', 'game', 'market', 'selection', 'betText', 'label', 'league', 'spot'] as const;
 export type Field = (typeof FIELDS)[number];
 
 interface Use {
@@ -40,11 +40,11 @@ export function betNames(bets: Bet[]): NameCasing {
 function tidyValue(field: Field, value: string, names: NameCasing): string {
   const v = field === 'game' ? tidyGame(value) : field === 'selection' || field === 'market' || field === 'betText' ? tidyUnits(value.trim()) : value.trim();
   // BT-322: one name for the team, however the old bets write it
-  return field === 'book' || field === 'sport' || field === 'label' || field === 'league' ? v : toWolves(tidyNames(v, names));
+  return field === 'book' || field === 'sport' || field === 'label' || field === 'league' || field === 'spot' ? v : toWolves(tidyNames(v, names));
 }
 
-/** `asked`: the leagues missions ask for (BT-301), so a bet's is typed the same way. */
-export function buildIndex(bets: Bet[], asked: { league: string; sport: string; createdAt: string }[] = []): SuggestIndex {
+/** `asked`: the leagues missions ask for (BT-301), so a bet's is typed the same way. `plans`: planned picks, for their spots (BT-333). */
+export function buildIndex(bets: Bet[], asked: { league: string; sport: string; createdAt: string }[] = [], plans: { spot?: string }[] = []): SuggestIndex {
   const index = Object.fromEntries(FIELDS.map((f) => [f, new Map<string, Entry>()])) as SuggestIndex;
   const names = betNames(bets);
   const add = (field: Field, value: string, t: number, sport = '', market?: string) => {
@@ -74,9 +74,11 @@ export function buildIndex(bets: Bet[], asked: { league: string; sport: string; 
       add('market', l.market, t, sport);
       add('selection', l.selection, t, sport);
       add('league', l.league ?? '', t, sport);
+      add('spot', l.spot ?? '', t);
     }
   }
   for (const m of asked) add('league', m.league, Date.parse(m.createdAt) || 0, normalize(m.sport));
+  for (const p of plans) add('spot', p.spot ?? '', 0);
   return index;
 }
 

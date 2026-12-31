@@ -3,6 +3,7 @@
 
 import { isValidISODate } from './dates';
 import { chainSummary, chainTotalOdds, isLadder, ladderOf, ridesOn } from './rollover';
+import { spotMark } from './spot';
 import { PICK_RESULTS, type Bet, type Ladder, type Money, type PickResult, type PlannedPick } from './types';
 
 export const MAX_PLANNED = 30;
@@ -18,7 +19,7 @@ export function readPlanned(raw: unknown): PlannedPick[] {
     const selection = typeof r.selection === 'string' ? r.selection.trim().slice(0, 200) : '';
     if (!selection || typeof r.id !== 'string' || !r.id) return [];
     const why = whyLine(r.why);
-    return [{ id: r.id, selection, odds: typeof r.odds === 'number' && Number.isFinite(r.odds) && r.odds > 1 ? r.odds : null, date: typeof r.date === 'string' && isValidISODate(r.date) ? r.date : '', ...(why ? { why } : {}), ...(PICK_RESULTS.includes(r.result as PickResult) ? { result: r.result as PickResult } : {}) }];
+    return [{ id: r.id, selection, odds: typeof r.odds === 'number' && Number.isFinite(r.odds) && r.odds > 1 ? r.odds : null, date: typeof r.date === 'string' && isValidISODate(r.date) ? r.date : '', ...(why ? { why } : {}), ...spotMark(r.spot), ...(PICK_RESULTS.includes(r.result as PickResult) ? { result: r.result as PickResult } : {}) }];
   });
 }
 

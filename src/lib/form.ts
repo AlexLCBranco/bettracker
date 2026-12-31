@@ -13,6 +13,7 @@ import { everyLeg, nbMark, settleMarks } from './noBrainer';
 import { legMark, type OvertimeMark } from './overtime';
 import { readHad } from './had';
 import { leagueMark } from './league';
+import { spotMark } from './spot';
 import { MIN_ERROR, readMinIn } from './minutes';
 import { onlyLive } from './onlyLive';
 import { editedFullOdds } from './voidLegs';
@@ -35,6 +36,8 @@ export interface LegForm {
   minIn?: string;
   /** BT-301: the league; missing = not typed (it is filled in when sure), '' = emptied by hand. */
   league?: string;
+  /** BT-333: the spot (src/lib/spot.ts), always his own; '' or missing = none. */
+  spot?: string;
   /** BT-104: the overtime mark; missing / null = none. */
   overtime?: OvertimeMark | null;
   /** The leg is a no brainer. */
@@ -96,6 +99,8 @@ export interface BetForm {
   minIn?: string;
   /** BT-301: the league; missing = not typed (it is filled in when sure), '' = emptied by hand. */
   league?: string;
+  /** BT-333: the spot (src/lib/spot.ts), always his own; '' or missing = none. */
+  spot?: string;
   /** BT-104: the overtime mark; missing / null = none. */
   overtime?: OvertimeMark | null;
   /** BT-265: as on a leg row, of the solo boxes. */
@@ -113,7 +118,7 @@ export const emptyLeg = (sport = ''): LegForm => ({ sport, game: '', market: '',
 
 /** BT-234: a leg row with nothing typed in it (the sport it came with is not typed): never saved, counted or multiplied. */
 export const blankLeg = (l: Partial<LegForm>): boolean =>
-  l.given !== undefined && (!l.sport?.trim() || l.sport === l.given) && ![l.game, l.market, l.selection, l.odds, l.actual, l.had, l.minIn, l.timeLeft, l.league].some((x) => x?.trim()) && readPart(l.part) === 'full' && (l.result ?? 'pending') === 'pending' && !l.overtime;
+  l.given !== undefined && (!l.sport?.trim() || l.sport === l.given) && ![l.game, l.market, l.selection, l.odds, l.actual, l.had, l.minIn, l.timeLeft, l.league, l.spot].some((x) => x?.trim()) && readPart(l.part) === 'full' && (l.result ?? 'pending') === 'pending' && !l.overtime;
 export const typedLegs = <T extends Partial<LegForm>>(legs: T[]): T[] => legs.filter((l) => !blankLeg(l));
 
 /** BT-266, BT-328: the bet text the picks make: a combination's legs ("a + b"), a Solo's selection; an "@2h" still typed on one left out, '' while none has a selection. */
@@ -160,8 +165,8 @@ export function withTwoRows(f: BetForm, sport: string): BetForm {
 export function withType(f: BetForm, type: BetType, sport: string, pick = false): BetForm {
   const same = (l: LegForm) => pick && l.game === f.game && l.market === f.market && l.selection === f.selection;
   const back = f.legs.find(same);
-  if (type === 'solo') return { ...f, type, copied: f.copied ?? back?.copied, ...(back && readPart(back.part) !== 'full' ? { part: back.part, timeLeft: back.timeLeft, had: back.had, minIn: back.minIn } : {}), ...(back ? { league: back.league } : {}), legs: typedLegs(f.legs).filter((l) => !same(l)) };
-  const legs = pick && !f.legs.length ? [{ ...emptyLeg(f.sport), game: f.game, market: f.market, selection: f.selection, odds: f.odds, league: f.league, copied: f.copied, ...nbMark(f.noBrainer) }] : f.legs;
+  if (type === 'solo') return { ...f, type, copied: f.copied ?? back?.copied, ...(back && readPart(back.part) !== 'full' ? { part: back.part, timeLeft: back.timeLeft, had: back.had, minIn: back.minIn } : {}), ...(back ? { league: back.league, spot: back.spot } : {}), legs: typedLegs(f.legs).filter((l) => !same(l)) };
+  const legs = pick && !f.legs.length ? [{ ...emptyLeg(f.sport), game: f.game, market: f.market, selection: f.selection, odds: f.odds, league: f.league, spot: f.spot, copied: f.copied, ...nbMark(f.noBrainer) }] : f.legs;
   return withTwoRows(withPartOnLegs({ ...f, type, legs, ...(legs === f.legs ? {} : { copied: undefined }) }), sport);
 }
 
@@ -269,7 +274,7 @@ export function formFromBet(b: Bet): BetForm {
     preAnalysis: b.preAnalysis,
     liveAnalysis: b.liveAnalysis,
     postAnalysis: b.postAnalysis,
-    legs: b.type === 'combination' ? b.legs.map((l) => ({ sport: l.sport, game: l.game, market: l.market, selection: l.selection, odds: formatOdds(l.odds), result: l.result, actual: l.actual, part: readPart(l.part), timeLeft: l.timeLeft ?? '', had: hadBox(l.had), minIn: hadBox(l.minIn), ...leagueMark(l.league), overtime: l.overtime ?? null, ...nbMark(l.noBrainer) })) : [],
+    legs: b.type === 'combination' ? b.legs.map((l) => ({ sport: l.sport, game: l.game, market: l.market, selection: l.selection, odds: formatOdds(l.odds), result: l.result, actual: l.actual, part: readPart(l.part), timeLeft: l.timeLeft ?? '', had: hadBox(l.had), minIn: hadBox(l.minIn), ...leagueMark(l.league), ...spotMark(l.spot), overtime: l.overtime ?? null, ...nbMark(l.noBrainer) })) : [],
     money: b.money,
     label: b.label,
     labelWhy: b.labelWhy ?? '',
@@ -285,6 +290,7 @@ export function formFromBet(b: Bet): BetForm {
     had: hadBox(b.had),
     minIn: hadBox(solo?.minIn),
     ...leagueMark(solo?.league),
+    ...spotMark(solo?.spot),
     overtime: b.overtime ?? null,
   };
 }
@@ -353,6 +359,7 @@ export function nextForm(f: BetForm, sizes: UnitSizes = NO_UNITS): BetForm {
     timeLeft: '',
     had: '',
     league: undefined,
+    spot: undefined,
     overtime: null,
     copied: undefined,
     legs: [],
@@ -394,10 +401,10 @@ export function formToBet(form: BetForm, today = todayISO(), sizes: UnitSizes = 
   if (counts.some((x) => readPart(x.part) === 'more' && x.minIn?.trim() && readMinIn(minOf(x)) == null)) return { ok: false, error: MIN_ERROR };
   const legs =
     f.type === 'solo'
-      ? [{ sport: f.sport, game: f.game, market: f.market, selection: f.selection, odds, result: f.result, actual: f.actual, minIn: minOf(f), ...leagueMark(f.league) }]
+      ? [{ sport: f.sport, game: f.game, market: f.market, selection: f.selection, odds, result: f.result, actual: f.actual, minIn: minOf(f), ...leagueMark(f.league), ...spotMark(f.spot) }]
       : typed.map((l) => {
           const lo = l.odds.trim() ? oddsFromText(l.odds) : null;
-          return { sport: l.sport, game: l.game, market: l.market, selection: l.selection, odds: l.odds.trim() && lo == null ? NaN : lo, result: l.result, actual: l.actual, part: l.part ?? 'full', timeLeft: l.timeLeft ?? '', had: hadOf(l), minIn: minOf(l), ...leagueMark(l.league), ...legMark(l.overtime), ...nbMark(l.noBrainer) };
+          return { sport: l.sport, game: l.game, market: l.market, selection: l.selection, odds: l.odds.trim() && lo == null ? NaN : lo, result: l.result, actual: l.actual, part: l.part ?? 'full', timeLeft: l.timeLeft ?? '', had: hadOf(l), minIn: minOf(l), ...leagueMark(l.league), ...spotMark(l.spot), ...legMark(l.overtime), ...nbMark(l.noBrainer) };
         });
   return validateBet({
     book: f.book,

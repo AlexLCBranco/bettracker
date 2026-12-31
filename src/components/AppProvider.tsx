@@ -44,6 +44,8 @@ import { dutchLadders as laddersOfDutches, withLadderWins } from '@/lib/ladderMo
 import type { SecondCopy } from '@/lib/secondCopy';
 import type { CopiedFrom } from '@/lib/copyBet';
 import { editLive } from '@/lib/onlyLive';
+import { SPOT } from '@/lib/spot';
+import { renamePlanned, renameSpot as renameIn } from '@/lib/spotEdit';
 import { mirrorPatch, twinGroup, twinRow, twinsOf } from '@/lib/twice';
 import { betWins, dutchWins, ppWins, readyWins, type ReadyWin } from '@/lib/ladderReady';
 import { addsWaiting, seedWins, waitingSeeds, waitingWins, type LadderSeed } from '@/lib/ladderSeed';
@@ -143,10 +145,20 @@ export interface BothAsk {
   answer(a: BothAnswer): void;
 }
 
+export interface SpotAsk {
+  bets: Bet[];
+  legs?: Bet['legs'];
+}
+
 interface AppCtx {
   /** BT-212: the question open now, and asking it (null = cancelled); `useTwice` is the way to use it. */
   bothAsk: BothAsk | null;
   askBoth(title: string): Promise<BothAnswer>;
+  /** BT-333: the picks whose spot is being asked for (`SpotWindow`); `legs`: only these of them. */
+  spotAsk: SpotAsk | null;
+  askSpot(ask: SpotAsk | null): void;
+  /** Renames a spot on every pick; to one he has already, the two are one. One undo step. */
+  renameSpot(from: string, to: string): void;
   /** BT-237: the no brainer whose other copy waits for "Where does it go?" (src/components/SecondCopy.tsx). */
   secondCopy: SecondCopy | null;
   setSecondCopy(ask: SecondCopy | null): void;
@@ -211,8 +223,8 @@ interface AppCtx {
   names: NameCasing;
   /** BT-109: a label takes the bet's sport and market (game unused). */
   suggestFor(field: Field, query: string, sport?: string, game?: string, market?: string): string[];
-  /** BT-255: what a box opens with on a click, whatever it holds: every sport or book used, or the 8 most used markets. */
-  listFor(field: 'sport' | 'book' | 'market', sport?: string, game?: string): string[];
+  /** BT-255: what a box opens with on a click, whatever it holds: every sport or book used, or the 8 most used markets or spots (`sport` "all": every spot). */
+  listFor(field: 'sport' | 'book' | 'market' | 'spot', sport?: string, game?: string): string[];
   defaults: ReturnType<typeof lastUsed>;
   presets: number[];
   form: FormRequest | null;
@@ -499,6 +511,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   /** BT-212: the bets as they are this moment, marked like the ones shown, to tell which are still the same as their twin. */
   const nowMarked = useCallback(() => withLadderWins(betsRef.current, waitingRef.current), []);
   const [bothAsk, setBothAsk] = useState<BothAsk | null>(null);
+  const [spotAsk, askSpot] = useState<SpotAsk | null>(null);
   const [secondCopy, setSecondCopy] = useState<SecondCopy | null>(null);
   const [bonusSaved, setBonusSaved] = useState<string[]>([]);
   const askBoth = useCallback((title: string) => new Promise<BothAnswer>((answer) => setBothAsk({ title, answer: (a) => (setBothAsk(null), answer(a)) })), []);
@@ -1085,6 +1098,26 @@ export function AppProvider({ children }: { children: ReactNode }) {
       )
       .then(() => notify(said, 'ok', true));
   }, [history, update, putPlanned, putSkipped, notify, allBets, plannedBets, skipped]);
+  const renameSpot = useCallback(
+    (from: string, to: string) => {
+      const said = `${SPOT} “${from}” is now “${to}”`;
+      const inBets = renameIn(allBets, from, to);
+      const inPlan = renamePlanned(plannedBets, from, to);
+      void history
+        .group(said, undefined, () =>
+          Promise.all([
+            ...inBets.map((c) => update(c.id, c.patch, {}).catch(() => undefined)),
+            ...inPlan.map((now) => {
+              const was = plannedBets.find((p) => p.id === now.id);
+              history.record({ label: said, revert: () => putPlanned(now.id, was, now) });
+              return putPlanned(now.id, now, was);
+            }),
+          ]),
+        )
+        .then(() => notify(said));
+    },
+    [history, update, putPlanned, notify, allBets, plannedBets],
+  );
   const removeSkippedBet = useCallback(
     (x: SkippedBet) => {
       const label = `Skipped bet removed: ${describe(asBet(x))}`;
@@ -1316,9 +1349,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [notify, write],
   );
 
-  const index = useMemo(() => buildIndex(bets, missions), [bets, missions]);
+  const index = useMemo(() => buildIndex(bets, missions, [...plannedBets, ...bets.flatMap((b) => b.ladder?.planned ?? [])]), [bets, missions, plannedBets]);
   // BT-73: a label typed on a dutch is suggested like any other
-  const listFor = useCallback((field: 'sport' | 'book' | 'market', sport?: string, game?: string) => (field === 'market' ? openTop(index, field, 8, { sport, game }) : openAll(index, field)), [index]);
+  const listFor = useCallback((field: 'sport' | 'book' | 'market' | 'spot', sport?: string, game?: string) => (field === 'spot' ? openTop(index, field, sport === 'all' ? Infinity : 8) : field === 'market' ? openTop(index, field, 8, { sport, game }) : openAll(index, field)), [index]);
   const suggestFor = useCallback(
     (field: Field, query: string, sport?: string, game?: string, market?: string) => {
       const out = suggest(index, field, query, { sport, game, market });
@@ -1713,6 +1746,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const value: AppCtx = {
     bothAsk,
+    spotAsk,
+    askSpot,
+    renameSpot,
     askBoth,
     secondCopy,
     setSecondCopy,

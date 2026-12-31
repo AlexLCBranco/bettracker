@@ -2,6 +2,7 @@
 // Which bets become which cards, and every text on them, is decided here (pure); CardsCopy.tsx only draws them.
 
 import { extraLines, ownLeg } from './extras';
+import { commonSpot, spotMark, spotOfBets } from './spot';
 import { saidActual } from './had';
 import { betLead, leadOf, type EarlyRule } from './earlyLead';
 import { betLabel, dutchSummary, rowBets, type BetRow, type GroupOutcome } from './dutch';
@@ -63,6 +64,8 @@ export interface CardLine {
   actual: string;
   /** BT-257: the numbers behind it, a line each; absent = none. */
   extras?: string[];
+  /** BT-333: its spot; absent = none. */
+  spot?: string;
   /** BT-104: the overtime mark; absent = none. */
   overtime?: OvertimeMark;
   /** BT-256: "20+ lead": a pregame moneyline won early; absent otherwise. */
@@ -104,6 +107,8 @@ export interface BetCard {
   tags?: string[];
   /** A solo bet's actual result line; '' when not set (the other kinds carry it per line). */
   actual: string;
+  /** BT-333: the spot of all it says (a solo's, a dutch's); absent = none, or its lines have different ones. */
+  spot?: string;
   /** BT-257: a solo's numbers behind it, a line each; absent = none (the other kinds carry them per line). */
   extras?: string[];
   /** BT-104: a single bet's overtime mark; absent = none (a dutch or rollover carries it per line). */
@@ -208,7 +213,7 @@ function actualOf(b: Bet, names?: NameCasing): string {
 export const isBankedWin = (b: Bet, banked: ReadonlySet<string>) => !!b.rolloverId && banked.has(b.rolloverId) && (bankableResult(b) || b.result === 'half-won');
 
 /** A whole bet as a line (a dutch's split, a shot's bet). */
-export const betLine = (b: Bet, o: CardOptions): CardLine => ({ text: nameOf(b, o.names), game: gameOf([b], o.names), situation: b.situation, result: b.result, ...(o.bankedChains ? { banked: isBankedWin(b, o.bankedChains) } : {}), odds: formatOdds(b.odds), stake: stakeText([b], !!o.unitsView), pill: betPill(b), actual: actualOf(b, o.names), ...ex(b.type === 'solo' ? b.legs[0] : undefined), ...ot(overtimeOf(b)), ...ld(betLead(b)), ...co(b, !!o.unitsView) });
+export const betLine = (b: Bet, o: CardOptions): CardLine => ({ text: nameOf(b, o.names), ...spotMark(commonSpot(b.legs)), game: gameOf([b], o.names), situation: b.situation, result: b.result, ...(o.bankedChains ? { banked: isBankedWin(b, o.bankedChains) } : {}), odds: formatOdds(b.odds), stake: stakeText([b], !!o.unitsView), pill: betPill(b), actual: actualOf(b, o.names), ...ex(b.type === 'solo' ? b.legs[0] : undefined), ...ot(overtimeOf(b)), ...ld(betLead(b)), ...co(b, !!o.unitsView) });
 /** BT-186: a ladder's dutch rung as one line: "Dutch ×2 · its name", the whole stake, the combined odds, what became of it. */
 export function dutchLine(splits: Bet[], o: CardOptions): CardLine {
   const s = dutchSummary(splits);
@@ -238,7 +243,11 @@ export const splitLine = (b: Bet, splits: Bet[], o: CardOptions): CardLine => ({
 /** A combination's legs as lines; none for a solo or a combination entered without legs. */
 export const legLines = (b: Bet, names?: NameCasing): CardLine[] =>
   b.type === 'combination' ? b.legs.map((l, i) => ({ ...legLine(l, i, b, names), ...ld(leadOf(b, i)) })) : [];
-export const legLine = (l: Leg, i: number, b: Pick<Bet, 'situation' | 'noBrainer'>, names?: NameCasing): CardLine => ({ text: legName(l, i, names), game: gameOf([{ legs: [l] }], names), situation: b.situation, result: l.result, odds: formatOdds(l.odds), stake: '', pill: { label: RESULT_LABEL[l.result], tone: resultTone(l.result) }, actual: saidActual(l), ...ex(l), ...ot(l.overtime), ...(b.noBrainer ? {} : nbMark(l.noBrainer)) });
+export const legLine = (l: Leg, i: number, b: Pick<Bet, 'situation' | 'noBrainer'>, names?: NameCasing): CardLine => ({ text: legName(l, i, names), ...spotMark(l.spot), game: gameOf([{ legs: [l] }], names), situation: b.situation, result: l.result, odds: formatOdds(l.odds), stake: '', pill: { label: RESULT_LABEL[l.result], tone: resultTone(l.result) }, actual: saidActual(l), ...ex(l), ...ot(l.overtime), ...(b.noBrainer ? {} : nbMark(l.noBrainer)) });
+
+/** BT-333: a spot the whole card has is on its first line only. */
+const once = (legs: Leg[], lines: CardLine[]): CardLine[] =>
+  commonSpot(legs) ? lines.map(({ spot: _s, ...l }) => (void _s, l)) : lines;
 
 const tagsOf = (bets: Bet[]) => {
   const tags = groupTags(bets);
@@ -263,12 +272,13 @@ export function rowCard(r: BetRow, o: CardOptions = {}): BetCard {
       label: b.label.trim(),
       noBrainer: b.noBrainer,
       ...tagsOf([b]),
+      ...spotMark(commonSpot(b.legs)),
       actual: b.type === 'solo' ? actualOf(b) : '',
       ...ex(b.type === 'solo' ? b.legs[0] : undefined),
       ...ot(b.overtime),
       ...ld(betLead(b)),
       ...co(b, units),
-      lines: legLines(b, o.names),
+      lines: once(b.legs, legLines(b, o.names)),
     };
   }
   const nb = groupNoBrainer(r.bets, r.kind === 'rollover');
@@ -289,8 +299,9 @@ export function rowCard(r: BetRow, o: CardOptions = {}): BetCard {
       label: dutchLabel(o.dutchNotes?.[r.dutchId], r.bets).trim(),
       noBrainer: nb,
       ...tagsOf(r.bets),
+      ...spotMark(spotOfBets(r.bets)),
       actual: '',
-      lines: r.bets.map((b) => betLine(b, o)),
+      lines: once(r.bets.flatMap((b) => b.legs), r.bets.map((b) => betLine(b, o))),
     };
   }
   const s = chainSummary(r.bets, o.all ?? r.bets);

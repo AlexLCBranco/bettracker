@@ -9,6 +9,7 @@ import { noteReasons, type DutchNote, type DutchNotePatch } from './dutchNotes';
 import { DUTCH_START_STAKE } from './dutching';
 import { asLegs } from './ladderLegs';
 import { leagueMark } from './league';
+import { spotMark } from './spot';
 import { formatOdds, type OddsFormat } from './money';
 import { nbMark } from './noBrainer';
 import { legMark } from './overtime';
@@ -112,7 +113,7 @@ export function toolWithDutch(was: ToolState, from: { dutch: string; bets: Bet[]
     name: `${l.selection}${ending(l)}`,
     odds: formatOdds(l.odds),
     format: 'auto',
-    copy: { sport: l.sport, game: l.game, market: l.market, result: l.result, actual: l.actual, overtime: l.overtime ?? null, noBrainer: !!l.noBrainer, ...leagueMark(l.league) },
+    copy: { sport: l.sport, game: l.game, market: l.market, result: l.result, actual: l.actual, overtime: l.overtime ?? null, noBrainer: !!l.noBrainer, ...leagueMark(l.league), ...spotMark(l.spot) },
   });
   const rows = bets.map((b, i): SplitText => {
     const [first, ...legs] = all[i]!.filter((l) => !isShared(l)).map(text);
@@ -172,7 +173,7 @@ const distinct = (xs: (string | undefined)[]) => [...new Set(xs.map((x) => x?.tr
 export function withCopied(draft: DutchDraft, c: ToolCopy, splits: { split?: SplitCopy; legs: SplitLeg[] }[], shared: SplitLeg[], playing = false): DutchDraft {
   const several = playing || draft.rows.some((r) => r.legs.length + draft.shared.length > 1);
   const legOf = (l: DraftLeg, x: LegCopy | undefined): DraftLeg =>
-    !x ? l : { ...l, game: x.game, market: x.market, ...(x.sport && x.sport !== c.sport ? { sport: x.sport } : {}), result: several ? legResult(x.result) : x.result, actual: x.actual, ...leagueMark(x.league), ...legMark(x.overtime), ...nbMark(x.noBrainer) };
+    !x ? l : { ...l, game: x.game, market: x.market, ...(x.sport && x.sport !== c.sport ? { sport: x.sport } : {}), result: several ? legResult(x.result) : x.result, actual: x.actual, ...leagueMark(x.league), ...spotMark(x.spot), ...legMark(x.overtime), ...nbMark(x.noBrainer) };
   const sharedLegs = draft.shared.map((l, k) => legOf(l, shared[k]?.copy));
   const rows = draft.rows.map((r, i): DutchDraftRow => {
     const { split, legs: own } = splits[i]!;

@@ -14,6 +14,8 @@ import { useCashoutMode } from '@/components/useCashoutMode';
 import { useHideLegs } from '@/components/useFolds';
 import { isGoalUnits } from '@/lib/appSettings';
 import { parseNumber } from '@/lib/money';
+import { SpotNames } from '@/components/Spot';
+import { SPOTS } from '@/lib/spot';
 import { bookKey, lowestAt } from '@/lib/ppSize';
 import { labelKey, toneOf } from '@/lib/labelTone';
 
@@ -70,6 +72,9 @@ export default function SettingsPage() {
       </Card>
       <LowestBetsCard />
       <LabelsCard />
+      <Card title={SPOTS} note="Your list, from the bets that have one. A new name goes on every pick that has it; the name of another spot joins the two. Ctrl+Z undoes it.">
+        <SpotNames />
+      </Card>
     </div>
   );
 }

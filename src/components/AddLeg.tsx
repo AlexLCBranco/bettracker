@@ -45,7 +45,7 @@ const typedOf = (rows: Draft[], day: string) => JSON.stringify([rows.map((d) => 
 export function AddLeg({ chain, rung, pick, onAdd, onClose, onPays }: { chain: Bet[]; rung: Bet; pick?: PlannedPick | null; onAdd(legs: NewLeg[]): Promise<boolean>; onClose(): void; onPays?(pays: RungPays | null): void }) {
   const { suggestFor, notify, undoGroup, dutchNotes } = useApp();
   const router = useRouter();
-  const [rows, setRows] = useState<Draft[]>([{ ...EMPTY, text: pick?.selection ?? '', price: pick?.odds == null ? '' : formatOdds(pick.odds), ...(pick?.why ? { rest: { why: pick.why } } : {}) }]);
+  const [rows, setRows] = useState<Draft[]>([{ ...EMPTY, text: pick?.selection ?? '', price: pick?.odds == null ? '' : formatOdds(pick.odds), ...(pick?.why || pick?.spot ? { rest: { why: pick.why, spot: pick.spot } } : {}) }]);
   const setRow = (i: number, patch: Partial<Draft>) => setRows((all) => all.map((d, j) => (j === i ? { ...d, ...patch } : d)));
   const [day, setDay] = useState(pick?.date ? formatDate(pick.date) : '');
   // BT-265: what was copied, while a leg of it is here: adding the legs takes a planned one off the plan
@@ -133,8 +133,8 @@ export function AddLeg({ chain, rung, pick, onAdd, onClose, onPays }: { chain: B
           setSources([]);
           box.current?.querySelector('input')?.focus();
         };
-        // BT-291: a leg typed by hand that takes a pick off the plan has that pick's why
-        const legsOn = typed.map((l) => ({ ...l, why: l.why ?? offPlan.off.find((p) => p.why && sharedWords(p.selection, l.selection))?.why }));
+        // BT-291, BT-333: a leg typed by hand that takes a pick off the plan has that pick's why and spot
+        const legsOn = typed.map((l) => ({ ...l, why: l.why ?? offPlan.off.find((p) => p.why && sharedWords(p.selection, l.selection))?.why, spot: l.spot ?? offPlan.off.find((p) => p.spot && sharedWords(p.selection, l.selection))?.spot }));
         const add = async () => (void onAdd(legsOn), rung);
         const put = (fn: () => Promise<Bet>) => (planned.length ? takeOff(planned, `${what} · ${offPlanText(planned)}`, fn, key) : offPlan.take(what, fn, key));
         void original.ask().then((drop) => {

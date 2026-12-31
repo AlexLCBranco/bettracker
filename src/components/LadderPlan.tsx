@@ -8,6 +8,9 @@ import { formatMoney, formatOdds, oddsFromText } from '@/lib/money';
 import type { Bet, PickAngle, PlannedPick } from '@/lib/types';
 import { useApp } from './AppProvider';
 import { Autocomplete } from './Autocomplete';
+import { SpotBox } from './Spot';
+import { SpotChip } from './SpotChip';
+import { spotText } from '@/lib/spot';
 import { DateField } from './DateField';
 import { OddsInput } from './OddsInput';
 import { Odds } from './OddsTips';
@@ -146,12 +149,16 @@ export function LadderPlan({ chain, state, rollover, onGoal }: { chain: Bet[]; s
 }
 
 /** BT-291: why he likes it, whole, on a line of its own under the pick. */
-export const PlannedWhy = ({ p }: { p: PlannedPick }) =>
-  p.why ? (
-    <span className="basis-full text-zinc-400 [overflow-wrap:anywhere]" data-testid="planned-why">
-      {p.why}
-    </span>
-  ) : null;
+export const PlannedWhy = ({ p }: { p: PlannedPick }) => (
+  <>
+    <SpotChip spot={p.spot} className="" />
+    {p.why && (
+      <span className="basis-full text-zinc-400 [overflow-wrap:anywhere]" data-testid="planned-why">
+        {p.why}
+      </span>
+    )}
+  </>
+);
 
 export const PlannedOdds = ({ p }: { p: PlannedPick }) => (p.odds == null ? 'no odds yet' : <>@ <Odds text={formatOdds(p.odds, 2)} /></>);
 
@@ -179,12 +186,14 @@ export function PlanForm({ pick, onSave, onClose, stay = false, startDay = '', a
   // BT-291: on an angle pick these words are its reason
   const angle = !!pick && isAnglePick(pick);
   const [words, setWords] = useState(pick ? pickWhy(pick) : '');
+  const [spot, setSpot] = useState(pick?.spot ?? '');
   const [noBrainer, setNoBrainer] = useState(false);
   const box = useRef<HTMLFormElement>(null);
   const empty = () => {
     setText('');
     setPrice('');
     setWords('');
+    setSpot('');
     setDay(null);
   };
   useEffect(() => {
@@ -214,7 +223,7 @@ export function PlanForm({ pick, onSave, onClose, stay = false, startDay = '', a
       onSubmit={(e) => {
         e.preventDefault();
         if (!ready) return;
-        onSave({ id: pick?.id ?? crypto.randomUUID(), selection: text.trim(), odds, date: date ?? '', ...(skip ? {} : { [angle ? 'reason' : 'why']: words.trim() || undefined }), ...(pick?.result ? { result: pick.result } : {}) }, why, noBrainer);
+        onSave({ id: pick?.id ?? crypto.randomUUID(), selection: text.trim(), odds, date: date ?? '', ...(skip ? {} : { [angle ? 'reason' : 'why']: words.trim() || undefined, spot: spotText(spot) || undefined }), ...(pick?.result ? { result: pick.result } : {}) }, why, noBrainer);
         if (!stay) return;
         empty();
         box.current?.querySelector('input')?.focus();
@@ -225,6 +234,7 @@ export function PlanForm({ pick, onSave, onClose, stay = false, startDay = '', a
         <OddsInput className="field py-0.5 text-xs" value={price} onChange={setPrice} placeholder="odds (optional)" aria-label={skip ? 'Skipped odds' : 'Planned odds'} />
       </span>
       {!skip && <input className="field min-w-48 max-w-md flex-1 py-0.5 text-xs" value={words} onChange={(e) => setWords(e.target.value)} maxLength={WHY_MAX} placeholder="why (optional)" title="A few words on why: they go in the bet's Pre note when you place it" aria-label="Planned why" />}
+      {!skip && <SpotBox small chips={0} value={spot} onChange={setSpot} label="Planned spot" placeholder="spot (optional)" />}
       <DayInput value={day} onChange={setDay} label={skip ? 'Skipped game day' : 'Planned game day'} />
       {skip && (
         <>

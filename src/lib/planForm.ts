@@ -14,9 +14,9 @@ export function pickForm(picks: (PlannedPick & PickAngle)[], sport = ''): Partia
   const day = { ...(date ? { gameDate: formatDate(date) } : {}), ...(note ? { preAnalysis: note } : {}) };
   if (picks.length === 1) {
     const p = picks[0]!;
-    return { type: 'solo', selection: p.selection, betText: p.selection, ...(p.odds != null ? { odds: formatOdds(p.odds) } : {}), ...(p.game ? { game: p.game } : {}), ...(p.confidence ? { confidence: p.confidence } : {}), ...day };
+    return { type: 'solo', selection: p.selection, betText: p.selection, ...(p.odds != null ? { odds: formatOdds(p.odds) } : {}), ...(p.game ? { game: p.game } : {}), ...(p.confidence ? { confidence: p.confidence } : {}), ...(p.spot ? { spot: p.spot } : {}), ...day };
   }
-  const legs = picks.map((p) => ({ ...emptyLeg(sport), selection: p.selection, odds: formatOdds(p.odds) }));
+  const legs = picks.map((p) => ({ ...emptyLeg(sport), selection: p.selection, odds: formatOdds(p.odds), ...(p.spot ? { spot: p.spot } : {}) }));
   const odds = legsOdds(legs);
   // no text: the bet is named by its legs, also after one is changed in the form
   return { type: 'combination', legs, ...(odds != null ? { odds: String(odds) } : {}), ...day };

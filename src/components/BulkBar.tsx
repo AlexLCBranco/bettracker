@@ -8,6 +8,7 @@ import { useCopyCards } from './CardsCopy';
 import type { Rollover } from './useRollover';
 import { isFirst } from '@/lib/twice';
 import { useTwice } from './useTwice';
+import { SpotBox, useSetSpot } from './Spot';
 import { joinPlan } from '@/lib/ladderLegs';
 import { dutchJoinPlan } from '@/lib/dutchJoin';
 import { markBet } from '@/lib/noBrainer';
@@ -28,13 +29,14 @@ const SKIP_NOTE = 'dutches, combinations with leg results, rollovers and ladders
  */
 export function BulkBar({ rows, rollover, clear, fmt }: { rows: BetRow[]; rollover: Rollover; clear(): void; fmt(n: number, signed?: boolean): string }) {
   const { update, remove, dropLadderSeed, undoGroup, notify, askBoth, suggestFor, listFor, units } = useApp();
-  const [mode, setMode] = useState<null | 'label' | 'date' | 'book' | 'ladder'>(null);
+  const [mode, setMode] = useState<null | 'label' | 'date' | 'book' | 'ladder' | 'spot'>(null);
   const [text, setText] = useState('');
   const [note, setNote] = useState('');
   // the ladder copies the picks and the ticked bets stay
   const [keep, setKeep] = useState(true);
   // BT-212: with both of a bet logged twice ticked, a ladder or a dutch is made of one of each
   const twice = useTwice();
+  const setSpot = useSetSpot();
   const picked = new Set(rows.flatMap(rowBets).map((b) => b.id));
   const singles = rows.filter((r) => isFirst(rowBets(r)) || !twice.twins(rowBets(r))?.every((x) => picked.has(x.id)));
   // BT-252: the other one of a bet logged twice, when only one of the two is ticked
@@ -97,6 +99,10 @@ export function BulkBar({ rows, rollover, clear, fmt }: { rows: BetRow[]; rollov
     if (mode === 'book') {
       if (!v) return notify('Type a book', 'error');
       await patchAll(`Book ${v} on ${bets.length} bets`, (b) => (b.book === v ? null : { book: v }));
+    }
+    if (mode === 'spot') {
+      if (!v) return notify('Pick or type a spot', 'error');
+      setSpot(bets, v);
     }
     if (mode === 'date') {
       const d = parseDateInput(v);
@@ -206,6 +212,8 @@ export function BulkBar({ rows, rollover, clear, fmt }: { rows: BetRow[]; rollov
             </span>
           ) : mode === 'book' ? (
             <Autocomplete autoFocus className="field w-40 py-0.5 text-xs" value={text} onChange={setText} openList={() => listFor('book')} getSuggestions={(q) => suggestFor('book', q)} aria-label="Bulk book" />
+          ) : mode === 'spot' ? (
+            <SpotBox autoFocus small chips={4} value={text} onChange={setText} label="Bulk spot" />
           ) : mode === 'date' ? (
             <DateField autoFocus small className="w-40" value={text} onChange={setText} aria-label="Bulk game date" />
           ) : (
@@ -242,6 +250,7 @@ export function BulkBar({ rows, rollover, clear, fmt }: { rows: BetRow[]; rollov
             Make dutch
           </Btn>
           <Btn onClick={() => setMode('label')}>Label…</Btn>
+          <Btn onClick={() => setMode('spot')} title="The same spot on every pick of the ticked bets">Spot…</Btn>
           <Btn onClick={() => setMode('date')}>Game date…</Btn>
           <Btn onClick={() => setMode('book')}>Book…</Btn>
           <Btn onClick={() => void patchAll(`No brainer on ${bets.length} bets`, (b) => (b.noBrainer ? null : markBet(b, true)))} cls="text-yellow-300 hover:bg-yellow-600/30">

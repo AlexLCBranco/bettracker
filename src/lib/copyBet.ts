@@ -17,7 +17,7 @@ import { tidyText, type NameCasing } from './tidy';
 import type { Bet, PlannedBet, Result } from './types';
 
 /** What a copy fills. `confidence` comes from a planned pick only (BT-183), as with "Place". */
-const COPIED = ['odds', 'type', 'legs', 'sport', 'game', 'market', 'selection', 'betText', 'part', 'timeLeft', 'had', 'minIn', 'league', 'book', 'situation', 'gameDate', 'tvGame', 'special', 'noBrainer', 'confidence', 'result', 'cashout', 'actual', 'overtime', 'label', 'labelWhy', 'labelReasons', 'labelInjury', 'placedDate'] as const;
+const COPIED = ['odds', 'type', 'legs', 'sport', 'game', 'market', 'selection', 'betText', 'part', 'timeLeft', 'had', 'minIn', 'league', 'spot', 'book', 'situation', 'gameDate', 'tvGame', 'special', 'noBrainer', 'confidence', 'result', 'cashout', 'actual', 'overtime', 'label', 'labelWhy', 'labelReasons', 'labelInjury', 'placedDate'] as const;
 export type Copied = Partial<Pick<BetForm, (typeof COPIED)[number]>>;
 
 export type DutchSource = { kind: 'dutch'; dutch: string; bets: Bet[]; name: string };
@@ -97,15 +97,15 @@ export const cashText = (rate: number, stake: number | null): string => (stake ?
 export function copyOf(from: PickSource): Copied {
   if (from.kind === 'planned') return { ...pickForm([from.pick]), legs: [] };
   if (from.kind === 'settled') {
-    const { odds, type, legs, sport, game, market, selection, betText, part, timeLeft, had, minIn, league, book, situation, gameDate, tvGame, special, noBrainer, result, actual, overtime, label, labelWhy, labelReasons, labelInjury, placedDate } = formFromBet(from.bet);
-    return { odds, type, legs, ...(type === 'solo' ? { sport, game, market, selection } : {}), betText, part, timeLeft, had, minIn, league, book, situation, gameDate, tvGame, special, noBrainer, result, actual, overtime, label, labelWhy, labelReasons, labelInjury, placedDate };
+    const { odds, type, legs, sport, game, market, selection, betText, part, timeLeft, had, minIn, league, spot, book, situation, gameDate, tvGame, special, noBrainer, result, actual, overtime, label, labelWhy, labelReasons, labelInjury, placedDate } = formFromBet(from.bet);
+    return { odds, type, legs, ...(type === 'solo' ? { sport, game, market, selection } : {}), betText, part, timeLeft, had, minIn, league, spot, book, situation, gameDate, tvGame, special, noBrainer, result, actual, overtime, label, labelWhy, labelReasons, labelInjury, placedDate };
   }
-  const { odds, type, legs, sport, game, market, selection, betText, part, timeLeft, had, league, book, situation, tvGame, special, noBrainer } = duplicateForm(from.bet);
-  return { odds, type, legs, ...(type === 'solo' ? { sport, game, market, selection } : {}), betText, part, timeLeft, had, league, book, situation, gameDate: formatDate(from.bet.gameDate), tvGame, special, noBrainer };
+  const { odds, type, legs, sport, game, market, selection, betText, part, timeLeft, had, league, spot, book, situation, tvGame, special, noBrainer } = duplicateForm(from.bet);
+  return { odds, type, legs, ...(type === 'solo' ? { sport, game, market, selection } : {}), betText, part, timeLeft, had, league, spot, book, situation, gameDate: formatDate(from.bet.gameDate), tvGame, special, noBrainer };
 }
 
 /** A field left out is one at its default. */
-const DEFAULTS: Partial<Record<(typeof COPIED)[number], unknown>> = { part: 'full', timeLeft: '', had: '', minIn: '', league: '', tvGame: false, special: null, confidence: null, overtime: null, labelWhy: '', labelReasons: [], labelInjury: null };
+const DEFAULTS: Partial<Record<(typeof COPIED)[number], unknown>> = { part: 'full', timeLeft: '', had: '', minIn: '', league: '', spot: '', tvGame: false, special: null, confidence: null, overtime: null, labelWhy: '', labelReasons: [], labelInjury: null };
 /** As compared: an odds box writes "4.40" as "4.4" when it is left, which is not typing. */
 const read = (k: (typeof COPIED)[number], v: unknown): unknown => {
   if (k === 'odds') return oddsFromText(v as string) ?? v;
@@ -189,7 +189,7 @@ export function copyInto(f: BetForm, from: PickSource, base: BetForm, blank: Bet
   if (rows.every(free)) {
     const said = { ...copy };
     // a solo's pick is all on its row
-    if (copy.type === 'solo') for (const k of ['sport', 'game', 'market', 'selection', 'part', 'timeLeft', 'had', 'minIn', 'league', 'actual', 'overtime'] as const) delete said[k];
+    if (copy.type === 'solo') for (const k of ['sport', 'game', 'market', 'selection', 'part', 'timeLeft', 'had', 'minIn', 'league', 'spot', 'actual', 'overtime'] as const) delete said[k];
     // rows with none of the four typed are no loss
     const { form, typed } = withCopy({ ...f, legs: base.legs }, { ...said, type: 'combination', legs: fillRows(rows, legs, free) }, base, blank);
     return { form: withAutoText(withTwoRows({ ...withPartOnLegs(form), copied: legs.length ? undefined : id }, sport)), typed, added: false };
@@ -221,7 +221,7 @@ export const baseAfter = (f: BetForm, base: BetForm, form: BetForm): BetForm => 
 
 /** The same source as legs for the rung being played: a combination gives each of its own; one with no odds has null. A settled bet's legs keep how they went (won, lost or void: a cash-out or half result is no leg's). */
 export function copyLegs(from: PickSource): (Omit<NewLeg, 'odds'> & { odds: number | null })[] {
-  if (from.kind === 'planned') return [{ selection: from.pick.selection, odds: from.pick.odds, game: from.pick.game, ...(from.pick.why ? { why: from.pick.why } : {}) }];
+  if (from.kind === 'planned') return [{ selection: from.pick.selection, odds: from.pick.odds, game: from.pick.game, spot: from.pick.spot, ...(from.pick.why ? { why: from.pick.why } : {}) }];
   return asLegs(from.bet).map((l) => ({
     selection: l.selection,
     odds: l.odds,
@@ -232,6 +232,7 @@ export function copyLegs(from: PickSource): (Omit<NewLeg, 'odds'> & { odds: numb
     timeLeft: l.timeLeft,
     had: l.had,
     league: l.league,
+    spot: l.spot,
     noBrainer: l.noBrainer,
     ...(from.kind === 'settled' ? { result: wentOf(from.bet, l.result), minIn: l.minIn, actual: l.actual, overtime: l.overtime ?? null } : {}),
   }));

@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-30
+- BT-333 — "Spot": a short, reusable why on every pick (v0.375.0)
+  A pick can carry a short tag from your own list ("opponent missing key players"): one click in the forms, "Set spot…" in the menus and on ticked rows; Settings renames or joins them.
 - BT-332 — Analytics: find any stat, and jump inside Overview (v0.374.0)
   A search box at the top of Analytics takes you to any stat on any of its tabs, and a row of buttons that stays in view jumps to each section and breakdown of the Overview.
 - BT-331 — Analytics: second night of a back-to-back, NBA only (v0.373.0)

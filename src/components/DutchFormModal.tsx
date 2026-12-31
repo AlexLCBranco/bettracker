@@ -2,7 +2,9 @@
 
 import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { Field } from '@/lib/autocomplete';
-import { cutDraftParts, draftLeague, draftOnlyLive, draftPart, draftToBets, logDraft, planDutchEdit, resolvedBooks, resolvedPicks, withDraftLeague, withDraftLeagues, type DraftLeg, type DutchDraft, type DutchDraftRow, type PickField, type ResolvedPick } from '@/lib/dutch';
+import { SPOT } from '@/lib/spot';
+import { SpotBox } from './Spot';
+import { cutDraftParts, draftLeague, draftOnlyLive, draftSpot, draftPart, draftToBets, logDraft, planDutchEdit, resolvedBooks, resolvedPicks, withDraftLeague, withDraftLeagues, withDraftSpot, type DraftLeg, type DutchDraft, type DutchDraftRow, type PickField, type ResolvedPick } from '@/lib/dutch';
 import { outcomeTable, splitTotal } from '@/lib/dutching';
 import { formatMoney, formatOdds, oddsFromText } from '@/lib/money';
 import { RESULT_LABEL, RESULTS, type Bet, type BetInput, type Money, type Result } from '@/lib/types';
@@ -74,6 +76,7 @@ function Body() {
   // BT-301: and each split's league its game's, when that is sure, until one is typed
   const d: DutchDraft = withDraftLeagues({ ...draft, ...(autoMarket ? { markets: [market] } : {}), gameDate: night.value }, night.leagueOf);
   const league = draftLeague(d);
+  const spot = draftSpot(d);
   const cutParts = () => setD(cutDraftParts);
   /** A total in units ("1u") is worth another amount in another money: the splits follow it. */
   const setMoney = (m: Money) => {
@@ -378,6 +381,10 @@ function Body() {
           <L label="League">
             <Autocomplete value={league.league} onChange={(v) => setD((x) => withDraftLeague(x, v))} getSuggestions={(q) => suggestFor('league', q, d.sport)} aria-label="League" placeholder={league.mixed ? 'more than one' : ''} title="The league of every selection; typed here, it goes on all of them" />
           </L>
+          <div className="col-span-full flex min-w-0 flex-col gap-1">
+            <span className="text-xs text-zinc-400">{SPOT}</span>
+            <SpotBox value={spot.text} onChange={(v) => setD((x) => withDraftSpot(x, v))} placeholder={spot.mixed ? 'more than one' : 'the kind of situation it is'} />
+          </div>
           <L label="Placed date">
             <DateField value={d.placedDate} onChange={(v) => set('placedDate', v)} aria-label="Placed date" />
           </L>

@@ -28,22 +28,6 @@ A batch from the owner (2026-12-28, Claude chat): missions he described one by o
 
 A batch from the owner (2026-12-29, Claude chat, 27 numbered notes with pictures of his live apps; the bettracker ones are below, each with its number in that list). His words are in quotes. Pictures are not in the repo: what they showed is written in each item. Choices he made in the chat are written as decided; what Claude chat chose alone is under "Chosen in Claude chat, not yet confirmed by the owner".
 
-### BT-333 — "Spot": a short, reusable why on every pick
-**In short:** Every pick can carry a "Spot", a short tag from his own list saying the kind of situation it was (like "opponent missing key players"), set in one click.
-**Batch:** K
-**Why (owner, 2026-12-29, note 26):** "easy quicker descriptions on bettracker could work and would facilitate analytics cause theres a lot of situations that happen a lot like teams missing a lot of players vs decent team and i get the decent teams ml that type of bet has been killing ladders and i want shit like that to appear on analytics". His example: "2 ladders died because i involved a blazers ml against the nets and the wizards both teams without some key players and then another ladder died because i involved a rockets ml against the thunder without basically all their fucking key players so i wanted to showcase the percentages around these and other types of bets that happen a lot".
-**What:**
-1. `spot` on the leg, a solo's too (as `league` and `had` are): one short text. It says the situation only ("opponent missing key players"); the market is the bet's own and is never typed again.
-2. His list: every spot he has used, kept with the app's other lists. The app never makes one up and never sets one by itself: bettracker has no injury data, so a spot is always his pick.
-3. The forms: one "Spot" box on a solo, on each leg row and on a dutch (one for the whole dutch, as League), opening with his most used spots as one-click chips; typing a new one adds it to the list.
-4. Bets already made: "Set spot…" in a row's menu, on a leg's menu, and in the bar of ticked rows (the same spot on all of them, one undo step).
-5. Shown as a small grey chip after the pick on the row, the legs and the cards.
-6. Carried by "Copy from a bet", by a leg copied by hand and by a planned pick placed; an "×2" pair shares it. Read by no total or money figure.
-7. Renaming a spot renames it on every pick; two spots can be joined into one.
-**Chosen in Claude chat, not yet confirmed by the owner:** the word "Spot" (he said "i was thinking concept but idk"; it is one label, kept in one place so it can be renamed); one spot per pick, not several.
-**Tests:** unit: set, rename and join; what is carried by a copy. e2e: set one in the form with a chip, on an old bet from the row's menu, and on three ticked rows.
-**Estimate:** build ~90 min · suite ~5 min
-
 ### BT-334 — Analytics: his record by spot
 **In short:** Analytics gets a "Spots" section: for each spot and market, his record, the win rate the odds needed, the money, the last 30 days and how many ladders died on it.
 **Batch:** K

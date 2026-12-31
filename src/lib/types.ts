@@ -44,6 +44,8 @@ export interface Leg {
   minIn?: number | null;
   /** BT-301: the league, as typed or filled in (src/lib/league.ts); missing = not given. */
   league?: string;
+  /** BT-333: the kind of situation it was, a short tag of his own list (src/lib/spot.ts); a solo's is here too; missing = none. */
+  spot?: string;
   /** BT-104: the game went to overtime: what it did to this leg (src/lib/overtime.ts); missing / null = no mark. */
   overtime?: OvertimeMark | null;
   /** The leg is a no brainer; missing = no. The bet's own mark follows its legs (src/lib/noBrainer.ts). */
@@ -295,6 +297,8 @@ export interface PlannedPick {
   date: string;
   /** BT-291: why he likes it, for a pick made by hand (an angle pick has its `reason`); the bet's Pre note once placed. */
   why?: string;
+  /** BT-333: its spot, which the bet's pick has once placed. */
+  spot?: string;
   /** On a ladder that is over: how the pick did, never placed (src/lib/ladderAfter.ts); missing = not known yet. */
   result?: PickResult;
 }

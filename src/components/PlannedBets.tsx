@@ -7,6 +7,7 @@ import { pickForm } from '@/lib/planForm';
 import { notPlaced, plannedShown } from '@/lib/plannedBets';
 import { useApp } from './AppProvider';
 import { PlanForm, PlannedDay, PlannedOdds } from './LadderPlan';
+import { SpotChip } from './SpotChip';
 import { SkipAsk } from './Skipped';
 import { ConfidenceMark } from './Confidence';
 import { GameLinkMarks } from './GameLinkMarks';
@@ -76,6 +77,7 @@ export function usePlannedRows(list: boolean, text: string, cols: number): { row
                 <span className="text-xs">
                   <PlannedDay date={p.date} settled={over} />
                 </span>
+                <SpotChip spot={p.spot} className="" />
                 <ConfidenceMark bet={p} />
                 {p.board && <GameLinkMarks links={[boardLinkMark(p.board)]} />}
               </span>

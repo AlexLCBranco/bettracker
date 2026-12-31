@@ -105,7 +105,7 @@ export function readHeldSave(raw: unknown): { ok: true; value: { picks: string[]
 
 /**
  * Bets (a dutch: its splits) made from these picks without "Place": each keeps the angle of the pick it looks like, else
- * the first one's; a game, a confidence or a Pre note it already has stays its own. A dutch's why goes on the dutch
+ * the first one's; a game, a spot, a confidence or a Pre note it already has stays its own. A dutch's why goes on the dutch
  * (src/components/DutchFormModal.tsx).
  */
 export function withPicks<T extends BetInput>(bets: T[], picks: PlannedBet[]): T[] {
@@ -117,8 +117,10 @@ export function withPicks<T extends BetInput>(bets: T[], picks: PlannedBet[]): T
     const angle = angleOf(from) ?? picks.map(angleOf).find((a) => a) ?? null;
     const confidence = b.confidence ?? from.confidence ?? null;
     const legs = b.legs.map((l) => {
-      const game = l.game.trim() ? undefined : (b.legs.length === 1 ? own : like(l.selection))?.game;
-      return game ? { ...l, game } : l;
+      const pick = b.legs.length === 1 ? own : like(l.selection);
+      const game = l.game.trim() ? undefined : pick?.game;
+      const spot = l.spot ? undefined : pick?.spot;
+      return game || spot ? { ...l, ...(game ? { game } : {}), ...(spot ? { spot } : {}) } : l;
     });
     const said = b.dutchId ? '' : planNote(picks, b.legs.length > 1);
     return withPlanNote({ ...b, legs, confidence, ...(angle ? { angle } : {}) }, said);

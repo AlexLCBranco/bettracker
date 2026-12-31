@@ -5,6 +5,7 @@
 import { MONEY_TEXT } from '@/components/moneyStyle';
 import { LeadChip } from '@/components/LeadChip';
 import { OvertimeChip } from '@/components/OvertimeChip';
+import { SpotChip } from '@/components/SpotChip';
 import { TONE_BADGE, TONE_EDGE } from '@/components/tone';
 import { cardColumns, CARD_GAP, CARD_WIDTH, tallFirst } from '@/lib/cardLayout';
 import type { BetCard, CardCashout, CardLine, CardPill } from '@/lib/cards';
@@ -25,8 +26,9 @@ export const CardTag = ({ text }: { text: string }) => (
 );
 
 /** The bet's marks: two of the same (BT-212), no brainer, TV and special games (BT-120), its label. */
-export const Marks = ({ card, tones }: { card: Pick<BetCard, 'noBrainer' | 'tags' | 'label' | 'times' | 'twice'>; tones: LabelTones }) => (
+export const Marks = ({ card, tones }: { card: Pick<BetCard, 'noBrainer' | 'tags' | 'label' | 'times' | 'twice' | 'spot'>; tones: LabelTones }) => (
   <>
+    <SpotChip spot={card.spot} className="" />
     {(card.times || card.twice) && <span className="whitespace-nowrap rounded bg-yellow-400/25 px-1 text-[10px] font-bold uppercase leading-4 tracking-wide text-yellow-200" title={card.twice ? 'Logged twice: this is one of the two' : "2 identical bets: the amounts are one bet's"} data-testid="card-times">×2</span>}
     {card.noBrainer && <span className="whitespace-nowrap rounded bg-yellow-400/25 px-1 text-[10px] font-bold uppercase leading-4 tracking-wide text-yellow-200">No brainer</span>}
     {card.tags?.map((t) => <span key={t} className="whitespace-nowrap rounded bg-sky-400/20 px-1 text-[10px] font-bold uppercase leading-4 tracking-wide text-sky-200" data-testid="card-occasion">{t}</span>)}
@@ -67,6 +69,7 @@ function Line({ line }: { line: CardLine }) {
     <li className={`border-t border-zinc-800 py-1 ${line.split ? 'pl-3' : ''}`} data-testid="card-line">
       <div className="text-xs font-medium text-zinc-200 [overflow-wrap:anywhere]">
         {line.text}
+        <SpotChip spot={line.spot} />
         {line.noBrainer && <NoBrainer />}
       </div>
       <div className="flex items-start justify-between gap-2">

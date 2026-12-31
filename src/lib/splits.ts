@@ -17,6 +17,7 @@ export interface LegCopy {
   overtime: OvertimeMark | null;
   noBrainer: boolean;
   league?: string;
+  spot?: string;
 }
 
 /** And the split a row was copied from. */
