@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-30
+- BT-332 — Analytics: find any stat, and jump inside Overview (v0.374.0)
+  A search box at the top of Analytics takes you to any stat on any of its tabs, and a row of buttons that stays in view jumps to each section and breakdown of the Overview.
 - BT-331 — Analytics: second night of a back-to-back, NBA only (v0.373.0)
   The Overview has a "Back-to-back" breakdown of your NBA bets: your side on its 2nd night, against one, both, neither; the legs of bets that mix them have their own won–lost table under it.
 - BT-330 — Dutches: every number of splits on its own (v0.372.0)

@@ -47,6 +47,8 @@ import { PeriodSwitch, usePeriod, useStoredFlag } from '@/components/Period';
 import { vsText } from '@/lib/headline';
 import { groupHref, type GroupFilter, type GroupKind } from '@/lib/groupFilter';
 import Link from 'next/link';
+import { FindStat, SectionChips, useLanding } from '@/components/FindStat';
+import { TAB_LABEL, TABS, type Section, type Tab } from '@/lib/analyticsSections';
 import { useNights } from '@/components/useNights';
 import { useView } from '@/components/useView';
 import { views } from '@/lib/viewHistory';
@@ -65,10 +67,7 @@ const COLUMNS: { key: SortKey; label: string; title?: string }[] = [
 
 const tone = (n: number | null) => (n == null || n === 0 ? 'text-zinc-400' : n > 0 ? 'text-emerald-400' : 'text-red-400');
 
-// BT-67: the page's sections as tabs; the chosen one is in the address (/analytics?tab=dutches)
-const TABS = ['overview', 'calendar', 'dutches', 'combinations', 'cashouts', 'banked', 'who'] as const;
-type Tab = (typeof TABS)[number];
-const TAB_LABEL: Record<Tab, string> = { overview: 'Overview', calendar: 'Calendar', dutches: 'Dutches', combinations: 'Combinations', cashouts: 'Cash-outs', banked: 'Banked wins', who: 'Players & teams' };
+// BT-67: the chosen tab is in the address (/analytics?tab=dutches)
 const parseTab = (v: string | null): Tab => (TABS.includes(v as Tab) ? (v as Tab) : 'overview');
 
 export default function AnalyticsPage() {
@@ -135,6 +134,17 @@ function Analytics() {
   const calFmt = (n: number, signed = false, m: MoneyScope = scope) => (calUnits ? formatUnits(n, signed) : formatMoney(n, m, signed));
   const [dim, setDim] = useView<Dimension>('by', 'sport');
   const [sort, setSort] = useView<SortKey>('sort', 'natural');
+  // BT-332: one step, whatever it takes to get there
+  const land = useLanding(tab);
+  const goTo = (s: Section) => {
+    if (s.tab !== tab || params.get('id')) setTab(s.tab);
+    if (s.dim) {
+      setDim(s.dim);
+      setSort('natural');
+    }
+    if (s.more) setDutchMore(true);
+    land(s);
+  };
 
   // BT-331
   const { nightOf, reading } = useNights(tab === 'overview' && dim === 'b2b', bets);
@@ -211,6 +221,7 @@ function Analytics() {
         {/* BT-63: the same period switch as the Bets page, for the whole page */}
         {/* BT-69: the Calendar moves by month itself, so the period switch is hidden there */}
         <div className="flex flex-wrap items-center gap-2">
+          <FindStat go={goTo} />
           <SituationSwitch view={view} onChange={setView} />
           {tab !== 'calendar' && <PeriodSwitch value={period} onChange={setPeriod} />}
         </div>
@@ -232,6 +243,7 @@ function Analytics() {
 
       {tab === 'overview' && (
         <>
+          <SectionChips go={goTo} without={[...(skips.length ? [] : ['Skipped bets']), ...(bets.some((b) => b.angle) ? [] : ['Angle bets'])]} />
           <AnalyticsHeadline
             groups={head}
             picked={record}
@@ -247,7 +259,7 @@ function Analytics() {
           />
           {record && behind && <BetsPopup key={recordFigure(record)} figure={recordFigure(record)} of={behind} numbering={{ on: !!record.numbered, set: (on) => setRecord({ ...record, numbered: on }) }} close={() => setRecord(null)} />}
           {/* BT-26: moved here from the dashboard */}
-          <section className="card p-5">
+          <section className="card p-5" data-testid="performance">
             <h2 className="mb-3 font-semibold">
               Performance Over Time
               <OnlyTag />
@@ -278,7 +290,7 @@ function Analytics() {
 
           <SkippedBox skips={skips} />
 
-          <section className="card p-5">
+          <section className="card p-5" data-testid="breakdown">
             <div role="tablist" aria-label="Break down by" className="mb-4 flex flex-wrap items-center gap-2">
               {DIMENSIONS.map((d) => (
                 <button

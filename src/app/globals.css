@@ -94,6 +94,12 @@ body {
 }
 .injury-wince { animation: injury-wince 0.45s ease-in-out; }
 .injury-chip:hover .injury-bandage { animation: injury-throb 0.6s ease-in-out infinite; }
+/* BT-332: the section just jumped to, once; the ring alone, so nobody needs the movement to see it */
+@keyframes found-flash {
+  0%, 60% { outline-color: rgb(16 185 129); }
+  100% { outline-color: transparent; }
+}
+.found-flash { outline: 2px solid transparent; outline-offset: 4px; animation: found-flash 1.6s ease-out; }
 @media (prefers-reduced-motion: reduce) {
   .injury-wince, .injury-chip:hover .injury-bandage { animation: none; }
 }

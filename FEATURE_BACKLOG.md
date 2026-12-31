@@ -28,19 +28,6 @@ A batch from the owner (2026-12-28, Claude chat): missions he described one by o
 
 A batch from the owner (2026-12-29, Claude chat, 27 numbered notes with pictures of his live apps; the bettracker ones are below, each with its number in that list). His words are in quotes. Pictures are not in the repo: what they showed is written in each item. Choices he made in the chat are written as decided; what Claude chat chose alone is under "Chosen in Claude chat, not yet confirmed by the owner".
 
-### BT-332 — Analytics: find any stat, and jump inside Overview
-**In short:** Analytics gets a search box that finds any table or number on any tab and takes him there, and Overview gets a row of chips that jump to each breakdown.
-**Batch:** J
-**Why (owner, 2026-12-29, note 12, picture of the Analytics page with its seven tabs and the Overview's first screen):** "the analytics page should be grouped better i shouldnt have to scroll down overview to find the stat that i want there should at least be a search box here". Offered in chat: the search box plus jump chips, with the sections left in today's order; his answer: "ok as is i think".
-**What:**
-1. A search box in the Analytics header, beside the period switch: typing lists every tile, table and breakdown of every tab whose name has the words typed ("TV", "splits", "label", "watched"), each with its tab's name. Picking one opens its tab, scrolls it into view and flashes it once. Esc clears.
-2. What can be found is one list kept beside the page's sections, so a new section is found without being added twice; a test fails when a section of the page is not in it. Build this item last in the batch, so BT-329 to BT-331 are in it.
-3. Overview: under the tabs, a row of small chips, one per breakdown, that stays in view while the page scrolls; a click scrolls to that breakdown.
-4. The sections keep today's order and grouping.
-5. Both are steps of ← → like any click on the page.
-**Tests:** unit: the search's matches, and that every section is in the list. e2e: "splits" finds the Dutches table and lands on it; a chip scrolls to its breakdown.
-**Estimate:** build ~75 min · suite ~4 min
-
 ### BT-333 — "Spot": a short, reusable why on every pick
 **In short:** Every pick can carry a "Spot", a short tag from his own list saying the kind of situation it was (like "opponent missing key players"), set in one click.
 **Batch:** K
