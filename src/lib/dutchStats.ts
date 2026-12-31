@@ -63,7 +63,7 @@ export interface DutchStats {
   splitMisses: number;
   splitHitRate: number | null;
   positions: PositionRow[];
-  /** 2, 3, 4+ splits; pending dutches count in bets and wagered, as in the page's breakdown table. */
+  /** A row per number of splits (BT-330); pending dutches count in bets and wagered, as in the page's breakdown table. */
   bySplits: Row[];
   byOdds: Row[];
   /** BT-112: by level (Mini level … Solo level), from the combined odds; pending dutches count as in bySplits. */
@@ -131,8 +131,7 @@ type GroupKey = { key: string; label: string };
 export function dutchGroupKeys(bets: Bet[]): Map<string, { splits: GroupKey; odds: GroupKey; level: GroupKey }> {
   const out = new Map<string, { splits: GroupKey; odds: GroupKey; level: GroupKey }>();
   for (const row of dutchGroups(bets)) {
-    const n = row.bets.length;
-    const sk = n >= 4 ? '4+' : String(n);
+    const sk = String(row.bets.length);
     const combined = dutchCombinedOdds(row.bets);
     const ok = oddsRange(combined);
     const lv = dutchLevel(combined);
@@ -204,6 +203,16 @@ export function onlyDutchType(bets: Bet[], type: DutchType | null, notes: DutchN
   return bets.filter((b) => !b.dutchId || types.get(b.dutchId) === type);
 }
 
+/** BT-330: the numbers of splits there are dutches with, lowest first, as `onlyDutchSplits` takes them. */
+export const splitSizes = (bets: Bet[]): string[] => [...new Set([...dutchGroupKeys(bets).values()].map((k) => k.splits.key))].sort((a, b) => Number(a) - Number(b));
+
+/** BT-330: the same for the dutches of one number of splits ("3"). One placed as a leg of a rollover stays: it is in no dutch figure, and its rollover needs it. */
+export function onlyDutchSplits(bets: Bet[], size: string | null): Bet[] {
+  if (!size) return bets;
+  const keys = dutchGroupKeys(bets);
+  return bets.filter((b) => (keys.get(b.dutchId ?? '')?.splits.key ?? size) === size);
+}
+
 export function dutchStats(bets: Bet[]): DutchStats {
   const dutches = dutchesOf(bets);
 
@@ -248,8 +257,7 @@ export function dutchStats(bets: Bet[]): DutchStats {
   const ranges = new Map<string, Row>();
   const levels = new Map<string, Row>();
   for (const d of dutches) {
-    const n = d.splits.length;
-    const sk = n >= 4 ? '4+' : String(n);
+    const sk = String(d.splits.length);
     if (!sizes.has(sk)) sizes.set(sk, emptyRow(sk, `${sk} splits`));
     addTo(sizes.get(sk)!, d);
     const ok = oddsRange(d.odds);
@@ -259,7 +267,6 @@ export function dutchStats(bets: Bet[]): DutchStats {
     if (!levels.has(lv)) levels.set(lv, emptyRow(lv, DUTCH_LEVEL_LABEL[lv]));
     addTo(levels.get(lv)!, d);
   }
-  const sizeOrder = ['2', '3', '4+'];
   const oddsOrder = ODDS_RANGES.map((r) => r.label as string);
 
   return {
@@ -276,7 +283,7 @@ export function dutchStats(bets: Bet[]): DutchStats {
     splitMisses,
     splitHitRate: splitHits + splitMisses ? splitHits / (splitHits + splitMisses) : null,
     positions,
-    bySplits: [...sizes.values()].map(finish).sort((a, b) => sizeOrder.indexOf(a.key) - sizeOrder.indexOf(b.key)),
+    bySplits: [...sizes.values()].map(finish).sort((a, b) => Number(a.key) - Number(b.key)),
     byOdds: [...ranges.values()].map(finish).sort((a, b) => oddsOrder.indexOf(a.key) - oddsOrder.indexOf(b.key)),
     byLevel: [...levels.values()].map(finish).sort((a, b) => DUTCH_LEVELS.indexOf(a.key as never) - DUTCH_LEVELS.indexOf(b.key as never)),
   };

@@ -19,7 +19,7 @@ import { overtimeSummary } from '@/lib/overtimeSummary';
 import { breakdown, vsNeeds, comboReport, DIMENSION_LABEL, DIMENSIONS, dimensionTitle, isSmallSample, NBA_ONLY, onMixedParts, partBySport, sortRows, type Dimension, type Row, type SortKey } from '@/lib/analytics';
 import { formatDate } from '@/lib/dates';
 import { dutchHitReport } from '@/lib/hits';
-import { dutchSituationRows, dutchStats, dutchTypeRows, onlyDutchType, type TypeRow } from '@/lib/dutchStats';
+import { dutchSituationRows, dutchStats, dutchTypeRows, onlyDutchSplits, onlyDutchType, splitSizes, type TypeRow } from '@/lib/dutchStats';
 import { ladderItems, ladderRecord } from '@/lib/ladderLog';
 import { DUTCH_TYPE_LABEL, DUTCH_TYPES, type DutchType } from '@/lib/dutchNotes';
 import { formatMoney, formatOdds, type MoneyScope } from '@/lib/money';
@@ -110,6 +110,8 @@ function Analytics() {
   const [dutchMore, setDutchMore] = useStoredFlag('bettracker:dutch-more');
   // BT-85: the Dutches block's tiles and tables for one type only (null = every dutch)
   const [dutchKind, setDutchKind] = useView<DutchType | null>('dutch-type', null);
+  // BT-330: and for one number of splits (null = any)
+  const [dutchSize, setDutchSize] = useView<string | null>('dutch-splits', null);
   const today = todayISO();
   const range = useMemo(() => periodRange(period, today), [period, today]);
   const money = useMemo(() => filterBets(scoped, { ...NO_FILTERS, ...range }), [scoped, range]);
@@ -152,12 +154,20 @@ function Analytics() {
   const dutchUnits = useMemo(() => (unitsView ? asUnitBets(dutchMoney) : null), [unitsView, dutchMoney]);
   const dutchBets = dutchUnits?.bets ?? dutchMoney;
   const dutchFmt = writer(dutchUnits);
-  const dutchOnly: GroupFilter[] = view === 'all' ? [] : [{ kind: 'dutchSituation', key: view }];
+  // what the block's switches say, for the links of all its rows (a row's own kind goes last, and wins)
+  const dutchOnly: GroupFilter[] = [
+    ...(view === 'all' ? [] : [{ kind: 'dutchSituation' as const, key: view }]),
+    ...(dutchKind ? [{ kind: 'dutchType' as const, key: dutchKind }] : []),
+    ...(dutchSize ? [{ kind: 'dutchSplits' as const, key: dutchSize }] : []),
+  ];
   const said = view === 'all' ? '' : `${SITUATION_VIEW_LABEL[view].toLowerCase()} `;
-  const typed = useMemo(() => onlyDutchType(dutchBets, dutchKind, dutchNotes), [dutchBets, dutchKind, dutchNotes]);
+  // the one picked stays, whatever the period has
+  const sizes = useMemo(() => [...new Set([...splitSizes(dutchBets), ...(dutchSize ? [dutchSize] : [])])].sort((a, b) => Number(a) - Number(b)), [dutchBets, dutchSize]);
+  const sized = useMemo(() => onlyDutchSplits(dutchBets, dutchSize), [dutchBets, dutchSize]);
+  const typed = useMemo(() => onlyDutchType(sized, dutchKind, dutchNotes), [sized, dutchKind, dutchNotes]);
   const hits = useMemo(() => dutchHitReport(typed), [typed]);
   const dutches = useMemo(() => dutchStats(typed), [typed]);
-  const byType = useMemo(() => dutchTypeRows(dutchBets, dutchNotes), [dutchBets, dutchNotes]);
+  const byType = useMemo(() => dutchTypeRows(sized, dutchNotes), [sized, dutchNotes]);
   const bySituation = useMemo(() => dutchSituationRows(typed), [typed]);
   const verdict = useMemo(() => cashoutVerdict(bets), [bets]);
   const profitScope: MoneyScope = scope === 'bonus' ? 'real' : scope;
@@ -377,13 +387,24 @@ function Analytics() {
                   </button>
                 ))}
               </div>
+              {/* BT-330 */}
+              {sizes.length > 0 && (
+                <div role="group" aria-label="Splits" className="flex items-center gap-1" data-testid="dutch-splits-filter">
+                  <span className="mr-1 text-xs text-zinc-400">Splits</span>
+                  {[null, ...sizes].map((k) => (
+                    <button key={k ?? 'all'} className={`btn px-2 py-1 text-xs tabular-nums ${dutchSize === k ? 'border-emerald-600 text-white' : ''}`} aria-pressed={dutchSize === k} title={k ? `Dutches of ${k} splits only` : 'Every number of splits'} onClick={() => setDutchSize(k)}>
+                      {k ?? 'All'}
+                    </button>
+                  ))}
+                </div>
+              )}
               {/* BT-204: the page's own switch again, next to the types: one setting, so the two never disagree */}
               <SituationSwitch view={view} onChange={setView} label="Pregame or live dutches" />
               </div>
             </div>
             {dutches.settled === 0 ? (
               <p className="py-6 text-center text-sm text-zinc-500" data-testid="dutches-empty">
-                No settled {said}dutches yet.
+                No settled {said}dutches{dutchSize && ` of ${dutchSize} splits`} yet.
               </p>
             ) : (
               <div className="space-y-6">
@@ -435,7 +456,7 @@ function Analytics() {
                   {/* BT-85: full width, it has two more columns than the other tables */}
                   <DutchTable label="By type" rows={byType} scope={scope} fmt={dutchFmt} per={dutchUnits?.per} kind="dutchType" also={dutchOnly} extra={TYPE_EXTRA} className="xl:col-span-2" />
                   {/* BT-204 */}
-                  <DutchTable label="By situation" rows={bySituation} kind="dutchSituation" also={dutchKind ? [{ kind: 'dutchType', key: dutchKind }] : []} extra={TYPE_EXTRA} className="xl:col-span-2" scope={scope} fmt={dutchFmt} per={dutchUnits?.per} />
+                  <DutchTable label="By situation" rows={bySituation} kind="dutchSituation" also={dutchOnly} extra={TYPE_EXTRA} className="xl:col-span-2" scope={scope} fmt={dutchFmt} per={dutchUnits?.per} />
                   <div>
                     <h3 className="mb-2 text-sm font-medium text-zinc-300">Which split hits</h3>
                     <table className="w-full text-sm" aria-label="Which split hits">
@@ -473,7 +494,7 @@ function Analytics() {
                     fmt={dutchFmt}
                     per={dutchUnits?.per}
                     kind="dutchLevel"
-                    also={[...dutchOnly, ...(dutchKind ? [{ kind: 'dutchType' as const, key: dutchKind }] : [])]}
+                    also={dutchOnly}
                   />
                   <DutchTable label="By number of splits" rows={dutches.bySplits} scope={scope} fmt={dutchFmt} per={dutchUnits?.per} kind="dutchSplits" also={dutchOnly} />
                   <DutchTable label="By combined odds" rows={dutches.byOdds} scope={scope} fmt={dutchFmt} per={dutchUnits?.per} kind="dutchOdds" also={dutchOnly} />

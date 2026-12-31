@@ -28,17 +28,6 @@ A batch from the owner (2026-12-28, Claude chat): missions he described one by o
 
 A batch from the owner (2026-12-29, Claude chat, 27 numbered notes with pictures of his live apps; the bettracker ones are below, each with its number in that list). His words are in quotes. Pictures are not in the repo: what they showed is written in each item. Choices he made in the chat are written as decided; what Claude chat chose alone is under "Chosen in Claude chat, not yet confirmed by the owner".
 
-### BT-330 — Dutches: every number of splits on its own
-**In short:** The Dutches tab gets a "Splits" switch (All · 2 · 3 · 4 …) that the whole tab follows, and its table has one row per number of splits.
-**Batch:** J
-**Why (owner, 2026-12-29, note 14, picture of a dutch tagged "×3" with its three splits):** "3 split dutches should be logged separatedly from 2 split dutches on analytics like x split dutches should each have their own category or something". Checked in Claude chat: the tab already has a "By number of splits" table with rows 2, 3 and "4+"; what is missing is seeing the rest of the tab for one number.
-**What:**
-1. A switch "Splits" beside "Dutch type" on the Dutches tab: All, then one button per number of splits he has dutches with. Every tile and table of the tab then counts those dutches only, with the other switches (type, pregame or live) still applying.
-2. The "By number of splits" table has one row per number (2, 3, 4, 5 …), no "4+" row.
-3. The switch is a step of ← → like the others, and the rows' links carry it.
-**Tests:** unit: the tab's figures for 3 splits only; rows for 4 and 5 apart. e2e: the switch changes the tiles; a row opens its dutches.
-**Estimate:** build ~40 min · suite ~3 min
-
 ### BT-331 — Analytics: second night of a back-to-back, NBA only
 **In short:** Analytics' Overview gets a "Back-to-back" breakdown: his bets on a side playing its second night in a row, and against one.
 **Batch:** J

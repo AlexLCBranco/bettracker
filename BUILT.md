@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-30
+- BT-330 — Dutches: every number of splits on its own (v0.372.0)
+  The Dutches tab has a "Splits" switch (All, 2, 3, 4 …) that all its tiles and tables follow, and its table has a row for each number instead of "4+".
 - BT-329 — Analytics: TV games, NBA only (v0.371.0)
   The Overview has a "TV game" breakdown of your NBA bets: on national TV games, on the others, and "Mixed" for a dutch or chain on both.
 - BT-328 — Bet window: Bet text from the selection, League from the game (v0.370.0)
