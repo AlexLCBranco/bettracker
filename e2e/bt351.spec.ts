@@ -72,6 +72,7 @@ const GROUPS: Record<string, Stop[]> = {
     ['Insert money', '/bankroll', '[data-testid=entries]', async (page) => page.keyboard.press('m')],
     ['New ladder', '/ladders', '[data-testid=ladder-climb]', button('New ladder')],
     ['New mission', '/missions', '[data-testid=mission]', button('New mission')],
+    ['From pending bets', (ids) => `/pp/${ids.batch}?tab=board`, '[data-testid=board]', button('From pending bets…')],
     ['Build the bets', '/missions', '[data-testid=mission]', button('Build')],
   ],
 };

@@ -5,6 +5,7 @@
 // src/lib/ppSetups.ts; a card in a tier's column IS a leg of the batch, so Legs, Build and Tickets have it at once.
 
 import { useEffect, useMemo, useRef, useState, type ReactNode, type SetStateAction } from 'react';
+import { createPortal } from 'react-dom';
 import { useApp } from '@/components/AppProvider';
 import { Autocomplete } from '@/components/Autocomplete';
 import { OddsInput } from '@/components/OddsInput';
@@ -50,8 +51,10 @@ import {
 } from '@/lib/ppBoard';
 import { mostPaid } from '@/lib/ppBonus';
 import { effectiveScheme, fullGameText, gameKeys, generate, majorLevels, preview, repeatText, shotPairRepeats, type PPScheme } from '@/lib/ppBuilder';
+import { pendingCards, pendingPicks, type PendingPick } from '@/lib/ppPending';
 import { drawSetup, pairSmall, searchSetups, type Drawn, type Setup } from '@/lib/ppSetups';
 import { tierBorder } from '@/lib/ppTierColor';
+import { FromPending } from './FromPending';
 import { generatedPatch, Num, ShotsPerPP, type BatchScheme } from './Builder';
 
 interface Step {
@@ -129,6 +132,7 @@ export function Board({ batch, save, scheme: outer, steps, setSteps, showPPs }: 
   const [editing, setEditing] = useState<string | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
   const [help, setHelp] = useState(false);
+  const [pending, setPending] = useState<PendingPick[] | null>(null);
   const [paired, setPaired] = useState<{ from: BoardState; seed: number; after: BoardState } | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const searchBox = useRef<HTMLInputElement>(null);
@@ -213,7 +217,7 @@ export function Board({ batch, save, scheme: outer, steps, setSteps, showPPs }: 
 
   // --- which game --------------------------------------------------------------------------------------------------
   const known = useMemo(() => learnTeams(pastLegs(bets, batches), nba, sameNames), [bets, batches, nba, sameNames]);
-  const gameOf = (selection: string, among: Pick<Card, 'selection' | 'game' | 'parts'>[]) => findGame(selection, batch.placedDate, nba, known, sameNames, among);
+  const gameOf = (selection: string, among: Pick<Card, 'selection' | 'game' | 'parts'>[], date = batch.placedDate) => findGame(selection, date, nba, known, sameNames, among);
   const isNba = (game: string) => gamesOn(nba, batch.placedDate).some((g) => g.name === game);
   const gameNames = (text: string) => {
     const t = normalize(text);
@@ -248,6 +252,14 @@ export function Board({ batch, save, scheme: outer, steps, setSteps, showPPs }: 
     commit(addCards(state, tiers, made), made.length === 1 ? `added ${made[0]!.selection}` : `added ${made.length} cards`);
     const small = made.filter((m) => m.col !== SMALL && m.col !== MAYBE && m.odds > 1 && m.odds < state.board.line);
     if (small.length) notify(`${small.length === 1 ? `${small[0]!.selection} is` : `${small.length} picks are`} under ${odds2(state.board.line)}: in Small picks`);
+  };
+  const addPending = (picks: PendingPick[]) => {
+    setPending(null);
+    // a bet's own game, written as the board writes it; one that names none is looked for on the bet's own day
+    const made = pendingCards(picks, state.board).map((c, i): NewCard => ({ ...c, game: c.game ? writeGame(c.game, nba, picks[i]!.date) : gameOf(c.selection, [], picks[i]!.date) }));
+    commit(addCards(state, tiers, made), `added ${plural(made.length, 'pick')} from pending bets`);
+    const small = made.filter((m) => m.col === SMALL).length;
+    notify(`${plural(made.length, 'pick')} on the board${small ? `, ${small} in Small picks` : ''}: Ctrl+Z takes ${made.length === 1 ? 'it' : 'them'} off`);
   };
   const move = (ids: string[], col: string, before: string | null = null) => {
     if (col === TRASH) return drop(ids);
@@ -475,7 +487,7 @@ export function Board({ batch, save, scheme: outer, steps, setSteps, showPPs }: 
   const onKey = useRef<(e: KeyboardEvent) => void>(() => {});
   const onPaste = useRef<(e: ClipboardEvent) => void>(() => {});
   useEffect(() => {
-    const busy = (t: EventTarget | null) => !!form || !!dutchForm || !!moneyForm || !!(t as HTMLElement | null)?.closest?.('[role=dialog], [role=menu]');
+    const busy = (t: EventTarget | null) => !!pending || !!form || !!dutchForm || !!moneyForm || !!(t as HTMLElement | null)?.closest?.('[role=dialog], [role=menu]');
     onPaste.current = (e) => {
       if (busy(e.target) || (e.target as HTMLElement | null)?.closest?.('input, textarea, select')) return;
       const text = e.clipboardData?.getData('text') ?? '';
@@ -642,7 +654,10 @@ export function Board({ batch, save, scheme: outer, steps, setSteps, showPPs }: 
             Fill in {plural(findable.length, 'game')}
           </button>
         )}
-        <span className="ml-auto flex items-center gap-2">
+        <span className="ml-auto flex flex-wrap items-center gap-2">
+          <button className="btn px-2 py-1 text-xs" onClick={() => setPending(pendingPicks(bets, live, nba.teams, sameNames))} title="Put the picks of your pending bets on the board">
+            From pending bets…
+          </button>
           <button className="btn px-2 py-1 text-xs" disabled={!steps.past.length} onClick={() => travel(true)} title={steps.past.length ? `Undo: ${steps.past.at(-1)!.label} (Ctrl+Z)` : 'Nothing to undo'}>
             ↶ Undo
           </button>
@@ -781,6 +796,8 @@ export function Board({ batch, save, scheme: outer, steps, setSteps, showPPs }: 
         </div>
       )}
       {box && <div className="pointer-events-none fixed z-40 border border-emerald-500 bg-emerald-500/10" style={box} />}
+      {/* out of the board, whose own mouse would take a press beside the window as one on the board */}
+      {pending && createPortal(<FromPending picks={pending} line={state.board.line} onAdd={addPending} onClose={() => setPending(null)} />, document.body)}
     </div>
   );
 }
