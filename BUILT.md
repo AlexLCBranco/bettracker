@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-31
+- BT-338 — Bet window: put this bet on a banked bet as its closer (v0.380.0)
+  "Add to a banked bet…" beside "Bank it if it wins" turns the bet you are typing into the closer of one or several banked wins, with everything typed kept; "× not a closer" takes it back.
 - BT-337 — Football bets on a half: the form speaks football, with the scoreline (v0.379.0)
   On a football bet the boxes take scores ("0-1", home first), the parts are 1H, 2H, ET and More, and the row says "was 0-1 → 1-2 · needed 1 in the 2H · scored 1".
 - BT-336 — Settling a pick settles the same pick everywhere (v0.378.0)

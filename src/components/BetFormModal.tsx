@@ -76,6 +76,10 @@ import { TwiceLine, TwiceTick } from './TwiceTick';
 import { InjuryBox } from './InjuryBox';
 import { ReasonsBox } from './ReasonsBox';
 import { useTwice } from './useTwice';
+import { BankList } from './BankList';
+import { useRollover } from './useRollover';
+import { useSettle } from './useSettle';
+import { bankChoices } from '@/lib/bankInto';
 import { useRemoved } from './useRemoved';
 import { pairInputs, tied } from '@/lib/twice';
 import { angleOf } from '@/lib/angle';
@@ -117,6 +121,8 @@ export interface RungProps {
 /** BT-241: the next rung of a ladder, typed on the Ladders page: the bet window's own form and save, in fewer boxes. */
 export const RungForm = (p: RungProps) => <FormBody req={p.req} rung={p} />;
 
+const nothing = () => {};
+
 /** A prefill marked as a whole (quick add's "#nb"): its legs are too. */
 const markedForm = (f: BetForm): BetForm => ({ ...f, ...settleMarks(f.type, f.noBrainer, f.legs) });
 
@@ -133,7 +139,11 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
   const [bullshitPicked, setBullshitPicked] = useState(false);
   const editing: Bet | null = req?.mode === 'edit' ? req.bet : null;
   // BT-29: adding the next bet of a rollover shot: stake and money are fixed (a different stake is not a rollover)
-  const rollover = req?.mode === 'new' ? req.rollover : undefined;
+  // BT-338: a new bet put on banked wins from this window; `was`: what those took the place of
+  const [closer, setCloser] = useState<{ add: RolloverAdd; was: Pick<BetForm, 'stake' | 'money' | 'book'>; book: string } | null>(null);
+  const [bankOpen, setBankOpen] = useState(false);
+  const chains = useRollover(useSettle({ settled: nothing, restored: nothing }));
+  const rollover = (req?.mode === 'new' ? req.rollover : undefined) ?? closer?.add;
   // BT-260: every banked shot this one bet goes on, when they are several
   const shots = rollover?.also?.length ? [rollover, ...rollover.also] : null;
   const shotsBook = rollover?.book ?? '';
@@ -378,7 +388,8 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
   const canTwice = !editing && !rollover && !ladderOn && !skipOn && from?.source.kind !== 'pp-legs' && f.noBrainer;
   const twiceOn = canTwice && (twicePick ?? true);
   // BT-237: as a rollover's next bet one copy takes the banked win, and where the other goes is asked after the save
-  const canSecond = !editing && !!rollover && !rollover.ladder && !rollover.twin && !shots && f.noBrainer;
+  // BT-338: turned into a closer here, it is one bet
+  const canSecond = !editing && !!rollover && !closer && !rollover.ladder && !rollover.twin && !shots && f.noBrainer;
   const secondOn = canSecond && (twicePick ?? true);
 
   // BT-312: not in a shot, ladder or dutch, nor beside another origin; an H$ bet only when it can leave the log
@@ -386,6 +397,25 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
   const offered = canMission && (f.money !== 'hypothetical' || !editing || !!wasFor || canGoApart({ ...editing, money: 'hypothetical' }, bets, startedLadders)) ? missionsFor(missions, allBets, f.money, todayISO(), wasFor) : [];
   const mission = offered.find((m) => m.id === forMission);
   const apart = mission?.counts === 'hypothetical';
+  // BT-338: not for a rung, a ladder's start, a skipped bet, or one made for something else
+  const canClose = !rung && !editing && !rollover && !skipOn && !ladderOn && !from && !mission;
+  const banked = useMemo(() => (canClose ? bankChoices(bets, oddsFromText(f.odds) ?? 1) : []), [canClose, bets, f.odds]);
+  const toCloser = async (ids: string[]) => {
+    const add = await chains.closerFor(ids.map((id) => bets.filter((b) => b.rolloverId === id)));
+    if (!add) return;
+    setBankOpen(false);
+    setError('');
+    // the money is at the shot's book, unless another one was typed
+    const book = (f.book.trim() === defaults.book.trim() && add.book) || f.book;
+    setCloser({ add, was: { stake: raw.stake, money: raw.money, book: raw.book }, book });
+    setF((x) => ({ ...x, stake: String(add.stake), money: add.money, book }));
+  };
+  const noCloser = () => {
+    if (!closer) return;
+    const { was, book } = closer;
+    setF((x) => ({ ...x, stake: was.stake, money: was.money, book: x.book === book ? was.book : x.book }));
+    setCloser(null);
+  };
   /** What an edit does to the source: undefined = nothing (a mission that is gone says nothing any more, and is left). */
   const newSource = !canMission || (mission?.id ?? '') === wasFor || (!mission && !missions.some((m) => m.id === wasFor)) ? undefined : mission ? { kind: 'mission' as const, mission: mission.id } : null;
 
@@ -979,6 +1009,15 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
           </div>
         )}
 
+        {closer && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-zinc-400" data-testid="closer-line">
+            <span>A closer is one bet and is not banked again: “×2” and “Bank it if it wins” are off.</span>
+            <button type="button" className="rounded border border-zinc-700 px-2 py-0.5 text-zinc-200 hover:border-zinc-500 hover:text-white" title="Back to a normal bet, with the stake it had" onClick={noCloser} data-testid="not-closer">
+              × not a closer
+            </button>
+          </div>
+        )}
+
         {!editing && !rollover && !skipOn && (
           <div className="flex flex-wrap items-center gap-3 text-sm" data-testid="ladder-option">
             <label className="flex items-center gap-1.5 text-zinc-300" title="Rung 1 of a new ladder: each win puts the whole payout on the next rung, until a rung loses or you take the money">
@@ -1053,7 +1092,30 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
         {!skipOn && <ConfidencePicker value={f.confidence ?? null} onChange={(c) => set('confidence', c)} />}
         {f.special && <SpecialList special={f.special} choices={specialChoices(football, bets, f.special)} onChange={(s) => set('special', s)} />}
 
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 empty:hidden">
         {bankTick && !skipOn && !apart && <BankOnWinTick on={bankOn} allowed={!ladderOn && odds != null && autoBankable({ odds, money: f.money, ladder: editing?.ladder ?? null, dutchId: editing?.dutchId ?? null })} onChange={setBankPick} />}
+        {banked.length > 0 && (
+          <button type="button" className={`rounded px-2 py-0.5 text-sm font-semibold ${bankOpen ? 'bg-sky-500/30 text-sky-100' : 'bg-sky-600/20 text-sky-300 hover:bg-sky-600/40 hover:text-sky-100'}`} aria-expanded={bankOpen} title="Make this bet the next leg of a banked win: it takes the banked money as its stake, and keeps what you typed" onClick={() => setBankOpen((o) => !o)} data-testid="add-to-banked">
+            Add to a banked bet…
+          </button>
+        )}
+        {bankOpen && banked.length > 0 && (
+          <div
+            role="group"
+            aria-label="Add to a banked bet"
+            className="w-full max-w-xl basis-full rounded-md border border-zinc-700 bg-zinc-900 p-2 text-xs"
+            onKeyDown={(e) => {
+              if (e.key !== 'Escape') return;
+              e.preventDefault();
+              e.stopPropagation();
+              setBankOpen(false);
+            }}
+            data-testid="form-bank-list"
+          >
+            <BankList choices={banked} next={odds} onAdd={(ids) => void toCloser(ids)} addTitle={() => 'Makes this bet the closer, with all that is banked as its stake. Nothing is saved until you save the form.'} />
+          </div>
+        )}
+        </div>
 
         {presets.length > 0 && !rollover && (
           <div className="flex flex-wrap items-center gap-2 text-xs">

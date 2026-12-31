@@ -12,10 +12,9 @@
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { bankChoices } from '@/lib/bankInto';
-import { formatMoney, formatOdds } from '@/lib/money';
 import { oddsReadout, placeOdds } from '@/lib/oddsReadout';
 import { useApp } from './AppProvider';
-import { MONEY_TEXT } from './moneyStyle';
+import { BankList } from './BankList';
 
 /** The key that jumps to the box (listed under "?" on the Bets page). */
 export const ODDS_KEY = 'o';
@@ -41,9 +40,6 @@ export function OddsBox() {
   const next = readout?.ok ? Number(placeOdds(text)) : null;
   const choices = useMemo(() => (loaded && next != null && next > 1 ? bankChoices(bets, next) : []), [bets, loaded, next]);
   const [picking, setPicking] = useState(false);
-  const [ticks, setTicks] = useState<string[]>([]);
-  const ticked = choices.map((c) => c.item.rolloverId).filter((id) => ticks.includes(id));
-  const tick = (id: string) => setTicks((t) => (t.includes(id) ? t.filter((x) => x !== id) : [...t, id]));
   const wrap = useRef<HTMLDivElement>(null);
   const showPick = picking && choices.length > 0;
   useEffect(() => {
@@ -64,7 +60,6 @@ export function OddsBox() {
   }, [showPick]);
   const bankInto = ([first, ...also]: string[], odds: number) => {
     setPicking(false);
-    setTicks([]);
     setText('');
     ref.current?.blur();
     router.push(`/?tab=banked&sel=${encodeURIComponent(`rollover:${first}`)}&leg=${odds}${also.length ? `&also=${encodeURIComponent(also.join(','))}` : ''}`);
@@ -87,7 +82,6 @@ export function OddsBox() {
         onChange={(e) => {
           setText(e.target.value);
           setPicking(false);
-          setTicks([]);
         }}
         onKeyDown={(e) => {
           if (e.key === 'Enter') {
@@ -130,10 +124,7 @@ export function OddsBox() {
             <button
               type="button"
               className={`rounded px-1.5 py-0.5 font-semibold ${showPick ? 'bg-sky-500/30 text-sky-100' : 'bg-sky-600/20 text-sky-300 hover:bg-sky-600/40 hover:text-sky-100'}`}
-              onClick={() => {
-                setTicks([]);
-                setPicking((p) => !p);
-              }}
+              onClick={() => setPicking((p) => !p)}
               aria-expanded={showPick}
               title="Put these odds on a banked bet as its next leg: tick one or several in the list"
               data-testid="odds-bank"
@@ -145,51 +136,7 @@ export function OddsBox() {
       )}
       {readout?.ok && showPick && (
         <div role="dialog" aria-label="Add to a banked bet" className="absolute left-0 top-full z-50 mt-9 w-[440px] rounded-md border border-zinc-700 bg-zinc-900 p-2 text-xs shadow-xl" data-testid="odds-bank-list">
-          <p className="px-1 pb-2 text-zinc-400">
-            Banked, newest first · @ {formatOdds(next!, 2)} as the next leg
-          </p>
-          <ul className="max-h-[60vh] space-y-1 overflow-y-auto">
-            {choices.map(({ item, label, result }) => (
-              <li key={item.rolloverId}>
-                <label
-                  className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 focus-within:bg-zinc-800 hover:bg-zinc-800"
-                  title="Tick one or several, then press the button below"
-                  data-testid="odds-bank-item"
-                  data-rollover-id={item.rolloverId}
-                >
-                  <input
-                    type="checkbox"
-                    className="shrink-0"
-                    checked={ticks.includes(item.rolloverId)}
-                    onChange={() => tick(item.rolloverId)}
-                    onKeyDown={(e) => {
-                      // Space is the box's own key
-                      if (e.key !== 'Enter') return;
-                      e.preventDefault();
-                      e.stopPropagation();
-                      if (!e.repeat) tick(item.rolloverId);
-                    }}
-                    aria-label={`Tick ${label || 'banked bet'}`}
-                  />
-                  <span className="min-w-0 flex-1 truncate text-zinc-200" data-testid="odds-bank-label">
-                    {label || 'Banked bet'}
-                  </span>
-                  <span className={`shrink-0 font-semibold tabular-nums ${MONEY_TEXT[item.money] || 'text-zinc-100'}`}>{formatMoney(item.amount, item.money)}</span>
-                  <span className="shrink-0 tabular-nums text-zinc-400">@ {formatOdds(item.odds, 2)}</span>
-                  <span className="shrink-0 tabular-nums text-zinc-500">→</span>
-                  <span className="shrink-0 font-semibold tabular-nums text-zinc-100" data-testid="odds-bank-total">
-                    {formatOdds(result.odds, 2)}
-                    {result.tier && <span className="ml-1 rounded bg-sky-500/15 px-1 text-[10px] font-bold uppercase leading-4 tracking-wide text-sky-200">{result.tier}</span>}
-                  </span>
-                </label>
-              </li>
-            ))}
-          </ul>
-          {ticked.length > 0 && (
-            <button type="button" className="btn btn-primary mt-2 w-full justify-center" onClick={() => bankInto(ticked, next!)} title={ticked.length === 1 ? "Opens this bet's next leg with these odds filled in. Nothing is saved until you save the form." : 'Opens the bet window once: saving puts the bet on each ticked one, with its own banked money'} data-testid="odds-bank-many">
-              Add to {ticked.length} banked {ticked.length === 1 ? 'bet' : 'bets'}
-            </button>
-          )}
+          <BankList choices={choices} next={next} onAdd={(ids) => bankInto(ids, next!)} addTitle={(n) => (n === 1 ? "Opens this bet's next leg with these odds filled in. Nothing is saved until you save the form." : 'Opens the bet window once: saving puts the bet on each ticked one, with its own banked money')} />
         </div>
       )}
     </div>

@@ -30,18 +30,6 @@ A batch from the owner (2026-12-29, Claude chat, 27 numbered notes with pictures
 
 A batch from the owner (2026-12-31, Claude chat, 24 numbered notes with pictures of his live apps; the bettracker ones are below, each with its number in that list). His words are in quotes. Pictures are not in the repo: what they showed is written in each item. Choices he made in the chat are written as decided; what Claude chat chose alone is under "Chosen in Claude chat, not yet confirmed by the owner" in the item.
 
-### BT-338 — Bet window: put this bet on a banked bet as its closer
-**In short:** A button in the normal bet window opens the banked list and turns the bet being typed into a banked bet's closer, keeping what is typed.
-**Batch:** A
-**Why (owner, 2026-12-31, note 4, "i should be able to add this bet as closer to a banked bet form this screen"):** the picture showed the full bet window on "Chelsea G" at 1.10 (No brainer, ×2, "Bank it if it wins" ticked): nothing there sends the bet to a banked win. Today a closer starts from the Banked list ("Add to a banked bet", BT-260) or from the header's odds box (BT-124).
-**What:**
-1. Where: `BetFormModal.tsx`, a new bet only (not while editing, not when it was opened as a closer or a rung already).
-2. A button "Add to a banked bet…" beside "Bank it if it wins". It opens the same list of banked wins as BT-260, with each one's total odds if this bet is added, and several can be ticked.
-3. Picking one (or several) turns the window into the closer form it would have been from the Banked list: stake from the banked money, everything typed so far kept (selection, odds, game, market, part of game, labels, spot, notes). "×2" and "Bank it if it wins" are cleared, as they mean nothing on a closer; a line says so.
-4. A small "× not a closer" takes it back to a normal bet with the stake it had.
-**Tests:** e2e: type a bet, "Add to a banked bet…", pick one, save: the rollover has the new leg with the typed values and the banked win leaves the Banked list; two picked saves on both.
-**Estimate:** build ~30 min · suite ~3 min
-
 ### BT-339 — Double no brainer and stacked no brainers: "Are you sure?" and a label
 **In short:** Saving a no brainer on a pick that already has an open no brainer asks "Are you sure?" and labels the rows "DOUBLE NO BRAINER" (same line) or "STACKED" (another line).
 **Batch:** B
