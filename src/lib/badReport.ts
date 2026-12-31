@@ -1,7 +1,7 @@
 // BT-342: Analytics' "Bad information": the bets placed on a number that was not true (src/lib/badInfo.ts), how they ended and at which
 // books. A bet is one, a dutch with all its splits; how it ended is read from the results, never typed. Drawn by src/components/BadInfo.tsx.
 
-import { BAD_LABEL, badLegs, type BadKind } from './badInfo';
+import { BAD_LABEL, badLegs, changedWords, type BadKind } from './badInfo';
 import { behindUnits, outcomeOf } from './goingBack';
 import { settledProfit } from './labelTally';
 import { profit } from './money';
@@ -66,5 +66,5 @@ export function behindBad(f: BadFigure, bets: Bet[], names: NameCasing): Behind 
   const r = badReport(f.kind, bets);
   const units = f.end ? (r.ends.find((e) => e.ending === f.end)?.units ?? []) : f.book != null ? (r.books.find((b) => b.book === f.book)?.units ?? []) : r.units;
   const what = f.end ? ENDING_TEXT[f.end] : (f.book ?? '');
-  return behindUnits([BAD_LABEL[f.kind], what, `${units.length} ${units.length === 1 ? 'bet' : 'bets'}`].filter(Boolean).join(' · '), units, names, (u) => [...new Set(u.flatMap((b) => b.legs.flatMap((l) => l.facts?.wrong || [])))].join(' · '));
+  return behindUnits([BAD_LABEL[f.kind], what, `${units.length} ${units.length === 1 ? 'bet' : 'bets'}`].filter(Boolean).join(' · '), units, names, (u) => f.kind === 'changed' ? changedWords(u).join(' · ') : [...new Set(u.flatMap((b) => b.legs.flatMap((l) => l.facts?.wrong || [])))].join(' · '));
 }

@@ -53,6 +53,7 @@ export const SECTIONS: Section[] = [
   on('overview', 'Going back', byId('going-back-line'), { also: 'again gave it back' }),
   on('overview', BAD_TITLE, byId('bad-info'), { also: 'count bad-information bets', chip: 'Bad information' }),
   on('overview', BAD_LABEL.wrong, `${byId('bad-line')}[data-kind="wrong"]`, { also: 'bad information cashed out' }),
+  on('overview', BAD_LABEL.changed, `${byId('bad-line')}[data-kind="changed"]`, { also: 'stat correction corrected scorer bad information' }),
   on('overview', 'Skipped bets', byId('skipped-box'), { also: 'woulda won lost', chip: 'Skipped' }),
   ...DIMENSIONS.map((d) => on('overview', dimensionTitle(d), BREAKDOWN, { id: `by:${d}`, dim: d, also: 'breakdown by', chip: DIMENSION_LABEL[d] })),
   on('overview', 'Leg record by back-to-back', table('Leg record by back-to-back'), { dim: 'b2b' }),

@@ -26,7 +26,7 @@ const useMarks = () => {
   return pickMarks(bets, nba.teams, sameNames);
 };
 
-/** BT-342: and WRONG INFO before it. */
+/** BT-342, BT-343: and WRONG INFO or STAT CHANGED before it. */
 export function AgainChip({ bets }: { bets: Bet[] }) {
   return <MarkChips marks={[...badMarks(bets), ...useMarks().again(bets)]} />;
 }

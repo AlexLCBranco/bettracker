@@ -84,8 +84,8 @@ export function BoxButtons({ check, at }: { check: BoxCheck; at: At }) {
   );
   return (
     <span className="inline-flex gap-1.5">
-      {button(`Use ${number(check.says)}`, 'Write the box score’s number on every bet on this with yours, and settle them by it', true)}
-      {button(`Keep ${number(check.typed)}`, 'Leave the number as you typed it, and do not ask again', false)}
+      {button(check.fixed ? 'Use it' : `Use ${number(check.says)}`, 'Write the box score’s number on every bet on this with yours, and settle them by it', true)}
+      {button(check.fixed ? 'Keep' : `Keep ${number(check.typed)}`, 'Leave the number as you typed it, and do not ask again', false)}
     </span>
   );
 }

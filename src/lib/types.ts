@@ -64,6 +64,8 @@ export interface LegFacts {
   box?: string[];
   /** BT-257: the box score's own number, as "What happened" says it ("26 pts"). */
   says?: string;
+  /** BT-343: that number was corrected after it was read. */
+  fixed?: true;
   /** BT-257: the number he typed and kept against that one: not asked about again. */
   kept?: number;
   /** BT-257: potential assists, typed by hand, never fetched. */
@@ -83,8 +85,12 @@ export interface HadFact {
   box: number;
   /** How many periods were over at that point of the game. */
   at?: number;
-  /** "Keep 33": the box score can still come round to his number. */
+  /** "Keep 33": the box score can still come round to his number. BT-343: a correction he said no to. */
   kept?: true;
+  /** BT-343: what the scorer corrected it to since (typed = box then: he had it right). */
+  now?: number;
+  /** BT-343: that correction would turn a settled bet round: `now` is only offered, the leg's `had` is still the old number. */
+  offer?: true;
 }
 
 /** BT-281: missing = not known, so nothing is said. */

@@ -26,13 +26,13 @@ import { marginText, moneylineTeam, pickOf, scoreMargin } from './margin';
 import { whoId } from './marketRecord';
 import { normalize } from './normalize';
 import { guessPart, readPart } from './part';
-import { minutesOf, NO_NAME, readPlayer, typedOther, type BoxScores, type PlayerLine, type PlayerRead } from './playerBox';
+import { hadAfter, minutesOf, NO_NAME, readPlayer, typedOther, type BoxScores, type PlayerLine, type PlayerRead } from './playerBox';
 import { findGame, learnTeams, pastLegs, type Known } from './ppBoard';
 import type { SameNames } from './sameNames';
 import { sameTyped } from './sameActual';
 import { applyChange, betResultChanges, leadChanges, legResultChanges, type SettleChange } from './settle';
 import { splitGames, tidyText, type NameCasing } from './tidy';
-import { type MinutesFact, RESULT_LABEL, RESULTS, type Bet, type Leg, type BetInput, type Result } from './types';
+import { type HadFact, type LegFacts, type MinutesFact, RESULT_LABEL, RESULTS, type Bet, type Leg, type BetInput, type Result } from './types';
 
 /** Only games from this NBA day on: the bets from before it stay as he left them. */
 export const RESULTS_SINCE = '2026-12-25';
@@ -211,8 +211,13 @@ export interface FactFound {
   i: number;
   /** The leg's selection when it was read: another by now, nothing is kept. */
   selection: string;
-  box: string[];
+  /** Missing on one that only says a correction. */
+  box?: string[];
   says?: string;
+  /** BT-343: `says` was read before, and the box score has another number now. */
+  fixed?: true;
+  /** BT-343: what he had coming in by the box score now; `offer`: it would turn a settled bet round, so he is asked. */
+  had?: { now: number; offer?: true };
   /** BT-281: his minutes, for a bet on part of the game. */
   min?: MinutesFact;
 }
@@ -251,14 +256,92 @@ export function planFacts(bets: Bet[], c: ResultsContext, shared: Shared = share
 export function withFound(bets: Bet[], found: FactFound[]): Bet[] {
   const by = new Map<string, FactFound[]>();
   for (const f of found) by.set(f.bet, [...(by.get(f.bet) ?? []), f]);
-  return bets.map((b) => {
-    const own = (by.get(b.id) ?? []).filter((f) => b.legs[f.i]?.selection === f.selection && (!b.legs[f.i]!.facts?.box || (f.min && !hasClock(b.legs[f.i]!))));
-    if (!own.length) return b;
-    return { ...b, legs: b.legs.map((l, i) => {
-      const f = own.find((x) => x.i === i);
-      return f ? { ...l, facts: { ...l.facts, ...(l.facts?.box ? {} : { box: f.box, ...(f.says ? { says: f.says } : {}) }), ...(f.min ? { min: f.min } : {}) } } : l;
-    }) };
-  });
+  return bets.map((b) => (by.get(b.id) ?? []).reduce(withOne, b));
+}
+function withOne(b: Bet, f: FactFound): Bet {
+  const l = b.legs[f.i];
+  if (!l || l.selection !== f.selection) return b;
+  const facts: LegFacts = { ...l.facts };
+  if (f.box && (!facts.box || (f.fixed && facts.says))) Object.assign(facts, { box: f.box }, f.says ? { says: f.says } : {}, f.fixed ? { fixed: true } : {});
+  if (f.min && !hasClock(l)) facts.min = f.min;
+  const moves = f.had && canChange(l) ? f.had : null;
+  if (moves) {
+    const { now: _now, offer: _offer, ...h } = facts.had!;
+    void [_now, _offer];
+    facts.had = { ...h, ...(moves.now === h.typed ? {} : { now: moves.now, ...(moves.offer ? { offer: true as const } : {}) }) };
+  }
+  if (JSON.stringify(facts) === JSON.stringify(l.facts ?? {})) return b;
+  const had = moves ? (moves.offer ? facts.had!.typed : moves.now) : null;
+  const solo = b.type === 'solo';
+  return { ...b, ...(had != null && solo ? { had } : {}), legs: b.legs.map((x, i) => (i === f.i ? { ...x, ...(had != null && !solo ? { had } : {}), facts } : x)) };
+}
+
+/** BT-343: the box score agreed with what he typed when the bet was saved, and says from which point of the game: only then a correction can be told. */
+export const canChange = (l: Pick<Leg, 'facts'>): boolean => {
+  const h = l.facts?.had;
+  return !!h?.at && h.typed === h.box && !h.kept;
+};
+
+/** What a pick had coming in by these box scores, where that is another number than it goes by. */
+export function hadFound(b: Bet, i: number, line: Pick<PlayerLine, 'names' | 'stat'>, games: string[], boxes: BoxScores): FactFound[] {
+  const l = b.legs[i]!;
+  const h = l.facts?.had;
+  if (!h || !canChange(l)) return [];
+  const said = games.flatMap((id) => (boxes[id] ? (hadAfter(line, boxes[id], h.at!) ?? []) : []));
+  const own = ownLeg(b, i);
+  const now = said[0];
+  if (said.length !== 1 || now == null || now === (h.offer ? h.now : own.had)) return [];
+  const is = resultOf(b, i);
+  const found = { bet: b.id, i, selection: l.selection };
+  if ((is !== 'won' && is !== 'lost') || now === h.typed) return [{ ...found, had: { now } }];
+  const by = own.actual.trim() ? inferLeg({ ...own, had: now }, own.actual) : null;
+  return by ? [{ ...found, had: { now, ...(by === is ? {} : { offer: true as const }) } }] : [];
+}
+
+/** BT-343: the numbers coming in that the box scores of finished games have otherwise. `again`: of a game read before too. */
+export function planHad(bets: Bet[], c: ResultsContext, again = false, shared: Shared = sharedOf(bets, c)): FactFound[] {
+  const { undone } = doneOf(c.notes);
+  return bets.flatMap((b) =>
+    undone.has(b.id)
+      ? []
+      : b.legs.flatMap((l, i) => {
+          const p = c.boxes && canChange(l) && (again || !l.facts?.box) ? playerPick(b, i, c, shared, true) : null;
+          return p ? hadFound(b, i, p.line, p.games.map((g) => g.id), c.boxes!) : [];
+        }),
+  );
+}
+
+/** For how many days after a game its box score is asked for again. */
+const FIX_DAYS = 3;
+/** BT-343: the finished games whose numbers can still be corrected under a bet: read once already, and only a few days old. */
+export function gamesToCheck(bets: Bet[], c: ResultsContext): string[] {
+  const { undone } = doneOf(c.notes);
+  const shared = sharedOf(bets, c);
+  const newest = newestDay(c);
+  const out = new Set<string>();
+  for (const b of bets) {
+    if (undone.has(b.id) || (b.gameDate || b.placedDate) < FIRST_BET_DAY) continue;
+    b.legs.forEach((l, i) => {
+      if (!l.facts?.says && !(canChange(l) && l.facts?.box)) return;
+      for (const g of playerPick(b, i, c, shared, true)?.games ?? []) if ((Date.parse(newest) - Date.parse(g.date)) / 86_400_000 <= FIX_DAYS) out.add(g.id);
+    });
+  }
+  return [...out].sort().slice(-MAX_BOXES);
+}
+
+/** BT-343: what those box scores, read again, have otherwise. */
+export function planFixes(bets: Bet[], c: ResultsContext): FactFound[] {
+  const { undone } = doneOf(c.notes);
+  const shared = sharedOf(bets, c);
+  const numbers = bets.flatMap((b) =>
+    undone.has(b.id)
+      ? []
+      : b.legs.flatMap((l, i): FactFound[] => {
+          const read = l.facts?.box && l.facts.says ? playerRead(b, i, c, shared)?.read : null;
+          return read && !('why' in read) && read.actual !== l.facts!.says ? [{ bet: b.id, i, selection: l.selection, box: read.extras ? [read.extras] : [], says: read.actual, fixed: true }] : [];
+        }),
+  );
+  return [...planHad(bets, c, true, shared), ...numbers];
 }
 
 /** At most this many box scores are asked for at once; the rest on the next visit. */
@@ -483,7 +566,7 @@ const settled = (group: Bet[], b: Bet, i: number, result: 'won' | 'lost' | 'void
 export function planResults(all: Bet[], c: ResultsContext): ResultNote[] {
   const { undone, done } = doneOf(c.notes);
   const shared = sharedOf(all, c);
-  const bets = withFound(all, planFacts(all, c, shared));
+  const bets = withFound(all, [...planHad(all, c, false, shared), ...planFacts(all, c, shared)]);
   const now = new Map(bets.map((b) => [b.id, b]));
   const touched = new Map<string, { picks: Set<string>; lines: Set<string>; asks: Ask[]; checks: { bet: string; i: number }[] }>();
   const touch = (id: string, read: Pick<Read, 'pick'> & { ask?: Unread['ask'] }, line: string, i = 0) => {
@@ -525,7 +608,7 @@ export function planResults(all: Bet[], c: ResultsContext): ResultNote[] {
       const b = now.get(id)!;
       const leg = ownLeg(b, i);
       const check = boxCheck(leg);
-      const pick = `!${i}|${check?.says}|${check?.typed}`;
+      const pick = `!${i}|${check?.says}|${check?.typed}${check?.fixed?.had == null ? '' : `|had ${check.fixed.had}`}`;
       if (!check?.result || done.has(`${id}|${pick}`)) return;
       touch(id, { pick }, `${tidyText(leg.selection, c.names)} → ${checkText(check)}`);
       touched.get(id)!.checks.push({ bet: id, i });
@@ -605,9 +688,15 @@ export function takeBox(bets: Bet[], id: string, index: number, { teams, sameNam
   const out = new Set<string>();
   for (const { bet, index: i } of sameTyped(bets, id, index, teams, sameNames)) {
     // another "had coming in" says the same number its own way
-    const own = boxCheck(ownLeg(bet, i))?.says ?? check.says;
+    const mine = boxCheck(ownLeg(bet, i));
+    if (!mine && check.fixed && !check.fixed.number) continue;
+    const own = mine?.says ?? check.says;
+    // BT-343: what he had coming in, corrected
+    const h = mine?.fixed?.had == null ? null : { typed: bet.legs[i]!.facts!.had!, now: mine.fixed.had };
+    const { offer: _offer, ...taken } = h?.typed ?? ({} as HadFact);
+    void _offer;
     const typed = now.get(bet.id)!;
-    now.set(bet.id, { ...typed, legs: typed.legs.map((l, j) => (j === i ? { ...l, actual: own } : l)) });
+    now.set(bet.id, { ...typed, ...(h && bet.type === 'solo' ? { had: h.now } : {}), legs: typed.legs.map((l, j) => (j === i ? { ...l, actual: own, ...(h ? { ...(bet.type === 'solo' ? {} : { had: h.now }), facts: { ...l.facts, had: taken } } : {}) } : l)) });
     out.add(bet.id);
     const b = now.get(bet.id)!;
     const by = inferLeg(ownLeg(b, i), own);
@@ -621,7 +710,7 @@ export function takeBox(bets: Bet[], id: string, index: number, { teams, sameNam
   }
   return [...out].map((x) => {
     const [b, was] = [now.get(x)!, bets.find((y) => y.id === x)!];
-    return { id: x, patch: { legs: bare(b), ...(b.result === was.result ? {} : { result: b.result, cashout: b.cashout }), ...(b.odds === was.odds && b.fullOdds === was.fullOdds ? {} : { odds: b.odds, fullOdds: b.fullOdds ?? null }) } };
+    return { id: x, patch: { legs: bare(b), ...(b.had === was.had ? {} : { had: b.had }), ...(b.result === was.result ? {} : { result: b.result, cashout: b.cashout }), ...(b.odds === was.odds && b.fullOdds === was.fullOdds ? {} : { odds: b.odds, fullOdds: b.fullOdds ?? null }) } };
   });
 }
 
@@ -630,8 +719,11 @@ export function keepTyped(bets: Bet[], id: string, index: number, { teams, sameN
   const legs = new Map<string, BetInput['legs']>();
   for (const { bet, index: i } of sameTyped(bets, id, index, teams, sameNames)) {
     const kept = countsOf(ownLeg(bet, i))?.part;
-    if (kept == null || !bet.legs[i]!.facts?.says) continue;
-    legs.set(bet.id, (legs.get(bet.id) ?? bare(bet)).map((l, j) => (j === i ? { ...l, facts: { ...l.facts, kept } } : l)));
+    const { says, had } = bet.legs[i]!.facts ?? {};
+    if (!had?.offer && (kept == null || !says)) continue;
+    const { now: _now, offer: _offer, ...still } = had ?? ({} as HadFact);
+    void [_now, _offer];
+    legs.set(bet.id, (legs.get(bet.id) ?? bare(bet)).map((l, j) => (j === i ? { ...l, facts: { ...l.facts, ...(kept != null && says ? { kept } : {}), ...(had?.offer ? { had: { ...still, kept: true as const } } : {}) } } : l)));
   }
   return [...legs].map(([x, l]) => ({ id: x, patch: { legs: l } }));
 }
@@ -639,8 +731,10 @@ export function keepTyped(bets: Bet[], id: string, index: number, { teams, sameN
 /** What was found, as sent; null when it does not read. */
 export function readFound(raw: unknown): FactFound | null {
   const f = raw as Partial<FactFound> | null;
-  if (!f || typeof f.bet !== 'string' || !Number.isInteger(f.i) || typeof f.selection !== 'string' || !Array.isArray(f.box) || !f.box.every((x) => typeof x === 'string')) return null;
-  return { bet: f.bet, i: f.i!, selection: f.selection, box: f.box, ...(typeof f.says === 'string' ? { says: f.says } : {}), ...factsMark({ min: f.min }).facts };
+  if (!f || typeof f.bet !== 'string' || !Number.isInteger(f.i) || typeof f.selection !== 'string' || (f.box === undefined ? !f.had : !Array.isArray(f.box) || !f.box.every((x) => typeof x === 'string'))) return null;
+  const had = f.had as { now?: unknown; offer?: unknown } | undefined;
+  if (had !== undefined && (typeof had?.now !== 'number' || !(had.now >= 0 && had.now <= 999))) return null;
+  return { bet: f.bet, i: f.i!, selection: f.selection, ...(f.box ? { box: f.box } : {}), ...(f.fixed === true ? { fixed: true as const } : {}), ...(had ? { had: { now: had.now as number, ...(had.offer === true ? { offer: true as const } : {}) } } : {}), ...(typeof f.says === 'string' ? { says: f.says } : {}), ...(factsMark({ min: f.min }).facts as Pick<LegFacts, 'min'> | undefined) };
 }
 
 /** The patch that takes a bet from one state to the other, leaving alone whatever is not as `from` says any more (he changed it since); null when nothing is left. */

@@ -67,7 +67,7 @@ export async function applyFound(found: FactFound[]): Promise<Bet[]> {
     const bet = await getBet(id);
     const next = bet && withFound([bet], found)[0]!;
     if (!bet || !next || next === bet) continue;
-    const r = await editBet(bet, { legs: bare(next) });
+    const r = await editBet(bet, { legs: bare(next), ...(next.had === bet.had ? {} : { had: next.had }) });
     if (!r.ok) throw new Error(r.error);
     out.push(...r.also, r.bet);
   }
@@ -86,7 +86,7 @@ export async function undoNotes(ids: string[]): Promise<ResultsAnswer> {
   for (const id of new Set(mine.flatMap((n) => n.bets.map((b) => b.id)))) {
     const bet = await getBet(id);
     if (!bet?.legs.some((l) => l.facts?.box || l.facts?.min)) continue;
-    const r = await editBet(bet, { legs: bare(bet).map(({ facts, ...l }) => ({ ...l, facts: { ...facts, box: undefined, says: undefined, min: undefined } })) });
+    const r = await editBet(bet, { legs: bare(bet).map(({ facts, ...l }) => ({ ...l, facts: { ...facts, box: undefined, says: undefined, fixed: undefined, min: undefined } })) });
     if (!r.ok) throw new Error(r.error);
     bets.push(r.bet);
   }

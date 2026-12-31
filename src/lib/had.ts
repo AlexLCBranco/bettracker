@@ -5,17 +5,20 @@
 // The final number typed on such a bet is the part's ("2" in the 4Q); "28 total" says it is the whole game's. With the
 // count coming in the other one is worked out.
 
-import { shiftOf } from './badInfo';
+import { changedText, shiftOf, wasChanged } from './badInfo';
 import { finalNumber, meets, partLine, STAT, statWords, type Line } from './line';
 import { PART_LABEL, readPart, type GamePart } from './part';
 import { besideScore, bothScores, scoreHint, scoreText } from './footballScore';
 import { isFootball } from './tidy';
-import type { Leg } from './types';
+import type { Bet, Leg } from './types';
 
 /** A stored or typed count; null for none or anything that is not one. */
 export function readHad(v: unknown): number | null {
   return typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 9999 ? v : null;
 }
+
+/** A pick that is on part of the game: only one of those has something coming in. */
+export const onPart = (b: Pick<Bet, 'type' | 'part'>, l: Pick<Leg, 'part'>) => readPart(b.type === 'solo' ? b.part : l.part) !== 'full';
 
 /** The count, BT-281's minutes and BT-337's score, as a leg carries them: only when there are some. */
 export const hadMark = (had: number | null | undefined, minIn?: number | null, scoreIn?: string | null): { had?: number; minIn?: number; scoreIn?: string } => ({ ...(had == null ? {} : { had }), ...(minIn == null ? {} : { minIn }), ...(scoreIn ? { scoreIn } : {}) });
@@ -59,8 +62,8 @@ export function gotText(leg: Picked): string {
   return `got ${got.part}${stat && ` ${stat}`}${side === 'under' ? `, max ${needed}` : ''}${leg.had == null ? '' : `${side === 'over' && shiftOf(leg) ? ` · needed ${needed}` : ''} · ${leg.had} → ${got.game}${thought(leg)}`}`;
 }
 
-/** " (thought 33)": what he believed, where it was not so. */
-const thought = (leg: Partial<Pick<Leg, 'facts' | 'had'>>) => (shiftOf(leg) ? ` (thought ${leg.facts!.had!.typed})` : '');
+/** " (thought 33)": what he believed, where it was not so; BT-343: " (corrected from 6)". */
+const thought = (leg: Partial<Pick<Leg, 'facts' | 'had'>>) => (wasChanged(leg) ? ` (corrected from ${leg.facts!.had!.typed})` : shiftOf(leg) ? ` (thought ${leg.facts!.had!.typed})` : '');
 
 /** The grey words after a pick on part of a game: `gotText`, or before that is known "needs 4 · has 11" ("needed", "had" once it is over). '' without the count. BT-337: a football pick has its scores instead. */
 export function hadText(leg: Picked): string {
@@ -69,6 +72,8 @@ export function hadText(leg: Picked): string {
   const over = !!leg.actual.trim() || (!!leg.result && leg.result !== 'pending');
   const line = needLine(leg);
   const asks = !line ? '' : line.side === 'under' ? `max ${line.needed} · ` : `${over ? 'needed' : 'needs'} ${line.needed} · `;
+  // BT-343: "had 6, corrected to 5 · needs 4 now"
+  if (wasChanged(leg)) return [changedText(leg), asks && `${asks.slice(0, -3)}${over ? '' : ' now'}`].filter(Boolean).join(' · ');
   return `${asks}${over || shiftOf(leg) ? 'had' : 'has'} ${leg.had}${thought(leg)}`;
 }
 

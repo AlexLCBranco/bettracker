@@ -20,7 +20,7 @@ const DRAWN: Record<string, string> = {
   SwingList: component('SwingList'),
   LabelLines: component('LabelLines'),
   GoingBackLine: component('GoingBack'),
-  BadInfoSection: component('BadInfo').replace('{BAD_TITLE}', 'Bad information').replace('data-testid="bad-line" data-kind={kind}', 'data-testid="bad-line" data-kind="wrong"'),
+  BadInfoSection: component('BadInfo').replace('{BAD_TITLE}', 'Bad information').replace('data-testid="bad-line" data-kind={kind}', 'data-testid="bad-line" data-kind="wrong" data-kind="changed"'),
   SkippedBox: part(component('Skipped'), 'export function SkippedBox'),
   AngleBets: component('AngleBets'),
   CalendarView: component('CalendarView'),

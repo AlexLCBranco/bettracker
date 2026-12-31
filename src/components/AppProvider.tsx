@@ -53,9 +53,10 @@ import { betWins, dutchWins, ppWins, readyWins, type ReadyWin } from '@/lib/ladd
 import { addsWaiting, seedWins, waitingSeeds, waitingWins, type LadderSeed } from '@/lib/ladderSeed';
 import { laddersByWin } from '@/lib/ladderStart';
 import { formatMoney, paidByBonus } from '@/lib/money';
-import { hadPicks, MAX_NOW, questionsOf, saidNow, withSaid, type HadQuestion } from '@/lib/hadCheck';
+import { correctedNow, hadPicks, MAX_NOW, openHad, questionsOf, saidNow, withSaid, type HadQuestion } from '@/lib/hadCheck';
 import { BOX_VERSION, type BoxScores } from '@/lib/playerBox';
-import { answerAsk, boxesNeeded, keepTyped, planFacts, planResults, takeBox, type Ask, type ResultNote } from '@/lib/results';
+import { changedWords, type BadKind } from '@/lib/badInfo';
+import { answerAsk, boxesNeeded, gamesToCheck, keepTyped, planFacts, planFixes, planHad, planResults, takeBox, withFound, type Ask, type ResultNote } from '@/lib/results';
 
 /** How a write goes into the undo history: false keeps it out (a step recorded elsewhere covers it). */
 export type UndoAs = false | { label?: string; key?: string };
@@ -162,6 +163,10 @@ export interface SpotAsk {
   bets: Bet[];
   legs?: Bet['legs'];
 }
+/** BT-342, BT-343: "Wrong info…" or "Stat changed…". */
+export interface BadAsk extends SpotAsk {
+  kind: BadKind;
+}
 
 /** BT-336: the other bets a result was set on too. */
 export interface AlsoSet {
@@ -181,8 +186,8 @@ interface AppCtx {
   /** BT-342: these bets with "Had coming in" held against the box score: both numbers kept, and asked about when they differ. `create` and `createMany` do it by themselves; an edit that types a number calls it. */
   checkHad<T extends BetInput | Bet>(inputs: T[], was?: Bet): Promise<T[]>;
   /** BT-342: the picks being marked "Wrong info…". */
-  wrongAsk: SpotAsk | null;
-  askWrong(ask: SpotAsk | null): void;
+  wrongAsk: BadAsk | null;
+  askWrong(ask: BadAsk | null): void;
   /** BT-333: the picks whose spot is being asked for (`SpotWindow`); `legs`: only these of them. */
   spotAsk: SpotAsk | null;
   askSpot(ask: SpotAsk | null): void;
@@ -437,6 +442,19 @@ class ApiError extends Error {
 
 /** BT-342: how long a save waits for the box score. */
 const BOX_NOW_MS = 5000;
+/** BT-343: how often a game being played is looked at for a corrected number, and the box scores of finished ones. */
+const LIVE_LOOK_MS = 5 * 60 * 1000;
+const CHECK_AGAIN_MS = 3 * 60 * 60 * 1000;
+const CHECKED_KEY = 'bettracker:box-scores-checked';
+const readBoxes = (path: string): Promise<BoxScores | undefined> => fetch(withBase(path)).then((r) => (r.ok ? r.json() : undefined)).catch(() => undefined);
+/** At most every few hours in this browser: a reload asks for nothing. */
+function checkDue(): boolean {
+  try {
+    return Math.abs(Date.now() - Number(localStorage.getItem(CHECKED_KEY) ?? 0)) > CHECK_AGAIN_MS;
+  } catch {
+    return false;
+  }
+}
 const SCHEDULE_AGAIN_MS = 60 * 60 * 1000;
 const finals = (s: NbaSchedule) => s.games.filter((g) => g[6]).length;
 
@@ -545,7 +563,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const nowMarked = useCallback(() => withLadderWins(betsRef.current, waitingRef.current), []);
   const [bothAsk, setBothAsk] = useState<BothAsk | null>(null);
   const [spotAsk, askSpot] = useState<SpotAsk | null>(null);
-  const [wrongAsk, askWrong] = useState<SpotAsk | null>(null);
+  const [wrongAsk, askWrong] = useState<BadAsk | null>(null);
   const [hadAsk, setHadAsk] = useState<HadAsk | null>(null);
   const [secondCopy, setSecondCopy] = useState<SecondCopy | null>(null);
   const [bonusSaved, setBonusSaved] = useState<string[]>([]);
@@ -1551,13 +1569,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
     settling.current = true;
     // BT-247: the box scores first, so a night is one notice; without them the moneylines still come in
     const ids = boxesNeeded(betsRef.current, context);
-    const reading: Promise<BoxScores | undefined> = ids.length ? fetch(withBase(`/api/box-scores?ids=${ids.join(',')}&v=${BOX_VERSION}`)).then((r) => (r.ok ? r.json() : undefined)).catch(() => undefined) : Promise.resolve({});
-    reading
-      .then(async (boxes) => {
-        const all = betsRef.current;
+    const reading: Promise<BoxScores | undefined> = ids.length ? readBoxes(`/api/box-scores?ids=${ids.join(',')}&v=${BOX_VERSION}`) : Promise.resolve({});
+    // BT-343: and the ones read before that can have been corrected since
+    const due = checkDue();
+    const old = due ? gamesToCheck(betsRef.current, context) : [];
+    const checking = old.length ? readBoxes(`/api/box-scores?ids=${old.join(',')}&v=${BOX_VERSION}&again=1`) : Promise.resolve(undefined);
+    Promise.all([reading, checking])
+      .then(async ([first, checked]) => {
+        // the ones read for the first time are as fresh
+        if (checked || (due && ids.length && first && !old.length)) localStorage.setItem(CHECKED_KEY, String(Date.now()));
+        const boxes = first || checked ? { ...first, ...checked } : undefined;
+        const fixes = checked ? planFixes(betsRef.current, { ...context, boxes: checked }) : [];
+        const all = withFound(betsRef.current, fixes);
         const notes = planResults(all, { ...context, boxes, asked: ids });
         // BT-257: what the box scores say of each leg, kept on it (the server takes 500 at once; the rest on the next visit)
-        const found = planFacts(all, { ...context, boxes }).slice(0, 500);
+        const found = [...fixes, ...planHad(all, { ...context, boxes }), ...planFacts(all, { ...context, boxes })].slice(0, 500);
         if (!notes.length && !found.length) return;
         const changed = await sendResults('POST', { notes, found });
         // BT-136: like a result marked by hand, offered to the PP batch the bet came from
@@ -1577,6 +1603,32 @@ export function AppProvider({ children }: { children: ReactNode }) {
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loaded, schedule, sameNames, readAgain]);
+  // BT-343: a number the scorer corrected while the game is on, for the bets still open: looked at when the page opens or comes back, and every few minutes
+  const lookedAt = useRef(0);
+  useEffect(() => {
+    if (!loaded || !schedule.games.length) return;
+    const look = async () => {
+      if (document.hidden || Math.abs(Date.now() - lookedAt.current) < LIVE_LOOK_MS) return;
+      const picks = openHad(betsRef.current, { ...nba, notes: [], names: namesRef.current, sameNames }, Date.now());
+      const ids = [...new Set(picks.flatMap((p) => p.games))].slice(0, MAX_NOW);
+      if (!ids.length) return;
+      lookedAt.current = Date.now();
+      const boxes = await readBoxes(`/api/box-now?ids=${ids.join(',')}`);
+      const found = boxes ? correctedNow(picks, boxes) : [];
+      if (!found.length) return;
+      const changed = await sendResults('POST', { notes: [], found });
+      const words = changed.flatMap((b) => changedWords([b]).map((w) => `${describe(b)}: ${w}`));
+      if (words.length) notify(`Stat changed · ${[...new Set(words)].join(' · ')}`);
+    };
+    const run = () => void look().catch((e: Error) => notify(`A corrected number was not saved: ${e.message}`, 'error'));
+    run();
+    const timer = setInterval(run, LIVE_LOOK_MS);
+    document.addEventListener('visibilitychange', run);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', run);
+    };
+  }, [loaded, schedule, nba, sameNames, sendResults, notify]);
   const undoResults = useCallback((ids: string[]) => void sendResults('PUT', { undo: ids }).catch((e: Error) => notify(e.message, 'error')), [sendResults, notify]);
   const seeResults = useCallback(
     (ids: string[]) => {

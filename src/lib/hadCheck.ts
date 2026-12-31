@@ -5,8 +5,8 @@
 import { readHad } from './had';
 import { typedClock } from './minutes';
 import { readPart } from './part';
-import { hadAfter, type BoxScore, type BoxScores } from './playerBox';
-import { playerOn, sharedOf, type ResultsContext } from './results';
+import { hadAfter, type BoxScore, type BoxScores, type PlayerLine } from './playerBox';
+import { canChange, hadFound, playerOn, sharedOf, type FactFound, type ResultsContext } from './results';
 import type { Bet, BetInput, Leg } from './types';
 
 type Input = Omit<BetInput, 'legs'> & { legs: (Omit<Leg, 'id'> & { id?: string })[] };
@@ -41,7 +41,7 @@ export function hadPicks(inputs: Input[], all: Bet[], c: ResultsContext, now: nu
   const bets = inputs.map((b) => ({ createdAt: '', updatedAt: '', id: '', ...b }) as unknown as Bet);
   if (!bets.some((b) => b.situation === 'live' && b.result === 'pending' && b.legs.some((l) => hadOf(b, l) != null))) return [];
   const shared = sharedOf([...all, ...bets], c);
-  const on = new Set(c.schedule.games.filter((g) => !g[6] && (!g[4] || Date.parse(g[4]) <= now)).map((g) => g[0]));
+  const on = playing(c, now);
   return bets.flatMap((b, input) =>
     b.situation !== 'live' || b.result !== 'pending'
       ? []
@@ -55,6 +55,8 @@ export function hadPicks(inputs: Input[], all: Bet[], c: ResultsContext, now: nu
         }),
   );
 }
+/** The games that have started and have no final score. */
+const playing = (c: ResultsContext, now: number) => new Set(c.schedule.games.filter((g) => !g[6] && (!g[4] || Date.parse(g[4]) <= now)).map((g) => g[0]));
 const hadOf = (b: Pick<Bet, 'type' | 'had'>, l: Pick<Leg, 'had'>) => readHad(b.type === 'solo' ? b.had : l.had);
 
 /** What the box score has for one of them. */
@@ -106,5 +108,22 @@ export function withSaid<T extends Input>(inputs: T[], said: Said[], use: boolea
     };
   });
 }
+
+/** BT-343: the picks still open, on games being played, whose number coming in can be corrected under them. */
+export function openHad(bets: Bet[], c: ResultsContext, now: number): { b: Bet; i: number; line: PlayerLine; games: string[] }[] {
+  const mine = bets.filter((b) => b.legs.some((l) => canChange(l) && resultOf(b, l) === 'pending'));
+  if (!mine.length) return [];
+  const shared = sharedOf(bets, c);
+  const on = playing(c, now);
+  return mine.flatMap((b) =>
+    b.legs.flatMap((l, i) => {
+      const p = canChange(l) && resultOf(b, l) === 'pending' ? playerOn(b, i, c, shared, true) : null;
+      const games = p?.ids.filter((id) => on.has(id)) ?? [];
+      return p && games.length && games.length <= MAX_NOW ? [{ b, i, line: p.line, games }] : [];
+    }),
+  );
+}
+const resultOf = (b: Bet, l: Leg) => (b.type === 'solo' ? b.result : l.result);
+export const correctedNow = (picks: ReturnType<typeof openHad>, boxes: BoxScores): FactFound[] => picks.flatMap((p) => hadFound(p.b, p.i, p.line, p.games, boxes));
 
 export const questionText = (q: HadQuestion) => `You typed had ${q.typed} · box score says ${q.box}`;

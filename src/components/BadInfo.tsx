@@ -1,12 +1,13 @@
 'use client';
 
-// BT-342: a bet placed on a number that was not true: the question at the save, "Wrong info…" of the menus, Analytics' "Bad
+// BT-342: a bet placed on a number that was not true: the question at the save, "Wrong info…" and "Stat changed…" (BT-343) of the menus, Analytics' "Bad
 // information", and the switch that counts such bets in the judgment numbers. The rules are src/lib/badInfo.ts.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { BAD_LABEL, BAD_TITLE, badInfo, judged, markWrong, type BadKind } from '@/lib/badInfo';
+import { BAD_LABEL, BAD_TITLE, badInfo, judged, markChanged, markWrong, type BadKind } from '@/lib/badInfo';
 import { badReport, behindBad, ENDING_TEXT, type BadFigure } from '@/lib/badReport';
 import { questionText } from '@/lib/hadCheck';
+import { onPart } from '@/lib/had';
 import { samePicks } from '@/lib/spotEdit';
 import type { Bet, Leg } from '@/lib/types';
 import { useApp } from './AppProvider';
@@ -65,23 +66,26 @@ export function HadWindow() {
   );
 }
 
-/** What a row's menu has for its picks: "Set spot…" and "Wrong info…". */
+/** What a row's menu has for its picks: "Set spot…", "Wrong info…", and on part of a game "Stat changed…". */
 export function usePickItems(): (bets: Bet[], legs?: Leg[]) => MenuItem[] {
   const { askWrong } = useApp();
   const spot = useSpotItem();
-  return (bets, legs) => [...spot(bets, legs), ...(bets.some((b) => b.legs.length) ? [{ label: `${BAD_LABEL.wrong}…`, icon: '!', onClick: () => askWrong({ bets, legs }) }] : [])];
+  return (bets, legs) => [...spot(bets, legs), ...(bets.some((b) => b.legs.length) ? [{ label: `${BAD_LABEL.wrong}…`, icon: '!', onClick: () => askWrong({ bets, legs, kind: 'wrong' }) }] : []), ...(bets.some((b) => b.legs.some((l) => (!legs || legs.some((x) => x.id === l.id)) && onPart(b, l))) ? [{ label: `${BAD_LABEL.changed}…`, icon: '±', onClick: () => askWrong({ bets, legs, kind: 'changed' }) }] : [])];
 }
 
 const STARTERS = ['book showed another number', 'wrong line', 'he was ruled out'];
 
 export function WrongWindow() {
   const { wrongAsk } = useApp();
-  return wrongAsk && <Asking key={(wrongAsk.legs ?? wrongAsk.bets).map((x) => x.id).join()} bets={wrongAsk.bets} legs={wrongAsk.legs} />;
+  return wrongAsk && <Asking key={(wrongAsk.legs ?? wrongAsk.bets).map((x) => x.id).join()} bets={wrongAsk.bets} legs={wrongAsk.legs} kind={wrongAsk.kind} />;
 }
 
-function Asking({ bets, legs }: { bets: Bet[]; legs?: Leg[] }) {
+const count = (text: string) => (/^\d{1,3}$/.test(text.trim()) ? Number(text) : null);
+
+function Asking({ bets, legs, kind }: { bets: Bet[]; legs?: Leg[]; kind: BadKind }) {
   const { askWrong, allBets, update, undoGroup, notify } = useApp();
-  const picks = legs ?? bets.flatMap((b) => b.legs);
+  const change = kind === 'changed';
+  const picks = (legs ?? bets.flatMap((b) => b.legs)).filter((l) => !change || bets.some((b) => b.legs.some((x) => x.id === l.id) && onPart(b, l)));
   const names = [...new Map(picks.map((l) => [`${l.game}|${l.selection}`, l])).values()];
   const [only, setOnly] = useState<string>(names.length === 1 ? names[0]!.id : '');
   const mine = only ? names.filter((l) => l.id === only) : picks;
@@ -89,20 +93,26 @@ function Asking({ bets, legs }: { bets: Bet[]; legs?: Leg[] }) {
     const b = bets.find((x) => x.legs.some((y) => y.id === l.id));
     return b?.type === 'solo' ? { ...l, had: b.had } : l;
   };
-  const is = mine.some((l) => badInfo(hadOf(l)));
+  const is = mine.some((l) => badInfo(hadOf(l)) === kind);
+  const first = mine.map(hadOf).find((l) => l.had != null);
+  const [was, setWas] = useState<string | null>(null);
+  const [now, setNow] = useState('');
+  const old = was ?? String((is ? first?.facts?.had?.typed : first?.had) ?? '');
+  const [from, to] = [count(old), count(now)];
+  const ready = !change || (from != null && to != null && from !== to);
   const [text, setText] = useState(picks.map((l) => l.facts?.wrong).find(Boolean) ?? '');
   const close = () => askWrong(null);
-  const put = (why: string | null) => {
+  const put = (off = false) => {
     close();
     const ids = new Set(bets.map((b) => b.id));
     const halves = new Set(bets.flatMap((b) => (b.splitFrom ? [b.splitFrom.id] : [])));
     const on = samePicks(mine);
     const changes = allBets.filter((b) => ids.has(b.id) || (b.splitFrom && halves.has(b.splitFrom.id))).flatMap((b) => {
-      const patch = markWrong(b, on, why);
+      const patch = change ? markChanged(b, on, off ? null : { was: from!, now: to! }) : markWrong(b, on, off ? null : text);
       return patch ? [{ id: b.id, patch }] : [];
     });
     if (!changes.length) return;
-    const said = why == null ? `${BAD_LABEL.wrong} taken off` : `Marked ${BAD_LABEL.wrong}`;
+    const said = off ? `${BAD_LABEL[kind]} taken off` : `Marked ${BAD_LABEL[kind]}`;
     void undoGroup(said, undefined, () => Promise.all(changes.map((c) => update(c.id, c.patch, {}).catch(() => undefined)))).then(() => notify(said));
   };
   return (
@@ -110,9 +120,9 @@ function Asking({ bets, legs }: { bets: Bet[]; legs?: Leg[] }) {
       <form
         role="dialog"
         aria-modal="true"
-        aria-label={BAD_LABEL.wrong}
+        aria-label={BAD_LABEL[kind]}
         className="card w-full max-w-lg space-y-3 p-5"
-        data-testid="wrong-window"
+        data-testid={change ? 'changed-window' : 'wrong-window'}
         onKeyDown={(e) => {
           if (e.key !== 'Escape') return;
           e.stopPropagation();
@@ -120,10 +130,10 @@ function Asking({ bets, legs }: { bets: Bet[]; legs?: Leg[] }) {
         }}
         onSubmit={(e) => {
           e.preventDefault();
-          put(text);
+          if (ready) put();
         }}
       >
-        <p className="text-base font-semibold text-zinc-100">{BAD_LABEL.wrong}</p>
+        <p className="text-base font-semibold text-zinc-100">{BAD_LABEL[kind]}</p>
         {names.length === 1 ? (
           <p className="text-sm text-zinc-400 [overflow-wrap:anywhere]">{names[0]!.selection}</p>
         ) : (
@@ -136,8 +146,20 @@ function Asking({ bets, legs }: { bets: Bet[]; legs?: Leg[] }) {
             ))}
           </select>
         )}
-        <input autoFocus className="field" aria-label="What was wrong" maxLength={200} value={text} placeholder="book showed 33" onChange={(e) => setText(e.target.value)} />
-        {!text.trim() && (
+        {change && (
+          <div className="flex gap-3 text-xs text-zinc-400">
+            <label className="flex-1 space-y-1">
+              <span>Had when you bet</span>
+              <input className="field" inputMode="numeric" value={old} placeholder="6" onChange={(e) => setWas(e.target.value)} />
+            </label>
+            <label className="flex-1 space-y-1">
+              <span>Corrected to</span>
+              <input autoFocus className="field" inputMode="numeric" value={now} placeholder="5" onChange={(e) => setNow(e.target.value)} />
+            </label>
+          </div>
+        )}
+        {!change && <input autoFocus className="field" aria-label="What was wrong" maxLength={200} value={text} placeholder="book showed 33" onChange={(e) => setText(e.target.value)} />}
+        {!change && !text.trim() && (
           <div className="flex flex-wrap gap-1">
             {STARTERS.map((s) => (
               <button key={s} type="button" className="rounded border border-zinc-700 px-1.5 text-[11px] leading-5 text-zinc-300 hover:border-zinc-500 hover:text-white" onClick={() => setText(s)}>
@@ -147,11 +169,11 @@ function Asking({ bets, legs }: { bets: Bet[]; legs?: Leg[] }) {
           </div>
         )}
         <div className="flex flex-wrap gap-2">
-          <button type="submit" className="btn btn-primary">
+          <button type="submit" className="btn btn-primary" disabled={!ready}>
             Mark it
           </button>
           {is && (
-            <button type="button" className="btn" onClick={() => put(null)}>
+            <button type="button" className="btn" onClick={() => put(true)}>
               Take it off
             </button>
           )}

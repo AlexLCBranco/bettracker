@@ -20,7 +20,7 @@ function minutesFact(v: unknown): Pick<LegFacts, 'min'> {
 function hadFact(v: unknown): Pick<LegFacts, 'had'> {
   const h = v as Partial<HadFact> | null | undefined;
   if (!h || typeof h !== 'object' || !count(h.typed) || !count(h.box)) return {};
-  return { had: { typed: h.typed, box: h.box, ...(Number.isInteger(h.at) && h.at! > 0 && h.at! < 20 ? { at: h.at } : {}), ...(h.kept === true ? { kept: true as const } : {}) } };
+  return { had: { typed: h.typed, box: h.box, ...(Number.isInteger(h.at) && h.at! > 0 && h.at! < 20 ? { at: h.at } : {}), ...(h.kept === true ? { kept: true as const } : {}), ...(count(h.now) ? { now: h.now, ...(h.offer === true ? { offer: true as const } : {}) } : {}) } };
 }
 
 /** Facts as sent or stored; undefined for none. */
@@ -39,6 +39,7 @@ export function readFacts(v: unknown): LegFacts | undefined {
     ...(f.lead === true ? { lead: true as const } : {}),
     ...(Array.isArray(f.box) ? { box: f.box.filter((x): x is string => typeof x === 'string' && !!x).slice(0, 4).map((x) => x.slice(0, 160)) } : {}),
     ...(typeof f.says === 'string' && f.says ? { says: f.says.slice(0, 60) } : {}),
+    ...(f.fixed === true ? { fixed: true as const } : {}),
     ...(count(f.kept) ? { kept: f.kept } : {}),
     ...(count(f.pot) ? { pot: f.pot } : {}),
     ...minutesFact(f.min),

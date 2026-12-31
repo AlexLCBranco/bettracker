@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-31
+- BT-343 — "STAT CHANGED": the scorer corrected a number after the bet (v0.397.0)
+  An open live bet whose starting number is corrected later says "had 6, corrected to 5 · needs 4 now"; a correction that would flip a settled bet is offered with "Use it" and "Keep" (looked for up to 3 days after the game), and "Stat changed…" in the menu sets it by hand.
 - BT-357 — A mission's bets say the game and what happened (v0.396.0)
   Under each bet on a mission card: its game and what happened, "76ers @ Suns · had 4", a line per leg on a combination; a settled bet with nothing typed has "+ result" to type it there.
 - BT-356 — A mission's own plus/minus on its card (v0.395.0)

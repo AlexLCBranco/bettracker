@@ -68,8 +68,11 @@ async function eventOf(id: string, games: NbaSchedule['games'], index: Map<strin
   })?.id;
 }
 
-/** The box scores of these NBA games that can be read now. */
-export async function boxScores(ids: string[]): Promise<BoxScores> {
+/** BT-343: one kept is good for this long when it is asked for `again`. */
+const AGAIN_MS = 3 * 60 * 60 * 1000;
+
+/** The box scores of these NBA games that can be read now. `again` (BT-343): the ones kept are read from ESPN once more, since a number can be corrected after the game; the one kept stands when that fails. */
+export async function boxScores(ids: string[], again = false): Promise<BoxScores> {
   if (!ids.length) return {};
   const dir = process.env.BOX_SCORES_DIR;
   if (dir) {
@@ -77,7 +80,7 @@ export async function boxScores(ids: string[]): Promise<BoxScores> {
     return Object.fromEntries(ids.flatMap((id, i) => (read[i] ? [[id, read[i]]] : [])));
   }
   const out = await kept(ids);
-  const missing = ids.filter((id) => !out[id] && Date.now() - (failed.get(id) ?? 0) > RETRY_MS);
+  const missing = ids.filter((id) => (!out[id] || (again && Date.now() - (out[id].read ?? 0) > AGAIN_MS)) && Date.now() - (failed.get(id) ?? 0) > RETRY_MS);
   if (!missing.length) return out;
 
   const { games, teams } = await nbaSchedule();
@@ -90,6 +93,7 @@ export async function boxScores(ids: string[]): Promise<BoxScores> {
     });
     const box = event ? slimBox(await get(`${ESPN}/summary?event=${encodeURIComponent(event)}`)) : null;
     if (!box) throw new Error('no box score yet');
+    box.read = Date.now();
     out[id] = box;
     await (await db()).execute({ sql: 'INSERT INTO box_scores (id, data) VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET data = excluded.data', args: [id, JSON.stringify(box)] });
   };

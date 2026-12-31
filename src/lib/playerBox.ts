@@ -70,6 +70,8 @@ export interface BoxScore {
   clock?: [at: number, played: number][];
   /** BT-342: of a game being played: how many periods are over, and that none is being played this moment. */
   now?: { over: number; rest: boolean };
+  /** BT-343: when it was read from ESPN: a number can be corrected after the game. */
+  read?: number;
 }
 /** By NBA game id. */
 export type BoxScores = Record<string, BoxScore>;
