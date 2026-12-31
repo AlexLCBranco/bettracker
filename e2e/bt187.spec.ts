@@ -69,6 +69,7 @@ test('first bet from a pending bet, next rung from a planned one', async ({ page
     await rung.getByTestId('copy-from-bet').click();
     await rung.getByLabel('Search bets to copy').fill(`${tag} pacers`);
     await rung.getByTestId('copy-row').filter({ hasText: 'Planned' }).click();
+    await expect(rung.getByLabel('Odds', { exact: true })).toBeFocused();
     await page.keyboard.type('1.8');
     await rung.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(rung).toBeHidden();
