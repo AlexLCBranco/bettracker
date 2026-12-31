@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-30
+- BT-331 — Analytics: second night of a back-to-back, NBA only (v0.373.0)
+  The Overview has a "Back-to-back" breakdown of your NBA bets: your side on its 2nd night, against one, both, neither; the legs of bets that mix them have their own won–lost table under it.
 - BT-330 — Dutches: every number of splits on its own (v0.372.0)
   The Dutches tab has a "Splits" switch (All, 2, 3, 4 …) that all its tiles and tables follow, and its table has a row for each number instead of "4+".
 - BT-329 — Analytics: TV games, NBA only (v0.371.0)

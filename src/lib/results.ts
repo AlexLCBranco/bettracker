@@ -203,7 +203,7 @@ function teamsGame(b: Bet, i: number, c: ResultsContext, shared: Shared): Final 
   const f = g && finalOf(c.schedule, g.id);
   return f && f.date >= RESULTS_SINCE ? f : null;
 }
-const GAME_TOTAL = 160;
+export const GAME_TOTAL = 160;
 
 /** BT-257: what the box scores say of a leg, to be kept on it once. */
 export interface FactFound {
@@ -280,17 +280,17 @@ interface PlayerPick {
 }
 
 /** What is worked out once for all the bets. */
-interface Shared {
+export interface Shared {
   sides: Set<string>;
   known: () => Known;
 }
-function sharedOf(bets: Bet[], c: ResultsContext): Shared {
+export function sharedOf(bets: Bet[], c: ResultsContext): Shared {
   let known: Known | null = null;
   return { sides: sidesOf(bets), known: () => (known ??= learnTeams(pastLegs(bets, []), c, c.sameNames ?? {})) };
 }
 
 /** The games a player's pick can be on: the leg's own, else his team's that day, else (the sport said) any of that day. */
-function playerGames(b: Bet, i: number, c: ResultsContext, shared: Shared): string[] {
+export function playerGames(b: Bet, i: number, c: ResultsContext, shared: Shared): string[] {
   const leg = b.legs[i]!;
   const day = b.gameDate || b.placedDate;
   const idOf = (text: string) => findNbaGame(c.schedule, c.teams, text, day)?.id ?? [];

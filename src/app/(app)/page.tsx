@@ -26,6 +26,7 @@ import { isTyping, isUndoKey } from '@/components/Shell';
 import { SettleWhen } from '@/components/SettleWhen';
 import { useSettle } from '@/components/useSettle';
 import { useRollover } from '@/components/useRollover';
+import { useNights } from '@/components/useNights';
 import { useView } from '@/components/useView';
 import { useFolds } from '@/components/useFolds';
 import { views, type How } from '@/lib/viewHistory';
@@ -150,8 +151,10 @@ function Bets() {
   };
   // BT-66: the Analytics group filters select within the period, as the Analytics row counted
   const inPeriod = useMemo(() => filterBets(scoped, { ...NO_FILTERS, ...range }), [scoped, range]);
-  const filtered = useMemo(() => filterBets(applyGroups(inPeriod, groups, dutchNotes, watched), { ...f, money: '', from: '', to: '' }), [inPeriod, groups, f, dutchNotes, watched]);
-  const groupChips = useMemo(() => groups.map((g) => ({ kind: g.kind, label: `${GROUP_LABEL[g.kind]}: ${matchGroup(inPeriod, g, dutchNotes, watched).label || g.key.replace(/^\u0000/, '')}` })), [groups, inPeriod, dutchNotes, watched]);
+  // BT-331
+  const { nightOf } = useNights(groups.some((g) => g.kind === 'b2b'), scoped);
+  const filtered = useMemo(() => filterBets(applyGroups(inPeriod, groups, dutchNotes, watched, nightOf), { ...f, money: '', from: '', to: '' }), [inPeriod, groups, f, dutchNotes, watched, nightOf]);
+  const groupChips = useMemo(() => groups.map((g) => ({ kind: g.kind, label: `${GROUP_LABEL[g.kind]}: ${matchGroup(inPeriod, g, dutchNotes, watched, nightOf).label || g.key.replace(/^\u0000/, '')}` })), [groups, inPeriod, dutchNotes, watched, nightOf]);
   // BT-50: a game picked from a day's games shows only the bets that include it (Esc or × clears it)
   const [gameFilter, setGameFilter] = useView<{ key: string; game: string } | null>('game', null);
   const [gameDays, setGameDays] = useView<string[]>('game-days', NO_DAYS);
@@ -186,10 +189,10 @@ function Bets() {
   const found = useMemo<Found | null>(() => {
     const own = { ...f, money: '' as const, ...(custom ? range : { from: '', to: '' }) };
     if (!groups.length && !gameFilter && !Object.entries(own).some(([k, v]) => k !== 'other' && !!v.trim())) return null;
-    const inGroups = groups.map((g) => new Set(matchGroup(inPeriod, g, dutchNotes, watched).bets.map((b) => b.id)));
+    const inGroups = groups.map((g) => new Set(matchGroup(inPeriod, g, dutchNotes, watched, nightOf).bets.map((b) => b.id)));
     const hits = scoped.filter(betMatches(own)).filter((b) => inGroups.every((ids) => ids.has(b.id)) && (!gameFilter || hasGame(b, gameFilter.key)));
     return { ids: new Set(hits.map((b) => b.id)), text: !!f.text.trim(), mark: JSON.stringify([own, groups, gameFilter?.key ?? '']) };
-  }, [scoped, inPeriod, f, custom, range, groups, gameFilter, dutchNotes, watched]);
+  }, [scoped, inPeriod, f, custom, range, groups, gameFilter, dutchNotes, watched, nightOf]);
   // BT-203: the order of each day's bets, before the keys, so the arrows follow what is drawn
   const order = useDayOrder();
   const situation = useMemo(() => situationOf(all), [all]);
@@ -434,10 +437,10 @@ function Bets() {
   // BT-211: when the open bets settle, under every filter but the dates: a period never leaves a bet out of this line
   const openLine = useMemo(() => {
     if (tab !== 'open') return [];
-    const open = filterBets(applyGroups(scoped, groups.filter((g) => g.kind !== 'day' && g.kind !== 'week'), dutchNotes, watched), { ...f, money: '', from: '', to: '' });
+    const open = filterBets(applyGroups(scoped, groups.filter((g) => g.kind !== 'day' && g.kind !== 'week'), dutchNotes, watched, nightOf), { ...f, money: '', from: '', to: '' });
     const d = tabDays(open, 'open', today);
     return settleParts(gameFilter ? daysWithGame(d, gameFilter.key) : d, open, today);
-  }, [tab, scoped, groups, dutchNotes, watched, f, today, gameFilter]);
+  }, [tab, scoped, groups, dutchNotes, watched, nightOf, f, today, gameFilter]);
   // a day the period hides: the period goes back to All, and the page goes to the day once it is drawn
   const wantDay = useRef<string | null>(null);
   const goToDay = (date: string) => {

@@ -28,20 +28,6 @@ A batch from the owner (2026-12-28, Claude chat): missions he described one by o
 
 A batch from the owner (2026-12-29, Claude chat, 27 numbered notes with pictures of his live apps; the bettracker ones are below, each with its number in that list). His words are in quotes. Pictures are not in the repo: what they showed is written in each item. Choices he made in the chat are written as decided; what Claude chat chose alone is under "Chosen in Claude chat, not yet confirmed by the owner".
 
-### BT-331 — Analytics: second night of a back-to-back, NBA only
-**In short:** Analytics' Overview gets a "Back-to-back" breakdown: his bets on a side playing its second night in a row, and against one.
-**Batch:** J
-**Why (owner, 2026-12-29, note 25):** "are stats like like bets made on teams/ players on the second leg of a b2b or against teams on the second leg of a b2b in analytics of bettracker is that possible to get". Checked in Claude chat: the schedule already says each team's back-to-backs (`src/lib/teamNights.ts`); a player's team on a given night is in the saved box score (BT-247).
-**What:**
-1. A breakdown "Back-to-back (NBA only)": rows "His side on its 2nd night", "Against a side on its 2nd night", "Both sides on their 2nd night", "Neither", "No side" (a pick on the game as a whole, like a game total) and "Not known".
-2. The pick's side: a team pick is that team; a player's pick is the team he played for that night, read from the game's saved box score. No box score yet, or a name two players share: "Not known", never a guess.
-3. A back-to-back is the schedule's own (`teamNights`), so it is CalendarKit's rule.
-4. Counted per bet as the other breakdowns; a combination, dutch or chain whose picks fall in different rows is "Mixed", and (as "Part of game" does for mixed bets) its legs are then counted each under its own row in a second table, "Leg record by back-to-back", their money in no row.
-5. The rows open the bets.
-**Chosen in Claude chat, not yet confirmed by the owner:** only the second night has rows (he asked for the second leg); the first night of a back-to-back is under "Neither".
-**Tests:** unit: a team pick, a player pick with a box score, one without, a game total, a mixed combination. e2e: the breakdown shows and a row opens its bets.
-**Estimate:** build ~90 min · suite ~4 min
-
 ### BT-332 — Analytics: find any stat, and jump inside Overview
 **In short:** Analytics gets a search box that finds any table or number on any tab and takes him there, and Overview gets a row of chips that jump to each breakdown.
 **Batch:** J

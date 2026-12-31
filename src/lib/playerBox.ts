@@ -47,9 +47,11 @@ export interface BoxPlayer {
   /** BT-281: his minutes, and when he was on the floor, in seconds played (src/lib/stints.ts); missing = not sure. */
   min?: number;
   on?: [from: number, to: number][];
+  /** BT-331: the side he was on: 0 away, 1 home; missing for one who was out, who is in no team's list. */
+  side?: 0 | 1;
 }
 /** Raised when more is kept of a game: one saved before is asked for again. */
-export const BOX_VERSION = 4;
+export const BOX_VERSION = 5;
 /** What is kept of a team's game. */
 export interface BoxTeam {
   /** BT-256: its biggest lead, in points; null when ESPN does not say. */
@@ -92,6 +94,7 @@ const shot = (made: number, tried: number, word: string, pct = false) => [`${mad
 
 interface EspnTeam {
   homeAway?: string;
+  team?: { abbreviation?: string };
   statistics?: { name?: string; displayValue?: string }[];
 }
 
@@ -138,7 +141,7 @@ function countsIn(p: EspnPlay): [who: string | undefined, stat: Stat | More, n: 
 export function slimBox(raw: unknown): BoxScore | null {
   const s = raw as {
     header?: { competitions?: { status?: { type?: { completed?: boolean } } }[] };
-    boxscore?: { teams?: EspnTeam[]; players?: { statistics?: { keys?: string[]; athletes?: EspnAthlete[] }[] }[] };
+    boxscore?: { teams?: EspnTeam[]; players?: { team?: { abbreviation?: string }; statistics?: { keys?: string[]; athletes?: EspnAthlete[] }[] }[] };
     plays?: EspnPlay[];
     injuries?: { injuries?: EspnAthlete[] }[];
   } | null;
@@ -159,12 +162,14 @@ export function slimBox(raw: unknown): BoxScore | null {
   const players = new Map<string, BoxPlayer>();
   for (const t of teams) {
     const { keys = [], athletes = [] } = t.statistics?.[0] ?? {};
+    const at = (s.boxscore?.teams ?? []).find((x) => x.team?.abbreviation && x.team.abbreviation === t.team?.abbreviation)?.homeAway;
+    const side: Pick<BoxPlayer, 'side'> = at === 'away' ? { side: 0 } : at === 'home' ? { side: 1 } : {};
     for (const a of athletes) {
       const { id, displayName: name } = a.athlete ?? {};
       if (!id || !name) continue;
       // "2-6" made of tried: the first number is the one that counts
       const game = STATS.map((k) => Number.parseInt(a.stats?.[keys.indexOf(ESPN_KEY[k])] ?? '', 10));
-      if (!a.stats?.length || game.some(Number.isNaN)) players.set(id, { name, game: null, periods: [] });
+      if (!a.stats?.length || game.some(Number.isNaN)) players.set(id, { name, ...side, game: null, periods: [] });
       else {
         const byPeriod = (k: Stat | More, all: number | null) => {
           const by = counted.get(`${id}|${k}`) ?? Array<number>(periods).fill(0);
@@ -176,7 +181,7 @@ export function slimBox(raw: unknown): BoxScore | null {
         });
         const min = more[MORE.indexOf('min')];
         const on = stints.get(id);
-        players.set(id, { name, game, ...(min == null ? {} : { min, ...(on && addsUp(on, min) ? { on } : {}) }), periods: STATS.map((k, i) => byPeriod(k, game[i]!)), more: { game: more, periods: MORE.map((k, i) => (k === 'min' ? null : byPeriod(k, more[i]!))) } });
+        players.set(id, { name, ...side, game, ...(min == null ? {} : { min, ...(on && addsUp(on, min) ? { on } : {}) }), periods: STATS.map((k, i) => byPeriod(k, game[i]!)), more: { game: more, periods: MORE.map((k, i) => (k === 'min' ? null : byPeriod(k, more[i]!))) } });
       }
     }
   }

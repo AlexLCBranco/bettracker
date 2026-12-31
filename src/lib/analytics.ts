@@ -20,7 +20,7 @@ import { closeness, CLOSENESS, CLOSENESS_LABEL } from './margin';
 import { isMoneyline } from './labelStarters';
 import { partOfLegs, PART_LABEL, PARTS, readPart, type GamePart } from './part';
 
-export const DIMENSIONS = ['sport', 'book', 'market', 'odds', 'type', 'situation', 'part', 'watched', 'tv', 'special', 'noBrainer', 'label'] as const;
+export const DIMENSIONS = ['sport', 'book', 'market', 'odds', 'type', 'situation', 'part', 'watched', 'tv', 'b2b', 'special', 'noBrainer', 'label'] as const;
 export type Dimension = (typeof DIMENSIONS)[number];
 
 export const DIMENSION_LABEL: Record<Dimension, string> = {
@@ -33,13 +33,14 @@ export const DIMENSION_LABEL: Record<Dimension, string> = {
   part: 'Part of game',
   watched: 'Watched',
   tv: TV_LABEL,
+  b2b: 'Back-to-back',
   special: SPECIAL_LABEL,
   noBrainer: 'No brainer',
   label: 'Label',
 };
 
 /** BT-329: breakdowns of NBA bets only: any other bet is in none of their rows. */
-export const NBA_ONLY: ReadonlySet<Dimension> = new Set<Dimension>(['tv']);
+export const NBA_ONLY: ReadonlySet<Dimension> = new Set<Dimension>(['tv', 'b2b']);
 /** A breakdown's title over its table. */
 export const dimensionTitle = (d: Dimension) => `${DIMENSION_LABEL[d]}${NBA_ONLY.has(d) ? ' (NBA only)' : ''}`;
 
@@ -194,11 +195,17 @@ function occasionsOf(b: Bet, g: Groups): { key: string; label: string }[] {
 }
 
 const LADDER = { key: 'ladder', label: 'Ladder' };
+/** BT-331: the rows of "Back-to-back", in order; which one a pick is in is src/lib/backToBack.ts. */
+const B2B_ROWS = { own: 'His side on its 2nd night', against: 'Against a side on its 2nd night', both: 'Both sides on their 2nd night', neither: 'Neither', none: 'No side', unknown: 'Not known' };
+export type B2bRow = keyof typeof B2B_ROWS;
+/** The row of a bet's leg, by its place in the bet as saved. */
+export type NightOf = (b: Bet, i: number) => B2bRow;
+const NO_NIGHTS: NightOf = () => 'unknown';
 const TV_ROWS = { tv: 'TV game', not: 'Not a TV game', mixed: MIXED };
 /** The group of a bet no row of the breakdown has. */
 const NOWHERE = { key: '', label: '' };
 
-function groupOf(b: Bet, d: Dimension, g: Groups, notes: DutchNotes, watched: Watched): { key: string; label: string } {
+function groupOf(b: Bet, d: Dimension, g: Groups, notes: DutchNotes, watched: Watched, nightOf: NightOf): { key: string; label: string } {
   if (NBA_ONLY.has(d) && !isNba(membersOf(b, g))) return NOWHERE;
   switch (d) {
     // BT-64: a dutch or chain by its own mark (X marks the whole dutch; a chain is one when all its bets are)
@@ -235,6 +242,12 @@ function groupOf(b: Bet, d: Dimension, g: Groups, notes: DutchNotes, watched: Wa
       const on = membersOf(b, g).filter((m) => m.tvGame).length;
       const key = !on ? 'not' : on === membersOf(b, g).length ? 'tv' : 'mixed';
       return { key, label: TV_ROWS[key] };
+    }
+    // BT-331: one row when all of its picks are in it
+    case 'b2b': {
+      const rows = new Set(membersOf(b, g).flatMap((m) => m.legs.map((_, i) => nightOf(m, i))));
+      const [key] = rows;
+      return rows.size === 1 && key ? { key, label: B2B_ROWS[key] } : { key: 'mixed', label: MIXED };
     }
     // a row per occasion: `breakdown` and `inGroup` take them one by one
     case 'special': {
@@ -326,11 +339,11 @@ function aggregate(collapsed: Bet[], keyOf: (b: Bet) => { key: string; label: st
  * most recent spelling. Rows are sorted by number of bets, then label; odds bands keep their natural order, with
  * Shot's sub-rows right after it. `range`: the dates the bets were picked by (see `recordBets`, src/lib/dutch.ts).
  */
-export function breakdown(bets: Bet[], d: Dimension, notes: DutchNotes = {}, watched: Watched = {}, range?: DateRange): Row[] {
-  return rowsBy(bets, d, notes, watched, besideOf(bets, range));
+export function breakdown(bets: Bet[], d: Dimension, notes: DutchNotes = {}, watched: Watched = {}, range?: DateRange, nightOf?: NightOf): Row[] {
+  return rowsBy(bets, d, notes, watched, besideOf(bets, range), nightOf);
 }
 
-function rowsBy(bets: Bet[], d: Dimension, notes: DutchNotes, watched: Watched, beside: Beside): Row[] {
+function rowsBy(bets: Bet[], d: Dimension, notes: DutchNotes, watched: Watched, beside: Beside, nightOf: NightOf = NO_NIGHTS): Row[] {
   const wonOf = (keep: (b: Bet) => boolean): Beside => ({ ...beside, won: beside.won.filter(keep) });
   // BT-29: a rollover shot is one bet, grouped by its first bet (book, situation) and its legs, at its total odds
   const collapsed = collapseRollovers(bets);
@@ -352,9 +365,10 @@ function rowsBy(bets: Bet[], d: Dimension, notes: DutchNotes, watched: Watched, 
   }
   const g = groupsOf(bets);
   if (NBA_ONLY.has(d)) {
-    const of = (b: Bet) => groupOf(b, d, g, notes, watched);
-    const order = Object.keys(TV_ROWS);
-    return aggregate(collapsed.filter((b) => of(b) !== NOWHERE), of, wonOf((b) => of(b) !== NOWHERE)).sort((x, y) => order.indexOf(x.key) - order.indexOf(y.key));
+    const all = new Map([...collapsed, ...beside.won].map((b) => [b, groupOf(b, d, g, notes, watched, nightOf)]));
+    const here = (b: Bet) => all.get(b) !== NOWHERE;
+    const order = [...Object.keys(TV_ROWS), ...Object.keys(B2B_ROWS)].filter((k) => k !== 'mixed').concat('mixed');
+    return aggregate(collapsed.filter(here), (b) => all.get(b)!, wonOf(here)).sort((x, y) => order.indexOf(x.key) - order.indexOf(y.key));
   }
   if (d === 'special') {
     // a bet on two occasions is in both rows
@@ -368,7 +382,7 @@ function rowsBy(bets: Bet[], d: Dimension, notes: DutchNotes, watched: Watched, 
       })
       .sort((x, y) => last(x) - last(y) || y.bets - x.bets || x.label.localeCompare(y.label));
   }
-  const rows = d === 'part' ? aggregate(collapsed.flatMap(byLegs), (b) => groupOf(b, d, g, notes, watched), { ...beside, won: beside.won.flatMap(byLegs) }) : aggregate(collapsed, (b) => groupOf(b, d, g, notes, watched), beside);
+  const rows = d === 'part' ? aggregate(collapsed.flatMap(byLegs), (b) => groupOf(b, d, g, notes, watched, nightOf), { ...beside, won: beside.won.flatMap(byLegs) }) : aggregate(collapsed, (b) => groupOf(b, d, g, notes, watched, nightOf), beside);
   if (d === 'market') return rows.sort((x, y) => y.bets - x.bets || x.label.localeCompare(y.label)).flatMap((r) => [r, ...closeRows(collapsed, r, beside)]);
   if (d === 'watched') return rows.sort((x, y) => WATCH_STATES.indexOf(x.key as WatchState) - WATCH_STATES.indexOf(y.key as WatchState));
   if (d === 'part') return rows.sort((x, y) => PARTS.indexOf(x.key as GamePart) - PARTS.indexOf(y.key as GamePart));
@@ -471,10 +485,10 @@ export function angleBlocks(bets: Bet[], range?: DateRange): AngleBlock[] {
  * both pages). The function takes collapsed bets (see collapseRollovers); `bets` are the raw bets, for dutch and
  * chain lookups.
  */
-export function groupKeyFn(bets: Bet[], d: Dimension, notes: DutchNotes = {}, watched: Watched = {}): (b: Bet) => { key: string; label: string } {
+export function groupKeyFn(bets: Bet[], d: Dimension, notes: DutchNotes = {}, watched: Watched = {}, nightOf: NightOf = NO_NIGHTS): (b: Bet) => { key: string; label: string } {
   if (d === 'odds') return (b) => (oddsBand(b.odds).key === TOP.name ? { key: shotSub(b.odds).key, label: shotSub(b.odds).label } : oddsBand(b.odds));
   const g = groupsOf(bets);
-  return (b) => groupOf(b, d, g, notes, watched);
+  return (b) => groupOf(b, d, g, notes, watched, nightOf);
 }
 
 /** BT-66: does a collapsed bet belong to a row's key? A Shot sub-row key ("Shot:2.00–2.99") is inside the Shot row. */
@@ -523,6 +537,31 @@ export interface ComboReport {
   legsByMarket: LegRecord[];
   /** The lost-by-one-leg combinations with the leg that lost, newest first. */
   oneLegAway: { bet: Bet; leg: Leg }[];
+}
+
+/**
+ * BT-331: under "Back-to-back", the legs of its "Mixed" bets, each in its own row, won or lost, with no money. A leg every split
+ * of a dutch has is one leg; one never marked won with its bet, else it is in neither count.
+ */
+export function nightLegs(bets: Bet[], nightOf: NightOf): LegRecord[] {
+  const g = groupsOf(bets);
+  const rows = new Map<B2bRow, LegRecord>();
+  const mixed = collapseRollovers(bets).filter((b) => groupOf(b, 'b2b', g, {}, {}, nightOf).key === 'mixed');
+  const seen = new Set<string>();
+  // every split of a dutch stands for the whole of it
+  for (const m of new Set(mixed.flatMap((b) => membersOf(b, g))))
+    m.legs.forEach((l, i) => {
+      const text = `${m.dutchId}|${normalize(l.game)}|${normalize(l.selection)}|${readPart(l.part)}`;
+      if (m.dutchId && m.type === 'combination' && seen.has(text)) return;
+      seen.add(text);
+      const result = m.type === 'solo' ? m.result : l.result === 'pending' && m.result === 'won' ? 'won' : l.result;
+      const key = nightOf(m, i);
+      const r = rows.get(key) ?? { key, label: B2B_ROWS[key], won: 0, lost: 0, winRate: null };
+      if (legWon(result)) r.won++;
+      if (legLost(result)) r.lost++;
+      rows.set(key, { ...r, winRate: r.won + r.lost > 0 ? r.won / (r.won + r.lost) : null });
+    });
+  return (Object.keys(B2B_ROWS) as B2bRow[]).flatMap((k) => rows.get(k) ?? []);
 }
 
 /** BT-197: a ladder's dutch with single legs next to it is one combination, not one per split: the dutch is one leg of it. */

@@ -16,7 +16,7 @@ import { LabelLines } from '@/components/LabelLines';
 import { SkippedBox } from '@/components/Skipped';
 import { skipsShown } from '@/lib/skippedBets';
 import { overtimeSummary } from '@/lib/overtimeSummary';
-import { breakdown, vsNeeds, comboReport, DIMENSION_LABEL, DIMENSIONS, dimensionTitle, isSmallSample, NBA_ONLY, onMixedParts, partBySport, sortRows, type Dimension, type Row, type SortKey } from '@/lib/analytics';
+import { breakdown, vsNeeds, comboReport, DIMENSION_LABEL, DIMENSIONS, dimensionTitle, isSmallSample, NBA_ONLY, nightLegs, onMixedParts, partBySport, sortRows, type Dimension, type LegRecord, type Row, type SortKey } from '@/lib/analytics';
 import { formatDate } from '@/lib/dates';
 import { dutchHitReport } from '@/lib/hits';
 import { dutchSituationRows, dutchStats, dutchTypeRows, onlyDutchSplits, onlyDutchType, splitSizes, type TypeRow } from '@/lib/dutchStats';
@@ -47,6 +47,7 @@ import { PeriodSwitch, usePeriod, useStoredFlag } from '@/components/Period';
 import { vsText } from '@/lib/headline';
 import { groupHref, type GroupFilter, type GroupKind } from '@/lib/groupFilter';
 import Link from 'next/link';
+import { useNights } from '@/components/useNights';
 import { useView } from '@/components/useView';
 import { views } from '@/lib/viewHistory';
 import { CalendarView, OPEN_DAY } from '@/components/CalendarView';
@@ -135,7 +136,10 @@ function Analytics() {
   const [dim, setDim] = useView<Dimension>('by', 'sport');
   const [sort, setSort] = useView<SortKey>('sort', 'natural');
 
-  const rows = useMemo(() => breakdown(bets, dim, dutchNotes, watched, range), [bets, dim, dutchNotes, watched, range]);
+  // BT-331
+  const { nightOf, reading } = useNights(tab === 'overview' && dim === 'b2b', bets);
+  const rows = useMemo(() => breakdown(bets, dim, dutchNotes, watched, range, nightOf), [bets, dim, dutchNotes, watched, range, nightOf]);
+  const nightRows = useMemo(() => (dim === 'b2b' && nightOf ? nightLegs(bets, nightOf) : []), [bets, dim, nightOf]);
   // BT-229: the Ladder row's hover: the Ladders page's second net
   const ladderHint = useMemo(() => {
     if (dim !== 'type') return '';
@@ -346,6 +350,13 @@ function Analytics() {
             {/* BT-94: old bets whose text names a half, a quarter or "more (…)" */}
             {dim === 'part' && <FixOldBets />}
             {dim === 'part' && bets.some(onMixedParts) && <p className="mt-3 text-xs text-zinc-500" data-testid="mixed-note">A bet with legs on different parts is in none of these lines as a bet: each leg counts in its own, won or lost, with no money.</p>}
+            {dim === 'b2b' && reading && <p className="mt-3 text-xs text-zinc-400" role="status" data-testid="b2b-reading">Reading who played for whom from the box scores…</p>}
+            {nightRows.length > 0 && (
+              <div className="mt-6">
+                <LegTable label="Leg record by back-to-back" head="Leg" rows={nightRows} testId="b2b-leg-row" />
+                <p className="mt-3 text-xs text-zinc-500">The legs of the Mixed bets, each in its own line, won or lost, with no money.</p>
+              </div>
+            )}
             {dim === 'special' && rows.length > 0 && <p className="mt-3 text-xs text-zinc-500">A bet on two occasions counts in both lines.</p>}
           </section>
           {/* BT-185 */}
@@ -528,34 +539,7 @@ function Analytics() {
 
                 {combos.legsByMarket.length > 0 && (
                   <div>
-                    <h3 className="mb-2 text-sm font-medium text-zinc-300">Leg record by market</h3>
-                    <table className="w-full max-w-2xl text-sm" aria-label="Leg record by market">
-                      <thead>
-                        <tr className="border-b border-zinc-800 text-left text-xs text-zinc-400">
-                          <th className="py-2 pr-3 font-medium">Market</th>
-                          <th className="px-3 py-2 text-right font-medium">Legs won</th>
-                          <th className="px-3 py-2 text-right font-medium">Legs lost</th>
-                          <th className="px-3 py-2 text-right font-medium">Leg win rate</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {combos.legsByMarket.map((m) => {
-                          // BT-65: the same small-sample rule, counting settled legs
-                          const small = isSmallSample({ wins: m.won, losses: m.lost });
-                          return (
-                          <tr key={m.key} className={`border-b border-zinc-900 ${small ? 'opacity-60' : ''}`} data-testid="leg-market-row" data-small={small ? 'true' : undefined} title={small ? SMALL_TITLE : undefined}>
-                            <td className="py-2 pr-3">
-                              {m.label}
-                              {small && <SmallMark />}
-                            </td>
-                            <td className={`px-3 py-2 text-right tabular-nums ${small ? 'text-zinc-400' : 'text-emerald-400'}`}>{m.won}</td>
-                            <td className={`px-3 py-2 text-right tabular-nums ${small ? 'text-zinc-400' : 'text-red-400'}`}>{m.lost}</td>
-                            <td className="px-3 py-2 text-right tabular-nums">{formatPercent(m.winRate)}</td>
-                          </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
+                    <LegTable label="Leg record by market" head="Market" rows={combos.legsByMarket} testId="leg-market-row" />
                   </div>
                 )}
 
@@ -730,6 +714,42 @@ function DutchTable({ label, rows, scope, fmt, per, kind, also = [], extra, clas
         </tbody>
       </table>
     </div>
+  );
+}
+
+/** How the legs of some bets went: won, lost, and the rate. */
+function LegTable({ label, head, rows, testId }: { label: string; head: string; rows: LegRecord[]; testId: string }) {
+  return (
+    <>
+      <h3 className="mb-2 text-sm font-medium text-zinc-300">{label}</h3>
+      <table className="w-full max-w-2xl text-sm" aria-label={label}>
+        <thead>
+          <tr className="border-b border-zinc-800 text-left text-xs text-zinc-400">
+            <th className="py-2 pr-3 font-medium">{head}</th>
+            <th className="px-3 py-2 text-right font-medium">Legs won</th>
+            <th className="px-3 py-2 text-right font-medium">Legs lost</th>
+            <th className="px-3 py-2 text-right font-medium">Leg win rate</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((m) => {
+            // BT-65: the same small-sample rule, counting settled legs
+            const small = isSmallSample({ wins: m.won, losses: m.lost });
+            return (
+              <tr key={m.key} className={`border-b border-zinc-900 ${small ? 'opacity-60' : ''}`} data-testid={testId} data-small={small ? 'true' : undefined} title={small ? SMALL_TITLE : undefined}>
+                <td className="py-2 pr-3">
+                  {m.label}
+                  {small && <SmallMark />}
+                </td>
+                <td className={`px-3 py-2 text-right tabular-nums ${small ? 'text-zinc-400' : 'text-emerald-400'}`}>{m.won}</td>
+                <td className={`px-3 py-2 text-right tabular-nums ${small ? 'text-zinc-400' : 'text-red-400'}`}>{m.lost}</td>
+                <td className="px-3 py-2 text-right tabular-nums">{formatPercent(m.winRate)}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </>
   );
 }
 
