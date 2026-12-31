@@ -78,6 +78,8 @@ function addedOdds(bets: Bet[], putIn: number): number {
 function factor(b: Bet): number {
   switch (b.result) {
     case 'won':
+      // BT-344: less what it gave to a cash-out
+      return b.gave ? returned(b) / b.stake : b.odds;
     case 'pending':
     case 'lost':
       return b.odds;
@@ -159,8 +161,8 @@ export function asRung(leg: Bet[]): Bet {
   const combined = voidedOdds(leg) ?? (live.length ? 1 / live.reduce((s, b) => s + 1 / b.odds, 0) : 1);
   const from = leg.reduce((s, b) => s + (b.fromWin ?? 0), 0);
   const waits = leg.reduce((s, b) => s + (b.waits ?? 0), 0);
-  const { fromWin: _f, waits: _w, ...rest } = first;
-  void [_f, _w];
+  const { fromWin: _f, waits: _w, gave: _g, ...rest } = first;
+  void [_f, _w, _g];
   const rung: Bet = {
     ...rest,
     dutchId: null,
@@ -335,7 +337,7 @@ export function chainSummary(raw: Bet[], all: Bet[] = raw): ChainSummary {
  * (profit, Analytics) uses `chainSummary`'s odds, which follow what each leg really returned.
  */
 export function chainTotalOdds(raw: Bet[], all: Bet[] = raw): number {
-  const nominal = (b: Bet) => (b.result === 'void' ? 1 : b.odds);
+  const nominal = (b: Bet) => (b.result === 'void' ? 1 : b.gave ? factor(b) : b.odds);
   const ordered = chainOrder(raw);
   if (isLadder(ordered) && ordered[0]!.money === 'bonus') return bonusLadderOdds(rungsOf(ordered), nominal);
   return chainLegs(raw).reduce((p, l, i) => {
@@ -412,6 +414,8 @@ export function chainAsBet(raw: Bet[], all: Bet[] = raw): Bet {
   const first = s.rungs[0]!;
   const last = s.rungs.at(-1)!;
   const shown = { ...first, id: `rollover:${first.rolloverId}`, odds: s.odds, legs: s.bets.flatMap((b) => b.legs), placedDate: last.placedDate, gameDate: last.gameDate, banked: false, cashout: null };
+  // BT-344: in its figures already
+  delete shown.gave;
   // the mark is on the last rung: without it here, whoever counts this one bet reads a taken ladder as still open
   // BT-228: one a cash-out ended has no mark of its own
   if (isLadder(s.bets)) shown.ladder = { ...ladderOf(s.bets), ...(s.cashed ? { taken: true } : {}) };

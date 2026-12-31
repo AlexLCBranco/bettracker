@@ -286,6 +286,8 @@ const byLegs = (b: Bet): Bet[] =>
         cashout: null,
         toLadder: undefined,
         fromWin: undefined,
+        covered: undefined,
+        gave: undefined,
         // no price of its own: an even share of the bet's
         odds: l.odds ?? b.odds ** (1 / b.legs.length),
         result: l.result !== 'pending' || b.result === 'pending' ? l.result : b.result === 'won' ? 'won' : 'void',

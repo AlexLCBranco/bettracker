@@ -188,6 +188,9 @@ interface AppCtx {
   /** BT-342: the picks being marked "Wrong info…". */
   wrongAsk: BadAsk | null;
   askWrong(ask: BadAsk | null): void;
+  /** BT-344: the cash-out whose "Cover from banked" window is open. */
+  coverAsk: string | null;
+  askCover(id: string | null): void;
   /** BT-333: the picks whose spot is being asked for (`SpotWindow`); `legs`: only these of them. */
   spotAsk: SpotAsk | null;
   askSpot(ask: SpotAsk | null): void;
@@ -564,6 +567,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [bothAsk, setBothAsk] = useState<BothAsk | null>(null);
   const [spotAsk, askSpot] = useState<SpotAsk | null>(null);
   const [wrongAsk, askWrong] = useState<BadAsk | null>(null);
+  const [coverAsk, askCover] = useState<string | null>(null);
   const [hadAsk, setHadAsk] = useState<HadAsk | null>(null);
   const [secondCopy, setSecondCopy] = useState<SecondCopy | null>(null);
   const [bonusSaved, setBonusSaved] = useState<string[]>([]);
@@ -1901,6 +1905,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     checkHad,
     wrongAsk,
     askWrong,
+    coverAsk,
+    askCover,
     spotAsk,
     askSpot,
     renameSpot,

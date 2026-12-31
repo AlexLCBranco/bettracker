@@ -71,6 +71,7 @@ import { normalize } from '@/lib/autocomplete';
 import { whyText } from '@/lib/labelReasons';
 import { Annotator, LabelChip, LossLine } from './Annotator';
 import { BankOnWinMark } from './BankOnWin';
+import { CoverLine, useCover } from './Cover';
 import { ladderLegCount, playingDutch, playingRung } from '@/lib/ladderLegs';
 import { groupNoBrainer, markLeg } from '@/lib/noBrainer';
 import { ConfidenceMark } from './Confidence';
@@ -2412,6 +2413,7 @@ function BetRow({ b, twin, was, folds, selected, multi, desc, select, settle, sp
   const inMulti = multi.has(rowId) || (nested && multi.has(split.dutchKey)) || (!!link && multi.has(link.chainKey));
   // BT-29: Bank on a won or positive cash-out bet or dutch split (in a shot only its last bet, once closed)
   const bankable = rollover.canBank(b);
+  const cover = useCover();
   // BT-35: a won plain bet can become rung 1 of a ladder
   const startable = !nested && !link && rollover.canStartLadder(b);
   // a dutch's bets are logged without bet text: its selection is the text, edited on the leg (also under its shot
@@ -2586,6 +2588,7 @@ function BetRow({ b, twin, was, folds, selected, multi, desc, select, settle, sp
               {shot.line}
             </div>
           )}
+          <CoverLine text={cover.line(b)} />
           {link?.ladder && !singles.length && <RungBar bet={b} />}
           {losses.length > 0 && <LossLine entries={losses} />}
           {annotating === key && <Annotator kind="bet" bet={b} group={group} onClose={() => annotate(null)} />}
@@ -2692,6 +2695,21 @@ function BetRow({ b, twin, was, folds, selected, multi, desc, select, settle, sp
                       Bank
                     </button>
                   )}
+                  {cover.can(b) && (
+                    <span className="order-last basis-full">
+                      <button
+                        className="whitespace-nowrap rounded px-1.5 py-0.5 text-xs font-semibold text-teal-300 hover:bg-teal-600/30"
+                        title="Cover from banked: what this cash-out is short of its stake comes off a banked win"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          cover.open(b);
+                        }}
+                        data-testid="cover"
+                      >
+                        Cover from banked
+                      </button>
+                    </span>
+                  )}
                   {startable && (
                     <button
                       className="whitespace-nowrap rounded px-1.5 py-0.5 text-xs font-semibold text-indigo-200 hover:bg-indigo-600/30"
@@ -2719,6 +2737,7 @@ function BetRow({ b, twin, was, folds, selected, multi, desc, select, settle, sp
                       ...settleItems(mine, settle, group),
                       ...(shot?.menu.filter((m) => !m.danger) ?? []),
                       ...(bankable && !shot ? [{ label: 'Bank for rollover', icon: '⤴', onClick: () => rollover.bank(b) }] : []),
+                      ...cover.items(b),
                       ...(b.rolloverId && !nested ? [{ label: `Remove from ${link?.ladder ? 'ladder' : 'rollover'}`, icon: '⤓', onClick: () => rollover.detach(b) }] : []),
                       ...(solo ? hadItem(b, leg0?.sport, () => setHadOpen(0)) : []),
                       ...(ppBatch ? [{ label: 'Open the PP batch', icon: '↗', onClick: openBatch }] : []),

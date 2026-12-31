@@ -83,8 +83,12 @@ export function cashoutWord(amount: number, stake: number): string {
   return isEvenCashout(amount, stake) ? 'Even-ish cash-out' : 'Cash-out';
 }
 
-/** A bet's result as the app writes it: RESULT_LABEL, except an even or even-ish cash-out (BT-121, BT-125, BT-161). */
-export function betResultLabel(b: Pick<Bet, 'result' | 'stake' | 'cashout'>): string {
+/** A bet's result as the app writes it: RESULT_LABEL, except an even or even-ish cash-out (BT-121, BT-125, BT-161), or one covered from a banked win (BT-344): "Even · covered 0,1u". */
+export function betResultLabel(b: Pick<Bet, 'result' | 'stake' | 'cashout'> & Partial<Pick<Bet, 'covered' | 'unitSize' | 'money'>>): string {
+  if (b.result === 'cash-out' && b.covered) {
+    const back = round2((b.cashout ?? 0) + b.covered);
+    return `${back === round2(b.stake) ? 'Even' : cashoutWord(back, b.stake)} · covered ${b.unitSize ? formatUnits(b.covered / b.unitSize) : formatMoney(b.covered, b.money)}`;
+  }
   return b.result === 'cash-out' && b.cashout != null ? cashoutWord(b.cashout, b.stake) : RESULT_LABEL[b.result];
 }
 

@@ -176,7 +176,8 @@ function rowOutcome(r: BetRow, chains: Chains, inChain: ReadonlySet<string>): Re
   // a shot started from a dutch split is counted with its dutch: dutch + shot are ONE bet (a dutch placed as a
   // later leg, BT-54, is inside the shot and has no row of its own: the shot counts)
   if (r.kind === 'rollover' && r.bets.some((b) => b.dutchId && !inChain.has(b.dutchId))) return null;
-  if (r.kind === 'bet') return r.bet.result;
+  // BT-344: a cash-out covered to the cent is even
+  if (r.kind === 'bet') return r.bet.covered && ownProfit(r.bet) === 0 ? 'even' : r.bet.result;
   return r.kind === 'dutch' ? groupOutcome(dutchMembers(r.bets, chains)) : chainOutcomeForCount(r.bets);
 }
 

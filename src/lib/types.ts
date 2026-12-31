@@ -203,6 +203,11 @@ export interface Bet {
   cancelled?: CancelledLadder[] | null;
   /** BT-340: the bets already won, when this one was saved, on the same player or team and stat in the same game (src/lib/goingBack.ts); missing / null = none. */
   again?: string[] | null;
+  /** BT-344: a cash-out below its stake: the banked wins that covered what was missing, and how much each gave (src/lib/cover.ts); missing / null = none. */
+  cover?: Cover[] | null;
+  /** BT-344: worked out too, never saved: `covered`, on that cash-out, what it really got; `gave`, on the banked win, how much went and to which cash-outs. `ownProfit` counts both. */
+  covered?: number;
+  gave?: { amount: number; to: string[] };
   /**
    * BT-138: worked out from all the bets, never saved (src/lib/ladderMoney.ts). `toLadder`: on a won dutch split (BT-250: or a plain won bet), how much
    * of its payout went to a ladder; `fromWin`: on that ladder's first rung (BT-180: or the rung it was added to), how much of its stake came from there.
@@ -219,6 +224,12 @@ export interface Bet {
   /** ISO timestamps, used for "most recent" ordering. */
   createdAt: string;
   updatedAt: string;
+}
+
+/** BT-344: a banked bet a cash-out took money from. */
+export interface Cover {
+  bet: string;
+  amount: number;
 }
 
 /** BT-264: a cancelled ladder, as each bet that was in it keeps it. */
@@ -334,7 +345,7 @@ export const PICK_RESULTS = ['won', 'lost', 'void'] as const;
 export type PickResult = (typeof PICK_RESULTS)[number];
 
 /** What a client sends to create a bet. */
-export type BetInput = Omit<Bet, 'id' | 'createdAt' | 'updatedAt' | 'legs' | 'pictures' | 'toLadder' | 'fromWin' | 'waits' | 'rungOf'> & { legs: Omit<Leg, 'id'>[] };
+export type BetInput = Omit<Bet, 'id' | 'createdAt' | 'updatedAt' | 'legs' | 'pictures' | 'toLadder' | 'fromWin' | 'waits' | 'rungOf' | 'covered' | 'gave'> & { legs: Omit<Leg, 'id'>[] };
 
 export const RESULT_LABEL: Record<Result, string> = {
   pending: 'Pending',

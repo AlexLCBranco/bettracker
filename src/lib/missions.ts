@@ -377,9 +377,9 @@ export interface LossBack {
   pending: number;
 }
 
-/** BT-305: `pays` = the percentage of the net loss, at most `backUpTo`. */
+/** BT-305: by what the book paid, whatever covered a cash-out since (BT-344). `pays` = the percentage of the net loss, at most `backUpTo`. */
 export function lossBackOf(m: Pick<Mission, 'backPct' | 'backUpTo'>, mine: MatchBet[]): LossBack {
-  const net = round2(mine.reduce((s, b) => s + (b.result === 'pending' ? 0 : ownProfit(b)), 0));
+  const net = round2(mine.reduce((s, b) => s + (b.result === 'pending' ? 0 : ownProfit({ ...b, covered: undefined, gave: undefined })), 0));
   return { net, pays: round2(Math.min((Math.max(0, -net) * (m.backPct ?? 0)) / 100, m.backUpTo ?? Infinity)), pending: betCount(mine.filter((b) => b.result === 'pending')) };
 }
 

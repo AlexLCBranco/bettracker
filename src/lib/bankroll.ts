@@ -16,6 +16,7 @@ import { normalize } from './autocomplete';
 import { isValidISODate, todayISO } from './dates';
 import { bonusSpentOf, paidByBonus, profit } from './money';
 import { collapseRollovers } from './rollover';
+import { withCovers } from './cover';
 import { unmarked } from './ladderMoney';
 import { seedParts, type LadderSeed } from './ladderSeed';
 import { MONEY, type Bet, type Money } from './types';
@@ -178,7 +179,12 @@ export function conversion(bets: MoneyBet[]): Conversion {
  * (PP tickets); `waiting`: the ladders with no bet yet and what waits for a ladder's next rung (BT-180), whose money is out like a pending bet's. It follows the real money: a dutch's win put on a ladder (BT-138) is paid in, then staked.
  */
 export function bankroll(entries: MoneyEntry[], bets: Bet[], today: string, extra: MoneyBet[] = [], waiting: LadderSeed[] = []): Bankroll {
-  const items: MoneyBet[] = [...collapseRollovers(unmarked(bets)), ...extra];
+  // BT-344: a cash-out paid what it paid, at its book. What a banked win gave it never left the win's book: the shot goes on without it, so it is added there
+  const own = withCovers(unmarked(bets)).map((b) => (b.covered ? { ...b, covered: undefined } : b));
+  const kept = own.flatMap((b): MoneyBet[] =>
+    b.gave ? [{ money: b.money, book: b.book, placedDate: own.reduce((d, x) => (x.rolloverId && x.rolloverId === b.rolloverId && x.placedDate > d ? x.placedDate : d), b.placedDate), stake: 0, odds: 1, result: 'cash-out', cashout: b.gave.amount }] : [],
+  );
+  const items: MoneyBet[] = [...collapseRollovers(own), ...kept, ...extra];
   const held = waiting.flatMap((s) => seedParts(s).map((p): MoneyBet => ({ money: s.money, book: p.book, placedDate: seedDay(p), stake: p.amount, odds: 1, result: 'pending', cashout: null })));
   // the pools: one per type + book that has an entry
   const pools = new Map<string, { kind: Kind; book: string; entries: MoneyEntry[] }>();

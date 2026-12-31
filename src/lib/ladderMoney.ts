@@ -16,6 +16,7 @@
 import { ownProfit, paidByBonus, profitMoney, winReturn } from './money';
 import { movesMoney, winKey, type WinSource } from './betSource';
 import { joinedAdds } from './ladderAdds';
+import { withCovers } from './cover';
 import { seedParts, waitingSeeds, waitingWins, winLadders, withWaits, type LadderSeed } from './ladderSeed';
 import { asRung, bankableResult, chainLegs, chainOrder } from './rollover';
 import type { Bet, LadderAdd, Money } from './types';
@@ -138,12 +139,13 @@ export function dutchLadders(bets: Bet[]): Map<string, string> {
 }
 
 /** The bets without the marks, as they are saved; the same list when there are none. */
-export function unmarked<T extends Pick<Bet, 'toLadder' | 'fromWin' | 'waits'>>(bets: T[]): T[] {
-  if (!bets.some((b) => b.toLadder || b.fromWin || b.waits)) return bets;
+export function unmarked<T extends Pick<Bet, 'toLadder' | 'fromWin' | 'waits' | 'covered' | 'gave'>>(bets: T[]): T[] {
+  const has = (b: T) => b.toLadder || b.fromWin || b.waits || b.covered || b.gave;
+  if (!bets.some(has)) return bets;
   return bets.map((b) => {
-    if (!b.toLadder && !b.fromWin && !b.waits) return b;
-    const { toLadder: _t, fromWin: _f, waits: _w, ...rest } = b;
-    void [_t, _f, _w];
+    if (!has(b)) return b;
+    const { toLadder: _t, fromWin: _f, waits: _w, covered: _c, gave: _g, ...rest } = b;
+    void [_t, _f, _w, _c, _g];
     return rest as T;
   });
 }
@@ -152,9 +154,9 @@ export function unmarked<T extends Pick<Bet, 'toLadder' | 'fromWin' | 'waits'>>(
  * Every bet, with the money a dutch's extra win put on a ladder marked on both sides. Needs all the bets (a ladder
  * without its dutch moves nothing). With no such ladder it is the list it was given. `seeds`: the ladders with no bet yet
  * (one whose ladder, or another from its win, has a bet is left out here). BT-180: and what waits for a running ladder's
- * next rung is marked on its last one (`waits`).
+ * next rung is marked on its last one (`waits`). BT-344: and a cash-out covered from a banked win, on both (`withCovers`).
  */
-export const withLadderWins = (raw: Bet[], seeds: LadderSeed[] = []): Bet[] => withWaits(withMovedWins(unmarked(raw), seeds), seeds);
+export const withLadderWins = (raw: Bet[], seeds: LadderSeed[] = []): Bet[] => withWaits(withMovedWins(withCovers(unmarked(raw)), seeds), seeds);
 
 /** BT-186: a dutch rung's part of the win, over its splits by their stakes, to the cent. */
 function shareOut(rung: Bet[], amount: number): [string, number][] {

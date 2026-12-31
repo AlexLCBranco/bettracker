@@ -40,7 +40,16 @@ describe('settling', () => {
     const after = { ...bet({ odds: 1.5, result: 'won' }), ...p } as Bet;
     expect(canBank(after, [after])).toBe(false); // already banked
   });
-  it('lost, void or cashed out: nothing is banked', () => {
+  it('BT-344: cashed out for more than the stake: banked like a win; edited down to the stake or less: plain again', () => {
+    const over = input({ stake: 100, result: 'cash-out', cashout: 115 });
+    expect(autoBankPatch({ result: 'pending' }, over)).toMatchObject({ banked: true, rolloverId: expect.stringMatching(/^ro-/) });
+    expect(autoBankPatch({ result: 'pending' }, { ...over, bankOnWin: false })).toEqual({});
+    // already banked, or closed by hand since: another field edited changes nothing
+    expect(autoBankPatch({ result: 'cash-out', stake: 100, cashout: 115 }, { ...over, cashout: 120 })).toEqual({});
+    const banked = { ...over, rolloverId: 'ro-1', banked: true };
+    expect(autoBankPatch({ result: 'cash-out', stake: 100, cashout: 115 }, { ...banked, cashout: 100 }, 1)).toEqual({ rolloverId: null, banked: false });
+  });
+  it('lost, void or cashed out for less: nothing is banked', () => {
     for (const result of ['lost', 'void', 'cash-out', 'half-won'] as const) expect(autoBankPatch({ result: 'pending' }, input({ result, cashout: result === 'cash-out' ? 1 : null }))).toEqual({});
   });
   it('no tick: nothing; already won (another field edited): nothing', () => {

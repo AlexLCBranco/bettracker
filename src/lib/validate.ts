@@ -10,6 +10,7 @@ import { readSource, readStart } from './betSource';
 import { readSplitFrom } from './splitShot';
 import { readPair } from './pair';
 import { readAgain } from './again';
+import { readCover } from './cover';
 import { readCancelled } from './cancelMark';
 import { readAdded, withAdded } from './ladderAdds';
 import { readPlanned, withPlanned } from './ladderPlan';
@@ -160,6 +161,7 @@ export function validateBet(raw: unknown): Validated {
   const pair = readPair(r.pair);
   const cancelled = readCancelled(r.cancelled);
   const again = readAgain(r.again);
+  const cover = readCover(r.cover);
   const angle = readAngle(r.angle);
   const fullOdds = type === 'combination' && legs.some((l) => l.result === 'void') ? num(r.fullOdds) : null;
   return {
@@ -218,6 +220,7 @@ export function validateBet(raw: unknown): Validated {
       ...(pair ? { pair } : {}),
       ...(cancelled.length ? { cancelled } : {}),
       ...(again.length ? { again } : {}),
+      ...(cover.length ? { cover } : {}),
       ...(fullOdds != null && fullOdds > 1 ? { fullOdds } : {}),
     },
   };

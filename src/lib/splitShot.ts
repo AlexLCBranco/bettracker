@@ -59,6 +59,7 @@ export function splitRefusal(rolloverId: string, all: Bet[]): string | null {
   const { chain, whole } = wholeOf(rolloverId, all);
   if (!chain.length || isLadder(chain) || chainSummary(chain, all).outcome !== 'open') return 'Only a banked shot can be split';
   if (whole.some((b) => b.money === 'bonus')) return 'A shot with bonus money in it cannot be split';
+  if (all.some((b) => b.cover?.some((c) => whole.some((x) => x.id === c.bet)))) return 'A shot that covered a cash-out cannot be split';
   if (whole.some((b) => b.result === 'pending')) return 'Settle the rest of its dutch first';
   if (whole.some((b) => b.rolloverId && b.rolloverId !== rolloverId)) return 'The sides of this dutch are banked on their own already';
   return null;
@@ -161,7 +162,7 @@ export function partsOf(group: string, all: Bet[]): { n: number; bets: Bet[] }[]
 export const alike = (b: Bet, was = b.splitFrom?.bet) =>
   JSON.stringify([
     was, b.book, b.placedDate, b.gameDate, b.type, b.situation, b.odds, b.fullOdds ?? null, b.result, b.preAnalysis, b.liveAnalysis, b.postAnalysis, b.betText, b.money, b.banked, b.ladder, b.wouldHave,
-    b.unitSize, b.label, b.labelLink ?? '', b.labelWhy ?? '', b.labelReasons ?? [], injuryJSON(b.labelInjury), !!b.noBrainer, b.confidence ?? null, !!b.tvGame, b.special ?? null, b.part ?? 'full', b.timeLeft ?? '', b.overtime ?? null, !!b.dutchId, !!b.rolloverId,
+    b.unitSize, b.label, b.labelLink ?? '', b.labelWhy ?? '', b.labelReasons ?? [], injuryJSON(b.labelInjury), !!b.noBrainer, b.confidence ?? null, !!b.tvGame, b.special ?? null, b.part ?? 'full', b.timeLeft ?? '', b.overtime ?? null, !!b.dutchId, !!b.rolloverId, b.covered ?? 0, b.gave?.amount ?? 0,
     b.legs.map((l) => [l.sport, l.game, l.market, l.selection, l.odds, l.result, l.actual, l.part ?? 'full', l.timeLeft ?? '', l.had ?? null, l.scoreIn ?? '', l.minIn ?? null, l.league ?? '', l.spot ?? '', l.overtime ?? null, !!l.noBrainer, !!l.facts?.lead, l.facts?.kept ?? null, l.facts?.pot ?? null]),
   ]);
 export const noteText = (n: DutchNote | undefined) => {

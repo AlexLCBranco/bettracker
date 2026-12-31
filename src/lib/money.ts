@@ -42,13 +42,19 @@ export function bonusProfitOf(stake: number, odds: number, result: Result, casho
 /** BT-354: is the stake a bonus? B$, or an H$ bet on hypothetical bonus: a loss costs nothing, a win pays the winnings only. THE test for how a bet pays; which balance or total it is in goes by `money`. */
 export const paidByBonus = (b: { money?: Money; hypoBonus?: boolean }) => b.money === 'bonus' || (b.money === 'hypothetical' && !!b.hypoBonus);
 
-type ProfitBet = Pick<Bet, 'stake' | 'odds' | 'result' | 'cashout' | 'hypoBonus'> & { money?: Money };
+type ProfitBet = Pick<Bet, 'stake' | 'odds' | 'result' | 'cashout' | 'hypoBonus' | 'covered' | 'gave'> & { money?: Money };
 
 /**
  * What a bet made by itself, in real (or hypothetical) money; a bonus bet's is real money (bonusProfitOf). For the bet's
- * own line, what it returned, and whether it won. Totals use `profit`.
+ * own line, what it returned, and whether it won. Totals use `profit`. BT-344: with what a banked win gave a cash-out
+ * moved from the one to the other (src/lib/cover.ts).
  */
-export const ownProfit = (b: ProfitBet) => (paidByBonus(b) ? bonusProfitOf(b.stake, b.odds, b.result, b.cashout) : profitOf(b.stake, b.odds, b.result, b.cashout));
+export const ownProfit = (b: ProfitBet) => {
+  const own = paidByBonus(b) ? bonusProfitOf(b.stake, b.odds, b.result, b.cashout) : profitOf(b.stake, b.odds, b.result, b.cashout);
+  if (b.covered && b.result === 'cash-out') return round2(own + b.covered);
+  if (b.gave && (b.result === 'won' || b.result === 'cash-out')) return round2(own - b.gave.amount);
+  return own;
+};
 
 /**
  * A bet's profit as every total counts it. BT-138: a dutch's extra win that went to a ladder is off the dutch

@@ -130,7 +130,9 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stri
  * one alone (into or out of a dutch, a shot or a ladder, or away from its twin): what does that asks "Both or one?" first.
  */
 export function mirrorPatch(before: Bet, twin: Bet, patch: Partial<BetInput>): Partial<BetInput> | null {
-  const { dutchId, rolloverId, pair, ...rest } = patch;
+  const { dutchId, rolloverId, pair, cover, ...rest } = patch;
+  // BT-344: a banked win covers one cash-out, never its twin too
+  if (cover !== undefined && !same(cover, before.cover)) return null;
   if ((dutchId !== undefined && !same(dutchId, before.dutchId)) || (rolloverId !== undefined && !same(rolloverId, before.rolloverId)) || (pair !== undefined && !same(pair, before.pair))) return null;
   if (same(rest.source, before.source)) delete rest.source;
   if (rest.ladder) {
