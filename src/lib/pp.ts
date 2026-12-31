@@ -168,7 +168,8 @@ export const DEFAULT_TARGET = 20;
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /** "Batch 23/11". */
-export const defaultBatchName = (iso: string) => `Batch ${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+/** BT-360: on a mission's bonus, `bonusBook` is that mission's book: "Old Book mission bonus 31/12". */
+export const defaultBatchName = (iso: string, bonusBook?: string) => `${bonusBook?.trim() ? `${bonusBook.trim()} mission bonus` : 'Batch'} ${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 
 export type TicketResult = 'pending' | 'won' | 'lost' | 'void';
 export type TicketStatus = 'alive' | 'one-away' | 'won' | 'dead' | 'void';

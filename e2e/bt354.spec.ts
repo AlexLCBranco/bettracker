@@ -49,17 +49,24 @@ test('BT-354: claimed as hypothetical bonus, a line of its own under the H$; an 
   await page.goto('/pp');
   await page.getByRole('button', { name: 'New batch' }).click();
   const form = page.getByRole('form', { name: 'New batch' });
-  await form.getByLabel('Batch name').fill(`${tag} batch`);
   await form.getByLabel('Book', { exact: true }).fill(tag);
   await form.getByLabel('Money').selectOption('bonus');
   await expect(form.getByLabel('Bonus from mission')).toHaveCount(0);
   await form.getByLabel('Money').selectOption('hypothetical');
   await form.getByLabel('Bonus from mission').selectOption({ index: 1 });
   await expect(form.getByLabel('Bonus', { exact: true })).toHaveValue('1000,00');
+  // BT-360: with no name typed it is named after the mission's bonus, while one is picked
+  const name = form.getByLabel('Batch name');
+  await expect(name).toHaveAttribute('placeholder', new RegExp(`^${tag} mission bonus \\d\\d/\\d\\d$`));
+  await form.getByLabel('Bonus from mission').selectOption('');
+  await expect(name).toHaveAttribute('placeholder', /^Batch \d\d\/\d\d$/);
+  await form.getByLabel('Bonus from mission').selectOption({ index: 1 });
+  const named = await name.getAttribute('placeholder');
   if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-354c.png` });
   await form.getByRole('button', { name: 'Create' }).click();
   await expect(page).toHaveURL(/\/pp\/[^/?]+\?tab=board/);
   const id = /\/pp\/([^/?]+)/.exec(page.url())![1]!;
+  expect(((await (await request.get('/api/pp')).json()) as { id: string; name: string }[]).find((b) => b.id === id)!.name).toBe(named);
   const put = async (result: string) => {
     const batch = ((await (await request.get('/api/pp')).json()) as { id: string }[]).find((b) => b.id === id)!;
     const legs = [{ id: 'a', selection: `${tag} A`, odds: 3, tier: 'mm', result }];

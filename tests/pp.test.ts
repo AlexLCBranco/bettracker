@@ -142,6 +142,7 @@ describe('validateBatch', () => {
   });
   it('names and numbers', () => {
     expect(defaultBatchName('2026-01-05')).toBe('Batch 05/01');
+    expect(defaultBatchName('2026-12-31', 'Old Book')).toBe('Old Book mission bonus 31/12');
     expect(nextNumber([ticket(1, []), ticket(3, [])])).toBe(2);
   });
 });

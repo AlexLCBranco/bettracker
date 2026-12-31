@@ -136,6 +136,8 @@ function NewBatch({ onClose }: { onClose(): void }) {
   const hypo = money === 'hypothetical';
   const fromMission = hypo || usesBonus({ money, bonus: have, tickets: [] });
   const from = fromMission && (!hypo || have != null) && missionsToTie(book, null, missions, batches, bets, money).some((m) => m.id === bonusFrom) ? bonusFrom : '';
+  // BT-360: the name it gets when none is typed
+  const autoName = (iso: string) => defaultBatchName(iso, missions.find((m) => m.id === from)?.book);
   const bonusAt = useBonusAt(book, money, !!from);
   const pickFrom = (id: string, amount: number) => {
     setBonusFrom(id);
@@ -168,7 +170,7 @@ function NewBatch({ onClose }: { onClose(): void }) {
     try {
       localStorage.setItem(LAST_MONEY, money);
       await saveLowest();
-      const b = await saveBatch({ name: name.trim() || defaultBatchName(d), placedDate: d, book: book.trim(), stake: s, size, lowest, targetOdds: t, money, scheme: null, ceiling: c, ...(have != null ? { bonus: have } : {}), ...(note.trim() && (withBonus || money === 'bonus') ? { bonusNote: note.trim() } : {}), ...(from ? { bonusFrom: from } : {}), notes: '', tiers: DEFAULT_TIERS, legs: [], tickets: [] });
+      const b = await saveBatch({ name: name.trim() || autoName(d), placedDate: d, book: book.trim(), stake: s, size, lowest, targetOdds: t, money, scheme: null, ceiling: c, ...(have != null ? { bonus: have } : {}), ...(note.trim() && (withBonus || money === 'bonus') ? { bonusNote: note.trim() } : {}), ...(from ? { bonusFrom: from } : {}), notes: '', tiers: DEFAULT_TIERS, legs: [], tickets: [] });
       router.push(`/pp/${b.id}?tab=board`);
     } catch (e) {
       setError((e as Error).message);
@@ -185,7 +187,7 @@ function NewBatch({ onClose }: { onClose(): void }) {
       onKeyDown={(e) => e.key === 'Escape' && onClose()}
     >
       <F label="Name">
-        <input className="field" value={name} placeholder={defaultBatchName(parseDateInput(date) ?? today)} onChange={(e) => setName(e.target.value)} aria-label="Batch name" />
+        <input className="field" value={name} placeholder={autoName(parseDateInput(date) ?? today)} onChange={(e) => setName(e.target.value)} aria-label="Batch name" />
       </F>
       <F label="Placed date">
         <DateField value={date} onChange={setDate} aria-label="Placed date" />

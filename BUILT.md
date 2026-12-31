@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-31
+- BT-360 — A new PP batch on a mission's bonus is named after it (v0.402.0)
+  With a mission picked in "Bonus from mission" and no name typed, the batch is called "Old Book mission bonus 31/12"; a name you type stays.
 - BT-359 — The PP board takes the pending bets of the bet log (v0.401.0)
   "From pending bets…" on the board lists the picks of your pending bets, all ticked, a pick in several bets once ("×2", "in 3 bets"); Add puts them in Mulling (small ones in Small picks), and one Ctrl+Z takes them off. A combination's leg that is already settled is not listed.
 - BT-358 — The PP board: "Maybe" becomes "Mulling" and goes first (v0.400.0)

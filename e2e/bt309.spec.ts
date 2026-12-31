@@ -28,13 +28,14 @@ test("BT-309: a claimed bonus played on a PP batch: the mission says what the ba
   await expect(page.getByTestId('batch-mission')).toContainText(`${tag} mission`);
   const id = /\/pp\/([^/?]+)/.exec(page.url())![1]!;
 
-  type Saved = { id: string; bonusFrom?: string; legs: { result: string }[] };
+  type Saved = { id: string; name: string; bonusFrom?: string; legs: { result: string }[] };
   const fetchBatch = async () => ((await (await request.get('/api/pp')).json()) as Saved[]).find((b) => b.id === id)!;
   const put = async (result: string) => {
     const legs = [{ id: 'a', selection: `${tag} A`, odds: 3, tier: 'mm', result }];
     const tickets = [{ id: 't1', number: 1, legIds: ['a'], placed: true, stake: 25 }];
     expect((await request.put(`/api/pp/${id}`, { data: { ...(await fetchBatch()), legs, tickets } })).status()).toBe(200);
   };
+  expect((await fetchBatch()).name).toBe(`${tag} batch`); // BT-360: a typed name stays
   await put('pending');
   await page.goto('/missions');
   await openFinishedMissions(page);

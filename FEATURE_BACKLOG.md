@@ -34,17 +34,6 @@ A batch from the owner (2026-12-31, Claude chat, afternoon): he was logging bets
 
 A batch from the owner (2026-12-31, Claude chat, 16:36 to 16:46): he was starting an H$ PP batch on the hypothetical bonus of his "Old Book" mission (BT-354) and said what was missing on the New batch form and the board. His words are in quotes. Pictures are not in the repo: what they showed is written in each item. Read against `main` at v0.396.0.
 
-### BT-360 — A new PP batch on a mission's bonus is named after it
-**In short:** Picking a mission in "Bonus from mission" fills the batch's name with it, "Old Book mission bonus 31/12".
-**Batch:** I
-**Why (owner, 2026-12-31, Claude chat, "name of the batch should be something involvbing the mision bonus"):** picture: the New batch form's Name box, empty, showing "Batch 31/12" in grey. The name is always `defaultBatchName` (`src/lib/pp.ts`), whatever pays the batch.
-**What:**
-1. Where: `NewBatch` in `src/app/(app)/pp/page.tsx`. While the Name box was not typed in and a mission is picked in "Bonus from mission", the name shown in grey and saved is "<the mission's book> mission bonus <dd/mm>"; with "none" picked it is "Batch <dd/mm>" again.
-2. A name he typed is never replaced. A batch already made is never renamed, by this or by tying a mission to it later in Build.
-3. Real bonus (B$) and hypothetical bonus alike.
-**Chosen in Claude chat, not yet confirmed by the owner:** the words "<book> mission bonus <date>" (he said only "something involving the mission bonus").
-**Tests:** e2e: New batch at Old Book, Hypothetical, the mission picked: the saved batch is "Old Book mission bonus 31/12"; with a name typed first it keeps the typed one.
-
 ### BT-361 — The PP board finds the game of a player you never bet on
 **In short:** A pick typed on the board gets its game from the NBA roster when your own past bets do not know the player.
 **Batch:** I
