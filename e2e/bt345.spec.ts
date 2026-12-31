@@ -17,7 +17,8 @@ test('BT-345: both scores with their links on a past day, none today, and nothin
   for (const [sport, game] of [['NBA', 'Trail Blazers @ Timberwolves'], ['Football', 'Chelsea x Coventry']]) await createBet(request, { placedDate: DAY, gameDate: DAY, legs: [{ sport, game, selection: `${tag} ${sport}`, odds: 2 }] });
   const games = page.getByTestId('rail-game');
   const scores = page.getByTestId('rail-score');
-  const places = () => page.getByTestId('rail-games').locator('[data-testid=rail-team-name], [data-testid=rail-b2b], [data-testid=rail-game-bets], [data-testid=rail-team]').evaluateAll((els) => els.map((e) => `${e.getAttribute('data-testid')} ${Math.round(e.getBoundingClientRect().x)} ${Math.round(e.getBoundingClientRect().y)}`));
+  // from the list itself: over it, today only, is the Nightly button, which can take a line of its own
+  const places = () => page.getByTestId('rail-games').locator('[data-testid=rail-team-name], [data-testid=rail-b2b], [data-testid=rail-game-bets], [data-testid=rail-team]').evaluateAll((els) => els.map((e) => `${e.getAttribute('data-testid')} ${Math.round(e.getBoundingClientRect().x)} ${Math.round(e.getBoundingClientRect().y - e.closest('ul')!.getBoundingClientRect().y)}`));
 
   // 04:59 of the next morning is still the day itself
   await page.clock.setFixedTime(new Date('2026-10-23T04:59:00-03:00'));
