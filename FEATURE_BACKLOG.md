@@ -30,16 +30,6 @@ A batch from the owner (2026-12-29, Claude chat, 27 numbered notes with pictures
 
 A batch from the owner (2026-12-31, Claude chat, 24 numbered notes with pictures of his live apps; the bettracker ones are below, each with its number in that list). His words are in quotes. Pictures are not in the repo: what they showed is written in each item. Choices he made in the chat are written as decided; what Claude chat chose alone is under "Chosen in Claude chat, not yet confirmed by the owner" in the item.
 
-### BT-341 — Swing list label: every line of the pick gets it
-**In short:** "would rank #10 on the swing list" shows on every open bet that counts toward that swing, whatever its line.
-**Batch:** B
-**Why (owner, 2026-12-31, note 17, "the nfirst 2 should also get a label about the swing list right?"):** the picture showed six open rows on Maxey's 4th quarter points: two "Maxey 4 4q pts" without the label and four "Maxey 2 4q pts" with "would rank #10 on the swing list". The swing list is one line per player per game (BT-208), so the first two are part of the same swing.
-**What:**
-1. Where: the label of BT-221. A bet gets it when it is one of the bets the Swing list counts on that line (same player, game and stat, as BT-208 groups them), not only when its own line matches.
-2. The rank is the rank of the whole swing, the same number on every row of it. If the Swing list really does leave those two bets out of the swing, that is the bug: they join it.
-**Tests:** unit: two lines of the same player, game and stat share one swing and one rank. e2e: the six rows of the picture all carry the label.
-**Estimate:** build ~20 min · suite ~3 min
-
 ### BT-342 — "WRONG INFO": a bet placed on a number that was not true
 **In short:** The app checks "had coming in" against the box score when a live bet is saved, keeps both numbers, marks the bet WRONG INFO and keeps such bets in their own Analytics section.
 **Batch:** C

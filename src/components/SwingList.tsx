@@ -77,7 +77,7 @@ export function SwingList() {
     <section className="card p-5" data-testid="swing-list">
       <h2 className="font-semibold">Swing list</h2>
       <p className="mb-3 max-w-3xl text-sm text-zinc-400">
-        The {TOP} picks the most ever hung on: every bet you had on the same pick in the same game, added up. The size is all that is between the pick hitting and missing. All time, whatever the period above says; a pick still open shows where it would rank.
+        The {TOP} things the most ever hung on: every bet you had on one stat of a player, or on a team&apos;s result, in the same game, added up whatever the line. The size is all that is between every line hitting and every line missing. All time, whatever the period above says; one still open shows where it would rank.
       </p>
       {!lists.length && <p className="py-6 text-center text-sm text-zinc-500">No bet on a player&apos;s number or a team&apos;s result yet.</p>}
       {lists.map(({ money, per, swings }) => {
@@ -99,7 +99,6 @@ export function SwingList() {
 
 function Line({ s, on, asked, at, fmt, toggle }: { s: ListedSwing; on: boolean; asked: boolean; at?: Ref<HTMLLIElement>; fmt(n: number, signed?: boolean): string; toggle(): void }) {
   const { names } = useApp();
-  const made = s.won ? s.hit : s.miss;
   return (
     <li ref={at} className={asked ? 'rounded bg-orange-400/10' : ''} data-testid="swing-list-row" data-rank={s.rank} data-open={s.open || undefined} data-asked={asked || undefined}>
       <button type="button" className="flex w-full flex-wrap items-baseline gap-x-2 px-1 py-2 text-left text-sm hover:bg-zinc-900/60" aria-expanded={on} onClick={toggle}>
@@ -116,15 +115,15 @@ function Line({ s, on, asked, at, fmt, toggle }: { s: ListedSwing; on: boolean; 
           <span className="text-xs" data-testid="swing-came-out">
             {s.open ? (
               <span className="text-zinc-400">
-                {fmt(s.hit, true)} or {fmt(s.miss, true)}
+                {fmt(s.best, true)} or {fmt(s.worst, true)}
               </span>
             ) : (
-              <span className={tone(made)}>
-                {s.won ? 'won' : 'lost'} {fmt(made, true)}
+              <span className={tone(s.best)}>
+                {s.mixed ? 'some won, some lost' : s.won ? 'won' : 'lost'} {fmt(s.best, true)}
               </span>
             )}
           </span>
-          <span className="font-semibold text-white" title="What is between the pick hitting and missing" data-testid="swing-size">
+          <span className="font-semibold text-white" title="What is between every line hitting and every line missing" data-testid="swing-size">
             {fmt(s.size)}
           </span>
         </span>

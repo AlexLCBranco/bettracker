@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-31
+- BT-341 — Swing list label: every line of the pick gets it (v0.383.0)
+  All your bets on one stat of a player in one game are one swing now, whatever the line, so each row has the same "would rank #…"; ranks on the list moved where a night had two lines.
 - BT-340 — "AGAIN": going back to a player you already won on tonight (v0.382.0)
   A bet on a player and stat you already won in the same game is marked AGAIN (AGAIN ×2 on the next one), the bet window says it with your record on going back (red once that is a losing one, from 5 settled), and Analytics has a "Going back" line. Only bets saved from now on are marked.
 - BT-339 — Double no brainer and stacked no brainers: "Are you sure?" and a label (v0.381.0)

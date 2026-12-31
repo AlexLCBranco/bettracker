@@ -30,8 +30,24 @@ describe('one swing', () => {
     expect(at('won')).toMatchObject({ size: 350, open: false, won: true, hit: 200, miss: -150 });
     expect(at('lost')).toMatchObject({ size: 350, open: false, won: false });
   });
-  it('another line, another game or another player is another swing', () => {
-    expect(list([one('Wemby 30 pts'), one('Wemby 28 pts'), one('Brunson 30 pts'), one('Wemby 30 pts', { gameDate: '2026-12-27' })])).toHaveLength(4);
+  it('another stat, side, game or player is another swing', () => {
+    expect(list([one('Wemby 30 pts'), one('Wemby 9 reb', {}, { market: 'Rebounds' }), one('Wemby under 39.5 pts'), one('Brunson 30 pts'), one('Wemby 30 pts', { gameDate: '2026-12-27' })])).toHaveLength(5);
+  });
+  it('BT-341: every line on the stat is the same swing, with one rank on all its bets', () => {
+    const q4 = (n: number) => one(`Maxey ${n} 4q pts`, { stake: 100, odds: 2, part: '4q', had: 33 });
+    const bets = [q4(4), q4(4), q4(2), q4(2), q4(2), q4(2)];
+    const got = list([past(0, 5000), ...bets]);
+    expect(got.map((s) => [s.rank, s.size, s.bets.length])).toEqual([[1, 5000, 1], [2, 1200, 6]]);
+    expect(got[1]!.label).toBe('35 pts / 37 pts');
+    const labels = swingsByBet(swingLists([past(0, 5000), ...bets], teams));
+    expect(bets.map((b) => labels.get(b.id)?.map((s) => s.rank))).toEqual(bets.map(() => [2]));
+  });
+  it('BT-341: a line in and another out; one settled and one open; two lines in one bet', () => {
+    const [s] = list([one('Maxey 2 pts', { result: 'won' }), one('Maxey 4 pts', { result: 'lost', stake: 300 })]);
+    expect(s).toMatchObject({ won: null, mixed: true, open: false, size: 800, best: -200, worst: -200 });
+    expect(list([one('Maxey 2 pts', { result: 'won' }), one('Maxey 4 pts')])[0]).toMatchObject({ open: true, best: 200, worst: 0 });
+    const combo = bet({ ...day, type: 'combination', stake: 100, odds: 4, result: 'lost', legs: [leg({ ...on, selection: 'Maxey 2 pts', result: 'won' }), leg({ ...on, selection: 'Maxey 4 pts', result: 'lost' })] });
+    expect(list([combo])).toMatchObject([{ size: 400, won: false, best: -100 }]);
   });
   it('is open while any of its bets is', () => {
     expect(list([one('Wemby 30 pts', { result: 'won' }), one('Wemby 30 pts')])[0]).toMatchObject({ open: true, won: true });

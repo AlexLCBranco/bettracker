@@ -1,9 +1,10 @@
-// BT-221: the swing list: the picks the most money ever hung on, every bet on one pick in one game together. Pure;
+// BT-221: the swing list: what the most money ever hung on, every bet on one player's (or team's) stat in one game together. Pure;
 // src/components/SwingList.tsx draws it, and the label on the rows of the Bets table.
 //
 // A pick, and its money in one bet, are what "Biggest swings" says they are (src/lib/bigSwings.ts); here a bet still open
-// has a size too: what it makes with the pick in, its other legs won, against what it loses with it out. Another line is
-// another pick. Always over every bet there is, one kind of money at a time.
+// has a size too: what it makes with the pick in, its other legs won, against what it loses with it out. BT-341: every line on
+// that stat is the same swing ("Maxey 2 4q pts", "Maxey 4 4q pts"), overs and unders apart, since they go opposite ways: its size
+// is all of them in against all of them out. Always over every bet there is, one kind of money at a time.
 
 import { knownLegResults } from './actuals';
 import { byGame, flipped, isWon, readLeg, sidesOf, type Found } from './bigSwings';
@@ -28,14 +29,19 @@ export interface ListedSwing {
   rank: number;
   /** Any of its bets is still to be settled. */
   open: boolean;
-  /** How the pick came out; null while no settled bet says it. */
+  /** How it came out; null while no settled bet says it, or when some of its lines won and some lost. */
   won: boolean | null;
+  /** Some of its lines won and some lost. */
+  mixed: boolean;
   player: string;
   label: string;
   game: string;
   sport: string;
   date: string;
-  /** What its bets make with the pick in, and with it out; `size` is all that is between them. */
+  /** What its bets can still make at best and at worst: once all are settled, both are what they made. */
+  best: number;
+  worst: number;
+  /** What its bets make with every line in, and with every one out; `size` is all that is between them. */
   hit: number;
   miss: number;
   size: number;
@@ -52,6 +58,11 @@ function bothWays(b: Bet, legs: Result[], at: number[]): { hit: number; miss: nu
     // lost on another leg already: it is lost either way
     if (legs.some((r, i) => !at.includes(i) && (r === 'lost' || r === 'half-lost'))) return null;
     return { hit: as('won'), miss: as('lost') };
+  }
+  if (at.length > 1) {
+    // two lines of the stat in one bet: all of them in, or all out
+    const clean = legs.every((r, i) => (at.includes(i) ? r !== 'pending' : r === 'won' || r === 'void'));
+    return clean && (b.result === 'won' || b.result === 'lost') ? { hit: as('won'), miss: as('lost') } : null;
   }
   const other = flipped(b, legs, at);
   if (!other) return null;
@@ -83,20 +94,20 @@ export function swingList(bets: Bet[], all: Bet[], teams: Map<string, string>, n
       if (!said) return;
       const joined = same[whoId(l.sport, said.who.key)];
       if (joined) said.who = { ...said.who, key: joined.slice(joined.indexOf('|') + 1) };
-      const k = `${said.who.key}|${said.pick}`;
+      const k = `${said.who.key}|${stackOf(said)}`;
       at.set(k, { said, legs: [...(at.get(k)?.legs ?? []), i] });
     });
     for (const { said, legs } of at.values()) {
       const both = bothWays(b, results, legs);
       if (!both || both.hit === both.miss) continue;
       const k = `${said.who.key}|${b.gameDate || b.placedDate}`;
-      days.set(k, [...(days.get(k) ?? []), { said, won: isWon(results[legs[0]!]!), bet: b, swing: both.hit - both.miss, ...both }]);
+      days.set(k, [...(days.get(k) ?? []), { said, won: legs.every((i) => isWon(results[i]!)), bet: b, swing: both.hit - both.miss, ...both }]);
     }
   }
   const swings = [...days].flatMap(([day, found]) =>
     byGame(found, teams).flatMap((game, g) => {
       const picks = new Map<string, Part[]>();
-      for (const f of game) picks.set(f.said.pick, [...(picks.get(f.said.pick) ?? []), f]);
+      for (const f of game) picks.set(stackOf(f.said), [...(picks.get(stackOf(f.said)) ?? []), f]);
       return [...picks].map(([pick, of]) => swingOf(`${day}|${g}|${pick}`, of, game));
     }),
   );
@@ -107,20 +118,36 @@ export function swingList(bets: Bet[], all: Bet[], teams: Map<string, string>, n
     .filter((s) => s.rank <= TOP);
 }
 
+/** The stat, and over or under; what names no stat is by its own words. */
+const stackOf = (said: Found['said']) => (said.stat ? `${said.stat}|${said.line.side}` : said.pick);
+
+/** "4 4q pts / 2 4q pts", the biggest first. */
+function labelOf(of: Part[]): string {
+  const sizes = new Map<string, number>();
+  for (const f of of) sizes.set(f.said.label, (sizes.get(f.said.label) ?? 0) + f.swing);
+  const all = [...sizes].sort(([, a], [, b]) => b - a).map(([l]) => l);
+  return all.length > 3 ? `${all.slice(0, 3).join(' / ')} +${all.length - 3}` : all.join(' / ');
+}
+
 function swingOf(key: string, of: Part[], game: Part[]): ListedSwing {
   const { said, bet } = of[0]!;
   const sum = (pick: (f: Part) => number) => round2(of.reduce((s, f) => s + pick(f), 0));
-  const over = of.find((f) => f.bet.result !== 'pending');
+  const over = of.filter((f) => f.bet.result !== 'pending');
+  const mixed = over.some((f) => f.won) && over.some((f) => !f.won);
+  const made = (f: Part) => (f.bet.result === 'pending' ? null : f.won ? f.hit : f.miss);
   return {
     key,
     rank: 0,
     open: of.some((f) => f.bet.result === 'pending'),
-    won: over ? over.won : null,
+    won: over.length && !mixed ? over[0]!.won : null,
+    mixed,
     player: said.who.name,
-    label: said.label,
+    label: labelOf(of),
     game: game.map((f) => f.said.game).find(Boolean) ?? '',
     sport: said.sport,
     date: bet.gameDate || bet.placedDate,
+    best: sum((f) => made(f) ?? f.hit),
+    worst: sum((f) => made(f) ?? f.miss),
     hit: sum((f) => f.hit),
     miss: sum((f) => f.miss),
     size: sum((f) => f.swing),
