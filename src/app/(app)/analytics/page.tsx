@@ -16,7 +16,7 @@ import { LabelLines } from '@/components/LabelLines';
 import { SkippedBox } from '@/components/Skipped';
 import { skipsShown } from '@/lib/skippedBets';
 import { overtimeSummary } from '@/lib/overtimeSummary';
-import { breakdown, vsNeeds, comboReport, DIMENSION_LABEL, DIMENSIONS, isSmallSample, onMixedParts, partBySport, sortRows, type Dimension, type Row, type SortKey } from '@/lib/analytics';
+import { breakdown, vsNeeds, comboReport, DIMENSION_LABEL, DIMENSIONS, dimensionTitle, isSmallSample, NBA_ONLY, onMixedParts, partBySport, sortRows, type Dimension, type Row, type SortKey } from '@/lib/analytics';
 import { formatDate } from '@/lib/dates';
 import { dutchHitReport } from '@/lib/hits';
 import { dutchSituationRows, dutchStats, dutchTypeRows, onlyDutchType, type TypeRow } from '@/lib/dutchStats';
@@ -284,7 +284,7 @@ function Analytics() {
             </div>
 
             {rows.length === 0 ? (
-              <p className="py-10 text-center text-sm text-zinc-500">No bets yet. Stats appear here once you log some.</p>
+              <p className="py-10 text-center text-sm text-zinc-500">{NBA_ONLY.has(dim) ? 'No NBA bets yet.' : 'No bets yet. Stats appear here once you log some.'}</p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-sm" aria-label={`By ${DIMENSION_LABEL[dim].toLowerCase()}`}>
@@ -292,7 +292,7 @@ function Analytics() {
                     <tr className="border-b border-zinc-800 text-left text-xs text-zinc-400">
                       <th className="py-2 pr-3 font-medium">
                         <SortButton active={sort === 'natural'} arrow={false} onClick={() => setSort('natural')}>
-                          {DIMENSION_LABEL[dim]}
+                          {dimensionTitle(dim)}
                         </SortButton>
                       </th>
                       {COLUMNS.map((c) => (

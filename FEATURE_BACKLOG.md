@@ -28,18 +28,6 @@ A batch from the owner (2026-12-28, Claude chat): missions he described one by o
 
 A batch from the owner (2026-12-29, Claude chat, 27 numbered notes with pictures of his live apps; the bettracker ones are below, each with its number in that list). His words are in quotes. Pictures are not in the repo: what they showed is written in each item. Choices he made in the chat are written as decided; what Claude chat chose alone is under "Chosen in Claude chat, not yet confirmed by the owner".
 
-### BT-329 — Analytics: TV games, NBA only
-**In short:** Analytics' Overview gets a "TV game" breakdown for NBA bets: how he does on national TV games and on the others.
-**Batch:** J
-**Why (owner, 2026-12-29, note 11):** "is stats for tv games on analytics they should be those are for nba only situations cause every soccer game is essentially a tv game its really not but like way too complicated to track so whatever". Checked in Claude chat: no breakdown reads the "TV game" tick today.
-**What:**
-1. A breakdown "TV game" beside the others of the Overview (`DIMENSIONS` in `src/lib/analytics.ts`), from the bet's "TV game" tick (`nationalTv`): rows "TV game" and "Not a TV game".
-2. NBA bets only: bets of other sports are in no row, and the table's title says "NBA only".
-3. A dutch, rollover or ladder is "TV game" when all its games are, "Not a TV game" when none is, "Mixed" otherwise.
-4. Its rows open the bets, and `?tv=` filters the Bets page, as the Watched breakdown does.
-**Tests:** unit: the rows for a solo, a dutch on one TV game, a chain on a TV game and another. e2e: the breakdown shows and a row opens its bets.
-**Estimate:** build ~35 min · suite ~3 min
-
 ### BT-330 — Dutches: every number of splits on its own
 **In short:** The Dutches tab gets a "Splits" switch (All · 2 · 3 · 4 …) that the whole tab follows, and its table has one row per number of splits.
 **Batch:** J

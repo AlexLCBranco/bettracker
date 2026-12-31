@@ -8,8 +8,9 @@ import { betLabel, countBets, countRows, wonRungs } from './dutch';
 import { ladderEnds, type LadderEnd } from './ladderEnds';
 import type { DateRange } from './period';
 import { profit, realStake } from './money';
+import { isNba } from './nbaBets';
 import { groupNoBrainer } from './noBrainer';
-import { groupTags, SPECIAL_LABEL } from './occasion';
+import { groupTags, SPECIAL_LABEL, TV_LABEL } from './occasion';
 import { situationOf } from './situation';
 import { asRung, chainOrder, collapseRollovers, TIERS, tierOf } from './rollover';
 import { dutchPart, ownText, singlesOf } from './rungParts';
@@ -19,7 +20,7 @@ import { closeness, CLOSENESS, CLOSENESS_LABEL } from './margin';
 import { isMoneyline } from './labelStarters';
 import { partOfLegs, PART_LABEL, PARTS, readPart, type GamePart } from './part';
 
-export const DIMENSIONS = ['sport', 'book', 'market', 'odds', 'type', 'situation', 'part', 'watched', 'special', 'noBrainer', 'label'] as const;
+export const DIMENSIONS = ['sport', 'book', 'market', 'odds', 'type', 'situation', 'part', 'watched', 'tv', 'special', 'noBrainer', 'label'] as const;
 export type Dimension = (typeof DIMENSIONS)[number];
 
 export const DIMENSION_LABEL: Record<Dimension, string> = {
@@ -31,10 +32,16 @@ export const DIMENSION_LABEL: Record<Dimension, string> = {
   situation: 'Situation',
   part: 'Part of game',
   watched: 'Watched',
+  tv: TV_LABEL,
   special: SPECIAL_LABEL,
   noBrainer: 'No brainer',
   label: 'Label',
 };
+
+/** BT-329: breakdowns of NBA bets only: any other bet is in none of their rows. */
+export const NBA_ONLY: ReadonlySet<Dimension> = new Set<Dimension>(['tv']);
+/** A breakdown's title over its table. */
+export const dimensionTitle = (d: Dimension) => `${DIMENSION_LABEL[d]}${NBA_ONLY.has(d) ? ' (NBA only)' : ''}`;
 
 export const NOT_SET = 'Not set';
 export const MIXED = 'Mixed';
@@ -187,8 +194,12 @@ function occasionsOf(b: Bet, g: Groups): { key: string; label: string }[] {
 }
 
 const LADDER = { key: 'ladder', label: 'Ladder' };
+const TV_ROWS = { tv: 'TV game', not: 'Not a TV game', mixed: MIXED };
+/** The group of a bet no row of the breakdown has. */
+const NOWHERE = { key: '', label: '' };
 
 function groupOf(b: Bet, d: Dimension, g: Groups, notes: DutchNotes, watched: Watched): { key: string; label: string } {
+  if (NBA_ONLY.has(d) && !isNba(membersOf(b, g))) return NOWHERE;
   switch (d) {
     // BT-64: a dutch or chain by its own mark (X marks the whole dutch; a chain is one when all its bets are)
     case 'noBrainer':
@@ -218,6 +229,12 @@ function groupOf(b: Bet, d: Dimension, g: Groups, notes: DutchNotes, watched: Wa
     case 'watched': {
       const w = watchState(membersOf(b, g), watched);
       return { key: w, label: WATCH_LABEL[w] };
+    }
+    // BT-329: a dutch or a chain by all of its bets
+    case 'tv': {
+      const on = membersOf(b, g).filter((m) => m.tvGame).length;
+      const key = !on ? 'not' : on === membersOf(b, g).length ? 'tv' : 'mixed';
+      return { key, label: TV_ROWS[key] };
     }
     // a row per occasion: `breakdown` and `inGroup` take them one by one
     case 'special': {
@@ -334,6 +351,11 @@ function rowsBy(bets: Bet[], d: Dimension, notes: DutchNotes, watched: Watched, 
     return out;
   }
   const g = groupsOf(bets);
+  if (NBA_ONLY.has(d)) {
+    const of = (b: Bet) => groupOf(b, d, g, notes, watched);
+    const order = Object.keys(TV_ROWS);
+    return aggregate(collapsed.filter((b) => of(b) !== NOWHERE), of, wonOf((b) => of(b) !== NOWHERE)).sort((x, y) => order.indexOf(x.key) - order.indexOf(y.key));
+  }
   if (d === 'special') {
     // a bet on two occasions is in both rows
     const on = [...collapsed, ...beside.won].map((b) => ({ b, all: occasionsOf(b, g) }));

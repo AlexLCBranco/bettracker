@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bioLine, findBio, isPlayersFile, type PlayerBio, type PlayersFile } from '@/lib/playerBio';
 import { namesOf } from '@/lib/results';
 import type { SameNames } from '@/lib/sameNames';
-import { isNbaSport } from '@/lib/who';
+import { isNbaSport } from '@/lib/nbaBets';
 
 const FILE = 'tests/fixtures/players.json';
 const file = JSON.parse(readFileSync(FILE, 'utf8')) as PlayersFile;

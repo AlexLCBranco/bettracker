@@ -15,6 +15,7 @@ import type { DateRange } from './period';
 import { collapseRollovers } from './rollover';
 import { isOver, moneyBets, netsOf, newestOf, pastBet, pastBets, recordRows, rowsOf, whoId, whoOf, type MarketRecord, type PastBet, type RecordNet } from './marketRecord';
 import { realStake } from './money';
+import { isNbaSport } from './nbaBets';
 import { normalize } from './normalize';
 import { PARTS, type GamePart } from './part';
 import type { SameNames } from './sameNames';
@@ -40,8 +41,6 @@ export interface Who {
 }
 
 export const whoHref = (id: string) => `/analytics?tab=who&id=${encodeURIComponent(id)}`;
-/** A typed sport is the NBA. */
-export const isNbaSport = (sport: string) => /\bnba\b|basket/i.test(sport);
 const sportIn = (id: string) => id.slice(0, id.indexOf('|'));
 const keyIn = (id: string) => id.slice(id.indexOf('|') + 1);
 

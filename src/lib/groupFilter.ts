@@ -34,6 +34,7 @@ export const GROUP_PARAM: Record<GroupKind, string> = {
   situation: 'situation',
   part: 'part',
   watched: 'watched',
+  tv: 'tv',
   special: 'special',
   noBrainer: 'nb',
   label: 'label',

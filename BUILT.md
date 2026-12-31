@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-30
+- BT-329 — Analytics: TV games, NBA only (v0.371.0)
+  The Overview has a "TV game" breakdown of your NBA bets: on national TV games, on the others, and "Mixed" for a dutch or chain on both.
 - BT-328 — Bet window: Bet text from the selection, League from the game (v0.370.0)
   A Solo's Bet text writes itself from the selection until you type your own, and League fills in with "NBA" or the football match's competition, starred in FootyKit or not.
 - BT-327 — Bet window: "You bet this matchup before" (v0.369.0)
