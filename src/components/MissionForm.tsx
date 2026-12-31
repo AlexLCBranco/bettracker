@@ -167,7 +167,7 @@ export function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void
           ) : (
             <L label="Target *">
               <div className="flex gap-2">
-                <select className="field w-52" value={targetKind} onChange={(e) => set('targetKind', e.target.value as EarnKind)} aria-label="Target type">
+                <select className="field w-52 slim:w-36" value={targetKind} onChange={(e) => set('targetKind', e.target.value as EarnKind)} aria-label="Target type">
                   {(Object.keys(TARGET_LABEL) as EarnKind[]).map((k) => (
                     <option key={k} value={k}>
                       {k === 'stake' && (counts === 'bonus' || hypo) ? `Amount staked (${MONEY_SYMBOL[amountMoney({ counts })]})` : TARGET_LABEL[k]}

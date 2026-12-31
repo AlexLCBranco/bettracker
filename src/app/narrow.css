@@ -21,7 +21,7 @@
   .bet-table :is(th, td):nth-child(3):not([colspan]) { visibility: hidden; padding: 0; overflow: hidden; font-size: 0; white-space: nowrap; }
   .bet-table :is(th, td):nth-child(3):not([colspan]) * { display: none; }
   /* a chip longer than the column goes on in a second line, never over the odds */
-  .bet-table [data-testid='swing-rank'] { white-space: normal; }
+  .bet-table :is([data-testid='swing-rank'], [data-testid='swing']) { white-space: normal; }
   /* W, L, V and C closer together */
   .bet-table td button { padding-left: 4px; padding-right: 4px; }
 }
@@ -60,7 +60,7 @@
 
 /* the Calendar: the page scrolls down before a day's figures lie on each other */
 @media (width < 1200px), (height < 700px) {
-  .cal-body { min-height: calc(var(--weeks) * 106px + 24px); }
+  .cal-body { min-height: calc(var(--weeks) * 118px + 24px); }
 }
 @media (width < 1200px) {
   .calendar { padding-left: 12px; padding-right: 12px; margin-bottom: 0; }
@@ -72,7 +72,7 @@
 @media (width < 760px) {
   .calendar { padding-left: 6px; padding-right: 6px; }
   .cal-grid { grid-template-columns: repeat(7, minmax(0, 1fr)) !important; }
-  .cal-body { min-height: calc(var(--weeks) * 124px + 24px); }
+  .cal-body { min-height: calc(var(--weeks) * 132px + 24px); }
   .cal-grid [data-testid='cal-week'], .cal-week-head { display: none !important; }
   .cal-grid [data-testid='cal-net'] { font-size: 12px; }
   .cal-grid [data-testid='cal-day'] [data-testid='ladder-ends'] { display: none; }

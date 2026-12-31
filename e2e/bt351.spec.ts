@@ -4,7 +4,7 @@ import { appendFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { clearEverything, DAY, everything } from './everything';
 import { misfits } from './fit';
-import { expect, test } from './helpers';
+import { expect, test, viewMenu } from './helpers';
 
 const SIZES: [number, number][] = [[1536, 890], [1366, 890], [1280, 890], [1280, 650], [960, 870], [960, 650], [640, 870], [640, 650]];
 
@@ -96,6 +96,8 @@ for (const [group, stops] of Object.entries(GROUPS))
       await page.goto(typeof at === 'string' ? at : at(ids));
       await expect(page.locator(ready).first(), name).toBeVisible();
       await press?.(page, ids);
+      // WIDER=1: letters as wide as CI's Linux draws them, or wider
+      if (process.env.WIDER) await page.addStyleTag({ content: '* { letter-spacing: 0.35px }' });
       await page.evaluate(() => document.fonts.ready);
       for (const [width, height] of SIZES) {
         await page.setViewportSize({ width, height });
@@ -154,5 +156,25 @@ test('BT-351: what opens on a day of the calendar stays inside the window, at th
       expect(b.y + b.height, at).toBeLessThanOrEqual(height);
       expect(await page.evaluate(() => document.scrollingElement!.scrollWidth - document.documentElement.clientWidth), at).toBeLessThanOrEqual(1);
     }
+  }
+});
+
+test('BT-351: the top bar stays at two lines with every wallet shown, long amounts and the longest money name', async ({ page, request, tag }) => {
+  await everything(request, tag);
+  for (const money of ['real', 'bonus', 'hypothetical']) await request.post('/api/money', { data: { money, direction: 'in', amount: 1234567.89, book: tag, date: DAY, note: '' } });
+  const { settings } = await (await request.get('/api/units')).json();
+  await request.put('/api/settings', { data: { hypoWallet: true } });
+  try {
+    await page.goto('/analytics');
+    await (await viewMenu(page)).getByRole('radio', { name: 'Hypothetical H$' }).click();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('bankroll')).toContainText('1.2');
+    for (const [width, height] of SIZES) {
+      await page.setViewportSize({ width, height });
+      expect((await page.locator('header').boundingBox())!.height, String(width)).toBeLessThanOrEqual(95);
+      expect(await misfits(page), String(width)).toEqual([]);
+    }
+  } finally {
+    await request.put('/api/settings', { data: { hypoWallet: settings?.hypoWallet ?? false } });
   }
 });

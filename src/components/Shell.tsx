@@ -191,7 +191,7 @@ function Frame({ children, onTyping }: { children: ReactNode; onTyping(on: boole
           {path !== '/' && <BankrollBar />}
           {/* money won and banked, waiting for its next bet */}
           <BankedBar />
-          <nav className="flex items-center gap-4 whitespace-nowrap text-sm max-[1700px]:gap-3 slim:mr-auto">
+          <nav className="flex items-center gap-4 whitespace-nowrap text-sm max-[1700px]:gap-3 half:gap-2.5 slim:mr-auto">
             {LINKS.map((l) => (
               <span key={l.href} className="inline-flex items-center">
                 <Link href={l.href} className={onPage(l.href) ? 'font-semibold text-white' : 'text-zinc-400 hover:text-white'}>

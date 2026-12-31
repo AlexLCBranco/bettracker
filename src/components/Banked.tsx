@@ -94,7 +94,7 @@ export function BankedBar() {
         data-testid="banked"
       >
         <span className="text-[10px] text-sky-300 half:text-xs">
-          ⤴ <span data-testid="banked-count">{items.length}</span> <span className="slim:hidden">banked</span>
+          ⤴ <span data-testid="banked-count">{items.length}</span> <span className="half:hidden">banked</span>
         </span>
         <span className="whitespace-nowrap text-xs font-semibold tabular-nums text-sky-100 half:hidden" data-testid="banked-total">
           {totals.map((t) => (

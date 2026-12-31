@@ -91,9 +91,9 @@ export function useBankrollSet(): boolean {
 const SHORT: Record<Money, string> = { real: 'R$', bonus: 'Bonus', hypothetical: 'H$' };
 
 /** `bonus`: BT-354: hypothetical bonus, a line of its own under the H$: never added to it. */
-function Figure({ t, bonus, big = false, bar }: { t: TypeBalance; bonus?: TypeBalance; big?: boolean; /** BT-351: in the top bar: only the amount in half a screen, real money alone in the smallest half; the list under it has the rest. */ bar?: boolean }) {
+function Figure({ t, bonus, big = false, bar }: { t: TypeBalance; bonus?: TypeBalance; big?: boolean; /** BT-351: in the top bar: only the real money's amount in half a screen; the list under it has the rest. */ bar?: boolean }) {
   return (
-    <span className={`flex flex-col leading-tight ${bar && t.money !== 'real' ? 'slim:hidden' : ''}`} data-testid={`bankroll-${t.money}`}>
+    <span className={`flex flex-col leading-tight ${bar && t.money !== 'real' ? 'half:hidden' : ''}`} data-testid={`bankroll-${t.money}`}>
       <span className="text-[10px] text-zinc-500">{SHORT[t.money]}</span>
       <span className={`whitespace-nowrap ${big ? 'text-2xl font-bold' : 'text-xs font-semibold'} tabular-nums ${t.total == null ? 'text-zinc-500' : MONEY_TEXT[t.money] || (t.total < 0 ? 'text-red-400' : 'text-zinc-100')}`} data-testid={`bankroll-${t.money}-total`}>
         {t.total == null ? '-' : formatMoney(t.total, t.money)}

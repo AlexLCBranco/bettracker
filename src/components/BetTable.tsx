@@ -3121,7 +3121,7 @@ function ResultCell({ bet, lives = false, onPick, title, onWouldHave, fmt }: { b
           data-testid="result"
         >
           <span className="block whitespace-nowrap">{betResultLabel(bet)}</span>
-          <span className="block text-[10px] font-normal tabular-nums" data-testid="cashout-amount">
+          <span className="block text-[10px] font-normal tabular-nums slim:whitespace-normal" data-testid="cashout-amount">
             {amount}
           </span>
         </button>

@@ -92,7 +92,7 @@ export function usePlannedRows(list: boolean, text: string, cols: number): { row
             <td className={cell} />
             <td className={`${cell} text-right tabular-nums ${over ? 'text-zinc-500' : 'text-zinc-400'}`}>
               {/* "no odds yet" is wider than the column: it runs into the empty stake */}
-              <span className={p.odds == null ? '-ml-10 whitespace-nowrap text-xs' : 'whitespace-nowrap'}><PlannedOdds p={p} /></span>
+              <span className={p.odds == null ? '-ml-10 whitespace-nowrap text-xs slim:ml-0 slim:whitespace-normal' : 'whitespace-nowrap'}><PlannedOdds p={p} /></span>
             </td>
             <td className={cell} />
             <td className={cell} />

@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-31
+- The top bar stays at two lines in half a screen with long balances (v0.399.1)
+  In half of the big screen it now shows only your R$ balance and the number of banked wins; click either for the rest.
 - BT-351 — Every page fits a smaller window and split screen (v0.399.0)
   On the small monitor and in half of either screen nothing scrolls sideways, overlaps or is cut; what each page hides at each width is listed in `docs/NARROW.md`.
 - BT-344 — Cash-outs: one above the stake is banked, one below is covered from a banked win (v0.398.0)

@@ -38,7 +38,7 @@ never a number. `useSlim()` (`src/components/narrow.ts`) is for the few things C
 
 | Page | Small monitor (1280) | Half a big screen (960) | Half a small screen (640) |
 |---|---|---|---|
-| Top bar | two lines: the odds box and quick add go on the second | the wallet's pending amounts and the banked total and gauges (the lists they open have them) | the bonus and H$ balances (the wallet's list has them); the ticks, "Full form" and "+ Plan a bet" are behind "⋯"; the money switch, wallet and banked go on the second line |
+| Top bar | two lines: the odds box and quick add go on the second | only the R$ balance and the number of banked wins; the pending amounts, bonus, H$, the banked total and gauges are in the lists they open | also the ticks, "Full form" and "+ Plan a bet" are behind "⋯"; the money switch, wallet and banked go on the second line |
 | Bets, the boxes on top | nothing | Net takes the whole width, its four boxes in a row | its boxes two by two |
 | Bets, the table | nothing | narrower columns, nothing hidden | the Stake column: the stake stands under the +/-; a day's links, "Games" and "Copy cards" are in the day's "⋯" |
 | Bets, tabs and filters | nothing | nothing | the ticks go on a second line |
