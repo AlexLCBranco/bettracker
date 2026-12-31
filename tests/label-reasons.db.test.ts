@@ -90,7 +90,7 @@ describe('the reasons', () => {
     const back = parseImport(JSON.parse(JSON.stringify(buildExport([edited], '0.0.0'))));
     if (!back.ok) throw new Error(back.error);
     expect(back.bets[0]!.input.labelReasons).toEqual(['Unexpected blowout']);
-    expect(toCSV([edited]).split('\r\n')[1]!.endsWith(',Unexpected blowout,,,')).toBe(true);
+    expect(toCSV([edited]).split('\r\n')[1]!.endsWith(',Unexpected blowout,,,,')).toBe(true);
     expect((await db.updateBet(edited, valid({ ...edited, labelReasons: [] }))).labelReasons).toEqual([]);
   });
 
