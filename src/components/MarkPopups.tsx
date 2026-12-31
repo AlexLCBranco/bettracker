@@ -24,8 +24,8 @@ const TRAVEL_MS = 300;
 const LISTS = { bets: 'Bets on this game', meetings: 'Meetings this season', stake: 'Bets at stake', 'all-win': 'If all win' } as const;
 /** "bets": the bets on the game (BT-272). "meetings": the two teams' other games of the season (BT-326). "stake", "all-win": the bets behind the day's number (BT-323). */
 export type ListKind = keyof typeof LISTS;
-/** "around": a team's name (BT-243), its games around this one. */
-export type MarkKind = 'nights' | 'rest' | 'tv' | 'around' | ListKind;
+/** "around": a team's name (BT-243), its games around this one. "match": a football club's square (BT-347), whose words it brings (`lines`). */
+export type MarkKind = 'nights' | 'rest' | 'tv' | 'around' | 'match' | ListKind;
 const isList = (kind: MarkKind): kind is ListKind => kind in LISTS;
 /** ↓ on what has the focus goes into the list open on it. */
 export function intoList(e: KeyboardEvent<HTMLElement>) {
@@ -43,6 +43,7 @@ interface MarkOf {
   game: string;
   team: string;
   kind: MarkKind;
+  lines?: string[];
 }
 
 export const MarkContext = createContext<{
@@ -137,7 +138,7 @@ function Popup({ open, keep, leave, close, list }: { open: Open; keep(): void; l
   const { el, of, pinned } = open;
   const { kind } = of;
   const around = useMemo(() => (of.kind === 'around' ? gamesAround(nba.schedule, of.game, of.team) : []), [nba.schedule, of]);
-  const tip = useMemo(() => (of.kind === 'around' || isList(of.kind) ? null : of.kind === 'tv' ? tvTip(nba.schedule, of.game) : nightsTip(nba.schedule, of.game, of.team, of.kind)), [nba.schedule, of]);
+  const tip = useMemo(() => (of.lines ? { lines: of.lines, days: [] } : of.kind === 'around' || of.kind === 'match' || isList(of.kind) ? null : of.kind === 'tv' ? tvTip(nba.schedule, of.game) : nightsTip(nba.schedule, of.game, of.team, of.kind)), [nba.schedule, of]);
   // after every drawing: the list under it can have changed
   useLayoutEffect(() => {
     if (box.current && !place(box.current, el, kind)) close();

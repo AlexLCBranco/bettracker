@@ -26,6 +26,9 @@ export interface SnapshotMatch {
   h: string;
   a: string;
   c?: string;
+  /** The stage in a cup ("Quarterfinals"), and which game of a two-game tie. */
+  r?: string;
+  leg?: number;
   /** "post" = played to the end; the goals are final only then. */
   st?: string;
   hs?: number;
@@ -39,7 +42,11 @@ export interface SnapshotMatch {
 export interface FootballSnapshot {
   teams: Record<string, FootballTeam>;
   matches: SnapshotMatch[];
-  comps?: Record<string, { name: string }>;
+  comps?: Record<string, { name: string; code?: string; kind?: string }>;
+  /** The clubs footykit follows: only their schedules are whole. */
+  clubs?: { id: string }[];
+  /** A competition's tables, one per group. */
+  tables?: Record<string, { name?: string; rows: { team: string; rank: number; p: number }[] }[]>;
 }
 
 export interface SlateMatch {

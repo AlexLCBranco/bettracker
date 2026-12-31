@@ -51,7 +51,7 @@ export function homeFirst(name: string, m: Pick<SnapshotMatch, 'h' | 'a'>, snaps
 }
 
 /** A link pasted for the game on that site, by any of the bets on it. */
-function pastedOn(site: string, g: Pick<RailGame, 'key'>, { bets, links }: ScoreSources): string | undefined {
+export function pastedOn(site: string, g: Pick<RailGame, 'key'>, { bets, links }: Pick<ScoreSources, 'bets' | 'links'>): string | undefined {
   for (const b of bets) for (const l of b.legs) if (gameMatchKey(l.game) === g.key) for (const x of linksFor(links, l.game, b.gameDate)) if (x.site === site) return x.url;
   return undefined;
 }

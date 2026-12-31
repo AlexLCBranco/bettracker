@@ -11,7 +11,7 @@ test('BT-345: both scores with their links on a past day, none today, and nothin
   test.skip(!!process.env.E2E_BASE_URL, 'the live schedule and the live day are not the test’s');
   await page.route('**/api/nba-schedule', (r) => r.fulfill({ json: schedule }));
   await page.route('**/football/data/snapshot.json', (r) => r.fulfill({ json: snapshot }));
-  await page.route(/hoopsjunkie|duckduckgo/, (r) => r.fulfill({ body: 'ok' }));
+  await page.context().route(/hoopsjunkie|duckduckgo/, (r) => r.fulfill({ body: 'ok' }));
   await page.addInitScript(() => localStorage.setItem('fk:picks:v1', '["901"]'));
   await page.setViewportSize({ width: 1815, height: 870 });
   for (const [sport, game] of [['NBA', 'Trail Blazers @ Timberwolves'], ['Football', 'Chelsea x Coventry']]) await createBet(request, { placedDate: DAY, gameDate: DAY, legs: [{ sport, game, selection: `${tag} ${sport}`, odds: 2 }] });

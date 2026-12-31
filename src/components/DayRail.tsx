@@ -7,6 +7,7 @@
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { gameMarks } from '@/lib/boxScore';
 import { rowCard } from '@/lib/cards';
+import { clubLines } from '@/lib/clubWindows';
 import { formatDate, formatDayHeader, formatGameDay, parseDateInput, todayISO } from '@/lib/dates';
 import { footballDayUrl, nbaSlateUrl, nightlyUrl } from '@/lib/dayLinks';
 import { betGames, betsOfDay, dayMoney, railGames, railLines, rowOfKey, shownGames, startTime, toWin, whenText, type MoneyAmounts } from '@/lib/dayRail';
@@ -23,7 +24,7 @@ import { formatMoney, ownProfit, profitMoney } from '@/lib/money';
 import { groupTags } from '@/lib/occasion';
 import { pickForm } from '@/lib/planForm';
 import { notPlaced } from '@/lib/plannedBets';
-import { finalScores, type RailScore } from '@/lib/railScore';
+import { finalScores, matchOfGame, pastedOn, type RailScore } from '@/lib/railScore';
 import { chainSummary } from '@/lib/rollover';
 import { shotLine } from '@/lib/shotRow';
 import { isFootball, tidyText } from '@/lib/tidy';
@@ -42,7 +43,7 @@ import { RAIL, useRailTop } from './railRoom';
 import { DayStakes } from './DayStakes';
 import { GameBets, MeetingBets } from './GameBets';
 import { intoList, MarkContext, MarkPopups, type ListKind } from './MarkPopups';
-import { FinalScore, RailTeams, RailTime } from './RailTeams';
+import { ClubSquares, FinalScore, RailTeams, RailTime } from './RailTeams';
 import { WatchButtons } from './Watched';
 import { watchGames, watchKey } from '@/lib/watched';
 import { ConfidenceMark } from './Confidence';
@@ -124,6 +125,15 @@ function Day({ bets: saved, date, onDate, game, onGame }: { bets: Bet[]; date: s
   const { games, chips } = useMemo(() => shownGames(every, hidden), [every, hidden]);
   // BT-345: final scores, on a day that is over only
   const scores = useMemo(() => (date < today ? finalScores(every, date, { bets: onDay, schedule: nba.schedule, snapshot: slate.snapshot, find: findMatch, links: gameLinks }) : new Map<string, RailScore>()), [date, today, every, onDay, nba, slate.snapshot, findMatch, gameLinks]);
+  // BT-347: what footykit has of each football match's clubs
+  const clubs = useMemo(() => {
+    const s = slate.snapshot;
+    return new Map(every.flatMap((g) => {
+      const m = matchOfGame(g, date, s, findMatch);
+      const lines = m && clubLines(g.name, m, s!, pastedOn('sofascore', g, { bets: onDay, links: gameLinks }));
+      return lines ? [[g.key, lines] as const] : [];
+    }));
+  }, [every, date, slate.snapshot, findMatch, onDay, gameLinks]);
   // BT-326: of any kind of money, whatever the money switch shows
   const meetings = useMemo(() => {
     const found = every.flatMap((g) => {
@@ -221,6 +231,7 @@ function Day({ bets: saved, date, onDate, game, onGame }: { bets: Bet[]; date: s
             const on = game === g.key;
             const lines = railLines(g);
             const score = scores.get(g.key);
+            const two = clubs.get(g.key);
             return (
               <li key={g.key} className="flex items-center">
                 <div className="relative flex min-w-0 flex-1">
@@ -241,7 +252,7 @@ function Day({ bets: saved, date, onDate, game, onGame }: { bets: Bet[]; date: s
                     data-game={g.key}
                   >
                     <RailTime g={g} teams={lines.length > 0} meeting={meetings.get(g.key)} />
-                    <RailTeams lines={lines} name={g.name} className={g.bets ? 'text-zinc-100' : 'text-zinc-400'} />
+                    <RailTeams lines={lines} name={g.name} clubs={two} className={g.bets ? 'text-zinc-100' : 'text-zinc-400'} />
                     {/* BT-345: the score's column (its link lies over it: a link cannot be in a button), then the bets'; both kept on every line */}
                     <span className="-ml-1 flex w-[68px] shrink-0 justify-end">
                       {g.bets > 0 && (
@@ -251,6 +262,7 @@ function Day({ bets: saved, date, onDate, game, onGame }: { bets: Bet[]; date: s
                       )}
                     </span>
                   </button>
+                  {two && <ClubSquares clubs={two} />}
                   {score && <FinalScore s={score} />}
                 </div>
                 <WatchButtons game={{ key: watchKey(g.name, g.sport ?? '', date), name: g.name }} />

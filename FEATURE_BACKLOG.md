@@ -57,24 +57,6 @@ A batch from the owner (2026-12-31, Claude chat, 24 numbered notes with pictures
 **Tests:** unit: the transfer and its undo, the floor, the day totals before and after. e2e: a 0,9u cash-out covered from a 1,50 banked win gives "Even · covered 0,1u" and a banked win at 1.40.
 **Estimate:** build ~50 min · suite ~3 min
 
-### BT-347 — Games list: a football match says the competition, the places and each club's three windows
-**In short:** Each club's line in the games list gets its league place and three squares (past window, this one, next), and the competition stands where the "x" was.
-**Batch:** D
-**Why (owner, 2026-12-31, note 11, "the soccer games should get information besides the game too lets talk about it"; he picked drawing C ("C and i wanna know about their past window and their next window so 3 squares"), then "knowing the team here is very important", then "yeah" to the last drawing):** the picture showed the games list with seven football matches as bare names (Coventry x Brentford … Aston Villa x Liverpool) above NBA games carrying B2B, 4in6 and 3d chips.
-**What:**
-1. Where: a football match in the Tonight / day panel list (`RailTeams.tsx`, BT-192), two lines per match as today.
-2. After each club's name: its place in the league table, small and grey ("4th").
-3. Then three squares per club, left to right: the past window, this window, the next window. Windows are FootyKit's: midweek (Tue to Thu) and weekend (Fri to Mon).
-4. Past and next squares hold the opponent's three-letter name, with "@" before it when away ("@PSG", "LEE"). The border colour says the competition, with FootyKit's own colours (grey for a league match, one colour per cup or European competition, FK-86). A window with no match is an empty dashed square.
-5. The middle square is today's match: it holds the competition's short name ("PL", "UCL"), not the opponent, who is already on the line.
-6. A played past-window match has a green, grey or red tab along the square's bottom (won, drawn, lost), as FootyKit's squares have.
-7. Hover on a square: competition and round, opponent, day and time, and the score if played. A click opens that match (the link the list already uses for a match).
-8. Data: the clubs' matches in every competition come from FootyKit, the way `src/lib/footballMatch.ts` already reads it. If the other competitions or the table cannot be read from here, stop and say what FootyKit would have to give: do not build it on a second source.
-9. A club FootyKit does not follow shows its place and squares only where the data exists; otherwise the line stays as today.
-**Chosen in Claude chat, not yet confirmed by the owner:** three-letter names (not badges); the middle square holding the competition; the result tab on the past square (he said "yeah" to the drawing and to these two details together).
-**Tests:** unit: the three windows around a date (midweek / weekend borders, a club with two matches in one window shows the nearer one and a "+1" on hover). e2e: a fixture match shows places, three squares per club with the right names, borders and result tab.
-**Estimate:** build ~70 min · suite ~3 min
-
 ### BT-348 — A day's list: the part of a rollover that is played that day comes first, highlighted
 **In short:** On a day's list of bets, a rollover shows the bet that is actually on that day first and bright, and its other bets after it, muted.
 **Batch:** E

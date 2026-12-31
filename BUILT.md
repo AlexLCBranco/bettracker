@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-31
+- BT-347 — Games list: a football match says the competition, the places and each club’s three windows (v0.387.0)
+  In the panel’s list each football club has its league place and three squares: its match in the window before (with a green, grey or red tab once played), this match’s competition, and its next one; point at a square for the match, click it to open it on Sofascore.
 - BT-346 — Day panel: where the TV tag sits (v0.386.0)
   The TV tag is right after the game’s time now, on the first line, and “G2/2” stands alone under the time; no time, name or line moved for it.
 - BT-345 — Day panel: final scores on a day that is over (v0.385.0)
