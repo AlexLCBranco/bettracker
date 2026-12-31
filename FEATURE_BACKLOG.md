@@ -28,19 +28,6 @@ A batch from the owner (2026-12-28, Claude chat): missions he described one by o
 
 A batch from the owner (2026-12-29, Claude chat, 27 numbered notes with pictures of his live apps; the bettracker ones are below, each with its number in that list). His words are in quotes. Pictures are not in the repo: what they showed is written in each item. Choices he made in the chat are written as decided; what Claude chat chose alone is under "Chosen in Claude chat, not yet confirmed by the owner".
 
-### BT-335 — A loud warning on a spot he keeps losing
-**In short:** The record box in the panel and the bet window say in red when he keeps losing a spot: "You are 1–7 on this in the last 30 days at average odds 1.20. You fall for it every time. STOP."
-**Batch:** K
-**Why (owner, 2026-12-29, note 27, picture of the panel's record box: "Dutch ass / pts · NBA · First bet on this market", then "Jokic · NBA · 6 bets · 1–5 · 16.7% · H$ -3,5u" with five result squares):** "this last one would help these make mroe sense like yo ur 1-7 on these type of bets in the last 30 days even though the odds are 1,2 u fall for it every time STOP".
-**What:**
-1. The record box (`src/components/MarketRecord.tsx`) gets a line for the pick's spot beside its market and player lines, in the same style: "Opponent missing key players · last 30 days · 8 picks · 1–7 · 12.5%" with the result squares; a click lists the picks.
-2. The line is red, with the sentence above under it, when in the last 30 days the spot has at least 5 settled picks and a win rate under what their average odds need to break even (at 1.20: 83%). The sentence's numbers are the spot's own.
-3. The same red sentence shows in the bet window as soon as that spot is picked on a new bet. It never stops the save.
-4. On the spot and market together when that pair alone meets the rule; otherwise on the spot.
-**Chosen in Claude chat, not yet confirmed by the owner:** the rule for "bad" (5 settled picks in 30 days, win rate under break-even).
-**Tests:** unit: the rule at 4 and 5 picks, above and under break-even. e2e: the red line in the panel and in the bet window; the bet still saves.
-**Estimate:** build ~50 min · suite ~4 min
-
 ## Held (needs the owner's "go"; never built from "build the backlog")
 
 ### BT-294 — A mission's target and reward in units

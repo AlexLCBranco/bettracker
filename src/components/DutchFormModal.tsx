@@ -4,6 +4,7 @@ import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type ReactNo
 import type { Field } from '@/lib/autocomplete';
 import { SPOT } from '@/lib/spot';
 import { SpotBox } from './Spot';
+import { SpotWarning } from './SpotWarning';
 import { cutDraftParts, draftLeague, draftOnlyLive, draftSpot, draftPart, draftToBets, logDraft, planDutchEdit, resolvedBooks, resolvedPicks, withDraftLeague, withDraftLeagues, withDraftSpot, type DraftLeg, type DutchDraft, type DutchDraftRow, type PickField, type ResolvedPick } from '@/lib/dutch';
 import { outcomeTable, splitTotal } from '@/lib/dutching';
 import { formatMoney, formatOdds, oddsFromText } from '@/lib/money';
@@ -384,6 +385,8 @@ function Body() {
           <div className="col-span-full flex min-w-0 flex-col gap-1">
             <span className="text-xs text-zinc-400">{SPOT}</span>
             <SpotBox value={spot.text} onChange={(v) => setD((x) => withDraftSpot(x, v))} placeholder={spot.mixed ? 'more than one' : 'the kind of situation it is'} />
+            {/* BT-335 */}
+            {!edit && <SpotWarning of={[...d.rows.flatMap((r, i) => r.legs.map((l, k) => ({ spot: l.spot ?? d.spot, market: picks.market.rows[i]?.[k]?.value ?? '' }))), ...d.shared.map((l, k) => ({ spot: l.spot ?? d.spot, market: picks.market.shared[k]?.value ?? '' }))]} />}
           </div>
           <L label="Placed date">
             <DateField value={d.placedDate} onChange={(v) => set('placedDate', v)} aria-label="Placed date" />

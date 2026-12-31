@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-31
+- BT-335 — A loud warning on a spot you keep losing (v0.377.0)
+  The panel shows how you did on the open bet’s spot in the last 30 days, and turns red with "You fall for it every time. STOP." when you win it less than its odds need (from 5 settled picks); the bet window says the same as soon as you pick that spot, and never stops the save.
 - BT-334 — Analytics: your record by spot (v0.376.0)
   A "Spots" tab shows, for each spot and market, your picks won and lost, the win rate their odds needed, the last 30 days, the money of the solos and the ladders that died on it; every number opens its picks.
 
