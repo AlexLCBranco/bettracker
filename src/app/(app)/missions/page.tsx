@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '@/components/AppProvider';
 import { BonusReminders, MissionBonusLine } from '@/components/MissionBonus';
 import { HypoMissionBets } from '@/components/MissionBets';
+import { MissionBetRow } from '@/components/MissionBetRow';
 import { MissionBuilder } from '@/components/MissionBuilder';
 import { MissionCopy } from '@/components/MissionCopy';
 import { MissionForm } from '@/components/MissionForm';
@@ -337,14 +338,19 @@ function MissionCard({ m, p, run: stats, today, found, onEdit, onBuild }: { m: M
           {shown === system && made.length > 0 && (
             <ul className="mt-1 space-y-0.5 border-t border-zinc-800 pt-1" aria-label="Bets">
               {made.map((b) => (
-                <li key={b.id} className="flex items-start justify-between gap-2" data-testid="mission-system-bet">
-                  <span className="min-w-0 text-zinc-300 [overflow-wrap:anywhere]">{b.betText || betLabel(b)}</span>
-                  <span className="flex shrink-0 items-center gap-2 tabular-nums">
-                    <span className={b.result === 'won' ? 'text-emerald-300' : 'text-zinc-500'}>{RESULT_LABEL[b.result]}</span>
-                    <span className="text-zinc-400">{formatOdds(b.odds)}</span>
-                    <span className={MONEY_TEXT[b.money]}>{formatMoney(b.stake, b.money)}</span>
-                  </span>
-                </li>
+                <MissionBetRow
+                  key={b.id}
+                  bet={b}
+                  testId="mission-system-bet"
+                  name={b.betText || betLabel(b)}
+                  right={
+                    <span className="flex shrink-0 items-center gap-2 tabular-nums">
+                      <span className={b.result === 'won' ? 'text-emerald-300' : 'text-zinc-500'}>{RESULT_LABEL[b.result]}</span>
+                      <span className="text-zinc-400">{formatOdds(b.odds)}</span>
+                      <span className={MONEY_TEXT[b.money]}>{formatMoney(b.stake, b.money)}</span>
+                    </span>
+                  }
+                />
               ))}
             </ul>
           )}
@@ -356,24 +362,31 @@ function MissionCard({ m, p, run: stats, today, found, onEdit, onBuild }: { m: M
           {p.bets.length === 0 && <p className="text-zinc-500">No bet counts yet.</p>}
           <ul className="space-y-0.5">
             {p.bets.map((b) => (
-              <li key={b.id} className="flex items-center justify-between gap-2" data-testid="mission-bet">
-                <span className="min-w-0 truncate text-zinc-300">
-                  {betLine(b)}
-                  {m.added.includes(b.id) && <span className="ml-1 text-zinc-500">(added by hand)</span>}
-                </span>
-                <span className="flex shrink-0 items-center gap-2">
-                  {(m.targetKind === 'won' || p.back) && (
-                    <span className={b.result === 'won' ? 'text-emerald-300' : 'text-zinc-500'} data-testid="mission-bet-result">
-                      {RESULT_LABEL[b.result]}
-                    </span>
-                  )}
-                  {/* BT-305: what the bets made, which is what comes back */}
-                  <span className={`tabular-nums ${MONEY_TEXT[b.money]}`}>{p.back && b.result !== 'pending' ? formatMoney(ownProfit(b), profitMoney(b.money), true) : formatMoney(b.stake, b.money)}</span>
-                  <button className="text-zinc-500 hover:text-red-300" onClick={() => void takeOff(b.id)} title="This bet does not count toward the mission">
-                    take off
-                  </button>
-                </span>
-              </li>
+              <MissionBetRow
+                key={b.id}
+                bet={b}
+                testId="mission-bet"
+                name={
+                  <>
+                    {betLine(b)}
+                    {m.added.includes(b.id) && <span className="ml-1 text-zinc-500">(added by hand)</span>}
+                  </>
+                }
+                right={
+                  <span className="flex shrink-0 items-center gap-2">
+                    {(m.targetKind === 'won' || p.back) && (
+                      <span className={b.result === 'won' ? 'text-emerald-300' : 'text-zinc-500'} data-testid="mission-bet-result">
+                        {RESULT_LABEL[b.result]}
+                      </span>
+                    )}
+                    {/* BT-305: what the bets made, which is what comes back */}
+                    <span className={`tabular-nums ${MONEY_TEXT[b.money]}`}>{p.back && b.result !== 'pending' ? formatMoney(ownProfit(b), profitMoney(b.money), true) : formatMoney(b.stake, b.money)}</span>
+                    <button className="text-zinc-500 hover:text-red-300" onClick={() => void takeOff(b.id)} title="This bet does not count toward the mission">
+                      take off
+                    </button>
+                  </span>
+                }
+              />
             ))}
             {removed.map((b) => (
               <li key={b.id} className="flex items-center justify-between gap-2 text-zinc-600" data-testid="mission-bet-removed">

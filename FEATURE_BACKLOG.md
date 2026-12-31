@@ -32,17 +32,6 @@ A batch from the owner (2026-12-31, Claude chat, 24 numbered notes with pictures
 
 A batch from the owner (2026-12-31, Claude chat, afternoon): he was logging bets already played onto an H$ mission ("Old Book", 29/12 to 05/01, "bet H$ 2000 on any sport for a H$ 1000 bonus", six bets) and said what was missing as he went. His words are in quotes. Pictures are not in the repo: what they showed is written in each item. Read against `main` at v0.391.0. He builds BT-354 first: "i need the hypothetical bonus to make the pps so ill build these before continuing".
 
-### BT-357 — A mission's bets say the game and what happened
-**In short:** Each bet on a mission card shows its game and the real number, "Jenkins 20 pts · had 15".
-**Batch:** H
-**Why (owner, 2026-12-31, Claude chat, "these gotta have more detail like the game and the result like oh jenkins had 15 pts"):** picture: the six rows, "30/12 · Jenkins 6 ass", "Jenkins 20 pts", "Hart 8 ass", "Brunson 8 ass", "Dybantsa 10 2h pts", "Maxey 3 2h ass", with nothing else. Every leg already has `game` and `actual` (BT-27); the row (`row` in `src/components/MissionBets.tsx`) prints only the bet's name.
-**What:**
-1. Under the name, a grey line: the game, then what happened ("76ers vs Suns · had 4"). A score for a bet on a game ("111-112"). A part left empty is left out; both empty, no line.
-2. A combination: one such line per leg.
-3. A settled bet with nothing in `actual`: a small "+ result" on the row opens the box the bet window already has for it, so it is typed there without opening the bet.
-**Chosen in Claude chat, not yet confirmed by the owner:** point 3, and the line's wording.
-**Tests:** e2e: a settled bet with a game and "15" shows both; one with neither shows no line; "+ result" saves and the line appears.
-
 ### BT-343 — "STAT CHANGED": the scorer corrected a number after the bet
 **In short:** A bet whose starting number was true when it was placed and was corrected later gets a STAT CHANGED chip, the corrected need, and its own line in "Bad information".
 **Batch:** C

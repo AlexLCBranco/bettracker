@@ -13,6 +13,7 @@ import { formatMoney, formatOdds, ownProfit, profitMoney } from '@/lib/money';
 import { RESULT_LABEL, type Bet } from '@/lib/types';
 import { useApp } from './AppProvider';
 import { CashoutBox, QUICK_RESULTS, settleItems } from './BetTable';
+import { MissionBetRow } from './MissionBetRow';
 import { MONEY_TEXT } from './moneyStyle';
 import { RowMenu, type MenuItem } from './RowMenu';
 import { useSettle } from './useSettle';
@@ -71,34 +72,42 @@ export function HypoMissionBets({ mission: m, counting }: { mission: Mission; co
   };
 
   const row = (b: Bet, why: string[]) => (
-    <li key={b.id} className="flex items-start justify-between gap-2 rounded px-1 py-0.5 hover:bg-zinc-800/50" data-menu-row data-testid={why.length ? 'mission-bet-broken' : 'mission-bet'}>
-      <span className="min-w-0 text-zinc-300 [overflow-wrap:anywhere]">
-        <span className="text-zinc-500">{formatDate(b.placedDate).slice(0, 5)} · </span>
-        {nameOf(b)}
-        {m.added.includes(b.id) && <span className="ml-1 text-zinc-500">(in the bet log too)</span>}
-        {why.length > 0 && <span className="block text-amber-300">Does not count: {why.join(', ')}</span>}
-      </span>
-      <span className="flex shrink-0 items-center gap-2 tabular-nums">
-        <span className="text-zinc-400">{formatOdds(b.odds)}</span>
-        <span className={MONEY_TEXT[b.money]}>{formatMoney(b.stake, b.money)}</span>
-        {settle.cashoutFor === b.id ? (
-          <CashoutBox bet={b} onDone={(amount) => settle.settleBet(b, 'cash-out', amount, withDutch(b, allBets))} onClose={settle.cancelCashout} />
-        ) : b.result === 'pending' ? (
-          <span className="flex">
-            {QUICK_RESULTS.map(({ r, key, cls }) => (
-              <button key={r} className={`rounded px-1.5 font-semibold ${cls}`} title={RESULT_LABEL[r]} aria-label={`${RESULT_LABEL[r]}: ${nameOf(b)}`} onClick={() => settle.settleBet(b, r, null, withDutch(b, allBets))}>
-                {key}
-              </button>
-            ))}
-          </span>
-        ) : (
-          <span className={b.result === 'won' ? 'text-emerald-300' : b.result === 'lost' ? 'text-red-300' : 'text-zinc-400'} data-testid="mission-bet-result">
-            {RESULT_LABEL[b.result]} {formatMoney(ownProfit(b), profitMoney(b.money), true)}
-          </span>
-        )}
-        <RowMenu label="More bet actions" items={menu(b)} />
-      </span>
-    </li>
+    <MissionBetRow
+      key={b.id}
+      bet={b}
+      menu
+      testId={why.length ? 'mission-bet-broken' : 'mission-bet'}
+      name={
+        <>
+          <span className="text-zinc-500">{formatDate(b.placedDate).slice(0, 5)} · </span>
+          {nameOf(b)}
+          {m.added.includes(b.id) && <span className="ml-1 text-zinc-500">(in the bet log too)</span>}
+        </>
+      }
+      under={why.length > 0 && <span className="block text-amber-300">Does not count: {why.join(', ')}</span>}
+      right={
+        <span className="flex shrink-0 items-center gap-2 tabular-nums">
+          <span className="text-zinc-400">{formatOdds(b.odds)}</span>
+          <span className={MONEY_TEXT[b.money]}>{formatMoney(b.stake, b.money)}</span>
+          {settle.cashoutFor === b.id ? (
+            <CashoutBox bet={b} onDone={(amount) => settle.settleBet(b, 'cash-out', amount, withDutch(b, allBets))} onClose={settle.cancelCashout} />
+          ) : b.result === 'pending' ? (
+            <span className="flex">
+              {QUICK_RESULTS.map(({ r, key, cls }) => (
+                <button key={r} className={`rounded px-1.5 font-semibold ${cls}`} title={RESULT_LABEL[r]} aria-label={`${RESULT_LABEL[r]}: ${nameOf(b)}`} onClick={() => settle.settleBet(b, r, null, withDutch(b, allBets))}>
+                  {key}
+                </button>
+              ))}
+            </span>
+          ) : (
+            <span className={b.result === 'won' ? 'text-emerald-300' : b.result === 'lost' ? 'text-red-300' : 'text-zinc-400'} data-testid="mission-bet-result">
+              {RESULT_LABEL[b.result]} {formatMoney(ownProfit(b), profitMoney(b.money), true)}
+            </span>
+          )}
+          <RowMenu label="More bet actions" items={menu(b)} />
+        </span>
+      }
+    />
   );
 
   return (

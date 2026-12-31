@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-31
+- BT-357 — A mission's bets say the game and what happened (v0.396.0)
+  Under each bet on a mission card: its game and what happened, "76ers @ Suns · had 4", a line per leg on a combination; a settled bet with nothing typed has "+ result" to type it there.
 - BT-356 — A mission's own plus/minus on its card (v0.395.0)
   Each mission card says "Bets +H$ 614,16" and, once the reward is claimed, "with the bonus +H$ 1.614,16", the same figures as the Stats tab.
 - BT-355 — Settings: show or hide the hypothetical wallet (v0.394.0)
