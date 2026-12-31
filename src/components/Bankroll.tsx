@@ -17,11 +17,12 @@ import { MONEY_TEXT } from './moneyStyle';
 const LAST_TYPE = 'bettracker:insert-money-type';
 
 /**
- * The three figures in the top bar: R$, Bonus, H$, each across books, with the amount in pending bets under it. BT-55:
+ * The figures in the top bar: R$, Bonus and, when Settings shows it (BT-355), H$, each across books, with the amount in pending bets under it. BT-55:
  * `tile` draws them larger, inside the Bets page's Bankroll tile.
  */
 export function BankrollBar({ tile = false }: { tile?: boolean }) {
   const { bankroll, loaded, openMoney } = useApp();
+  const shown = useWallet();
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -46,7 +47,7 @@ export function BankrollBar({ tile = false }: { tile?: boolean }) {
         onClick={() => setOpen((o) => !o)}
         data-testid="bankroll"
       >
-        {MONEY.map((m) => (
+        {shown.map((m) => (
           <Figure key={m} t={bankroll[m]} bonus={m === 'hypothetical' ? bankroll.hypoBonus : undefined} big={tile} />
         ))}
       </button>
@@ -74,10 +75,17 @@ export function BankrollBar({ tile = false }: { tile?: boolean }) {
   );
 }
 
-/** BT-225: false while no kind of money has an amount: the Bets page then draws no Bankroll tile (Settings, M and the other pages' top bar still lead to it). */
+/** The columns of the wallet box: BT-355: H$ only once Settings shows it. */
+function useWallet(): readonly Money[] {
+  const { appSettings } = useApp();
+  return appSettings.hypoWallet ? MONEY : MONEY.filter((m) => m !== 'hypothetical');
+}
+
+/** BT-225: false while no column of the box has an amount: the Bets page then draws no Bankroll tile (Settings, M and the other pages' top bar still lead to it). */
 export function useBankrollSet(): boolean {
   const { bankroll, loaded } = useApp();
-  return loaded && (MONEY.some((m) => bankroll[m].total != null) || bankroll.hypoBonus.total != null);
+  const shown = useWallet();
+  return loaded && shown.some((m) => bankroll[m].total != null || (m === 'hypothetical' && bankroll.hypoBonus.total != null));
 }
 
 const SHORT: Record<Money, string> = { real: 'R$', bonus: 'Bonus', hypothetical: 'H$' };

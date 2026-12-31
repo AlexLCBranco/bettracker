@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-31
+- BT-355 — Settings: show or hide the hypothetical wallet (v0.394.0)
+  Settings has "Show the hypothetical wallet", off as it starts: the wallet box shows only R$ and Bonus, and your H$ balance stays on the Bankroll page.
 - BT-354 — Hypothetical bonus: an H$ mission can pay in bonus, to make PPs with (v0.393.0)
   An H$ mission’s reward can be "Hypothetical bonus": claimed, it shows as "H$ 1.000,00 bonus" under your H$, and an H$ PP batch or bet is paid from it and pays without the stake. A mission already claimed in H$: Undo claim, edit the reward money, Claim.
 - BT-353 — The bet form reads "2h" by itself, and takes the result of the same pick already settled (v0.392.0)

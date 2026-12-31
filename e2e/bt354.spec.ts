@@ -27,6 +27,14 @@ async function metMission(page: Page, request: Parameters<typeof createBet>[0], 
 }
 const bookLine = (page: Page, tag: string) => page.getByTestId('balances-hypothetical').getByTestId('bankroll-book-hypo-bonus').filter({ hasText: tag });
 
+// BT-355: the wallet box has its H$ column only when Settings says so
+test.beforeEach(async ({ request }) => {
+  await request.put('/api/settings', { data: { hypoWallet: true } });
+});
+test.afterEach(async ({ request }) => {
+  await request.put('/api/settings', { data: { hypoWallet: false } });
+});
+
 test('BT-354: claimed as hypothetical bonus, a line of its own under the H$; an H$ PP batch and a bet are paid from it', async ({ page, request, tag }) => {
   const m = await metMission(page, request, tag, 'bonus');
   await expect(m.getByTestId('mission-bonus')).toHaveText(/^H\$\s1\.000,00 bonus not yet played$/);

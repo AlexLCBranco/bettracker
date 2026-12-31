@@ -32,17 +32,6 @@ A batch from the owner (2026-12-31, Claude chat, 24 numbered notes with pictures
 
 A batch from the owner (2026-12-31, Claude chat, afternoon): he was logging bets already played onto an H$ mission ("Old Book", 29/12 to 05/01, "bet H$ 2000 on any sport for a H$ 1000 bonus", six bets) and said what was missing as he went. His words are in quotes. Pictures are not in the repo: what they showed is written in each item. Read against `main` at v0.391.0. He builds BT-354 first: "i need the hypothetical bonus to make the pps so ill build these before continuing".
 
-### BT-355 — Settings: show or hide the hypothetical wallet
-**In short:** A switch in Settings; off, as it starts, the wallet box shows only R$ and Bonus.
-**Batch:** G
-**Why (owner, 2026-12-31, Claude chat, "the hyothetical wallet shouldnt even show here normally so put that in settings as like a hide/show a hypothetical wallet"):** same picture as BT-354: the box at the top of every page has an H$ column beside R$ and Bonus. Settings has nothing about hypothetical money today.
-**What:**
-1. Settings: "Show the hypothetical wallet", off for him from the day it ships.
-2. Off: the H$ column, with BT-354's bonus line, is not in the wallet box (`BankrollBar`, in the header and as the home tile). On: as today.
-3. It only hides that column. H$ bets, missions, PPs, the Bankroll page and every figure stay as they are, and nothing is deleted.
-**Chosen in Claude chat, not yet confirmed by the owner:** that it hides the wallet box only, not the H$ section of the Bankroll page.
-**Tests:** e2e: off, the box has no H$ column on any page; on, it is back with the same amounts.
-
 ### BT-356 — A mission's own plus/minus on its card
 **In short:** Each mission card says what its bets made, and what that is with the bonus.
 **Batch:** H

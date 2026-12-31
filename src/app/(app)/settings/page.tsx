@@ -40,6 +40,11 @@ export default function SettingsPage() {
           <GoalUnitsBox key={appSettings.goalUnits} units={appSettings.goalUnits} onSave={(goalUnits) => void saveAppSettings({ ...appSettings, goalUnits })} />
         </Row>
       </Card>
+      <Card title="Wallet">
+        <Tick label="Show the hypothetical wallet" on={appSettings.hypoWallet} onChange={(hypoWallet) => void saveAppSettings({ ...appSettings, hypoWallet })}>
+          The H$ column of the wallet box, beside R$ and Bonus. Off, only that column is hidden: your H$ bets, missions and PPs stay as they are, and the balance is on the Bankroll page.
+        </Tick>
+      </Card>
       <Card title="Bets page starts with" note="Kept in this browser.">
         <Row label="Period of the Net box" note="The last one picked there or on Analytics.">
           <PeriodSwitch value={period} onChange={setPeriod} />

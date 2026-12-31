@@ -48,7 +48,7 @@ test('BT-225: "+" and "=", the ladders under Open, the Bankroll tile only with a
   if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-225.png` });
 
   // one amount set: the tile is back
-  expect((await request.post('/api/money', { data: { money: 'hypothetical', direction: 'in', amount: 12345, book: tag, date: '2000-01-01', note: tag } })).status()).toBe(201);
+  expect((await request.post('/api/money', { data: { money: 'real', direction: 'in', amount: 12345, book: tag, date: '2000-01-01', note: tag } })).status()).toBe(201);
   await page.reload();
   await expect(page.getByTestId('stat-bankroll').getByTestId('bankroll')).toBeVisible();
   await expect(unit).toBeVisible();
