@@ -30,20 +30,6 @@ A batch from the owner (2026-12-29, Claude chat, 27 numbered notes with pictures
 
 A batch from the owner (2026-12-31, Claude chat, 24 numbered notes with pictures of his live apps; the bettracker ones are below, each with its number in that list). His words are in quotes. Pictures are not in the repo: what they showed is written in each item. Choices he made in the chat are written as decided; what Claude chat chose alone is under "Chosen in Claude chat, not yet confirmed by the owner" in the item.
 
-### BT-339 — Double no brainer and stacked no brainers: "Are you sure?" and a label
-**In short:** Saving a no brainer on a pick that already has an open no brainer asks "Are you sure?" and labels the rows "DOUBLE NO BRAINER" (same line) or "STACKED" (another line).
-**Batch:** B
-**Why (owner, 2026-12-31, note 15, "double no brainer i gotta have a very compelling reason for it", then in the chat "just give me an are u sure box and a new double no brainer label" and, on another line of the same player, "i think those should get something cause im still involving myself more on maxey 2 pts cause if he doesnt get 2 then he doesnt get 4"):** the picture showed four identical rows "Maxey 2 4q pts · needs 2 · has 33 · ×2 · NO BRAINER" (a no brainer logged twice); another picture showed two "Maxey 4 4q pts" rows above four "Maxey 2 4q pts" rows, all no brainers.
-**What:**
-1. Trigger, on Save of a no brainer (bet window, quick add, dutch, rung): another no brainer on the same player or team, stat, game and part of game is still open. Same line too = a double; a different line = stacked.
-2. A box before the save: "Are you sure?" with what is already on him, e.g. "You already have 2 no brainers on Maxey 2 4q pts (2u)." or, stacked, "You already have 2 no brainers on Maxey 4 4q pts. If he misses 2, both lose." Buttons "Save it" and "Cancel". No reason is asked.
-3. Labels on the rows, their cards and the copied pictures, beside NO BRAINER: "DOUBLE NO BRAINER" on every row of a pick logged as a no brainer more than once at the same line; "STACKED" on the rows of every line when two lines of the same player, stat, game and part of game are open no brainers. A row can carry both (the four "Maxey 2" rows above: both; the two "Maxey 4" rows: STACKED).
-4. Not a trigger: the earlier no brainer is already settled; or a "More" bet with a different starting point (another "had coming in" or time left), which is a new pick (BT-340 handles that case).
-5. The labels are worked out from the bets, not stored by hand: removing one of the bets removes the label from the others.
-**Chosen in Claude chat, not yet confirmed by the owner:** the word "STACKED"; that the labels show on cards and copied pictures as well as rows.
-**Tests:** unit: the trigger with same line, other line, settled earlier bet, a "More" bet with another starting point. e2e: a second no brainer on the same pick shows the box, Save it gives four rows with DOUBLE NO BRAINER; Cancel saves nothing.
-**Estimate:** build ~40 min · suite ~3 min
-
 ### BT-340 — "AGAIN": going back to a player you already won on tonight
 **In short:** A bet on a player and stat you already won earlier in the same game gets an "AGAIN" label, a note with your record on going back, and a "Going back" line in Analytics.
 **Batch:** B

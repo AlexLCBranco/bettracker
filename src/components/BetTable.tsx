@@ -46,7 +46,7 @@ import { LadderLinks } from './LadderLinks';
 import type { CountNumber } from '@/lib/countNumbers';
 import { RowMenu, type MenuItem } from './RowMenu';
 import { GameTarget } from './GameEditor';
-import { isNoBrainer, LegNoBrainerButton, NoBrainerButton, NoBrainerChip, useToggleLegNoBrainer, useToggleNoBrainer } from './NoBrainer';
+import { isNoBrainer, LegNoBrainerButton, NoBrainerButton, NoBrainerMarks, useToggleLegNoBrainer, useToggleNoBrainer } from './NoBrainer';
 import { OccasionChips } from './Occasion';
 import { groupTags, occasionTags } from '@/lib/occasion';
 import { MissionMark } from './MissionMark';
@@ -1274,7 +1274,7 @@ function DutchGroup({ bets, dutchId, twin, was, day, folds, selected, multi, des
               </span>
             )}
             <SpotChip spot={spotOfBets(bets)} />
-            {nb && <NoBrainerChip />}
+            {nb && <NoBrainerMarks bets={bets} />}
             <SwingRank bets={bets} />
             {/* BT-120 */}
             <OccasionChips tags={groupTags(bets)} />
@@ -1730,7 +1730,7 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, folds, selected,
                 {whatIfButton}
               </>
             )}
-            {bets.length > 1 && groupNoBrainer(bets, true) && <NoBrainerChip />}
+            {bets.length > 1 && groupNoBrainer(bets, true) && <NoBrainerMarks bets={bets} />}
             {label && <LabelChip label={label} bets={raw} link={groupLink(dutchNotes[rolloverId])} why={whyText(label, dutchNotes[rolloverId]?.labelReasons)} injury={dutchNotes[rolloverId]?.labelInjury} />}
             {isSituation(situation) && <SituationTag bets={raw} situation={situation} />}
             <DescriptionMark rowKey={key} bets={raw} control={desc} own={dutchTexts(dutchNotes[rolloverId])} />
@@ -2109,7 +2109,7 @@ function DutchRungRow({ goesOn, splits, n, groupTone: rail, current, selected, o
             <span className="ml-1 whitespace-nowrap text-xs font-normal text-zinc-500">×{splits.length}</span>
             {multiWin && <span className="ml-1.5 inline-block whitespace-nowrap rounded bg-emerald-400/20 px-1 align-[1px] text-[10px] font-bold uppercase leading-4 tracking-wide text-emerald-200">{multiWin}</span>}
             <SpotChip spot={commonSpot(ownLegsOf(splits))} />
-            {nb && <NoBrainerChip />}
+            {nb && <NoBrainerMarks bets={splits} />}
             <SwingRank bets={splits} />
           </div>
         </div>
@@ -2172,7 +2172,7 @@ function SoloRungRow({ b, goesOn, twin, n, groupTone: rail, current, selected, o
           <RungLabel n={n} current={current} open={open} fold={{ expanded: true, noun: 'bet', onClick: onFold }} />
           <div className={`min-w-0 flex-1 ${TEXT}`} data-testid="rung-name">
             {tidyText(b.betText || betLabel(b), names)}
-            {b.noBrainer && <NoBrainerChip />}
+            {b.noBrainer && <NoBrainerMarks bets={[b]} />}
             <SwingRank bets={[b]} />
           </div>
         </div>
@@ -2244,7 +2244,7 @@ function SingleLegRow({ leg: l, n, splits, groupTone: rail, last, selected, onSe
             <Actual leg={l} at={{ bet: first.id, i: at(first) }} />
             {board && <GameLinkMarks links={[board]} />}
             <SpotChip spot={l.spot} />
-            {l.noBrainer && <NoBrainerChip />}
+            {l.noBrainer && <NoBrainerMarks leg={l} />}
           </div>
         </div>
         {hadOpen && <HadEditor leg={l} onSave={(is) => void save(is)} onClose={() => setHadOpen(false)} />}
@@ -2505,7 +2505,7 @@ function BetRow({ b, twin, was, folds, selected, multi, desc, select, settle, sp
               {!indent && b.splitFrom && (twin ? <HalvesChip /> : <PartChip bets={[b]} />)}
               {!indent && twice.twins([b]) && <TwiceChip />}
               {!nested && <CancelledChip bets={[b]} />}
-              {b.noBrainer && !nested && <NoBrainerChip />}
+              {b.noBrainer && !nested && <NoBrainerMarks bets={[b]} />}
               {/* BT-221: a plain rung's is on its header line */}
               {!link?.under && <SwingRank bets={[b]} />}
               <ConfidenceMark bet={b} />
@@ -2762,7 +2762,7 @@ function BetRow({ b, twin, was, folds, selected, multi, desc, select, settle, sp
                     <Actual leg={l} at={{ bet: b.id, i }} />
                     {board && <GameLinkMarks links={[board]} />}
                     {!rowSpot && !groupSpot && <SpotChip spot={l.spot} />}
-                    {combo && l.noBrainer && !nested && <NoBrainerChip />}
+                    {combo && l.noBrainer && !nested && <NoBrainerMarks leg={l} />}
                   </div>
                 </div>
                 {hadOpen === i && <HadEditor leg={l} onSave={(is) => saveHad(i, is)} onClose={() => setHadOpen(null)} />}

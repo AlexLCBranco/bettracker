@@ -5,6 +5,7 @@ import type { Field } from '@/lib/autocomplete';
 import { SPOT } from '@/lib/spot';
 import { SpotBox } from './Spot';
 import { SpotWarning } from './SpotWarning';
+import { useSure } from './Sure';
 import { cutDraftParts, draftLeague, draftOnlyLive, draftSpot, draftPart, draftToBets, logDraft, planDutchEdit, resolvedBooks, resolvedPicks, withDraftLeague, withDraftLeagues, withDraftSpot, type DraftLeg, type DutchDraft, type DutchDraftRow, type PickField, type ResolvedPick } from '@/lib/dutch';
 import { outcomeTable, splitTotal } from '@/lib/dutching';
 import { formatMoney, formatOdds, oddsFromText } from '@/lib/money';
@@ -104,6 +105,7 @@ function Body() {
   const [tvTouched, setTvTouched] = useState(!!edit || !!dutchForm!.draft.copied);
   // BT-198: a copy of a logged dutch, for a ladder: its results, labels, name and notes are here to change
   const { copied } = d;
+  const sure = useSure();
   const original = useDropOriginal(copied ? [{ ids: bets.filter((b) => b.dutchId === copied.dutch).map((b) => b.id), name: copied.name }] : []);
   /** BT-289: the splits as bets, for who and which games they are on. */
   const drawn = (): Bet[] => {
@@ -229,6 +231,9 @@ function Body() {
     // BT-212: the shot or ladder it goes on is one of two
     const to = await twice.ask(d.ladder ? 'Next rung' : 'Next leg', d.rolloverId ? bets.filter((b) => b.rolloverId === d.rolloverId) : []);
     if (!to) return;
+    // a draft that does not read says so below; the rung's own bet becomes a split of this one
+    const read = draftToBets(toSave, defaults.book, 'new');
+    if (read.ok && !(await sure(read.value, { without: [...original.going, ...(d.rung ? [d.rung.id, ...(d.rung.pair ? bets.filter((b) => b.pair?.id === d.rung!.pair!.id).map((b) => b.id) : [])] : [])] }))) return;
     const drop = await original.ask();
     if (drop === false) return;
     setSaving(true);

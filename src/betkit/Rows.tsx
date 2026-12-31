@@ -6,6 +6,7 @@
 import type { ReactNode } from 'react';
 import { MONEY_TEXT } from '@/components/moneyStyle';
 import { LeadChip } from '@/components/LeadChip';
+import { MarkChips } from '@/components/MarkChip';
 import { OvertimeChip } from '@/components/OvertimeChip';
 import { SpotChip } from '@/components/SpotChip';
 import { SITUATION_TAG, SITUATION_TEXT, SITUATION_TONE } from '@/components/situationStyle';
@@ -57,6 +58,7 @@ export function BetCell({ of, card, tones, children }: { of: BetCard | CardLine;
         <>
           <SpotChip spot={of.spot} />
           {of.noBrainer && <NoBrainer />}
+          <MarkChips marks={of.marks} className="ml-1" />
         </>
       )}
       {children}

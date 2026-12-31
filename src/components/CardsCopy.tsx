@@ -12,6 +12,7 @@ import { useUnitsView } from './Money';
 import { CardSheet } from '@/betkit/Cards';
 import { betCards, copiedText, type BetCard } from '@/lib/cards';
 import type { BetRow } from '@/lib/dutch';
+import { pickMarks } from '@/lib/pickMarks';
 import type { LabelTones } from '@/lib/labelTone';
 
 /** Draws the cards off screen and returns their PNG. */
@@ -19,12 +20,12 @@ export const cardsPng = (cards: BetCard[], tones: LabelTones): Promise<Blob> => 
 
 /** Copies these rows as cards; says "Copied 3 cards" (or `done`), or why it could not. `busy` while the picture is drawn. */
 export function useCopyCards(): { copy(rows: BetRow[], done?: string): Promise<void>; busy: boolean } {
-  const { names, dutchNotes, bets, labelTones, notify } = useApp();
+  const { names, dutchNotes, bets, labelTones, notify, nba, sameNames } = useApp();
   const [unitsView] = useUnitsView();
   const [busy, setBusy] = useState(false);
   const copy = async (rows: BetRow[], done?: string) => {
     if (busy || !rows.length) return;
-    const cards = betCards(rows, { unitsView, names, dutchNotes, all: bets });
+    const cards = betCards(rows, { unitsView, names, dutchNotes, all: bets, marks: pickMarks(bets, nba.teams, sameNames) });
     setBusy(true);
     try {
       await copyPng(() => cardsPng(cards, labelTones));

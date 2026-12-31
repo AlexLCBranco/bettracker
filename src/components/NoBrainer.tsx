@@ -2,7 +2,9 @@
 
 import { useApp } from './AppProvider';
 import { groupNoBrainer, markBet, markLeg } from '@/lib/noBrainer';
-import type { Bet } from '@/lib/types';
+import { pickMarks } from '@/lib/pickMarks';
+import type { Bet, Leg } from '@/lib/types';
+import { MarkChips } from './MarkChip';
 
 // BT-44: the "no brainer" mark, a yellow chip (owner, 2026-11-27; labels are red). BT-222: the chip is all of it, the row has no fill of its own.
 
@@ -13,6 +15,17 @@ export function NoBrainerChip() {
     <span className="ml-1.5 inline-block whitespace-nowrap rounded bg-yellow-400/25 px-1 align-[1px] text-[10px] font-bold uppercase leading-4 tracking-wide text-yellow-200" title="No brainer" data-testid="no-brainer-chip">
       No brainer
     </span>
+  );
+}
+
+/** BT-339: the chip, and beside it what other no brainers there are on the same thing. `bets`: the row's, or one leg of it. */
+export function NoBrainerMarks({ bets, leg }: { bets?: Bet[]; leg?: Leg }) {
+  const { bets: all, nba, sameNames } = useApp();
+  return (
+    <>
+      <NoBrainerChip />
+      <MarkChips marks={pickMarks(all, nba.teams, sameNames).of(leg ? [{ legs: [leg] }] : (bets ?? []))} />
+    </>
   );
 }
 

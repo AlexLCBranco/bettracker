@@ -18,6 +18,7 @@ import { betTone, groupTone, resultTone, type Tone } from './tone';
 import { RESULT_LABEL, type Bet, type Leg, type Money, type Result, type Situation } from './types';
 import { formatUnits } from './units';
 import { groupNoBrainer, nbMark } from './noBrainer';
+import type { PickMarks } from './pickMarks';
 import { overtimeOf, type OvertimeMark } from './overtime';
 import { groupTags } from './occasion';
 
@@ -74,6 +75,8 @@ export interface CardLine {
   cashout?: CardCashout;
   /** This leg or bet is a no brainer while the whole card is not; absent otherwise. */
   noBrainer?: boolean;
+  /** BT-339: the words beside it ("Double no brainer"); absent = none. */
+  marks?: string[];
   /** BT-186: on the first split of a dutch that is a ladder's rung: the dutch as a whole, drawn above it (its splits are lines of their own, one per bet). */
   rung?: CardLine;
   /** BT-186: a split of such a dutch. */
@@ -103,6 +106,8 @@ export interface BetCard {
   /** The label chip's text; '' = none. */
   label: string;
   noBrainer: boolean;
+  /** BT-339: the words beside it ("Double no brainer", "Stacked"); absent = none. */
+  marks?: string[];
   /** BT-120: the TV game and Special game tags ("TV", "Christmas Day"); absent when there are none. */
   tags?: string[];
   /** A solo bet's actual result line; '' when not set (the other kinds carry it per line). */
@@ -133,6 +138,8 @@ export interface CardOptions {
   all?: Bet[];
   /** BT-145: the shots on the Banked tab (`bankedItems`); given, each bet's line says whether it is banked. */
   bankedChains?: ReadonlySet<string>;
+  /** BT-339: what the marks beside NO BRAINER are, of every bet; left out = none are said. */
+  marks?: PickMarks;
 }
 
 const OUTCOME_LABEL: Record<GroupOutcome, string> = { pending: 'Pending', won: 'Won', lost: 'Lost', even: 'Even' };
@@ -249,6 +256,11 @@ export const legLine = (l: Leg, i: number, b: Pick<Bet, 'situation' | 'noBrainer
 const once = (legs: Leg[], lines: CardLine[]): CardLine[] =>
   commonSpot(legs) ? lines.map(({ spot: _s, ...l }) => (void _s, l)) : lines;
 
+const marksOf = (on: boolean, of: Parameters<PickMarks['of']>[0], o: CardOptions) => {
+  const marks = on ? (o.marks?.of(of) ?? []) : [];
+  return marks.length ? { marks } : {};
+};
+
 const tagsOf = (bets: Bet[]) => {
   const tags = groupTags(bets);
   return tags.length ? { tags } : {};
@@ -271,6 +283,7 @@ export function rowCard(r: BetRow, o: CardOptions = {}): BetCard {
       pill: betPill(b),
       label: b.label.trim(),
       noBrainer: b.noBrainer,
+      ...marksOf(b.noBrainer, [b], o),
       ...tagsOf([b]),
       ...spotMark(commonSpot(b.legs)),
       actual: b.type === 'solo' ? actualOf(b) : '',
@@ -278,7 +291,7 @@ export function rowCard(r: BetRow, o: CardOptions = {}): BetCard {
       ...ot(b.overtime),
       ...ld(betLead(b)),
       ...co(b, units),
-      lines: once(b.legs, legLines(b, o.names)),
+      lines: once(b.legs, legLines(b, o.names)).map((l, i) => ({ ...l, ...marksOf(!!l.noBrainer, [{ legs: [b.legs[i]!] }], o) })),
     };
   }
   const nb = groupNoBrainer(r.bets, r.kind === 'rollover');
@@ -298,6 +311,7 @@ export function rowCard(r: BetRow, o: CardOptions = {}): BetCard {
       pill: { label: OUTCOME_LABEL[s.outcome], tone: groupTone(s.outcome) },
       label: dutchLabel(o.dutchNotes?.[r.dutchId], r.bets).trim(),
       noBrainer: nb,
+      ...marksOf(nb, r.bets, o),
       ...tagsOf(r.bets),
       ...spotMark(spotOfBets(r.bets)),
       actual: '',
@@ -324,12 +338,13 @@ export function rowCard(r: BetRow, o: CardOptions = {}): BetCard {
     // its own label, else the one label its bets carry
     label: rolloverLabel(o.dutchNotes?.[r.rolloverId]).trim() || (labels.length === 1 ? labels[0]! : ''),
     noBrainer: nb,
+    ...marksOf(nb, s.bets, o),
     ...tagsOf(s.bets),
     actual: '',
     // one line per bet, always: what a bet's line carries for the whiteboard is matched by place (cardNotes.ts)
     lines: s.bets.map((b) => {
       const splits = ladder ? dutchRungOf(s.bets, b.id) : null;
-      return { ...(splits ? splitLine(b, splits, o) : ladder ? betRungLine(b, s, o) : betLine(b, o)), ...(nb ? {} : nbMark(b.noBrainer)), ...(splits ? { split: true, ...(splits[0]!.id === b.id ? { rung: dutchRungLine(splits, s, o) } : {}) } : {}) };
+      return { ...(splits ? splitLine(b, splits, o) : ladder ? betRungLine(b, s, o) : betLine(b, o)), ...(nb ? {} : nbMark(b.noBrainer)), ...marksOf(!nb && b.noBrainer, [b], o), ...(splits ? { split: true, ...(splits[0]!.id === b.id ? { rung: dutchRungLine(splits, s, o) } : {}) } : {}) };
     }),
   };
 }

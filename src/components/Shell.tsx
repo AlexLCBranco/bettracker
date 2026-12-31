@@ -11,6 +11,7 @@ import { AppProvider, useApp } from './AppProvider';
 import { SecondCopyAsk } from './SecondCopy';
 import { useNow } from './useNow';
 import { BonusAsk } from './MissionBonus';
+import { SureWindow } from './Sure';
 import { BothOrOne } from './useTwice';
 import { SpotWindow } from './Spot';
 import { useCopyCards } from './CardsCopy';
@@ -220,6 +221,7 @@ function Frame({ children, onTyping }: { children: ReactNode; onTyping(on: boole
       <DutchFormModal />
       <MoneyFormModal />
       <BothOrOne />
+      <SureWindow />
       <SpotWindow />
       <SecondCopyAsk />
       {toast && (

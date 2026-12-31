@@ -140,6 +140,11 @@ export interface Carried {
 export type FormRequest = { mode: 'new'; prefill?: Partial<BetForm>; rollover?: RolloverAdd; ladder?: LadderStart; from?: BetFrom; planned?: PlannedBet; skip?: SkipRequest; carried?: Carried; key: number } | { mode: 'edit'; bet: Bet; key: number };
 
 /** BT-212: "Both or one?", asked before something that can be done to one of two identical bets alone. */
+export interface SureAsk {
+  lines: string[];
+  answer(yes: boolean): void;
+}
+
 export type BothAnswer = 'both' | 'one' | null;
 export interface BothAsk {
   title: string;
@@ -161,6 +166,9 @@ interface AppCtx {
   /** BT-212: the question open now, and asking it (null = cancelled); `useTwice` is the way to use it. */
   bothAsk: BothAsk | null;
   askBoth(title: string): Promise<BothAnswer>;
+  /** BT-339: "Are you sure?" open now, with its lines (src/components/Sure.tsx, `useSure` is the way to use it), and asking it. */
+  sureAsk: SureAsk | null;
+  askSure(lines: string[]): Promise<boolean>;
   /** BT-333: the picks whose spot is being asked for (`SpotWindow`); `legs`: only these of them. */
   spotAsk: SpotAsk | null;
   askSpot(ask: SpotAsk | null): void;
@@ -524,6 +532,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [secondCopy, setSecondCopy] = useState<SecondCopy | null>(null);
   const [bonusSaved, setBonusSaved] = useState<string[]>([]);
   const askBoth = useCallback((title: string) => new Promise<BothAnswer>((answer) => setBothAsk({ title, answer: (a) => (setBothAsk(null), answer(a)) })), []);
+  const [sureAsk, setSureAsk] = useState<SureAsk | null>(null);
+  const askSure = useCallback((lines: string[]) => new Promise<boolean>((answer) => setSureAsk({ lines, answer: (yes) => (setSureAsk(null), answer(yes)) })), []);
   const formKey = useRef(0);
 
   // Every write goes through the gate, so a reload never puts back (or wipes out) what this page just changed.
@@ -1799,6 +1809,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const value: AppCtx = {
     bothAsk,
+    sureAsk,
+    askSure,
     spotAsk,
     askSpot,
     renameSpot,

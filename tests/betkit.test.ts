@@ -9,8 +9,8 @@ import { DAY_CARDS_API } from '../src/lib/dayCards';
 /** The names a whiteboard uses: removing or changing one needs BETKIT_API bumped. */
 const NAMES = ['BETKIT_API', 'BETKIT_ROOT', 'BetCard', 'BetCards', 'CARD_GAP', 'CARD_WIDTH', 'DAY_CARDS_API', 'LADDER_API', 'LadderCard', 'MAX_COLUMNS', 'PLANNED_API', 'PlannedCard', 'cardColumns', 'dayCardsUrl', 'ladderUrl', 'laddersUrl', 'plannedUrl', 'sheetWidth'];
 
-/** The bundle's budget, in bytes: about 17 kB of module (BT-147 added the ladder: 4 kB; BT-170 and BT-171 its links and the planned picks: 1.9 kB; BT-200 to BT-205 the rungs' headers and hiding what is under them: 0.7 kB; BT-256 and BT-257 the lead chip and the numbers behind a result: 0.5 kB; BT-288 the arrow of "got 1 of 4": 0.05 kB; BT-291 a planned pick's why: 0.1 kB; BT-314 the bet's cell on its own, for the app's day panel: 0.1 kB; BT-333 a pick's spot: 0.35 kB) and 15.5 kB of styles. Raise it only on purpose. */
-const MAX_JS = 18_200;
+/** The bundle's budget, in bytes: about 17 kB of module (BT-147 added the ladder: 4 kB; BT-170 and BT-171 its links and the planned picks: 1.9 kB; BT-200 to BT-205 the rungs' headers and hiding what is under them: 0.7 kB; BT-256 and BT-257 the lead chip and the numbers behind a result: 0.5 kB; BT-288 the arrow of "got 1 of 4": 0.05 kB; BT-291 a planned pick's why: 0.1 kB; BT-314 the bet's cell on its own, for the app's day panel: 0.1 kB; BT-333 a pick's spot: 0.35 kB; BT-339 the words beside NO BRAINER: 0.5 kB) and 15.5 kB of styles. Raise it only on purpose. */
+const MAX_JS = 18_800;
 const MAX_CSS = 16_000;
 
 let manifest: Awaited<ReturnType<typeof buildBetkit>>;

@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-31
+- BT-339 — Double no brainer and stacked no brainers: "Are you sure?" and a label (v0.381.0)
+  Saving a no brainer on a player, stat and part of a game that has an open one already asks "Are you sure?" first; the rows and cards say DOUBLE NO BRAINER (same number) or STACKED (another number, both open).
 - BT-338 — Bet window: put this bet on a banked bet as its closer (v0.380.0)
   "Add to a banked bet…" beside "Bank it if it wins" turns the bet you are typing into the closer of one or several banked wins, with everything typed kept; "× not a closer" takes it back.
 - BT-337 — Football bets on a half: the form speaks football, with the scoreline (v0.379.0)

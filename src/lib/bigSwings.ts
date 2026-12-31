@@ -145,7 +145,7 @@ function resultIn(rest: string, market: string): { pick: string; label: string }
 }
 
 /** What a leg says of a player's number or a team's result; null for anything else. */
-export function readLeg(b: Bet, leg: Leg, result: Result, teams: Map<string, string>, sides: Set<string>, names: NameCasing): Said | null {
+export function readLeg(b: Pick<Bet, 'type' | 'betText' | 'part' | 'timeLeft' | 'had'>, leg: Omit<Leg, 'id'>, result: Result, teams: Map<string, string>, sides: Set<string>, names: NameCasing): Said | null {
   const solo = b.type === 'solo';
   const text = tidyText(solo ? pickText(leg.selection, b.betText) : leg.selection, names).trim();
   const own = partLine(text);
@@ -254,7 +254,7 @@ export function biggestSwings(bets: Bet[], all: Bet[], teams: Map<string, string
 }
 
 /** The teams the bets name in their games. */
-export const sidesOf = (all: Bet[]) => new Set(all.flatMap((b) => b.legs.flatMap((l) => (ONE_ON_ONE.test(l.sport) ? [] : splitGames(l.game).flatMap(gameTeams).map(normalize)))));
+export const sidesOf = (all: { legs: Pick<Leg, 'sport' | 'game'>[] }[]) => new Set(all.flatMap((b) => b.legs.flatMap((l) => (ONE_ON_ONE.test(l.sport) ? [] : splitGames(l.game).flatMap(gameTeams).map(normalize)))));
 
 /** One player's bets of a day, by game: bets that name no game are on the one the others name. */
 export function byGame<F extends Pick<Found, 'said'>>(found: F[], teams: Map<string, string>): F[][] {

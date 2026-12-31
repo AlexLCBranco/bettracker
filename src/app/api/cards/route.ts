@@ -3,7 +3,7 @@ import { isValidISODate } from '@/lib/dates';
 import { dayCards } from '@/lib/dayCards';
 import { MONEY_SCOPES } from '@/lib/scope';
 import { nbaGameDay } from '@/lib/ramble';
-import { readDay, readDayPlan } from '@/lib/server/db';
+import { getSameNames, readDay, readDayPlan } from '@/lib/server/db';
 import { nbaSchedule } from '@/lib/server/nbaSchedule';
 
 export const dynamic = 'force-dynamic';
@@ -21,10 +21,10 @@ export async function GET(request: Request) {
   if (!isValidISODate(date)) return NextResponse.json({ error: 'date must be YYYY-MM-DD' }, { status: 400 });
   const money = MONEY_SCOPES.find((m) => m === (q.get('money') ?? 'real'));
   if (!money) return NextResponse.json({ error: `money must be one of ${MONEY_SCOPES.join(', ')}` }, { status: 400 });
-  const [day, plan, schedule] = await Promise.all([readDay(date), readDayPlan(date), nbaSchedule()]);
+  const [day, plan, schedule, sameNames] = await Promise.all([readDay(date), readDayPlan(date), nbaSchedule(), getSameNames()]);
   // the app's day where the owner is: the server's own clock is UTC
   const today = nbaGameDay(new Date().toISOString(), '');
-  const answer = dayCards(date, { ...day, plan: { ...plan, today }, schedule, unitsView: q.get('units') === '1', money });
+  const answer = dayCards(date, { ...day, plan: { ...plan, today }, schedule, sameNames, unitsView: q.get('units') === '1', money });
   const headers = { ETag: `"${answer.stamp}"`, 'Cache-Control': 'private, no-cache' };
   if (request.headers.get('if-none-match') === headers.ETag) return new NextResponse(null, { status: 304, headers });
   return NextResponse.json(answer, { headers });

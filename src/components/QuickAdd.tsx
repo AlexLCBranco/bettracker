@@ -9,6 +9,7 @@ import { parseQuickAdd, quickAddLegs, splitQuickAddText } from '@/lib/quickadd';
 import { moneyPreview, previewText, unitsToMoney } from '@/lib/units';
 import { newRolloverId, SHOT_TARGET } from '@/lib/rollover';
 import { autoBankable, tickStarts } from '@/lib/autoBank';
+import { useSure } from './Sure';
 import { BankOnWinTick } from './BankOnWin';
 import { footballBet, specialChoices } from '@/lib/occasion';
 import { OccasionTicks, SpecialList } from './Occasion';
@@ -47,6 +48,7 @@ export function QuickAdd() {
   const typedSize = typed.units ? units.unitSizes[typedMoney] : 1;
   const bankAllowed = (typed.odds == null || typed.odds < SHOT_TARGET) && (typed.money ?? defaults.money) !== 'bonus' && !typed.ladder;
   const ref = useRef<HTMLInputElement>(null);
+  const sure = useSure();
 
   // Empty line: recent whole lines (stake @odds text) to repeat a bet. Typing: the text part is completed from past bet texts.
   const recentLines = useMemo(() => {
@@ -124,6 +126,7 @@ export function QuickAdd() {
       notify(v.error, 'error');
       return;
     }
+    if (!(await sure([v.value]))) return;
     setBusy(true);
     try {
       // BT-35: "ladder" on the line: rung 1 of a new ladder

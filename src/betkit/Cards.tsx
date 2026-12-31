@@ -4,6 +4,7 @@
 
 import { MONEY_TEXT } from '@/components/moneyStyle';
 import { LeadChip } from '@/components/LeadChip';
+import { MarkChips } from '@/components/MarkChip';
 import { OvertimeChip } from '@/components/OvertimeChip';
 import { SpotChip } from '@/components/SpotChip';
 import { TONE_BADGE, TONE_EDGE } from '@/components/tone';
@@ -26,11 +27,12 @@ export const CardTag = ({ text }: { text: string }) => (
 );
 
 /** The bet's marks: two of the same (BT-212), no brainer, TV and special games (BT-120), its label. */
-export const Marks = ({ card, tones }: { card: Pick<BetCard, 'noBrainer' | 'tags' | 'label' | 'times' | 'twice' | 'spot'>; tones: LabelTones }) => (
+export const Marks = ({ card, tones }: { card: Pick<BetCard, 'noBrainer' | 'marks' | 'tags' | 'label' | 'times' | 'twice' | 'spot'>; tones: LabelTones }) => (
   <>
     <SpotChip spot={card.spot} className="" />
     {(card.times || card.twice) && <span className="whitespace-nowrap rounded bg-yellow-400/25 px-1 text-[10px] font-bold uppercase leading-4 tracking-wide text-yellow-200" title={card.twice ? 'Logged twice: this is one of the two' : "2 identical bets: the amounts are one bet's"} data-testid="card-times">×2</span>}
     {card.noBrainer && <span className="whitespace-nowrap rounded bg-yellow-400/25 px-1 text-[10px] font-bold uppercase leading-4 tracking-wide text-yellow-200">No brainer</span>}
+    <MarkChips marks={card.marks} className="" />
     {card.tags?.map((t) => <span key={t} className="whitespace-nowrap rounded bg-sky-400/20 px-1 text-[10px] font-bold uppercase leading-4 tracking-wide text-sky-200" data-testid="card-occasion">{t}</span>)}
     {card.label && <span className={`rounded px-1 text-[10px] font-bold uppercase leading-4 tracking-wide ${TONE_CHIP[toneOf(tones, card.label)]}`}>{card.label}</span>}
   </>
@@ -71,6 +73,7 @@ function Line({ line }: { line: CardLine }) {
         {line.text}
         <SpotChip spot={line.spot} />
         {line.noBrainer && <NoBrainer />}
+        <MarkChips marks={line.marks} className="ml-1" />
       </div>
       <div className="flex items-start justify-between gap-2">
         <span className="text-[11px] leading-4 tabular-nums text-zinc-500 [overflow-wrap:anywhere]">

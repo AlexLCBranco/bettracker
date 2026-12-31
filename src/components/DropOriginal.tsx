@@ -39,6 +39,8 @@ export function useDropOriginal(from: Original[]) {
     return dutch && all.filter((b) => b.dutchId === dutch).length === own.length ? removeDutch(dutch, {}) : Promise.all(own.map((b) => remove(b.id, {})));
   };
   return {
+    /** BT-339: the bets that go with the save, their twins too. */
+    going: rows.filter((r) => r.ticked).flatMap((r) => r.bets.flatMap((b) => [b.id, ...(b.pair ? all.filter((x) => x.pair?.id === b.pair!.id).map((x) => x.id) : [])])),
     /** Asked before the save (two identical bets: both or one?). False = cancelled; null = nothing to delete. */
     async ask(): Promise<Drop | null | false> {
       const off: Bet[][] = [];

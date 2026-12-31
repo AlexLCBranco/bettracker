@@ -69,6 +69,7 @@ import { withLeagues } from '@/lib/league';
 import { SPOT } from '@/lib/spot';
 import { SpotBox } from './Spot';
 import { SpotWarning } from './SpotWarning';
+import { useSure } from './Sure';
 import { useGameNight } from './useGameNight';
 import { BetsBefore, useBetsBefore } from './BetsBefore';
 import { FORM_WINDOW, FormBar } from './FormBar';
@@ -308,6 +309,7 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
   // BT-198: what the bet copied gave back per unit staked when it was cashed out: that follows the stake
   const carried = req.mode === 'new' ? req.carried : undefined;
   const original = useDropOriginal(originalsOf(copied));
+  const sure = useSure();
   const [cashed, setCashed] = useState<{ rate: number; text: string } | null>(carried?.cashed ?? null);
   const copyFrom = (from: CopySource): boolean => {
     if (from.kind === 'dutch') return (!typedOver(raw, copyBase) || replaceTyped()) && toDutch(from);
@@ -434,6 +436,7 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
       setError(`This ${win.what} already has a ladder`);
       return;
     }
+    if (!(await sure([v.value], editing ? { was: editing } : { without: original.going }))) return;
     const drop = await original.ask();
     if (drop === false) return;
     const onto = rung?.place ? await rung.place(used) : rollover;

@@ -22,6 +22,7 @@ import { useKeptView } from './useKeptView';
 import { situationOf } from '@/lib/situation';
 import { rowBets } from '@/lib/dutch';
 import type { CalendarDay } from '@/lib/calendar';
+import { pickMarks } from '@/lib/pickMarks';
 import { CARD_GAP, CARD_WIDTH, drawnCards } from '@/lib/cards';
 import { tallFirst } from '@/lib/cardLayout';
 import { betCountText, cardAmounts, cardHref, panelColumns, panelLines, panelRows, panelWidth, PANEL_LOOKS, PANEL_PAD, readLook, rowsWidth } from '@/lib/dayPanel';
@@ -56,19 +57,20 @@ function DayCard({ bets, date, ...card }: { bets: Bet[]; date: string } & Compon
 }
 
 export function DayPanel({ date, day, bets, fmt, close, step, canStep, open }: Props) {
-  const { names, dutchNotes, labelTones, nba, bets: all } = useApp();
+  const { names, dutchNotes, labelTones, nba, bets: all, sameNames } = useApp();
+  const marks = pickMarks(all, nba.teams, sameNames);
   const only = useSituationGroups();
   const [unitsView] = useUnitsView();
   const [look, setLook] = useKeptView('panel-look', 'bettracker.panel-look', readLook);
   const order = usePanelOrder();
   const rows = useMemo(() => panelRows(bets, date, all), [bets, date, all]);
   const situation = useMemo(() => situationOf(all), [all]);
-  const lines = useMemo(() => (look === 'rows' ? panelLines(rows, date, all, order.order, { ...nba, names, situation }, { unitsView, names, dutchNotes }) : []), [look, rows, date, all, order.order, nba, names, situation, unitsView, dutchNotes]);
+  const lines = useMemo(() => (look === 'rows' ? panelLines(rows, date, all, order.order, { ...nba, names, situation }, { unitsView, names, dutchNotes, marks }) : []), [look, rows, date, all, order.order, nba, names, situation, unitsView, dutchNotes, marks]);
   const cards = useMemo(() => {
     if (look === 'rows') return [];
-    const drawn = drawnCards(rows.map((r) => r.row), { unitsView, names, dutchNotes, all });
+    const drawn = drawnCards(rows.map((r) => r.row), { unitsView, names, dutchNotes, all, marks });
     return tallFirst(drawn.map((x) => ({ row: rows.find((r) => r.row === x.row)!, card: x.card })), (x) => x.card);
-  }, [look, rows, all, unitsView, names, dutchNotes]);
+  }, [look, rows, all, unitsView, names, dutchNotes, marks]);
   // as many columns of cards as the window fits (2 or 3)
   const [winWidth, setWinWidth] = useState(1920);
   useEffect(() => {

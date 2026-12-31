@@ -3,7 +3,7 @@
 // server reads only what this needs (readDay in server/db.ts) and the route answers it.
 
 import { DAY_CARDS_API } from '../betkit/api';
-import type { NbaSchedule } from './boxScore';
+import { teamIndex, type NbaSchedule } from './boxScore';
 import { withNotes, type WithNotes } from './cardNotes';
 import { gameOf, isBankedWin, rowCards, type BetCard } from './cards';
 import { chainDutchIds, dutchSummary, dutchWithShots, type BetRow } from './dutch';
@@ -14,7 +14,9 @@ import { withLadderWins } from './ladderMoney';
 import type { LadderSeed } from './ladderSeed';
 import { ladderStatus, type LadderStatus } from './ladderStatus';
 import { profit, type MoneyScope } from './money';
+import { pickMarks } from './pickMarks';
 import { bankedItems, chainPending, chainsOf, chainSummary, isLadder } from './rollover';
+import type { SameNames } from './sameNames';
 import { byMoney } from './scope';
 import { stampOf } from './stamp';
 import type { NameCasing } from './tidy';
@@ -97,6 +99,8 @@ export interface DayCardsInput {
   /** BT-244: the plan, and the schedule its games and the legs' are found in; left out = none. */
   plan?: DayPlan;
   schedule?: NbaSchedule;
+  /** The names he joined, for BT-339's marks. */
+  sameNames?: SameNames;
 }
 
 /** The Bets table's rows under this day on the All tab, in its order: what the day header's "Copy cards" copies. */
@@ -137,7 +141,9 @@ export function dayCards(date: string, input: DayCardsInput): DayCards {
   const shown = byMoney(o.bets, money);
   const rows = dayRows(shown, date);
   const bankedChains = new Set(bankedItems(o.bets).map((it) => it.rolloverId));
-  const options = { unitsView, names: o.names, dutchNotes: o.dutchNotes, all: o.bets, bankedChains };
+  // BT-339: of the day's own bets only: the server reads no other day whole
+  const marks = pickMarks(o.bets.filter((b) => (b.gameDate || b.placedDate) === date), teamIndex(o.schedule?.teams), o.sameNames);
+  const options = { unitsView, names: o.names, dutchNotes: o.dutchNotes, all: o.bets, bankedChains, marks };
   const ladderOf = (r: BetRow): { ladder?: LadderStatus } => (r.kind === 'rollover' && isLadder(r.bets) ? { ladder: ladderStatus(chainSummary(r.bets, o.bets), o.names, unitsView) } : {});
   const nba = gameFinder(o.schedule);
   const cards: DayCard[] = rowCards(rows, options).map(({ card, row }) => ({ ...withNotes(card, row, o.bets, o.dutchNotes), ...rowResult(row, o.bets), banked: rowBanked(row, bankedChains), ...ladderOf(row), legs: rowLegs(row, nba, o.names) }));

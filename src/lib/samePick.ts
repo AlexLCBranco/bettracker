@@ -16,8 +16,17 @@ import { isFootball } from './tidy';
 import type { Bet, Leg, Result } from './types';
 import { legsGames } from './watched';
 
-interface Pick {
+export interface ReadPick {
   key: string;
+  /** BT-339: all of the key but the number: whose, which stat, over or under, part of the game and day. */
+  on: string;
+  /** BT-340: the player or team and the stat alone, on that day, whatever the part, the line or the side. */
+  about: string;
+  /** The number it needs (a team's result: by how much it may miss, a win being 0); null when only its words are known. */
+  line: number | null;
+  under: boolean;
+  /** "Maxey", as typed; '' when only its words are known. */
+  who: string;
   games: string[];
   /** Only its words are known: both must name the game. */
   strict: boolean;
@@ -30,8 +39,12 @@ const numbers = (text: string) => text.match(/(?<![\w.,])\d+(?:[.,]\d+)?(?![\w.,
 /** "over 24", "under 24": 24 itself gives the stake back, unlike "24.5". */
 const hasPush = (text: string) => /\b(?:over|under|o|u)\s*\d+(?![\d.,]*\d)/i.test(text) && !/\d\s*\+/.test(text);
 
+/** A bet or one not saved yet. */
+export type PickBet = Pick<Bet, 'type' | 'betText' | 'part' | 'timeLeft' | 'had' | 'gameDate' | 'placedDate' | 'pair'> & { legs: PickLeg[]; id?: string };
+export type PickLeg = Omit<Leg, 'id'> & { id?: string };
+
 /** What a leg is a bet on. Null when it says nothing. */
-function pickOf(b: Bet, l: Leg, teams: Map<string, string>, sides: Set<string>, same: SameNames): Pick | null {
+export function readPick(b: PickBet, l: PickLeg, teams: Map<string, string>, sides: Set<string>, same: SameNames): ReadPick | null {
   const solo = b.type === 'solo';
   const text = (solo ? pickText(l.selection, b.betText) : l.selection).trim();
   if (!text) return null;
@@ -41,32 +54,40 @@ function pickOf(b: Bet, l: Leg, teams: Map<string, string>, sides: Set<string>, 
   const part = said?.part ?? (typed === 'full' && /\bmore\b/i.test(text) ? 'more' : typed);
   // "More" counts from the moment it was placed: the same pick only from the same moment
   const left = on.timeLeft?.trim() || said?.timeLeft;
-  const from = part !== 'more' ? '' : left ? normalize(left) : on.had != null ? `had ${on.had}` : l.scoreIn ? `at ${l.scoreIn}` : l.id;
+  const from = part !== 'more' ? '' : left ? normalize(left) : on.had != null ? `had ${on.had}` : l.scoreIn ? `at ${l.scoreIn}` : b.pair ? `pair ${b.pair.id} ${b.legs.indexOf(l)}` : l.id;
   const day = b.gameDate || b.placedDate;
   const games = legsGames([l], day).map((g) => g.key);
   const sport = sportKey(l.sport);
-  const as = (what: unknown[], strict = false): Pick => ({ key: JSON.stringify([sport, day, part, from, ...what]), games, strict });
+  const as = (who: string, what: unknown[], line: { needed: number; under?: boolean; more?: unknown[] } | null, name = ''): ReadPick => {
+    const on = JSON.stringify([sport, day, part, from, who, ...what, !!line?.under]);
+    return { key: JSON.stringify([on, line?.needed, ...(line?.more ?? [])]), on, about: JSON.stringify([sport, day, who, ...what]), line: line?.needed ?? null, under: !!line?.under, who: name, games, strict: !line };
+  };
 
   const goals = goalsPick({ ...l, selection: text });
-  if (goals) return as([normalize(goals.who), 'goals', goals.line.side, goals.line.needed, goals.push]);
+  if (goals) return as(normalize(goals.who), ['goals'], { needed: goals.line.needed, under: goals.line.side === 'under', more: [goals.push] }, goals.who);
   const read = readLeg(b, l, 'pending', teams, sides, new Map());
   if (read) {
     const typedId = whoId(l.sport, read.who.key);
     const who = (same[typedId] ?? typedId).split('|').slice(1).join('|');
-    if (read.stat === 'result') return as([who, read.pick.split('|')[0]]);
+    if (read.stat === 'result') {
+      const by = read.pick.split('|')[0]!;
+      return as(who, ['result'], { needed: by === 'win' ? 0 : -Number(by.replace('spread', '').replace('−', '-')), more: [by] }, read.who.name);
+    }
     const line = partLine(text);
     if (line && numbers(text) <= 1) {
       const rest = normalize(text.slice(read.who.name.length)).split(/[^\p{L}\p{N}]+/u).filter((w) => w && !STAT.test(w) && !PLAIN.test(w));
-      return as([who, (statIn(text) ?? statIn(l.market))?.key ?? normalize(l.market), line.side, line.needed, hasPush(text), rest.sort().join(' ')]);
+      return as(who, [(statIn(text) ?? statIn(l.market))?.key ?? normalize(l.market), rest.sort().join(' ')], { needed: line.needed, under: line.side === 'under', more: [hasPush(text)] }, read.who.name);
     }
   }
-  return as(['text', normalize(text).replace(/\s+/g, ' '), normalize(l.market)], true);
+  return as('', ['text', normalize(text).replace(/\s+/g, ' '), normalize(l.market)], null);
 }
 
 /** A leg that names no game is on the one its player had that day. */
-const samePick = (a: Pick, b: Pick) => a.key === b.key && (a.games.some((g) => b.games.includes(g)) || (!a.strict && (!a.games.length || !b.games.length)));
+const samePick = (a: ReadPick, b: ReadPick) => a.key === b.key && sameNight(a, b);
+/** On the same game, as far as what they name says. */
+export const sameNight = (a: ReadPick, b: ReadPick) => (a.games.some((g) => b.games.includes(g)) || (!a.strict && (!a.games.length || !b.games.length)));
 
-const resultOf = (b: Bet, l: Leg): Result => (b.type === 'solo' ? b.result : l.result);
+export const resultOf = (b: Bet, l: Leg): Result => (b.type === 'solo' ? b.result : l.result);
 const TRAVELS: ReadonlySet<Result> = new Set(['won', 'lost', 'void']);
 
 export interface ResultFill {
@@ -90,13 +111,13 @@ export function resultFills(was: Bet[], now: Bet[], teams: Map<string, string>, 
   if (!set.length) return [];
   const sides = sidesOf(now);
   const from = set.flatMap(({ b, l, r }) => {
-    const pick = pickOf(b, l, teams, sides, same);
+    const pick = readPick(b, l, teams, sides, same);
     return pick ? [{ pick, r }] : [];
   });
   return now.flatMap((b) =>
     b.legs.flatMap((l, index) => {
       if (resultOf(b, l) !== 'pending') return [];
-      const pick = pickOf(b, l, teams, sides, same);
+      const pick = readPick(b, l, teams, sides, same);
       const said = new Set(pick ? from.filter((f) => samePick(f.pick, pick)).map((f) => f.r) : []);
       return said.size === 1 ? [{ bet: b.id, index, result: [...said][0]! }] : [];
     }),
