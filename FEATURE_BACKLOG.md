@@ -57,8 +57,9 @@ A batch from the owner (2026-12-31, Claude chat, 16:36 to 16:46): he was startin
 4. A pick already on the board (same pick by `readPick`: player or team, stat, line, part, game) is listed greyed, unticked, "already on the board", and is not added twice.
 5. Copies only: the bets are not changed, tied or settled from the board, and nothing is saved on them. One undo step of the board takes all the cards off again.
 6. The game is the bet's own text; the board's "only when sure" rule (`findGame`) stays for picks that name none.
+7. One pick, one line (owner, 2026-12-31, Claude chat, 16:50: his pending log showed Murray 6 ass, Jokic 25 pts, Davion Mitchell 8 ass and Giannis 25 pts each on two rows with the "×2" chip, "they are doubled on the screen but its one of each"): the two bets of a no brainer logged twice (`pair`, BT-212), and the same pick (`readPick`) sitting in several pending bets, are ONE line of the window and ONE card. The line says how many bets hold it ("×2", "in 3 bets"); its odds are the newest bet's. Point 4 counts picks the same way.
 **Chosen in Claude chat:** the list with ticks (owner: "ok"). Not yet confirmed by the owner: every kind of money in the list; one card per leg of a combination; what a dutch and a ladder give.
-**Tests:** unit: the cards made from a solo, a combination, a dutch; a pick on the board is left out; a small one goes to Small picks. e2e: two pending bets and one settled in the log, the window lists the two, one unticked, Add puts one card in Mulling; Ctrl+Z takes it off; the bet is unchanged.
+**Tests:** unit: the cards made from a solo, a combination, a dutch; a pick on the board is left out; a small one goes to Small picks. A "×2" pair gives one line and one card. e2e: two pending bets and one settled in the log, the window lists the two, one unticked, Add puts one card in Mulling; Ctrl+Z takes it off; the bet is unchanged.
 
 ### BT-360 — A new PP batch on a mission's bonus is named after it
 **In short:** Picking a mission in "Bonus from mission" fills the batch's name with it, "Old Book mission bonus 31/12".
@@ -70,6 +71,21 @@ A batch from the owner (2026-12-31, Claude chat, 16:36 to 16:46): he was startin
 3. Real bonus (B$) and hypothetical bonus alike.
 **Chosen in Claude chat, not yet confirmed by the owner:** the words "<book> mission bonus <date>" (he said only "something involving the mission bonus").
 **Tests:** e2e: New batch at Old Book, Hypothetical, the mission picked: the saved batch is "Old Book mission bonus 31/12"; with a name typed first it keeps the typed one.
+
+### BT-361 — The PP board finds the game of a player you never bet on
+**In short:** A pick typed on the board gets its game from the NBA roster when your own past bets do not know the player.
+**Batch:** I
+**Why (owner, 2026-12-31, Claude chat, 17:09):** picture: the board's Maybe column with eight picks typed for tonight: "garland 17 pts", "garland 7 ass", "suggs 15 pts", "fleming 7 ass", "daniels 7 ass", "fears 18 pts", "booker 29 pts", "dejounte 12 pts". Only Booker's card had its game ("Knicks @ Suns"); the other seven said "game?" and he filled each in by hand. It matters beyond the typing: a leg with no game is a game of its own to the builder, so the two Garland picks could have shared a PP, and a pick from a Major-major's game would not have been kept apart.
+**Read against `main` at v0.396.0:** `findGame` (`src/lib/ppBoard.ts`) knows a player's team only from `learnTeams`: the games of his own past legs. A player he has not bet on has no team, so no game. The app already reads every NBA player's team: StatMuse Builder's `data/players.json` (`team` on `PlayerBio`, `src/lib/playerBio.ts`; read by `src/lib/server/playersFile.ts`, BT-318).
+**What:**
+1. When `learnTeams` has no team for the pick's player, the board looks him up in that players file (`findBio` over the name typed and its joined names) and uses his `team`. From there it is `findGame`'s own rule: that team has exactly one game on the batch's day, or nothing.
+2. Never a guess, as now: a name that is not one player's alone ("daniels", when two players have it), a player with no team in the file, or a team with no game or two that day leaves "game?". A nickname means its own player only (`src/lib/nicknames.ts`, the joined names).
+3. His own past bets still win over the file (a team learned from a newer game is the newer fact); the file is only asked when they say nothing.
+4. The file is asked for once per board opened, and only when a card has no game; not reachable: the board works as today.
+5. The same lookup serves every caller of `findGame` (planned picks for the whiteboard, the results reader): one rule, no second one.
+6. Cards already on a board get their game on the next load, as a typed pick does; a game typed by hand is never replaced.
+**Chosen in Claude chat, not yet confirmed by the owner:** the roster source (the players file the app already reads); that a surname two players share stays "game?".
+**Tests:** unit: a player with no past leg and a team in the file gets his team's one game of the day; a shared surname gets none; no game that day gets none; a past leg's team wins over the file. e2e: on a new batch dated a day with games, typing a pick for a player never bet on shows its game on the card.
 
 ### BT-351 — Narrow windows and split screen
 **In short:** Every page of bettracker stays usable in a half-screen window.
