@@ -4,6 +4,7 @@ import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type ReactNo
 import type { Field } from '@/lib/autocomplete';
 import { SPOT } from '@/lib/spot';
 import { SpotBox } from './Spot';
+import { GoingBackNote } from './GoingBack';
 import { SpotWarning } from './SpotWarning';
 import { useSure } from './Sure';
 import { cutDraftParts, draftLeague, draftOnlyLive, draftSpot, draftPart, draftToBets, logDraft, planDutchEdit, resolvedBooks, resolvedPicks, withDraftLeague, withDraftLeagues, withDraftSpot, type DraftLeg, type DutchDraft, type DutchDraftRow, type PickField, type ResolvedPick } from '@/lib/dutch';
@@ -197,6 +198,8 @@ function Body() {
   const tvShown = tvTouched ? !!d.tvGame : !!tvOn;
   // BT-165: the planned picks one of its splits looks like
   const offPlan = useOffPlan(d.rows.map((r) => ({ legs: [...r.legs, ...d.shared], betText: r.selection })), gameDateISO ?? todayISO(), !edit);
+  // BT-340: read as it would be saved; nothing is said before it reads
+  const asBets = !edit ? draftToBets(toSave, defaults.book, 'new') : null;
   const isCombo = (i: number) => d.rows[i]!.legs.length + d.shared.length >= 2 || !!d.rung;
 
   const saveEdit = async (e: NonNullable<typeof edit>) => {
@@ -392,6 +395,7 @@ function Body() {
           <div className="col-span-full flex min-w-0 flex-col gap-1">
             <span className="text-xs text-zinc-400">{SPOT}</span>
             <SpotBox value={spot.text} onChange={(v) => setD((x) => withDraftSpot(x, v))} placeholder={spot.mixed ? 'more than one' : 'the kind of situation it is'} />
+            {asBets?.ok && <GoingBackNote of={{ ...asBets.value[0]!, legs: asBets.value.flatMap((b) => b.legs.map((l) => ({ ...l, selection: l.selection || b.betText }))) }} />}
             {/* BT-335 */}
             {!edit && <SpotWarning of={[...d.rows.flatMap((r, i) => r.legs.map((l, k) => ({ spot: l.spot ?? d.spot, market: picks.market.rows[i]?.[k]?.value ?? '' }))), ...d.shared.map((l, k) => ({ spot: l.spot ?? d.spot, market: picks.market.shared[k]?.value ?? '' }))]} />}
           </div>

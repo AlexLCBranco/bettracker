@@ -13,6 +13,7 @@ import { BankedWins } from '@/components/BankedWins';
 import { WhoTab } from '@/components/WhoTab';
 import { SpotsTab } from '@/components/SpotsTab';
 import { SMALL_TITLE, SmallMark } from '@/components/SmallSample';
+import { GoingBackLine } from '@/components/GoingBack';
 import { LabelLines } from '@/components/LabelLines';
 import { SkippedBox } from '@/components/Skipped';
 import { skipsShown } from '@/lib/skippedBets';
@@ -287,6 +288,8 @@ function Analytics() {
               )}
             </p>
             <LabelLines bets={bets} money={money} net={ot.net} fmt={fmt} />
+            {/* BT-340 */}
+            <GoingBackLine bets={bets} money={money} fmt={fmt} />
           </div>
 
           <SkippedBox skips={skips} />

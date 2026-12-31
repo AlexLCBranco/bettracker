@@ -58,6 +58,7 @@ import { useHiddenSports } from './useHiddenSports';
 import { useFindMatch, useMySlate } from './useMySlate';
 import { useView } from './useView';
 import { MONEY_OPTION_LABEL, MONEY_TEXT } from './moneyStyle';
+import { AgainChip } from './GoingBack';
 import { NoBrainerMarks } from './NoBrainer';
 import { OccasionChips } from './Occasion';
 import { SITUATION_TEXT } from './situationStyle';
@@ -365,6 +366,7 @@ function BetDetail({ row, bets: shown, onClose, onOpen }: { row: BetRow; bets: B
         <p className="text-xs text-zinc-500">{[kind, situation, books].filter(Boolean).join(' · ')}</p>
         <div className="-ml-1.5 mt-1 empty:hidden" data-testid="rail-labels">
           {card.noBrainer && <NoBrainerMarks bets={bets} />}
+          <AgainChip bets={bets} />
           {row.kind === 'bet' && <ConfidenceMark bet={row.bet} />}
           <OccasionChips tags={groupTags(bets)} />
           {label.trim() && <LabelChip label={label} bets={bets} link={row.kind === 'bet' ? row.bet.labelLink : groupLink(note)} why={row.kind === 'bet' ? whyText(row.bet.label, row.bet.labelReasons, row.bet.labelWhy) : whyText(label, note?.labelReasons)} injury={row.kind === 'bet' ? row.bet.labelInjury : note?.labelInjury} />}

@@ -19,6 +19,7 @@ const DRAWN: Record<string, string> = {
   BigSwings: component('BigSwings'),
   SwingList: component('SwingList'),
   LabelLines: component('LabelLines'),
+  GoingBackLine: component('GoingBack'),
   SkippedBox: part(component('Skipped'), 'export function SkippedBox'),
   AngleBets: component('AngleBets'),
   CalendarView: component('CalendarView'),

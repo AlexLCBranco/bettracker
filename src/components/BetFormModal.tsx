@@ -68,6 +68,8 @@ import { DateField } from './DateField';
 import { withLeagues } from '@/lib/league';
 import { SPOT } from '@/lib/spot';
 import { SpotBox } from './Spot';
+import { GoingBackNote } from './GoingBack';
+import type { PickBet } from '@/lib/samePick';
 import { SpotWarning } from './SpotWarning';
 import { useSure } from './Sure';
 import { useGameNight } from './useGameNight';
@@ -647,6 +649,11 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
   // BT-235: leg rows need the room; a ladder's rung does not change width with its type
   const wide = f.type === 'combination' || !!rollover?.ladder;
   const gameDateISO = (f.gameDate.trim() ? parseDateInput(f.gameDate) : null) ?? (f.placedDate.trim() ? parseDateInput(f.placedDate) : null);
+  // BT-340: what is typed in a box row, as a bet on that alone
+  const typedPick = (l: Pick<LegForm, 'sport' | 'game' | 'market' | 'selection' | 'part' | 'timeLeft' | 'had'>): PickBet | null =>
+    !gameDateISO || !(l.selection.trim() || (f.type === 'solo' && f.betText.trim()))
+      ? null
+      : { type: f.type, betText: f.type === 'solo' ? f.betText : '', gameDate: gameDateISO, placedDate: '', part: l.part, timeLeft: l.timeLeft, legs: [{ sport: l.sport, game: l.game, market: l.market, selection: l.selection, odds: null, result: 'pending', actual: '', part: l.part, timeLeft: l.timeLeft }] };
   const clashes = gameDateISO ? teamClashes(f.type === 'solo' ? [f.game] : f.legs.map((l) => l.game), gameDateISO, bets.filter((b) => b.id !== editing?.id)) : [];
   // BT-327: his bets on the two teams' earlier meetings, by box
   const before = useBetsBefore(f.type === 'solo' ? [{ key: 'solo', game: f.game }] : f.legs.map((l, i) => ({ key: `leg${i}`, game: l.game })), gameDateISO, editing ? [editing.id] : []);
@@ -719,6 +726,7 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
           </span>
           {/* BT-335 */}
           {!editing && <SpotWarning of={[l]} className="order-last basis-full" />}
+          {!editing && <GoingBackNote of={typedPick(l)} className="order-last basis-full" />}
           <ActualHint leg={{ ...l, had: readHad(parseNumber(l.had ?? '')) }} />
           {/* BT-104 */}
           <OvertimePicker value={l.overtime ?? null} result={l.result} name={`leg ${i + 1}`} onChange={(overtime) => setLeg(i, { overtime })} />
@@ -1236,6 +1244,7 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
             <span className="text-xs text-zinc-400">{SPOT}</span>
             <SpotBox value={f.spot ?? ''} onChange={(v) => set('spot', v)} placeholder="the kind of situation it is" />
             {!editing && <SpotWarning of={[f]} />}
+            {!editing && <GoingBackNote of={typedPick(f)} />}
           </div>
         )}
         {/* not a <label>: a click on its caption would press the first chip */}

@@ -93,6 +93,7 @@ import { hasMinutes, MIN_ERROR, MIN_TITLE, minutesText, minutesTitle, readMinIn 
 import { cameIn, PartTag } from './PartChips';
 import { readScoreIn, readScoreline, SCORE_IN_ERROR } from '@/lib/footballScore';
 import { useWatchItems, WatchedMark } from './Watched';
+import { AgainChip } from './GoingBack';
 import { SwingRank, SwingRanksProvider } from './SwingList';
 import { SwingContext, SwingLine, SwingSwitch, SwingTotal, type SwingControl } from './Swing';
 import { rambleBetUrl, rambleGameUrl } from '@/lib/ramble';
@@ -1275,6 +1276,7 @@ function DutchGroup({ bets, dutchId, twin, was, day, folds, selected, multi, des
             )}
             <SpotChip spot={spotOfBets(bets)} />
             {nb && <NoBrainerMarks bets={bets} />}
+            <AgainChip bets={bets} />
             <SwingRank bets={bets} />
             {/* BT-120 */}
             <OccasionChips tags={groupTags(bets)} />
@@ -2110,6 +2112,7 @@ function DutchRungRow({ goesOn, splits, n, groupTone: rail, current, selected, o
             {multiWin && <span className="ml-1.5 inline-block whitespace-nowrap rounded bg-emerald-400/20 px-1 align-[1px] text-[10px] font-bold uppercase leading-4 tracking-wide text-emerald-200">{multiWin}</span>}
             <SpotChip spot={commonSpot(ownLegsOf(splits))} />
             {nb && <NoBrainerMarks bets={splits} />}
+            <AgainChip bets={splits} />
             <SwingRank bets={splits} />
           </div>
         </div>
@@ -2173,6 +2176,7 @@ function SoloRungRow({ b, goesOn, twin, n, groupTone: rail, current, selected, o
           <div className={`min-w-0 flex-1 ${TEXT}`} data-testid="rung-name">
             {tidyText(b.betText || betLabel(b), names)}
             {b.noBrainer && <NoBrainerMarks bets={[b]} />}
+            <AgainChip bets={[b]} />
             <SwingRank bets={[b]} />
           </div>
         </div>
@@ -2507,6 +2511,7 @@ function BetRow({ b, twin, was, folds, selected, multi, desc, select, settle, sp
               {!nested && <CancelledChip bets={[b]} />}
               {b.noBrainer && !nested && <NoBrainerMarks bets={[b]} />}
               {/* BT-221: a plain rung's is on its header line */}
+              {!link?.under && <AgainChip bets={[b]} />}
               {!link?.under && <SwingRank bets={[b]} />}
               <ConfidenceMark bet={b} />
               {!nested && <OccasionChips tags={occasionTags(b)} />}

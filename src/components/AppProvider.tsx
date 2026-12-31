@@ -29,6 +29,7 @@ import type { PlanEnd } from '@/lib/plannedBets';
 import { applyDutchPatch, revertDutchPatch, toDutchNotes, type DutchNote, type DutchNotePatch, type DutchNotes } from '@/lib/dutchNotes';
 import { cleanNote, toDayNotes, withNote, type DayNote, type DayNotes } from '@/lib/dayNotes';
 import { normalize } from '@/lib/autocomplete';
+import { withAgain } from '@/lib/goingBack';
 import { NO_SCHEDULE, teamIndex, type NbaSchedule } from '@/lib/boxScore';
 import { splitLog } from '@/lib/missionLog';
 import { missionMarks as computeMissionMarks, type Mission, type MissionInput } from '@/lib/missions';
@@ -726,21 +727,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [notify, write],
   );
 
+  // BT-340: what was won already on what a new bet is on, for good: later nobody can tell
+  const marked = useCallback((inputs: BetInput[]) => withAgain(inputs, betsRef.current, nba.teams, sameNames), [nba.teams, sameNames]);
   const create = useCallback(
     async (raw: BetInput, undo: UndoAs = {}) => {
-      const input = tidyPatch(raw, namesRef.current);
+      const input = marked([tidyPatch(raw, namesRef.current)])[0]!;
       const bet = await write<Bet>('/api/bets', { method: 'POST', body: JSON.stringify(input) });
       setBets((bs) => [bet, ...bs]);
       if (bet.money === 'bonus') setBonusSaved([bet.id]);
       if (undo) history.record({ label: undo.label ?? `Added: ${describe(bet)}`, key: undo.key ?? keyOf(bet, [bet, ...betsRef.current]), revert: () => drop([bet.id]) });
       return bet;
     },
-    [write, history, drop],
+    [write, history, drop, marked],
   );
 
   const createMany = useCallback(
     async (raw: BetInput[], undo: UndoAs = {}) => {
-      const inputs = raw.map((i) => tidyPatch(i, namesRef.current));
+      const inputs = marked(raw.map((i) => tidyPatch(i, namesRef.current)));
       const made = await write<Bet[]>('/api/bets', { method: 'POST', body: JSON.stringify(inputs) });
       setBets((bs) => [...[...made].reverse(), ...bs]);
       const onBonus = made.filter((b) => b.money === 'bonus').map((b) => b.id);
@@ -753,7 +756,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         });
       return made;
     },
-    [write, history, drop],
+    [write, history, drop, marked],
   );
 
   const removeDutch = useCallback(

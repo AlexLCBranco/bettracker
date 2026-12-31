@@ -49,6 +49,7 @@ export const SECTIONS: Section[] = [
   on('overview', 'Swing list', byId('swing-list'), { chip: 'Swing list' }),
   on('overview', 'Overtime', byId('ot-line'), { also: 'ot', chip: 'Overtime & labels' }),
   ...LABEL_LINES.map((line) => on('overview', LABEL_LINE[line].name, `${byId('label-line')}[data-line="${line}"]`, { also: 'label' })),
+  on('overview', 'Going back', byId('going-back-line'), { also: 'again gave it back' }),
   on('overview', 'Skipped bets', byId('skipped-box'), { also: 'woulda won lost', chip: 'Skipped' }),
   ...DIMENSIONS.map((d) => on('overview', dimensionTitle(d), BREAKDOWN, { id: `by:${d}`, dim: d, also: 'breakdown by', chip: DIMENSION_LABEL[d] })),
   on('overview', 'Leg record by back-to-back', table('Leg record by back-to-back'), { dim: 'b2b' }),

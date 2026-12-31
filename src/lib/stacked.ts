@@ -60,7 +60,9 @@ export function stackMarks(bets: Bet[], teams: Map<string, string>, same: SameNa
   for (const group of on.values()) {
     if (group.length < 2) continue;
     for (const f of group) {
-      const others = group.filter((o) => o.own !== f.own && o.open === f.open && sameNight(o.pick, f.pick));
+      // BT-340: one saved when the other had won already is a pick of its own (AGAIN)
+      const later = (a: Bet, b: Bet) => !!a.again?.includes(b.id);
+      const others = group.filter((o) => o.own !== f.own && o.open === f.open && sameNight(o.pick, f.pick) && !later(o.bet, f.bet) && !later(f.bet, o.bet));
       const marks = [
         ...(others.some((o) => o.pick.key === f.pick.key && logged(o.bet) !== logged(f.bet)) ? [DOUBLE] : []),
         ...(f.open && others.some((o) => o.pick.key !== f.pick.key) ? [STACKED] : []),

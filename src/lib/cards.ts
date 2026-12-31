@@ -75,7 +75,7 @@ export interface CardLine {
   cashout?: CardCashout;
   /** This leg or bet is a no brainer while the whole card is not; absent otherwise. */
   noBrainer?: boolean;
-  /** BT-339: the words beside it ("Double no brainer"); absent = none. */
+  /** BT-339: the words beside it ("Double no brainer"), and BT-340's "Again"; absent = none. */
   marks?: string[];
   /** BT-186: on the first split of a dutch that is a ladder's rung: the dutch as a whole, drawn above it (its splits are lines of their own, one per bet). */
   rung?: CardLine;
@@ -106,7 +106,7 @@ export interface BetCard {
   /** The label chip's text; '' = none. */
   label: string;
   noBrainer: boolean;
-  /** BT-339: the words beside it ("Double no brainer", "Stacked"); absent = none. */
+  /** BT-339: the words beside it ("Double no brainer", "Stacked"), and BT-340's "Again"; absent = none. */
   marks?: string[];
   /** BT-120: the TV game and Special game tags ("TV", "Christmas Day"); absent when there are none. */
   tags?: string[];
@@ -138,7 +138,7 @@ export interface CardOptions {
   all?: Bet[];
   /** BT-145: the shots on the Banked tab (`bankedItems`); given, each bet's line says whether it is banked. */
   bankedChains?: ReadonlySet<string>;
-  /** BT-339: what the marks beside NO BRAINER are, of every bet; left out = none are said. */
+  /** BT-339, BT-340: what the marks (DOUBLE NO BRAINER, AGAIN) are, of every bet; left out = none are said. */
   marks?: PickMarks;
 }
 
@@ -256,8 +256,9 @@ export const legLine = (l: Leg, i: number, b: Pick<Bet, 'situation' | 'noBrainer
 const once = (legs: Leg[], lines: CardLine[]): CardLine[] =>
   commonSpot(legs) ? lines.map(({ spot: _s, ...l }) => (void _s, l)) : lines;
 
-const marksOf = (on: boolean, of: Parameters<PickMarks['of']>[0], o: CardOptions) => {
-  const marks = on ? (o.marks?.of(of) ?? []) : [];
+/** `again`: the bets whose AGAIN is said there. */
+const marksOf = (on: boolean, of: Parameters<PickMarks['of']>[0], o: CardOptions, again: Bet[] = []) => {
+  const marks = [...(on ? (o.marks?.of(of) ?? []) : []), ...(o.marks?.again(again) ?? [])];
   return marks.length ? { marks } : {};
 };
 
@@ -283,7 +284,7 @@ export function rowCard(r: BetRow, o: CardOptions = {}): BetCard {
       pill: betPill(b),
       label: b.label.trim(),
       noBrainer: b.noBrainer,
-      ...marksOf(b.noBrainer, [b], o),
+      ...marksOf(b.noBrainer, [b], o, [b]),
       ...tagsOf([b]),
       ...spotMark(commonSpot(b.legs)),
       actual: b.type === 'solo' ? actualOf(b) : '',
@@ -311,7 +312,7 @@ export function rowCard(r: BetRow, o: CardOptions = {}): BetCard {
       pill: { label: OUTCOME_LABEL[s.outcome], tone: groupTone(s.outcome) },
       label: dutchLabel(o.dutchNotes?.[r.dutchId], r.bets).trim(),
       noBrainer: nb,
-      ...marksOf(nb, r.bets, o),
+      ...marksOf(nb, r.bets, o, r.bets),
       ...tagsOf(r.bets),
       ...spotMark(spotOfBets(r.bets)),
       actual: '',
@@ -344,7 +345,7 @@ export function rowCard(r: BetRow, o: CardOptions = {}): BetCard {
     // one line per bet, always: what a bet's line carries for the whiteboard is matched by place (cardNotes.ts)
     lines: s.bets.map((b) => {
       const splits = ladder ? dutchRungOf(s.bets, b.id) : null;
-      return { ...(splits ? splitLine(b, splits, o) : ladder ? betRungLine(b, s, o) : betLine(b, o)), ...(nb ? {} : nbMark(b.noBrainer)), ...marksOf(!nb && b.noBrainer, [b], o), ...(splits ? { split: true, ...(splits[0]!.id === b.id ? { rung: dutchRungLine(splits, s, o) } : {}) } : {}) };
+      return { ...(splits ? splitLine(b, splits, o) : ladder ? betRungLine(b, s, o) : betLine(b, o)), ...(nb ? {} : nbMark(b.noBrainer)), ...marksOf(!nb && b.noBrainer, [b], o, [b]), ...(splits ? { split: true, ...(splits[0]!.id === b.id ? { rung: dutchRungLine(splits, s, o) } : {}) } : {}) };
     }),
   };
 }

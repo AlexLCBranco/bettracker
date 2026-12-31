@@ -178,6 +178,8 @@ export interface Bet {
   pair?: Pair | null;
   /** BT-264: the ladders it was in that were cancelled (src/lib/ladderCancel.ts), oldest first; missing / null = none. It only links: no total reads it. */
   cancelled?: CancelledLadder[] | null;
+  /** BT-340: the bets already won, when this one was saved, on the same player or team and stat in the same game (src/lib/goingBack.ts); missing / null = none. */
+  again?: string[] | null;
   /**
    * BT-138: worked out from all the bets, never saved (src/lib/ladderMoney.ts). `toLadder`: on a won dutch split (BT-250: or a plain won bet), how much
    * of its payout went to a ladder; `fromWin`: on that ladder's first rung (BT-180: or the rung it was added to), how much of its stake came from there.

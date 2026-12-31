@@ -30,20 +30,6 @@ A batch from the owner (2026-12-29, Claude chat, 27 numbered notes with pictures
 
 A batch from the owner (2026-12-31, Claude chat, 24 numbered notes with pictures of his live apps; the bettracker ones are below, each with its number in that list). His words are in quotes. Pictures are not in the repo: what they showed is written in each item. Choices he made in the chat are written as decided; what Claude chat chose alone is under "Chosen in Claude chat, not yet confirmed by the owner" in the item.
 
-### BT-340 — "AGAIN": going back to a player you already won on tonight
-**In short:** A bet on a player and stat you already won earlier in the same game gets an "AGAIN" label, a note with your record on going back, and a "Going back" line in Analytics.
-**Batch:** B
-**Why (owner, 2026-12-31, note 15, in the chat: "theres a not so similar situation that happened on the rockets game where i logged 2 points for sengun as a no brainer then he got the 2 points and later in the game i bet on another 2 points for sengun" and "there should be something here cause its an actual problem on these like knowing when to stop cause if what i bet on happens very early or earlier than i thot in general im gonna be inclioned to make that smae bet again in some situations"; "sure yeah" to this plan):** nothing in the app marks it today.
-**What:**
-1. Trigger, on Save of any bet (not only a no brainer): an earlier bet on the same player or team and stat, in the same game, is already Won. The line and the part of game may differ.
-2. In the bet window, as soon as it applies, a note that never stops the save: "You already won Sengun 2 pts tonight. Going back: 3 won, 5 lost, −2,1u." It turns red when the record on going back is a losing one, the way the spot warning does (BT-335).
-3. On the row, its card and the copied picture: an "AGAIN" label; "AGAIN ×2" on the third bet of the chain, and so on.
-4. Analytics: a "Going back" line (with the other records by label): the record and net of first bets, the record and net of the bets he went back for, and "gave it back": how many chains ended with the later bets losing at least what the first one won. Every number opens its bets.
-5. Only after a win. Going back after a loss is not marked by this item.
-**Chosen in Claude chat, not yet confirmed by the owner:** the word "AGAIN"; that it applies to any bet, not only no brainers; the exact "gave it back" rule.
-**Tests:** unit: the chain finder (same game, same player and stat, earlier bet won; a pending or lost earlier bet does not count), the gave-it-back count. e2e: a second Sengun bet after a won one shows the note and the AGAIN label.
-**Estimate:** build ~45 min · suite ~3 min
-
 ### BT-341 — Swing list label: every line of the pick gets it
 **In short:** "would rank #10 on the swing list" shows on every open bet that counts toward that swing, whatever its line.
 **Batch:** B

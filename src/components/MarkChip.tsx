@@ -1,4 +1,4 @@
-// BT-339: "DOUBLE NO BRAINER", "STACKED": outlined, so they are not read as one more NO BRAINER. Plain (no app state): the betkit's cards draw them too.
+// BT-339: "DOUBLE NO BRAINER", "STACKED", BT-340: "AGAIN": outlined, so they are not read as one more NO BRAINER. Plain (no app state): the betkit's cards draw them too.
 
 export function MarkChips({ marks, className = 'ml-1.5' }: { marks?: string[]; className?: string }) {
   return marks?.map((m) => (
