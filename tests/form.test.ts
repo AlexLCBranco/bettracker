@@ -58,9 +58,10 @@ describe('bet form', () => {
     expect(nextForm(f)).toMatchObject({ stake: '', odds: '', betText: '', book: 'Betano', sport: 'Football', gameDate: '23/11/2026', placedDate: '22/11/2026', situation: 'live' });
   });
 
-  it('duplicate: same bet, pending, dated today', () => {
+  it('duplicate: same bet, pending, dated today; BT-353: one that is over keeps its dates', () => {
     const b = bet({ result: 'won', placedDate: '2026-10-01', gameDate: '2026-10-02', postAnalysis: 'meh', betText: 'over 2.5' });
-    expect(duplicateForm(b, TODAY)).toMatchObject({ result: 'pending', placedDate: '22/11/2026', gameDate: '22/11/2026', postAnalysis: '', betText: 'over 2.5', stake: '100', odds: '2.00' });
+    expect(duplicateForm(b, TODAY)).toMatchObject({ result: 'pending', placedDate: '01/10/2026', gameDate: '02/10/2026', postAnalysis: '', betText: 'over 2.5', stake: '100', odds: '2.00' });
+    expect(duplicateForm({ ...b, result: 'pending' }, TODAY)).toMatchObject({ placedDate: '22/11/2026', gameDate: '22/11/2026' });
   });
 
   it('edit round trip: form from a bet saves the same bet', () => {

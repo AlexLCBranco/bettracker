@@ -209,12 +209,12 @@ const isRow = (r: Result) => r === 'pending' || r === 'won' || r === 'lost' || r
 /** A split's result set by hand: its own legs follow (won, void and pending are the same for all of them). */
 export const setSplitResult = (d: DutchDraft, i: number, result: Result): DutchDraft => ({
   ...d,
-  rows: d.rows.map((r, j) => (j !== i ? r : { ...r, result, legs: r.legs.map((l) => (r.legs.length + d.shared.length === 1 ? { ...l, result } : result === 'lost' || !isRow(result) || (result === 'won' && l.result === 'void') ? l : { ...l, result })) })),
+  rows: d.rows.map((r, j) => (j !== i ? r : { ...r, result, resultHeld: true, legs: r.legs.map((l) => (r.legs.length + d.shared.length === 1 ? { ...l, result, resultHeld: true } : result === 'lost' || !isRow(result) || (result === 'won' && l.result === 'void') ? l : { ...l, result, resultHeld: true })) })),
 });
 
 /** A leg's result set by hand (`i` null: a shared one): the splits it is on follow their legs, but for one cashed out or half settled. */
 export function setCopiedLegResult(d: DutchDraft, i: number | null, k: number, result: Result): DutchDraft {
-  const put = (legs: DraftLeg[]) => legs.map((l, m) => (m === k ? { ...l, result } : l));
+  const put = (legs: DraftLeg[]) => legs.map((l, m) => (m === k ? { ...l, result, resultHeld: true } : l));
   const shared = i == null ? put(d.shared) : d.shared;
   return {
     ...d,
@@ -222,7 +222,7 @@ export function setCopiedLegResult(d: DutchDraft, i: number | null, k: number, r
     rows: d.rows.map((r, j) => {
       if (i != null && j !== i) return r;
       const legs = i == null ? r.legs : put(r.legs);
-      return { ...r, legs, result: isRow(r.result ?? 'pending') ? resultOf([...legs, ...shared].map((l) => l.result)) : r.result };
+      return isRow(r.result ?? 'pending') ? { ...r, legs, result: resultOf([...legs, ...shared].map((l) => l.result)), resultHeld: false } : { ...r, legs };
     }),
   };
 }

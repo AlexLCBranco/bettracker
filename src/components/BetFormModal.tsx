@@ -26,6 +26,7 @@ import { sumAdds, withAdded } from '@/lib/ladderAdds';
 import { planNote, withPlanned, withPlanNote } from '@/lib/ladderPlan';
 import { newRolloverId } from '@/lib/rollover';
 import { nbMark, settleMarks } from '@/lib/noBrainer';
+import { formPicks, openedPicks, withKnown, withParts } from '@/lib/formReads';
 import { asBetForm, drawnLegs, nextPays, picksOn, rungOdds, togglePick, withRungLegs, type RungPays } from '@/lib/nextRung';
 import { ConfidencePicker } from './Confidence';
 import { pictureUrl, useApp, type Carried, type FormRequest, type RolloverAdd } from './AppProvider';
@@ -74,6 +75,7 @@ import type { PickBet } from '@/lib/samePick';
 import { SpotWarning } from './SpotWarning';
 import { useSure } from './Sure';
 import { useGameNight } from './useGameNight';
+import { KnownLine, useKnown } from './useKnown';
 import { BetsBefore, useBetsBefore } from './BetsBefore';
 import { FORM_WINDOW, FormBar } from './FormBar';
 import { TwiceLine, TwiceTick } from './TwiceTick';
@@ -180,7 +182,13 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
   const nightDate = night.value;
   // BT-301: and an empty League box its game's league, when that is sure
   const { leagueOf } = night;
-  const f = useMemo<BetForm>(() => withLeagues(nightDate === raw.gameDate ? raw : { ...raw, gameDate: nightDate }, leagueOf), [raw, nightDate, leagueOf]);
+  const plain = useMemo<BetForm>(() => withLeagues(nightDate === raw.gameDate ? raw : { ...raw, gameDate: nightDate }, leagueOf), [raw, nightDate, leagueOf]);
+  // BT-353: the part of the game the pick says, and how it went when another bet on it is settled, until those boxes are set by hand
+  const [openedOn] = useState(() => (editing || skipWas ? openedPicks(raw) : null));
+  const read = useMemo(() => withParts(plain, openedOn), [plain, openedOn]);
+  const known = useKnown(editing || skipTick ? null : formPicks(read));
+  const { form: f, full: knownFull } = useMemo(() => withKnown(read, known), [read, known]);
+  const fromOther = (i: number) => <KnownLine typed={read.type === 'solo' ? read : read.legs[i]} known={known[i]} />;
   // BT-289: a bet opened with the label on it is not filled in by itself: opening one changes nothing
   const [hurtBefore] = useState(() => isInjuryLabel(f.label));
   // BT-266, BT-328: the bet text follows the legs, or a Solo's selection, while `betText` is empty; emptied by hand, it is back when the box is left
@@ -287,6 +295,7 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
   }, [sizes]);
 
   const set = <K extends keyof BetForm>(k: K, v: BetForm[K]) => setF((x) => ({ ...x, [k]: v }));
+  const setResult = (result: BetForm['result']) => setF((x) => ({ ...x, result, resultHeld: true }));
   // a combination's total odds follow its legs (multiplied, "estimated") until the book's price is typed over them
   // (the book's price: typed while every leg has odds; a saved bet whose total differs from its legs keeps its own)
   const [oddsOverride, setOddsOverride] = useState(() => overridesLegs(f.odds, f.legs));
@@ -294,7 +303,7 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
   const setTotalOdds = (v: string) => {
     const legs = rung ? rungOdds(f.legs) : null;
     setOddsOverride(rung ? legs != null && !!v.trim() && oddsFromText(v) !== legs : overridesLegs(v, f.legs));
-    set('odds', v);
+    setF((x) => ({ ...x, odds: v, oddsHeld: !!v.trim() }));
   };
   // BT-187: the form as it opened, or as the last copy left it: what differs from it was typed
   // typed on the Ladders page and brought here, or kept there (BT-241): it is his, so a copy over it asks
@@ -320,7 +329,8 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
     const { form, typed, added } = copyInto(raw, from, copyBase, blank, lastSport || defaults.sport, stake);
     if (typed && !replaceTyped()) return false;
     const source = copiedFrom(from);
-    setF(form);
+    // filled whole, no box of it is his any more
+    setF(added ? form : { ...form, partHeld: undefined, resultHeld: undefined, actualHeld: undefined, oddsHeld: undefined });
     setCopyBase(added ? baseAfter(raw, copyBase, form) : form);
     setOddsOverride(rung ? rungOdds(form.legs) != null && oddsFromText(form.odds) !== rungOdds(form.legs) : overridesLegs(form.odds, form.legs));
     if (added) {
@@ -458,7 +468,8 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
     // BT-183: what the pick said stays on the bet (its game and confidence are in the form already)
     const angle = planned.map(angleOf).find((a) => a);
     // BT-198: a settled bet copied with a void leg keeps the total it was placed at
-    const placedAt = copied.some((c) => c.bet && c.bet.result !== 'pending') ? fullFrom(v.value.odds, v.value.legs) : null;
+    // BT-353: so does one whose void leg was filled in
+    const placedAt = knownFull != null ? knownFull : copied.some((c) => c.bet && c.bet.result !== 'pending') ? fullFrom(v.value.odds, v.value.legs) : null;
     // the page's rung has no box for the text: one leg is named by its pick
     const named = rung && v.value.type === 'solo' && !v.value.betText ? { ...v.value, betText: v.value.legs[0]!.selection } : v.value;
     // BT-291: a pick copied in or clicked on the page's rung brings its why ("Place" had it in the box already)
@@ -695,14 +706,14 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
           <L label="Selection" className={LEG_BOX.selection}>
             <Autocomplete value={l.selection} onChange={(v) => setLeg(i, { selection: v })} getSuggestions={(q) => suggestFor('selection', q, l.sport, l.game)} aria-label={`Leg ${i + 1} selection`} onBlur={() => {
               const cut = withPartEnding(l.selection, l.timeLeft, l.had, l.minIn);
-              if (cut) setLeg(i, { selection: cut.text, part: cut.part, timeLeft: cut.timeLeft, had: cut.had, minIn: cut.minIn });
+              if (cut) setLeg(i, { selection: cut.text, partHeld: true, part: cut.part, timeLeft: cut.timeLeft, had: cut.had, minIn: cut.minIn });
             }} />
           </L>
           <L label="Odds" className={LEG_BOX.odds}>
             <OddsInput value={l.odds} onChange={(v) => setLeg(i, { odds: v })} aria-label={`Leg ${i + 1} odds`} />
           </L>
           <L label="Result" className={LEG_BOX.result}>
-            <select className="field" value={l.result} onChange={(e) => setLeg(i, { result: e.target.value as LegForm['result'] })} aria-label={`Leg ${i + 1} result`}>
+            <select className="field" value={l.result} onChange={(e) => setLeg(i, { result: e.target.value as LegForm['result'], resultHeld: true })} aria-label={`Leg ${i + 1} result`}>
               {RESULTS.map((r) => (
                 <option key={r} value={r}>
                   {RESULT_LABEL[r]}
@@ -711,13 +722,14 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
             </select>
           </L>
           <L label="Actual" className={LEG_BOX.actual}>
-            <input className="field" value={l.actual} onChange={(e) => setLeg(i, { actual: e.target.value })} placeholder={isFootball(l.sport) ? '2-1' : '11, 111-112'} aria-label={`Leg ${i + 1} actual`} />
+            <input className="field" value={l.actual} onChange={(e) => setLeg(i, { actual: e.target.value, actualHeld: true })} placeholder={isFootball(l.sport) ? '2-1' : '11, 111-112'} aria-label={`Leg ${i + 1} actual`} />
           </L>
         </div>
+        {fromOther(i)}
         <BetsBefore list={before.get(`leg${i}`)} />
         {/* BT-94: the leg's part of the game */}
         <div className="flex flex-wrap items-center gap-2">
-          <PartChips small football={isFootball(l.sport)} part={l.part} timeLeft={l.timeLeft} label={`Leg ${i + 1} part of game`} onChange={(part, timeLeft) => setLeg(i, { part, timeLeft })} had={l.had} onHad={(had) => setLeg(i, { had })} minIn={l.minIn} onMin={isFootball(l.sport) ? undefined : (minIn) => setLeg(i, { minIn })} estimated={estimated(l.selection)} />
+          <PartChips small football={isFootball(l.sport)} part={l.part} timeLeft={l.timeLeft} label={`Leg ${i + 1} part of game`} onChange={(part, timeLeft) => setLeg(i, { part, timeLeft, partHeld: true })} had={l.had} onHad={(had) => setLeg(i, { had })} minIn={l.minIn} onMin={isFootball(l.sport) ? undefined : (minIn) => setLeg(i, { minIn })} estimated={estimated(l.selection)} />
           <label className="flex items-center gap-1 text-xs text-zinc-400">
             League
             <Autocomplete className="field w-36 py-0.5 text-xs" value={l.league ?? ''} onChange={(v) => setLeg(i, { league: v })} getSuggestions={(q) => suggestFor('league', q, l.sport)} aria-label={`Leg ${i + 1} league`} />
@@ -833,7 +845,7 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
         </div>
         {f.special && <SpecialList special={f.special} choices={specialChoices(football, bets, f.special)} onChange={(s) => set('special', s)} />}
         {/* a settled bet copied brings its result, which has its box in the window */}
-        {f.result !== 'pending' && <p className="text-xs text-amber-300">Saved as {RESULT_LABEL[f.result]}: the result copied. &quot;More…&quot; has its box.</p>}
+        {f.result !== 'pending' && <p className="text-xs text-amber-300">Saved as {RESULT_LABEL[f.result]}: {raw.result === 'pending' ? 'what its legs say' : 'the result copied'}. &quot;More…&quot; has its box.</p>}
         {clashes.map((c) => (
           <p key={c.team} className="text-sm text-amber-300" data-testid="team-clash">
             ⚠ {clashText(c)}
@@ -849,7 +861,7 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
           <button type="submit" className="btn btn-primary flex-1 justify-center py-3 text-lg font-semibold" disabled={saving} data-testid="place-rung">
             Place rung {rung.n}
           </button>
-          <button type="button" className="btn" title="The whole bet window, with what is typed here: notes, label, confidence and the rest" onClick={() => rung.more({ ...withPlanNote(asBetForm(f), planNote(used, filled.length > 1)), tvGame: tvShown }, used, { copied, cashed, dateHeld })} data-testid="rung-more">
+          <button type="button" className="btn" title="The whole bet window, with what is typed here: notes, label, confidence and the rest" onClick={() => rung.more({ ...withPlanNote(asBetForm(plain), planNote(used, filled.length > 1)), tvGame: tvShown }, used, { copied, cashed, dateHeld })} data-testid="rung-more">
             More…
           </button>
         </div>
@@ -971,13 +983,14 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
             {rollover?.shot && !shots && <WhatIfPreview shot={rollover.shot} odds={f.odds} money={rollover.money} unitSize={rollover.shot.unitSize} />}
           </L>
           <L label={skipOn ? 'Woulda' : 'Result *'}>
-            <select className="field" value={f.result} onChange={(e) => set('result', e.target.value as BetForm['result'])} aria-label="Result">
+            <select className="field" value={f.result} onChange={(e) => setResult(e.target.value as BetForm['result'])} aria-label="Result">
               {(skipOn ? SKIP_RESULTS : RESULTS).map((r) => (
                 <option key={r} value={r}>
                   {RESULT_LABEL[r]}
                 </option>
               ))}
             </select>
+            {f.type === 'solo' && fromOther(0)}
           </L>
           {f.result === 'cash-out' ? (
             <L label={shots ? `Cash-out amount * (on the first, ${formatMoney(rollover!.stake, rollover!.money)}; the others in proportion)` : 'Cash-out amount *'}>
@@ -1234,7 +1247,7 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
         {/* not a <label>: a click on its caption would press the first chip */}
         <div className="flex min-w-0 flex-col gap-1">
           <span className="text-xs text-zinc-400">Part of game</span>
-          <PartChips football={f.type === 'solo' || !filled.length ? isFootball(f.sport) : filled.every((l) => isFootball(l.sport))} {...(partLegs ? { ...partLegs, fromLegs: partLegs } : { part: f.part, timeLeft: f.timeLeft })} onChange={(part, timeLeft) => setF((x) => ({ ...x, part, timeLeft }))} had={f.had} onHad={onePick(f) ? (had) => set('had', had) : undefined} minIn={f.minIn} onMin={onePick(f) && !isFootball(f.sport) ? (minIn) => set('minIn', minIn) : undefined} estimated={estimated(f.selection)} />
+          <PartChips football={f.type === 'solo' || !filled.length ? isFootball(f.sport) : filled.every((l) => isFootball(l.sport))} {...(partLegs ? { ...partLegs, fromLegs: partLegs } : { part: f.part, timeLeft: f.timeLeft })} onChange={(part, timeLeft) => setF((x) => ({ ...x, part, timeLeft, partHeld: true }))} had={f.had} onHad={onePick(f) ? (had) => set('had', had) : undefined} minIn={f.minIn} onMin={onePick(f) && !isFootball(f.sport) ? (minIn) => set('minIn', minIn) : undefined} estimated={estimated(f.selection)} />
         </div>
 
         {/* BT-27: a label chip and what actually happened (a combination's actuals are on its legs) */}
@@ -1262,10 +1275,10 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
           {f.type === 'solo' && (
             <L label="What happened">
               <span className="relative block">
-                <input className="field" value={f.actual} onChange={(e) => set('actual', e.target.value)} placeholder={isFootball(f.sport) ? '2-1' : '24 pts'} aria-label="What happened" />
+                <input className="field" value={f.actual} onChange={(e) => setF((x) => ({ ...x, actual: e.target.value, actualHeld: true }))} placeholder={isFootball(f.sport) ? '2-1' : '24 pts'} aria-label="What happened" />
                 {/* 2026-12-05: a selection that is a line ("Shai 30+") offers to settle the bet from what happened */}
                 {settleAs && (
-                  <button type="button" tabIndex={-1} className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded border border-zinc-700 bg-zinc-900 px-1.5 text-[11px] text-zinc-300 hover:text-white" title={`${f.selection} with ${f.actual}: set the result to ${RESULT_LABEL[settleAs]}`} onClick={() => set('result', settleAs)} data-testid="settle-from-actual">
+                  <button type="button" tabIndex={-1} className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded border border-zinc-700 bg-zinc-900 px-1.5 text-[11px] text-zinc-300 hover:text-white" title={`${f.selection} with ${f.actual}: set the result to ${RESULT_LABEL[settleAs]}`} onClick={() => setResult(settleAs)} data-testid="settle-from-actual">
                     Settle: {RESULT_LABEL[settleAs]}
                   </button>
                 )}

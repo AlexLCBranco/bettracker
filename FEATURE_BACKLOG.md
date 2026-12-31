@@ -70,20 +70,6 @@ Blocked: waits for calendarkit CK-201. Checked 2026-12-31: CK-201 is still plann
 **Tests:** e2e: the overflow walk at the three widths, in the full check.
 **Estimate:** build ~90 min · suite ~5 min
 
-### BT-353 — The bet form reads "2h" by itself, and takes the result of the same pick already settled
-**In short:** Typing or duplicating "Maxey 3 2h ass" sets Part of game to 2H, and a pick you already settled in that game comes in with its result; a dutch has a result box on each split.
-**Why (owner, 2026-12-31, Claude Code chat, "the website should figure that out by itself man"):** he duplicated a won bet, "Maxey 3 2h ass" (76ers vs Suns, 30/12), for a mission. The form opened on Full game though the pick and the market ("2h ass") both say 2h, and on Pending though the same form says "You already won Maxey 3 2h ass in this game". The app has both answers already: `guessPart` (`src/lib/part.ts`) reads "2h", but only "Fix old bets" and `readPick` use it; the form reads only an "@2h" ending.
-**What:**
-1. Part of game, in the bet window (a Solo and each leg of a combination), the rung form and the dutch form: while it was not clicked by hand and is on Full game, it follows `guessPart` of the selection and the market. A click on any part wins, Full game too. The words stay in the selection. Text that names two parts sets nothing. An "@" ending goes on as it is.
-2. The rules that hang on the part follow from it (a 2H is live, BT-254).
-3. Opening a saved bet to edit it changes nothing by itself: those stay with "Fix old bets".
-4. Result, for a new bet or a duplicate: when a settled bet is on the very same pick (same `key` of `readPick`: player, stat, line, part, game, day) and the Result box was not touched, it takes that result (won, lost or void) and what happened, and says so on a line: "Won: from your other bet on this pick". Changing the box by hand wins. Never from a cash-out, a half, or an early lead's win, as in BT-336. When two settled bets on the pick disagree, nothing is filled in.
-5. "Duplicate" keeps the original's dates when the original is settled (today it puts both on today, so the night no longer matches and the same pick is not found).
-6. The dutch window ("Log dutch as bets") has a Result box on every split, for any dutch and not only one copied into a ladder (BT-198 has the box: `ResultSelect` in `src/components/DutchFormModal.tsx`). It opens on Pending, or filled in by point 4 split by split. "Duplicate dutch" of a settled dutch brings each split's result, what happened, and its dates.
-**The rule behind it (owner, same chat, on the dutch window having no result box: "this is primarily a bet logging app man whenever im logging shit the shit probably already happened"):** a bet being logged has probably been played already. Every window that makes a bet lets him set the date and the result there, with no second step to settle it.
-**Chosen by Claude, not yet confirmed by the owner:** the details of points 4 and 5 (what is never filled in, and the line that says where it came from).
-**Tests:** unit: "3 2h ass" gives 2H, a part clicked by hand stays, two parts give none; the result fill, and none from a cash-out or two that disagree. e2e: duplicating a won "2h" bet of a past night opens on 2H, Won and that night's dates; a duplicated settled dutch (one split won, one lost) saves settled, with no click after; a new dutch with both splits set to Lost saves as lost.
-
 ## Held (needs the owner's "go"; never built from "build the backlog")
 
 ### BT-294 — A mission's target and reward in units

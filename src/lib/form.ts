@@ -48,6 +48,10 @@ export interface LegForm {
   given?: string;
   /** BT-265: the bet or planned pick this row is a copy of (`CopiedFrom` in src/lib/copyBet.ts); never saved. */
   copied?: string;
+  /** BT-353: the box was set by hand, so nothing fills it in (src/lib/formReads.ts); never saved. */
+  partHeld?: boolean;
+  resultHeld?: boolean;
+  actualHeld?: boolean;
 }
 
 export interface BetForm {
@@ -107,6 +111,11 @@ export interface BetForm {
   overtime?: OvertimeMark | null;
   /** BT-265: as on a leg row, of the solo boxes. */
   copied?: string;
+  /** BT-353: as on a leg row; `oddsHeld`: the total. */
+  partHeld?: boolean;
+  resultHeld?: boolean;
+  actualHeld?: boolean;
+  oddsHeld?: boolean;
 }
 
 const hadBox = (had: number | null | undefined, scoreIn?: string | null) => scoreIn || (had == null ? '' : String(had));
@@ -150,13 +159,13 @@ export function withPartOnLegs(f: BetForm, typed = false): BetForm {
 /** A bet text left with an ending in it ("… @2h"): cut, and its part set. */
 export function withTextEnding(f: BetForm): BetForm {
   const cut = withPartEnding(f.betText, f.timeLeft, f.had, f.minIn);
-  return cut ? withPartOnLegs({ ...f, betText: cut.text, part: cut.part, timeLeft: cut.timeLeft, had: cut.had, minIn: cut.minIn }, true) : f;
+  return cut ? withPartOnLegs({ ...f, betText: cut.text, partHeld: true, part: cut.part, timeLeft: cut.timeLeft, had: cut.had, minIn: cut.minIn }, true) : f;
 }
 
 /** BT-328: the same for a Solo's selection, which its text follows: "Shai 12 @4q" is "Shai 12" on the 4th quarter. */
 export function withSoloEnding(f: BetForm): BetForm {
   const cut = f.type === 'solo' ? withPartEnding(f.selection, f.timeLeft, f.had, f.minIn) : null;
-  return cut ? { ...f, selection: cut.text, part: cut.part, timeLeft: cut.timeLeft, had: cut.had, minIn: cut.minIn } : f;
+  return cut ? { ...f, selection: cut.text, partHeld: true, part: cut.part, timeLeft: cut.timeLeft, had: cut.had, minIn: cut.minIn } : f;
 }
 
 /** BT-234: a combination opens with two leg rows. Only as it starts: a row taken off by hand stays off. */
@@ -170,8 +179,8 @@ export function withTwoRows(f: BetForm, sport: string): BetForm {
 export function withType(f: BetForm, type: BetType, sport: string, pick = false): BetForm {
   const same = (l: LegForm) => pick && l.game === f.game && l.market === f.market && l.selection === f.selection;
   const back = f.legs.find(same);
-  if (type === 'solo') return { ...f, type, copied: f.copied ?? back?.copied, ...(back && readPart(back.part) !== 'full' ? { part: back.part, timeLeft: back.timeLeft, had: back.had, minIn: back.minIn } : {}), ...(back ? { league: back.league, spot: back.spot } : {}), legs: typedLegs(f.legs).filter((l) => !same(l)) };
-  const legs = pick && !f.legs.length ? [{ ...emptyLeg(f.sport), game: f.game, market: f.market, selection: f.selection, odds: f.odds, league: f.league, spot: f.spot, copied: f.copied, ...nbMark(f.noBrainer) }] : f.legs;
+  if (type === 'solo') return { ...f, type, copied: f.copied ?? back?.copied, ...(back && readPart(back.part) !== 'full' ? { part: back.part, timeLeft: back.timeLeft, had: back.had, minIn: back.minIn } : {}), ...(back ? { league: back.league, spot: back.spot, partHeld: back.partHeld } : {}), legs: typedLegs(f.legs).filter((l) => !same(l)) };
+  const legs = pick && !f.legs.length ? [{ ...emptyLeg(f.sport), game: f.game, market: f.market, selection: f.selection, odds: f.odds, league: f.league, spot: f.spot, copied: f.copied, partHeld: f.partHeld, ...nbMark(f.noBrainer) }] : f.legs;
   return withTwoRows(withPartOnLegs({ ...f, type, legs, ...(legs === f.legs ? {} : { copied: undefined }) }), sport);
 }
 
@@ -300,8 +309,9 @@ export function formFromBet(b: Bet): BetForm {
   };
 }
 
-/** A new bet prefilled from an existing one: same bet, pending, dated today, no post-bet analysis. */
+/** A new bet prefilled from an existing one: same bet, pending, no post-bet analysis; dated today, or as the original when that is over (BT-353: its result is then found by the pick, `knownResults`). */
 export function duplicateForm(b: Bet, today = todayISO()): BetForm {
+  const over = b.result !== 'pending';
   return {
     ...formFromBet(b),
     // BT-157: how sure he is of this one is not said yet
@@ -310,8 +320,8 @@ export function duplicateForm(b: Bet, today = todayISO()): BetForm {
     odds: formatOdds(b.fullOdds ?? b.odds),
     result: 'pending',
     cashout: '',
-    placedDate: formatDate(today),
-    gameDate: formatDate(today),
+    placedDate: formatDate(over ? b.placedDate : today),
+    gameDate: formatDate(over ? b.gameDate : today),
     liveAnalysis: '',
     postAnalysis: '',
     label: '',
@@ -367,6 +377,10 @@ export function nextForm(f: BetForm, sizes: UnitSizes = NO_UNITS): BetForm {
     spot: undefined,
     overtime: null,
     copied: undefined,
+    partHeld: undefined,
+    resultHeld: undefined,
+    actualHeld: undefined,
+    oddsHeld: undefined,
     legs: [],
   };
 }

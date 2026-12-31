@@ -118,8 +118,8 @@ describe('log as bets', () => {
   });
 
   it('duplicate: same selections, odds, stakes and books, dated today', () => {
-    const d = dutchBets('o', [{ book: 'A', stake: 60, odds: 2, result: 'won', placedDate: '2026-01-01' }, { book: 'B', stake: 40, odds: 3, result: 'lost' }]);
-    const draft = duplicateDutchDraft(d, '2026-11-22');
+    const d = dutchBets('o', [{ book: 'A', stake: 60, odds: 2, result: 'won', placedDate: '2026-01-01' }, { book: 'B', stake: 40, odds: 3 }]);
+    const draft = duplicateDutchDraft(d.map((b) => ({ ...b, result: 'pending' as const })), '2026-11-22');
     expect(draft.rows).toEqual([
       { selection: 'Sel 1', odds: 2, stake: 60, book: 'A', legs: [{ selection: 'Sel 1', odds: 2, game: 'Lakers vs Celtics', market: 'Moneyline' }] },
       { selection: 'Sel 2', odds: 3, stake: 40, book: 'B', legs: [{ selection: 'Sel 2', odds: 3, game: 'Lakers vs Celtics', market: 'Moneyline' }] },

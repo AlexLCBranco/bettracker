@@ -84,12 +84,12 @@ export function readPick(b: PickBet, l: PickLeg, teams: Map<string, string>, sid
 }
 
 /** A leg that names no game is on the one its player had that day. */
-const samePick = (a: ReadPick, b: ReadPick) => a.key === b.key && sameNight(a, b);
+export const samePick = (a: ReadPick, b: ReadPick) => a.key === b.key && sameNight(a, b);
 /** On the same game, as far as what they name says. */
 export const sameNight = (a: ReadPick, b: ReadPick) => (a.games.some((g) => b.games.includes(g)) || (!a.strict && (!a.games.length || !b.games.length)));
 
 export const resultOf = (b: Bet, l: Leg): Result => (b.type === 'solo' ? b.result : l.result);
-const TRAVELS: ReadonlySet<Result> = new Set(['won', 'lost', 'void']);
+export const TRAVELS: ReadonlySet<Result> = new Set(['won', 'lost', 'void']);
 
 export interface ResultFill {
   bet: string;

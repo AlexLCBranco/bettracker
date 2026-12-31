@@ -297,6 +297,9 @@ export interface DraftLeg {
   league?: string;
   /** BT-333: its own spot, in the same way. */
   spot?: string;
+  /** BT-353: its result, or what happened, was set by hand (src/lib/formReads.ts). */
+  resultHeld?: boolean;
+  actualHeld?: boolean;
 }
 
 export interface DutchDraftRow {
@@ -318,6 +321,10 @@ export interface DutchDraftRow {
   labelWhy?: string;
   labelReasons?: string[];
   labelInjury?: LabelInjury | null;
+  /** BT-353: the result was set by hand. */
+  resultHeld?: boolean;
+  /** BT-353: on a copy of a cashed-out split: what it gave back per unit staked, so that follows the stake until it is typed. */
+  paid?: number;
 }
 
 export interface DutchDraft {
@@ -331,6 +338,8 @@ export interface DutchDraft {
   /** BT-231: the part of the game every split is on, but for the ones with their own. Missing = Full game. */
   part?: GamePart;
   timeLeft?: string;
+  /** BT-353: it was clicked, Full game too: the selections do not say it any more. */
+  partHeld?: boolean;
   /** BT-301: the league of every leg but the ones with their own; missing = not typed, '' = emptied by hand. */
   league?: string;
   /** BT-333: the spot of every leg but the ones with their own; '' or missing = none. */
@@ -407,11 +416,13 @@ export function cutDraftParts(d: DutchDraft): DutchDraft {
 
 const distinct = (xs: string[]) => xs.map((x) => x.trim()).filter((x, i, a) => x && a.indexOf(x) === i);
 
-/** Duplicate a dutch: the same selections, odds, stakes, books, games and markets, dated today, to log as a new dutch. */
+/** Duplicate a dutch: the same selections, odds, stakes, books, games and markets, dated today, to log as a new dutch. BT-353: a split that is settled brings how it went, and a dutch that is over its dates. */
 export function duplicateDutchDraft(bets: Bet[], today = todayISO()): DutchDraft {
   const d = draftOf(bets, true);
   // BT-174: a new bet: not ticked on the first one, it starts as the setting says
-  return { ...d, bankOnWin: d.bankOnWin || undefined, placedDate: formatDate(today), gameDate: formatDate(today) };
+  const over = bets.every((b) => b.result !== 'pending');
+  const day = (k: 'placedDate' | 'gameDate') => formatDate(over ? bets.map((b) => b[k]).sort()[0]! : today);
+  return { ...d, bankOnWin: d.bankOnWin || undefined, placedDate: day('placedDate'), gameDate: day('gameDate') };
 }
 
 /** Edit a logged dutch (BT-12): its draft as saved (dates included), each row tied to its bet. */
@@ -425,7 +436,7 @@ export function editDutchDraft(bets: Bet[]): DutchDraft {
   };
 }
 
-/** `full`: at the odds it was placed at, a void leg's price back in. */
+/** `full`: a copy to log again: at the odds it was placed at, a void leg's price back in, and with how its settled splits went. */
 function draftOf(bets: Bet[], full = false): Omit<DutchDraft, 'placedDate' | 'gameDate'> {
   const sharedNames = sharedLegNames(bets);
   const isShared = (sel: string) => sharedNames.some((n) => isLeg(sel, n));
@@ -453,15 +464,28 @@ function draftOf(bets: Bet[], full = false): Omit<DutchDraft, 'placedDate' | 'ga
     const own = shared ? on.part !== 'full' : on.part !== main.part || on.timeLeft !== main.timeLeft;
     return { selection: l.selection, odds: l.odds, game: l.game, market: l.market, ...(own ? on : {}), ...(l.scoreIn ? { had: l.scoreIn } : had != null ? { had: String(had) } : {}), ...(l.minIn != null ? { minIn: String(l.minIn) } : {}), ...(oneLeague ? {} : { league: l.league ?? '' }), ...(oneSpot ? {} : { spot: l.spot ?? '' }) };
   };
+  const went = (b: Bet, l: Leg): Partial<DraftLeg> => {
+    if (!full || b.result === 'pending') return {};
+    const solo = b.type === 'solo';
+    return { result: solo || (l.result === 'pending' && (b.result === 'won' || b.result === 'void')) ? b.result : l.result, actual: l.actual, ...legMark(solo ? b.overtime : l.overtime) };
+  };
+  // the same leg on every split has one result: the first split that knows it says it
+  const sharedLeg = (n: string) => {
+    const all = bets.map((b) => ({ b, l: b.legs.find((l) => isLeg(l.selection, n))! }));
+    const said = all.map(({ b, l }) => went(b, l));
+    return { ...pick(all[0]!.b, all[0]!.l, true), ...(said.find((w) => w.result && w.result !== 'pending') ?? said[0]) };
+  };
   return {
     rows: bets.map((b) => ({
       selection: betLabel(b),
       odds: full ? (b.fullOdds ?? b.odds) : b.odds,
       stake: b.stake,
       book: b.book,
-      legs: ownLegs(b).map((l) => pick(b, l)),
+      legs: ownLegs(b).map((l) => ({ ...pick(b, l), ...went(b, l) })),
+      ...(full && b.result !== 'pending' ? { result: b.result } : {}),
+      ...(full && b.result === 'cash-out' && b.cashout != null ? { cashout: String(b.cashout), paid: b.cashout / b.stake } : {}),
     })),
-    shared: sharedNames.map((n) => pick(bets[0]!, bets[0]!.legs.find((l) => isLeg(l.selection, n))!, true)),
+    shared: sharedNames.map(sharedLeg),
     part: main.part,
     timeLeft: main.timeLeft,
     ...(oneLeague ? leagueMark(allLegs[0]?.league) : {}),
@@ -557,7 +581,7 @@ export function draftOnlyLive(typed: DutchDraft): boolean {
   return onlyLive({ legs: [...d.rows.flatMap((r) => r.legs.map((l) => draftPart(d, l))), ...d.shared.map((l) => draftPart(d, l, true))] });
 }
 
-/** One pending bet per row (a combination when it has 2+ legs with the shared ones), all with the same new dutch id. */
+/** One bet per row, with the result set on it (a combination when it has 2+ legs with the shared ones), all with the same new dutch id. */
 export function draftToBets(typed: DutchDraft, lastBook: string, dutchId: string, today = todayISO()): { ok: true; value: BetInput[] } | { ok: false; error: string } {
   const d = cutDraftParts(typed);
   if (d.rows.length < 2) return { ok: false, error: 'A dutch needs at least two selections' };

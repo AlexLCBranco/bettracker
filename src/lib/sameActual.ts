@@ -55,7 +55,7 @@ export function sameTyped(bets: Bet[], betId: string, index: number, teams: Map<
 }
 
 /** The number as another bet on the same part takes it: "28 total" is this bet's own way to say it. Null when only the whole game's is known. */
-function carried(leg: Leg): string | null {
+export function carried(leg: Leg): string | null {
   const text = leg.actual.trim();
   const counts = countsOf(leg);
   if (!counts || counts.part === finalNumber(text)) return text;

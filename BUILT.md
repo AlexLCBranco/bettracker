@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-31
+- BT-353 — The bet form reads "2h" by itself, and takes the result of the same pick already settled (v0.392.0)
+  "Maxey 3 2h ass" opens on 2H, and a pick you already settled in that game comes in Won or Lost with what happened; duplicating a settled bet or dutch keeps its night, and every split of a new dutch has a Result box.
 - BT-352 — Put bets already logged on a mission, from the Missions page (v0.391.0)
   An H$ mission’s card has "Add logged bets…": tick bets and dutches from your log, type what each has on the mission (or share it evenly), and they are on it already settled, your log untouched; the dutch window has "For mission…" too.
 - BT-350 — Spot note: loud for any record, not only a losing one (v0.390.0)

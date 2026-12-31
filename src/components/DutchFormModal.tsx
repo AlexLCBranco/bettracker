@@ -37,6 +37,8 @@ import { OvertimePicker } from './OvertimePicker';
 import { MIN_TITLE } from '@/lib/minutes';
 import { cameIn, PartChips } from './PartChips';
 import { isFootball } from '@/lib/tidy';
+import { pickedPart, withDraftKnown, withDraftParts } from '@/lib/formReads';
+import { KnownLine, useDraftKnown } from './useKnown';
 import { PART_LABEL, partsFor, type GamePart } from '@/lib/part';
 import { dutchMarket, followsSelections, withoutMarkets } from '@/lib/dutchMarket';
 import { FORM_WINDOW, FormBar } from './FormBar';
@@ -69,7 +71,9 @@ function Body() {
   const [autoMarket, setAutoMarket] = useState(() => followsSelections(dutchForm!.draft));
   // BT-231: an "@4q" typed in the Betting Tool is the split's part of the game
   const [draft, setD] = useState<DutchDraft>(() => cutDraftParts(autoMarket ? withoutMarkets(dutchForm!.draft) : dutchForm!.draft));
-  const market = autoMarket ? dutchMarket(draft) : '';
+  // BT-353: the part of the game the selections say, until one is clicked
+  const onParts = withDraftParts(draft, autoMarket);
+  const market = autoMarket ? dutchMarket(onParts) : '';
   // BT-277: the Game date follows its games' start until it is changed by hand
   const draftGames = resolvedPicks(draft, 'game');
   const night = useGameNight({
@@ -80,7 +84,10 @@ function Body() {
     set: (v) => setD((x) => ({ ...x, gameDate: v })),
   });
   // BT-301: and each split's league its game's, when that is sure, until one is typed
-  const d: DutchDraft = withDraftLeagues({ ...draft, ...(autoMarket ? { markets: [market] } : {}), gameDate: night.value }, night.leagueOf);
+  const read: DutchDraft = withDraftLeagues({ ...onParts, ...(autoMarket ? { markets: [market] } : {}), gameDate: night.value }, night.leagueOf);
+  // BT-353: and how each pick went, when another bet on it is settled
+  const known = useDraftKnown(read);
+  const d = withDraftKnown(read, known);
   const league = draftLeague(d);
   const spot = draftSpot(d);
   const cutParts = () => setD(cutDraftParts);
@@ -170,7 +177,8 @@ function Body() {
   // the stakes the splits get from the total (NaN while it or an odds can't be used)
   const split = totalEditable && resplit ? splitTotal(editTotal, d.rows.map((r) => r.odds)) : null;
   const stakes = totalEditable && resplit ? d.rows.map((_, i) => split?.[i] ?? NaN) : d.rows.map((r) => r.stake);
-  const rowsNow = d.rows.map((r, i) => ({ ...r, stake: stakes[i]! }));
+  // a copied cash-out follows its stake
+  const rowsNow = d.rows.map((r, i) => ({ ...r, stake: stakes[i]!, ...(r.paid != null && resplit && stakes[i]! > 0 ? { cashout: String(Math.round(r.paid * stakes[i]! * 100) / 100) } : {}) }));
   const numbersOk = rowsNow.every((r) => r.odds > 1 && r.stake > 0);
   const total = numbersOk ? rowsNow.reduce((s, r) => s + r.stake, 0) : NaN;
   const combined = numbersOk ? 1 / d.rows.reduce((s, r) => s + 1 / r.odds, 0) : NaN;
@@ -320,7 +328,7 @@ function Body() {
   };
 
   // BT-231: set back to what the dutch is on, a split follows it again
-  const partCell = (label: string, l: DraftLeg, onPick: (patch: Partial<DraftLeg>) => void, shared = false) => (
+  const partCell = (label: string, l: DraftLeg, of: ResolvedPick, onPick: (patch: Partial<DraftLeg>) => void, shared = false) => (
     <td className="w-36 py-1 pl-3">
       <PartCell
         {...draftPart(d, l, shared)}
@@ -330,7 +338,7 @@ function Body() {
         minIn={l.minIn}
         onMin={(minIn) => onPick({ minIn })}
         label={label}
-        onPart={(part) => onPick(part !== 'more' && part === draftPart(d, { ...l, part: undefined }, shared).part ? { part: undefined, timeLeft: undefined } : { part, timeLeft: '' })}
+        onPart={(part) => onPick(pickedPart(draft, d, l, autoMarket ? '' : (of.value ?? ''), part, shared))}
         onTimeLeft={(timeLeft) => onPick({ part: 'more', timeLeft })}
         onHad={(had) => onPick({ had })}
       />
@@ -457,7 +465,7 @@ function Body() {
         {/* BT-231: once for every split; not a <label>: a click on its caption would press the first chip */}
         <div className="flex min-w-0 flex-col gap-1">
           <span className="text-xs text-zinc-400">Part of game (every split)</span>
-          <PartChips football={isFootball(d.sport)} part={d.part} timeLeft={d.timeLeft} onChange={(part, timeLeft) => setD((x) => ({ ...x, part, timeLeft }))} />
+          <PartChips football={isFootball(d.sport)} part={d.part} timeLeft={d.timeLeft} onChange={(part, timeLeft) => setD((x) => ({ ...x, part, timeLeft, partHeld: true }))} />
         </div>
 
         <table className="w-full text-sm" aria-label="Bets to log">
@@ -476,9 +484,11 @@ function Body() {
           <tbody>
             {d.rows.map((r, i) => {
               const combo = isCombo(i);
+              // BT-353: a split not saved yet says how it went right here
+              const toMake = !r.betId;
               return (
                 <Fragment key={i}>
-                  <tr className={combo || copied ? '' : 'border-b border-zinc-900'} data-testid="dutch-log-row">
+                  <tr className={combo || toMake ? '' : 'border-b border-zinc-900'} data-testid="dutch-log-row">
                     {edit ? (
                       <>
                         <td className="py-1.5 pr-3">
@@ -530,7 +540,7 @@ function Body() {
                       </td>
                     ) : (
                       <>
-                        {partCell(`Selection ${i + 1}`, r.legs[0]!, (p) => setLeg(i, 0, p))}
+                        {partCell(`Selection ${i + 1}`, r.legs[0]!, picks.market.rows[i]![0]!, (p) => setLeg(i, 0, p))}
                         {pickCells(`Selection ${i + 1}`, `${i}.0`, { game: picks.game.rows[i]![0]!, market: picks.market.rows[i]![0]! }, r.legs[0]!, (p) => setLeg(i, 0, p))}
                       </>
                     )}
@@ -542,23 +552,25 @@ function Body() {
                       </td>
                     )}
                   </tr>
-                  {copied && (
-                    <tr className={combo ? '' : 'border-b border-zinc-900'} data-testid="dutch-copied-row">
-                      <td colSpan={7} className="pb-2 pl-4">
+                  {toMake && (
+                    <tr className={combo ? '' : 'border-b border-zinc-900'} data-testid={copied ? 'dutch-copied-row' : 'dutch-result-row'}>
+                      <td colSpan={edit ? 8 : 7} className="pb-2 pl-4">
                         <div className="flex flex-wrap items-center gap-2 text-xs">
-                          {copied.results && (
-                            <>
+                          <span className="text-zinc-400">Result</span>
                               <ResultSelect value={r.result ?? 'pending'} results={results} label={`Selection ${i + 1} result`} onChange={(v) => setD((x) => setSplitResult(x, i, v))} />
-                              {r.result === 'cash-out' && <input className="field w-28 py-0.5 text-xs" inputMode="decimal" value={r.cashout ?? ''} onChange={(e) => setRow(i, { cashout: e.target.value })} placeholder="Cashed out" aria-label={`Selection ${i + 1} cash-out amount`} />}
+                              {r.result === 'cash-out' && <input className="field w-28 py-0.5 text-xs" inputMode="decimal" value={rowsNow[i]!.cashout ?? ''} onChange={(e) => setRow(i, { cashout: e.target.value, paid: undefined })} placeholder="Cashed out" aria-label={`Selection ${i + 1} cash-out amount`} />}
                               {!combo && <HowItWent leg={r.legs[0]!} result={r.result ?? 'pending'} label={`Selection ${i + 1}`} onChange={(p) => setLeg(i, 0, p)} />}
-                            </>
-                          )}
+                          {!combo && <KnownLine typed={read.rows[i]!.legs[0]} known={known.rows[i]![0]} />}
+                          {copied && (
+                            <>
                           <span className="w-44">
                             <Autocomplete className="field py-0.5 text-xs" value={r.label ?? ''} onChange={(v) => setRow(i, { label: v })} getSuggestions={(q) => suggestFor('label', q, d.sport)} placeholder="Label" aria-label={`Selection ${i + 1} label`} />
                           </span>
                           {r.label?.trim() && <input className="field w-56 py-0.5 text-xs" value={r.labelWhy ?? ''} maxLength={200} onChange={(e) => setRow(i, { labelWhy: e.target.value })} placeholder="Why this label" aria-label={`Selection ${i + 1} label why`} />}
                           <ReasonsBox label={r.label ?? ''} value={r.labelReasons ?? []} onChange={(v) => setRow(i, { labelReasons: v })} name={`Selection ${i + 1} reasons`} />
                           <InjuryBox label={r.label ?? ''} value={r.labelInjury ?? null} onChange={(v) => setRow(i, { labelInjury: v })} fill={false} on={() => drawn().slice(i, i + 1)} name={`Selection ${i + 1} injury details`} />
+                            </>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -582,10 +594,11 @@ function Body() {
                           </>
                         )}
                         <td colSpan={2} className="py-1 pl-3 text-zinc-500">
-                          {copied?.results && <LegResult leg={l} label={`Selection ${i + 1} leg ${k + 1}`} onResult={(v) => setD((x) => setCopiedLegResult(x, i, k, v))} onChange={(p) => setLeg(i, k, p)} />}
+                          {toMake && <LegResult leg={l} label={`Selection ${i + 1} leg ${k + 1}`} onResult={(v) => setD((x) => setCopiedLegResult(x, i, k, v))} onChange={(p) => setLeg(i, k, p)} />}
+                          {toMake && <KnownLine typed={read.rows[i]!.legs[k]} known={known.rows[i]![k]} />}
                           {d.shared.length > 0 && k === r.legs.length - 1 ? `+ shared: ${d.shared.map((x) => x.selection).join(', ')}` : ''}
                         </td>
-                        {partCell(`Selection ${i + 1} leg ${k + 1}`, l, (p) => setLeg(i, k, p))}
+                        {partCell(`Selection ${i + 1} leg ${k + 1}`, l, picks.market.rows[i]![k]!, (p) => setLeg(i, k, p))}
                         {pickCells(`Selection ${i + 1} leg ${k + 1}`, `${i}.${k}`, { game: picks.game.rows[i]![k]!, market: picks.market.rows[i]![k]! }, l, (p) => setLeg(i, k, p))}
                         {edit && <td />}
                       </tr>
@@ -605,10 +618,11 @@ function Body() {
                   {edit ? <EditOdds small value={l.odds} onValue={(n) => setShared(k, { odds: n })} label={`Shared leg ${k + 1} odds`} allowEmpty /> : l.odds != null ? formatOdds(l.odds) : ''}
                 </td>
                 <td colSpan={2} className="py-1 pl-3 text-zinc-500">
-                  {copied?.results && <LegResult leg={l} label={`Shared leg ${k + 1}`} onResult={(v) => setD((x) => setCopiedLegResult(x, null, k, v))} onChange={(p) => setShared(k, p)} />}
+                  {!edit && <LegResult leg={l} label={`Shared leg ${k + 1}`} onResult={(v) => setD((x) => setCopiedLegResult(x, null, k, v))} onChange={(p) => setShared(k, p)} />}
+                  <KnownLine typed={read.shared[k]} known={known.shared[k]} />
                   on every bet
                 </td>
-                {partCell(`Shared leg ${k + 1}`, l, (p) => setShared(k, p), true)}
+                {partCell(`Shared leg ${k + 1}`, l, picks.market.shared[k]!, (p) => setShared(k, p), true)}
                 {pickCells(`Shared leg ${k + 1}`, `s${k}`, { game: picks.game.shared[k]!, market: picks.market.shared[k]! }, l, (p) => setShared(k, p))}
                 {edit && <td />}
               </tr>
@@ -651,8 +665,8 @@ function Body() {
         </table>
         <p className="text-xs text-zinc-500">
           {totalEditable && 'Set the total stake (money, or units like 10u): each split gets the share that makes every selection return the same. '}
-          {edit && 'Saving updates the bets in place: results already set stay. A removed split deletes its bet; an added split is a new pending bet. '}
-          Each selection is saved as its own {copied?.results ? '' : 'pending '}bet (a selection with legs as a combination bet at its total odds), linked as one dutch. A book, game or market you pick is copied to the rows below
+          {edit && 'Saving updates the bets in place: results already set stay. A removed split deletes its bet; an added split is a new bet. '}
+          Each selection is saved as its own bet, with the result set here (a selection with legs as a combination bet at its total odds), linked as one dutch. A book, game or market you pick is copied to the rows below
           it until you change those. The part of the game is on every split, not on a shared leg, until you change it on one. The market follows the selections until you type one.
         </p>
 
@@ -710,7 +724,7 @@ function Body() {
 const LEG_RESULTS: Result[] = ['pending', 'won', 'lost', 'void'];
 const NOTE_LABEL = { preAnalysis: 'Pre', liveAnalysis: 'Live', postAnalysis: 'Post' } as const;
 
-// BT-198: how a copied split or leg went, his to change
+// BT-198, BT-353: how a split or leg went, his to change
 function ResultSelect({ value, results, label, onChange }: { value: Result; results: readonly Result[]; label: string; onChange(r: Result): void }) {
   return (
     <select className="field w-28 py-0.5 text-xs" value={value} onChange={(e) => onChange(e.target.value as Result)} aria-label={label}>
@@ -726,7 +740,7 @@ function ResultSelect({ value, results, label, onChange }: { value: Result; resu
 function HowItWent({ leg, result, label, onChange }: { leg: DraftLeg; result: Result; label: string; onChange(patch: Partial<DraftLeg>): void }) {
   return (
     <>
-      <input className="field w-28 py-0.5 text-xs" value={leg.actual ?? ''} onChange={(e) => onChange({ actual: e.target.value })} placeholder="What happened" aria-label={`${label} what happened`} />
+      <input className="field w-28 py-0.5 text-xs" value={leg.actual ?? ''} onChange={(e) => onChange({ actual: e.target.value, actualHeld: true })} placeholder="What happened" aria-label={`${label} what happened`} />
       <OvertimePicker value={leg.overtime ?? null} result={result} name={label} onChange={(overtime) => onChange({ overtime })} />
     </>
   );
