@@ -39,7 +39,8 @@ import { SAVED_NOTICE_MS, savedText } from '@/lib/cards';
 import type { BetSource } from '@/lib/betSource';
 import type { Swap } from '@/lib/splitShot';
 import { betChanges, legFromBet, legsTouched, undoChanges } from '@/lib/ppBets';
-import { applyChange, settlePatch, type SettleChange } from '@/lib/settle';
+import { applyChange, beforeOf, settlePatch, type SettleChange } from '@/lib/settle';
+import { ALSO_SET, alsoText, fillChanges, resultFills } from '@/lib/samePick';
 import { dutchLadders as laddersOfDutches, withLadderWins } from '@/lib/ladderMoney';
 import type { SecondCopy } from '@/lib/secondCopy';
 import type { CopiedFrom } from '@/lib/copyBet';
@@ -150,6 +151,12 @@ export interface SpotAsk {
   legs?: Bet['legs'];
 }
 
+/** BT-336: the other bets a result was set on too. */
+export interface AlsoSet {
+  said: string;
+  revert(): void;
+}
+
 interface AppCtx {
   /** BT-212: the question open now, and asking it (null = cancelled); `useTwice` is the way to use it. */
   bothAsk: BothAsk | null;
@@ -201,6 +208,8 @@ interface AppCtx {
   undoGroup<T>(label: string, key: string | undefined, fn: () => Promise<T>): Promise<T>;
   /** BT-224: an undoGroup for a save that may have typed what happened: the other bets on the same thing take the number, in the same step (src/lib/sameActual.ts). */
   shareActuals<T>(label: string, key: string | undefined, fn: () => Promise<T>): Promise<T>;
+  /** BT-336: runs what sets results, then sets Won / Lost / Void on every other open bet and leg on the same pick (src/lib/samePick.ts). What to say of it and how to take it back; null when there was none. */
+  settleAlso(fn: () => void): AlsoSet | null;
   /** Undoes the last step (and says so); returns it, so a page can select its row again. */
   undo(): UndoStep | undefined;
   lastUndo: UndoStep | undefined;
@@ -638,9 +647,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [, setUndoTick] = useState(0);
   const [history] = useState(() => new UndoHistory(() => setUndoTick((t) => t + 1)));
   // a toast right after an undo step was added offers Undo
+  // BT-336: what a save set on other bets, for the notice that follows it
+  const alsoSaid = useRef({ text: '', at: 0 });
   const notify = useCallback(
-    (text: string, kind: 'ok' | 'error' = 'ok', undoable?: boolean) =>
-      setToast({ text, kind, id: Date.now(), undoable: undoable ?? (kind === 'ok' && Date.now() - history.recordedAt < 1500) }),
+    (text: string, kind: 'ok' | 'error' = 'ok', undoable?: boolean) => {
+      const also = kind === 'ok' && Date.now() - alsoSaid.current.at < 1500 ? ` · ${alsoSaid.current.text}` : '';
+      if (also) alsoSaid.current = { text: '', at: 0 };
+      setToast({ text: `${text}${also}`, kind, id: Date.now(), undoable: undoable ?? (kind === 'ok' && Date.now() - history.recordedAt < 1500) });
+    },
+    [history],
+  );
+  /** A bet the server banked: said after a notice that names the other bets settled, never in its place. */
+  const notifyBanked = useCallback(
+    (b: Bet) => {
+      const text = `Banked: ${describe(b)}, ready for its next leg`;
+      setToast((t) => (t?.kind === 'ok' && t.text.includes(ALSO_SET) ? { ...t, text: `${t.text} · ${text}`, id: Date.now() } : { text, kind: 'ok', id: Date.now(), undoable: Date.now() - history.recordedAt < 1500 }));
+    },
     [history],
   );
   const notifyAction = useCallback((text: string, action: { label: string; run(): void }) => {
@@ -811,8 +833,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (no) throw no.reason;
         if (!bet) throw new Error('Not saved');
         // BT-87: the server banked it on its win ("Bank it if it wins"); BT-116: a dutch's won split
-        if (before && bet.bankOnWin && bet.banked && !before.banked) notify(`Banked: ${describe(bet)}, ready for its next leg`);
-        for (const x of newlyBanked) notify(`Banked: ${describe(x)}, ready for its next leg`);
+        if (before && bet.bankOnWin && bet.banked && !before.banked) notifyBanked(bet);
+        for (const x of newlyBanked) notifyBanked(x);
         return bet;
       } catch (e) {
         failed = true;
@@ -820,7 +842,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         throw e;
       }
     },
-    [notify, updates, write, history, offerResult, nowMarked],
+    [notify, notifyBanked, updates, write, history, offerResult, nowMarked],
   );
   useEffect(() => {
     updateRef.current = update;
@@ -853,6 +875,25 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return step;
   }, [history, notify]);
   const undoGroup = useCallback(<T,>(label: string, key: string | undefined, fn: () => Promise<T>) => history.group(label, key, fn), [history]);
+  const settleAlso = useCallback(
+    (fn: () => void, was = betsRef.current): AlsoSet | null => {
+      fn();
+      const now = betsRef.current;
+      const changes = fillChanges(now, resultFills(was, now, nba.teams, sameNames));
+      if (!changes.length) return null;
+      const before = beforeOf(now, changes);
+      const apply = (cs: SettleChange[]) => {
+        for (const c of cs) {
+          // BT-212: an edit of a bet has reached its twin already
+          const b = betsRef.current.find((x) => x.id === c.id);
+          if (b && (b.result !== c.result || c.legs?.some((l, i) => l.result !== b.legs[i]?.result))) void update(c.id, settlePatch(c)).catch(() => undefined);
+        }
+      };
+      apply(changes);
+      return { said: alsoText(changes.map((c) => describe(now.find((b) => b.id === c.id)!))), revert: () => apply(before) };
+    },
+    [update, nba.teams, sameNames],
+  );
   const shareActuals = useCallback(
     <T,>(label: string, key: string | undefined, fn: () => Promise<T>) =>
       history.group(label, key, async () => {
@@ -869,9 +910,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
             return update(bet.id, { legs: bet.legs.map((l, i) => (i === f.index ? { ...l, actual: f.actual } : l)) }, {}).catch(() => undefined);
           }),
         );
+        const also = settleAlso(() => undefined, was);
+        if (also) {
+          history.record({ label, key, revert: also.revert });
+          alsoSaid.current = { text: also.said, at: Date.now() };
+        }
         return out;
       }),
-    [history, update, nba.teams, sameNames],
+    [history, update, settleAlso, nba.teams, sameNames],
   );
   const ungroupDutch = useCallback(
     async (bets: Bet[]) => {
@@ -1296,9 +1342,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
       };
       const changes = changed.map((b): SettleChange => ({ id: b.id, result: b.result, cashout: b.cashout, ...(b.type === 'combination' ? { legs: b.legs, odds: b.odds, fullOdds: b.fullOdds ?? null } : {}) }));
       const back = undoChanges(before, changes);
-      apply(changes);
-      const label = changed.length === 1 ? `Also marked on your bet: ${describe(changed[0]!)}` : `Also marked on your ${changed.length} bets`;
-      history.record({ label, key: keyOf(changed[0]!, before), revert: () => apply(back) });
+      const also = settleAlso(() => apply(changes));
+      const label = `${changed.length === 1 ? `Also marked on your bet: ${describe(changed[0]!)}` : `Also marked on your ${changed.length} bets`}${also ? ` · ${also.said}` : ''}`;
+      history.record({
+        label,
+        key: keyOf(changed[0]!, before),
+        revert: () => {
+          also?.revert();
+          apply(back);
+        },
+      });
       return notify(label);
     }
     for (const id of new Set(o.refs.map((r) => r.batch))) {
@@ -1831,6 +1884,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     recordUndo,
     undoGroup,
     shareActuals,
+    settleAlso,
     undo,
     lastUndo,
     importExport,

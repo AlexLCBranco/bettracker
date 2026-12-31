@@ -436,8 +436,8 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
             await drop();
             return bet;
           });
-    /** BT-224: with a number typed for what happened, the other bets on the same thing take it in the same undo step. */
-    const sharing = (label: string, key: string | undefined, fn: () => Promise<Bet>) => (v.value.legs.some((l, i) => l.actual?.trim() && l.actual !== editing?.legs[i]?.actual) ? shareActuals(label, key, fn) : fn());
+    /** BT-224: with a number typed for what happened, the other bets on the same thing take it in the same undo step; BT-336: and a result set on an edited one. */
+    const sharing = (label: string, key: string | undefined, fn: () => Promise<Bet>) => (v.value.legs.some((l, i) => l.actual?.trim() && l.actual !== editing?.legs[i]?.actual) || (editing && (v.value.result !== editing.result || v.value.legs.some((l, i) => l.result !== editing.legs[i]?.result))) ? shareActuals(label, key, fn) : fn());
     const placing = (fn: () => Promise<Bet>) =>
       !planned.length
         ? offPlan.take(what, fn)

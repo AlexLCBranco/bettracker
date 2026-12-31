@@ -28,7 +28,7 @@ const SKIP_NOTE = 'dutches, combinations with leg results, rollovers and ladders
  * Every action is ONE undo step (Ctrl+Z, or Undo in the note shown after it).
  */
 export function BulkBar({ rows, rollover, clear, fmt }: { rows: BetRow[]; rollover: Rollover; clear(): void; fmt(n: number, signed?: boolean): string }) {
-  const { update, remove, dropLadderSeed, undoGroup, notify, askBoth, suggestFor, listFor, units } = useApp();
+  const { update, remove, dropLadderSeed, undoGroup, recordUndo, settleAlso, notify, askBoth, suggestFor, listFor, units } = useApp();
   const [mode, setMode] = useState<null | 'label' | 'date' | 'book' | 'ladder' | 'spot'>(null);
   const [text, setText] = useState('');
   const [note, setNote] = useState('');
@@ -78,13 +78,21 @@ export function BulkBar({ rows, rollover, clear, fmt }: { rows: BetRow[]; rollov
     const skip = skipped ? ` · ${skipped} skipped: ${SKIP_NOTE}` : '';
     setNote(skipped ? `${skipped} skipped: ${SKIP_NOTE}` : '');
     if (!ok.length) return notify(`Nothing to settle in bulk${skip}`, 'error');
-    await run(`${RESULT_LABEL[r]}: ${ok.length} ${ok.length === 1 ? 'bet' : 'bets'}${skip}`, () =>
-      Promise.all(
-        ok.flatMap((b) =>
-          betResultChanges([b], b, r).map((c) => update(c.id, settlePatch(c), {}).catch(() => undefined)),
-        ),
-      ),
-    );
+    const label = `${RESULT_LABEL[r]}: ${ok.length} ${ok.length === 1 ? 'bet' : 'bets'}${skip}`;
+    let said = '';
+    await undoGroup(label, undefined, async () => {
+      let saves: Promise<unknown>[] = [];
+      // BT-336: the same picks on bets that are not ticked too
+      const also = settleAlso(() => {
+        saves = ok.flatMap((b) => betResultChanges([b], b, r).map((c) => update(c.id, settlePatch(c), {}).catch(() => undefined)));
+      });
+      if (also) {
+        recordUndo({ label, revert: also.revert });
+        said = ` · ${also.said}`;
+      }
+      await Promise.all(saves);
+    });
+    notify(`${label}${said}`);
   };
 
   const apply = async () => {

@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-31
+- BT-336 — Settling a pick settles the same pick everywhere (v0.378.0)
+  Won, Lost or Void on a bet or leg is set on every other open bet and leg on that same pick; the notice names them and one Undo takes it all back.
 - BT-335 — A loud warning on a spot you keep losing (v0.377.0)
   The panel shows how you did on the open bet’s spot in the last 30 days, and turns red with "You fall for it every time. STOP." when you win it less than its odds need (from 5 settled picks); the bet window says the same as soon as you pick that spot, and never stops the save.
 - BT-334 — Analytics: your record by spot (v0.376.0)

@@ -64,7 +64,7 @@ const ACTION_LABEL = (a: DutchRowAction, bets: Bet[]) =>
  * `restored(key)` after an undo (to select that row again).
  */
 export function useSettle({ settled, restored }: { settled(key: string): void; restored(key: string): void }): Settler {
-  const { bets: allBets, update, notify, recordUndo, undoGroup, undo: undoLast, lastUndo } = useApp();
+  const { bets: allBets, update, notify, recordUndo, undoGroup, settleAlso, undo: undoLast, lastUndo } = useApp();
   const twice = useTwice();
   // BT-197: the splits of the ladder's dutch a bet is in, as they are saved
   const rungOf = (b: Bet) => (b.rolloverId && b.dutchId && b.ladder ? (dutchRungOf(allBets.filter((x) => x.rolloverId === b.rolloverId), b.id) ?? []) : []);
@@ -80,22 +80,25 @@ export function useSettle({ settled, restored }: { settled(key: string): void; r
   const apply = (changes: SettleChange[]) => {
     for (const c of changes) void update(c.id, settlePatch(c)).catch(() => undefined);
   };
-  const push = (step: SettleStep, key: string, label: string) => {
-    apply(step.changes);
-    const before = step.state.undo.at(-1)!.before;
-    recordUndo({ label, key, revert: () => apply(before) });
+  /** Saves them, and the same result on the other bets on the pick (BT-336): one undo step. */
+  const settle = (changes: SettleChange[], before: SettleChange[], key: string, said: string) => {
+    const also = settleAlso(() => apply(changes));
+    const label = also ? `${said} · ${also.said}` : said;
+    recordUndo({
+      label,
+      key,
+      revert: () => {
+        also?.revert();
+        apply(before);
+      },
+    });
     notify(label);
     settled(key);
   };
+  const push = (step: SettleStep, key: string, label: string) => settle(step.changes, step.state.undo.at(-1)!.before, key, label);
 
   /** Saves changes made outside the settle queue functions, with their undo. */
-  const pushChanges = (bets: Bet[], changes: SettleChange[], key: string, label: string) => {
-    const before = beforeOf(bets, changes);
-    apply(changes);
-    recordUndo({ label, key, revert: () => apply(before) });
-    notify(label);
-    settled(key);
-  };
+  const pushChanges = (bets: Bet[], changes: SettleChange[], key: string, label: string) => settle(changes, beforeOf(bets, changes), key, label);
 
   return {
     settleBet(b, r, cashout = null, group = [b]) {

@@ -30,19 +30,6 @@ A batch from the owner (2026-12-29, Claude chat, 27 numbered notes with pictures
 
 A batch from the owner (2026-12-31, Claude chat, 24 numbered notes with pictures of his live apps; the bettracker ones are below, each with its number in that list). His words are in quotes. Pictures are not in the repo: what they showed is written in each item. Choices he made in the chat are written as decided; what Claude chat chose alone is under "Chosen in Claude chat, not yet confirmed by the owner" in the item.
 
-### BT-336 — Settling a pick settles the same pick everywhere
-**In short:** W / L / V on a leg or a bet is also set on every other open bet or leg on that same pick, with one Undo.
-**Batch:** A
-**Why (owner, 2026-12-31, note 1, "i pressed w for that brighton g and the website didnt auto select w for the other brighton g wassup with that is that not built yet?"):** the picture showed two rollovers, "Brunson 6 4q pts + Brighton G" (Won) and "Morant 10 2h pts + Brighton G" (Pending): W on the first one's "Brighton G" leg left the second one's "Brighton G" pending. Today only a dutch's shared leg is set on every split (`BetTable.tsx`, the comment at "the same pick on the other splits of its dutch"); BT-224 copies the typed number, not the result.
-**What:**
-1. Same pick = same player or team, stat or market, game, part of game, line and side, the test BT-224 uses plus the line (a different line can end differently, so it is never touched).
-2. Setting Won, Lost or Void on a bet or on a leg (rollover leg, dutch split, ladder rung, combination leg) sets the same result on every other bet and leg on that pick that is still pending. A row that already has a result keeps it.
-3. A toast names them: "Also set on 1 more: Morant 10 2h pts + Brighton G", with Undo; one Ctrl+Z takes the whole set back. Each touched bet then follows its own rules (a rollover moves on or dies, a dutch counts its splits, BT-87 banks).
-4. A cash-out is never copied: it belongs to one ticket.
-**Chosen in Claude chat, not yet confirmed by the owner:** it is set by itself with an Undo, not asked first (he said "auto select").
-**Tests:** unit: the same-pick finder with a different line, a different part of game and an already settled row. e2e: two rollovers sharing "Brighton G", W on one leg sets both and shows the toast; Undo clears both.
-**Estimate:** build ~35 min · suite ~3 min
-
 ### BT-337 — Football bets on a half: the form speaks football, with the scoreline
 **In short:** On a football bet the "Had coming in" and "What happened" boxes take a scoreline ("1-0") and their hints stop talking about points.
 **Batch:** A
