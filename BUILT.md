@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-31
+- BT-345 — Day panel: final scores on a day that is over (v0.385.0)
+  On a past day each finished game in the panel’s list shows its final score, the winner’s brighter; a click on it opens the game on Hoops Junkie or Sofascore.
 - The "had" question no longer promises that the WRONG INFO mark goes away by itself (v0.384.1)
   It says how to take the mark off instead: "Wrong info…" in the bet’s menu.
 - BT-342 — "WRONG INFO": a bet placed on a number that was not true (v0.384.0)

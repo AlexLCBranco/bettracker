@@ -3,6 +3,7 @@
 import { useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Meetings } from '@/lib/meetings';
 import { startTime, type RailGame, type RailLine } from '@/lib/dayRail';
+import type { RailScore } from '@/lib/railScore';
 import { b2bTitle, restWords, shownRest, stretchTitle } from '@/lib/teamNights';
 import { b2bLook, CHIP, meetingLook, restLook, stretchLook, TV_LOOK } from './markLooks';
 import { MarkContext, type MarkKind } from './MarkPopups';
@@ -37,6 +38,27 @@ export function RailTime({ g, teams, meeting }: { g: Pick<RailGame, 'start' | 'n
         </span>
       )}
     </span>
+  );
+}
+
+/** BT-345: a finished game's two scores, each on its team's line, one link; the winner's brighter. Its place is the 22px left free before the bets' 40. */
+export function FinalScore({ s }: { s: RailScore }) {
+  return (
+    <a
+      href={s.url}
+      target="_blank"
+      rel="noopener noreferrer"
+      title={s.title}
+      aria-label={s.title}
+      className="absolute right-[52px] top-1/2 flex min-w-[22px] -translate-y-1/2 flex-col rounded text-right text-xs leading-5 tabular-nums hover:bg-zinc-700 hover:underline"
+      data-testid="rail-score"
+    >
+      {s.points.map((n, i) => (
+        <span key={i} className={s.winner === i ? 'font-semibold text-zinc-50' : s.winner == null ? 'text-zinc-300' : 'text-zinc-500'} data-winner={s.winner === i || undefined}>
+          {n}
+        </span>
+      ))}
+    </a>
   );
 }
 

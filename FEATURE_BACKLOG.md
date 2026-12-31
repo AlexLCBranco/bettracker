@@ -57,18 +57,6 @@ A batch from the owner (2026-12-31, Claude chat, 24 numbered notes with pictures
 **Tests:** unit: the transfer and its undo, the floor, the day totals before and after. e2e: a 0,9u cash-out covered from a 1,50 banked win gives "Even · covered 0,1u" and a banked win at 1.40.
 **Estimate:** build ~50 min · suite ~3 min
 
-### BT-345 — Day panel: final scores on a day that is over
-**In short:** On a past day, each game in the day panel's list shows its final score, and the score opens the game on Hoops Junkie or Sofascore.
-**Batch:** D
-**Why (owner, 2026-12-31, note 8, "put scores for finished game here only finished games when the days over no live stuff with clickable scores directing to either hoopsjunkie or sofascore"):** the picture showed the day panel for Mon 28 Dec (NBA Slate ↗, Football Slate ↗, "So far −3u", then Pelicans @ Raptors, Cavaliers @ Celtics, Warriors @ Suns, Timberwolves @ Nuggets with their chips and "1 bet" / "3 bets"), with no score anywhere.
-**What:**
-1. Where: the games list of the day panel (`DayRail.tsx`, lines drawn by `RailTeams.tsx`).
-2. Only when the app's day is over (after its 5h turn, BT-43) and the game is final: each team's line ends with its points or goals, the winner's in the brighter colour. No score, no clock and no "LIVE" on today's panel: nothing live is added by this item.
-3. The two scores are one link: an NBA game opens its Hoops Junkie page, a football match its Sofascore page (the links BT-42 and BT-153 already build), in a new tab.
-4. The chips and the "n bets" mark keep their columns: the score takes a fixed column of its own before "n bets", so nothing moves between a day with scores and a day without.
-**Tests:** e2e: a past day with a final NBA game and a final football match shows both scores with the right links; today's panel shows none.
-**Estimate:** build ~30 min · suite ~3 min
-
 ### BT-346 — Day panel: where the TV tag sits
 **In short:** The TV tag moves up beside the game's time when that keeps every column where it is; if it cannot, the game gets a green left edge and the tag goes to the right.
 **Batch:** D

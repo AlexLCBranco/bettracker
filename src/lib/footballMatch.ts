@@ -23,7 +23,7 @@ const shift = (iso: string, days: number) => {
 };
 
 /** Whether a side as typed is this team: one of its names, or (`start`) the first words of one ("Inter" of "Inter Milan"). */
-const isTeam = (typed: string, names: string[], start: boolean) => names.some((n) => n === typed || (start && n.startsWith(`${typed} `)));
+export const isTeam = (typed: string, names: string[], start: boolean) => names.some((n) => n === typed || (start && n.startsWith(`${typed} `)));
 
 /**
  * Both teams must be the match's, in any order, on the bet's game date; then the day before and the day after are tried,

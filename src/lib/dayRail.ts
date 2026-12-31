@@ -137,6 +137,8 @@ export interface RailGame {
   sport: RailSport | null;
   /** Null for a game that is not in the NBA schedule. */
   nba: RailNba | null;
+  /** footykit's id of a starred match. */
+  match?: string;
 }
 
 const startOf = (g: NbaGame | null, schedule: NbaSchedule) => (g && schedule.games.find((x) => x[0] === g.id)?.[4]) || '';
@@ -170,9 +172,10 @@ export function railGames(date: string, bets: Bet[], schedule: NbaSchedule, inde
       sport: football || match ? 'Football' : nba ? 'NBA' : null,
       bets: g.hasBet ? countRows(mine.filter((b) => b.legs.some((l) => gameMatchKey(l.game) === g.key))).count : 0,
       nba: nbaOf(nba, g.name, schedule, index),
+      ...(match && { match: match.id }),
     };
   });
-  const rest = slate.filter((m) => !listed.has(m)).map((m): RailGame => ({ key: m.key, name: m.name, start: m.start, sport: 'Football', bets: 0, nba: null }));
+  const rest = slate.filter((m) => !listed.has(m)).map((m): RailGame => ({ key: m.key, name: m.name, start: m.start, sport: 'Football', bets: 0, nba: null, match: m.id }));
   return [...games, ...rest].sort((a, b) => (a.start && b.start ? a.start.localeCompare(b.start) : a.start ? -1 : b.start ? 1 : 0));
 }
 

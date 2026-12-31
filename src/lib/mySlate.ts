@@ -18,15 +18,33 @@ interface FootballTeam {
   abbr: string;
 }
 
+/** `t`: the kick-off (UTC); `tbd`: its hour is not decided; `h`, `a`: the home and away team's ids; `c`: its competition. */
+export interface SnapshotMatch {
+  id: string;
+  t: string;
+  tbd?: 1;
+  h: string;
+  a: string;
+  c?: string;
+  /** "post" = played to the end; the goals are final only then. */
+  st?: string;
+  hs?: number;
+  as?: number;
+  /** The kicks of a shootout. */
+  hp?: number;
+  ap?: number;
+}
+
 /** The part of footykit's snapshot (its src/data/snapshot.ts) read here. */
 export interface FootballSnapshot {
   teams: Record<string, FootballTeam>;
-  /** `t`: the kick-off (UTC); `tbd`: its hour is not decided; `h`, `a`: the home and away team's ids; `c`: its competition. */
-  matches: { id: string; t: string; tbd?: 1; h: string; a: string; c?: string }[];
+  matches: SnapshotMatch[];
   comps?: Record<string, { name: string }>;
 }
 
 export interface SlateMatch {
+  /** footykit's match id. */
+  id: string;
   key: string;
   /** "Flamengo x Palmeiras". */
   name: string;
@@ -64,7 +82,7 @@ export function slateMatches(snapshot: FootballSnapshot | null, picks: string[] 
     const [home, away] = [snapshot.teams[m.h], snapshot.teams[m.a]];
     if (!home || !away) return [];
     const name = showGame(`${(home.short || home.name).trim()} vs ${(away.short || away.name).trim()}`, 'football');
-    return [{ key: gameMatchKey(name), name, start: m.tbd ? '' : new Date(t).toISOString(), teams: [home, away].flatMap((x) => [x.name, x.short, x.abbr]).filter(Boolean).map(normalize), ...leagueMark(snapshot.comps?.[m.c ?? '']?.name) }];
+    return [{ id: m.id, key: gameMatchKey(name), name, start: m.tbd ? '' : new Date(t).toISOString(), teams: [home, away].flatMap((x) => [x.name, x.short, x.abbr]).filter(Boolean).map(normalize), ...leagueMark(snapshot.comps?.[m.c ?? '']?.name) }];
   });
 }
 

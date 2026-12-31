@@ -23,9 +23,10 @@ import { formatMoney, ownProfit, profitMoney } from '@/lib/money';
 import { groupTags } from '@/lib/occasion';
 import { pickForm } from '@/lib/planForm';
 import { notPlaced } from '@/lib/plannedBets';
+import { finalScores, type RailScore } from '@/lib/railScore';
 import { chainSummary } from '@/lib/rollover';
 import { shotLine } from '@/lib/shotRow';
-import { tidyText } from '@/lib/tidy';
+import { isFootball, tidyText } from '@/lib/tidy';
 import type { Bet, Money } from '@/lib/types';
 import { formatUnits } from '@/lib/units';
 import { whyText } from '@/lib/labelReasons';
@@ -41,7 +42,7 @@ import { RAIL, useRailTop } from './railRoom';
 import { DayStakes } from './DayStakes';
 import { GameBets, MeetingBets } from './GameBets';
 import { intoList, MarkContext, MarkPopups, type ListKind } from './MarkPopups';
-import { RailTeams, RailTime } from './RailTeams';
+import { FinalScore, RailTeams, RailTime } from './RailTeams';
 import { WatchButtons } from './Watched';
 import { watchGames, watchKey } from '@/lib/watched';
 import { ConfidenceMark } from './Confidence';
@@ -106,7 +107,7 @@ export function DayRail({ bets, open, onClose, onOpen, game, onGame }: { bets: B
 }
 
 function Day({ bets: saved, date, onDate, game, onGame }: { bets: Bet[]; date: string; onDate(d: string): void; game: string | null; onGame(g: GamePick | null): void }) {
-  const { bets: all, nba, names, plannedBets, dayNotes, openNew } = useApp();
+  const { bets: all, nba, names, plannedBets, dayNotes, gameLinks, openNew } = useApp();
   const popups = useContext(MarkContext);
   const today = todayISO();
   const now = date === today;
@@ -115,10 +116,14 @@ function Day({ bets: saved, date, onDate, game, onGame }: { bets: Bet[]; date: s
   const bets = useMemo(() => onTheirNights(saved, nba.schedule, nba.teams), [saved, nba]);
   const betDays = useMemo(() => new Set(bets.map((b) => b.gameDate || b.placedDate)), [bets]);
   const money = useMemo(() => dayMoney(betsOfDay(bets, date)), [bets, date]);
-  const slate = useMySlate(date);
+  const onDay = useMemo(() => bets.filter((b) => (b.gameDate || b.placedDate) === date), [bets, date]);
+  const slate = useMySlate(date, onDay.some((b) => b.legs.some((l) => isFootball(l.sport))));
+  const findMatch = useFindMatch(onDay);
   const [hidden, flip] = useHiddenSports();
   const every = useMemo(() => railGames(date, bets, nba.schedule, nba.teams, names, slate.matches), [date, bets, nba, names, slate.matches]);
   const { games, chips } = useMemo(() => shownGames(every, hidden), [every, hidden]);
+  // BT-345: final scores, on a day that is over only
+  const scores = useMemo(() => (date < today ? finalScores(every, date, { bets: onDay, schedule: nba.schedule, snapshot: slate.snapshot, find: findMatch, links: gameLinks }) : new Map<string, RailScore>()), [date, today, every, onDay, nba, slate.snapshot, findMatch, gameLinks]);
   // BT-326: of any kind of money, whatever the money switch shows
   const meetings = useMemo(() => {
     const found = every.flatMap((g) => {
@@ -215,32 +220,39 @@ function Day({ bets: saved, date, onDate, game, onGame }: { bets: Bet[]; date: s
           {games.map((g) => {
             const on = game === g.key;
             const lines = railLines(g);
+            const score = scores.get(g.key);
             return (
               <li key={g.key} className="flex items-center">
-                <button
-                  type="button"
-                  className={`flex min-w-0 flex-1 items-center gap-2 rounded px-1.5 py-1 text-left ${on ? 'bg-sky-500/25 text-sky-100' : 'hover:bg-zinc-800'}`}
-                  aria-pressed={on}
-                  title={on ? 'Show every bet again' : `Show only the bets on ${g.name}`}
-                  onClick={() => onGame(on ? null : { key: g.key, game: g.name })}
-                  // BT-272: the keyboard's way to the chip's pop-up, and with ↓ into it
-                  onFocus={(e) => {
-                    const chip = e.currentTarget.querySelector<HTMLElement>('[data-testid=rail-game-bets]');
-                    if (chip && e.currentTarget.matches(':focus-visible')) popups?.show(chip, { game: g.key, team: '', kind: 'bets' });
-                  }}
-                  onBlur={() => popups?.leave()}
-                  onKeyDown={intoList}
-                  data-testid="rail-game"
-                  data-game={g.key}
-                >
-                  <RailTime g={g} teams={lines.length > 0} meeting={meetings.get(g.key)} />
-                  <RailTeams lines={lines} name={g.name} className={g.bets ? 'text-zinc-100' : 'text-zinc-400'} />
-                  {g.bets > 0 && (
-                    <span className="shrink-0 rounded-full bg-emerald-500/20 px-1.5 text-xs font-semibold text-emerald-200" title="" data-mark="" onMouseEnter={(e) => popups?.show(e.currentTarget, { game: g.key, team: '', kind: 'bets' })} onMouseLeave={() => popups?.leave()} data-testid="rail-game-bets">
-                      {g.bets} {g.bets === 1 ? 'bet' : 'bets'}
+                <div className="relative flex min-w-0 flex-1">
+                  <button
+                    type="button"
+                    className={`flex min-w-0 flex-1 items-center gap-2 rounded px-1.5 py-1 text-left ${on ? 'bg-sky-500/25 text-sky-100' : 'hover:bg-zinc-800'}`}
+                    aria-pressed={on}
+                    title={on ? 'Show every bet again' : `Show only the bets on ${g.name}`}
+                    onClick={() => onGame(on ? null : { key: g.key, game: g.name })}
+                    // BT-272: the keyboard's way to the chip's pop-up, and with ↓ into it
+                    onFocus={(e) => {
+                      const chip = e.currentTarget.querySelector<HTMLElement>('[data-testid=rail-game-bets]');
+                      if (chip && e.currentTarget.matches(':focus-visible')) popups?.show(chip, { game: g.key, team: '', kind: 'bets' });
+                    }}
+                    onBlur={() => popups?.leave()}
+                    onKeyDown={intoList}
+                    data-testid="rail-game"
+                    data-game={g.key}
+                  >
+                    <RailTime g={g} teams={lines.length > 0} meeting={meetings.get(g.key)} />
+                    <RailTeams lines={lines} name={g.name} className={g.bets ? 'text-zinc-100' : 'text-zinc-400'} />
+                    {/* BT-345: the score's column (its link lies over it: a link cannot be in a button), then the bets'; both kept on every line */}
+                    <span className="-ml-1 flex w-[68px] shrink-0 justify-end">
+                      {g.bets > 0 && (
+                        <span className="shrink-0 rounded-full bg-emerald-500/20 px-1.5 text-xs font-semibold text-emerald-200" title="" data-mark="" onMouseEnter={(e) => popups?.show(e.currentTarget, { game: g.key, team: '', kind: 'bets' })} onMouseLeave={() => popups?.leave()} data-testid="rail-game-bets">
+                          {g.bets} {g.bets === 1 ? 'bet' : 'bets'}
+                        </span>
+                      )}
                     </span>
-                  )}
-                </button>
+                  </button>
+                  {score && <FinalScore s={score} />}
+                </div>
                 <WatchButtons game={{ key: watchKey(g.name, g.sport ?? '', date), name: g.name }} />
               </li>
             );

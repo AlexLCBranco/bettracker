@@ -62,11 +62,11 @@ function useStarred(wanted: boolean, anyway = false) {
   return { picks, snapshot, failed: any && failed };
 }
 
-/** BT-191: the matches of footykit's My Slate on this day; `failed`: some are starred but footykit did not answer. */
-export function useMySlate(date: string): { matches: SlateMatch[]; failed: boolean } {
-  const { picks, snapshot, failed } = useStarred(true);
+/** BT-191: the matches of footykit's My Slate on this day; `failed`: some are starred but footykit did not answer. `football`: the day has a football bet, so the snapshot is wanted with nothing starred too (BT-345). */
+export function useMySlate(date: string, football: boolean): { matches: SlateMatch[]; failed: boolean; snapshot: FootballSnapshot | null } {
+  const { picks, snapshot, failed } = useStarred(true, football);
   const matches = useMemo(() => slateMatches(snapshot, picks, date), [snapshot, picks, date]);
-  return { matches, failed };
+  return { matches, failed: failed && picks.length > 0, snapshot };
 }
 
 /** BT-277: the same for a day and the ones next to it, nearest first; null: nothing is asked for. */
