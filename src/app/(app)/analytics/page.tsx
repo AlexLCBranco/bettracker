@@ -11,6 +11,7 @@ import { SwingList } from '@/components/SwingList';
 import { AngleBets } from '@/components/AngleBets';
 import { BankedWins } from '@/components/BankedWins';
 import { WhoTab } from '@/components/WhoTab';
+import { SpotsTab } from '@/components/SpotsTab';
 import { SMALL_TITLE, SmallMark } from '@/components/SmallSample';
 import { LabelLines } from '@/components/LabelLines';
 import { SkippedBox } from '@/components/Skipped';
@@ -389,6 +390,8 @@ function Analytics() {
       )}
       {/* BT-209 */}
       {tab === 'who' && <WhoTab id={params.get('id')} bets={money} everyPeriod={scoped} units={unitsView} showAll={() => setPeriod('all')} />}
+      {/* BT-334 */}
+      {tab === 'spots' && <SpotsTab bets={scoped} range={range} today={today} />}
       {tab === 'dutches' && (
         <>
           {/* BT-41: dutches as a whole and which of their splits hit; the BT-6 hit tiles live here */}

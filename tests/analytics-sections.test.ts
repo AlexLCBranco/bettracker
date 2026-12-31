@@ -23,6 +23,7 @@ const DRAWN: Record<string, string> = {
   AngleBets: component('AngleBets'),
   CalendarView: component('CalendarView'),
   BankedWins: component('BankedWins'),
+  SpotsTab: component('SpotsTab'),
   // someone's own page is no section of a tab
   WhoTab: part(component('WhoTab'), 'data-testid="who"', 'function Leaders('),
 };

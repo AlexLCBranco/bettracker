@@ -4,11 +4,12 @@
 import { DIMENSION_LABEL, DIMENSIONS, dimensionTitle, type Dimension } from './analytics';
 import { normalize } from './autocomplete';
 import { LABEL_LINE, LABEL_LINES } from './labelSummary';
+import { SPOTS } from './spot';
 
 // BT-67: the page's sections as tabs
-export const TABS = ['overview', 'calendar', 'dutches', 'combinations', 'cashouts', 'banked', 'who'] as const;
+export const TABS = ['overview', 'calendar', 'dutches', 'combinations', 'cashouts', 'banked', 'who', 'spots'] as const;
 export type Tab = (typeof TABS)[number];
-export const TAB_LABEL: Record<Tab, string> = { overview: 'Overview', calendar: 'Calendar', dutches: 'Dutches', combinations: 'Combinations', cashouts: 'Cash-outs', banked: 'Banked wins', who: 'Players & teams' };
+export const TAB_LABEL: Record<Tab, string> = { overview: 'Overview', calendar: 'Calendar', dutches: 'Dutches', combinations: 'Combinations', cashouts: 'Cash-outs', banked: 'Banked wins', who: 'Players & teams', spots: SPOTS };
 
 export interface Section {
   id: string;
@@ -78,6 +79,7 @@ export const SECTIONS: Section[] = [
   on('cashouts', 'Cash-out verdict', byId('cashout-verdict'), { also: 'cashouts saved left on the table' }),
   on('banked', 'Banked wins', byId('banked-wins'), { also: 'rolling conversion needed' }),
   on('who', 'Players & teams', byId('who'), { also: 'player team leaders' }),
+  on('spots', SPOTS, byId('spots'), { also: 'spot situation kind record last 30 days ladders died' }),
 ];
 
 /** The sections a text finds: every word of it is in the name (these first) or in the other words. None for no text. */

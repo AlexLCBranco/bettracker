@@ -379,6 +379,12 @@ export interface BehindLine extends WhoRow {
   chains: string[];
   /** BT-284: its number in the record. */
   n?: number;
+  /** BT-334: a line that is one pick, not a bet: its own id, the leg it is, and whether it was only a part of the bet (no money of its own then). */
+  id?: string;
+  leg?: string;
+  part?: boolean;
+  /** Said after the name: "in a ladder". */
+  note?: string;
 }
 
 export interface Behind {
@@ -387,11 +393,13 @@ export interface Behind {
   /** The figures of just these lines: the number clicked is one of them. */
   all: Figures;
   stake: BehindLine['stake'];
+  /** BT-334: the average odds of the lines, where the number is about them. */
+  odds?: number;
 }
 
 const stakesOf = (f: Figures, open: boolean): BehindLine['stake'] => f.money.map((m) => ({ money: m.money, amount: open ? m.open : m.wagered }));
 
-const toLine = (r: [string, Bet[]], raw: Bet[], names: NameCasing, open = false): BehindLine => ({ ...toRow(r, names), stake: stakesOf(figures(r[1], raw), open), ids: r[1].map((b) => b.id), chains: [...new Set(r[1].flatMap((b) => (b.rolloverId ? [b.rolloverId] : [])))] });
+export const toLine = (r: [string, Bet[]], raw: Bet[], names: NameCasing, open = false): BehindLine => ({ ...toRow(r, names), stake: stakesOf(figures(r[1], raw), open), ids: r[1].map((b) => b.id), chains: [...new Set(r[1].flatMap((b) => (b.rolloverId ? [b.rolloverId] : [])))] });
 /** "7 bets", "7 bets + 1 ladder" (BT-251: a ladder is money, no bet of the record). */
 const sizeText = (n: number, ladders: number) => [(n > 0 || !ladders) && `${n} ${n === 1 ? 'bet' : 'bets'}`, ladders > 0 && `${ladders} ${ladders === 1 ? 'ladder' : 'ladders'}`].filter(Boolean).join(' + ');
 

@@ -2,6 +2,10 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
+## 2026-12-31
+- BT-334 — Analytics: your record by spot (v0.376.0)
+  A "Spots" tab shows, for each spot and market, your picks won and lost, the win rate their odds needed, the last 30 days, the money of the solos and the ladders that died on it; every number opens its picks.
+
 ## 2026-12-30
 - BT-333 — "Spot": a short, reusable why on every pick (v0.375.0)
   A pick can carry a short tag from your own list ("opponent missing key players"): one click in the forms, "Set spot…" in the menus and on ticked rows; Settings renames or joins them.

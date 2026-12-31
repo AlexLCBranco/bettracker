@@ -128,7 +128,7 @@ export function BetsPopup({ figure, of, roi, numbering, close, onOpen }: { figur
             </thead>
             <tbody>
               {of.lines.map((l) => (
-                <PopupLine key={l.key} l={l} numbered={!!numbering?.on} close={close} onOpen={onOpen} />
+                <PopupLine key={l.id ?? l.key} l={l} numbered={!!numbering?.on} close={close} onOpen={onOpen} />
               ))}
             </tbody>
             <tfoot data-testid="bets-popup-total">
@@ -142,7 +142,10 @@ export function BetsPopup({ figure, of, roi, numbering, close, onOpen }: { figur
                     </>
                   )}
                 </td>
-                <td className={foot}>{roi && of.all.money.map((m) => m.roi != null && <span key={m.money} className="block whitespace-nowrap">ROI {formatPercent(m.roi, true)}</span>)}</td>
+                <td className={foot}>
+                  {of.odds != null && <span className="block whitespace-nowrap" data-testid="bets-popup-odds">avg {formatOdds(of.odds, 2)}</span>}
+                  {roi && of.all.money.map((m) => m.roi != null && <span key={m.money} className="block whitespace-nowrap">ROI {formatPercent(m.roi, true)}</span>)}
+                </td>
                 <td className={foot} data-testid="bets-popup-stake">
                   <Stakes of={of.stake} />
                 </td>
@@ -179,7 +182,9 @@ function PopupLine({ l, numbered, close, onOpen }: { l: BehindLine; numbered: bo
   // each bet's own day finds its game: a rollover's legs are on several
   const bets = useMemo(() => {
     const [ids, chains] = [new Set(l.ids), new Set(l.chains)];
-    return all.filter((b) => ids.has(b.id) || (!!b.rolloverId && chains.has(b.rolloverId)));
+    const mine = all.filter((b) => ids.has(b.id) || (!!b.rolloverId && chains.has(b.rolloverId)));
+    // BT-334: a line that is one pick has that pick's game only
+    return l.leg ? mine.map((b) => ({ ...b, legs: b.legs.filter((x) => x.id === l.leg) })) : mine;
   }, [l, all]);
   const findMatch = useFindMatch(bets);
   const { games, pasted } = useMemo(() => {
@@ -194,7 +199,7 @@ function PopupLine({ l, numbered, close, onOpen }: { l: BehindLine; numbered: bo
       </td>
       <td className="px-2 py-1.5 align-top">
         <button type="button" className="whitespace-nowrap tabular-nums text-zinc-400 hover:text-white hover:underline" title="Open this day on the Bets page" onClick={() => openDay(groupHref([{ kind: 'day', key: day }]))} data-testid="bets-popup-day">
-          {formatDate(day)}
+          {formatDate(l.leg ? l.date : day)}
         </button>
       </td>
       <td className="w-full px-2 py-1.5 [overflow-wrap:anywhere]">
@@ -206,6 +211,7 @@ function PopupLine({ l, numbered, close, onOpen }: { l: BehindLine; numbered: bo
         <button type="button" className="text-left text-zinc-100 hover:underline" title="Open it on the Bets page" onClick={() => (onOpen ? onOpen(l.key) : openRow(l.key, betsOfKey(l.key, all)))} data-testid="bets-popup-bet">
           {l.name}
         </button>
+        {l.note && <span className="ml-2 text-xs text-zinc-500" data-testid="bets-popup-note">{l.note}</span>}
         {(games.length > 0 || pasted.length > 0) && (
           <div className="flex flex-wrap gap-x-3 text-xs text-zinc-500">
             {games.map((g) => (
@@ -218,11 +224,11 @@ function PopupLine({ l, numbered, close, onOpen }: { l: BehindLine; numbered: bo
           </div>
         )}
       </td>
-      <td className={`${cell} text-zinc-400`}>{formatOdds(l.odds, 2)}</td>
+      <td className={`${cell} text-zinc-400`}>{l.odds ? formatOdds(l.odds, 2) : '-'}</td>
       <td className={cell}>
         <Stakes of={l.stake} />
       </td>
-      <td className={cell}>{l.net.length ? <Amounts of={netAmounts(l.net)} small /> : <span className="text-zinc-500">pending</span>}</td>
+      <td className={cell}>{l.net.length ? <Amounts of={netAmounts(l.net)} small /> : l.part && l.tone !== 'pending' ? <span className="text-zinc-500" title="The pick was one part of this bet: no money of its own">-</span> : <span className="text-zinc-500">pending</span>}</td>
     </tr>
   );
 }

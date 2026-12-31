@@ -28,19 +28,6 @@ A batch from the owner (2026-12-28, Claude chat): missions he described one by o
 
 A batch from the owner (2026-12-29, Claude chat, 27 numbered notes with pictures of his live apps; the bettracker ones are below, each with its number in that list). His words are in quotes. Pictures are not in the repo: what they showed is written in each item. Choices he made in the chat are written as decided; what Claude chat chose alone is under "Chosen in Claude chat, not yet confirmed by the owner".
 
-### BT-334 — Analytics: his record by spot
-**In short:** Analytics gets a "Spots" section: for each spot and market, his record, the win rate the odds needed, the money, the last 30 days and how many ladders died on it.
-**Batch:** K
-**Why (owner, 2026-12-29, notes 26 and 27):** as BT-333: "i wanted to showcase the percentages around these and other types of bets that happen a lot".
-**What:**
-1. A "Spots" tab in Analytics (and in BT-332's search): one row per spot and market ("Moneyline · opponent missing key players"), with a line per spot adding its markets up.
-2. Counted per pick, since a ladder dies on one leg: picks, won, lost, win rate, average odds, the win rate those odds need to break even, and the same record over the last 30 days. Net money only for the bets where that pick was the whole bet (a solo), as "Leg record by market" does; said so under the table.
-3. "Ladders died on it": the ladders whose losing pick had that spot. A click lists them.
-4. Every number opens the picks it counts (`BetsPopup`), so the lines always make the number.
-5. Small counts are dimmed as elsewhere (`SmallSample`).
-**Tests:** unit: a spot on a solo, in a combination and on the leg that killed a ladder; the 30 days; break-even. e2e: the tab's rows and the list behind a number.
-**Estimate:** build ~80 min · suite ~4 min
-
 ### BT-335 — A loud warning on a spot he keeps losing
 **In short:** The record box in the panel and the bet window say in red when he keeps losing a spot: "You are 1–7 on this in the last 30 days at average odds 1.20. You fall for it every time. STOP."
 **Batch:** K
