@@ -28,6 +28,8 @@ export const canGoApart = (b: Bet, bets: Bet[], startedLadders: Map<string, stri
   withDutch(b, bets).every(
     (x) =>
       x.money === 'hypothetical' &&
+      // BT-354: what was played on hypothetical bonus is in its balance, which the log's bets make
+      !x.hypoBonus &&
       !x.banked &&
       !x.rolloverId &&
       !x.ladder &&

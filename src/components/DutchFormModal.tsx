@@ -64,7 +64,7 @@ export function DutchFormModal() {
 const CHIPS: Record<PickField, 'games' | 'markets'> = { game: 'games', market: 'markets' };
 
 function Body() {
-  const { dutchForm, bets, allBets, missions, defaults, units, appSettings, suggestFor, listFor, createMany, update, remove, closeDutch, notify, notifySaved, undoGroup, shareActuals, nba, saveDutchNote } = useApp();
+  const { bankroll, dutchForm, bets, allBets, missions, defaults, units, appSettings, suggestFor, listFor, createMany, update, remove, closeDutch, notify, notifySaved, undoGroup, shareActuals, nba, saveDutchNote } = useApp();
   /** BT-12: editing a logged dutch: selections, odds and stakes become editable, splits can be added and removed. */
   const edit = dutchForm!.edit;
   // BT-232: the market is written from the selections until one is typed
@@ -92,8 +92,9 @@ function Body() {
   const spot = draftSpot(d);
   const cutParts = () => setD(cutDraftParts);
   /** A total in units ("1u") is worth another amount in another money: the splits follow it. */
-  const setMoney = (m: Money) => {
+  const setMoney = (m: Money, hypoBonus: boolean) => {
     set('money', m);
+    set('hypoBonus', hypoBonus || undefined);
     if (parseStakeText(totalText)?.units) setResplit(true);
   };
   /** The dutch's total stake is what you set; each split's stake follows from it and the odds. Until the total, an
@@ -132,7 +133,7 @@ function Body() {
   const twiceOn = canTwice && (twicePick ?? true);
   // BT-352: the mission it is made for, as in the bet window (BT-312); not for a shot's or a ladder's dutch
   const [forMission, setForMission] = useState('');
-  const offered = !edit && !d.rolloverId && !d.source ? missionsFor(missions, allBets, d.money, todayISO()) : [];
+  const offered = !edit && !d.rolloverId && !d.source && !d.hypoBonus ? missionsFor(missions, allBets, d.money, todayISO()) : [];
   const mission = offered.find((m) => m.id === forMission);
   const apart = mission?.counts === 'hypothetical';
   const [error, setError] = useState('');
@@ -183,7 +184,7 @@ function Body() {
   const total = numbersOk ? rowsNow.reduce((s, r) => s + r.stake, 0) : NaN;
   const combined = numbersOk ? 1 / d.rows.reduce((s, r) => s + 1 / r.odds, 0) : NaN;
   // BT-116: only a dutch below solo level (1.80) can bank itself when one selection wins; hidden, the tick is off
-  const bankShown = !apart && numbersOk && dutchBankable({ combined, money: d.money, rolloverId: d.rolloverId });
+  const bankShown = !apart && numbersOk && dutchBankable({ combined, money: d.money, hypoBonus: d.hypoBonus, rolloverId: d.rolloverId });
   // BT-174: a new dutch's tick starts as the setting says until it is clicked
   const bankOn = tickStarts(d.bankOnWin, !edit && appSettings.bankWins);
   const toSave = { ...d, rows: rowsNow, bankOnWin: bankShown && bankOn, ...(mission ? { source: { kind: 'mission' as const, mission: mission.id } } : {}) };
@@ -426,7 +427,7 @@ function Body() {
             {night.hint}
           </L>
           <L label="Money">
-            <MoneySelect value={d.money} onChange={setMoney} disabled={!!d.rolloverId} />
+            <MoneySelect value={d.money} hypoBonus={(bankroll.hypoBonus.books.length > 0 && !d.rolloverId && !d.ladder) || d.hypoBonus ? !!d.hypoBonus : undefined} onChange={setMoney} disabled={!!d.rolloverId} />
           </L>
           <L label="Situation">
             <SituationSelect value={draftOnlyLive(d) ? 'live' : d.situation} onlyLive={draftOnlyLive(d)} onChange={(s) => set('situation', s)} label="Situation" />

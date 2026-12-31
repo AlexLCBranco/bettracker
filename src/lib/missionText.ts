@@ -39,7 +39,8 @@ export const boxesOf = (edit: Mission | undefined, today: string, book = '') => 
   startTime: edit?.startTime ?? '',
   endTime: edit?.endTime ?? '',
   reward: edit?.rewardAmount ? String(edit.rewardAmount) : '',
-  rewardMoney: edit?.rewardMoney ?? ('bonus' as Money),
+  // on an H$ mission "bonus" is hypothetical bonus (`paidWith`, BT-354)
+  rewardMoney: edit?.hypoBonus ? 'bonus' : (edit?.rewardMoney ?? ('bonus' as Money)),
   // BT-311: a bonus for one game only. Once claimed it is in the bankroll that way: undo the claim to change it
   onlyGame: edit?.only?.game ?? '',
   onlyDate: edit?.only ? formatDate(edit.only.date) : '',
@@ -48,8 +49,11 @@ export const boxesOf = (edit: Mission | undefined, today: string, book = '') => 
 export type Boxes = ReturnType<typeof boxesOf>;
 export type Said = Partial<Boxes>;
 
-/** BT-312: a hypothetical mission pays in H$ (a deposit has no bets, so never that). */
+/** BT-312: a hypothetical mission pays in H$, cash or bonus (a deposit has no bets, so never that). */
 export const paysHypo = (f: Boxes) => f.counts === 'hypothetical' && (f.lossBack || f.targetKind !== 'deposit');
+
+/** What the reward is paid in: an H$ mission's "Bonus" is hypothetical bonus, and it never pays R$. */
+export const paidWith = (f: Boxes): { money: Money; hypoBonus: boolean } => (paysHypo(f) ? { money: 'hypothetical', hypoBonus: f.rewardMoney === 'bonus' } : { money: f.rewardMoney, hypoBonus: false });
 
 const amount = (s: string) => {
   const n = parseNumber(s);
@@ -66,9 +70,10 @@ const MAX = 200;
 export function writeTask(f: Boxes): string {
   const n = amount(f.lossBack ? f.backPct : f.target);
   if (!n) return '';
-  const money: Money = paysHypo(f) ? 'hypothetical' : f.rewardMoney;
+  const { money, hypoBonus } = paidWith(f);
+  const cashH = money === 'hypothetical' && paysHypo(f) && !hypoBonus;
   const reward = amount(f.reward);
-  const forIt = !reward ? '' : money === 'real' ? ` for R$ ${reward} cash` : ` for a ${money === 'hypothetical' ? 'H$' : 'R$'} ${reward} bonus`;
+  const forIt = !reward ? '' : money === 'real' ? ` for R$ ${reward} cash` : cashH ? ` for H$ ${reward}` : ` for a ${money === 'hypothetical' ? 'H$' : 'R$'} ${reward} bonus`;
   if (!f.lossBack && f.targetKind === 'deposit') return `deposit R$ ${n}${forIt}`;
   const where = [f.sport, f.league, f.market, f.game && (f.gameDate ? `${f.game} on ${f.gameDate}` : f.game)].map((x) => x.trim()).filter(Boolean);
   const stake = !f.lossBack && f.targetKind === 'stake';
@@ -85,7 +90,7 @@ export function writeTask(f: Boxes): string {
   const on = ` on ${[where.length ? where.join(', ') : 'any sport', ...conditions].join(', ')}`;
   if (f.lossBack) {
     const cap = amount(f.upTo);
-    return `lose${on}, get ${n}% back in ${money === 'real' ? 'cash' : money === 'bonus' ? 'bonus' : 'H$'}${cap ? `, up to ${money === 'hypothetical' ? 'H$' : 'R$'} ${cap}` : ''}`.slice(0, MAX);
+    return `lose${on}, get ${n}% back in ${money === 'real' ? 'cash' : money === 'bonus' ? 'bonus' : hypoBonus ? 'H$ bonus' : 'H$'}${cap ? `, up to ${money === 'hypothetical' ? 'H$' : 'R$'} ${cap}` : ''}`.slice(0, MAX);
   }
   const bets = n === '1' ? 'bet' : 'bets';
   const what = {
@@ -129,7 +134,7 @@ const RE = {
   end: re(String.raw`(?:until|till|by|to|ends?(?: on)?|due(?: on)?)\s+${DATE}${HOUR}`),
   start: re(String.raw`(?:from|starts?(?: on)?|starting(?: on)?)\s+${DATE}${HOUR}`),
   on: re(String.raw`on\s+${DATE}`),
-  back: re(String.raw`(?:get\s+)?(\d+(?:[.,]\d+)?)\s*%\s*(?:of it\s+|cash\s*-?)?back(?:\s+in\s+(?:(H)\$|a\s+)?${KIND}?)?`),
+  back: re(String.raw`(?:get\s+)?(\d+(?:[.,]\d+)?)\s*%\s*(?:of it\s+|cash\s*-?)?back(?:\s+in\s+(?:(H)\$\s*|a\s+)?${KIND}?(\s+bonus(?:es)?)?)?`),
   upTo: re(String.raw`(?:up to|max(?:imum)?)\s+${SYM}${NUM}`),
   minStake: re(String.raw`min(?:imum)?\s+stake\s+(?:of\s+)?${SYM}${NUM}|(?:at least\s+)?${SYM}${NUM}\s*(?:\+|or more)?\s*(?:a|per|each)\s+bet`),
   deposit: re(String.raw`deposit\s+${SYM}${NUM}`),
@@ -200,10 +205,14 @@ export function readTask(text: string, names: NameIndex, today: string = todayIS
   }
 
   let paid: Money | undefined;
+  // BT-354: "H$ 1000 bonus" is hypothetical bonus, "H$ 1000" is H$ cash
+  const isBonus = (...words: (string | undefined)[]) => words.some((w) => /^\s*(bonus|free)/i.test(w ?? ''));
+  let bonusSaid = false;
   if ((m = take(RE.back))) {
     said.lossBack = true;
     said.backPct = plainAmount(m[1]!);
     paid = moneyOf(m[2], m[3]);
+    bonusSaid = isBonus(m[3], m[4]);
     if ((m = take(RE.upTo))) {
       said.upTo = plainAmount(m[2]!);
       paid ??= moneyOf(m[1]);
@@ -228,6 +237,7 @@ export function readTask(text: string, names: NameIndex, today: string = todayIS
     if ((m = take(RE.reward))) {
       said.reward = plainAmount(m[2]!);
       paid = moneyOf(m[1], m[3]) ?? (m[4] && /^(bonus|free)/i.test(m[4]) ? 'bonus' : undefined);
+      bonusSaid = isBonus(m[3], m[4]);
     }
   }
   if (paid) said.rewardMoney = paid;
@@ -241,6 +251,7 @@ export function readTask(text: string, names: NameIndex, today: string = todayIS
   }
   // an H$ reward is only paid by an H$ mission
   if (paid === 'hypothetical') said.counts ??= 'hypothetical';
+  if (paid === 'hypothetical' && bonusSaid && said.counts === 'hypothetical') said.rewardMoney = 'bonus';
 
   const unread: string[] = [];
   const pieces = () => left.split(/[|,;·]/);

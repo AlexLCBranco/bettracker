@@ -232,6 +232,7 @@ export function joinPlan(rows: BetRow[], keep = false): JoinPlan {
   if (ladders.length + bets.length !== rows.length) return { ok: false, error: 'Dutches and rollovers cannot be legs of a ladder' };
   const bad = bets.find((b) => b.result !== 'pending' && b.result !== 'won');
   if (bad) return { ok: false, error: `${textOf(bad) || 'A bet'} is settled: only pending or won bets can be legs` };
+  if (!keep && bets.some((b) => b.hypoBonus)) return { ok: false, error: 'A bet on hypothetical bonus cannot be in a ladder: copy its picks instead' };
   const chain = ladders[0] ?? null;
   const s = chain && chainSummary(chain);
   if (s && s.outcome !== 'pending' && s.outcome !== 'open') return { ok: false, error: 'That ladder is over' };

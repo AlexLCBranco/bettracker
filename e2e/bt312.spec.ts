@@ -6,8 +6,8 @@ import { listEntries } from './cleanup';
 const hypoMission = (page: Page, tag: string, target: string) =>
   newMission(page, tag, target, async (form) => {
     await form.getByLabel('Bets that count').selectOption('hypothetical');
-    await expect(form.getByLabel('Reward money')).toHaveValue('hypothetical');
-    await expect(form.getByLabel('Reward money')).toBeDisabled();
+    // BT-354: in hypothetical bonus unless told; here in H$ cash
+    await form.getByLabel('Reward money').selectOption('hypothetical');
     await form.getByLabel('Minimum total odds').fill('1.5');
   });
 const header = async (page: Page) => [await page.getByTestId('net-boxes').innerText(), await page.getByTestId('stats').innerText()];

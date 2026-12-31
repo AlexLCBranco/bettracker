@@ -74,6 +74,8 @@ export interface Mission {
   /** On a loss-back mission: 0 until it is claimed, then what was claimed. */
   rewardAmount: number;
   rewardMoney: Money;
+  /** BT-354: on a hypothetical mission: that H$ reward is hypothetical bonus, not H$ cash; missing = cash, as on every one from before. */
+  hypoBonus?: boolean;
   /** BT-305, on a loss-back mission only: the percentage of the loss that comes back, and at most how much (null = no limit). */
   backPct: number | null;
   backUpTo: number | null;
@@ -235,13 +237,14 @@ export function validateMission(raw: unknown): ValidatedMission {
   // BT-312: a rehearsal pays in H$
   const rewardMoney = (counts === 'hypothetical' ? 'hypothetical' : (r.rewardMoney ?? 'bonus')) as Money;
   if (!MONEY.includes(rewardMoney)) return { ok: false, error: 'Reward must be real, bonus or hypothetical money' };
-  const only = rewardMoney === 'bonus' ? readOnlyOn(r.only) : null;
+  const hypoBonus = counts === 'hypothetical' && r.hypoBonus === true;
+  const only = rewardMoney === 'bonus' || hypoBonus ? readOnlyOn(r.only) : null;
   if (typeof only === 'string') return { ok: false, error: only };
   const removed = ids(r.removed);
   const added = ids(r.added).filter((id) => !removed.includes(id));
   return {
     ok: true,
-    value: { book, counts, task, targetKind, target: isAmount(targetKind) ? round2(target) : target, sport: str(r.sport), league: leagueMark(r.league).league ?? '', minOdds, betType, noCashOut: r.noCashOut === true, minStake, minLegs, minLegOdds, situation, market: str(r.market), game, gameDate, startDate, endDate, startTime, endTime, rewardAmount: round2(rewardAmount), rewardMoney, backPct, backUpTo, only, bonusBets: ids(r.bonusBets), added, removed, claimEntryId, build: readBuild(r.build) },
+    value: { book, counts, task, targetKind, target: isAmount(targetKind) ? round2(target) : target, sport: str(r.sport), league: leagueMark(r.league).league ?? '', minOdds, betType, noCashOut: r.noCashOut === true, minStake, minLegs, minLegOdds, situation, market: str(r.market), game, gameDate, startDate, endDate, startTime, endTime, rewardAmount: round2(rewardAmount), rewardMoney, ...(hypoBonus ? { hypoBonus } : {}), backPct, backUpTo, only, bonusBets: ids(r.bonusBets), added, removed, claimEntryId, build: readBuild(r.build) },
   };
 }
 
@@ -536,14 +539,17 @@ export const missionsFor = (missions: Mission[], bets: MatchBet[], money: Money,
 /** BT-311: "only on Brazil x Chile (05/01/2027), live". */
 export const onlyText = (o: OnlyOn): string => `only on ${o.game} (${formatDate(o.date)})${o.situation ? `, ${o.situation}` : ''}`;
 
+/** Is the reward a bonus: B$, or hypothetical bonus (BT-354)? */
+export const paysBonus = (m: Pick<Mission, 'rewardMoney' | 'hypoBonus'>): boolean => m.rewardMoney === 'bonus' || !!m.hypoBonus;
+
 /**
  * The bankroll entry a claim inserts: the reward, at the mission's book, as its money type. BT-311: one for a game only is
  * gone after that game's date; claimed later than that, it is dated then: he had it by the game.
  */
-export function claimEntry(m: Pick<Mission, 'id' | 'book' | 'task' | 'rewardAmount' | 'rewardMoney' | 'only'>, date: string): EntryInput {
-  const only = m.rewardMoney === 'bonus' ? m.only : null;
+export function claimEntry(m: Pick<Mission, 'id' | 'book' | 'task' | 'rewardAmount' | 'rewardMoney' | 'hypoBonus' | 'only'>, date: string): EntryInput {
+  const only = paysBonus(m) ? m.only : null;
   const limit = only ? ` · ${onlyText(only)}` : '';
-  return { money: m.rewardMoney, direction: 'in', amount: m.rewardAmount, book: m.book, date: only && only.date < date ? only.date : date, note: `${CLAIM_NOTE}${m.task}`.slice(0, 200 - limit.length).trimEnd() + limit, expiry: only?.date ?? null, mission: m.id };
+  return { money: m.rewardMoney, ...(m.hypoBonus ? { hypoBonus: true } : {}), direction: 'in', amount: m.rewardAmount, book: m.book, date: only && only.date < date ? only.date : date, note: `${CLAIM_NOTE}${m.task}`.slice(0, 200 - limit.length).trimEnd() + limit, expiry: only?.date ?? null, mission: m.id };
 }
 
 /** What a mission's amounts are written in: B$ when only bonus bets count, H$ on a hypothetical one. */
@@ -568,13 +574,13 @@ export function countsText(missions: (Pick<Mission, 'counts'> & { targetKind?: T
 }
 
 /** The reward in words: an amount, or "10% of what you lose, up to R$ 50,00". */
-export const rewardText = (m: Pick<Mission, 'rewardAmount' | 'rewardMoney' | 'backPct' | 'backUpTo'>): string =>
-  m.backPct == null ? formatMoney(m.rewardAmount, m.rewardMoney) : `${m.backPct}% of what you lose${m.backUpTo == null ? '' : `, up to ${formatMoney(m.backUpTo, m.rewardMoney)}`}`;
+export const rewardText = (m: Pick<Mission, 'rewardAmount' | 'rewardMoney' | 'hypoBonus' | 'backPct' | 'backUpTo'>): string =>
+  m.backPct == null ? `${formatMoney(m.rewardAmount, m.rewardMoney)}${m.hypoBonus ? ' bonus' : ''}` : `${m.backPct}% of what you lose${m.hypoBonus ? ' in bonus' : ''}${m.backUpTo == null ? '' : `, up to ${formatMoney(m.backUpTo, m.rewardMoney)}`}`;
 
 /** BT-305: "Net so far -R$ 100,00 · would pay B$ 10,00 now", and how it ended. */
-export function lossBackText(m: Pick<Mission, 'rewardAmount' | 'rewardMoney' | 'counts'>, p: Pick<MissionProgress, 'state'> & { back: LossBack }): string {
+export function lossBackText(m: Pick<Mission, 'rewardAmount' | 'rewardMoney' | 'hypoBonus' | 'counts'>, p: Pick<MissionProgress, 'state'> & { back: LossBack }): string {
   const { net, pays, pending } = p.back;
-  const amount = (n: number) => formatMoney(n, m.rewardMoney);
+  const amount = (n: number) => `${formatMoney(n, m.rewardMoney)}${m.hypoBonus ? ' bonus' : ''}`;
   const so = `Net${p.state === 'active' || p.state === 'waiting' ? ' so far' : ''} ${formatMoney(net, profitMoney(amountMoney(m)), true)}`;
   if (p.state === 'claimed') return `${so} · paid ${amount(m.rewardAmount)}`;
   if (p.state === 'done') return `${so} · pays ${amount(pays)}`;

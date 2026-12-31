@@ -14,8 +14,8 @@ export interface SecondCopy {
 export const secondShots = (bets: Bet[], { input }: SecondCopy): BankChoice[] => bankChoices(bets, input.odds).filter((c) => c.item.rolloverId !== input.rolloverId);
 
 /** The same bet with another stake: a cash-out follows it. Tied to nothing: the two go different ways from the start. */
-export function again({ pair: _p, source: _s, ...input }: BetInput, stake: number, money: Money): BetInput {
-  void [_p, _s];
+export function again({ pair: _p, source: _s, hypoBonus: _h, ...input }: BetInput, stake: number, money: Money): BetInput {
+  void [_p, _s, _h];
   const cashout = input.cashout == null || !(input.stake > 0) ? input.cashout : Math.round((input.cashout * stake * 100) / input.stake) / 100;
   return { ...input, legs: input.legs.map((l) => ({ ...l })), stake, money, cashout, banked: false, ladder: null };
 }

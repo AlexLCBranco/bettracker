@@ -30,7 +30,7 @@ const from = { bonusFrom: 'm' };
 
 describe('what the bonus paid', () => {
   it('not tied, nothing placed, running, settled', () => {
-    expect(bonusPlay(m, [batch('b')])).toEqual({ amount: 25, batch: null, bets: [], state: 'none', paid: 0 });
+    expect(bonusPlay(m, [batch('b')])).toEqual({ amount: 25, money: 'bonus', wins: 'real', batch: null, bets: [], state: 'none', paid: 0 });
     expect(bonusPlay(m, [batch('b', [{ leg: 'a', placed: false }, { leg: 'v' }], from)])).toMatchObject({ batch: { id: 'b' }, state: 'waiting' });
     expect(bonusPlay(m, [batch('b', [{ leg: 'a' }, { leg: 'c' }], from)])).toMatchObject({ state: 'running', paid: 0 });
     // the winnings only: 10 at 3.00 = 20

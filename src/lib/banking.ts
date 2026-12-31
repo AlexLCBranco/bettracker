@@ -4,7 +4,7 @@
 
 import { legValue } from './analytics';
 import { dutchSummary, groupOutcome, groupRows, type GroupOutcome } from './dutch';
-import { ownProfit } from './money';
+import { ownProfit, paidByBonus } from './money';
 import { formatPercent } from './stats';
 import { bankedMade, chainLegs, chainsOf, chainSummary, chainTotalOdds, collapseRollovers, firstFactor, isLadder, legReturned, legStake, SHOT_TARGET, TIERS } from './rollover';
 import type { Bet, Money, Result } from './types';
@@ -192,7 +192,7 @@ function neverRolled(bets: Bet[]): Unrolled[] {
   for (const r of groupRows(bets)) {
     if (r.kind === 'rollover') continue;
     const of = r.kind === 'bet' ? [r.bet] : r.bets;
-    if (of.some((b) => b.rolloverId || b.ladder || b.money === 'bonus')) continue;
+    if (of.some((b) => b.rolloverId || b.ladder || paidByBonus(b))) continue;
     const d = r.kind === 'dutch' ? dutchSummary(of) : null;
     const outcome = d ? d.outcome : of[0]!.result;
     if (outcome !== 'won' && outcome !== 'lost') continue;

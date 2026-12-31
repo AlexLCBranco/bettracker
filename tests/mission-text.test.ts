@@ -59,7 +59,7 @@ describe('words into boxes', () => {
     }
   });
   it('his own wordings', () => {
-    expect(said('bet 2000 hypothetical moneys to get 1000 in hypothetical bonuses')).toEqual({ targetKind: 'stake', target: '2000', counts: 'hypothetical', reward: '1000', rewardMoney: 'hypothetical' });
+    expect(said('bet 2000 hypothetical moneys to get 1000 in hypothetical bonuses')).toEqual({ targetKind: 'stake', target: '2000', counts: 'hypothetical', reward: '1000', rewardMoney: 'bonus' });
     expect(said('bet R$ 2.000 on football, minimum odds is 1,8, until 05/01 18:00')).toEqual({ targetKind: 'stake', target: '2000', counts: 'real', sport: 'Soccer', minOdds: '1.8', end: '05/01/2027', endTime: '18:00' });
     expect(said('lose this week, get 10% back up to R$ 50')).toEqual({ start: '28/12/2026', end: '03/01/2027', lossBack: true, backPct: '10', upTo: '50' });
     expect(said('place 5 bets of R$ 10 or more a bet')).toMatchObject({ targetKind: 'bets', target: '5', minStake: '10' });

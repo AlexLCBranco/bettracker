@@ -561,9 +561,11 @@ export function batchSummary(batch: PPBatch): BatchSummary {
 /**
  * Placed tickets as money items for the bankroll (BT-33), each in its own money (BT-134): a bonus PP comes out of the
  * bonus balance and its winnings go to the real one. A hypothetical batch's bonus touches neither: in H$ its stake costs
- * nothing, and a win brings in the winnings (the same as a cash-out of them on a stake of 0).
+ * nothing, and a win brings in the winnings (the same as a cash-out of them on a stake of 0). BT-354: unless that bonus is
+ * a claimed one (`entries`: its claim is in the bankroll): then its PPs come out of the hypothetical bonus balance.
  */
-export function ticketMoney(batches: PPBatch[]) {
+export function ticketMoney(batches: PPBatch[], entries: { hypoBonus?: boolean; mission?: string }[] = []) {
+  const claims = new Set(entries.flatMap((e) => (e.hypoBonus && e.mission ? [e.mission] : [])));
   return batches.flatMap((b) =>
     b.tickets
       .filter((t) => t.placed)
@@ -571,6 +573,7 @@ export function ticketMoney(batches: PPBatch[]) {
         const v = ticketView(t, b);
         const item = { money: v.money, book: b.book, placedDate: b.placedDate, stake: v.stake, odds: v.odds, result: v.result, cashout: null };
         if (!v.bonus || b.money !== 'hypothetical') return item;
+        if (b.bonusFrom && claims.has(b.bonusFrom)) return { ...item, hypoBonus: true };
         return { ...item, stake: 0, ...(v.result === 'pending' ? {} : { result: 'cash-out' as const, cashout: v.profit }) };
       }),
   );

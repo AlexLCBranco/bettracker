@@ -18,7 +18,7 @@ export function dutchJoinPlan(rows: BetRow[]): DutchJoin {
   if (join.some((b) => b.rolloverId || b.ladder)) return { ok: false, error: 'Rollovers and ladders cannot be part of a dutch' };
   const all = rows.flatMap(rowBets);
   if (all.length < 2) return { ok: false, error: 'A dutch needs at least two bets' };
-  if (new Set(all.map((b) => b.money)).size > 1) return { ok: false, error: 'A dutch is in one money: these bets are in different ones' };
+  if (new Set(all.map((b) => `${b.money}${b.hypoBonus ? ' bonus' : ''}`)).size > 1) return { ok: false, error: 'A dutch is in one money: these bets are in different ones' };
   const d = dutches[0];
   return { ok: true, dutchId: d?.kind === 'dutch' ? d.dutchId : null, join, size: all.length };
 }

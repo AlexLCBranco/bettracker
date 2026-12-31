@@ -435,7 +435,7 @@ function Header({ batch, editing, save }:{ batch: PPBatch; editing: boolean; sav
           </p>
           {from && (
             <p className="text-sm text-zinc-400 [overflow-wrap:anywhere]" data-testid="batch-mission">
-              Bonus from mission: <span className="text-zinc-200">{from.task}</span> ({formatMoney(from.rewardAmount, from.rewardMoney)})
+              Bonus from mission: <span className="text-zinc-200">{from.task}</span> ({formatMoney(from.rewardAmount, from.rewardMoney)}{from.hypoBonus && ' bonus'})
             </p>
           )}
         </div>

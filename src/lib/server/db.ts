@@ -342,6 +342,8 @@ export async function migrate(c: Client): Promise<void> {
   await c.batch(SCHEMA, 'write');
   const cols = new Set((await c.execute('PRAGMA table_info(bets)')).rows.map((r) => String(r.name)));
   if (!cols.has('dutch_id')) await addColumn(c, 'ALTER TABLE bets ADD COLUMN dutch_id TEXT');
+  // BT-354: 1 = played on hypothetical bonus (H$ only)
+  if (!cols.has('hypo_bonus')) await addColumn(c, 'ALTER TABLE bets ADD COLUMN hypo_bonus INTEGER');
   if (!cols.has('money')) await addColumn(c, "ALTER TABLE bets ADD COLUMN money TEXT NOT NULL DEFAULT 'real'");
   // BT-27: existing bets get no label and no actual results
   if (!cols.has('label')) await addColumn(c, "ALTER TABLE bets ADD COLUMN label TEXT NOT NULL DEFAULT ''");
@@ -471,6 +473,9 @@ export async function migrate(c: Client): Promise<void> {
   // BT-311: the mission a claim's entry is from; null = none, or claimed before
   const entryCols = new Set((await c.execute('PRAGMA table_info(money_entries)')).rows.map((r) => String(r.name)));
   if (!entryCols.has('mission')) await addColumn(c, 'ALTER TABLE money_entries ADD COLUMN mission TEXT');
+  // BT-354: 1 = H$ that is hypothetical bonus
+  if (!entryCols.has('hypo_bonus')) await addColumn(c, 'ALTER TABLE money_entries ADD COLUMN hypo_bonus INTEGER');
+  if (!missionCols.has('hypo_bonus')) await addColumn(c, 'ALTER TABLE missions ADD COLUMN hypo_bonus INTEGER');
   // BT-81: one day's bets and their groups are found without reading every bet
   await c.batch(
     ['CREATE INDEX IF NOT EXISTS bets_game_date ON bets (game_date)', 'CREATE INDEX IF NOT EXISTS bets_dutch ON bets (dutch_id)', 'CREATE INDEX IF NOT EXISTS bets_rollover ON bets (rollover_id)'],
@@ -770,6 +775,7 @@ function rowToBet(r: Row, legs: Leg[]): Bet {
     unitSize: r.unit_size == null ? null : Number(r.unit_size),
     createdAt: s(r.created_at),
     updatedAt: s(r.updated_at),
+    ...(Number(r.hypo_bonus ?? 0) === 1 ? { hypoBonus: true } : {}),
     ...(source ? { source } : {}),
     ...(angle ? { angle } : {}),
     ...(r.full_odds == null ? {} : { fullOdds: Number(r.full_odds) }),
@@ -987,9 +993,9 @@ function writeStatements(bet: Bet): InStatement[] {
   return [
     {
       sql: `INSERT OR REPLACE INTO bets (id, book, placed_date, game_date, type, situation, stake, odds, result, cashout,
-            pre_analysis, live_analysis, post_analysis, bet_text, dutch_id, money, label, rollover_id, banked, ladder, would_have, unit_size, no_brainer, created_at, updated_at, label_link, bank_on_win, part, time_left, had, overtime, label_why, tv_game, special, source, full_odds, split_from, confidence, confidence_at, angle, pair, label_reasons, cancelled, label_injury, again) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+            pre_analysis, live_analysis, post_analysis, bet_text, dutch_id, money, label, rollover_id, banked, ladder, would_have, unit_size, no_brainer, created_at, updated_at, label_link, bank_on_win, part, time_left, had, overtime, label_why, tv_game, special, source, full_odds, split_from, confidence, confidence_at, angle, pair, label_reasons, cancelled, label_injury, again, hypo_bonus) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       args: [bet.id, bet.book, bet.placedDate, bet.gameDate, bet.type, bet.situation, bet.stake, bet.odds, bet.result, bet.cashout,
-        bet.preAnalysis, bet.liveAnalysis ?? '', bet.postAnalysis, bet.betText, bet.dutchId, bet.money, bet.label, bet.rolloverId, bet.banked ? 1 : 0, bet.ladder ? JSON.stringify(bet.ladder) : null, bet.wouldHave ?? null, bet.unitSize ?? null, bet.noBrainer ? 1 : 0, bet.createdAt, bet.updatedAt, bet.labelLink ?? '', bet.bankOnWin ? 1 : 0, readPart(bet.part), bet.timeLeft ?? '', bet.had ?? null, bet.overtime ?? null, bet.labelWhy ?? '', bet.tvGame ? 1 : 0, specialJSON(bet.special), sourceJSON(bet.source), bet.fullOdds ?? null, splitFromJSON(bet.splitFrom), bet.confidence ?? null, bet.confidenceAt ?? null, angleJSON(bet.angle), pairJSON(bet.pair), reasonsJSON(bet.labelReasons), cancelledJSON(bet.cancelled), injuryJSON(bet.labelInjury), againJSON(bet.again)],
+        bet.preAnalysis, bet.liveAnalysis ?? '', bet.postAnalysis, bet.betText, bet.dutchId, bet.money, bet.label, bet.rolloverId, bet.banked ? 1 : 0, bet.ladder ? JSON.stringify(bet.ladder) : null, bet.wouldHave ?? null, bet.unitSize ?? null, bet.noBrainer ? 1 : 0, bet.createdAt, bet.updatedAt, bet.labelLink ?? '', bet.bankOnWin ? 1 : 0, readPart(bet.part), bet.timeLeft ?? '', bet.had ?? null, bet.overtime ?? null, bet.labelWhy ?? '', bet.tvGame ? 1 : 0, specialJSON(bet.special), sourceJSON(bet.source), bet.fullOdds ?? null, splitFromJSON(bet.splitFrom), bet.confidence ?? null, bet.confidenceAt ?? null, angleJSON(bet.angle), pairJSON(bet.pair), reasonsJSON(bet.labelReasons), cancelledJSON(bet.cancelled), injuryJSON(bet.labelInjury), againJSON(bet.again), bet.hypoBonus ? 1 : null],
     },
     { sql: 'DELETE FROM legs WHERE bet_id = ?', args: [bet.id] },
     ...bet.legs.map((l, i) => ({
@@ -1057,6 +1063,11 @@ export async function updateBet(existing: Bet, given: BetInput): Promise<Bet> {
   if (cancelledJSON(input.cancelled) !== cancelledJSON(existing.cancelled)) {
     sets.push('cancelled = ?');
     args.push(cancelledJSON(input.cancelled));
+  }
+  // BT-354
+  if (!!input.hypoBonus !== !!existing.hypoBonus) {
+    sets.push('hypo_bonus = ?');
+    args.push(input.hypoBonus ? 1 : null);
   }
   // BT-340
   if (againJSON(input.again) !== againJSON(existing.again)) {
@@ -1173,6 +1184,7 @@ function rowToEntry(r: Row): MoneyEntry {
     note: s(r.note),
     expiry: r.expiry == null || r.expiry === '' ? null : s(r.expiry),
     ...(r.mission ? { mission: s(r.mission) } : {}),
+    ...(Number(r.hypo_bonus ?? 0) === 1 ? { hypoBonus: true } : {}),
     createdAt: s(r.created_at),
     updatedAt: s(r.updated_at),
   };
@@ -1184,8 +1196,8 @@ export async function listEntries(): Promise<MoneyEntry[]> {
 }
 
 const entryWrite = (e: MoneyEntry): InStatement => ({
-  sql: 'INSERT OR REPLACE INTO money_entries (id, money, direction, amount, book, date, note, expiry, mission, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
-  args: [e.id, e.money, e.direction, e.amount, e.book, e.date, e.note, e.expiry, e.mission ?? null, e.createdAt, e.updatedAt],
+  sql: 'INSERT OR REPLACE INTO money_entries (id, money, direction, amount, book, date, note, expiry, mission, hypo_bonus, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
+  args: [e.id, e.money, e.direction, e.amount, e.book, e.date, e.note, e.expiry, e.mission ?? null, e.hypoBonus ? 1 : null, e.createdAt, e.updatedAt],
 });
 
 /** Creates an entry; `restore` puts back a deleted one with its id and timestamps (undo). */
@@ -1202,7 +1214,7 @@ export async function getEntry(id: string): Promise<MoneyEntry | null> {
 }
 
 export async function updateEntry(existing: MoneyEntry, input: EntryInput): Promise<MoneyEntry> {
-  const e: MoneyEntry = { ...existing, ...input, updatedAt: new Date().toISOString() };
+  const e: MoneyEntry = { ...existing, ...input, hypoBonus: input.hypoBonus, updatedAt: new Date().toISOString() };
   await (await db()).execute(entryWrite(e));
   return e;
 }
@@ -1580,6 +1592,7 @@ function rowToMission(r: Row): Mission {
     backPct: n(r.back_pct),
     backUpTo: n(r.back_up_to),
     rewardMoney: r.reward_money === 'real' || r.reward_money === 'hypothetical' ? r.reward_money : 'bonus',
+    ...(Number(r.hypo_bonus ?? 0) === 1 ? { hypoBonus: true } : {}),
     only: typeof only === 'string' ? null : only,
     bonusBets: parseJSON<string[]>(r.bonus_bets, []),
     added: parseJSON<string[]>(r.added, []),
@@ -1616,6 +1629,7 @@ const missionColumns = (m: MissionInput): [string, InValue][] => [
   ['end_time', m.endTime],
   ['reward_amount', m.rewardAmount],
   ['reward_money', m.rewardMoney],
+  ['hypo_bonus', m.hypoBonus ? 1 : null],
   ['back_pct', m.backPct],
   ['back_up_to', m.backUpTo],
   ['only_on', m.only ? JSON.stringify(m.only) : null],

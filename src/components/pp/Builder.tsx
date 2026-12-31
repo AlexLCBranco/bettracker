@@ -68,7 +68,11 @@ export function Builder({ batch, save, editPool, scheme }: { batch: PPBatch; sav
   const ceiling = useCeiling(batch, save);
   // BT-134: so does the bonus, and with one the ceiling is what he'd add himself
   const bonus = useBonus(batch, save);
-  const bonusAt = useBonusAt(batch.book, batch.money);
+  const from = missionOfBatch(batch, missions, batches);
+  const bonusAt = useBonusAt(batch.book, batch.money, !!from);
+  const inPlay = batch.money === 'hypothetical' ? batch.bonus != null || !bonus.locked : usesBonus(batch);
+  // BT-354: an H$ batch with no bonus typed takes the mission's whole
+  const tie = (bonusFrom: string, amount: number) => void save({ bonusFrom, ...(bonusFrom && batch.money === 'hypothetical' && batch.bonus == null ? { bonus: bonus.value ?? amount, ceiling: bonus.own } : {}) });
   const mixed = bonus.value != null;
   const noBonus = bonus.bonusText.trim() === '' && batch.bonus == null;
   const limit = mixed ? bonus.own : batch.bonus != null ? null : ceiling.value;
@@ -142,7 +146,7 @@ export function Builder({ batch, save, editPool, scheme }: { batch: PPBatch; sav
           <BonusField money={batch.money} bonus={bonus.bonusText} own={bonus.ownText} onBonus={bonus.typeBonus} onOwn={bonus.typeOwn} onDone={bonus.done} onUse={bonus.use} at={bonusAt} locked={bonus.locked} />
           {noBonus && <CeilingField on={ceiling.on} text={ceiling.text} money={batch.money} onToggle={ceiling.toggle} onText={ceiling.type} onDone={ceiling.done} />}
           {(!noBonus || batch.money === 'bonus') && <BonusNoteField value={bonus.noteText} onChange={bonus.typeNote} onDone={bonus.done} />}
-          {usesBonus(batch) && <BonusFromField book={batch.book} batch={batch.id} value={missionOfBatch(batch, missions, batches)?.id ?? ''} onChange={(bonusFrom) => void save({ bonusFrom })} />}
+          {inPlay && <BonusFromField book={batch.book} money={batch.money} batch={batch.id} value={from?.id ?? ''} onChange={tie} />}
         </div>
         {bonus.missing && (
           <p className="text-sm text-amber-300" role="alert" data-testid="bonus-missing">

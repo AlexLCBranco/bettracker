@@ -4,7 +4,7 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { balanceOf, bookConversion, heldFor, MONEY_LABEL, type BookBalance, type EntryInput, type TypeBalance } from '@/lib/bankroll';
+import { balanceOf, bookConversion, heldFor, HYPO_BONUS, MONEY_LABEL, type BookBalance, type EntryInput, type TypeBalance } from '@/lib/bankroll';
 import { formatDate, formatDayMonth, parseDateInput, todayISO } from '@/lib/dates';
 import { formatMoney, parseNumber } from '@/lib/money';
 import { formatPercent } from '@/lib/stats';
@@ -39,7 +39,7 @@ export function BankrollBar({ tile = false }: { tile?: boolean }) {
   return (
     <div ref={box} className="relative">
       <button
-        className={tile ? 'flex items-start gap-5 rounded-md text-left hover:bg-zinc-900' : 'flex items-center gap-3 rounded-md border border-zinc-800 px-2 py-0.5 text-left hover:border-zinc-600'}
+        className={tile ? 'flex items-start gap-5 rounded-md text-left hover:bg-zinc-900' : 'flex items-start gap-3 rounded-md border border-zinc-800 px-2 py-0.5 text-left hover:border-zinc-600'}
         aria-label="Bankroll"
         aria-expanded={open}
         title="Bankroll: what you have now, per money type (click for books)"
@@ -47,7 +47,7 @@ export function BankrollBar({ tile = false }: { tile?: boolean }) {
         data-testid="bankroll"
       >
         {MONEY.map((m) => (
-          <Figure key={m} t={bankroll[m]} big={tile} />
+          <Figure key={m} t={bankroll[m]} bonus={m === 'hypothetical' ? bankroll.hypoBonus : undefined} big={tile} />
         ))}
       </button>
       {open && (
@@ -77,18 +77,24 @@ export function BankrollBar({ tile = false }: { tile?: boolean }) {
 /** BT-225: false while no kind of money has an amount: the Bets page then draws no Bankroll tile (Settings, M and the other pages' top bar still lead to it). */
 export function useBankrollSet(): boolean {
   const { bankroll, loaded } = useApp();
-  return loaded && MONEY.some((m) => bankroll[m].total != null);
+  return loaded && (MONEY.some((m) => bankroll[m].total != null) || bankroll.hypoBonus.total != null);
 }
 
 const SHORT: Record<Money, string> = { real: 'R$', bonus: 'Bonus', hypothetical: 'H$' };
 
-function Figure({ t, big = false }: { t: TypeBalance; big?: boolean }) {
+/** `bonus`: BT-354: hypothetical bonus, a line of its own under the H$: never added to it. */
+function Figure({ t, bonus, big = false }: { t: TypeBalance; bonus?: TypeBalance; big?: boolean }) {
   return (
     <span className="flex flex-col leading-tight" data-testid={`bankroll-${t.money}`}>
       <span className="text-[10px] text-zinc-500">{SHORT[t.money]}</span>
       <span className={`whitespace-nowrap ${big ? 'text-2xl font-bold' : 'text-xs font-semibold'} tabular-nums ${t.total == null ? 'text-zinc-500' : MONEY_TEXT[t.money] || (t.total < 0 ? 'text-red-400' : 'text-zinc-100')}`} data-testid={`bankroll-${t.money}-total`}>
         {t.total == null ? '-' : formatMoney(t.total, t.money)}
       </span>
+      {bonus?.total != null && (
+        <span className={`whitespace-nowrap ${big ? 'text-sm font-semibold' : 'text-[10px]'} tabular-nums ${bonus.total < 0 ? 'text-red-400' : MONEY_TEXT[bonus.money]}`} data-testid="bankroll-hypo-bonus" title={`${HYPO_BONUS}: what your hypothetical missions paid${bonus.pending > 0 ? ` (${formatMoney(bonus.pending, bonus.money)} more is in pending bets)` : ''}`}>
+          {formatMoney(bonus.total, bonus.money)} bonus
+        </span>
+      )}
       {t.pending > 0 && (
         <span className="whitespace-nowrap text-[10px] tabular-nums text-zinc-500" data-testid={`bankroll-${t.money}-pending`} title="In pending bets, and in ladders waiting for their first bet">
           {formatMoney(t.pending, t.money)} pending
@@ -99,27 +105,30 @@ function Figure({ t, big = false }: { t: TypeBalance; big?: boolean }) {
 }
 
 /** Per type and book: balance, pending, nearest bonus expiry, expired unused, bonus converted; books needing a start. */
-function Breakdown() {
+export function Breakdown({ testId = 'bankroll-books' }: { testId?: string }) {
   const { bankroll, bets, openMoney } = useApp();
   return (
     <div className="space-y-3">
       {MONEY.map((m) => {
         const t = bankroll[m];
+        const bonus = m === 'hypothetical' && bankroll.hypoBonus.total != null ? bankroll.hypoBonus : null;
         return (
-          <section key={m} data-testid={`bankroll-books-${m}`}>
+          <section key={m} data-testid={`${testId}-${m}`}>
             <h3 className={`mb-1 font-semibold ${MONEY_TEXT[m] || 'text-zinc-200'}`}>
               {MONEY_LABEL[m]} {t.total != null && <span className="font-normal tabular-nums">· {formatMoney(t.total, m)}</span>}
+              {bonus && <span className="font-normal tabular-nums"> · {formatMoney(bonus.total!, m)} bonus</span>}
               {m === 'bonus' && t.converted?.rate != null && (
                 <span className="ml-2 font-normal text-zinc-400" data-testid="bonus-converted" title="Real money won from bonus / bonus spent">
                   converted {formatPercent(t.converted.rate)}
                 </span>
               )}
             </h3>
-            {t.books.length === 0 && t.missing.length === 0 && <p className="text-zinc-500">No {MONEY_LABEL[m].toLowerCase()} money yet.</p>}
+            {t.books.length === 0 && t.missing.length === 0 && !bonus && <p className="text-zinc-500">No {MONEY_LABEL[m].toLowerCase()} money yet.</p>}
             <ul className="space-y-0.5">
               {t.books.map((b) => (
                 <BookLine key={b.book} b={b} conv={m === 'bonus' ? bookConversion(bets, b.book).rate : null} />
               ))}
+              {bonus?.books.map((b) => <BookLine key={`bonus:${b.book}`} b={b} conv={null} bonus />)}
               {t.loose > 0 && (
                 <li className="flex items-baseline justify-between gap-2 text-zinc-500" data-testid="bankroll-loose">
                   <span>In ladders with no book yet</span>
@@ -142,13 +151,13 @@ function Breakdown() {
   );
 }
 
-function BookLine({ b, conv }: { b: BookBalance; conv: number | null }) {
+function BookLine({ b, conv, bonus = false }: { b: BookBalance; conv: number | null; bonus?: boolean }) {
   return (
-    <li className="text-zinc-300" data-testid="bankroll-book">
+    <li className="text-zinc-300" data-testid={bonus ? 'bankroll-book-hypo-bonus' : 'bankroll-book'}>
       <div className="flex items-baseline justify-between gap-2">
         <span>{b.book || 'All books'}</span>
         <span className="tabular-nums">
-          <span className={b.balance < 0 ? 'text-red-400' : 'text-zinc-100'}>{formatMoney(b.balance, b.money)}</span>
+          <span className={b.balance < 0 ? 'text-red-400' : 'text-zinc-100'}>{formatMoney(b.balance, b.money)}{bonus && ' bonus'}</span>
           {b.pending > 0 && <span className="ml-1.5 text-zinc-500">({formatMoney(b.pending, b.money)} pending)</span>}
         </span>
       </div>
@@ -156,12 +165,12 @@ function BookLine({ b, conv }: { b: BookBalance; conv: number | null }) {
         <div className="pl-3 text-[11px] text-zinc-500">
           {b.nextExpiry && (
             <span data-testid="next-expiry">
-              {formatMoney(b.nextExpiry.amount, 'bonus')} expires {formatDayMonth(b.nextExpiry.date)}
+              {formatMoney(b.nextExpiry.amount, b.money)} expires {formatDayMonth(b.nextExpiry.date)}
             </span>
           )}
           {b.expired.map((x) => (
             <span key={x.entryId} className="ml-2 text-amber-400/80" data-testid="expired-unused">
-              {formatMoney(x.amount, 'bonus')} expired unused ({formatDate(x.expiry)})
+              {formatMoney(x.amount, b.money)} expired unused ({formatDate(x.expiry)})
             </span>
           ))}
           {conv != null && <span className="ml-2">converted {formatPercent(conv)}</span>}
@@ -172,9 +181,9 @@ function BookLine({ b, conv }: { b: BookBalance; conv: number | null }) {
 }
 
 /** Under the stake: "Balance Bet365 R$ 500,00 · left after this bet R$ 450,00", a warning when the stake is more. `ladder`: its first bet, paid with the money already in it. */
-export function BalanceHint({ money, book, stake, ladder }: { money: Money; book: string; stake: number; ladder?: string }) {
+export function BalanceHint({ money, hypoBonus, book, stake, ladder }: { money: Money; hypoBonus?: boolean; book: string; stake: number; ladder?: string }) {
   const { bankroll, waitingLadders } = useApp();
-  const free = balanceOf(bankroll, money, book);
+  const free = balanceOf(bankroll, hypoBonus ? 'hypoBonus' : money, book);
   if (free == null) return null;
   const bal = Math.round((free + heldFor(bankroll, ladder ? waitingLadders.find((s) => s.id === ladder) : undefined, money, book)) * 100) / 100;
   const left = Math.round((bal - stake) * 100) / 100;
@@ -182,7 +191,7 @@ export function BalanceHint({ money, book, stake, ladder }: { money: Money; book
   return (
     <p className={`text-xs ${over ? 'text-amber-300' : 'text-zinc-400'}`} data-testid="balance-hint">
       {over && '⚠ '}
-      {MONEY_LABEL[money]} balance{book ? ` at ${book}` : ''}: <span className="tabular-nums">{formatMoney(bal, money)}</span>
+      {hypoBonus ? HYPO_BONUS : MONEY_LABEL[money]} balance{book ? ` at ${book}` : ''}: <span className="tabular-nums">{formatMoney(bal, money)}</span>
       {stake > 0 && (
         <>
           {' · '}left after this bet: <span className="tabular-nums">{formatMoney(left, money)}</span>
@@ -205,7 +214,11 @@ function MoneyForm() {
   const edit = moneyForm?.edit;
   const pre = moneyForm?.prefill ?? {};
   const [money, setMoney] = useState<Money>(() => edit?.money ?? pre.money ?? (MONEY.find((m) => m === localStorage.getItem(LAST_TYPE)) || 'real'));
+  const [hypo, setHypo] = useState(edit?.hypoBonus ?? pre.hypoBonus ?? false);
   const [direction, setDirection] = useState(edit?.direction ?? pre.direction ?? 'in');
+  // BT-354: H$ that is hypothetical bonus
+  const hypoBonus = money === 'hypothetical' && hypo;
+  const canExpire = (money === 'bonus' || hypoBonus) && direction === 'in';
   const [amount, setAmount] = useState(edit ? String(edit.amount) : '');
   const [book, setBook] = useState(edit?.book ?? pre.book ?? '');
   const [date, setDate] = useState(formatDate(edit?.date ?? todayISO()));
@@ -224,13 +237,13 @@ function MoneyForm() {
     if (!d) return setError('Date must be dd/mm/yyyy');
     const x = expiry.trim() ? parseDateInput(expiry) : null;
     if (expiry.trim() && !x) return setError('Expiry must be dd/mm/yyyy');
-    const input: EntryInput = { money, direction, amount: a, book: book.trim(), date: d, note: note.trim(), expiry: money === 'bonus' && direction === 'in' ? x : null };
+    const input: EntryInput = { money, hypoBonus, direction, amount: a, book: book.trim(), date: d, note: note.trim(), expiry: canExpire ? x : null };
     setSaving(true);
     setError('');
     try {
       await saveEntry(input, edit?.id);
       localStorage.setItem(LAST_TYPE, money);
-      notify(`${direction === 'in' ? 'Inserted' : 'Taken out'}: ${formatMoney(a, money)}${input.book ? ` at ${input.book}` : ''}`);
+      notify(`${direction === 'in' ? 'Inserted' : 'Taken out'}: ${formatMoney(a, money)}${hypoBonus ? ' bonus' : ''}${input.book ? ` at ${input.book}` : ''}`);
       if (another && !edit) {
         setAmount('');
         setNote('');
@@ -290,17 +303,23 @@ function MoneyForm() {
             </button>
           ))}
         </div>
+        {money === 'hypothetical' && (
+          <label className="flex w-fit items-center gap-1.5 text-sm text-zinc-300" title="Its own balance, for PPs and bets that pay without the stake">
+            <input type="checkbox" checked={hypo} onChange={(e) => setHypo(e.target.checked)} />
+            {HYPO_BONUS}
+          </label>
+        )}
         <div className="grid grid-cols-2 gap-3">
           <L label="Amount *">
             <input ref={amountRef} className="field" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="Amount" />
           </L>
-          <L label={money === 'hypothetical' ? 'Book (optional)' : 'Book *'}>
+          <L label={money === 'hypothetical' && !hypo ? 'Book (optional)' : 'Book *'}>
             <Autocomplete value={book} onChange={setBook} openList={() => listFor('book')} getSuggestions={(q) => suggestFor('book', q)} aria-label="Book" />
           </L>
           <L label="Date">
             <DateField value={date} onChange={setDate} aria-label="Date" />
           </L>
-          {money === 'bonus' && direction === 'in' && (
+          {canExpire && (
             <L label="Expires (optional)">
               <DateField value={expiry} onChange={setExpiry} aria-label="Expiry" />
             </L>

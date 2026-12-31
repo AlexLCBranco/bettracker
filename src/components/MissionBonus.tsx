@@ -14,21 +14,21 @@ import { formatDayMonth, todayISO } from '@/lib/dates';
 import { betLabel } from '@/lib/dutch';
 import { batchesToTie, betsToTie, bonusesToday, bonusPlay, fitsBonus, limitedBonuses, missionsToTie, remindText } from '@/lib/missionBonus';
 import { onlyText, type Mission } from '@/lib/missions';
-import { formatMoney } from '@/lib/money';
+import { formatMoney, paidByBonus } from '@/lib/money';
 import type { PPBatch } from '@/lib/pp';
 import type { Bet, Money } from '@/lib/types';
 
 const nameOf = (b: Bet) => (b.betText || betLabel(b) || 'bet').slice(0, 70);
 
 /** "Bonus from mission…" on a batch that uses a bonus. Nothing is drawn when there is none to pick. `batch`: its id once made. */
-export function BonusFromField({ book, batch = null, value, onChange }: { book: string; batch?: string | null; value: string; onChange(id: string): void }) {
+export function BonusFromField({ book, money, batch = null, value, onChange }: { book: string; money: Money; batch?: string | null; value: string; onChange(id: string, amount: number): void }) {
   const { missions, batches, bets } = useApp();
-  const list = missionsToTie(book, batch, missions, batches, bets);
+  const list = missionsToTie(book, batch, missions, batches, bets, money);
   if (!list.length) return null;
   return (
-    <label className="flex min-h-9 min-w-0 items-center gap-1.5 text-sm text-zinc-300" title="Only a link: the mission's plus/minus then counts what this batch's bonus PPs paid">
+    <label className="flex min-h-9 min-w-0 items-center gap-1.5 text-sm text-zinc-300" title={money === 'hypothetical' ? "The batch's bonus PPs are paid from that hypothetical bonus, and the mission's plus/minus counts what they paid" : "Only a link: the mission's plus/minus then counts what this batch's bonus PPs paid"}>
       <span className="whitespace-nowrap">Bonus from mission</span>
-      <select className="field w-72 min-w-0" value={list.some((m) => m.id === value) ? value : ''} onChange={(e) => onChange(e.target.value)}>
+      <select className="field w-72 min-w-0" value={list.some((m) => m.id === value) ? value : ''} onChange={(e) => onChange(e.target.value, list.find((m) => m.id === e.target.value)?.rewardAmount ?? 0)}>
         <option value="">none</option>
         {list.map((m) => (
           <option key={m.id} value={m.id}>
@@ -56,11 +56,11 @@ export function MissionBonusLine({ mission }: { mission: Mission }) {
   const played = (bonusBets: string[]) => void saveMission({ bonusBets }, mission.id).catch((e: Error) => notify(e.message, 'error'));
   const offered = batch || on.length ? [] : batchesToTie(mission, missions, batches);
   const free = batch || on.length ? [] : betsToTie(mission, bets, missions, bets);
-  const went = play.state === 'paid' ? <>paid <b className={play.paid > 0 ? 'text-emerald-400' : 'text-zinc-100'}>{formatMoney(play.paid, 'real')}</b></> : play.state === 'running' ? 'still running' : 'not yet played';
+  const went = play.state === 'paid' ? <>paid <b className={play.paid > 0 ? 'text-emerald-400' : 'text-zinc-100'}>{formatMoney(play.paid, play.wins)}</b></> : play.state === 'running' ? 'still running' : 'not yet played';
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-zinc-300" data-testid="mission-bonus">
       <span>
-        <b className={MONEY_TEXT.bonus}>{formatMoney(play.amount, 'bonus')}</b> bonus{' '}
+        <b className={MONEY_TEXT[play.money]}>{formatMoney(play.amount, play.money)}</b> bonus{' '}
         {batch ? (
           <>
             →{' '}
@@ -160,7 +160,7 @@ export function BonusAsk() {
       {asks.map((x) => (
         <p key={x.mission.id} className="text-xs text-zinc-400 [overflow-wrap:anywhere]">
           <button type="button" className="mr-2 text-sm font-semibold text-amber-300 hover:text-amber-200" disabled={saving} onClick={() => void yes(x)}>
-            Yes, {formatMoney(x.amount, 'bonus')}
+            Yes, {formatMoney(x.amount, x.mission.rewardMoney)}
           </button>
           {x.mission.task} · {onlyText(x.only)}
         </p>
@@ -192,20 +192,20 @@ export function BonusReminders({ openCard }: { openCard(id: string): void }) {
 }
 
 /** BT-311: in the bet form, with bonus money at a book: what part of the balance is for one game only. ⚠ when the stake takes from it for another bet; never a block. */
-export function BonusLimitHint({ money, book, stake, legs, date, situation }: { money: Money; book: string; stake: number; legs: Pick<Bet['legs'][number], 'game' | 'sport'>[]; date: string; situation: Bet['situation'] }) {
+export function BonusLimitHint({ money, hypoBonus, book, stake, legs, date, situation }: { money: Money; hypoBonus?: boolean; book: string; stake: number; legs: Pick<Bet['legs'][number], 'game' | 'sport'>[]; date: string; situation: Bet['situation'] }) {
   const { missions, entries, batches, bets, bankroll } = useApp();
-  if (money !== 'bonus') return null;
+  if (!paidByBonus({ money, hypoBonus })) return null;
   const today = todayISO();
-  const list = limitedBonuses(missions, entries, batches, bets).filter((x) => x.only.date >= today && normalize(x.mission.book) === normalize(book));
+  const list = limitedBonuses(missions, entries, batches, bets).filter((x) => !!x.mission.hypoBonus === !!hypoBonus && x.only.date >= today && normalize(x.mission.book) === normalize(book));
   if (!list.length) return null;
   const typed = legs.some((l) => l.game.trim());
-  const other = list.filter((x) => !fitsBonus(x.mission, x.only, { money, book, legs, gameDate: date, placedDate: date, situation, result: 'pending' } as Bet));
-  const free = (balanceOf(bankroll, money, book) ?? 0) - other.reduce((s, x) => s + x.amount, 0);
+  const other = list.filter((x) => !fitsBonus(x.mission, x.only, { money, hypoBonus, book, legs, gameDate: date, placedDate: date, situation, result: 'pending' } as Bet));
+  const free = (balanceOf(bankroll, hypoBonus ? 'hypoBonus' : money, book) ?? 0) - other.reduce((s, x) => s + x.amount, 0);
   const warn = typed && other.length > 0 && stake > free;
   return (
     <p className={`text-xs ${warn ? 'text-amber-300' : 'text-zinc-400'}`} data-testid="bonus-limit">
       {warn && '⚠ '}
-      {(warn ? other : list).map((x) => `${formatMoney(x.amount, 'bonus')} of it is ${onlyText(x.only)}`).join(' · ')}
+      {(warn ? other : list).map((x) => `${formatMoney(x.amount, money)} of it is ${onlyText(x.only)}`).join(' · ')}
     </p>
   );
 }

@@ -133,7 +133,7 @@ const nothing = () => {};
 const markedForm = (f: BetForm): BetForm => ({ ...f, ...settleMarks(f.type, f.noBrainer, f.legs) });
 
 function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
-  const { bets, checkHad, batches, defaults, presets, suggestFor, listFor, create, createMany, update, closeForm: closeWindow, undoGroup, shareActuals, notify, notifySaved, units, appSettings, labelTones, setLabelTone, pictures, loadPictures, addPictures, removePicture, nba, dutchNotes, names, removePlannedBet, saveSkippedBet, waitingLadders, saveLadderSeed, setSecondCopy, missions, allBets, startedLadders } = useApp();
+  const { bankroll, bets, checkHad, batches, defaults, presets, suggestFor, listFor, create, createMany, update, closeForm: closeWindow, undoGroup, shareActuals, notify, notifySaved, units, appSettings, labelTones, setLabelTone, pictures, loadPictures, addPictures, removePicture, nba, dutchNotes, names, removePlannedBet, saveSkippedBet, waitingLadders, saveLadderSeed, setSecondCopy, missions, allBets, startedLadders } = useApp();
   const router = useRouter();
   const closeForm = () => (rung ? rung.keep(null) : closeWindow());
   // the label's tone, once picked here (null: the label's own)
@@ -146,7 +146,7 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
   const editing: Bet | null = req?.mode === 'edit' ? req.bet : null;
   // BT-29: adding the next bet of a rollover shot: stake and money are fixed (a different stake is not a rollover)
   // BT-338: a new bet put on banked wins from this window; `was`: what those took the place of
-  const [closer, setCloser] = useState<{ add: RolloverAdd; was: Pick<BetForm, 'stake' | 'money' | 'book'>; book: string } | null>(null);
+  const [closer, setCloser] = useState<{ add: RolloverAdd; was: Pick<BetForm, 'stake' | 'money' | 'hypoBonus' | 'book'>; book: string } | null>(null);
   const [bankOpen, setBankOpen] = useState(false);
   const chains = useRollover(useSettle({ settled: nothing, restored: nothing }));
   const rollover = (req?.mode === 'new' ? req.rollover : undefined) ?? closer?.add;
@@ -409,7 +409,7 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
 
   // BT-312: not in a shot, ladder or dutch, nor beside another origin; an H$ bet only when it can leave the log
   const canMission = editing ? !editing.rolloverId && !editing.ladder && !editing.dutchId && (!editing.source || !!wasFor) : !rollover && !ladderOn && !skipOn && !from;
-  const offered = canMission && (f.money !== 'hypothetical' || !editing || !!wasFor || canGoApart({ ...editing, money: 'hypothetical' }, bets, startedLadders)) ? missionsFor(missions, allBets, f.money, todayISO(), wasFor) : [];
+  const offered = canMission && !f.hypoBonus && (f.money !== 'hypothetical' || !editing || !!wasFor || canGoApart({ ...editing, money: 'hypothetical' }, bets, startedLadders)) ? missionsFor(missions, allBets, f.money, todayISO(), wasFor) : [];
   const mission = offered.find((m) => m.id === forMission);
   const apart = mission?.counts === 'hypothetical';
   // BT-338: not for a rung, a ladder's start, a skipped bet, or one made for something else
@@ -422,13 +422,13 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
     setError('');
     // the money is at the shot's book, unless another one was typed
     const book = (f.book.trim() === defaults.book.trim() && add.book) || f.book;
-    setCloser({ add, was: { stake: raw.stake, money: raw.money, book: raw.book }, book });
-    setF((x) => ({ ...x, stake: String(add.stake), money: add.money, book }));
+    setCloser({ add, was: { stake: raw.stake, money: raw.money, hypoBonus: raw.hypoBonus, book: raw.book }, book });
+    setF((x) => ({ ...x, stake: String(add.stake), money: add.money, hypoBonus: undefined, book }));
   };
   const noCloser = () => {
     if (!closer) return;
     const { was, book } = closer;
-    setF((x) => ({ ...x, stake: was.stake, money: was.money, book: x.book === book ? was.book : x.book }));
+    setF((x) => ({ ...x, stake: was.stake, money: was.money, hypoBonus: was.hypoBonus, book: x.book === book ? was.book : x.book }));
     setCloser(null);
   };
   /** What an edit does to the source: undefined = nothing (a mission that is gone says nothing any more, and is left). */
@@ -654,7 +654,7 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
   const bankTick = !rollover && !editing?.dutchId && (!editing || f.result === 'pending');
   const legsEstimate = f.type === 'combination' ? legsOdds(f.legs) : null;
   // BT-33: a bonus bet returns its winnings only
-  const potential = stake && odds ? winReturn({ stake, odds, money: f.money }) : 0;
+  const potential = stake && odds ? winReturn({ stake, odds, money: f.money, hypoBonus: f.hypoBonus }) : 0;
   // BT-22: a team in two games on the game date (this bet's games and every other bet's)
   const filled = typedLegs(f.legs);
   // BT-267: with legs, the bet's part and its overtime are theirs (a mark set on the bet alone, before, can still be changed)
@@ -1008,8 +1008,8 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
 
         {/* BT-33: the balance of this money + book, and what the stake leaves (a warning, never a block) */}
         {twiceOn && <TwiceLine stake={stake} money={f.money} />}
-        {!editing && !skipOn && !shots && !apart && <BalanceHint money={f.money} book={f.book} stake={rollover ? 0 : (stake ?? 0) * (twiceOn ? 2 : 1)} ladder={ladderOn ? startId : undefined} />}
-        {!editing && !skipOn && !shots && !rollover && <BonusLimitHint money={f.money} book={f.book} stake={(stake ?? 0) * (twiceOn ? 2 : 1)} legs={f.type === 'solo' ? [f] : filled} date={gameDateISO ?? todayISO()} situation={f.situation} />}
+        {!editing && !skipOn && !shots && !apart && <BalanceHint money={f.money} hypoBonus={f.hypoBonus} book={f.book} stake={rollover ? 0 : (stake ?? 0) * (twiceOn ? 2 : 1)} ladder={ladderOn ? startId : undefined} />}
+        {!editing && !skipOn && !shots && !rollover && <BonusLimitHint money={f.money} hypoBonus={f.hypoBonus} book={f.book} stake={(stake ?? 0) * (twiceOn ? 2 : 1)} legs={f.type === 'solo' ? [f] : filled} date={gameDateISO ?? todayISO()} situation={f.situation} />}
 
         {shots && (
           <div className="space-y-2 rounded-md border border-sky-500/40 bg-sky-500/10 px-3 py-2 text-sm text-sky-200">
@@ -1045,7 +1045,7 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
           </div>
         )}
 
-        {!editing && !rollover && !skipOn && (
+        {!editing && !rollover && !skipOn && !f.hypoBonus && (
           <div className="flex flex-wrap items-center gap-3 text-sm" data-testid="ladder-option">
             <label className="flex items-center gap-1.5 text-zinc-300" title="Rung 1 of a new ladder: each win puts the whole payout on the next rung, until a rung loses or you take the money">
               <input type="checkbox" checked={ladderOn} onChange={(e) => setLadderOn(e.target.checked)} aria-label="Ladder" />
@@ -1101,7 +1101,7 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
         {f.special && <SpecialList special={f.special} choices={specialChoices(football, bets, f.special)} onChange={(s) => set('special', s)} />}
 
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 empty:hidden">
-        {bankTick && !skipOn && !apart && <BankOnWinTick on={bankOn} allowed={!ladderOn && odds != null && autoBankable({ odds, money: f.money, ladder: editing?.ladder ?? null, dutchId: editing?.dutchId ?? null })} onChange={setBankPick} />}
+        {bankTick && !skipOn && !apart && <BankOnWinTick on={bankOn} allowed={!ladderOn && odds != null && autoBankable({ odds, money: f.money, hypoBonus: f.hypoBonus, ladder: editing?.ladder ?? null, dutchId: editing?.dutchId ?? null })} onChange={setBankPick} />}
         {banked.length > 0 && (
           <button type="button" className={`rounded px-2 py-0.5 text-sm font-semibold ${bankOpen ? 'bg-sky-500/30 text-sky-100' : 'bg-sky-600/20 text-sky-300 hover:bg-sky-600/40 hover:text-sky-100'}`} aria-expanded={bankOpen} title="Make this bet the next leg of a banked win: it takes the banked money as its stake, and keeps what you typed" onClick={() => setBankOpen((o) => !o)} data-testid="add-to-banked">
             Add to a banked bet…
@@ -1143,7 +1143,7 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
                 {shots?.some((s) => s.money !== f.money) ? 'Each its own' : MONEY_OPTION_LABEL[f.money]}
               </span>
             ) : (
-              <MoneySelect value={f.money} onChange={(m) => setF((x) => withMoney(x, m, units.unitSizes))} />
+              <MoneySelect value={f.money} hypoBonus={(bankroll.hypoBonus.books.length > 0 && !ladderOn && !editing?.ladder && !skipOn) || f.hypoBonus ? !!f.hypoBonus : undefined} onChange={(m, hb) => setF((x) => withMoney(x, m, units.unitSizes, hb))} />
             )}
           </L>
           <L label="Book">

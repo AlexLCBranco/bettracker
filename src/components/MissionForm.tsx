@@ -5,8 +5,9 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from 'react';
 import { openAll } from '@/lib/autocomplete';
 import { parseDateInput, parseTimeInput, todayISO } from '@/lib/dates';
+import { HYPO_BONUS } from '@/lib/bankroll';
 import { amountMoney, COUNTS_LABEL, MISSION_COUNTS, type Mission, type MissionCounts } from '@/lib/missions';
-import { addOns, draftBoxes, draftTask, filledIn, keptByHand, leftText, nameIndex, newDraft, notRead, paysHypo, phrasings, readTask, withAddOn, withBox, withPhrase, withText, type Boxes, type Draft, type EarnKind, type Read } from '@/lib/missionText';
+import { addOns, draftBoxes, draftTask, filledIn, keptByHand, leftText, nameIndex, newDraft, notRead, paidWith, paysHypo, phrasings, readTask, withAddOn, withBox, withPhrase, withText, type Boxes, type Draft, type EarnKind, type Read } from '@/lib/missionText';
 import { MONEY_SYMBOL, parseNumber } from '@/lib/money';
 import { SITUATION_VIEW_LABEL } from '@/lib/situation';
 import { BET_TYPES, MONEY, SITUATIONS, type BetType, type Money, type Situation } from '@/lib/types';
@@ -30,7 +31,12 @@ export function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void
   const set = <K extends keyof Boxes>(k: K, v: Boxes[K]) => setDraft((d) => withBox(d, k, v, read));
   const { book, counts, targetKind, target, lossBack, backPct, upTo, sport, league, minOdds, betType, noCashOut, minStake, minLegs, minLegOdds, situation, market, game, gameDate, start, end, startTime, endTime, reward, onlyGame, onlyDate, onlySituation } = f;
   const hypo = paysHypo(f);
-  const rewardMoney = hypo ? 'hypothetical' : f.rewardMoney;
+  // BT-354: an H$ mission pays in H$ cash or in hypothetical bonus
+  const paid = paidWith(f);
+  const rewardMoney = paid.money;
+  // once claimed it is in the bankroll as it was, whatever the text says now
+  const hypoBonus = hypo && edit?.claimEntryId && edit.counts === 'hypothetical' ? !!edit.hypoBonus : paid.hypoBonus;
+  const inBonus = rewardMoney === 'bonus' || hypoBonus;
   const claimed = !!edit?.claimEntryId;
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -78,15 +84,15 @@ export function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void
     if (lossBack && (pct == null || pct <= 0 || pct > 100)) return setError('Back % must be a number above 0, up to 100');
     const cap = lossBack && upTo.trim() ? parseNumber(upTo) : null;
     if (lossBack && upTo.trim() && (cap == null || cap <= 0)) return setError('Up to must be a number above 0');
-    const od = rewardMoney === 'bonus' && onlyDate.trim() ? parseDateInput(onlyDate) : '';
+    const od = inBonus && onlyDate.trim() ? parseDateInput(onlyDate) : '';
     if (od == null) return setError('The date of the game the bonus is for must be dd/mm/yyyy');
-    const only = rewardMoney === 'bonus' && (onlyGame.trim() || od) ? { game: onlyGame.trim(), date: od, situation: onlySituation } : null;
+    const only = inBonus && (onlyGame.trim() || od) ? { game: onlyGame.trim(), date: od, situation: onlySituation } : null;
     // last: it writes itself once the rest is there
     if (!task.trim()) return setError('Say what the mission asks for');
     setSaving(true);
     setError('');
     try {
-      await saveMission({ book: book.trim(), counts, task: task.trim(), targetKind: lossBack ? 'loss-back' : targetKind, target: t, sport: sport.trim(), league: league.trim(), minOdds: o, betType: betType || null, noCashOut, minStake: ms, minLegs: nl, minLegOdds: lo, situation, market: market.trim(), game: game.trim(), gameDate: gd, startDate: s, endDate: e, startTime: st || null, endTime: et || null, ...(lossBack ? {} : { rewardAmount: r! }), rewardMoney, backPct: pct, backUpTo: cap, ...(claimed ? {} : { only }) }, edit?.id);
+      await saveMission({ book: book.trim(), counts, task: task.trim(), targetKind: lossBack ? 'loss-back' : targetKind, target: t, sport: sport.trim(), league: league.trim(), minOdds: o, betType: betType || null, noCashOut, minStake: ms, minLegs: nl, minLegOdds: lo, situation, market: market.trim(), game: game.trim(), gameDate: gd, startDate: s, endDate: e, startTime: st || null, endTime: et || null, ...(lossBack ? {} : { rewardAmount: r! }), rewardMoney, hypoBonus, backPct: pct, backUpTo: cap, ...(claimed ? {} : { only }) }, edit?.id);
       notify(edit ? 'Mission saved' : 'Mission added');
       onClose();
     } catch (err) {
@@ -137,10 +143,10 @@ export function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void
           <L label={lossBack ? 'Paid in' : 'Reward *'}>
             <div className="flex gap-2">
               {!lossBack && <input className="field" inputMode="decimal" value={reward} onChange={(e) => set('reward', e.target.value)} aria-label="Reward" placeholder="20" />}
-              <select className="field w-44" value={rewardMoney} onChange={(e) => set('rewardMoney', e.target.value as Money)} aria-label="Reward money" disabled={hypo} title={hypo ? 'A hypothetical mission pays in H$' : undefined}>
-                {MONEY.map((m) => (
+              <select className="field w-44" value={hypoBonus ? 'bonus' : rewardMoney} onChange={(e) => set('rewardMoney', e.target.value as Money)} aria-label="Reward money" disabled={hypo && claimed} title={hypo && claimed ? 'It is in the bankroll like this: undo the claim to change it' : undefined}>
+                {(hypo ? (['hypothetical', 'bonus'] as const) : MONEY).map((m) => (
                   <option key={m} value={m}>
-                    {MONEY_OPTION_LABEL[m]}
+                    {hypo && m === 'bonus' ? HYPO_BONUS : MONEY_OPTION_LABEL[m]}
                   </option>
                 ))}
               </select>
@@ -243,7 +249,7 @@ export function MissionForm({ edit, onClose }: { edit?: Mission; onClose(): void
             </label>
           </fieldset>
         )}
-        {rewardMoney === 'bonus' && (
+        {inBonus && (
           <fieldset className="grid grid-cols-[2fr_1fr_1fr] gap-3" disabled={claimed} title={claimed ? 'The bonus is in the bankroll like this: undo the claim to change it' : undefined}>
             <legend className="mb-1 text-xs text-zinc-500">
               Only to bet on (optional): a bonus for one game only

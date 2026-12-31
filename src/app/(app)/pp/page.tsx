@@ -129,12 +129,18 @@ function NewBatch({ onClose }: { onClose(): void }) {
   const [own, setOwn] = useState('0,00');
   const [note, setNote] = useState('');
   const [bonusFrom, setBonusFrom] = useState('');
-  const bonusAt = useBonusAt(book, money);
   const withBonus = money !== 'bonus' && bonus.trim() !== '';
   const have = withBonus ? parseCeiling(bonus) : null;
   // BT-309: whose bonus it is; one picked before the book or the money was changed does not stay
-  const fromMission = usesBonus({ money, bonus: have, tickets: [] });
-  const from = fromMission && missionsToTie(book, null, missions, batches, bets).some((m) => m.id === bonusFrom) ? bonusFrom : '';
+  // BT-354: an H$ batch takes a hypothetical one, and its amount when none is typed
+  const hypo = money === 'hypothetical';
+  const fromMission = hypo || usesBonus({ money, bonus: have, tickets: [] });
+  const from = fromMission && (!hypo || have != null) && missionsToTie(book, null, missions, batches, bets, money).some((m) => m.id === bonusFrom) ? bonusFrom : '';
+  const bonusAt = useBonusAt(book, money, !!from);
+  const pickFrom = (id: string, amount: number) => {
+    setBonusFrom(id);
+    if (id && hypo && !withBonus) setBonus(ceilingText(amount));
+  };
   const pickSize = (next: PPSize) => {
     if (next === 'custom') setTyped(stake);
     setSize(next);
@@ -211,10 +217,10 @@ function NewBatch({ onClose }: { onClose(): void }) {
         <BonusField money={money} bonus={bonus} own={own} onBonus={setBonus} onOwn={setOwn} onUse={(n) => setBonus(ceilingText(n))} at={bonusAt} />
         {!withBonus && <CeilingField on={ceiling.on} text={ceiling.text} money={money} onToggle={(on) => setCeiling({ on })} onText={(text) => setCeiling({ text })} />}
         {(withBonus || money === 'bonus') && <BonusNoteField value={note} onChange={setNote} />}
-        {fromMission && <BonusFromField book={book} value={from} onChange={setBonusFrom} />}
+        {fromMission && <BonusFromField book={book} money={money} value={from} onChange={pickFrom} />}
         {have != null && bonusAt && have > bonusAt.balance && (
           <p className="text-xs text-amber-300" data-testid="bonus-warning">
-            ⚠ More than the bonus balance at {bonusAt.book}: {formatMoney(bonusAt.balance, 'bonus')}
+            ⚠ More than the bonus balance at {bonusAt.book}: {formatMoney(bonusAt.balance, bonusAt.money)}
           </p>
         )}
         {size === 'micro' && (

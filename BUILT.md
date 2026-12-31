@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-31
+- BT-354 — Hypothetical bonus: an H$ mission can pay in bonus, to make PPs with (v0.393.0)
+  An H$ mission’s reward can be "Hypothetical bonus": claimed, it shows as "H$ 1.000,00 bonus" under your H$, and an H$ PP batch or bet is paid from it and pays without the stake. A mission already claimed in H$: Undo claim, edit the reward money, Claim.
 - BT-353 — The bet form reads "2h" by itself, and takes the result of the same pick already settled (v0.392.0)
   "Maxey 3 2h ass" opens on 2H, and a pick you already settled in that game comes in Won or Lost with what happened; duplicating a settled bet or dutch keeps its night, and every split of a new dutch has a Result box.
 - BT-352 — Put bets already logged on a mission, from the Missions page (v0.391.0)

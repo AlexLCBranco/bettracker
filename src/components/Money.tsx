@@ -4,26 +4,28 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { MoneyScope } from '@/lib/money';
 import { views, type How } from '@/lib/viewHistory';
 import { isMoneyScope, MONEY_SCOPE_LABEL, MONEY_SCOPES } from '@/lib/scope';
+import { HYPO_BONUS } from '@/lib/bankroll';
 import { MONEY, type Money } from '@/lib/types';
-import { MONEY_OPTION_LABEL, MONEY_TITLE } from './moneyStyle';
+import { HYPO_BONUS_TITLE, MONEY_OPTION_LABEL, MONEY_TITLE } from './moneyStyle';
 import { MenuUnitSizes } from './Bankroll';
 
-/** Real (R$), bonus (B$, BT-33) or hypothetical (H$) money for a bet or a dutch (BT-14). */
-export function MoneySelect({ value, onChange, className = 'field', disabled }: { value: Money; onChange(m: Money): void; className?: string; disabled?: boolean }) {
+/** Real (R$), bonus (B$, BT-33) or hypothetical (H$) money for a bet or a dutch (BT-14). `hypoBonus`: BT-354: is it hypothetical bonus; undefined = that is not offered. */
+export function MoneySelect({ value, onChange, className = 'field', disabled, hypoBonus }: { value: Money; onChange(m: Money, hypoBonus: boolean): void; className?: string; disabled?: boolean; hypoBonus?: boolean }) {
   return (
     <select
       className={`${className} ${value === 'hypothetical' ? 'border-violet-500 text-violet-300' : value === 'bonus' ? 'border-amber-500 text-amber-300' : ''}`}
-      value={value}
+      value={hypoBonus ? 'hypoBonus' : value}
       disabled={disabled}
-      onChange={(e) => onChange(e.target.value as Money)}
+      onChange={(e) => (e.target.value === 'hypoBonus' ? onChange('hypothetical', true) : onChange(e.target.value as Money, false))}
       aria-label="Money"
-      title={MONEY_TITLE[value]}
+      title={hypoBonus ? HYPO_BONUS_TITLE : MONEY_TITLE[value]}
     >
       {MONEY.map((m) => (
         <option key={m} value={m}>
           {MONEY_OPTION_LABEL[m]}
         </option>
       ))}
+      {hypoBonus !== undefined && <option value="hypoBonus">{HYPO_BONUS}</option>}
     </select>
   );
 }

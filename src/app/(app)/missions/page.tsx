@@ -150,7 +150,7 @@ function MissionCard({ m, p, today, found, onEdit, onBuild }: { m: Mission; p: M
   const [copying, setCopying] = useState(false);
   const [busy, setBusy] = useState(false);
   const conditions = conditionsText(m);
-  const reward = formatMoney(rewardOf(m, p), m.rewardMoney);
+  const reward = `${formatMoney(rewardOf(m, p), m.rewardMoney)}${m.hypoBonus ? ' bonus' : ''}`;
   const counting = new Set(p.bets.map((b) => b.id));
   const removed = bets.filter((b) => m.removed.includes(b.id));
   // bets to add by hand: this book's first, newest first (the list is long otherwise)

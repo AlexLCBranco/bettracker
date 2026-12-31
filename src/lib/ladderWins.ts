@@ -5,7 +5,7 @@
 
 import type { BetWinSource } from './betSource';
 import { betWinnings, dutchExtra } from './ladderMoney';
-import { ownProfit } from './money';
+import { ownProfit, paidByBonus } from './money';
 import { bankableResult, chainLegs, chainSummary, isLadder, ridesOn } from './rollover';
 import type { Bet, Money } from './types';
 
@@ -23,7 +23,7 @@ export function rolloverWin(chain: Bet[]): BetWin | null {
   if (!chain.length || isLadder(chain)) return null;
   const s = chainSummary(chain);
   const money = s.bets[0]!.money;
-  if (s.outcome !== 'won' || money === 'bonus') return null;
+  if (s.outcome !== 'won' || paidByBonus(s.bets[0]!)) return null;
   const leg = chainLegs(s.bets).at(-1)!;
   return { amount: round2(s.stake + s.profit), money, book: (leg.find((b) => b.result !== 'lost') ?? leg[0]!).book };
 }

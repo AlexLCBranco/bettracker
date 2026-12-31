@@ -3,7 +3,7 @@
 // (like a dutch) and one money item: wagered = the first stake (the rolled stakes are the same money), net profit =
 // final payout − first stake. It is open while its last bet is banked, and an open shot counts as pending.
 
-import { ownProfit, profitMoney, realStake, winReturn } from './money';
+import { ownProfit, paidByBonus, profitMoney, realStake, winReturn } from './money';
 import { isWinSource } from './betSource';
 import { addedAt, allAdds, joinedAdds, sumAdds } from './ladderAdds';
 import { ownResult, singlesOf, voidedOdds } from './rungParts';
@@ -456,7 +456,7 @@ export function canBank(b: Bet, chain: Bet[] = [], all: Bet[] = chain): boolean 
   // a won dutch split starts a shot with its payout; the dutch and its shot are then one bet (see countBets)
   // BT-54: a split of a dutch leg banks the whole dutch: what it returned rolls on, whichever split won
   // BT-138: nor does a split whose win is on a ladder already
-  if (b.banked || b.money === 'bonus' || b.ladder || b.toLadder) return false;
+  if (b.banked || paidByBonus(b) || b.ladder || b.toLadder) return false;
   if (!b.rolloverId) return bankableResult(b);
   const legs = chainLegs(chain);
   const lastLeg = legs.at(-1);
@@ -503,10 +503,11 @@ export const ladderOf = (bets: Bet[]): Ladder => {
 };
 
 /** A won bet, or one cashed out in profit (not in a dutch or a chain, nor with its winnings on a ladder already: BT-250), can become rung 1 of a new ladder. */
-export const canStartLadder = (b: Bet) => bankableResult(b) && !b.dutchId && !b.rolloverId && !b.toLadder;
+// BT-354: a bet on hypothetical bonus is never a rung: a ladder has no mark for whose money rides
+export const canStartLadder = (b: Bet) => bankableResult(b) && !b.hypoBonus && !b.dutchId && !b.rolloverId && !b.toLadder;
 
 /** The same, or a bet still pending: it is rung 1, being played. */
-export const canBeRungOne = (b: Bet) => canStartLadder(b) || (b.result === 'pending' && !b.dutchId && !b.rolloverId);
+export const canBeRungOne = (b: Bet) => canStartLadder(b) || (b.result === 'pending' && !b.hypoBonus && !b.dutchId && !b.rolloverId);
 
 export interface LadderProgress {
   /** The rung being played (pending), the next one to place (open), or the last one (closed). */

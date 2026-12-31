@@ -13,7 +13,7 @@
 // extra. The marks, and so every total, are the dutch's.
 // The bankroll follows the real money and reads the bets without them (`unmarked`).
 
-import { ownProfit, profitMoney, winReturn } from './money';
+import { ownProfit, paidByBonus, profitMoney, winReturn } from './money';
 import { movesMoney, winKey, type WinSource } from './betSource';
 import { joinedAdds } from './ladderAdds';
 import { seedParts, waitingSeeds, waitingWins, winLadders, withWaits, type LadderSeed } from './ladderSeed';
@@ -81,7 +81,7 @@ export function dutchWin(dutch: Bet[]): DutchExtra | null {
 
 /** BT-250: what a won bet, or one cashed out in profit, won, when that alone starts a ladder; null for any other. A bonus one has nothing to split: its winnings are all it pays. */
 export function betWinnings(b: Bet | undefined): DutchExtra | null {
-  if (!b || !bankableResult(b) || b.money === 'bonus') return null;
+  if (!b || !bankableResult(b) || paidByBonus(b)) return null;
   const amount = ownProfit(b);
   return amount > 0 ? { riding: [{ bet: b, amount }], amount, kept: b.stake, money: b.money, book: b.book } : null;
 }

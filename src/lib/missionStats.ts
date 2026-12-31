@@ -6,7 +6,7 @@ import { normalize } from './autocomplete';
 import type { MoneyEntry } from './bankroll';
 import { PICK_TIERS, SYSTEM_LABEL, SYSTEMS, TIER_LABEL, type MissionPick, type System } from './missionBuild';
 import { bonusPlay, type BonusPlay } from './missionBonus';
-import { betCount, missionProgress, ownDeposits, type Mission, type MissionState } from './missions';
+import { betCount, missionProgress, ownDeposits, paysBonus, type Mission, type MissionState } from './missions';
 import { splitAmount, systemBets } from './missionSystem';
 import { oddsFromText, ownStake, profit, profitMoney } from './money';
 import type { PPBatch } from './pp';
@@ -69,10 +69,12 @@ export interface MissionFigures {
   net: Record<NetMoney, number> | null;
   /** The rewards claimed, at their face value: never added to real money. */
   bonus: Record<Money, number>;
-  /** BT-309: what those were worth: a bonus is what its PP batch's bonus PPs, or the bets it was played with, paid, once all settled; a reward in real money or H$ is itself. Null with none yet. */
+  /** BT-309: what those were worth: a bonus is what its PP batch's bonus PPs, or the bets it was played with, paid, once all settled; a reward in real money or H$ cash is itself. Null with none yet. */
   paid: Record<NetMoney, number> | null;
   /** The bonus claimed that is in no sum yet: on no PP batch or bet, or on one still running. */
   unplayed: number;
+  /** BT-354: the same of hypothetical bonus, in H$. */
+  unplayedHypo: number;
   /** The net and `paid`; null with nothing settled and nothing paid. */
   plus: Record<NetMoney, number> | null;
 }
@@ -82,7 +84,7 @@ type Part = MissionRun & { bonus: number; paid: number | null };
 const bonusOf = (r: MissionRun) => (r.state === 'claimed' ? r.mission.rewardAmount : 0);
 function paidOf(r: MissionRun): number | null {
   if (r.state !== 'claimed') return null;
-  if (r.mission.rewardMoney !== 'bonus') return r.mission.rewardAmount;
+  if (!paysBonus(r.mission)) return r.mission.rewardAmount;
   return r.play?.state === 'paid' ? r.play.paid : null;
 }
 const whole = (r: MissionRun): Part => ({ ...r, bonus: bonusOf(r), paid: paidOf(r) });
@@ -100,10 +102,15 @@ function figures(parts: Part[]): MissionFigures {
   }
   const paid: Record<NetMoney, number> = { real: 0, hypothetical: 0 };
   let unplayed = 0;
+  let unplayedHypo = 0;
   for (const p of parts) {
     const money = p.mission.rewardMoney;
     bonus[money] = round2(bonus[money] + p.bonus);
-    if (p.paid == null) unplayed = round2(unplayed + p.bonus);
+    if (p.paid == null) {
+      // one not claimed adds 0
+      if (money === 'hypothetical') unplayedHypo = round2(unplayedHypo + p.bonus);
+      else unplayed = round2(unplayed + p.bonus);
+    }
     else paid[profitMoney(money) as NetMoney] = round2(paid[profitMoney(money) as NetMoney] + p.paid);
   }
   const anyPaid = parts.some((p) => p.paid != null);
@@ -119,6 +126,7 @@ function figures(parts: Part[]): MissionFigures {
     bonus,
     paid: anyPaid ? paid : null,
     unplayed,
+    unplayedHypo,
     plus: settled.length || anyPaid ? { real: round2(net.real + paid.real), hypothetical: round2(net.hypothetical + paid.hypothetical) } : null,
   };
 }

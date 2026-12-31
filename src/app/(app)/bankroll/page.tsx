@@ -5,12 +5,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '@/components/AppProvider';
 import { Autocomplete } from '@/components/Autocomplete';
-import { UnitSizesCard } from '@/components/Bankroll';
+import { Breakdown, UnitSizesCard } from '@/components/Bankroll';
 import { MONEY_TEXT } from '@/components/moneyStyle';
 import { isTyping, isUndoKey } from '@/components/Shell';
 import { useView } from '@/components/useView';
 import { normalize } from '@/lib/autocomplete';
-import { MONEY_LABEL, type MoneyEntry } from '@/lib/bankroll';
+import { HYPO_BONUS, MONEY_LABEL, type MoneyEntry } from '@/lib/bankroll';
 import { formatDate } from '@/lib/dates';
 import { formatMoney } from '@/lib/money';
 import { MONEY, type Money } from '@/lib/types';
@@ -52,12 +52,16 @@ export default function BankrollPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold">Bankroll</h1>
-          <p className="text-sm text-zinc-400">Money inserted and taken out. Balances are in the top bar (click it for each book).</p>
+          <p className="text-sm text-zinc-400">Money inserted and taken out. What you have now is under Balances.</p>
         </div>
         <button className="btn btn-primary" onClick={() => openMoney()} title="Insert money (M)">
           Insert money
         </button>
       </div>
+      <section className="card p-4 text-xs" aria-label="Balances">
+        <h2 className="mb-2 text-sm font-semibold">Balances</h2>
+        <Breakdown testId="balances" />
+      </section>
       <UnitSizesCard />
       <div className="flex items-end gap-2">
         <label className="flex flex-col gap-0.5">
@@ -101,7 +105,7 @@ export default function BankrollPage() {
               {shown.map((e) => (
                 <tr key={e.id} className="border-t border-zinc-900 hover:bg-zinc-900/50" data-testid="entry-row" data-entry-id={e.id}>
                   <td className="whitespace-nowrap px-3 py-1.5 tabular-nums">{formatDate(e.date)}</td>
-                  <td className={`px-3 py-1.5 ${MONEY_TEXT[e.money]}`}>{MONEY_LABEL[e.money]}</td>
+                  <td className={`px-3 py-1.5 ${MONEY_TEXT[e.money]}`}>{e.hypoBonus ? HYPO_BONUS : MONEY_LABEL[e.money]}</td>
                   <td className="px-3 py-1.5">{e.book || <span className="text-zinc-600">-</span>}</td>
                   <td className={`whitespace-nowrap px-3 py-1.5 text-right font-semibold tabular-nums ${e.direction === 'out' ? 'text-red-400' : 'text-emerald-400'}`} data-testid="entry-amount">
                     {e.direction === 'out' ? '−' : '+'}

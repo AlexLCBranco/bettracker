@@ -8,10 +8,13 @@
 // Bets placed before a type + book's first entry are left out, so old bets never distort it; a type + book with
 // bets and no entry has no balance ("-") and asks for a starting balance. A bonus entry with an expiry date stops
 // counting the day after it expires: what was not spent by then is listed as "expired unused".
+//
+// BT-354: hypothetical bonus is H$ money with a mark (`hypoBonus` on the entry and on the bet): a balance of its own, read by
+// the bonus rules, whose winnings go to the H$ balance. It is never in the H$, R$ or B$ one.
 
 import { normalize } from './autocomplete';
 import { isValidISODate, todayISO } from './dates';
-import { bonusSpentOf, profit } from './money';
+import { bonusSpentOf, paidByBonus, profit } from './money';
 import { collapseRollovers } from './rollover';
 import { unmarked } from './ladderMoney';
 import { seedParts, type LadderSeed } from './ladderSeed';
@@ -29,6 +32,8 @@ export interface MoneyEntry {
   amount: number;
   /** Optional for hypothetical money only. */
   book: string;
+  /** BT-354: H$ only: it is hypothetical bonus. */
+  hypoBonus?: boolean;
   date: string;
   note: string;
   /** Bonus inserted only: the last day it can be used; null = does not expire. */
@@ -40,6 +45,9 @@ export interface MoneyEntry {
 }
 
 export type EntryInput = Omit<MoneyEntry, 'id' | 'createdAt' | 'updatedAt'>;
+
+/** The name of hypothetical bonus, wherever a kind of money is named. */
+export const HYPO_BONUS = 'Hypothetical bonus';
 
 export const MONEY_LABEL: Record<Money, string> = { real: 'Real', bonus: 'Bonus', hypothetical: 'Hypothetical' };
 
@@ -58,21 +66,22 @@ export function validateEntry(raw: unknown): ValidatedEntry {
   const amount = typeof r.amount === 'number' && Number.isFinite(r.amount) ? round2(r.amount) : null;
   if (amount == null || amount <= 0) return { ok: false, error: 'Amount must be a number above 0' };
   const book = str(r.book);
-  if (!book && money !== 'hypothetical') return { ok: false, error: 'Book is needed for real and bonus money' };
+  const hypoBonus = money === 'hypothetical' && r.hypoBonus === true;
+  if (!book && (money !== 'hypothetical' || hypoBonus)) return { ok: false, error: 'Book is needed for real and bonus money' };
   const date = str(r.date);
   if (!isValidISODate(date)) return { ok: false, error: 'Date must be a valid date' };
   let expiry: string | null = null;
   if (r.expiry != null && r.expiry !== '') {
-    if (money !== 'bonus' || direction !== 'in') return { ok: false, error: 'Only bonus money inserted can expire' };
+    if ((money !== 'bonus' && !hypoBonus) || direction !== 'in') return { ok: false, error: 'Only bonus money inserted can expire' };
     expiry = str(r.expiry);
     if (!isValidISODate(expiry)) return { ok: false, error: 'Expiry must be a valid date' };
     if (expiry < date) return { ok: false, error: 'Expiry is before the date' };
   }
-  return { ok: true, value: { money, direction, amount, book, date, note: str(r.note).slice(0, 200), expiry, ...(/^[A-Za-z0-9_-]{1,100}$/.test(str(r.mission)) ? { mission: str(r.mission) } : {}) } };
+  return { ok: true, value: { money, direction, amount, book, date, note: str(r.note).slice(0, 200), expiry, ...(hypoBonus ? { hypoBonus } : {}), ...(/^[A-Za-z0-9_-]{1,100}$/.test(str(r.mission)) ? { mission: str(r.mission) } : {}) } };
 }
 
 /** What a bet looks like to the bankroll (PP tickets map onto it too, BT-30). */
-export type MoneyBet = Pick<Bet, 'money' | 'book' | 'placedDate' | 'stake' | 'odds' | 'result' | 'cashout'>;
+export type MoneyBet = Pick<Bet, 'money' | 'hypoBonus' | 'book' | 'placedDate' | 'stake' | 'odds' | 'result' | 'cashout'>;
 
 export interface ExpiredLot {
   entryId: string;
@@ -84,7 +93,7 @@ export interface BookBalance {
   money: Money;
   /** The book as first written ("" = hypothetical money with no book). */
   book: string;
-  /** The date of the first entry: bets placed before it do not count. */
+  /** The date of the first entry: bets placed before it do not count; '' = no entry, only what hypothetical bonus won there. */
   start: string;
   balance: number;
   /** Stakes of pending bets (already out of the balance). */
@@ -117,9 +126,16 @@ export interface Conversion {
   rate: number | null;
 }
 
-export type Bankroll = Record<Money, TypeBalance>;
+/** `hypoBonus`: BT-354: the hypothetical bonus, in H$ and in no other balance. */
+export type Bankroll = Record<Money | 'hypoBonus', TypeBalance>;
 
-const key = (m: Money, book: string) => `${m}\u0000${normalize(book)}`;
+/** Which balance an entry or a bet is in. */
+type Kind = keyof Bankroll;
+const KINDS: Kind[] = [...MONEY, 'hypoBonus'];
+const kindOf = (x: { money: Money; hypoBonus?: boolean }): Kind => (x.money === 'hypothetical' && x.hypoBonus ? 'hypoBonus' : x.money);
+const moneyOf = (k: Kind): Money => (k === 'hypoBonus' ? 'hypothetical' : k);
+
+const key = (m: Kind, book: string) => `${m}\u0000${normalize(book)}`;
 
 /** The app's day the money of a ladder with no bet yet was put in it. */
 const seedDay = (s: Pick<LadderSeed, 'createdAt'>) => todayISO(new Date(s.createdAt));
@@ -148,7 +164,7 @@ export function conversion(bets: MoneyBet[]): Conversion {
   let spent = 0;
   let won = 0;
   for (const b of bets) {
-    if (b.money !== 'bonus' || b.result === 'pending') continue;
+    if (!paidByBonus(b) || b.result === 'pending') continue;
     spent += bonusSpentOf(b);
     won += profit(b);
   }
@@ -165,23 +181,31 @@ export function bankroll(entries: MoneyEntry[], bets: Bet[], today: string, extr
   const items: MoneyBet[] = [...collapseRollovers(unmarked(bets)), ...extra];
   const held = waiting.flatMap((s) => seedParts(s).map((p): MoneyBet => ({ money: s.money, book: p.book, placedDate: seedDay(p), stake: p.amount, odds: 1, result: 'pending', cashout: null })));
   // the pools: one per type + book that has an entry
-  const pools = new Map<string, { money: Money; book: string; entries: MoneyEntry[] }>();
+  const pools = new Map<string, { kind: Kind; book: string; entries: MoneyEntry[] }>();
   for (const e of [...entries].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.createdAt < b.createdAt ? -1 : 1))) {
-    const k = key(e.money, e.book);
-    if (!pools.has(k)) pools.set(k, { money: e.money, book: e.book, entries: [] });
+    const k = key(kindOf(e), e.book);
+    if (!pools.has(k)) pools.set(k, { kind: kindOf(e), book: e.book, entries: [] });
     pools.get(k)!.entries.push(e);
   }
   // a hypothetical bet whose book has no hypothetical entry uses the no-book pool, when there is one
-  const poolOf = (m: Money, book: string) => pools.get(key(m, book)) ?? (m === 'hypothetical' ? pools.get(key(m, '')) : undefined);
+  const poolOf = (m: Kind, book: string) => pools.get(key(m, book)) ?? (m === 'hypothetical' ? pools.get(key(m, '')) : undefined);
+
+  // a bet on hypothetical bonus counts from its bonus's first entry, for what it won too
+  const fromPool = (b: MoneyBet) => (poolOf('hypoBonus', b.book)?.entries[0]?.date ?? '9999') <= b.placedDate;
+  // BT-354: winnings of hypothetical bonus at a book with no H$ yet are its H$; the plain H$ bets there still wait for a starting balance
+  for (const b of items)
+    if (kindOf(b) === 'hypoBonus' && b.result !== 'pending' && profit(b) > 0 && fromPool(b) && !poolOf('hypothetical', b.book)) pools.set(key('hypothetical', b.book), { kind: 'hypothetical', book: b.book, entries: [] });
 
   const out = {} as Bankroll;
-  for (const money of MONEY) {
+  for (const kind of KINDS) {
+    const money = moneyOf(kind);
+    const onBonus = kind === 'bonus' || kind === 'hypoBonus';
     const books: BookBalance[] = [];
     for (const p of pools.values()) {
-      if (p.money !== money) continue;
-      const start = p.entries[0]!.date;
+      if (p.kind !== kind) continue;
+      const start = p.entries[0]?.date ?? '';
       // the bets of money `m` that land in this pool (a bonus bet's winnings land in its book's real pool)
-      const mine = (m: Money) => [...items, ...held].filter((b) => b.money === m && poolOf(money, b.book) === p && b.placedDate >= start);
+      const mine = (m: Kind) => [...items, ...held].filter((b) => kindOf(b) === m && poolOf(kind, b.book) === p && b.placedDate >= start && (m === 'hypoBonus' ? fromPool(b) : p.entries.length > 0));
       let inserted = 0;
       let takenOut = 0;
       for (const e of p.entries) {
@@ -192,12 +216,12 @@ export function bankroll(entries: MoneyEntry[], bets: Bet[], today: string, extr
       let pending = 0;
       let expired: ExpiredLot[] = [];
       let nextExpiry: BookBalance['nextExpiry'] = null;
-      if (money === 'bonus') {
+      if (onBonus) {
         // bonus lots, spent soonest-expiring first, in date order with the take-outs
         const lots: Lot[] = p.entries.filter((e) => e.direction === 'in').map((e) => ({ id: e.id, date: e.date, expiry: e.expiry, left: e.amount }));
         const events: { date: string; amount: number }[] = [
           ...p.entries.filter((e) => e.direction === 'out').map((e) => ({ date: e.date, amount: e.amount })),
-          ...mine('bonus').map((b) => {
+          ...mine(kind).map((b) => {
             if (b.result === 'pending') pending += b.stake;
             return { date: b.placedDate, amount: b.result === 'pending' ? b.stake : bonusSpentOf(b) };
           }),
@@ -210,44 +234,44 @@ export function bankroll(entries: MoneyEntry[], bets: Bet[], today: string, extr
         const soon = live.filter((l) => l.left > 0 && l.expiry != null).map((l) => l.expiry!).sort()[0];
         if (soon) nextExpiry = { date: soon, amount: round2(live.filter((l) => l.expiry === soon).reduce((s, l) => s + l.left, 0)) };
       } else {
-        for (const b of mine(money)) {
+        for (const b of mine(kind)) {
           if (b.result === 'pending') {
             balance -= b.stake;
             pending += b.stake;
           } else balance += profit(b);
         }
-        // a won bonus bet's winnings are real money in that book
-        if (money === 'real') for (const b of mine('bonus')) balance += profit(b);
+        // a won bonus bet's winnings are real money in that book (H$ for one on hypothetical bonus)
+        for (const b of mine(kind === 'real' ? 'bonus' : 'hypoBonus')) balance += profit(b);
       }
       books.push({ money, book: p.book, start, balance: round2(balance), pending: round2(pending), inserted: round2(inserted), takenOut: round2(takenOut), expired, nextExpiry });
     }
     books.sort((a, b) => a.book.localeCompare(b.book));
     const seen = new Map<string, string>();
-    for (const b of items) if (b.money === money && !poolOf(money, b.book) && !seen.has(normalize(b.book))) seen.set(normalize(b.book), b.book);
+    for (const b of items) if (kindOf(b) === kind && !poolOf(kind, b.book)?.entries.length && !seen.has(normalize(b.book))) seen.set(normalize(b.book), b.book);
     // no book to take it from: off the total only, by the same start rule
-    const first = books.map((b) => b.start).sort()[0];
-    const loose = first == null ? 0 : round2(held.filter((h) => h.money === money && !normalize(h.book) && !poolOf(money, h.book) && h.placedDate >= first).reduce((s, h) => s + h.stake, 0));
-    out[money] = {
+    const first = books.flatMap((b) => b.start || []).sort()[0];
+    const loose = first == null ? 0 : round2(held.filter((h) => kindOf(h) === kind && !normalize(h.book) && !poolOf(kind, h.book) && h.placedDate >= first).reduce((s, h) => s + h.stake, 0));
+    out[kind] = {
       money,
       total: books.length ? round2(books.reduce((s, b) => s + b.balance, 0) - loose) : null,
       pending: round2(books.reduce((s, b) => s + b.pending, 0) + loose),
       loose,
       books,
       missing: [...seen.values()].sort(),
-      converted: money === 'bonus' ? conversion(items) : null,
+      converted: onBonus ? conversion(items.filter((b) => kindOf(b) === kind)) : null,
     };
   }
   return out;
 }
 
 /** One type + book's balance with its expiry dates; null when it has no entry yet. */
-export function bookBalance(b: Bankroll, money: Money, book: string): BookBalance | null {
+export function bookBalance(b: Bankroll, money: Kind, book: string): BookBalance | null {
   const t = b[money];
   return t.books.find((x) => normalize(x.book) === normalize(book)) ?? (money === 'hypothetical' ? t.books.find((x) => x.book === '') : undefined) ?? null;
 }
 
 /** The balance of one type + book for the bet form ("what will be left"); null when it has no entry yet. */
-export const balanceOf = (b: Bankroll, money: Money, book: string): number | null => bookBalance(b, money, book)?.balance ?? null;
+export const balanceOf = (b: Bankroll, money: Kind, book: string): number | null => bookBalance(b, money, book)?.balance ?? null;
 
 /** What a ladder with no bet yet already took out of the balance its first bet would be paid from. */
 export function heldFor(b: Bankroll, seed: LadderSeed | undefined, money: Money, book: string): number {
@@ -257,4 +281,4 @@ export function heldFor(b: Bankroll, seed: LadderSeed | undefined, money: Money,
 }
 
 /** Bonus converted for the bets of one book. */
-export const bookConversion = (bets: MoneyBet[], book: string) => conversion(bets.filter((b) => normalize(b.book) === normalize(book)));
+export const bookConversion = (bets: MoneyBet[], book: string) => conversion(bets.filter((b) => b.money === 'bonus' && normalize(b.book) === normalize(book)));

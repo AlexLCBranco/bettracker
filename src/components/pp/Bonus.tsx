@@ -9,6 +9,7 @@ import { MONEY_TEXT } from '@/components/moneyStyle';
 import { bookBalance, type BookBalance } from '@/lib/bankroll';
 import { formatDayMonth } from '@/lib/dates';
 import { formatMoney, MONEY_SYMBOL, parseNumber } from '@/lib/money';
+import { missionOfBatch } from '@/lib/missionBonus';
 import { isMixed, type BatchInput, type PPBatch } from '@/lib/pp';
 import { bonusWarning, placedSoFar } from '@/lib/ppBonus';
 import type { PPScheme } from '@/lib/ppBuilder';
@@ -26,10 +27,11 @@ export function parseOwn(text: string): number | null {
   return n == null ? null : Math.round(n * 100) / 100;
 }
 
-/** The bonus balance at a book, for a batch of real or bonus money. */
-export function useBonusAt(book: string, money: Money): BookBalance | null {
+/** The bonus balance at a book a batch is paid from. An H$ batch: only once it is on a mission's hypothetical bonus (`tied`, BT-354), else it is a rehearsal. */
+export function useBonusAt(book: string, money: Money, tied = false): BookBalance | null {
   const { bankroll } = useApp();
-  return money === 'hypothetical' || !book.trim() ? null : bookBalance(bankroll, 'bonus', book);
+  if (!book.trim() || (money === 'hypothetical' && !tied)) return null;
+  return bookBalance(bankroll, money === 'hypothetical' ? 'hypoBonus' : 'bonus', book);
 }
 
 interface FieldProps {
@@ -78,8 +80,8 @@ export function BonusField({ money, bonus, own, onBonus, onOwn, onDone, onUse, a
       {bonus.trim() !== '' && box("I'd add up to", own, onOwn, 'The most of your own money the batch may cost, on top of the bonus', MONEY_SYMBOL[money], '0,00')}
       {at && at.balance > 0 && !locked && parseCeiling(bonus) !== at.balance && (
         <button type="button" className="chip" data-testid="use-bonus" onClick={() => onUse(at.balance)}>
-          Use the {formatMoney(at.balance, 'bonus')} at {at.book}
-          {at.nextExpiry && ` (${formatMoney(at.nextExpiry.amount, 'bonus')} expires ${formatDayMonth(at.nextExpiry.date)})`}
+          Use the {formatMoney(at.balance, at.money)} at {at.book}
+          {at.nextExpiry && ` (${formatMoney(at.nextExpiry.amount, at.money)} expires ${formatDayMonth(at.nextExpiry.date)})`}
         </button>
       )}
       {locked && <span className="text-xs text-zinc-500">PPs are placed: these stay as they are.</span>}
@@ -158,19 +160,20 @@ export function useBonus(batch: PPBatch, save: (p: Partial<BatchInput>) => unkno
 
 /** The bonus typed is more than there is at the book, or it expires before a game of a PP on it. Never a block. */
 export function BonusWarnings({ batch }: { batch: PPBatch }) {
-  const at = useBonusAt(batch.book, batch.money);
+  const { missions, batches } = useApp();
+  const at = useBonusAt(batch.book, batch.money, !!missionOfBatch(batch, missions, batches));
   const w = bonusWarning(batch, at);
   if (!w.short && !w.expires) return null;
   return (
     <div className="space-y-0.5 text-xs text-amber-300" data-testid="bonus-warning">
       {w.short && (
         <p>
-          ⚠ The bonus balance at {at!.book} is {formatMoney(w.short.have, 'bonus')}: {formatMoney(w.short.by, 'bonus')} less than the bonus typed.
+          ⚠ The bonus balance at {at!.book} is {formatMoney(w.short.have, at!.money)}: {formatMoney(w.short.by, at!.money)} less than the bonus typed.
         </p>
       )}
       {w.expires && (
         <p>
-          ⚠ {formatMoney(w.expires.amount, 'bonus')} of the bonus expires {formatDayMonth(w.expires.date)}, before {w.expires.leg || 'a leg'} on {formatDayMonth(w.expires.day)}.
+          ⚠ {formatMoney(w.expires.amount, at!.money)} of the bonus expires {formatDayMonth(w.expires.date)}, before {w.expires.leg || 'a leg'} on {formatDayMonth(w.expires.day)}.
         </p>
       )}
     </div>

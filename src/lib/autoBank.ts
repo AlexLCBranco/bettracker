@@ -4,10 +4,11 @@
 import { newRolloverId, SHOT_TARGET } from './rollover';
 import { dutchLevel } from './dutchLevel';
 import { normalWin } from './ladderMoney';
+import { paidByBonus } from './money';
 import type { Bet, BetInput, Money } from './types';
 
 /** Can this bet carry the tick: under shot odds, not bonus money, not a ladder rung, not a dutch split. */
-export const autoBankable = (b: Pick<BetInput, 'odds' | 'money' | 'ladder' | 'dutchId'>) => b.odds < SHOT_TARGET && b.money !== 'bonus' && !b.ladder && !b.dutchId;
+export const autoBankable = (b: Pick<BetInput, 'odds' | 'money' | 'hypoBonus' | 'ladder' | 'dutchId'>) => b.odds < SHOT_TARGET && !paidByBonus(b) && !b.ladder && !b.dutchId;
 
 /**
  * BT-174: does a new bet's tick start on. `pick`: what was ticked or unticked for this bet (null: nothing yet), over the
@@ -34,11 +35,11 @@ export function autoBankPatch(before: Pick<Bet, 'result'> | null, next: BetInput
 // `dutchLevel`). The tick is kept on every split; the dutch is judged as a whole.
 
 /** Can a dutch carry the tick: below solo level, not bonus money, not a leg of a rollover or ladder. */
-export const dutchBankable = (d: { combined: number; money: Money; rolloverId?: string | null }) =>
-  Number.isFinite(d.combined) && dutchLevel(d.combined) !== 'solo' && d.money !== 'bonus' && !d.rolloverId;
+export const dutchBankable = (d: { combined: number; money: Money; hypoBonus?: boolean; rolloverId?: string | null }) =>
+  Number.isFinite(d.combined) && dutchLevel(d.combined) !== 'solo' && !paidByBonus(d) && !d.rolloverId;
 
 /** Can a split carry the tick on its own (validation: its siblings are not known there). */
-export const dutchSplitBankable = (b: Pick<BetInput, 'money' | 'ladder' | 'dutchId'>) => !!b.dutchId && b.money !== 'bonus' && !b.ladder;
+export const dutchSplitBankable = (b: Pick<BetInput, 'money' | 'hypoBonus' | 'ladder' | 'dutchId'>) => !!b.dutchId && !paidByBonus(b) && !b.ladder;
 
 /**
  * What a ticked dutch's splits change after one of its results changed. With every split won or lost and at least one won,

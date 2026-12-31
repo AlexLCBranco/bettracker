@@ -347,6 +347,8 @@ export interface DutchDraft {
   situation: Situation;
   /** Real (R$) or hypothetical (H$) money, for every bet of the dutch (BT-14). */
   money: Money;
+  /** BT-354: that H$ is hypothetical bonus. */
+  hypoBonus?: boolean;
   /** dd/mm/yyyy as typed */
   placedDate: string;
   gameDate: string;
@@ -495,6 +497,7 @@ function draftOf(bets: Bet[], full = false): Omit<DutchDraft, 'placedDate' | 'ga
     markets: distinct(allLegs.map((l) => l.market)),
     situation: bets[0]!.situation,
     money: bets[0]!.money,
+    ...(bets[0]!.hypoBonus ? { hypoBonus: true } : {}),
     noBrainer: bets.some((b) => b.noBrainer),
     bankOnWin: bets.some((b) => b.bankOnWin),
     tvGame: bets.some((b) => b.tvGame),
@@ -649,6 +652,7 @@ export function draftToBets(typed: DutchDraft, lastBook: string, dutchId: string
       ladder: d.ladder ?? null,
       source: d.source ?? null,
       money: d.money,
+      hypoBonus: d.hypoBonus,
       noBrainer: !!d.noBrainer,
       tvGame: !!d.tvGame,
       special: d.special ?? null,
@@ -724,7 +728,7 @@ export function planDutchEdit(d: DutchDraft, original: Bet[], lastBook: string, 
     const { unitSize: _drop, ...rest } = input;
     void _drop;
     const unit = old.money === input.money ? {} : { unitSize: sizes[input.money] };
-    plan.updates.push({ id: old.id, patch: { ...rest, ...unit, result: old.result, cashout: old.cashout, preAnalysis: old.preAnalysis, liveAnalysis: old.liveAnalysis, postAnalysis: old.postAnalysis, label: old.label, labelLink: old.labelLink ?? '', labelWhy: old.labelWhy ?? '', labelReasons: old.labelReasons ?? [], labelInjury: old.labelInjury ?? null, overtime: old.overtime ?? null, confidence: old.confidence ?? null, confidenceAt: old.confidenceAt ?? null, fullOdds: old.fullOdds ?? null, legs } });
+    plan.updates.push({ id: old.id, patch: { ...rest, ...unit, hypoBonus: !!input.hypoBonus, result: old.result, cashout: old.cashout, preAnalysis: old.preAnalysis, liveAnalysis: old.liveAnalysis, postAnalysis: old.postAnalysis, label: old.label, labelLink: old.labelLink ?? '', labelWhy: old.labelWhy ?? '', labelReasons: old.labelReasons ?? [], labelInjury: old.labelInjury ?? null, overtime: old.overtime ?? null, confidence: old.confidence ?? null, confidenceAt: old.confidenceAt ?? null, fullOdds: old.fullOdds ?? null, legs } });
   }
   const kept = new Set(d.rows.map((r) => r.betId).filter(Boolean));
   plan.deletes = original.filter((b) => !kept.has(b.id)).map((b) => b.id);

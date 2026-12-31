@@ -78,6 +78,8 @@ export interface BetForm {
   legs: LegForm[];
   /** Real (R$) or hypothetical (H$) money (BT-14). */
   money: Money;
+  /** BT-354: that H$ is hypothetical bonus. */
+  hypoBonus?: boolean;
   /** BT-27: the bet's label and (solo) the actual result of its leg. */
   label: string;
   /** BT-110: why the bet got its label (one line, optional). */
@@ -290,6 +292,7 @@ export function formFromBet(b: Bet): BetForm {
     postAnalysis: b.postAnalysis,
     legs: b.type === 'combination' ? b.legs.map((l) => ({ sport: l.sport, game: l.game, market: l.market, selection: l.selection, odds: formatOdds(l.odds), result: l.result, actual: l.actual, part: readPart(l.part), timeLeft: l.timeLeft ?? '', had: hadBox(l.had, l.scoreIn), minIn: hadBox(l.minIn), ...leagueMark(l.league), ...spotMark(l.spot), overtime: l.overtime ?? null, ...nbMark(l.noBrainer) })) : [],
     money: b.money,
+    ...(b.hypoBonus ? { hypoBonus: true } : {}),
     label: b.label,
     labelWhy: b.labelWhy ?? '',
     labelReasons: b.labelReasons ?? [],
@@ -340,8 +343,8 @@ export function duplicateForm(b: Bet, today = todayISO()): BetForm {
 export const defaultStake = (money: Money, sizes: UnitSizes): string => (sizes[money] ? '1u' : '');
 
 /** The money type changed: a stake still at its default follows the new type's default. */
-export function withMoney(f: BetForm, money: Money, sizes: UnitSizes): BetForm {
-  return { ...f, money, stake: f.stake === defaultStake(f.money, sizes) ? defaultStake(money, sizes) : f.stake };
+export function withMoney(f: BetForm, money: Money, sizes: UnitSizes, hypoBonus = false): BetForm {
+  return { ...f, money, hypoBonus: hypoBonus || undefined, stake: f.stake === defaultStake(f.money, sizes) ? defaultStake(money, sizes) : f.stake };
 }
 
 /** The unit sizes arrived or changed while the form is open: a stake still at its default follows them, a typed one stays. */
@@ -442,6 +445,7 @@ export function formToBet(form: BetForm, today = todayISO(), sizes: UnitSizes = 
     betText: f.betText.trim() ? f.betText : autoText(f),
     legs,
     money: st.money,
+    hypoBonus: f.hypoBonus,
     label: f.label,
     labelWhy: f.labelWhy ?? '',
     labelReasons: f.labelReasons ?? [],
@@ -481,9 +485,10 @@ export function editPatch(editing: Bet, value: BetInput, sizes: UnitSizes = NO_U
     // BT-86: the form has no link field: the label's link stays while there is a label
     labelLink: value.label.trim() ? (editing.labelLink ?? '') : '',
     // BT-101: the Edit bet form has the tick too (pending bets); without it the bet keeps its own
-    bankOnWin: bankOnWin === undefined ? !!editing.bankOnWin : bankOnWin && autoBankable({ odds: value.odds, money, ladder: editing.ladder, dutchId: editing.dutchId }),
+    bankOnWin: bankOnWin === undefined ? !!editing.bankOnWin : bankOnWin && autoBankable({ odds: value.odds, money, hypoBonus: value.hypoBonus, ladder: editing.ladder, dutchId: editing.dutchId }),
     unitSize: money === editing.money ? editing.unitSize : sizes[money],
     money,
+    hypoBonus: !!value.hypoBonus,
   };
 }
 

@@ -32,21 +32,6 @@ A batch from the owner (2026-12-31, Claude chat, 24 numbered notes with pictures
 
 A batch from the owner (2026-12-31, Claude chat, afternoon): he was logging bets already played onto an H$ mission ("Old Book", 29/12 to 05/01, "bet H$ 2000 on any sport for a H$ 1000 bonus", six bets) and said what was missing as he went. His words are in quotes. Pictures are not in the repo: what they showed is written in each item. Read against `main` at v0.391.0. He builds BT-354 first: "i need the hypothetical bonus to make the pps so ill build these before continuing".
 
-### BT-354 — Hypothetical bonus: an H$ mission can pay in bonus, to make PPs with
-**In short:** A hypothetical mission's reward can be hypothetical bonus instead of H$ cash, with its own balance inside the H$ wallet, and an H$ PP batch can be played on it.
-**Batch:** G
-**Why (owner, 2026-12-31, Claude chat, "i was supposed to get the prize in hypothetical bonuses"):** he claimed the mission and H$ 1.000,00 went into the H$ wallet as plain money (picture: the wallet box, "R$ – · Bonus – · H$ 1.000,00"). A book pays this kind of mission in bonus, and he plays that bonus on PPs. Today there is no such money: `MONEY` is real, bonus, hypothetical; the mission window locks the reward of a hypothetical mission to H$ (`MissionForm.tsx`, "A hypothetical mission pays in H$") and `src/lib/missions.ts` forces it on save; everything a claimed bonus can do (`src/lib/missionBonus.ts`, `paidBonus`) asks for `rewardMoney === 'bonus'`.
-**What:**
-1. The mission window, on a hypothetical mission: "Reward money" is no longer locked. Two choices: H$ and Hypothetical bonus. Missions already saved stay on H$.
-2. Claim puts the reward in as hypothetical bonus at the mission's book; "Undo claim" takes it out. A mission already claimed in H$ (his is) is moved by: Undo claim, edit the reward money, Claim. That path must work and is in the tests.
-3. It behaves as B$ does, in H$: a bet or PP played on it pays without the stake (BT-33's rules), "only on this game" (BT-311) is offered, and in the mission Stats it is "not yet played" until played, then worth what it paid, never its face value (BT-309).
-4. PPs: on an H$ batch, "Bonus from mission…" offers the claimed hypothetical bonuses at that book, and the batch is then paid from that balance. An H$ batch with a bonus typed by hand and no mission stays the rehearsal it is today and touches no balance.
-5. Where the balance shows (owner: "inside the hypothetical thing"): in the H$ column of the wallet box and of the Bankroll page, as a second line under the H$ amount, "H$ 1.000,00 bonus". Never a fourth column.
-6. Hypothetical bonus is never in an R$ or B$ balance, total, record or CSV, exactly as H$ is apart today (BT-14); the JSON backup carries it both ways.
-7. How it is stored (a fourth money type, or a mark on H$ money) is the builder's choice, as long as point 6 holds and old data reads unchanged.
-**Chosen in Claude chat, not yet confirmed by the owner:** the name "Hypothetical bonus" and the line's wording; that single bets, not only PPs, can be played on it; that a hand-typed bonus on an H$ batch stays a rehearsal; the Undo claim route of point 2 instead of an automatic move.
-**Tests:** unit: the claim's entry and its undo; the balance apart from H$, R$ and B$; a bonus bet's pay without the stake; `bonusChoices` offers it to an H$ batch only. e2e: an H$ mission set to Hypothetical bonus, claimed, shows "H$ 1.000,00 bonus" under the H$ amount; a mission claimed in H$ moved by Undo claim, edit, Claim; an H$ PP batch takes it from "Bonus from mission…" and the balance goes down.
-
 ### BT-355 — Settings: show or hide the hypothetical wallet
 **In short:** A switch in Settings; off, as it starts, the wallet box shows only R$ and Bonus.
 **Batch:** G

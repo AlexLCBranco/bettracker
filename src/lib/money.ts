@@ -39,13 +39,16 @@ export function bonusProfitOf(stake: number, odds: number, result: Result, casho
   }
 }
 
-type ProfitBet = Pick<Bet, 'stake' | 'odds' | 'result' | 'cashout'> & { money?: Money };
+/** BT-354: is the stake a bonus? B$, or an H$ bet on hypothetical bonus: a loss costs nothing, a win pays the winnings only. THE test for how a bet pays; which balance or total it is in goes by `money`. */
+export const paidByBonus = (b: { money?: Money; hypoBonus?: boolean }) => b.money === 'bonus' || (b.money === 'hypothetical' && !!b.hypoBonus);
+
+type ProfitBet = Pick<Bet, 'stake' | 'odds' | 'result' | 'cashout' | 'hypoBonus'> & { money?: Money };
 
 /**
  * What a bet made by itself, in real (or hypothetical) money; a bonus bet's is real money (bonusProfitOf). For the bet's
  * own line, what it returned, and whether it won. Totals use `profit`.
  */
-export const ownProfit = (b: ProfitBet) => (b.money === 'bonus' ? bonusProfitOf(b.stake, b.odds, b.result, b.cashout) : profitOf(b.stake, b.odds, b.result, b.cashout));
+export const ownProfit = (b: ProfitBet) => (paidByBonus(b) ? bonusProfitOf(b.stake, b.odds, b.result, b.cashout) : profitOf(b.stake, b.odds, b.result, b.cashout));
 
 /**
  * A bet's profit as every total counts it. BT-138: a dutch's extra win that went to a ladder is off the dutch
@@ -72,10 +75,10 @@ export function bonusSpentOf(b: Pick<Bet, 'stake' | 'result'>): number {
 export const profitMoney = (m: Money): Money => (m === 'bonus' ? 'real' : m);
 
 /** The stake as real money put in: a bonus stake is not (BT-33: bonus stakes never count in real "wagered"). */
-export const realStake = (b: Pick<Bet, 'stake' | 'money'>) => (b.money === 'bonus' ? 0 : b.stake);
+export const realStake = (b: Pick<Bet, 'stake' | 'money' | 'hypoBonus'>) => (paidByBonus(b) ? 0 : b.stake);
 
 /** What a winning bet pays back into its profit money: stake × odds, or for a bonus bet the winnings only (BT-33). */
-export const winReturn = (b: Pick<Bet, 'stake' | 'odds' | 'money'>) => (b.money === 'bonus' ? round2(b.stake * (b.odds - 1)) : potentialReturn(b.stake, b.odds));
+export const winReturn = (b: Pick<Bet, 'stake' | 'odds' | 'money' | 'hypoBonus'>) => (paidByBonus(b) ? round2(b.stake * (b.odds - 1)) : potentialReturn(b.stake, b.odds));
 
 /** Stake × odds: what a winning bet pays back in total. */
 export const potentialReturn = (stake: number, odds: number) => (stake > 0 && odds > 0 ? round2(stake * odds) : 0);

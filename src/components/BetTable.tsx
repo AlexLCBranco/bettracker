@@ -22,7 +22,7 @@ import { AddedRow, useWinNames } from './LadderMoney';
 import { SkippedRow } from './Skipped';
 import { skipsByRung, type SkipDay } from '@/lib/skippedBets';
 import { formatMoney, formatOdds, MONEY_SYMBOL, oddsFromText, parseNumber, ownProfit, profitMoney, winReturn, type MoneyScope } from '@/lib/money';
-import { MONEY_TEXT, MONEY_TITLE } from './moneyStyle';
+import { HYPO_BONUS_TITLE, MONEY_TEXT, MONEY_TITLE } from './moneyStyle';
 import { SITUATION_TAG, SITUATION_TEXT, SITUATION_TONE } from './situationStyle';
 import { chainPill, rungWord } from '@/lib/cards';
 import { betResultLabel, cashoutLabel, cashoutLine, readCashout, type CashoutMode } from '@/lib/cashout';
@@ -2215,8 +2215,14 @@ function StakeText({ b, twin }: { b: Bet; twin?: Bet }) {
   const [unitsView] = useUnitsView();
   const unitsOf = (x: Bet) => ((unitsView || x.money === 'hypothetical') && x.unitSize ? x.stake / x.unitSize : null);
   if (twin) return <Halves one={{ value: b.stake, units: unitsOf(b) }} two={{ value: twin.stake, units: unitsOf(twin) }} money={b.money} />;
-  if (b.money === 'hypothetical' && b.unitSize) return <UnitsAndMoney units={b.stake / b.unitSize} money={b.stake} type={b.money} />;
-  return <>{unitsView && b.unitSize ? formatUnits(b.stake / b.unitSize) : formatMoney(b.stake, b.money)}</>;
+  const onBonus = b.hypoBonus && <span className="block text-[10px] leading-tight text-violet-300" title={HYPO_BONUS_TITLE} data-testid="on-hypo-bonus">bonus</span>;
+  if (b.money === 'hypothetical' && b.unitSize) return (
+      <>
+        <UnitsAndMoney units={b.stake / b.unitSize} money={b.stake} type={b.money} />
+        {onBonus}
+      </>
+    );
+  return <>{unitsView && b.unitSize ? formatUnits(b.stake / b.unitSize) : formatMoney(b.stake, b.money)}{onBonus}</>;
 }
 
 /** BT-197: a single leg next to a ladder's dutch: it is on every split, so what is changed here is changed on all of them. */

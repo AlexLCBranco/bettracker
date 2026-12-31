@@ -56,7 +56,7 @@ function wholeOf(b: Bet, ix: Index): Bet[] {
 /** What must be equal: all of the bet but whose it is and when it was saved. What a ladder took from or added to it counts too. */
 const saysOf = (b: Bet) =>
   alike({ ...b, ladder: b.ladder && { ...b.ladder, from: undefined } }, '') +
-  JSON.stringify([b.stake, b.cashout ?? null, !!b.bankOnWin, b.source?.kind ?? null, b.angle ?? null, b.toLadder?.amount ?? null, b.fromWin ?? null, b.waits ?? null, b.cancelled?.length ?? 0]);
+  JSON.stringify([!!b.hypoBonus, b.stake, b.cashout ?? null, !!b.bankOnWin, b.source?.kind ?? null, b.angle ?? null, b.toLadder?.amount ?? null, b.fromWin ?? null, b.waits ?? null, b.cancelled?.length ?? 0]);
 const hasPictures = (bets: Bet[]) => bets.some((b) => b.pictures && Object.values(b.pictures).some((n) => n > 0));
 
 /** Bets side by side: each group id of one stands for one of the other's, and their labels and notes are the same. */

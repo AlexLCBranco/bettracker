@@ -14,7 +14,7 @@ import { countBets, countRows, recordBets, wonRungs } from './dutch';
 import type { DateRange } from './period';
 import { collapseRollovers } from './rollover';
 import { isOver, moneyBets, netsOf, newestOf, pastBet, pastBets, recordRows, rowsOf, whoId, whoOf, type MarketRecord, type PastBet, type RecordNet } from './marketRecord';
-import { realStake } from './money';
+import { paidByBonus, realStake } from './money';
 import { isNbaSport } from './nbaBets';
 import { normalize } from './normalize';
 import { PARTS, type GamePart } from './part';
@@ -432,7 +432,7 @@ function behind(who: Who, on: Bet[], raw: Bet[], { figure, line, games }: WhoPic
   if (figure === 'pending') rows = rows.filter((r) => !isOver(r));
   else if (figure !== 'bets' && figure !== 'wagered') rows = rows.filter(isOver);
   // a bonus stake has no ROI
-  if (figure === 'roi') rows = rows.map(([k, g]): [string, Bet[]] => [k, g.filter((b) => b.money !== 'bonus')]).filter(([, g]) => g.length);
+  if (figure === 'roi') rows = rows.map(([k, g]): [string, Bet[]] => [k, g.filter((b) => !paidByBonus(b))]).filter(([, g]) => g.length);
   if (figure === 'record' || figure === 'winRate') {
     const judged = rows.map((r) => ({ r, c: countBets(r[1]) }));
     const [won, lost] = [judged.filter((x) => x.c.wins), judged.filter((x) => x.c.losses)];

@@ -52,7 +52,7 @@ import { mirrorPatch, twinGroup, twinRow, twinsOf } from '@/lib/twice';
 import { betWins, dutchWins, ppWins, readyWins, type ReadyWin } from '@/lib/ladderReady';
 import { addsWaiting, seedWins, waitingSeeds, waitingWins, type LadderSeed } from '@/lib/ladderSeed';
 import { laddersByWin } from '@/lib/ladderStart';
-import { formatMoney } from '@/lib/money';
+import { formatMoney, paidByBonus } from '@/lib/money';
 import { hadPicks, MAX_NOW, questionsOf, saidNow, withSaid, type HadQuestion } from '@/lib/hadCheck';
 import { BOX_VERSION, type BoxScores } from '@/lib/playerBox';
 import { answerAsk, boxesNeeded, keepTyped, planFacts, planResults, takeBox, type Ask, type ResultNote } from '@/lib/results';
@@ -765,7 +765,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const input = marked(await checkHad([tidyPatch(raw, namesRef.current)]))[0]!;
       const bet = await write<Bet>('/api/bets', { method: 'POST', body: JSON.stringify(input) });
       setBets((bs) => [bet, ...bs]);
-      if (bet.money === 'bonus') setBonusSaved([bet.id]);
+      if (paidByBonus(bet)) setBonusSaved([bet.id]);
       if (undo) history.record({ label: undo.label ?? `Added: ${describe(bet)}`, key: undo.key ?? keyOf(bet, [bet, ...betsRef.current]), revert: () => drop([bet.id]) });
       return bet;
     },
@@ -777,7 +777,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const inputs = marked(await checkHad(raw.map((i) => tidyPatch(i, namesRef.current))));
       const made = await write<Bet[]>('/api/bets', { method: 'POST', body: JSON.stringify(inputs) });
       setBets((bs) => [...[...made].reverse(), ...bs]);
-      const onBonus = made.filter((b) => b.money === 'bonus').map((b) => b.id);
+      const onBonus = made.filter(paidByBonus).map((b) => b.id);
       if (onBonus.length) setBonusSaved(onBonus);
       if (undo && made.length)
         history.record({
@@ -1238,7 +1238,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
   const today = todayISO();
   // BT-30: placed PP tickets are money too
-  const bankroll = useMemo(() => computeBankroll(entries, shown, today, ticketMoney(batches), waitingLadders), [entries, shown, today, batches, waitingLadders]);
+  const bankroll = useMemo(() => computeBankroll(entries, shown, today, ticketMoney(batches, entries), waitingLadders), [entries, shown, today, batches, waitingLadders]);
 
   // BT-76: missions
   const byEnd = (a: Mission, b: Mission) => (a.endDate !== b.endDate ? (a.endDate < b.endDate ? 1 : -1) : a.createdAt < b.createdAt ? 1 : -1);

@@ -61,6 +61,7 @@ const paid: Column = {
     <>
       <Amounts of={r.paid} signed />
       {r.unplayed > 0 && <span className="block whitespace-nowrap text-[11px] font-normal text-zinc-500">{formatMoney(r.unplayed, 'bonus')} not yet played</span>}
+      {r.unplayedHypo > 0 && <span className="block whitespace-nowrap text-[11px] font-normal text-zinc-500">{formatMoney(r.unplayedHypo, 'hypothetical')} bonus not yet played</span>}
     </>
   ),
 };
@@ -180,9 +181,9 @@ export function MissionStats({ openCard }: { openCard(id: string): void }) {
             <Amounts of={total.plus} signed />
           </Box>
           {/* in no sum */}
-          {total.unplayed > 0 && (
+          {(total.unplayed > 0 || total.unplayedHypo > 0) && (
             <Box label="Bonus not yet played" title="Bonuses claimed that are on no PP batch or bet, or on one still running: in no sum" testId="mission-total-unplayed">
-              <Amounts of={{ bonus: total.unplayed }} />
+              <Amounts of={{ bonus: total.unplayed, hypothetical: total.unplayedHypo }} />
             </Box>
           )}
         </div>

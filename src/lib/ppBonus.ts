@@ -162,12 +162,12 @@ export interface BonusWarning {
 }
 
 /**
- * Never a block. `at`: the bonus balance at the batch's book; nothing is said without one, nor for a rehearsal in H$.
+ * Never a block. `at`: the bonus balance at the batch's book; nothing is said without one, nor for a rehearsal in H$ (BT-354: only against the hypothetical bonus).
  * The batch's own placed PPs are already out of that balance, so they count back in. Only a combo's parts have a day.
  */
 export function bonusWarning(batch: Pick<PPBatch, 'stake' | 'money' | 'tickets' | 'legs' | 'placedDate'> & Partial<Pick<PPBatch, 'bonus'>>, at: BookBalance | null): BonusWarning {
   const none: BonusWarning = { short: null, expires: null };
-  if (!at || batch.money === 'hypothetical' || (batch.money === 'real' && batch.bonus == null)) return none;
+  if (!at || (batch.money === 'hypothetical') !== (at.money === 'hypothetical') || (batch.money !== 'bonus' && batch.bonus == null)) return none;
   const have = round2(at.balance + (batch.placedDate >= at.start ? placedSoFar(batch).bonus : 0));
   const short = batch.bonus != null && batch.bonus > have ? { have, by: round2(batch.bonus - have) } : null;
   const mine = batch.tickets.filter((t) => onBonus(t, batch));

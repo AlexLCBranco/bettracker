@@ -133,6 +133,8 @@ export interface Bet {
   legs: Leg[];
   /** Real (R$), bonus (B$, BT-33) or hypothetical (H$) money; hypothetical bets never mix into real totals (BT-14). */
   money: Money;
+  /** BT-354: H$ only: it was played on hypothetical bonus, so it pays as a bonus bet does, in H$ (`paidByBonus`, src/lib/money.ts); missing = plain H$. */
+  hypoBonus?: boolean;
   /** Bets logged together as one dutch share this id (see src/lib/dutch.ts); null = not part of a dutch. */
   dutchId: string | null;
   /** BT-29: bets of one rollover shot share this id (see src/lib/rollover.ts); null = not part of one. */

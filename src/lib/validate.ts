@@ -59,6 +59,8 @@ export function validateBet(raw: unknown): Validated {
   if (!SITUATIONS.includes(situation)) return { ok: false, error: 'Situation must be pregame or live' };
   const money = (r.money ?? 'real') as Money;
   if (!MONEY.includes(money)) return { ok: false, error: 'Money must be real, bonus or hypothetical' };
+  const hypoBonus = money === 'hypothetical' && r.hypoBonus === true;
+  if (hypoBonus && (r.rolloverId || r.ladder)) return { ok: false, error: 'A bet on hypothetical bonus cannot be in a ladder or rollover' };
   const placedDate = str(r.placedDate);
   const gameDate = str(r.gameDate) || placedDate;
   if (!isValidISODate(placedDate)) return { ok: false, error: 'Placed date must be a valid date' };
@@ -184,6 +186,7 @@ export function validateBet(raw: unknown): Validated {
       wouldHave,
       unitSize,
       money,
+      ...(hypoBonus ? { hypoBonus } : {}),
       // BT-27: one label per bet, kept as typed (shown uppercase)
       label: str(r.label).replace(/\s+/g, ' ').slice(0, 60),
       // BT-86: the label's link (a link with no label is dropped: no chip carries it)
@@ -208,7 +211,7 @@ export function validateBet(raw: unknown): Validated {
       // BT-104: a mark that does not fit the result is dropped ("won it" on a loss)
       overtime: readOvertime(r.overtime, result),
       // BT-116: a dutch split keeps the dutch's tick (the dutch is judged as a whole when it settles)
-      bankOnWin: (r.bankOnWin === true || r.bankOnWin === 1) && (autoBankable({ odds, money, ladder, dutchId }) || dutchSplitBankable({ money, ladder, dutchId })),
+      bankOnWin: (r.bankOnWin === true || r.bankOnWin === 1) && (autoBankable({ odds, money, hypoBonus, ladder, dutchId }) || dutchSplitBankable({ money, hypoBonus, ladder, dutchId })),
       ...(source ? { source } : {}),
       ...(angle ? { angle } : {}),
       ...(splitFrom ? { splitFrom } : {}),
