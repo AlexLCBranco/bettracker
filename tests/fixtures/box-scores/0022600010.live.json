@@ -1,0 +1,257 @@
+{
+ "header": {
+  "competitions": [
+   {
+    "status": {
+     "type": {
+      "completed": false,
+      "state": "in",
+      "name": "STATUS_END_PERIOD"
+     },
+     "period": 3
+    }
+   }
+  ]
+ },
+ "boxscore": {
+  "teams": [],
+  "players": [
+   {
+    "team": {
+     "abbreviation": "SA"
+    },
+    "statistics": [
+     {
+      "keys": [
+       "minutes",
+       "points",
+       "fieldGoalsMade-fieldGoalsAttempted",
+       "threePointFieldGoalsMade-threePointFieldGoalsAttempted",
+       "freeThrowsMade-freeThrowsAttempted",
+       "rebounds",
+       "assists",
+       "turnovers",
+       "steals",
+       "blocks",
+       "offensiveRebounds",
+       "defensiveRebounds"
+      ],
+      "athletes": [
+       {
+        "athlete": {
+         "id": "5104157",
+         "displayName": "Victor Wembanyama"
+        },
+        "stats": [
+         "30",
+         "23",
+         "9-15",
+         "0-0",
+         "0-0",
+         "0",
+         "0",
+         "0",
+         "0",
+         "0",
+         "0",
+         "0"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "team": {
+     "abbreviation": "NY"
+    },
+    "statistics": [
+     {
+      "keys": [
+       "minutes",
+       "points",
+       "fieldGoalsMade-fieldGoalsAttempted",
+       "threePointFieldGoalsMade-threePointFieldGoalsAttempted",
+       "freeThrowsMade-freeThrowsAttempted",
+       "rebounds",
+       "assists",
+       "turnovers",
+       "steals",
+       "blocks",
+       "offensiveRebounds",
+       "defensiveRebounds"
+      ],
+      "athletes": [
+       {
+        "athlete": {
+         "id": "3934672",
+         "displayName": "Jalen Brunson"
+        },
+        "stats": [
+         "30",
+         "17",
+         "9-15",
+         "0-0",
+         "0-0",
+         "0",
+         "0",
+         "0",
+         "0",
+         "0",
+         "0",
+         "0"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "plays": [
+  {
+   "type": {
+    "text": "Jump Shot"
+   },
+   "text": "Victor Wembanyama makes shots",
+   "period": {
+    "number": 1
+   },
+   "clock": {
+    "displayValue": "5:00"
+   },
+   "scoringPlay": true,
+   "shootingPlay": true,
+   "scoreValue": 10,
+   "participants": [
+    {
+     "athlete": {
+      "id": "5104157"
+     }
+    }
+   ]
+  },
+  {
+   "type": {
+    "text": "Jump Shot"
+   },
+   "text": "Jalen Brunson makes shots",
+   "period": {
+    "number": 1
+   },
+   "clock": {
+    "displayValue": "5:00"
+   },
+   "scoringPlay": true,
+   "shootingPlay": true,
+   "scoreValue": 8,
+   "participants": [
+    {
+     "athlete": {
+      "id": "3934672"
+     }
+    }
+   ]
+  },
+  {
+   "type": {
+    "text": "Jump Shot"
+   },
+   "text": "Victor Wembanyama makes shots",
+   "period": {
+    "number": 2
+   },
+   "clock": {
+    "displayValue": "5:00"
+   },
+   "scoringPlay": true,
+   "shootingPlay": true,
+   "scoreValue": 7,
+   "participants": [
+    {
+     "athlete": {
+      "id": "5104157"
+     }
+    }
+   ]
+  },
+  {
+   "type": {
+    "text": "Jump Shot"
+   },
+   "text": "Jalen Brunson makes shots",
+   "period": {
+    "number": 2
+   },
+   "clock": {
+    "displayValue": "5:00"
+   },
+   "scoringPlay": true,
+   "shootingPlay": true,
+   "scoreValue": 4,
+   "participants": [
+    {
+     "athlete": {
+      "id": "3934672"
+     }
+    }
+   ]
+  },
+  {
+   "type": {
+    "text": "Jump Shot"
+   },
+   "text": "Victor Wembanyama makes shots",
+   "period": {
+    "number": 3
+   },
+   "clock": {
+    "displayValue": "5:00"
+   },
+   "scoringPlay": true,
+   "shootingPlay": true,
+   "scoreValue": 6,
+   "participants": [
+    {
+     "athlete": {
+      "id": "5104157"
+     }
+    }
+   ]
+  },
+  {
+   "type": {
+    "text": "Jump Shot"
+   },
+   "text": "Jalen Brunson makes shots",
+   "period": {
+    "number": 3
+   },
+   "clock": {
+    "displayValue": "5:00"
+   },
+   "scoringPlay": true,
+   "shootingPlay": true,
+   "scoreValue": 5,
+   "participants": [
+    {
+     "athlete": {
+      "id": "3934672"
+     }
+    }
+   ]
+  },
+  {
+   "type": {
+    "text": "End Period"
+   },
+   "text": "End of the 3rd Quarter",
+   "period": {
+    "number": 3
+   },
+   "clock": {
+    "displayValue": "0.0"
+   }
+  }
+ ]
+}

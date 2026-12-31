@@ -104,7 +104,7 @@ export function goneBack(bets: Bet[], teams: Map<string, string>, same: SameName
 const ownOf = (b: Bet) => b.dutchId ?? b.id;
 
 /** A bet, or a dutch as one. */
-function outcomeOf(unit: Bet[]): 'won' | 'lost' | 'pending' | 'even' {
+export function outcomeOf(unit: Bet[]): 'won' | 'lost' | 'pending' | 'even' {
   if (unit.length > 1) return groupOutcome(unit);
   const r = unit[0]!.result;
   return r === 'won' || r === 'lost' || r === 'pending' ? r : 'even';
@@ -162,6 +162,12 @@ export const GOING_NAME: Record<GoingFigure, string> = { first: 'First bets', ba
 export function behindGoing(figure: GoingFigure, gone: Pick<GoneBack, 'chains'>, bets: Bet[], names: NameCasing): Behind {
   const g = goingBack(gone, bets);
   const units = figure === 'gave' ? [...new Map(g.gave.flatMap((c) => [...c.first, ...c.back]).map((u) => [ownOf(u[0]!), u])).values()] : g[figure].units;
+  const chains = figure === 'gave' ? `${g.gave.length} of ${g.over.length} · ` : '';
+  return behindUnits(`${GOING_NAME[figure]} · ${chains}${units.length} ${units.length === 1 ? 'bet' : 'bets'}`, units, names);
+}
+
+/** Bets as the popup lists them, newest first: each unit is one bet, or a dutch with all its splits. */
+export function behindUnits(title: string, units: Bet[][], names: NameCasing, note: (u: Bet[]) => string = () => ''): Behind {
   const side = sideOf(units);
   const settled = units.filter((u) => outcomeOf(u) !== 'pending').flat();
   const stakeOf = (of: Bet[]) => figures(collapseRollovers(of), of).money.map((m) => ({ money: m.money, amount: m.wagered }));
@@ -169,15 +175,14 @@ export function behindGoing(figure: GoingFigure, gone: Pick<GoneBack, 'chains'>,
     .map((u): BehindLine & { at: string } => {
       const b = u[0]!;
       const key = b.dutchId ? `dutch:${b.dutchId}` : b.rolloverId ? `rollover:${b.rolloverId}` : `bet:${b.id}`;
-      return { ...pastBet([key, u], names), id: ownOf(b), game: '', odds: 1 / u.reduce((n, x) => n + 1 / x.odds, 0), net: outcomeOf(u) === 'pending' ? [] : netsOf(u), stake: stakeOf(u), ids: u.map((x) => x.id), chains: [], at: b.createdAt };
+      return { ...pastBet([key, u], names), id: ownOf(b), game: '', odds: 1 / u.reduce((n, x) => n + 1 / x.odds, 0), net: outcomeOf(u) === 'pending' ? [] : netsOf(u), stake: stakeOf(u), ids: u.map((x) => x.id), chains: [], ...(note(u) ? { note: note(u) } : {}), at: b.createdAt };
     })
     .sort((a, b) => b.at.localeCompare(a.at))
     .map(({ at: _at, ...l }) => (void _at, l));
   const all = figures(units.flat(), units.flat());
   const nets = netsOf(settled);
-  const chains = figure === 'gave' ? `${g.gave.length} of ${g.over.length} · ` : '';
   return {
-    title: `${GOING_NAME[figure]} · ${chains}${units.length} ${units.length === 1 ? 'bet' : 'bets'}`,
+    title,
     lines,
     all: { ...all, bets: units.length, settled: units.length - side.pending, pending: side.pending, wins: side.won, losses: side.lost, winRate: side.won + side.lost ? side.won / (side.won + side.lost) : null, over: settled.length > 0, money: all.money.map((m) => ({ ...m, ...nets.find((n) => n.money === m.money) })) },
     stake: stakeOf(units.flat()),

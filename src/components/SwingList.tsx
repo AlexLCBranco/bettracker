@@ -16,6 +16,7 @@ import { tidyText } from '@/lib/tidy';
 import type { Bet, Money } from '@/lib/types';
 import { formatUnits } from '@/lib/units';
 import { useApp } from './AppProvider';
+import { useJudged } from './BadInfo';
 import { useMoneyScope } from './Money';
 import { useView } from './useView';
 
@@ -23,7 +24,9 @@ const MONEY_NAME: Record<Money, string> = { real: 'Real money', bonus: 'Bonus', 
 
 /** Every list there is, over all the bets: no period and no filter. */
 function useSwingLists() {
-  const { bets, nba, names, sameNames } = useApp();
+  const { bets: every, nba, names, sameNames } = useApp();
+  // BT-342: not the ones placed on bad information, unless he counts them
+  const bets = useJudged(every);
   return useMemo(() => swingLists(bets, nba.teams, names, sameNames), [bets, nba.teams, names, sameNames]);
 }
 

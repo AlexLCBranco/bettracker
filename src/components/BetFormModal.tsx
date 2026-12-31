@@ -130,7 +130,7 @@ const nothing = () => {};
 const markedForm = (f: BetForm): BetForm => ({ ...f, ...settleMarks(f.type, f.noBrainer, f.legs) });
 
 function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
-  const { bets, batches, defaults, presets, suggestFor, listFor, create, createMany, update, closeForm: closeWindow, undoGroup, shareActuals, notify, notifySaved, units, appSettings, labelTones, setLabelTone, pictures, loadPictures, addPictures, removePicture, nba, dutchNotes, names, removePlannedBet, saveSkippedBet, waitingLadders, saveLadderSeed, setSecondCopy, missions, allBets, startedLadders } = useApp();
+  const { bets, checkHad, batches, defaults, presets, suggestFor, listFor, create, createMany, update, closeForm: closeWindow, undoGroup, shareActuals, notify, notifySaved, units, appSettings, labelTones, setLabelTone, pictures, loadPictures, addPictures, removePicture, nba, dutchNotes, names, removePlannedBet, saveSkippedBet, waitingLadders, saveLadderSeed, setSecondCopy, missions, allBets, startedLadders } = useApp();
   const router = useRouter();
   const closeForm = () => (rung ? rung.keep(null) : closeWindow());
   // the label's tone, once picked here (null: the label's own)
@@ -439,6 +439,8 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
       return;
     }
     if (!(await sure([v.value], editing ? { was: editing } : { without: original.going }))) return;
+    // BT-342: a new bet is held against the box score as it is made
+    if (editing) v.value = (await checkHad([v.value], editing))[0]!;
     const drop = await original.ask();
     if (drop === false) return;
     const onto = rung?.place ? await rung.place(used) : rollover;

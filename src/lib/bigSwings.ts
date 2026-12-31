@@ -158,7 +158,7 @@ export function readLeg(b: Pick<Bet, 'type' | 'betText' | 'part' | 'timeLeft' | 
   const won = known || (leg.sport.trim() && !ONE_ON_ONE.test(leg.sport)) ? resultIn(rest, leg.market) : null;
   const team = known || won?.pick === 'win';
   if (team ? !won && !(own && TEAM_TOTAL.test(rest)) : !own) return null;
-  const on = { part: solo ? b.part : leg.part, had: solo ? b.had : leg.had };
+  const on = { part: solo ? b.part : leg.part, had: solo ? b.had : leg.had, facts: leg.facts };
   const tag = partTag(on.part, solo ? b.timeLeft : leg.timeLeft);
   const said = {
     // "POR" is no name to read

@@ -1,7 +1,7 @@
 import 'server-only';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { teamIndex, teamOf } from '../boxScore';
+import { teamIndex, teamOf, type NbaSchedule } from '../boxScore';
 import { BOX_VERSION, slimBox, type BoxScore, type BoxScores } from '../playerBox';
 import { db } from './db';
 import { nbaSchedule } from './nbaSchedule';
@@ -33,6 +33,41 @@ async function kept(ids: string[]): Promise<BoxScores> {
   return Object.fromEntries(all.filter(([, box]) => box.v === BOX_VERSION));
 }
 
+const nowAt = new Map<string, { at: number; box: Promise<BoxScore | null> }>();
+const NOW_MS = 20_000;
+
+/** BT-342: the box scores of these games as they stand this moment, for the ones being played; never kept. In the e2e run: "<id>.live.json". */
+export async function boxNow(ids: string[]): Promise<BoxScores> {
+  const dir = process.env.BOX_SCORES_DIR;
+  const { games, teams } = dir ? { games: [], teams: [] } : await nbaSchedule();
+  const index = teamIndex(teams);
+  const read = await Promise.all(
+    ids.map((id) => {
+      const was = nowAt.get(id);
+      if (!dir && was && Date.now() - was.at < NOW_MS) return was.box;
+      const box = (async () => {
+        if (dir) return slimBox(JSON.parse(await readFile(join(dir, `${id}.live.json`), 'utf8')), true);
+        const event = await eventOf(id, games, index, (date) => get(`${ESPN}/scoreboard?dates=${date.replaceAll('-', '')}`) as Promise<Board>);
+        return event ? slimBox(await get(`${ESPN}/summary?event=${encodeURIComponent(event)}`), true) : null;
+      })().catch(() => null);
+      nowAt.set(id, { at: Date.now(), box });
+      return box;
+    }),
+  );
+  return Object.fromEntries(ids.flatMap((id, i) => (read[i] ? [[id, read[i]]] : [])));
+}
+
+/** ESPN's own id of a game. */
+async function eventOf(id: string, games: NbaSchedule['games'], index: Map<string, string>, boardOf: (date: string) => Promise<Board>): Promise<string | undefined> {
+  const g = games.find((x) => x[0] === id);
+  if (!g) throw new Error('not in the schedule');
+  const [, date, away, home] = g;
+  return ((await boardOf(date)).events ?? []).find((e) => {
+    const side = (at: string) => teamOf(index, e.competitions?.[0]?.competitors?.find((c) => c.homeAway === at)?.team?.abbreviation ?? '');
+    return side('away') === away && side('home') === home;
+  })?.id;
+}
+
 /** The box scores of these NBA games that can be read now. */
 export async function boxScores(ids: string[]): Promise<BoxScores> {
   if (!ids.length) return {};
@@ -49,15 +84,11 @@ export async function boxScores(ids: string[]): Promise<BoxScores> {
   const index = teamIndex(teams);
   const boards = new Map<string, Promise<Board>>();
   const load = async (id: string) => {
-    const g = games.find((x) => x[0] === id);
-    if (!g) throw new Error('not in the schedule');
-    const [, date, away, home] = g;
-    if (!boards.has(date)) boards.set(date, get(`${ESPN}/scoreboard?dates=${date.replaceAll('-', '')}`) as Promise<Board>);
-    const event = ((await boards.get(date)!).events ?? []).find((e) => {
-      const side = (at: string) => teamOf(index, e.competitions?.[0]?.competitors?.find((c) => c.homeAway === at)?.team?.abbreviation ?? '');
-      return side('away') === away && side('home') === home;
+    const event = await eventOf(id, games, index, (date) => {
+      if (!boards.has(date)) boards.set(date, get(`${ESPN}/scoreboard?dates=${date.replaceAll('-', '')}`) as Promise<Board>);
+      return boards.get(date)!;
     });
-    const box = event?.id ? slimBox(await get(`${ESPN}/summary?event=${encodeURIComponent(event.id)}`)) : null;
+    const box = event ? slimBox(await get(`${ESPN}/summary?event=${encodeURIComponent(event)}`)) : null;
     if (!box) throw new Error('no box score yet');
     out[id] = box;
     await (await db()).execute({ sql: 'INSERT INTO box_scores (id, data) VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET data = excluded.data', args: [id, JSON.stringify(box)] });

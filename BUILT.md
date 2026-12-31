@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-31
+- BT-342 — "WRONG INFO": a bet placed on a number that was not true (v0.384.0)
+  Saving a live NBA bet with "had 33" when the box score says 30 asks which to use, marks the bet WRONG INFO and counts what it really needs; Analytics has a "Bad information" section, and your records leave such bets out unless you switch them on.
 - BT-341 — Swing list label: every line of the pick gets it (v0.383.0)
   All your bets on one stat of a player in one game are one swing now, whatever the line, so each row has the same "would rank #…"; ranks on the list moved where a night had two lines.
 - BT-340 — "AGAIN": going back to a player you already won on tonight (v0.382.0)

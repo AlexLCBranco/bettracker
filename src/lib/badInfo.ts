@@ -1,0 +1,71 @@
+// BT-342: a bet placed on a number that was not true. The leg's `had` is always the TRUE number, so whatever works something out
+// from it is right by itself; what he believed is in `facts.had`, and the line moves by the difference: "4 more" thinking he had
+// 33 is 37, which with 30 is 7 more (`shiftOf`, read by `needLine` in ./had). Marked by hand where the app cannot check: `facts.wrong`.
+//
+// The money of such a bet always counts. The judgment numbers (his record by market, spot, no brainer, player and team, and the
+// swing list) leave it out, unless he counts them: `judged`.
+
+import type { Bet, BetInput, Leg } from './types';
+
+export type BadKind = 'wrong';
+export const BAD_LABEL: Record<BadKind, string> = { wrong: 'Wrong info' };
+export const BAD_TITLE = 'Bad information';
+
+type Known = Partial<Pick<Leg, 'facts' | 'had'>>;
+
+/** What was wrong with the number a leg was placed on; null when nothing is known to be. `leg`: a solo's with its bet's `had`. */
+export function badInfo(leg: Known): BadKind | null {
+  const { had, wrong } = leg.facts ?? {};
+  if (wrong != null) return 'wrong';
+  if (!had || leg.had == null || had.typed === had.box || (had.kept && leg.had === had.typed)) return null;
+  return 'wrong';
+}
+
+/** How much more the pick needs than its words say. */
+export const shiftOf = (leg: Known): number => (leg.facts?.had && leg.had != null ? Math.round((leg.facts.had.typed - leg.had) * 100) / 100 : 0);
+
+const legOf = (b: Pick<Bet, 'type' | 'had'>, l: Leg): Leg => (b.type === 'solo' ? { ...l, had: b.had } : l);
+
+/** Each leg's. */
+export const badLegs = (b: Bet): (BadKind | null)[] => b.legs.map((l) => badInfo(legOf(b, l)));
+export const badOf = (b: Bet): BadKind | null => badLegs(b).find((k) => k) ?? null;
+
+/** The words of the chips of these bets. */
+export const badMarks = (bets: Bet[]): string[] => [...new Set(bets.flatMap((b) => badLegs(b).flatMap((k) => (k ? [BAD_LABEL[k]] : []))))];
+export const isBadMark = (mark: string) => Object.values(BAD_LABEL).includes(mark);
+
+/** The bets his judgment is judged by: without the ones on bad information, each with its whole dutch and chain. */
+export function judged(bets: Bet[], count = false): Bet[] {
+  if (count) return bets;
+  const bad = bets.filter((b) => badOf(b));
+  if (!bad.length) return bets;
+  const [ids, dutches, chains] = [new Set(bad.map((b) => b.id)), new Set(bad.flatMap((b) => b.dutchId ?? [])), new Set(bad.flatMap((b) => b.rolloverId ?? []))];
+  return bets.filter((b) => !ids.has(b.id) && !dutches.has(b.dutchId ?? '') && !chains.has(b.rolloverId ?? ''));
+}
+
+/** A leg's facts without what was believed, for a number he types over. */
+export const withoutHad = (l: Pick<Leg, 'facts'>): Leg['facts'] => {
+  if (!l.facts?.had) return l.facts;
+  const { had: _had, ...rest } = l.facts;
+  void _had;
+  return rest;
+};
+
+/** Marks these picks of a bet WRONG INFO, with his words for it; `why` null clears it: what he believed is then what counts. Null when nothing changes. */
+export function markWrong(b: Bet, on: (l: Leg) => boolean, why: string | null): Partial<BetInput> | null {
+  const solo = b.type === 'solo';
+  let had = b.had;
+  let changed = false;
+  const legs = b.legs.map((l) => {
+    if (!on(l) || (why != null ? l.facts?.wrong === why.trim() : !badInfo(legOf(b, l)))) return l;
+    changed = true;
+    const { wrong: _wrong, ...facts } = l.facts ?? {};
+    void _wrong;
+    if (why != null) return { ...l, facts: { ...facts, wrong: why.trim() } };
+    const back = facts.had?.typed;
+    if (back == null) return { ...l, facts };
+    if (solo) had = back;
+    return { ...l, ...(solo ? {} : { had: back }), facts: withoutHad({ facts }) };
+  });
+  return changed ? { ...(had !== b.had ? { had } : {}), legs } : null;
+}

@@ -30,22 +30,6 @@ A batch from the owner (2026-12-29, Claude chat, 27 numbered notes with pictures
 
 A batch from the owner (2026-12-31, Claude chat, 24 numbered notes with pictures of his live apps; the bettracker ones are below, each with its number in that list). His words are in quotes. Pictures are not in the repo: what they showed is written in each item. Choices he made in the chat are written as decided; what Claude chat chose alone is under "Chosen in Claude chat, not yet confirmed by the owner" in the item.
 
-### BT-342 — "WRONG INFO": a bet placed on a number that was not true
-**In short:** The app checks "had coming in" against the box score when a live bet is saved, keeps both numbers, marks the bet WRONG INFO and keeps such bets in their own Analytics section.
-**Batch:** C
-**Why (owner, 2026-12-31, note 18, "there are situations where i place a bet WITH WRONG INFORMATION MAXEY HAD 30 NOT 33 we gotta talk how to handle those", then "i made the bet thinking that he had 33 and once i saw that he had 30 initially i cashed out there will be a lot of variations of this case" and "yeah those should go into a separate analytics section"):** a picture showed the book's line "Tyrese Maxey 33 · O 36.5 · U 36.5" while he really had 30, so "Maxey 4 4q pts · needs 4 · has 33" really needed 7. Today the app only compares a typed number with the box score after the game, for "what happened" (BT-257).
-**What:**
-1. The check at save: when a live NBA bet with a "had coming in" is saved and the box score can be read, and the two differ: "You typed had 33 · box score says 30" with "Use 30" and "Keep 33". Either way the bet stores both: what he believed (33) and what the box score said at that moment (30). When they agree, the box score's number is stored too (BT-343 needs it).
-2. A red "WRONG INFO" chip on the row, card and copied picture when the two differ, and the line reads "needs 7 · had 30 (thought 33)". Everything the app works out uses the true number.
-3. By hand: "Wrong info…" in the row's ⋯ menu sets or clears the chip and takes a short text ("book showed 33", "wrong line", "he was ruled out"), for what the app cannot check, such as a "More" bet in the middle of a quarter.
-4. How it ended is read from the result already entered, nothing new to type: cashed out (with woulda won / lost), rode it and won, rode it and lost.
-5. Money always counts: net, bankroll, the day's total and the calendar do not change.
-6. Out of the judgment numbers by default: the records by market, by spot, on no brainers, by player and team, and the Swing list skip WRONG INFO bets. One switch in Analytics, "Count bad-information bets", puts them back.
-7. Analytics, a new section "Bad information" with a line "Wrong info": how many, net, the split by how it ended, and by book. Every number opens its bets.
-**Chosen in Claude chat, not yet confirmed by the owner:** which numbers count as "judgment numbers"; the switch's name; the section's name "Bad information".
-**Tests:** unit: the mismatch rule, the three endings, the judgment numbers with and without the switch. e2e: saving "had 33" where the fixture box score says 30 shows the line and both buttons, the row shows the chip, and the market record leaves the bet out.
-**Estimate:** build ~60 min · suite ~3 min
-
 ### BT-343 — "STAT CHANGED": the scorer corrected a number after the bet
 **In short:** A bet whose starting number was true when it was placed and was corrected later gets a STAT CHANGED chip, the corrected need, and its own line in "Bad information".
 **Batch:** C

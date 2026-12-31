@@ -3,6 +3,7 @@
 
 import { extraLines, ownLeg } from './extras';
 import { commonSpot, spotMark, spotOfBets } from './spot';
+import { badMarks } from './badInfo';
 import { saidActual } from './had';
 import { betLead, leadOf, type EarlyRule } from './earlyLead';
 import { betLabel, dutchSummary, rowBets, type BetRow, type GroupOutcome } from './dutch';
@@ -256,9 +257,9 @@ export const legLine = (l: Leg, i: number, b: Pick<Bet, 'situation' | 'noBrainer
 const once = (legs: Leg[], lines: CardLine[]): CardLine[] =>
   commonSpot(legs) ? lines.map(({ spot: _s, ...l }) => (void _s, l)) : lines;
 
-/** `again`: the bets whose AGAIN is said there. */
+/** `again`: the bets whose AGAIN (and BT-342's WRONG INFO) is said there. */
 const marksOf = (on: boolean, of: Parameters<PickMarks['of']>[0], o: CardOptions, again: Bet[] = []) => {
-  const marks = [...(on ? (o.marks?.of(of) ?? []) : []), ...(o.marks?.again(again) ?? [])];
+  const marks = [...(on ? (o.marks?.of(of) ?? []) : []), ...badMarks(again), ...(o.marks?.again(again) ?? [])];
   return marks.length ? { marks } : {};
 };
 

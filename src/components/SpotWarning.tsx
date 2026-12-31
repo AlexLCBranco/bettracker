@@ -8,13 +8,15 @@ import { byMoney } from '@/lib/scope';
 import { spotPicks } from '@/lib/spotRecord';
 import { spotsNow, warningText } from '@/lib/spotWarning';
 import { useApp } from './AppProvider';
+import { useJudged } from './BadInfo';
 import { useMoneyScope } from './Money';
 
 export const WARNING = 'text-xs font-semibold text-red-400 [overflow-wrap:anywhere]';
 
 /** Of the bets the money switch shows, as in the panel and on Analytics. */
 export function SpotWarning({ of, className = '' }: { of: { spot?: string; market?: string }[]; className?: string }) {
-  const { bets, names } = useApp();
+  const { bets: every, names } = useApp();
+  const bets = useJudged(every);
   const [scope] = useMoneyScope();
   const some = of.some((x) => x.spot?.trim());
   const picks = useMemo(() => (some ? spotPicks(byMoney(bets, scope)) : []), [some, bets, scope]);

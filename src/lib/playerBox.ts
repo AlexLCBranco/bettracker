@@ -68,6 +68,8 @@ export interface BoxScore {
   players: BoxPlayer[];
   /** BT-281: the time of day, in seconds, against the seconds played. */
   clock?: [at: number, played: number][];
+  /** BT-342: of a game being played: how many periods are over, and that none is being played this moment. */
+  now?: { over: number; rest: boolean };
 }
 /** By NBA game id. */
 export type BoxScores = Record<string, BoxScore>;
@@ -137,17 +139,18 @@ function countsIn(p: EspnPlay): [who: string | undefined, stat: Stat | More, n: 
   return out;
 }
 
-/** ESPN's game summary → what is kept of it; null when the game is not over or it has no box score. */
-export function slimBox(raw: unknown): BoxScore | null {
+/** ESPN's game summary → what is kept of it; null when the game is not over or it has no box score. `live` (BT-342): of a game being played, and none once it is over. */
+export function slimBox(raw: unknown, live = false): BoxScore | null {
   const s = raw as {
-    header?: { competitions?: { status?: { type?: { completed?: boolean } } }[] };
+    header?: { competitions?: { status?: { type?: { completed?: boolean; state?: string; name?: string }; period?: number } }[] };
     boxscore?: { teams?: EspnTeam[]; players?: { team?: { abbreviation?: string }; statistics?: { keys?: string[]; athletes?: EspnAthlete[] }[] }[] };
     plays?: EspnPlay[];
     injuries?: { injuries?: EspnAthlete[] }[];
   } | null;
   const teams = s?.boxscore?.players ?? [];
-  if (!s?.header?.competitions?.[0]?.status?.type?.completed || teams.length !== 2) return null;
-  const plays = s.plays ?? [];
+  const status = s?.header?.competitions?.[0]?.status;
+  if ((live ? status?.type?.state !== 'in' : !status?.type?.completed) || teams.length !== 2) return null;
+  const plays = s!.plays ?? [];
   const periods = Math.max(4, ...plays.map((p) => p.period?.number ?? 0));
   const counted = new Map<string, number[]>();
   for (const p of plays)
@@ -162,7 +165,7 @@ export function slimBox(raw: unknown): BoxScore | null {
   const players = new Map<string, BoxPlayer>();
   for (const t of teams) {
     const { keys = [], athletes = [] } = t.statistics?.[0] ?? {};
-    const at = (s.boxscore?.teams ?? []).find((x) => x.team?.abbreviation && x.team.abbreviation === t.team?.abbreviation)?.homeAway;
+    const at = (s!.boxscore?.teams ?? []).find((x) => x.team?.abbreviation && x.team.abbreviation === t.team?.abbreviation)?.homeAway;
     const side: Pick<BoxPlayer, 'side'> = at === 'away' ? { side: 0 } : at === 'home' ? { side: 1 } : {};
     for (const a of athletes) {
       const { id, displayName: name } = a.athlete ?? {};
@@ -187,12 +190,16 @@ export function slimBox(raw: unknown): BoxScore | null {
   }
   if (![...players.values()].some((p) => p.game)) return null;
   // the injured are not in the box score, and "Williams" can be the one who was out
-  for (const a of (s.injuries ?? []).flatMap((t) => t.injuries ?? [])) {
+  for (const a of (s!.injuries ?? []).flatMap((t) => t.injuries ?? [])) {
     const { id, displayName: name } = a.athlete ?? {};
     if (id && name && !players.has(id)) players.set(id, { name, game: null, periods: [] });
   }
-  return { v: BOX_VERSION, teams: teamsOf(s.boxscore?.teams ?? []), periods, players: [...players.values()], clock: clockOf(plays) };
+  const now = live && status?.period ? { over: atBreak(status.type?.name, plays.at(-1)) ? status.period : status.period - 1, rest: atBreak(status.type?.name, plays.at(-1)) } : null;
+  return { v: BOX_VERSION, ...(now ? { now } : {}), teams: teamsOf(s!.boxscore?.teams ?? []), periods, players: [...players.values()], clock: clockOf(plays) };
 }
+
+/** Between two periods. */
+const atBreak = (name = '', last?: EspnPlay) => /HALFTIME|END_PERIOD/.test(name) || /^end period$/i.test(last?.type?.text ?? '');
 
 const wordsOf = (name: string) =>
   normalize(name)
@@ -240,6 +247,8 @@ export interface PlayerLine {
   stat: string;
   part?: GamePart;
   had: number | null;
+  /** BT-342: what he believed the player had (src/lib/badInfo.ts). */
+  facts?: Leg['facts'];
   /** BT-281: when the bet was saved, in seconds; null when that says nothing of when this pick was placed. */
   saved?: number | null;
 }
@@ -322,13 +331,22 @@ export function readPlayer(line: PlayerLine, boxes: BoxScore[]): PlayerRead {
 
   // "28 total": on a "More" bet the app takes what he had off it (src/lib/had.ts)
   const actual = part === 'more' ? `${game} total` : `${value} ${words}`;
-  const result = inferLeg({ selection: line.text, part, ...(line.had == null ? {} : { had: line.had }) }, actual);
+  const result = inferLeg({ selection: line.text, part, ...(line.had == null ? {} : { had: line.had }), facts: line.facts }, actual);
   if (result !== 'won' && result !== 'lost' && result !== 'void') return { why: 'the pick says no line the app can settle' };
   return { extras: part === 'more' ? '' : extrasOf(player, line.stat.split('+'), on), actual, result, value, text: part === 'full' ? actual : part === 'more' ? `${value} ${words} after the bet, ${game} in the game` : `${actual} in the ${PART_LABEL[part]}` };
 }
 
+/** BT-342: what the one player of a line had when so many periods were over; null when that is not sure. */
+export function hadAfter(line: Pick<PlayerLine, 'names' | 'stat'>, box: BoxScore, periods: number): number | null {
+  const found = playersNamed(box.players, line.names);
+  const at = STATS.flatMap((k, i) => (line.stat.split('+').includes(k) ? [i] : []));
+  if (found.length !== 1 || !found[0]!.game || !at.length || at.length !== line.stat.split('+').length) return null;
+  const by = at.map((i) => found[0]!.periods[i]);
+  return by.every((b) => !!b) ? sum(by.map((b) => sum(b!.slice(0, periods)))) : null;
+}
+
 /** The number he typed himself is not the box score's. */
-export function typedOther(leg: Pick<Leg, 'selection' | 'actual' | 'part' | 'had' | 'result'>, value: number): boolean {
+export function typedOther(leg: Pick<Leg, 'selection' | 'actual' | 'part' | 'had' | 'result' | 'facts'>, value: number): boolean {
   const typed = countsOf(leg)?.part;
   return typed != null && typed !== value;
 }

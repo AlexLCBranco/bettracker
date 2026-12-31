@@ -324,6 +324,15 @@ export function playersOn(on: Bet[], all: Bet[], c: ResultsContext): { player: s
 
 /** `any`: a "More" bet with nothing said of what he had too (BT-281: his minutes are known without it). */
 function playerPick(b: Bet, i: number, c: ResultsContext, shared: Shared, any = false): PlayerPick | null {
+  const on = playerOn(b, i, c, shared, any);
+  const games = on?.ids.flatMap((id) => finalOf(c.schedule, id) ?? []) ?? [];
+  if (!on || !games.length || games.some((g) => g.date < RESULTS_SINCE)) return null;
+  const { ids, ...pick } = on;
+  return { ...pick, games, waits: games.length < ids.length };
+}
+
+/** The same before the game is over: `ids`, the games it can be on. */
+export function playerOn(b: Bet, i: number, c: ResultsContext, shared: Shared, any = false): (Omit<PlayerPick, 'games' | 'waits'> & { ids: string[] }) | null {
   const leg = b.legs[i]!;
   if (!isBasketball(leg.sport)) return null;
   const said = readLeg(b, leg, 'pending', c.teams, shared.sides, NO_NAMES);
@@ -332,8 +341,6 @@ function playerPick(b: Bet, i: number, c: ResultsContext, shared: Shared, any = 
   // "5 more" with nothing said of what he had: only he knows from when it counts
   if (!any && readPart(part) === 'more' && said.had == null) return null;
   const ids = playerGames(b, i, c, shared);
-  const games = ids.flatMap((id) => finalOf(c.schedule, id) ?? []);
-  if (!games.length || games.some((g) => g.date < RESULTS_SINCE)) return null;
   const same = c.sameNames ?? {};
   const typed = whoId(leg.sport, said.who.key);
   const names = namesOf(typed, same);
@@ -343,9 +350,8 @@ function playerPick(b: Bet, i: number, c: ResultsContext, shared: Shared, any = 
     name: said.who.name,
     pick,
     unread: `?${pick}|${names.join('+')}`,
-    line: { names, text: said.text, rest: said.text.slice(said.who.name.length), market: leg.market, stat: said.stat, part, had: said.had, saved: savedAt(b) },
-    games,
-    waits: games.length < ids.length,
+    line: { names, text: said.text, rest: said.text.slice(said.who.name.length), market: leg.market, stat: said.stat, part, had: said.had, facts: leg.facts, saved: savedAt(b) },
+    ids,
   };
 }
 
@@ -439,7 +445,7 @@ function readPlayerPick(b: Bet, i: number, c: ResultsContext, shared: Shared): R
   const leg = b.legs[i]!;
   const is = resultOf(b, i);
   if ('why' in read) return p.waits || is === 'void' || (leg.actual.trim() && is !== 'pending') ? null : { pick: p.unread, text: `${NOT_READ}${read.why}` };
-  if (typedOther({ selection: p.line.text, actual: leg.actual, part: p.line.part, had: p.line.had ?? undefined, result: is }, read.value)) return null; // BT-257: said on its row, and asked about when it changes the result (planChecks)
+  if (typedOther({ selection: p.line.text, actual: leg.actual, part: p.line.part, had: p.line.had ?? undefined, facts: leg.facts, result: is }, read.value)) return null; // BT-257: said on its row, and asked about when it changes the result (planChecks)
   return { pick: p.pick, actual: read.actual, result: read.result, text: read.text };
 }
 

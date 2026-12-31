@@ -4,6 +4,7 @@
 // Analytics. What they say is src/lib/goingBack.ts.
 
 import { useMemo } from 'react';
+import { badMarks } from '@/lib/badInfo';
 import { todayISO } from '@/lib/dates';
 import { behindGoing, goingBack, goingNote, type GoingFigure } from '@/lib/goingBack';
 import { formatMoney } from '@/lib/money';
@@ -25,8 +26,9 @@ const useMarks = () => {
   return pickMarks(bets, nba.teams, sameNames);
 };
 
+/** BT-342: and WRONG INFO before it. */
 export function AgainChip({ bets }: { bets: Bet[] }) {
-  return <MarkChips marks={useMarks().again(bets)} />;
+  return <MarkChips marks={[...badMarks(bets), ...useMarks().again(bets)]} />;
 }
 
 /** Stops nothing. `of`: the bet as typed, one leg of it or whole. */

@@ -20,6 +20,7 @@ const DRAWN: Record<string, string> = {
   SwingList: component('SwingList'),
   LabelLines: component('LabelLines'),
   GoingBackLine: component('GoingBack'),
+  BadInfoSection: component('BadInfo').replace('{BAD_TITLE}', 'Bad information').replace('data-testid="bad-line" data-kind={kind}', 'data-testid="bad-line" data-kind="wrong"'),
   SkippedBox: part(component('Skipped'), 'export function SkippedBox'),
   AngleBets: component('AngleBets'),
   CalendarView: component('CalendarView'),
@@ -29,7 +30,7 @@ const DRAWN: Record<string, string> = {
   WhoTab: part(component('WhoTab'), 'data-testid="who"', 'function Leaders('),
 };
 /** Parts of a section, switches and windows: nothing to find by a name of their own. */
-const NO_SECTION = ['Analytics', 'Suspense', 'SituationProvider', 'SituationSwitch', 'PeriodSwitch', 'OnlyTag', 'FindStat', 'SectionChips', 'BetsPopup', 'ProfitChart', 'FixOldBets', 'Tile', 'DutchTable', 'LegTable', 'BreakdownRow', 'SortButton', 'ProfitText', 'SmallMark', 'LadderEnds', 'Link'];
+const NO_SECTION = ['Analytics', 'Suspense', 'SituationProvider', 'SituationSwitch', 'PeriodSwitch', 'OnlyTag', 'FindStat', 'SectionChips', 'BetsPopup', 'ProfitChart', 'FixOldBets', 'Tile', 'DutchTable', 'LegTable', 'BreakdownRow', 'SortButton', 'ProfitText', 'SmallMark', 'LadderEnds', 'LeftOut', 'Link'];
 
 const named = (source: string) =>
   [/<h[23][^>]*>\s*([^<{]*[^<{\s])/g, /<(?:Tile|Count|DutchTable|LegTable)\s+label="([^"]+)"/g, /<table[^>]*aria-label="([^"]+)"/g].flatMap((re) => [...source.matchAll(re)].map((m) => m[1]!.replaceAll('&amp;', '&').trim()));

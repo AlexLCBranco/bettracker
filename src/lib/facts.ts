@@ -4,7 +4,7 @@
 
 import { normalize } from './normalize';
 import { readPart } from './part';
-import type { Bet, Leg, LegFacts, MinutesFact } from './types';
+import type { Bet, HadFact, Leg, LegFacts, MinutesFact } from './types';
 import { toWolves } from './wolves';
 
 const count = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 999;
@@ -15,6 +15,12 @@ function minutesFact(v: unknown): Pick<LegFacts, 'min'> {
   const m = v as Partial<MinutesFact> | null | undefined;
   if (!m || typeof m !== 'object' || !count(m.game)) return {};
   return { min: { game: m.game, ...(count(m.in) ? { in: m.in } : {}), ...(count(m.after) ? { after: m.after } : {}), ...(m.est === true ? { est: true as const } : {}), ...(m.at === null || seconds(m.at) ? { at: m.at } : {}) } };
+}
+
+function hadFact(v: unknown): Pick<LegFacts, 'had'> {
+  const h = v as Partial<HadFact> | null | undefined;
+  if (!h || typeof h !== 'object' || !count(h.typed) || !count(h.box)) return {};
+  return { had: { typed: h.typed, box: h.box, ...(Number.isInteger(h.at) && h.at! > 0 && h.at! < 20 ? { at: h.at } : {}), ...(h.kept === true ? { kept: true as const } : {}) } };
 }
 
 /** Facts as sent or stored; undefined for none. */
@@ -36,6 +42,8 @@ export function readFacts(v: unknown): LegFacts | undefined {
     ...(count(f.kept) ? { kept: f.kept } : {}),
     ...(count(f.pot) ? { pot: f.pot } : {}),
     ...minutesFact(f.min),
+    ...hadFact(f.had),
+    ...(typeof f.wrong === 'string' ? { wrong: f.wrong.trim().slice(0, 200) } : {}),
   };
   return Object.keys(out).length ? out : undefined;
 }
@@ -62,8 +70,9 @@ const pickKey = (l: Sent, b: Whole, had = true) => JSON.stringify([words(l.sport
 export function keepFacts(before: Bet, after: Whole, legs: Sent[]): Sent[] {
   return legs.map((l, i) => {
     const was = before.legs[i];
-    // BT-281: his minutes do not hang on what he had coming in
-    const min = was?.facts?.min && l && typeof l === 'object' && pickKey(l, after, false) === pickKey(was, before, false) ? { min: was.facts.min } : null;
+    // BT-281: his minutes do not hang on what he had coming in; BT-342: nor does what he said of it
+    const own = was?.facts && l && typeof l === 'object' && pickKey(l, after, false) === pickKey(was, before, false) ? factsMark({ min: was.facts.min, wrong: was.facts.wrong }).facts : undefined;
+    const min = own ?? null;
     if (!was || !l || typeof l !== 'object') return l;
     // the bet's own words changed under a leg sent whole: what was known was of another pick
     if (l.facts !== undefined) return l.facts && was.facts && JSON.stringify(l.facts) === JSON.stringify(was.facts) && pickKey(l, after) !== pickKey(was, before) ? { ...l, facts: min } : l;

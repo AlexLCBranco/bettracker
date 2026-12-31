@@ -79,7 +79,7 @@ import { AddLeg } from './AddLeg';
 import { HalvesChip, PartChip, SplitLine, TwiceChip, useSplitWas } from './SplitShot';
 import { findTwin } from '@/lib/twice';
 import { SpotChip } from './SpotChip';
-import { useSpotItem } from './Spot';
+import { usePickItems } from './BadInfo';
 import { commonSpot, spotOfBets } from '@/lib/spot';
 import { useTwice } from './useTwice';
 import { halvesLine, shotLine, shotRows } from '@/lib/shotRow';
@@ -88,6 +88,7 @@ import { asRung, canBeRungOne, chainLegs, chainPending, chainSummary, chainTotal
 import type { Rollover } from './useRollover';
 import { CopyCardsButton, useCopyCards } from './CardsCopy';
 import { partTag, type GamePart } from '@/lib/part';
+import { badInfo, withoutHad } from '@/lib/badInfo';
 import { gotText, hadText, otherCount, pickText, readHad, restOfActual } from '@/lib/had';
 import { hasMinutes, MIN_ERROR, MIN_TITLE, minutesText, minutesTitle, readMinIn } from '@/lib/minutes';
 import { cameIn, PartTag } from './PartChips';
@@ -319,9 +320,12 @@ function partOf(x: { part?: GamePart; timeLeft?: string }): Part {
 /** BT-207: grey after a pick on part of a game: "· got 1 pts · 11 → 12" (BT-288), and BT-290's "· 9 min post · at Q3 4:12 (est)". */
 function HadNote({ leg }: { leg: Leg }) {
   const [had, minutes] = [hadText(leg), minutesText(leg)];
-  return had || minutes ? (
+  const wrong = leg.facts?.wrong;
+  return had || minutes || wrong ? (
     <span className="text-zinc-500" data-testid="had">
-      {had && ` · ${had}`}
+      {had && ' · '}
+      {had && (badInfo(leg) ? <span className="text-red-300">{had}</span> : had)}
+      {wrong && <span className="text-red-300">{` · ${wrong}`}</span>}
       {minutes && <span title={minutesTitle(leg)} data-testid="minutes">{` · ${minutes}`}</span>}
     </span>
   ) : null;
@@ -1174,7 +1178,7 @@ function DutchGroup({ bets, dutchId, twin, was, day, folds, selected, multi, des
   const twice = useTwice();
   const twinItem = useTwinItem();
   const watchItems = useWatchItems();
-  const spotItem = useSpotItem();
+  const pickItems = usePickItems();
   // BT-38: the units view, when every split has a unit size
   const [unitsView] = useUnitsView();
   const ub = unitsView || bets[0]!.money === 'hypothetical' ? asUnitBets(bets) : null;
@@ -1400,7 +1404,7 @@ function DutchGroup({ bets, dutchId, twin, was, day, folds, selected, multi, des
                   },
                   { label: 'Label / result', icon: '#', onClick: annotateHere },
                   { label: 'Rename dutch', icon: '✎', onClick: () => setRenaming(true) },
-                  ...spotItem(bets),
+                  ...pickItems(bets),
                   ...watchItems(bets),
                   { label: nb ? 'Remove no brainer' : 'Mark no brainer', icon: '★', onClick: () => void toggleNB(bets) },
                 ]}
@@ -2066,7 +2070,7 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, folds, selected,
 function DutchRungRow({ goesOn, splits, n, groupTone: rail, current, selected, onSelect, settle, rollover, unitsView, unfolded, onFold, last }: { goesOn: boolean; splits: Bet[]; n: number; groupTone: Tone; current: boolean; selected: boolean; onSelect(quiet?: boolean): void; settle: Settler; rollover: Rollover; unitsView: boolean; unfolded: boolean; onFold(): void; last: boolean }) {
   const { dutchNotes, names } = useApp();
   const watchItems = useWatchItems();
-  const spotItem = useSpotItem();
+  const pickItems = usePickItems();
   const id = splits[0]!.dutchId!;
   const s = dutchSummary(splits);
   const singles = singlesOf(splits);
@@ -2147,7 +2151,7 @@ function DutchRungRow({ goesOn, splits, n, groupTone: rail, current, selected, o
             <DutchSettleButtons dutchId={id} bets={waiting} onSettle={(a) => settle.settleDutch(id, waiting, a)} />
           )}
           <span className={HOVER_ONLY} data-testid="row-actions">
-            <RowMenu label="More dutch actions" onPoint={() => onSelect(true)} items={[...dutchSettleItems(id, waiting, settle), ...hiddenItems, { label: nb ? 'Remove no brainer' : 'Mark no brainer', icon: '★', onClick: () => void toggleNB(splits) }, ...spotItem(splits, ownLegsOf(splits)), ...watchItems(splits), { label: 'Remove from ladder', icon: '⤓', onClick: () => rollover.detach(splits[0]!) }]} />
+            <RowMenu label="More dutch actions" onPoint={() => onSelect(true)} items={[...dutchSettleItems(id, waiting, settle), ...hiddenItems, { label: nb ? 'Remove no brainer' : 'Mark no brainer', icon: '★', onClick: () => void toggleNB(splits) }, ...pickItems(splits, ownLegsOf(splits)), ...watchItems(splits), { label: 'Remove from ladder', icon: '⤓', onClick: () => rollover.detach(splits[0]!) }]} />
           </span>
         </span>
         )}
@@ -2160,7 +2164,7 @@ function DutchRungRow({ goesOn, splits, n, groupTone: rail, current, selected, o
 function SoloRungRow({ b, goesOn, twin, n, groupTone: rail, current, selected, onSelect, settle, rollover, onFold, open }: { b: Bet; goesOn: boolean; twin?: Bet; n: number; groupTone: Tone; current: boolean; selected: boolean; onSelect(quiet?: boolean): void; settle: Settler; rollover: Rollover; onFold(): void; open?(): void }) {
   const { names } = useApp();
   const watchItems = useWatchItems();
-  const spotItem = useSpotItem();
+  const pickItems = usePickItems();
   const toggleNB = useToggleNoBrainer();
   const tone = betTone(b);
   const [unitsView] = useUnitsView();
@@ -2199,7 +2203,7 @@ function SoloRungRow({ b, goesOn, twin, n, groupTone: rail, current, selected, o
       </td>
       <td className={ACTIONS}>
         <span className={HOVER_ONLY} data-testid="row-actions">
-          <RowMenu label="More rung actions" onPoint={() => onSelect(true)} items={[...settleItems(b, settle, [b]), { label: b.noBrainer ? 'Remove no brainer' : 'Mark no brainer', icon: '★', onClick: () => void toggleNB([b]) }, ...spotItem([b]), ...watchItems([b]), { label: 'Remove from ladder', icon: '⤓', onClick: () => rollover.detach(b) }]} />
+          <RowMenu label="More rung actions" onPoint={() => onSelect(true)} items={[...settleItems(b, settle, [b]), { label: b.noBrainer ? 'Remove no brainer' : 'Mark no brainer', icon: '★', onClick: () => void toggleNB([b]) }, ...pickItems([b]), ...watchItems([b]), { label: 'Remove from ladder', icon: '⤓', onClick: () => rollover.detach(b) }]} />
         </span>
       </td>
     </tr>
@@ -2221,7 +2225,7 @@ function SingleLegRow({ leg: l, n, splits, groupTone: rail, last, selected, onSe
   const findMatch = useFindMatch(splits);
   const [hadOpen, setHadOpen] = useState(false);
   const watchItems = useWatchItems();
-  const spotItem = useSpotItem();
+  const pickItems = usePickItems();
   const at = (b: Bet) => b.legs.findIndex((x) => legKey(x) === legKey(l));
   const first = splits[0]!;
   const save = (patch: Partial<Leg>) => undoGroup('Leg changed', `rollover:${first.rolloverId}`, () => Promise.all(splits.map((b) => update(b.id, { legs: b.legs.map((x, j) => (j === at(b) ? { ...x, ...patch } : x)) }, {}).catch(() => undefined))));
@@ -2271,7 +2275,7 @@ function SingleLegRow({ leg: l, n, splits, groupTone: rail, last, selected, onSe
         {l.overtime && <OvertimeChip mark={l.overtime} className="ml-1 align-middle" />}
       </td>
       <td className={ACTIONS}>
-        <RowMenu bare label={`Single leg ${n} actions`} onPoint={() => onSelect(true)} items={[...legItems(l, over, onPick), ...leadItem(first, at(first), () => settle.settleLead(splits, first, at(first))), ...hadItem(l, l.sport, () => setHadOpen(true)), ...spotItem(splits, [l]), ...watchItems([first], l), { label: l.noBrainer ? 'Remove no brainer' : 'Mark no brainer', icon: '★', onClick: () => void toggleNB() }]} />
+        <RowMenu bare label={`Single leg ${n} actions`} onPoint={() => onSelect(true)} items={[...legItems(l, over, onPick), ...leadItem(first, at(first), () => settle.settleLead(splits, first, at(first))), ...hadItem(l, l.sport, () => setHadOpen(true)), ...pickItems(splits, [l]), ...watchItems([first], l), { label: l.noBrainer ? 'Remove no brainer' : 'Mark no brainer', icon: '★', onClick: () => void toggleNB() }]} />
       </td>
     </tr>
   );
@@ -2346,14 +2350,14 @@ interface Split {
 }
 
 function BetRow({ b, twin, was, folds, selected, multi, desc, select, settle, split, link, shot, annotating, annotate, rollover }: { b: Bet; twin?: Bet; was?: string; split?: Split; link?: ChainLink; shot?: OnlyBet } & RowProps) {
-  const { update, undoGroup, remove, openEdit, openNew, names, bets: allBets, gameLinks, units, nba, batches } = useApp();
+  const { update, checkHad, undoGroup, remove, openEdit, openNew, names, bets: allBets, gameLinks, units, nba, batches } = useApp();
   const findMatch = useFindMatch([b]);
   const start = useGameStart([b]);
   const gameDay = start?.day ?? (b.gameDate || b.placedDate);
   const twice = useTwice();
   const twinItem = useTwinItem();
   const watchItems = useWatchItems();
-  const spotItem = useSpotItem();
+  const pickItems = usePickItems();
   const router = useRouter();
   const toggleLegNB = useToggleLegNoBrainer();
   // BT-136: the PP batch it was logged from, while that has the leg still
@@ -2425,10 +2429,12 @@ function BetRow({ b, twin, was, folds, selected, multi, desc, select, settle, sp
   const [hadOpen, setHadOpen] = useState<number | null>(null);
   // the same pick on the other splits of its dutch is the same count
   const saveHad = (i: number, is: CameIn) => {
-    if (solo) return void save({ had: is.had, legs: b.legs.map((l) => ({ ...l, ...is })) });
+    // BT-342: a number typed over takes what was believed off, and is held against the box score like a new bet's
+    const over = (l: Leg, was: number | null | undefined): Leg => ({ ...l, ...is, ...(is.had === (was ?? null) ? {} : { facts: withoutHad(l) }) });
+    if (solo) return void checkHad([{ ...b, had: is.had, legs: b.legs.map((l) => over(l, b.had)) }], b).then(([x]) => save({ had: x!.had, legs: x!.legs }));
     const same = legKey(b.legs[i]!);
     const on = (group.some((x) => x.id === b.id) ? group : [b]).filter((x) => x.type === 'combination' && x.legs.some((l) => legKey(l) === same && partTag(l.part)));
-    void undoGroup(`${is.scoreIn ? 'Score' : 'Had'} coming in saved`, undefined, () => Promise.all(on.map((x) => update(x.id, { legs: x.legs.map((l) => (legKey(l) === same ? { ...l, ...is } : l)) }, {}).catch(() => undefined))));
+    void checkHad(on.map((x) => ({ ...x, legs: x.legs.map((l) => (legKey(l) === same ? over(l, l.had) : l)) })), b).then((next) => undoGroup(`${is.scoreIn ? 'Score' : 'Had'} coming in saved`, undefined, () => Promise.all(next.map((x) => update(x.id, { legs: x.legs }, {}).catch(() => undefined)))));
   };
   // BT-186: the splits of a ladder's dutch settle a leg they share together
   const group = split?.group ?? (link?.ladder ? link.leg.bets : [b]);
@@ -2636,7 +2642,7 @@ function BetRow({ b, twin, was, folds, selected, multi, desc, select, settle, sp
                   ...(solo ? hadItem(b, leg0?.sport, () => setHadOpen(0)) : []),
                   ...(ppBatch ? [{ label: 'Open the PP batch', icon: '↗', onClick: openBatch }] : []),
                   { label: 'Edit', icon: '✎', onClick: () => openEdit(b) },
-                  ...spotItem([b], mineLegs),
+                  ...pickItems([b], mineLegs),
                   ...watchItems([b]),
                 ]}
               />
@@ -2712,7 +2718,7 @@ function BetRow({ b, twin, was, folds, selected, multi, desc, select, settle, sp
                       ...(ppBatch ? [{ label: 'Open the PP batch', icon: '↗', onClick: openBatch }] : []),
                       { label: 'Duplicate', icon: '⧉', onClick: () => openNew(duplicateForm(b)) },
                       ...(!indent && !shot ? twinItem([b], rowId) : []),
-                      ...spotItem([b], mineLegs),
+                      ...pickItems([b], mineLegs),
                       ...watchItems([b]),
                       ...(!nested && !link && canBeRungOne(b) ? [{ label: 'Start ladder', icon: '⇈', onClick: () => rollover.startLadder(b) }] : []),
                       {
@@ -2806,7 +2812,7 @@ function BetRow({ b, twin, was, folds, selected, multi, desc, select, settle, sp
                     ...hadItem(l, l.sport, () => setHadOpen(i)),
                     ...(combo && !nested ? [{ label: l.noBrainer ? 'Remove no brainer' : 'Mark no brainer', icon: '★', onClick: () => toggleLegNB(b, i) }] : []),
                     { label: 'Edit bet', icon: '✎', onClick: () => openEdit(b) },
-                    ...spotItem(group.some((x) => x.id === b.id) ? group : [b], [l]),
+                    ...pickItems(group.some((x) => x.id === b.id) ? group : [b], [l]),
                     ...watchItems([b], l),
                   ]}
                 />

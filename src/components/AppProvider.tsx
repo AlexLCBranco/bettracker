@@ -53,6 +53,7 @@ import { betWins, dutchWins, ppWins, readyWins, type ReadyWin } from '@/lib/ladd
 import { addsWaiting, seedWins, waitingSeeds, waitingWins, type LadderSeed } from '@/lib/ladderSeed';
 import { laddersByWin } from '@/lib/ladderStart';
 import { formatMoney } from '@/lib/money';
+import { hadPicks, MAX_NOW, questionsOf, saidNow, withSaid, type HadQuestion } from '@/lib/hadCheck';
 import { BOX_VERSION, type BoxScores } from '@/lib/playerBox';
 import { answerAsk, boxesNeeded, keepTyped, planFacts, planResults, takeBox, type Ask, type ResultNote } from '@/lib/results';
 
@@ -152,6 +153,11 @@ export interface BothAsk {
   answer(a: BothAnswer): void;
 }
 
+/** `answer`: true takes the box score's. */
+export interface HadAsk extends HadQuestion {
+  answer(use: boolean): void;
+}
+
 export interface SpotAsk {
   bets: Bet[];
   legs?: Bet['legs'];
@@ -170,6 +176,13 @@ interface AppCtx {
   /** BT-339: "Are you sure?" open now, with its lines (src/components/Sure.tsx, `useSure` is the way to use it), and asking it. */
   sureAsk: SureAsk | null;
   askSure(lines: string[]): Promise<boolean>;
+  /** BT-342: the number that is not the box score's, asked before a save (src/components/BadInfo.tsx). */
+  hadAsk: HadAsk | null;
+  /** BT-342: these bets with "Had coming in" held against the box score: both numbers kept, and asked about when they differ. `create` and `createMany` do it by themselves; an edit that types a number calls it. */
+  checkHad<T extends BetInput | Bet>(inputs: T[], was?: Bet): Promise<T[]>;
+  /** BT-342: the picks being marked "Wrong info…". */
+  wrongAsk: SpotAsk | null;
+  askWrong(ask: SpotAsk | null): void;
   /** BT-333: the picks whose spot is being asked for (`SpotWindow`); `legs`: only these of them. */
   spotAsk: SpotAsk | null;
   askSpot(ask: SpotAsk | null): void;
@@ -422,6 +435,8 @@ class ApiError extends Error {
   }
 }
 
+/** BT-342: how long a save waits for the box score. */
+const BOX_NOW_MS = 5000;
 const SCHEDULE_AGAIN_MS = 60 * 60 * 1000;
 const finals = (s: NbaSchedule) => s.games.filter((g) => g[6]).length;
 
@@ -530,6 +545,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const nowMarked = useCallback(() => withLadderWins(betsRef.current, waitingRef.current), []);
   const [bothAsk, setBothAsk] = useState<BothAsk | null>(null);
   const [spotAsk, askSpot] = useState<SpotAsk | null>(null);
+  const [wrongAsk, askWrong] = useState<SpotAsk | null>(null);
+  const [hadAsk, setHadAsk] = useState<HadAsk | null>(null);
   const [secondCopy, setSecondCopy] = useState<SecondCopy | null>(null);
   const [bonusSaved, setBonusSaved] = useState<string[]>([]);
   const askBoth = useCallback((title: string) => new Promise<BothAnswer>((answer) => setBothAsk({ title, answer: (a) => (setBothAsk(null), answer(a)) })), []);
@@ -729,21 +746,35 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   // BT-340: what was won already on what a new bet is on, for good: later nobody can tell
   const marked = useCallback((inputs: BetInput[]) => withAgain(inputs, betsRef.current, nba.teams, sameNames), [nba.teams, sameNames]);
+  const checkHad = useCallback(
+    async <T extends BetInput | Bet>(inputs: T[], was?: Bet): Promise<T[]> => {
+      const picks = hadPicks(inputs, betsRef.current, { ...nba, notes: [], names: namesRef.current, sameNames }, Date.now(), was);
+      const ids = [...new Set(picks.flatMap((p) => p.games))].slice(0, MAX_NOW);
+      if (!ids.length) return inputs;
+      // a save never waits long for it, nor fails with it
+      const boxes = await fetch(withBase(`/api/box-now?ids=${ids.join(',')}`), { signal: AbortSignal.timeout(BOX_NOW_MS) }).then((r) => (r.ok ? (r.json() as Promise<BoxScores>) : {}), () => ({})).catch(() => ({}));
+      const said = saidNow(picks, inputs, boxes);
+      const use: boolean[] = [];
+      for (const q of questionsOf(said)) use.push(await new Promise<boolean>((answer) => setHadAsk({ ...q, answer: (a) => (setHadAsk(null), answer(a)) })));
+      return withSaid(inputs, said, use);
+    },
+    [nba, sameNames],
+  );
   const create = useCallback(
     async (raw: BetInput, undo: UndoAs = {}) => {
-      const input = marked([tidyPatch(raw, namesRef.current)])[0]!;
+      const input = marked(await checkHad([tidyPatch(raw, namesRef.current)]))[0]!;
       const bet = await write<Bet>('/api/bets', { method: 'POST', body: JSON.stringify(input) });
       setBets((bs) => [bet, ...bs]);
       if (bet.money === 'bonus') setBonusSaved([bet.id]);
       if (undo) history.record({ label: undo.label ?? `Added: ${describe(bet)}`, key: undo.key ?? keyOf(bet, [bet, ...betsRef.current]), revert: () => drop([bet.id]) });
       return bet;
     },
-    [write, history, drop, marked],
+    [write, history, drop, marked, checkHad],
   );
 
   const createMany = useCallback(
     async (raw: BetInput[], undo: UndoAs = {}) => {
-      const inputs = marked(raw.map((i) => tidyPatch(i, namesRef.current)));
+      const inputs = marked(await checkHad(raw.map((i) => tidyPatch(i, namesRef.current))));
       const made = await write<Bet[]>('/api/bets', { method: 'POST', body: JSON.stringify(inputs) });
       setBets((bs) => [...[...made].reverse(), ...bs]);
       const onBonus = made.filter((b) => b.money === 'bonus').map((b) => b.id);
@@ -756,7 +787,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         });
       return made;
     },
-    [write, history, drop, marked],
+    [write, history, drop, marked, checkHad],
   );
 
   const removeDutch = useCallback(
@@ -1814,6 +1845,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     bothAsk,
     sureAsk,
     askSure,
+    hadAsk,
+    checkHad,
+    wrongAsk,
+    askWrong,
     spotAsk,
     askSpot,
     renameSpot,

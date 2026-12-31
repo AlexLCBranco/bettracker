@@ -3,6 +3,7 @@
 
 import { DIMENSION_LABEL, DIMENSIONS, dimensionTitle, type Dimension } from './analytics';
 import { normalize } from './autocomplete';
+import { BAD_LABEL, BAD_TITLE } from './badInfo';
 import { LABEL_LINE, LABEL_LINES } from './labelSummary';
 import { SPOTS } from './spot';
 
@@ -50,6 +51,8 @@ export const SECTIONS: Section[] = [
   on('overview', 'Overtime', byId('ot-line'), { also: 'ot', chip: 'Overtime & labels' }),
   ...LABEL_LINES.map((line) => on('overview', LABEL_LINE[line].name, `${byId('label-line')}[data-line="${line}"]`, { also: 'label' })),
   on('overview', 'Going back', byId('going-back-line'), { also: 'again gave it back' }),
+  on('overview', BAD_TITLE, byId('bad-info'), { also: 'count bad-information bets', chip: 'Bad information' }),
+  on('overview', BAD_LABEL.wrong, `${byId('bad-line')}[data-kind="wrong"]`, { also: 'bad information cashed out' }),
   on('overview', 'Skipped bets', byId('skipped-box'), { also: 'woulda won lost', chip: 'Skipped' }),
   ...DIMENSIONS.map((d) => on('overview', dimensionTitle(d), BREAKDOWN, { id: `by:${d}`, dim: d, also: 'breakdown by', chip: DIMENSION_LABEL[d] })),
   on('overview', 'Leg record by back-to-back', table('Leg record by back-to-back'), { dim: 'b2b' }),

@@ -70,6 +70,21 @@ export interface LegFacts {
   pot?: number;
   /** BT-281: the player's minutes, from the box score (src/lib/minutes.ts). */
   min?: MinutesFact;
+  /** BT-342: what he had when the bet was placed, as typed and as the box score had it then (src/lib/badInfo.ts); the leg's own `had` is the true number. */
+  had?: HadFact;
+  /** BT-342: marked WRONG INFO by hand, with his words for it ('' = none). */
+  wrong?: string;
+}
+
+export interface HadFact {
+  /** What he believed. */
+  typed: number;
+  /** What the box score said when it was saved. */
+  box: number;
+  /** How many periods were over at that point of the game. */
+  at?: number;
+  /** "Keep 33": the box score can still come round to his number. */
+  kept?: true;
 }
 
 /** BT-281: missing = not known, so nothing is said. */

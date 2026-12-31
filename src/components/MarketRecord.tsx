@@ -18,6 +18,7 @@ import { recordBehind, whoHref } from '@/lib/who';
 import { BetsPopup } from './BetsPopup';
 import { useMoneyScope } from './Money';
 import { MONEY_TEXT } from './moneyStyle';
+import { useJudged } from './BadInfo';
 import { WARNING } from './SpotWarning';
 import { betsOfKey, useOpenRow } from './useOpenLadder';
 import { useView } from './useView';
@@ -29,8 +30,9 @@ const SAID: Record<Tone, string> = { win: 'won', loss: 'lost', partial: 'half wo
  * BT-178: his record on the open bet's markets, and on the player or team it names. `bets`: the ones the money switch shows.
  * `onOpen`: a square was clicked, its row is shown in the rail. BT-275: a click anywhere else on a line lists its bets.
  */
-export function MarketRecords({ row, bets, onOpen }: { row: BetRow; bets: Bet[]; onOpen(key: string): void }) {
+export function MarketRecords({ row, bets: shown, onOpen }: { row: BetRow; bets: Bet[]; onOpen(key: string): void }) {
   const { bets: all, names, nba, sameNames } = useApp();
+  const bets = useJudged(shown);
   const [scope] = useMoneyScope();
   const openRow = useOpenRow();
   const lines = useMemo(() => marketRecords(row, bets, all, nba.teams, names, sameNames), [row, bets, all, nba.teams, names, sameNames]);
@@ -46,9 +48,9 @@ export function MarketRecords({ row, bets, onOpen }: { row: BetRow; bets: Bet[];
   const pick = picked?.row === on ? lines.find((r) => r.key === picked.line) : undefined;
   const spot = picked?.row === on ? spots.find((s) => s.key === picked.line) : undefined;
   const behind = useMemo(() => (pick ? recordBehind(pick, names) : spot && picksBehind(`${spot.label} · last ${RECENT_DAYS} days · ${count(spot.picks.length)}`, spot.picks, bets, names)), [pick, spot, bets, names]);
-  const shown = pick ?? spot;
+  const chosen = pick ?? spot;
   const open = (key: string) => {
-    if (shown) setPicked(null);
+    if (chosen) setPicked(null);
     openRow(key, betsOfKey(key, all));
     onOpen(key);
   };
@@ -135,7 +137,7 @@ export function MarketRecords({ row, bets, onOpen }: { row: BetRow; bets: Bet[];
         </div>
         );
       })}
-      {shown && behind && <BetsPopup key={shown.key} figure={`rail|${shown.key}`} of={behind} close={() => setPicked(null)} onOpen={open} />}
+      {chosen && behind && <BetsPopup key={chosen.key} figure={`rail|${chosen.key}`} of={behind} close={() => setPicked(null)} onOpen={open} />}
     </section>
   );
 }

@@ -188,7 +188,7 @@ export function Annotator(props: Props) {
   const typed = splitLabelLink(soloBet ? parseSoloLine(line).label : label);
   const currentLabel = typed.label;
   // 2026-12-05: a pending solo bet whose selection is a line can also be settled from what happened (opt-in)
-  const settleAs = soloBet ? soloSettle(soloBet.legs[0]?.selection ?? '', parseSoloLine(line).actual, soloBet.result, soloBet) : null;
+  const settleAs = soloBet ? soloSettle(soloBet.legs[0]?.selection ?? '', parseSoloLine(line).actual, soloBet.result, { part: soloBet.part, had: soloBet.had, facts: soloBet.legs[0]?.facts }) : null;
   const [settle, setSettle] = useState(false);
   // BT-104: a bet's (a split's, a combination's) overtime mark
   const otBet = props.kind === 'bet' ? props.bet : null;

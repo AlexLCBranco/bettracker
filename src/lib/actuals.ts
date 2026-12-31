@@ -11,6 +11,7 @@ import { reasonsFor, sameReasons } from './labelReasons';
 import { cleanWhy } from './labelWhy';
 import type { Bet, BetInput, LabelInjury, Leg, Result } from './types';
 import { factsMark } from './facts';
+import { shiftOf } from './badInfo';
 import { countsOf, hadMark } from './had';
 import { leagueMark } from './league';
 import { spotMark } from './spot';
@@ -62,10 +63,12 @@ export function inferLegResult(selection: string, actual: string): Result | null
 }
 
 /** The same on a leg: on part of a game (BT-207) the number is read as the part's, which is what its line is about. */
-export function inferLeg(leg: Pick<Leg, 'selection' | 'part' | 'had'>, actual: string): Result | null {
+export function inferLeg(leg: Pick<Leg, 'selection' | 'part' | 'had' | 'facts'>, actual: string): Result | null {
   if (readPart(leg.part) === 'full') return inferLegResult(leg.selection, actual);
-  const got = countsOf({ ...leg, actual, result: 'pending' })?.part;
-  if (got == null) return null;
+  const made = countsOf({ ...leg, actual, result: 'pending' })?.part;
+  if (made == null) return null;
+  // BT-342: placed on a number that was not true, the line is further off than its words say
+  const got = made - shiftOf(leg);
   const line = leg.had == null ? null : partLine(leg.selection);
   return inferLegResult(leg.selection, String(got)) ?? (line ? (meets(line, got) ? 'won' : 'lost') : null);
 }
@@ -74,7 +77,7 @@ export function inferLeg(leg: Pick<Leg, 'selection' | 'part' | 'had'>, actual: s
  * 2026-12-05: a pending solo bet whose selection is a line ("Shai 30+", "over 24.5") can be settled from what
  * happened, as an option the owner clicks (never on its own). The result it would get, or null.
  */
-export function soloSettle(selection: string, actual: string, result: Result, on: Pick<Leg, 'part' | 'had'> = {}): Result | null {
+export function soloSettle(selection: string, actual: string, result: Result, on: Pick<Leg, 'part' | 'had' | 'facts'> = {}): Result | null {
   return result === 'pending' && actual.trim() ? inferLeg({ selection, ...on }, actual) : null;
 }
 

@@ -4,6 +4,7 @@
 // What cannot be read is the same pick only when it is written the same, on the same game.
 
 import { readLeg, sidesOf, statIn } from './bigSwings';
+import { shiftOf } from './badInfo';
 import { pickText } from './had';
 import { partLine, STAT } from './line';
 import { whoId } from './marketRecord';
@@ -48,7 +49,7 @@ export function readPick(b: PickBet, l: PickLeg, teams: Map<string, string>, sid
   const solo = b.type === 'solo';
   const text = (solo ? pickText(l.selection, b.betText) : l.selection).trim();
   if (!text) return null;
-  const on = solo ? { part: b.part, timeLeft: b.timeLeft, had: b.had } : l;
+  const on = solo ? { part: b.part, timeLeft: b.timeLeft, had: b.had, facts: l.facts } : l;
   const typed = readPart(on.part);
   const said = typed === 'full' ? guessPart(`${text} ${l.market}`) : null;
   const part = said?.part ?? (typed === 'full' && /\bmore\b/i.test(text) ? 'more' : typed);
@@ -76,7 +77,7 @@ export function readPick(b: PickBet, l: PickLeg, teams: Map<string, string>, sid
     const line = partLine(text);
     if (line && numbers(text) <= 1) {
       const rest = normalize(text.slice(read.who.name.length)).split(/[^\p{L}\p{N}]+/u).filter((w) => w && !STAT.test(w) && !PLAIN.test(w));
-      return as(who, [(statIn(text) ?? statIn(l.market))?.key ?? normalize(l.market), rest.sort().join(' ')], { needed: line.needed, under: line.side === 'under', more: [hasPush(text)] }, read.who.name);
+      return as(who, [(statIn(text) ?? statIn(l.market))?.key ?? normalize(l.market), rest.sort().join(' ')], { needed: line.needed + shiftOf(on), under: line.side === 'under', more: [hasPush(text)] }, read.who.name);
     }
   }
   return as('', ['text', normalize(text).replace(/\s+/g, ' '), normalize(l.market)], null);

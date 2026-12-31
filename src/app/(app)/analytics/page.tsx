@@ -11,6 +11,7 @@ import { SwingList } from '@/components/SwingList';
 import { AngleBets } from '@/components/AngleBets';
 import { BankedWins } from '@/components/BankedWins';
 import { WhoTab } from '@/components/WhoTab';
+import { BadInfoSection, LeftOut, useJudged } from '@/components/BadInfo';
 import { SpotsTab } from '@/components/SpotsTab';
 import { SMALL_TITLE, SmallMark } from '@/components/SmallSample';
 import { GoingBackLine } from '@/components/GoingBack';
@@ -150,7 +151,12 @@ function Analytics() {
 
   // BT-331
   const { nightOf, reading } = useNights(tab === 'overview' && dim === 'b2b', bets);
-  const rows = useMemo(() => breakdown(bets, dim, dutchNotes, watched, range, nightOf), [bets, dim, dutchNotes, watched, range, nightOf]);
+  // BT-342: what judges him leaves out the bets placed on bad information, unless he counts them; the money figures never do
+  const clean = useJudged(bets);
+  const cleanMoney = useJudged(money);
+  const cleanScoped = useJudged(scoped);
+  const judges = dim === 'market' || dim === 'noBrainer';
+  const rows = useMemo(() => breakdown(judges ? clean : bets, dim, dutchNotes, watched, range, nightOf), [judges, clean, bets, dim, dutchNotes, watched, range, nightOf]);
   const nightRows = useMemo(() => (dim === 'b2b' && nightOf ? nightLegs(bets, nightOf) : []), [bets, dim, nightOf]);
   // BT-229: the Ladder row's hover: the Ladders page's second net
   const ladderHint = useMemo(() => {
@@ -292,6 +298,9 @@ function Analytics() {
             <GoingBackLine bets={bets} money={money} fmt={fmt} />
           </div>
 
+          {/* BT-342 */}
+          <BadInfoSection bets={bets} money={money} fmt={fmt} />
+
           <SkippedBox skips={skips} />
 
           <section className="card p-5" data-testid="breakdown">
@@ -373,6 +382,7 @@ function Analytics() {
                 <p className="mt-3 text-xs text-zinc-500">The legs of the Mixed bets, each in its own line, won or lost, with no money.</p>
               </div>
             )}
+            {judges && <LeftOut bets={bets} />}
             {dim === 'special' && rows.length > 0 && <p className="mt-3 text-xs text-zinc-500">A bet on two occasions counts in both lines.</p>}
           </section>
           {/* BT-185 */}
@@ -392,9 +402,9 @@ function Analytics() {
         />
       )}
       {/* BT-209 */}
-      {tab === 'who' && <WhoTab id={params.get('id')} bets={money} everyPeriod={scoped} units={unitsView} showAll={() => setPeriod('all')} />}
+      {tab === 'who' && <><WhoTab id={params.get('id')} bets={cleanMoney} everyPeriod={cleanScoped} units={unitsView} showAll={() => setPeriod('all')} /><LeftOut bets={money} /></>}
       {/* BT-334 */}
-      {tab === 'spots' && <SpotsTab bets={scoped} range={range} today={today} />}
+      {tab === 'spots' && <><SpotsTab bets={cleanScoped} range={range} today={today} /><LeftOut bets={money} /></>}
       {tab === 'dutches' && (
         <>
           {/* BT-41: dutches as a whole and which of their splits hit; the BT-6 hit tiles live here */}
