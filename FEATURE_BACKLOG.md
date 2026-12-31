@@ -71,7 +71,7 @@ Blocked: waits for calendarkit CK-201. Checked 2026-12-31: CK-201 is still plann
 **Estimate:** build ~90 min · suite ~5 min
 
 ### BT-352 — Put bets already logged on a mission, from the Missions page
-**In short:** A mission's card can take several bets and dutches from the log at once, each with the stake it has on the mission, without leaving the Missions page.
+**In short:** A mission's card can take several bets and dutches from the log at once, each with the stake it has on the mission, without leaving the Missions page; and the dutch window can say which mission it is for.
 **Why (owner, 2026-12-31, Claude Code chat, "i should be able to do this from the misions tab man add this to the list"):** he had four settled H$ bets of 1.000 each in the log (two solos, two dutches) and wanted them on an H$ mission of 2.000 at Old Book as 500 each. He opened "Build" for it, which cannot do it: it combines picks and takes no dutch. Today it means duplicating each bet on the Bets page, setting the stake, both dates and the result again, and adding the dutches on the card one by one before they are settled.
 **What:**
 1. A button on the card of a mission that bets count for (not a deposit mission): "Add logged bets…". It opens a list of the log's bets with a search box and ticks, newest first; a dutch is one row, settled ones are there too.
@@ -79,9 +79,10 @@ Blocked: waits for calendarkit CK-201. Checked 2026-12-31: CK-201 is still plann
 3. The bets land on the mission as copies with that stake: odds, legs, placed date, game date, results and labels come from the original, so nothing is typed or settled again. The bets copied from are not changed.
 4. A row the mission would refuse says why before saving, in the rule's own words (`missReasons`), each split of a dutch by itself.
 5. Everything saved in one go is one undo step.
+6. "For mission…" in the dutch window ("Log dutch as bets", `src/components/DutchFormModal.tsx`), as the bet window has it (BT-312): the same list (`missionsFor`), the same words when the bets stay out of the log, and the mission as `source` on every split. Owner, same chat, with that window open: "i cant even set the mision from here". Not for a dutch that is a ladder's rung or a rollover's leg.
 **Watch out for:** a copy of a won bet must not be banked by itself (`bankOnWin` off, as `takeOut` in `src/components/MissionBets.tsx` does), and a copy on an H$ mission has `source` of kind `mission`, so it is in no total of the log (BT-312). A mission with a start or due hour goes by when a bet was saved (BT-310): a copy made later must go by the original's `createdAt`, or it is refused.
 **Chosen by Claude, not yet confirmed by the owner:** copies, not moving the originals (he said "lets say i put 500 on each of these" while the originals stay at 1u); H$ missions only at first, because a copy on a real or bonus mission would be a second bet in the log and count twice in the totals. "Add a bet by hand" stays as it is.
-**Tests:** unit: a dutch's total split in its own proportions, a cash-out copied at another stake, the refusal of one split only. e2e: an H$ mission of 2000 and four settled bets of 1000 (two solos, two dutches), all ticked at 500, gives 2000 of 2000 and "Claim"; the log and its totals are unchanged; one Undo takes all of it back.
+**Tests:** unit: a dutch's total split in its own proportions, a cash-out copied at another stake, the refusal of one split only. e2e: an H$ mission of 2000 and four settled bets of 1000 (two solos, two dutches), all ticked at 500, gives 2000 of 2000 and "Claim"; the log and its totals are unchanged; one Undo takes all of it back. e2e: a dutch logged with "For mission…" is on that mission's card, both splits, and not in the log.
 
 ### BT-353 — The bet form reads "2h" by itself, and takes the result of the same pick already settled
 **In short:** Typing or duplicating "Maxey 3 2h ass" sets Part of game to 2H, and a pick you already settled in that game comes in with its result; a dutch has a result box on each split.
