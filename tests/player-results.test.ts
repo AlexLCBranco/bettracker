@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { teamIndex, type NbaSchedule } from '@/lib/boxScore';
 import { playersNamed, slimBox, type BoxScores } from '@/lib/playerBox';
-import { boxesNeeded, planResults, readNote, seenNote, unseen, type ResultNote } from '@/lib/results';
+import { asksRoster, boxesNeeded, planResults, readNote, seenNote, unseen, type ResultNote } from '@/lib/results';
 import type { Bet, Leg } from '@/lib/types';
 import { bet, leg } from './helpers';
 
@@ -69,6 +69,13 @@ describe('a player’s number comes in (BT-247)', () => {
     expect(notes.map((n) => [n.said, n.lines])).toEqual([['Settled: Won', ['Spurs ML → 93-91 · won by 2', 'Brunson 30+ pts → 32 pts']]]);
     // without the box score the moneyline still comes in, and the player later
     expect(planResults([b], ctx({ boxes: undefined }))[0]!.lines).toEqual(['Spurs ML → 93-91 · won by 2']);
+  });
+  it('a pick that names no game or sport is found by the rosters (BT-361)', () => {
+    const b = pick('Wembanyama 40+ pts', { game: '', sport: '' });
+    expect(asksRoster([b], ctx())).toBe(true);
+    expect(asksRoster([pick('Wembanyama 40+ pts')], ctx())).toBe(false);
+    expect(said(b)).toBeNull();
+    expect(said(b, { roster: [{ name: 'Victor Wembanyama', team: 'SAS' }] })).toEqual(['Settled: Won', '41 pts', '41 pts']);
   });
   it('every bet on the pick gets it, whatever its line', () => {
     expect(planResults([pick('Brunson 30+ pts'), pick('Brunson 35+ pts')], ctx()).map((n) => n.said)).toEqual(['Settled: Won', 'Settled: Lost']);

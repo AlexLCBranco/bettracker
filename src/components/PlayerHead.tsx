@@ -7,7 +7,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { withBase } from '@/lib/base';
 import { todayISO } from '@/lib/dates';
 import { bioLine, type PlayerBio } from '@/lib/playerBio';
-import { namesOf } from '@/lib/results';
+import { namesOf } from '@/lib/nicknames';
 import { isNbaSport } from '@/lib/nbaBets';
 import type { Who } from '@/lib/who';
 import { useApp } from './AppProvider';

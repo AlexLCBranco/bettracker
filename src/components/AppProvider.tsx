@@ -54,9 +54,10 @@ import { addsWaiting, seedWins, waitingSeeds, waitingWins, type LadderSeed } fro
 import { laddersByWin } from '@/lib/ladderStart';
 import { formatMoney, paidByBonus } from '@/lib/money';
 import { correctedNow, hadPicks, MAX_NOW, openHad, questionsOf, saidNow, withSaid, type HadQuestion } from '@/lib/hadCheck';
+import type { RosterPlayer } from '@/lib/playerBio';
 import { BOX_VERSION, type BoxScores } from '@/lib/playerBox';
 import { changedWords, type BadKind } from '@/lib/badInfo';
-import { answerAsk, boxesNeeded, gamesToCheck, keepTyped, planFacts, planFixes, planHad, planResults, takeBox, withFound, type Ask, type ResultNote } from '@/lib/results';
+import { answerAsk, asksRoster, boxesNeeded, gamesToCheck, keepTyped, planFacts, planFixes, planHad, planResults, takeBox, withFound, type Ask, type ResultNote, type ResultsContext } from '@/lib/results';
 
 /** How a write goes into the undo history: false keeps it out (a step recorded elsewhere covers it). */
 export type UndoAs = false | { label?: string; key?: string };
@@ -330,6 +331,9 @@ interface AppCtx {
   removeGameLink(link: GameLink): Promise<void>;
   /** BT-74: the NBA schedule (empty until it loads, or when the feed is down) and every way a team is typed. */
   nba: { schedule: NbaSchedule; teams: Map<string, string> };
+  /** BT-361: every NBA player with his team, once `askRoster` was called and answered (it asks again only after a failure). */
+  roster: RosterPlayer[] | undefined;
+  askRoster(): Promise<RosterPlayer[] | undefined>;
   /** BT-73: each dutch's own label and notes, by dutch id (a rollover's too, by its rollover id). */
   dutchNotes: DutchNotes;
   /** Changes the fields named; goes into the undo history (inside an undoGroup: part of that step). */
@@ -530,6 +534,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('focus', again);
     };
   }, []);
+  const [roster, setRoster] = useState<RosterPlayer[]>();
+  const rosterRef = useRef(roster);
+  const askingRoster = useRef<Promise<RosterPlayer[] | undefined> | null>(null);
+  const askRoster = useCallback(
+    () =>
+      (askingRoster.current ??= fetch(withBase('/api/player-teams'))
+        .then((r) => (r.ok ? (r.json() as Promise<RosterPlayer[]>) : []))
+        .catch((): RosterPlayer[] => [])
+        .then((all) => {
+          if (all.length) setRoster((rosterRef.current = all));
+          else askingRoster.current = null;
+          return rosterRef.current;
+        })),
+    [],
+  );
   const [dutchNotes, setDutchNotes] = useState<DutchNotes>({});
   const dutchNotesRef = useRef(dutchNotes);
   const [sameNames, setSameNames] = useState<SameNames>({});
@@ -770,7 +789,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const marked = useCallback((inputs: BetInput[]) => withAgain(inputs, betsRef.current, nba.teams, sameNames), [nba.teams, sameNames]);
   const checkHad = useCallback(
     async <T extends BetInput | Bet>(inputs: T[], was?: Bet): Promise<T[]> => {
-      const picks = hadPicks(inputs, betsRef.current, { ...nba, notes: [], names: namesRef.current, sameNames }, Date.now(), was);
+      const picks = hadPicks(inputs, betsRef.current, { ...nba, notes: [], names: namesRef.current, sameNames, roster: rosterRef.current }, Date.now(), was);
       const ids = [...new Set(picks.flatMap((p) => p.games))].slice(0, MAX_NOW);
       if (!ids.length) return inputs;
       // a save never waits long for it, nor fails with it
@@ -1569,35 +1588,38 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!loaded || !schedule.games.length) return;
     if (settling.current) return void (namesMoved.current = true);
-    const context = { ...nba, notes: resultNotes, names: namesRef.current, sameNames, dutchNotes: dutchNotesRef.current };
+    const context: ResultsContext = { ...nba, notes: resultNotes, names: namesRef.current, sameNames, dutchNotes: dutchNotesRef.current, roster: rosterRef.current };
     settling.current = true;
-    // BT-247: the box scores first, so a night is one notice; without them the moneylines still come in
-    const ids = boxesNeeded(betsRef.current, context);
-    const reading: Promise<BoxScores | undefined> = ids.length ? readBoxes(`/api/box-scores?ids=${ids.join(',')}&v=${BOX_VERSION}`) : Promise.resolve({});
-    // BT-343: and the ones read before that can have been corrected since
-    const due = checkDue();
-    const old = due ? gamesToCheck(betsRef.current, context) : [];
-    const checking = old.length ? readBoxes(`/api/box-scores?ids=${old.join(',')}&v=${BOX_VERSION}&again=1`) : Promise.resolve(undefined);
-    Promise.all([reading, checking])
-      .then(async ([first, checked]) => {
-        // the ones read for the first time are as fresh
-        if (checked || (due && ids.length && first && !old.length)) localStorage.setItem(CHECKED_KEY, String(Date.now()));
-        const boxes = first || checked ? { ...first, ...checked } : undefined;
-        const fixes = checked ? planFixes(betsRef.current, { ...context, boxes: checked }) : [];
-        const all = withFound(betsRef.current, fixes);
-        const notes = planResults(all, { ...context, boxes, asked: ids });
-        // BT-257: what the box scores say of each leg, kept on it (the server takes 500 at once; the rest on the next visit)
-        const found = [...fixes, ...planHad(all, { ...context, boxes }), ...planFacts(all, { ...context, boxes })].slice(0, 500);
-        if (!notes.length && !found.length) return;
-        const changed = await sendResults('POST', { notes, found });
-        // BT-136: like a result marked by hand, offered to the PP batch the bet came from
-        const refs = changed.flatMap((b) => {
-          const was = all.find((x) => x.id === b.id);
-          const from = b.source;
-          return was && from?.kind === 'pp-legs' ? legsTouched(was, b).map((leg) => ({ batch: from.batch, leg, bet: b.id })) : [];
-        });
-        offerResult('batch', refs);
-      })
+    const read = async () => {
+      // BT-361: which game an open pick that names none is on
+      if (!context.roster && asksRoster(betsRef.current, context)) context.roster = await askRoster();
+      // BT-247: the box scores first, so a night is one notice; without them the moneylines still come in
+      const ids = boxesNeeded(betsRef.current, context);
+      const reading: Promise<BoxScores | undefined> = ids.length ? readBoxes(`/api/box-scores?ids=${ids.join(',')}&v=${BOX_VERSION}`) : Promise.resolve({});
+      // BT-343: and the ones read before that can have been corrected since
+      const due = checkDue();
+      const old = due ? gamesToCheck(betsRef.current, context) : [];
+      const checking = old.length ? readBoxes(`/api/box-scores?ids=${old.join(',')}&v=${BOX_VERSION}&again=1`) : Promise.resolve(undefined);
+      const [first, checked] = await Promise.all([reading, checking]);
+      // the ones read for the first time are as fresh
+      if (checked || (due && ids.length && first && !old.length)) localStorage.setItem(CHECKED_KEY, String(Date.now()));
+      const boxes = first || checked ? { ...first, ...checked } : undefined;
+      const fixes = checked ? planFixes(betsRef.current, { ...context, boxes: checked }) : [];
+      const all = withFound(betsRef.current, fixes);
+      const notes = planResults(all, { ...context, boxes, asked: ids });
+      // BT-257: what the box scores say of each leg, kept on it (the server takes 500 at once; the rest on the next visit)
+      const found = [...fixes, ...planHad(all, { ...context, boxes }), ...planFacts(all, { ...context, boxes })].slice(0, 500);
+      if (!notes.length && !found.length) return;
+      const changed = await sendResults('POST', { notes, found });
+      // BT-136: like a result marked by hand, offered to the PP batch the bet came from
+      const refs = changed.flatMap((b) => {
+        const was = all.find((x) => x.id === b.id);
+        const from = b.source;
+        return was && from?.kind === 'pp-legs' ? legsTouched(was, b).map((leg) => ({ batch: from.batch, leg, bet: b.id })) : [];
+      });
+      offerResult('batch', refs);
+    };
+    read()
       .catch((e: Error) => notify(`The results that came in were not saved: ${e.message}`, 'error'))
       .finally(() => {
         settling.current = false;
@@ -1613,7 +1635,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!loaded || !schedule.games.length) return;
     const look = async () => {
       if (document.hidden || Math.abs(Date.now() - lookedAt.current) < LIVE_LOOK_MS) return;
-      const picks = openHad(betsRef.current, { ...nba, notes: [], names: namesRef.current, sameNames }, Date.now());
+      const picks = openHad(betsRef.current, { ...nba, notes: [], names: namesRef.current, sameNames, roster: rosterRef.current }, Date.now());
       const ids = [...new Set(picks.flatMap((p) => p.games))].slice(0, MAX_NOW);
       if (!ids.length) return;
       lookedAt.current = Date.now();
@@ -1921,6 +1943,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     removePicture,
     exportPictures,
     nba,
+    roster,
+    askRoster,
     dutchNotes,
     saveDutchNote: (id, patch, kind) => saveDutchNote(id, patch, kind),
     dayNotes,

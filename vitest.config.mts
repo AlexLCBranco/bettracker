@@ -17,7 +17,7 @@ export default defineConfig({
     // a *.db.test.ts file makes the whole schema on disk in its first test: seconds of disk time with 50 of them side by side
     testTimeout: 20_000,
     projects: [
-      { extends: true, test: { name: 'unit', include: ['tests/**/*.test.ts'], exclude: TZ_TESTS, env: { TZ: 'UTC' } } },
+      { extends: true, test: { name: 'unit', include: ['tests/**/*.test.ts'], exclude: TZ_TESTS, env: { TZ: 'UTC', PLAYERS_FILE: 'tests/fixtures/players.json' } } },
       ...TIME_ZONES.map((tz) => ({ extends: true, test: { name: `tz:${tz}`, include: TZ_TESTS, env: { TZ: tz } } })),
     ],
   },

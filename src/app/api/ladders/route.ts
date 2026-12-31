@@ -1,9 +1,11 @@
 import { NextResponse } from 'next/server';
+import { asksRoster, gameFinder } from '@/lib/gameLegs';
 import { listLadders, oneLadder } from '@/lib/ladderCard';
 import { plannedOf } from '@/lib/ladderPlan';
 import { readLadders, readPastGames } from '@/lib/server/db';
 import { footballFinder } from '@/lib/server/footballSnapshot';
 import { nbaSchedule } from '@/lib/server/nbaSchedule';
+import { playersFile } from '@/lib/server/playersFile';
 import { isFootball } from '@/lib/tidy';
 
 export const dynamic = 'force-dynamic';
@@ -21,8 +23,10 @@ export async function GET(request: Request) {
   const id = params.get('id');
   const [input, schedule] = await Promise.all([readLadders(), id == null ? undefined : nbaSchedule()]);
   const football = id != null && input.bets.some((b) => b.rolloverId === id && b.legs.some((l) => isFootball(l.sport))) ? await footballFinder() : undefined;
-  const days = id == null ? [] : plannedOf(input.bets.filter((b) => b.rolloverId === id)).flatMap((p) => p.date || []);
-  const past = days.length ? await readPastGames(days[0]!) : undefined;
+  const picks = id == null ? [] : plannedOf(input.bets.filter((b) => b.rolloverId === id));
+  const days = picks.flatMap((p) => p.date || []);
+  let past = days.length ? await readPastGames(days[0]!) : undefined;
+  if (past && asksRoster(picks, past, gameFinder(schedule))) past = { ...past, roster: (await playersFile())?.players };
   const answer = id == null ? listLadders(input, params.get('q') ?? '') : oneLadder(id, { ...input, schedule, football, past });
   if (!answer) return NextResponse.json({ error: 'This ladder is not in bettracker any more' }, { status: 404 });
   const headers = { ETag: `"${answer.stamp}"`, 'Cache-Control': 'private, no-cache' };

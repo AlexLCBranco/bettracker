@@ -67,6 +67,9 @@ it('the planned picks: with the game they carry or the one sure for them, else n
   await pick('Cavs', 1, { odds: 1.8 });
   await pick('board', 2, { selection: 'Mitchell 30 pts', game: 'Cavs @ Sixers' });
   await pick('player', 3, { selection: 'Maxey 30 pts' });
+  // BT-361: never bet on; the saved players file says 76ers, and has two Edwards
+  await pick('roster', 4, { selection: 'LeBron 25 pts' });
+  await pick('shared', 4, { selection: 'Edwards 25 pts' });
   await pick('unsure', 4, { selection: 'Somebody 10 pts' });
   await pick('placed', 5, { selection: 'Embiid 30 pts' });
   await pick('other', 6, { date: '2026-10-23' });
@@ -79,6 +82,8 @@ it('the planned picks: with the game they carry or the one sure for them, else n
     ['Cavs', 'Cavaliers @ 76ers', '0022600006', '1.80'],
     ['board', 'Cavs @ Sixers', '0022600006', ''],
     ['player', 'Cavaliers @ 76ers', '0022600006', ''],
+    ['roster', 'Cavaliers @ 76ers', '0022600006', ''],
+    ['shared', '', '', ''],
     ['unsure', '', '', ''],
   ]);
   expect(planned.every((p) => p.planned)).toBe(true);

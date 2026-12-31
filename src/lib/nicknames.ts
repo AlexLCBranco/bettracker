@@ -5,6 +5,7 @@
 // this?"), and kept with his joined names (src/lib/sameNames.ts).
 
 import { normalize } from './normalize';
+import type { SameNames } from './sameNames';
 
 const NICKNAMES: Record<string, string> = {
   ad: 'Anthony Davis',
@@ -62,4 +63,12 @@ const NICKNAMES: Record<string, string> = {
 export function nicknameOf(name: string): string | null {
   const key = normalize(name).replace(/['’.]/g, '').replace(/[\s-]+/g, ' ');
   return Object.hasOwn(NICKNAMES, key) ? normalize(NICKNAMES[key]!) : null;
+}
+
+/** Every name a player goes by ("nba|wemby"): as typed, the names joined with it, and the nicknames ("wemby" is looked for as Wembanyama too). */
+export function namesOf(typed: string, same: SameNames): string[] {
+  const id = `${normalize(typed.slice(0, typed.indexOf('|')))}|${normalize(typed.slice(typed.indexOf('|') + 1))}`;
+  const joined = same[id] ?? id;
+  const all = [id, joined, ...Object.keys(same).filter((k) => same[k] === joined)].map((x) => x.slice(x.indexOf('|') + 1));
+  return [...new Set(all.flatMap((n) => [n, nicknameOf(n) ?? n]))].sort();
 }

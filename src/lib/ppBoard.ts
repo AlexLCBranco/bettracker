@@ -6,8 +6,10 @@
 import { findNbaGame, nbaTeamName, teamOf, type NbaSchedule } from './boxScore';
 import { whoOf } from './marketRecord';
 import { oddsFromText } from './money';
+import { namesOf } from './nicknames';
 import { normalize } from './normalize';
 import { partsOdds, ppId, type ParkedLeg, type PPBatch, type PPBoard, type PPLeg, type PPLegPart, type PPTicket, type PPTier } from './pp';
+import { findBio, type RosterPlayer } from './playerBio';
 import type { SameNames } from './sameNames';
 import { gameTeams, showGame, splitGames } from './tidy';
 import type { Bet } from './types';
@@ -100,6 +102,16 @@ export function addCards(s: BoardState, tiers: PPTier[], cards: NewCard[]): Boar
   const made = cards.map((c): Card => ({ sport: '', game: '', market: '', note: '', parts: [], ...c, result: 'pending', actual: '', id: ppId('leg'), col: landsIn(c.col, c.odds, s.board) }));
   return change(s, tiers, (all) => [...all, ...made]);
 }
+
+/** Games found for cards that have none, by the card's id and as it was typed; one with a game by now, or changed since, stays. */
+export type FoundGame = { id: string; selection: string; game: string; sport: string };
+export const withGames = (s: BoardState, tiers: PPTier[], found: FoundGame[]): BoardState =>
+  change(s, tiers, (all) =>
+    all.map((c) => {
+      const f = c.game || c.parts.length ? undefined : found.find((x) => x.id === c.id && x.selection === c.selection);
+      return f ? { ...c, game: f.game, sport: f.sport || c.sport } : c;
+    }),
+  );
 
 /** Cards to a column, before one of its cards or at its end, in the order they had. */
 export function moveCards(s: BoardState, tiers: PPTier[], ids: string[], col: string, before?: string | null): BoardState {
@@ -232,6 +244,8 @@ export function writeGame(text: string, nba: Nba, date: string): string {
 export interface Known {
   sport: string;
   teams: Map<string, string[]>;
+  /** BT-361: every NBA player with his team, for one these say nothing of. */
+  roster?: RosterPlayer[];
 }
 
 /** A player's team is the one side all their games share, newest first; it stops at the first game without it (a trade). */
@@ -261,17 +275,29 @@ const playerId = (typed: string, sport: string, same: SameNames) => {
   return id.slice(id.indexOf('|') + 1);
 };
 
+/** Words that make a pick one of another sport, so an NBA player with the same name is not meant. */
+const NOT_NBA = /(?<![\p{L}\p{N}])(?:goals?|gols?|g|sog|shots?|chutes?|tackles?|cards?|corners?|fouls?|passes|offsides?|scorer)(?![\p{L}\p{N}])/iu;
+
+/** A player's team, or the two it can be: what past bets say, else the rosters' (BT-361) when the name is one player's and what the bets say does not deny it. */
+function teamsOf(name: string, id: string, selection: string, known: Known, same: SameNames): string[] {
+  const his = known.teams.get(id) ?? [];
+  if (his.length === 1 || !known.roster?.length || NOT_NBA.test(selection)) return his;
+  const team = findBio(known.roster, namesOf(`${known.sport}|${name}`, same))?.team;
+  return team && (!his.length || his.includes(team)) ? [team] : his;
+}
+
 /** The game a pick is from on that day, or '' when it is not sure: then he is asked. `cards`: the same player's game typed on another card counts. */
 export function findGame(selection: string, date: string, nba: Nba, known: Known, same: SameNames, cards: Pick<Card, 'selection' | 'game' | 'parts'>[] = []): string {
+  const readOf = (sel: string) => whoOf({ selection: sel, game: '', sport: '' }, nba.teams, same);
   const idOf = (sel: string) => {
-    const who = whoOf({ selection: sel, game: '', sport: '' }, nba.teams, same);
+    const who = readOf(sel);
     return who && playerId(who.typed, known.sport, same);
   };
   const id = idOf(selection);
   if (!id) return '';
   for (const c of cards) for (const x of c.parts.length ? c.parts : [c]) if (x.game && idOf(x.selection) === id) return x.game;
   const games = gamesOn(nba, date);
-  const team = nba.teams.get(id.toLowerCase()) === id ? [id] : (known.teams.get(id) ?? []);
+  const team = nba.teams.get(id.toLowerCase()) === id ? [id] : teamsOf(readOf(selection)!.name, id, selection, known, same);
   if (!team.length) return '';
   const on = games.filter((g) => team.every((t) => t === g.away || t === g.home));
   return on.length === 1 ? on[0]!.name : '';

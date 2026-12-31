@@ -21,13 +21,14 @@ import { dutchName } from './dutchName';
 import type { DutchNotes } from './dutchNotes';
 import { countsOf } from './had';
 import { factsMark } from './facts';
-import { nicknameOf } from './nicknames';
+import { namesOf } from './nicknames';
 import { marginText, moneylineTeam, pickOf, scoreMargin } from './margin';
 import { whoId } from './marketRecord';
 import { normalize } from './normalize';
 import { guessPart, readPart } from './part';
 import { hadAfter, minutesOf, NO_NAME, readPlayer, typedOther, type BoxScores, type PlayerLine, type PlayerRead } from './playerBox';
 import { findGame, learnTeams, pastLegs, type Known } from './ppBoard';
+import type { RosterPlayer } from './playerBio';
 import type { SameNames } from './sameNames';
 import { sameTyped } from './sameActual';
 import { applyChange, betResultChanges, leadChanges, legResultChanges, type SettleChange } from './settle';
@@ -97,6 +98,8 @@ export interface ResultsContext {
   names?: NameCasing;
   sameNames?: SameNames;
   dutchNotes?: DutchNotes;
+  /** BT-361: every NBA player with his team, when it was asked for (`asksRoster`). */
+  roster?: RosterPlayer[];
   /** The box scores at hand. */
   boxes?: BoxScores;
   /** The games whose box score was asked for just now: one of these not in `boxes` could not be read. */
@@ -369,7 +372,18 @@ export interface Shared {
 }
 export function sharedOf(bets: Bet[], c: ResultsContext): Shared {
   let known: Known | null = null;
-  return { sides: sidesOf(bets), known: () => (known ??= learnTeams(pastLegs(bets, []), c, c.sameNames ?? {})) };
+  return { sides: sidesOf(bets), known: () => (known ??= { ...learnTeams(pastLegs(bets, []), c, c.sameNames ?? {}), roster: c.roster }) };
+}
+
+/** BT-361: an open pick names no game and his own bets do not say which it is on: the NBA's rosters may (`roster`). */
+export function asksRoster(bets: Bet[], c: ResultsContext): boolean {
+  const shared = sharedOf(bets, c);
+  const newest = newestDay(c);
+  return bets.some((b) => {
+    const day = b.gameDate || b.placedDate;
+    if (b.result !== 'pending' || day > newest || day < FIRST_BET_DAY) return false;
+    return b.legs.some((l, i) => !splitGames(l.game).length && resultOf(b, i) === 'pending' && !!playerOn(b, i, c, shared) && !findGame(pickOf(b, i).text, day, c, shared.known(), c.sameNames ?? {}));
+  });
 }
 
 /** The games a player's pick can be on: the leg's own, else his team's that day, else (the sport said) any of that day. */
@@ -382,14 +396,6 @@ export function playerGames(b: Bet, i: number, c: ResultsContext, shared: Shared
   const sure = findGame(pickOf(b, i).text, day, c, shared.known(), c.sameNames ?? {});
   if (sure) return [idOf(sure)].flat();
   return leg.sport.trim() ? c.schedule.games.flatMap((g) => (g[1] === day ? [g[0]] : [])) : [];
-}
-
-/** Every name a player goes by ("nba|wemby"): as typed, the names joined with it, and BT-276's nicknames ("wemby" is looked for as Wembanyama too). */
-export function namesOf(typed: string, same: SameNames): string[] {
-  const id = whoId(typed.slice(0, typed.indexOf('|')), normalize(typed.slice(typed.indexOf('|') + 1)));
-  const joined = same[id] ?? id;
-  const all = [id, joined, ...Object.keys(same).filter((k) => same[k] === joined)].map((x) => x.slice(x.indexOf('|') + 1));
-  return [...new Set(all.flatMap((n) => [n, nicknameOf(n) ?? n]))].sort();
 }
 
 /** BT-289: the one player these bets are about (of the lost picks, when only they name one), and the finished NBA games they are on. */

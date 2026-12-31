@@ -34,21 +34,6 @@ A batch from the owner (2026-12-31, Claude chat, afternoon): he was logging bets
 
 A batch from the owner (2026-12-31, Claude chat, 16:36 to 16:46): he was starting an H$ PP batch on the hypothetical bonus of his "Old Book" mission (BT-354) and said what was missing on the New batch form and the board. His words are in quotes. Pictures are not in the repo: what they showed is written in each item. Read against `main` at v0.396.0.
 
-### BT-361 — The PP board finds the game of a player you never bet on
-**In short:** A pick typed on the board gets its game from the NBA roster when your own past bets do not know the player.
-**Batch:** I
-**Why (owner, 2026-12-31, Claude chat, 17:09):** picture: the board's Maybe column with eight picks typed for tonight: "garland 17 pts", "garland 7 ass", "suggs 15 pts", "fleming 7 ass", "daniels 7 ass", "fears 18 pts", "booker 29 pts", "dejounte 12 pts". Only Booker's card had its game ("Knicks @ Suns"); the other seven said "game?" and he filled each in by hand. It matters beyond the typing: a leg with no game is a game of its own to the builder, so the two Garland picks could have shared a PP, and a pick from a Major-major's game would not have been kept apart.
-**Read against `main` at v0.396.0:** `findGame` (`src/lib/ppBoard.ts`) knows a player's team only from `learnTeams`: the games of his own past legs. A player he has not bet on has no team, so no game. The app already reads every NBA player's team: StatMuse Builder's `data/players.json` (`team` on `PlayerBio`, `src/lib/playerBio.ts`; read by `src/lib/server/playersFile.ts`, BT-318).
-**What:**
-1. When `learnTeams` has no team for the pick's player, the board looks him up in that players file (`findBio` over the name typed and its joined names) and uses his `team`. From there it is `findGame`'s own rule: that team has exactly one game on the batch's day, or nothing.
-2. Never a guess, as now: a name that is not one player's alone ("daniels", when two players have it), a player with no team in the file, or a team with no game or two that day leaves "game?". A nickname means its own player only (`src/lib/nicknames.ts`, the joined names).
-3. His own past bets still win over the file (a team learned from a newer game is the newer fact); the file is only asked when they say nothing.
-4. The file is asked for once per board opened, and only when a card has no game; not reachable: the board works as today.
-5. The same lookup serves every caller of `findGame` (planned picks for the whiteboard, the results reader): one rule, no second one.
-6. Cards already on a board get their game on the next load, as a typed pick does; a game typed by hand is never replaced.
-**Chosen in Claude chat, not yet confirmed by the owner:** the roster source (the players file the app already reads); that a surname two players share stays "game?".
-**Tests:** unit: a player with no past leg and a team in the file gets his team's one game of the day; a shared surname gets none; no game that day gets none; a past leg's team wins over the file. e2e: on a new batch dated a day with games, typing a pick for a player never bet on shows its game on the card.
-
 ## Held (needs the owner's "go"; never built from "build the backlog")
 
 ### BT-294 — A mission's target and reward in units

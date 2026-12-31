@@ -43,6 +43,7 @@ import {
   unpack,
   whyLocked,
   whyNoCombo,
+  withGames,
   writeGame,
   type BoardState,
   type Card,
@@ -119,7 +120,7 @@ interface Target {
 }
 
 export function Board({ batch, save, scheme: outer, steps, setSteps, showPPs }: { batch: PPBatch; save(p: Partial<BatchInput>): unknown; scheme: BatchScheme; steps: BoardHistory; setSteps(f: SetStateAction<BoardHistory>): void; showPPs(): void }) {
-  const { bets, batches, nba, sameNames, notify, form, dutchForm, moneyForm } = useApp();
+  const { bets, batches, nba, sameNames, roster, askRoster, notify, form, dutchForm, moneyForm } = useApp();
   const tiers = batch.tiers;
   const state = useMemo(() => boardState(batch), [batch]);
   const cards = useMemo(() => unpack(state), [state]);
@@ -216,7 +217,7 @@ export function Board({ batch, save, scheme: outer, steps, setSteps, showPPs }: 
   };
 
   // --- which game --------------------------------------------------------------------------------------------------
-  const known = useMemo(() => learnTeams(pastLegs(bets, batches), nba, sameNames), [bets, batches, nba, sameNames]);
+  const known = useMemo(() => ({ ...learnTeams(pastLegs(bets, batches), nba, sameNames), roster }), [bets, batches, nba, sameNames, roster]);
   const gameOf = (selection: string, among: Pick<Card, 'selection' | 'game' | 'parts'>[], date = batch.placedDate) => findGame(selection, date, nba, known, sameNames, among);
   const isNba = (game: string) => gamesOn(nba, batch.placedDate).some((g) => g.name === game);
   const gameNames = (text: string) => {
@@ -224,15 +225,40 @@ export function Board({ batch, save, scheme: outer, steps, setSteps, showPPs }: 
     const all = [...gamesOn(nba, batch.placedDate).map((g) => g.name), ...live.flatMap((c) => (c.parts.length ? c.parts : [c]).map((x) => x.game))];
     return [...new Set(all.filter(Boolean))].filter((g) => !t || normalize(g).includes(t)).slice(0, 12);
   };
-  const findable = live.flatMap((c) => {
-    if (c.game || c.parts.length || onPPs.has(c.id)) return [];
-    const game = gameOf(c.selection, live);
-    return game ? [{ id: c.id, game }] : [];
+  // the cards with no game, each with the one it is from when that is sure
+  const noGame = useMemo(() => {
+    const on = cards.filter((c) => c.col !== TRASH);
+    const day = new Set(gamesOn(nba, batch.placedDate).map((g) => g.name));
+    return on.flatMap((c) => {
+      if (c.game || c.parts.length || onPPs.has(c.id)) return [];
+      const game = findGame(c.selection, batch.placedDate, nba, known, sameNames, on);
+      return [{ id: c.id, selection: c.selection, game, sport: day.has(game) ? known.sport : '' }];
+    });
+  }, [cards, onPPs, nba, batch.placedDate, known, sameNames]);
+  const findable = noGame.filter((c) => c.game);
+  // BT-361: his own bets do not say a player's team: the NBA's rosters may; asked for once per board opened
+  const asked = useRef(false);
+  const unknown = nba.schedule.games.length > 0 && !roster && noGame.some((c) => !c.game);
+  useEffect(() => {
+    if (!unknown || asked.current) return;
+    asked.current = true;
+    void askRoster();
+  }, [unknown, askRoster]);
+  // a game that becomes known is put on its card by itself, as if it was there when the card was typed (no undo step of its own);
+  // never on a card whose game was taken off by hand, nor on one from a bet of another day
+  const leave = useRef(new Set<string>());
+  useEffect(() => {
+    for (const c of cards) if (c.game) leave.current.add(c.id);
+    if (editing) return;
+    const found = findable.filter((f) => !leave.current.has(f.id));
+    if (!found.length) return;
+    for (const f of found) leave.current.add(f.id);
+    const fill = (s: Snapshot): Snapshot => ({ ...withGames(s, tiers, found), tickets: s.tickets });
+    setSteps((h) => ({ past: h.past.map((x) => ({ ...x, before: fill(x.before), after: fill(x.after) })), future: h.future.map((x) => ({ ...x, before: fill(x.before), after: fill(x.after) })) }));
+    put(fill(now()));
   });
   const fillGames = () => {
-    let s = state;
-    for (const f of findable) s = editCard(s, tiers, f.id, { game: f.game, sport: isNba(f.game) ? known.sport : '' });
-    commit(s, `${plural(findable.length, 'game')} filled in`);
+    commit(withGames(state, tiers, findable), `${plural(findable.length, 'game')} filled in`);
   };
 
   // --- what can be done to cards --------------------------------------------------------------------------------------
@@ -257,7 +283,10 @@ export function Board({ batch, save, scheme: outer, steps, setSteps, showPPs }: 
     setPending(null);
     // a bet's own game, written as the board writes it; one that names none is looked for on the bet's own day
     const made = pendingCards(picks, state.board).map((c, i): NewCard => ({ ...c, game: c.game ? writeGame(c.game, nba, picks[i]!.date) : gameOf(c.selection, [], picks[i]!.date) }));
-    commit(addCards(state, tiers, made), `added ${plural(made.length, 'pick')} from pending bets`);
+    const next = addCards(state, tiers, made);
+    // all of them are parked, in their order; one of another day is not looked for on this board's
+    next.board.parked.slice(-made.length).forEach((c, i) => picks[i]!.date !== batch.placedDate && leave.current.add(c.id));
+    commit(next, `added ${plural(made.length, 'pick')} from pending bets`);
     const small = made.filter((m) => m.col === SMALL).length;
     notify(`${plural(made.length, 'pick')} on the board${small ? `, ${small} in Small picks` : ''}: Ctrl+Z takes ${made.length === 1 ? 'it' : 'them'} off`);
   };

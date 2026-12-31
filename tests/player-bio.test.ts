@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bioLine, findBio, isPlayersFile, type PlayerBio, type PlayersFile } from '@/lib/playerBio';
-import { namesOf } from '@/lib/results';
+import { namesOf } from '@/lib/nicknames';
 import type { SameNames } from '@/lib/sameNames';
 import { isNbaSport } from '@/lib/nbaBets';
 

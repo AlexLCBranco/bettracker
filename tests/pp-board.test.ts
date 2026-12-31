@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { teamIndex, type NbaSchedule } from '@/lib/boxScore';
 import { DEFAULT_TIERS, validateBatch, type PPTicket } from '@/lib/pp';
-import { addCards, boardState, combineCards, editCard, findGame, gamesOn, learnTeams, MAYBE, moveCards, newBoard, parseCard, parseLines, parseTyped, restoreCard, sameSnapshot, SMALL, splitCard, TRASH, trashCards, unpack, whyLocked, writeGame, type BoardState } from '@/lib/ppBoard';
+import { addCards, boardState, combineCards, editCard, findGame, gamesOn, learnTeams, MAYBE, moveCards, newBoard, parseCard, parseLines, parseTyped, restoreCard, sameSnapshot, SMALL, splitCard, TRASH, trashCards, unpack, whyLocked, withGames, writeGame, type BoardState } from '@/lib/ppBoard';
 import { startingScheme } from '@/lib/ppBuilder';
 import { drawSetup, findSetups, pairSmall } from '@/lib/ppSetups';
 
@@ -133,6 +133,34 @@ describe('the game of a pick', () => {
   it('the same player on another card has its game; joined names are one player', () => {
     expect(find('Reaves 7 ass', [], [{ selection: 'Reaves 29 pts', game: '76ers @ Lakers', parts: [] }])).toBe('76ers @ Lakers');
     expect(find('Joker 10 ass', past(['2026-12-20', 'Jokic 9 reb', 'Nuggets @ Jazz'], ['2026-12-18', 'Jokic 25 pts', 'Suns vs Nuggets']), [], { 'basketball|joker': 'basketball|jokic' })).toBe('Nuggets @ Warriors');
+  });
+  describe('the rosters, for a player his bets say nothing of (BT-361)', () => {
+    const roster = [{ name: 'Nikola Jokic', team: 'DEN' }, { name: 'Luka Doncic', team: 'LAL' }, { name: 'Luka Garza', team: 'BOS' }, { name: 'Dyson Daniels', team: 'DEN' }, { name: 'Troy Daniels', team: 'BOS' }, { name: 'Trae Young', team: 'WAS' }, { name: 'Free Agent' }, { name: 'Tristan da Silva', team: 'DEN' }];
+    const on = (sel: string, p: ReturnType<typeof past> = [], same = {}) => findGame(sel, '2026-12-25', nba, { ...learnTeams(p, nba, same), roster }, same);
+    it('his team\'s one game of the day; a nickname is its own player', () => {
+      expect(on('jokic 25 pts')).toBe('Nuggets @ Warriors');
+      expect(on('Luka 30 pts')).toBe('76ers @ Lakers');
+      expect(on('El Joker 10 ass', [], { 'nba|el joker': 'nba|jokic' })).toBe('Nuggets @ Warriors');
+    });
+    it('nothing for a name two players share, a team with no game that day, no team, or nobody', () => {
+      for (const s of ['daniels 7 ass', 'Trae Young 20 pts', 'Free Agent 9 pts', 'Somebody 9 pts', 'over 220.5']) expect(on(s)).toBe('');
+      expect(findGame('Jokic 25 pts', '2026-12-27', nba, { ...learnTeams([], nba, {}), roster }, {})).toBe('');
+    });
+    it('a footballer with the same name is not him', () => {
+      expect(on('Silva 2 shots')).toBe('');
+      expect(on('Silva 12 pts')).toBe('Nuggets @ Warriors');
+    });
+    it('his own bets win; one that leaves two teams is settled by the rosters only when they agree', () => {
+      expect(on('Jokic 25 pts', past(['2026-12-20', 'Jokic 9 reb', '76ers @ Jazz'], ['2026-12-18', 'Jokic 25 pts', 'Suns @ 76ers']))).toBe('76ers @ Lakers');
+      expect(on('Jokic 25 pts', past(['2026-12-20', 'Jokic 9 reb', 'Nuggets @ Jazz']))).toBe('Nuggets @ Warriors');
+      expect(on('Jokic 25 pts', past(['2026-12-20', 'Jokic 9 reb', 'Heat @ Jazz']))).toBe('');
+    });
+    it('a game found later goes on its card only while it has none', () => {
+      const s = add(add(empty, MAYBE, ['Jokic 25 pts @1.9']), 'shot', ['Reaves 7 ass @2', 'mine']);
+      const f = (sel: string) => ({ id: id(s, sel), selection: sel, game: 'found', sport: 'NBA' });
+      const got = withGames(s, T, [f('Jokic 25 pts'), f('Reaves 7 ass')]);
+      expect(unpack(got).map((c) => [c.selection, c.game, c.sport])).toEqual([['Reaves 7 ass', 'mine', ''], ['Jokic 25 pts', 'found', 'NBA']]);
+    });
   });
   it('writes a typed game as the schedule does; another sport stays as typed', () => {
     expect(writeGame('gsw vs den', nba, '2026-12-25')).toBe('Nuggets @ Warriors');

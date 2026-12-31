@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-31
+- BT-361 — The PP board finds the game of a player you never bet on (v0.403.0)
+  A pick typed on the board gets its game by itself from the NBA rosters when your past bets do not know the player; a surname two players share still says "game?". Planned picks on the whiteboard and the results that come in by themselves use the same lookup.
 - BT-360 — A new PP batch on a mission's bonus is named after it (v0.402.0)
   With a mission picked in "Bonus from mission" and no name typed, the batch is called "Old Book mission bonus 31/12"; a name you type stays.
 - BT-359 — The PP board takes the pending bets of the bet log (v0.401.0)

@@ -1,4 +1,4 @@
-// The PP board's picks from elsewhere: the pending bets of the log (BT-359).
+// The PP board's picks from elsewhere: the pending bets of the log (BT-359), and the game of a player never bet on (BT-361).
 import type { APIRequestContext, Page } from '@playwright/test';
 import type { PPBatch } from '../src/lib/pp';
 import { listBatches } from './cleanup';
@@ -6,8 +6,8 @@ import { betsTagged, expect, saved, test } from './helpers';
 
 const DAY = '2026-10-22';
 
-async function make(request: APIRequestContext, tag: string) {
-  const res = await request.post('/api/pp', { data: { name: `${tag} board`, placedDate: DAY, book: tag, stake: 0.5, targetOdds: 20, money: 'hypothetical', legs: [], tickets: [] } });
+async function make(request: APIRequestContext, tag: string, over: Record<string, unknown> = {}) {
+  const res = await request.post('/api/pp', { data: { name: `${tag} board`, placedDate: DAY, book: tag, stake: 0.5, targetOdds: 20, money: 'hypothetical', legs: [], tickets: [], ...over } });
   expect(res.status(), await res.text()).toBe(201);
   return (await res.json()) as PPBatch;
 }
@@ -57,4 +57,51 @@ test('BT-359: the pending bets, all ticked, become cards in one step that Ctrl+Z
   await expect(page.getByTestId('board-card')).toHaveCount(0);
   await saved(page);
   expect(await betsTagged(request, tag)).toEqual(before);
+});
+
+test('BT-361: a player never bet on gets his game from the rosters, by itself; a shared surname is asked, and a game taken off by hand stays off', async ({ page, request, tag }) => {
+  // the saved players file: LeBron James is a 76er, Jokic a Nugget, and there are two Edwards. One card was on the board already
+  const b = await make(request, tag, { board: { parked: [{ id: 'p-1', sport: '', game: '', market: '', selection: 'Jokic 25 pts', odds: 1.9, note: '', parts: [], pile: 'maybe' }], tints: {}, line: 1.7 } });
+  let asked = 0;
+  page.on('request', (r) => void (new URL(r.url()).pathname.endsWith('/api/player-teams') && asked++));
+  await open(page, b.id);
+  const card = (text: string) => page.getByTestId('board-card').filter({ hasText: text });
+  await expect(card('Jokic 25 pts')).toContainText('Nuggets @ Thunder');
+  await col(page, 'PP shot').getByRole('button', { name: /Add a pick/ }).click();
+  const box = page.getByLabel('New pick in PP shot');
+  for (const l of ['LeBron 25 pts 1.90', 'Edwards 20 pts 1.90']) {
+    await box.fill(l);
+    await box.press('Enter');
+  }
+  await box.press('Escape');
+  await expect(card('LeBron 25 pts')).toContainText('Cavaliers @ 76ers');
+  await expect(card('Edwards 20 pts')).toContainText('game?');
+  await saved(page);
+  expect((await listBatches(request)).find((x) => x.id === b.id)).toMatchObject({ legs: [{ selection: 'LeBron 25 pts', game: 'Cavaliers @ 76ers' }, { selection: 'Edwards 20 pts', game: '' }], board: { parked: [{ game: 'Nuggets @ Thunder' }] } });
+  expect(asked).toBe(1);
+
+  await card('LeBron 25 pts').click({ position: { x: 20, y: 10 } });
+  await page.getByTestId('card-editor').getByLabel('Game').fill('');
+  // the list of games closes: it lies over Save
+  await page.getByTestId('card-editor').getByLabel('Note').fill('asked');
+  await page.getByTestId('card-editor').getByRole('button', { name: 'Save' }).click();
+  await expect(card('LeBron 25 pts')).toContainText('game?');
+  await expect(page.getByRole('button', { name: 'Fill in 1 game' })).toBeVisible();
+  // three steps of his own to undo; the games found by themselves are none
+  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: '↶ Undo' }).click();
+  await expect(page.getByRole('button', { name: '↶ Undo' })).toBeDisabled();
+  await expect(page.getByTestId('board-card')).toHaveCount(1);
+  await expect(card('Jokic 25 pts')).toContainText('Nuggets @ Thunder');
+});
+
+test('BT-361: with the players file out of reach the board asks for the game, as before', async ({ page, request, tag }) => {
+  await page.route('**/api/player-teams', (r) => r.fulfill({ json: [] }));
+  const b = await make(request, tag);
+  await open(page, b.id);
+  await col(page, 'PP shot').getByRole('button', { name: /Add a pick/ }).click();
+  const box = page.getByLabel('New pick in PP shot');
+  await box.fill('LeBron 25 pts 1.90');
+  await box.press('Enter');
+  await box.press('Escape');
+  await expect(page.getByTestId('board-card')).toContainText('game?');
 });

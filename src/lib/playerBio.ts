@@ -33,16 +33,19 @@ export interface PlayersFile {
   players: PlayerBio[];
 }
 
+/** BT-361: a player and his team now, for the game of a pick that names none (`findGame`, src/lib/ppBoard.ts). */
+export type RosterPlayer = Pick<PlayerBio, 'name' | 'team'>;
+
 export const isPlayersFile = (v: unknown): v is PlayersFile => {
   const f = v as Partial<PlayersFile> | null;
   return typeof f?.season === 'string' && /^\d{4}-\d{2}$/.test(f.season) && Array.isArray(f.players) && f.players.length > 0 && f.players.every((p) => typeof p?.name === 'string');
 };
 
 /**
- * The one player these names are (`namesOf` of src/lib/results.ts: as typed, joined, and what a nickname stands for); null when
+ * The one player these names are (`namesOf` of src/lib/nicknames.ts: as typed, joined, and what a nickname stands for); null when
  * nobody is, or two can be. A nickname itself is not looked for: "Luka" is Doncic, on a roster or not, never another Luka.
  */
-export function findBio(players: PlayerBio[], names: string[]): PlayerBio | null {
+export function findBio<P extends { name: string }>(players: P[], names: string[]): P | null {
   const found = playersNamed(players, names.filter((n) => !nicknameOf(n)));
   return found.length === 1 ? found[0]! : null;
 }

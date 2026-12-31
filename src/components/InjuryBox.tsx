@@ -7,7 +7,8 @@ import { useEffect, useRef, useState } from 'react';
 import { withBase } from '@/lib/base';
 import { isInjuryLabel } from '@/lib/injury';
 import { BOX_VERSION, leftAt, type BoxScores } from '@/lib/playerBox';
-import { MAX_BOXES, namesOf, playersOn } from '@/lib/results';
+import { namesOf } from '@/lib/nicknames';
+import { MAX_BOXES, playersOn } from '@/lib/results';
 import type { Bet, LabelInjury } from '@/lib/types';
 import { useApp } from './AppProvider';
 

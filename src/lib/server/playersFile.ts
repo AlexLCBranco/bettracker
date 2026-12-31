@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { isPlayersFile, type PlayersFile } from '../playerBio';
 
 // BT-318: who the NBA's players are: StatMuse Builder's own file (its SM-42), from its repo's `main` on GitHub, so it costs no
-// Vercel request. Asked for only when a player's page is opened, and kept in memory for a day. A failed fetch serves the last good
+// Vercel request. Asked for only when a player's page is opened, or a pick names no game and his bets do not say his team (BT-361), and kept in memory for a day. A failed fetch serves the last good
 // copy, or nothing (the page shows no face), and is tried again a little later.
 // PLAYERS_FILE: a saved copy read instead (the e2e run makes no live request).
 

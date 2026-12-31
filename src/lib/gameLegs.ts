@@ -14,6 +14,7 @@ import { placePath } from './plannedDay';
 import { findGame, learnTeams, type PastLeg } from './ppBoard';
 import { chainLegs } from './rollover';
 import { ownIndexes, singlesOf } from './rungParts';
+import type { RosterPlayer } from './playerBio';
 import type { SameNames } from './sameNames';
 import { splitGames, tidyText, type NameCasing } from './tidy';
 import type { Bet, Leg, PlannedBet, Result } from './types';
@@ -84,6 +85,8 @@ export const rowLegs = (r: BetRow, nba: GameFinder, names?: NameCasing): GameLeg
 export interface PastGames {
   past: PastLeg[];
   sameNames: SameNames;
+  /** BT-361: every NBA player with his team; left out: not needed (`asksRoster`), or not read. */
+  roster?: RosterPlayer[];
 }
 
 export interface DayPlan extends PastGames {
@@ -92,9 +95,19 @@ export interface DayPlan extends PastGames {
   today: string;
 }
 
+type DayPick = { selection: string; date: string; game?: string };
+
+/** BT-361: a pick names no game and his bets do not say which it is on: the rosters may. */
+export function asksRoster(picks: DayPick[], { past, sameNames }: PastGames, nba: GameFinder): boolean {
+  const open = picks.filter((p) => !p.game && p.date);
+  if (!open.length) return false;
+  const known = learnTeams(past, nba, sameNames);
+  return open.some((p) => !findGame(p.selection, p.date, nba, known, sameNames));
+}
+
 /** The game of each planned pick: the one it carries, else found only when sure (findGame); none without a day. */
-export function pickGames(picks: { selection: string; date: string; game?: string }[], { past, sameNames }: PastGames = { past: [], sameNames: {} }, nba: GameFinder, names?: NameCasing): OnGame[] {
-  const known = learnTeams(picks.some((p) => !p.game) ? past : [], nba, sameNames);
+export function pickGames(picks: DayPick[], { past, sameNames, roster }: PastGames = { past: [], sameNames: {} }, nba: GameFinder, names?: NameCasing): OnGame[] {
+  const known = { ...learnTeams(picks.some((p) => !p.game) ? past : [], nba, sameNames), roster };
   return picks.map((p) => {
     const game = p.game || (p.date ? findGame(p.selection, p.date, nba, known, sameNames) : '');
     return { game: gameOf([{ legs: [{ game, sport: '' } as Leg] }], names), gameIds: idsOf(game, p.date, nba) };
