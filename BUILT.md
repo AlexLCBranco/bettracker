@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-31
+- The "had" question no longer promises that the WRONG INFO mark goes away by itself (v0.384.1)
+  It says how to take the mark off instead: "Wrong info…" in the bet’s menu.
 - BT-342 — "WRONG INFO": a bet placed on a number that was not true (v0.384.0)
   Saving a live NBA bet with "had 33" when the box score says 30 asks which to use, marks the bet WRONG INFO and counts what it really needs; Analytics has a "Bad information" section, and your records leave such bets out unless you switch them on.
 - BT-341 — Swing list label: every line of the pick gets it (v0.383.0)

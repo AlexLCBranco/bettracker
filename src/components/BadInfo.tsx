@@ -51,7 +51,7 @@ export function HadWindow() {
       <div role="alertdialog" aria-modal="true" aria-label="Had coming in" className="card w-full max-w-md space-y-3 p-5" data-testid="had-check">
         <p className="text-base font-semibold text-zinc-100 [overflow-wrap:anywhere]">{ask.who}</p>
         <p className="text-sm text-zinc-300">{questionText(ask)}</p>
-        <p className="text-xs text-zinc-500">Both numbers are kept, and the bet is marked {BAD_LABEL.wrong.toUpperCase()}. If the box score comes round to {ask.typed}, Keep takes the mark off by itself.</p>
+        <p className="text-xs text-zinc-500">Both numbers are kept, and the bet is marked {BAD_LABEL.wrong.toUpperCase()}. “Wrong info…” in its menu takes the mark off.</p>
         <div className="flex flex-wrap gap-2">
           <button ref={first} type="button" className="btn btn-primary" onClick={() => ask.answer(true)}>
             Use {ask.box}
