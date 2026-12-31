@@ -144,7 +144,7 @@ function Sim() {
       </div>
 
       <section className="card overflow-hidden">
-        <table className="w-full table-fixed text-sm" data-testid="sim-table">
+        <table className="sim-table w-full table-fixed text-sm" data-testid="sim-table">
           <colgroup>
             <col className="w-14" />
             <col className="w-[150px]" />

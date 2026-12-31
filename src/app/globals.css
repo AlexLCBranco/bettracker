@@ -1,11 +1,26 @@
 @import "tailwindcss";
+@import "./narrow.css";
+
+/* BT-351: the owner's smaller windows, the same three steps as calendarkit (docs/NARROW.md): a small monitor, half of a big
+   screen, half of a small one. */
+@custom-variant small (@media (width < 1540px));
+@custom-variant half (@media (width < 1200px));
+@custom-variant slim (@media (width < 760px));
 
 :root {
   color-scheme: dark;
   /* BT-168: a page made shorter by folding rows keeps its width when the scroll bar goes */
   scrollbar-gutter: stable;
+  /* the top bar's height, which what sticks under it goes by: one line, or two on a smaller window (its border comes on top) */
+  --bar: 56px;
   --background: #050505;
   --foreground: #ededed;
+}
+
+@media (width < 1540px) {
+  :root {
+    --bar: 92px;
+  }
 }
 
 @theme inline {

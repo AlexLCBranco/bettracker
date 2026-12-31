@@ -120,7 +120,7 @@ export function SkippedRow({ s, day, rail }: { s: SkippedBet; day?: string; rail
       <td className="whitespace-nowrap px-2 py-1.5 text-right align-top tabular-nums" data-testid="odds">
         {s.bet.odds != null && <Odds text={formatOdds(b.odds, 2)} />}
       </td>
-      <td />
+      <td data-col="profit" />
       <td className="px-2 py-1.5 align-top">
         {s.result !== 'pending' && (
           <span className={`inline-block rounded px-1.5 text-[11px] font-medium leading-4 ${MARKS.find((m) => m.r === s.result)!.on}`} data-testid="skip-result">

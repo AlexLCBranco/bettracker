@@ -1,0 +1,96 @@
+/* BT-351: what gives way in a smaller window, and in which order: docs/NARROW.md. Unlayered, so it goes over the utilities. */
+
+/* the bets table: first the empty space inside the columns, then the Stake column (its amount goes under the +/-) */
+@media (width < 1200px) {
+  .bet-table col:nth-child(1) { width: 30px; }
+  .bet-table col:nth-child(3) { width: 104px; }
+  .bet-table col:nth-child(4) { width: 58px; }
+  .bet-table col:nth-child(5) { width: 112px; }
+  .bet-table col:nth-child(6) { width: 92px; }
+  .bet-table col:nth-child(7) { width: 124px; }
+}
+@media (width < 760px) {
+  .bet-table col:nth-child(1) { width: 28px; }
+  .bet-table col:nth-child(3) { width: 0; }
+  .bet-table col:nth-child(4) { width: 46px; }
+  .bet-table col:nth-child(5) { width: 94px; }
+  .bet-table col:nth-child(6) { width: 78px; }
+  .bet-table col:nth-child(7) { width: 84px; }
+  .bet-table :is(td, th):nth-child(n + 4) { padding-left: 4px; padding-right: 4px; }
+  .bet-table td[data-col], .bet-table td[data-testid='odds'] { font-size: 12px; }
+  .bet-table :is(th, td):nth-child(3):not([colspan]) { visibility: hidden; padding: 0; overflow: hidden; font-size: 0; white-space: nowrap; }
+  .bet-table :is(th, td):nth-child(3):not([colspan]) * { display: none; }
+  /* a chip longer than the column goes on in a second line, never over the odds */
+  .bet-table [data-testid='swing-rank'] { white-space: normal; }
+  /* W, L, V and C closer together */
+  .bet-table td button { padding-left: 4px; padding-right: 4px; }
+}
+
+/* every other table on a page: its cells closer together */
+@media (width < 760px) {
+  main table:not(.bet-table) :is(td, th) { padding-left: 5px; padding-right: 5px; }
+}
+
+/* Analytics, Banked wins: first the two "still made the next bet with 1u" columns, then the next bet's odds and what they need.
+   Counted from the end, as an opened rollover's line has one wide cell in the place of the counts. */
+@media (width < 1200px) {
+  .bank-table { min-width: 0; font-size: 12px; }
+  .bank-table :is(td, th, col):nth-last-child(-n + 2) { display: none; }
+  .bank-table col { width: 7% !important; }
+  .bank-table col:first-child { width: auto !important; }
+  .bank-table col:nth-child(5) { width: 9% !important; }
+  .bank-table col:nth-child(n + 8) { width: 11% !important; }
+}
+@media (width < 760px) {
+  .bank-table :is(td, th, col):nth-last-child(6), .bank-table :is(td, th, col):nth-last-child(7) { display: none; }
+  .bank-table col { width: 9% !important; }
+  .bank-table col:nth-child(5) { width: 11% !important; }
+  .bank-table col:nth-child(n + 8) { width: 14% !important; }
+}
+
+/* Analytics, Spots; Missions, Stats; the ladder sim: the columns another one says too */
+@media (width < 760px) {
+  .spots-table :is(td, th):last-child { display: none; }
+  .mission-table :is(td, th):is([data-col='claimed'], [data-col='expired'], [data-col='missions']) { display: none; }
+  .sim-table :is(td, th, col):nth-child(3), .sim-table :is(td, th, col):nth-child(6) { display: none; }
+  .sim-table col:nth-child(1) { width: 48px; }
+  .sim-table col:nth-child(4), .sim-table col:nth-child(5) { width: 108px; }
+  .sim-table col:nth-child(7) { width: 78px; }
+}
+
+/* the Calendar: the page scrolls down before a day's figures lie on each other */
+@media (width < 1200px), (height < 700px) {
+  .cal-body { min-height: calc(var(--weeks) * 106px + 24px); }
+}
+@media (width < 1200px) {
+  .calendar { padding-left: 12px; padding-right: 12px; margin-bottom: 0; }
+  .cal-grid { grid-template-columns: repeat(7, minmax(0, 1fr)) 6.75rem !important; }
+  .cal-grid [data-testid='cal-net'] { font-size: 14px; white-space: nowrap; }
+  .cal-grid [data-testid='cal-week-net'] { font-size: 14px; }
+  .cal-grid [data-testid='cal-buttons'] a { display: none; }
+}
+@media (width < 760px) {
+  .calendar { padding-left: 6px; padding-right: 6px; }
+  .cal-grid { grid-template-columns: repeat(7, minmax(0, 1fr)) !important; }
+  .cal-body { min-height: calc(var(--weeks) * 124px + 24px); }
+  .cal-grid [data-testid='cal-week'], .cal-week-head { display: none !important; }
+  .cal-grid [data-testid='cal-net'] { font-size: 12px; }
+  .cal-grid [data-testid='cal-day'] [data-testid='ladder-ends'] { display: none; }
+}
+
+/* its day panel: narrower columns, then the game under the bet */
+@media (width < 1200px) {
+  .panel-cols { grid-template-columns: 14px 104px 32px minmax(0, 1fr) 130px 42px 82px 92px 16px !important; }
+}
+@media (width < 760px) {
+  .panel-cols { grid-template-columns: 12px 92px 30px minmax(0, 1fr) 38px 74px 80px 14px !important; column-gap: 6px; }
+  .panel-cols > [data-col='game'] { grid-column: 4 / -1; order: 1; }
+}
+
+/* the dutch window: its cells closer together, so the last two boxes can still be read */
+@media (width < 760px) {
+  .dutch-table :is(td, th) { padding-left: 4px; padding-right: 2px; }
+  .dutch-table th:nth-child(4) { width: 92px; }
+  .dutch-table td:has(select[aria-label$='part of game']) { width: 84px; }
+  .dutch-table select { min-width: 68px; padding-left: 4px; padding-right: 0; }
+}

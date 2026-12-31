@@ -75,7 +75,7 @@ export function FindStat({ go }: { go(s: Section): void }) {
 /** `without`: sections not drawn now. */
 export function SectionChips({ go, without }: { go(s: Section): void; without: string[] }) {
   return (
-    <nav aria-label="Jump to" className="sticky top-14 z-20 -mt-4 flex flex-wrap gap-1 bg-background py-2" data-testid="section-chips">
+    <nav aria-label="Jump to" className="sticky top-(--bar) z-20 -mt-4 flex flex-wrap gap-1 bg-background py-2" data-testid="section-chips">
       {SECTIONS.filter((s) => s.chip && !without.includes(s.name)).map((s) => (
         <button key={s.id} type="button" className="chip px-2 text-xs" title={`Go to ${s.name}`} onClick={() => go(s)}>
           {s.chip}

@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, Fragment, useContext, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useSlim } from './narrow';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -196,7 +197,7 @@ function TierChip({ odds, banked }: { odds: number; banked?: boolean }) {
 
 /** BT-26: rows as tall as they need; the selected row (keyboard settling) is tinted. The scroll margin clears the stuck
  * column heading and day band (BT-151). */
-const ROW = 'group scroll-mt-38 border-b border-zinc-900 hover:bg-zinc-900/50 data-[selected]:bg-emerald-500/[0.07] data-[multi]:bg-sky-500/[0.12] data-[multi]:hover:bg-sky-500/[0.16]';
+const ROW = 'group scroll-mt-[calc(var(--bar)+96px)] border-b border-zinc-900 hover:bg-zinc-900/50 data-[selected]:bg-emerald-500/[0.07] data-[multi]:bg-sky-500/[0.12] data-[multi]:hover:bg-sky-500/[0.16]';
 /** A dutch's or rollover's own row: a header over the bets under it, set apart from the rows above. */
 const GROUP_HEAD = 'bg-zinc-900/60 border-t border-t-zinc-700';
 /** BT-205: a rung's header line: a lighter band over the bets under it. An image, not a colour, so the selected and hover tints go on top of it. */
@@ -204,6 +205,15 @@ const RUNG_HEAD = 'bg-[linear-gradient(rgb(82_82_91/0.32),rgb(82_82_91/0.32))] b
 /** The last row of a group closes it. */
 const GROUP_END = 'border-b-zinc-700';
 export const COLS = 7;
+/** BT-351: in half a small screen the Stake column is gone: its amount stands under the +/-. */
+function StakeUnder({ children }: { children: ReactNode }) {
+  if (!useSlim()) return null;
+  return (
+    <div className="whitespace-normal text-[11px] leading-4 text-zinc-400" title="Stake" data-testid="stake-under">
+      {children}
+    </div>
+  );
+}
 /** The muted second line of the Bet cell; it wraps, never cut (BT-150). */
 const SUB = 'text-[11px] leading-5 text-zinc-500';
 /** Bet text: bold, wraps instead of being cut (BT-26). */
@@ -664,7 +674,7 @@ function Table({ days, selected, select, settle, annotating, annotate, rollover,
   const [noteDay, setNoteDay] = useState<string | null>(null);
 
   if (!days.length && !top) return <p className="py-10 text-center text-sm text-zinc-500">{empty}</p>;
-  const th = 'sticky top-14 z-[12] h-[33px] bg-zinc-950 px-2 py-0 text-[11px] font-medium text-zinc-500 shadow-[inset_0_-1px_0_rgb(39_39_42)] first:before:absolute first:before:inset-y-0 first:before:-left-[3px] first:before:w-[3px] first:before:bg-zinc-950';
+  const th = 'sticky top-(--bar) z-[12] h-[33px] bg-zinc-950 px-2 py-0 text-[11px] font-medium text-zinc-500 shadow-[inset_0_-1px_0_rgb(39_39_42)] first:before:absolute first:before:inset-y-0 first:before:-left-[3px] first:before:w-[3px] first:before:bg-zinc-950';
   const row = { folds, selected, multi, desc, whatIf, select, settle, annotating, annotate, rollover, ladderLog, stage, found };
   const weeks = weekly ? weekTotals(days) : null;
   // 2026-11-28: a hypothetical day net shows its units with the money beside it, whatever the view
@@ -674,7 +684,7 @@ function Table({ days, selected, select, settle, annotating, annotate, rollover,
   return (
     <div className={stage ? 'stage' : undefined} data-testid="bet-table-scroll">
       {/* BT-150: the bet column stops growing (720px holds a combination dutch with its labels), so the numbers follow the text */}
-      <table className="w-full max-w-[1416px] table-fixed text-sm" data-testid="bet-table">
+      <table className="bet-table w-full max-w-[1416px] table-fixed text-sm" data-testid="bet-table">
         <colgroup>
           <col className="w-8" />
           <col />
@@ -724,16 +734,17 @@ function Table({ days, selected, select, settle, annotating, annotate, rollover,
               )}
               {/* BT-108: the Today tab has no day heading */}
               {!d.flat && (
-              <tr className="scroll-mt-[89px] border-b border-zinc-800" data-testid="day-header" data-date={d.date}>
+              <tr className="scroll-mt-[calc(var(--bar)+33px)] border-b border-zinc-800" data-testid="day-header" data-date={d.date}>
                 {/* BT-151: the band sticks under the column heading until the next day's slides over it. So all bands are opaque and
                     one height, above the rows' own layers (z-10) and under the heading; the day's note has a line of its own under it (BT-287). The strip before it covers the rows' coloured edge, which is drawn outside the cell. */}
-                <td colSpan={COLS} className="sticky top-[89px] z-[11] bg-zinc-900 px-2 py-0 shadow-[inset_0_-2px_0_rgb(82_82_91)] before:absolute before:inset-y-0 before:-left-[3px] before:w-[3px] before:bg-zinc-900" data-testid="day-band">
+                <td colSpan={COLS} className="sticky top-[calc(var(--bar)+33px)] z-[11] bg-zinc-900 px-2 py-0 shadow-[inset_0_-2px_0_rgb(82_82_91)] before:absolute before:inset-y-0 before:-left-[3px] before:w-[3px] before:bg-zinc-900" data-testid="day-band">
                   <div className="flex h-14 items-center justify-between gap-4 whitespace-nowrap text-xs">
                     <span className="flex min-w-0 items-center gap-2">
                       <span className="mr-1 text-xl font-semibold text-zinc-100" data-testid="day-label">
                         {formatDayHeader(d.date)}
                       </span>
                       <BigDayChip date={d.date} />
+                      <span className="contents slim:hidden">
                       <DayLinks date={d.date} />
                       {d.rows.length > 0 && (
                         <>
@@ -742,6 +753,7 @@ function Table({ days, selected, select, settle, annotating, annotate, rollover,
                           <CopyCardsButton rows={d.asAdded ?? d.rows} date={formatDate(d.date).slice(0, 5)} />
                         </>
                       )}
+                      </span>
                       {/* BT-93: the day's note, the same one the Calendar shows */}
                       <DayNoteChip date={d.date} onOpen={() => setNoteDay(`${d.section ?? ''}${d.date}`)} />
                       <DayMenu date={d.date} rows={d.asAdded ?? d.rows} games={games} swing={swing} openNote={() => setNoteDay(`${d.section ?? ''}${d.date}`)} />
@@ -904,11 +916,13 @@ function DayLinks({ date }: { date: string }) {
 function DayMenu({ date, rows, games, swing, openNote }: { date: string; rows: DayGroup['rows']; games: GamesControl; swing?: SwingControl; openNote(): void }) {
   const { copy } = useCopyCards();
   const { dayNotes } = useApp();
+  // BT-351: half a small screen has no room for the heading's own links: they are behind "⋯"
+  const slim = useSlim();
   const nightly = nightlyUrl(date);
   const link = (label: string, url: string): MenuItem => ({ label, icon: '↗', onClick: () => window.open(url, '_blank', 'noopener,noreferrer') });
   return (
     <RowMenu
-      bare
+      bare={!slim}
       label="Day actions"
       items={[
         link('Board', whiteboardDayUrl(date)),
@@ -981,6 +995,7 @@ function DayGameRows({ date, games, onPick }: { date: string; games: DayGame[]; 
             <td className={NUM} />
             <td className={NUM} data-testid="profit" data-col="profit">
               <ProfitText value={g.profit} pending={g.pending === g.count} money={profitMoney(g.money)} />
+              <StakeUnder>{formatMoney(g.stake, g.money)}</StakeUnder>
             </td>
             <td className={CELL} data-col="result">
               <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${TONE_BADGE[tone]}`} data-testid="game-status" title={g.pending ? `${g.pending} of ${betsText(g.count)} pending` : 'All settled'}>
@@ -1341,6 +1356,7 @@ function DutchGroup({ bets, dutchId, twin, was, day, folds, selected, multi, des
         </td>
         <td className={NUM} data-testid="profit" data-col="profit">
           <ProfitText value={s.profit} pending={s.outcome === 'pending'} money={profitMoney(money)} units={us ? us.profit : null} twin={ts && { value: ts.profit, units: tus && tus.profit }} />
+          <StakeUnder>{us ? formatUnits(us.stake) : formatMoney(s.stake, money)}</StakeUnder>
           <SwingLine bets={bets} twin={twin} />
         </td>
         <td className={CELL} data-col="result">
@@ -1830,6 +1846,7 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, folds, selected,
         </td>
         <td className={NUM} data-testid="profit" data-col="profit">
           <ProfitText value={s.profit} pending={chainPending(s.outcome)} money={profitMoney(money)} units={us ? us.profit : null} twin={ts && { value: ts.profit, units: tus && tus.profit }} />
+          <StakeUnder>{us ? formatUnits(us.stake) : formatMoney(s.stake, money)}</StakeUnder>
           {origin?.counts && (
             <div className="whitespace-normal text-[11px] leading-4 text-zinc-500" title="The PP's own profit plus this ladder's: what both made, counted from the PP's stake" data-testid="from-the-pp">
               From the PP: {origin.total == null ? '-' : <span className={`whitespace-nowrap ${origin.total > 0 ? 'text-emerald-400' : origin.total < 0 ? 'text-red-400' : ''}`}>{formatMoney(origin.total, origin.money, true)}</span>}
@@ -2133,6 +2150,7 @@ function DutchRungRow({ goesOn, splits, n, groupTone: rail, current, selected, o
       </td>
       <td className={NUM} data-testid="profit" data-col="profit">
         <ProfitText value={profitOf(splits)} pending={s.outcome === 'pending'} money={profitMoney(money)} units={ub && profitOf(ub.bets) / ub.per} />
+        <StakeUnder>{us ? formatUnits(us.stake) : formatMoney(s.stake, money)}</StakeUnder>
       </td>
       <td className={CELL} data-col="result">
         <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${TONE_BADGE[tone]}`} title={missesTitle(dutchHits(splits))} data-testid="result">
@@ -2196,6 +2214,9 @@ function SoloRungRow({ b, goesOn, twin, n, groupTone: rail, current, selected, o
       </td>
       <td className={NUM} data-testid="rung-profit" data-col="profit">
         <ProfitText value={ownProfit(b)} pending={b.result === 'pending'} money={profitMoney(b.money)} unitSize={b.unitSize} twin={twin && { value: ownProfit(twin), units: twinUnits }} />
+        <StakeUnder>
+          <StakeText b={b} twin={twin} />
+        </StakeUnder>
       </td>
       <td className={CELL} data-col="result">
         <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${TONE_BADGE[tone]}`} data-testid="rung-result">
@@ -2598,6 +2619,9 @@ function BetRow({ b, twin, was, folds, selected, multi, desc, select, settle, sp
         <Cell kind="odds" testId="odds" value={formatOdds(b.odds)} {...(isEstimated(b) ? { display: <EstimatedOdds bet={b} />, title: `Estimated: ${formatOdds(b.fullOdds!, 2)} with the void leg taken off. Double click to type what the book pays` } : {})} label="Odds" onSave={(v) => save({ odds: oddsFromText(v) ?? b.odds })} right />
         <td className={NUM} data-testid="profit" data-col="profit">
           <ProfitText value={ownProfit(b)} pending={pending} money={profitMoney(b.money)} unitSize={b.unitSize} twin={twin && { value: ownProfit(twin), units: unitsOf(twin, ownProfit(twin)) }} />
+          <StakeUnder>
+            <StakeText b={b} twin={twin} />
+          </StakeUnder>
           <SwingLine bets={[b]} twin={twin && [twin]} />
         </td>
         <td className={CELL} data-col="result">

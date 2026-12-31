@@ -40,7 +40,7 @@ export type PanelLook = (typeof PANEL_LOOKS)[number];
 export const readLook = (v: unknown): PanelLook => (v === 'cards' ? 'cards' : 'rows');
 
 /** The panel's width with rows: as wide as they read well, leaving the calendar in view where there is room for both. */
-export const rowsWidth = (windowWidth: number) => Math.min(windowWidth, Math.max(760, Math.min(1040, windowWidth - LEAVE)));
+export const rowsWidth = (windowWidth: number) => Math.min(windowWidth, Math.max(880, Math.min(1040, windowWidth - LEAVE)));
 
 export interface PanelRow {
   row: BetRow;

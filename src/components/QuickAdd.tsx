@@ -32,6 +32,7 @@ export function QuickAdd() {
   const takeOff = useTakeOff();
   const [line, setLine] = useState('');
   const [busy, setBusy] = useState(false);
+  const [more, setMore] = useState(false);
   // BT-87: "Bank it if it wins" for the next bet added here ("#bank" on the line does the same)
   // BT-174: until it is clicked it is as the setting says
   const [bankPick, setBankPick] = useState<boolean | null>(null);
@@ -157,9 +158,9 @@ export function QuickAdd() {
         void submit();
       }}
     >
-      <div className="flex items-center gap-2">
+      <div className="relative flex items-center gap-2">
         <div
-          className="relative flex-1"
+          className="relative min-w-0 flex-1"
           // the box is empty after a bet is added: Ctrl+Z there undoes that bet (with text in it, it undoes typing)
           onKeyDownCapture={(e) => {
             if (!line && isUndoKey(e.nativeEvent)) {
@@ -191,14 +192,21 @@ export function QuickAdd() {
             </span>
           )}
         </div>
+        {/* BT-351: in half a small screen the ticks and the forms are behind "⋯" */}
+        <div className={`contents ${more ? 'slim:flex' : 'slim:hidden'} slim:absolute slim:right-0 slim:top-[calc(100%+3.25rem)] slim:z-40 slim:w-72 slim:flex-wrap slim:items-center slim:gap-3 slim:rounded-b-md slim:border slim:border-t-0 slim:border-zinc-700 slim:bg-zinc-900 slim:p-3`}>
         {canTwice && <TwiceTick compact on={twiceOn} onChange={setTwicePick} />}
         {twiceOn && typed.stake != null && typedSize && <TwiceLine stake={typed.stake * typedSize} money={typedMoney} />}
         <BankOnWinTick compact on={bankOn} allowed={bankAllowed} onChange={setBankPick} />
         <OccasionTicks compact tv={tvOn} onTv={setTvOn} special={special} onSpecial={setSpecial} />
+        </div>
         <button type="submit" className="btn btn-primary" disabled={busy}>
           Add
         </button>
-        <button type="button" className="btn" onClick={() => openNew()} title="Full form (N)">
+        <button type="button" className="btn hidden px-2 slim:inline-flex" aria-label="More ways to add" aria-expanded={more} title="The full form, a planned bet, and the ticks for the bet typed here" onClick={() => setMore((m) => !m)} data-testid="quick-more">
+          ⋯
+        </button>
+        <div className={`contents ${more ? 'slim:flex' : 'slim:hidden'} slim:absolute slim:right-0 slim:top-full slim:z-40 slim:mt-1 slim:h-12 slim:w-72 slim:items-center slim:gap-2 slim:rounded-t-md slim:border slim:border-b-0 slim:border-zinc-700 slim:bg-zinc-900 slim:px-3`} onClick={() => setMore(false)}>
+        <button type="button" className="btn whitespace-nowrap" onClick={() => openNew()} title="Full form (N)">
           Full form
         </button>
         {/* BT-142 */}
@@ -207,6 +215,7 @@ export function QuickAdd() {
             + Plan a bet
           </button>
         )}
+        </div>
       </div>
       {special && <SpecialList special={special} choices={specialChoices(footballBet([defaults.sport]), bets, special)} onChange={setSpecial} />}
     </form>

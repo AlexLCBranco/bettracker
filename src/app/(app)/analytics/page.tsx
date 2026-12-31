@@ -220,11 +220,11 @@ function Analytics() {
 
   return (
     <SituationProvider value={view}>
-    <div className="space-y-6">
+    <div className="space-y-6 small:space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">Analytics</h1>
-          <p className="text-sm text-zinc-400">Where your profit comes from. Profit, ROI and win rate count settled bets only.</p>
+          <h1 className="text-2xl font-bold" title="Where your profit comes from. Profit, ROI and win rate count settled bets only.">Analytics</h1>
+          <p className="text-sm text-zinc-400 small:hidden">Where your profit comes from. Profit, ROI and win rate count settled bets only.</p>
         </div>
         {/* BT-63: the same period switch as the Bets page, for the whole page */}
         {/* BT-69: the Calendar moves by month itself, so the period switch is hidden there */}
@@ -235,7 +235,7 @@ function Analytics() {
         </div>
       </div>
 
-      <div role="tablist" aria-label="Sections" className="flex items-center gap-1 border-b border-zinc-800">
+      <div role="tablist" aria-label="Sections" className="flex flex-wrap items-center gap-1 border-b border-zinc-800">
         {TABS.map((x) => (
           <button
             key={x}

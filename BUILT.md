@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-31
+- BT-351 — Every page fits a smaller window and split screen (v0.399.0)
+  On the small monitor and in half of either screen nothing scrolls sideways, overlaps or is cut; what each page hides at each width is listed in `docs/NARROW.md`.
 - BT-344 — Cash-outs: one above the stake is banked, one below is covered from a banked win (v0.398.0)
   A ticked bet cashed out for more than its stake goes to Banked at what it paid; one cashed out for less has "Cover from banked": the banked win you pick drops by the missing part (1.50 → 1.40) and the cash-out reads "Even · covered 0,1u".
 - BT-343 — "STAT CHANGED": the scorer corrected a number after the bet (v0.397.0)

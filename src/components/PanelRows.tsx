@@ -24,7 +24,7 @@ import { useView } from './useView';
 
 /** Arrow, result, LIVE or PRE, the bet, the game, odds, stake, what it made, the link to the Bets page. */
 const COLUMNS = '16px 124px 32px minmax(0, 1fr) 150px 46px 88px 104px 18px';
-const ROW = 'grid items-center gap-x-2 border-t px-2.5 py-[3px] text-xs leading-[18px] tabular-nums [overflow-wrap:anywhere]';
+const ROW = 'panel-cols grid items-center gap-x-2 border-t px-2.5 py-[3px] text-xs leading-[18px] tabular-nums [overflow-wrap:anywhere]';
 
 /** The result's cell; a cash-out's own words go with the bet, its net in the last column. */
 const Result = ({ of }: { of: BetCard | CardLine }) => (

@@ -85,7 +85,7 @@ function Block({ b, fmt }: { b: BankBlock; fmt: Fmt }) {
         </p>
       )}
       <div className="mt-2 overflow-x-auto">
-        <table className="w-full min-w-[1180px] table-fixed text-sm" aria-label={`Banked wins: ${b.label}`}>
+        <table className="bank-table w-full min-w-[1180px] table-fixed text-sm" aria-label={`Banked wins: ${b.label}`}>
           <colgroup>
             <col />
             {HEADS.map(([h, , width]) => (

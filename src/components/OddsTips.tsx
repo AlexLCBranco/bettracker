@@ -6,10 +6,9 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { bothOdds } from '@/lib/oddsReadout';
+import { barBottom } from './narrow';
 
 const GAP = 4;
-/** The top bar, which the pop-up never goes under. */
-const BAR = 60;
 
 /**
  * What odds on screen carry to get the pop-up. `text`: the number as shown; `hint`: what its tooltip said, now the
@@ -81,10 +80,10 @@ export function OddsTips() {
     const { offsetWidth: w, offsetHeight: h } = box.current;
     const over = at.top - GAP - h;
     const under = at.bottom + GAP;
-    const down = over < BAR || (el.dataset.oddsUnder != null && under + h <= window.innerHeight);
+    const down = over < barBottom() + 3 || (el.dataset.oddsUnder != null && under + h <= window.innerHeight);
     box.current.style.left = `${Math.max(8, at.right - w)}px`;
     box.current.style.top = `${down ? under : over}px`;
-    box.current.style.visibility = el.isConnected && at.bottom > BAR && at.top < window.innerHeight ? 'visible' : 'hidden';
+    box.current.style.visibility = el.isConnected && at.bottom > barBottom() + 3 && at.top < window.innerHeight ? 'visible' : 'hidden';
     el.setAttribute('aria-describedby', id);
     return () => el.removeAttribute('aria-describedby');
   }, [tip, id]);

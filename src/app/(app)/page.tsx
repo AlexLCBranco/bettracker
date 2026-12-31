@@ -513,8 +513,8 @@ function Bets() {
       <Headline groups={head} betCount={headCount} totalCount={totalCount} toSettle={counts.settle} openSettle={() => setTab('open')} unitsView={unitsView} other={{ picked: f.other, pick: (k) => set('other', f.other === k ? '' : k) }} numbering={canNumber(f.other) ? { on: numbered, set: (on) => setNumberedAs(on ? f.other : '') } : null} period={<PeriodSwitch value={custom ? 'custom' : period} onChange={pickPeriod} />} swing={swingOn ? <SwingContext.Provider value><SwingTotal bets={headBets} testId="period-swing" /></SwingContext.Provider> : undefined} />
 
       {/* BT-57: Search stays visible; the other filters open from one button, and each one in use is a chip */}
-      <div className="flex flex-wrap items-center gap-2" data-testid="filters">
-        <input className="field w-80" value={f.text} onChange={(e) => set('text', e.target.value, 'typing:text')} placeholder="Search: bet, game, selection" aria-label="Search bets" />
+      <div className="relative flex flex-wrap items-center gap-2" data-testid="filters">
+        <input className="field w-80 slim:w-64" value={f.text} onChange={(e) => set('text', e.target.value, 'typing:text')} placeholder="Search: bet, game, selection" aria-label="Search bets" />
         <Popover
           label="Filters"
           align="left"
@@ -531,7 +531,7 @@ function Bets() {
           open={filtersOpen}
           onOpen={setFiltersOpen}
         >
-          <div className="grid w-[36rem] grid-cols-2 gap-x-3 gap-y-2" data-testid="filters-panel">
+          <div className="grid w-[36rem] max-w-[calc(100vw-3rem)] grid-cols-2 gap-x-3 gap-y-2" data-testid="filters-panel">
             <div className="col-span-2 flex gap-3">
               <F label="From" w="flex-1">
                 <DateField value={fromText} onChange={(v) => setFromText(v, 'typing:from')} aria-label="From date" />
@@ -625,7 +625,7 @@ function Bets() {
         </div>
       </div>
 
-      <div role="tablist" aria-label="Show" className="flex items-center gap-1 border-b border-zinc-800">
+      <div role="tablist" aria-label="Show" className="flex items-center gap-1 slim:flex-wrap border-b border-zinc-800">
         {TABS.map((t) => (
           <button
             key={t}
@@ -739,7 +739,7 @@ function Popover({ label, icon, button, align = 'right', children, open: control
     return () => document.removeEventListener('mousedown', away);
   }, [open, setOpen]);
   return (
-    <div ref={box} className="relative">
+    <div ref={box} className={`relative ${align === 'left' ? 'slim:static' : ''}`}>
       <button className={button ? 'btn' : 'btn w-9 justify-center'} aria-label={button ? undefined : label} title={label} aria-expanded={open} onClick={() => setOpen(!open)}>
         {button ?? icon}
       </button>

@@ -140,9 +140,9 @@ export function ViewMenu({ scope, onScope, units, onUnits }: { scope: MoneyScope
   }, [open]);
   const tint = scope === 'hypothetical' ? 'border-violet-500/60 text-violet-200' : scope === 'bonus' ? 'border-amber-500/60 text-amber-200' : 'border-zinc-700 text-zinc-100';
   return (
-    <div ref={box} className="relative">
+    <div ref={box} className="relative slim:order-4">
       <button
-        className={`flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs hover:border-zinc-500 ${tint}`}
+        className={`flex items-center gap-1.5 whitespace-nowrap rounded-md border px-2.5 py-1 text-xs hover:border-zinc-500 ${tint}`}
         aria-haspopup="dialog"
         aria-expanded={open}
         title="Money shown and units (U toggles units)"

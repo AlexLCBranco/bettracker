@@ -620,9 +620,9 @@ function LegsView({ batch, groups, editing, save, selected, select, settle, anno
               <table className="w-full table-fixed text-sm">
                 <colgroup>
                   <col />
-                  <col className="w-[72px]" />
-                  <col className="w-[170px]" />
-                  <col className="w-[260px]" />
+                  <col className="w-[72px] slim:w-[52px]" />
+                  <col className="w-[170px] half:w-[130px] slim:w-[74px]" />
+                  <col className="w-[260px] slim:w-[136px]" />
                 </colgroup>
                 <tbody>
                   {g.legs.map((l) => {
@@ -693,15 +693,15 @@ function LegsView({ batch, groups, editing, save, selected, select, settle, anno
                             {formatOdds(l.odds)}
                             {l.fullOdds != null && l.odds === partsOdds(liveParts(l.parts)) && <div className="text-[10px] text-zinc-500">estimated</div>}
                           </td>
-                          <td className="whitespace-nowrap px-2 py-1.5 align-top text-xs text-zinc-400">
-                            <button className="hover:text-white hover:underline" onClick={(e) => { e.stopPropagation(); showTickets(l.id); }} title="Show the PPs with this leg" data-testid="leg-use">
+                          <td className="whitespace-nowrap px-2 py-1.5 align-top text-xs text-zinc-400 slim:whitespace-normal">
+                            <button className="text-left hover:text-white hover:underline" onClick={(e) => { e.stopPropagation(); showTickets(l.id); }} title="Show the PPs with this leg" data-testid="leg-use">
                               on {u.on} {u.on === 1 ? 'PP' : 'PPs'} · {u.alive} alive
                             </button>
                           </td>
                           <td className="whitespace-nowrap px-2 py-1 text-right align-top">
-                            <span className="inline-flex items-center gap-0.5">
+                            <span className="inline-flex items-center gap-0.5 slim:flex-wrap slim:justify-end">
                               {can.length > 0 && (
-                                <span className="mr-5">
+                                <span className="mr-5 slim:mr-0">
                                   <BetThis batch={batch} legs={[l]} what={l.selection || 'this leg'} />
                                 </span>
                               )}
@@ -1148,13 +1148,13 @@ function TicketsView({ batch, editing, save, legFilter, setLegFilter }: { batch:
           ) : (
             <table className="w-full table-fixed text-sm" data-testid="tickets">
               <colgroup>
-                <col className="w-16" />
+                <col className="w-16 slim:w-12" />
                 <col />
-                <col className="w-[88px]" />
-                <col className="w-[100px]" />
-                <col className="w-[120px]" />
-                <col className="w-[120px]" />
-                {editing && <col className="w-16" />}
+                <col className="w-[88px] slim:w-[66px]" />
+                <col className="w-[100px] slim:w-[82px]" />
+                <col className="w-[120px] slim:w-[86px]" />
+                <col className="w-[120px] slim:w-[96px]" />
+                {editing && <col className="w-16 slim:w-14" />}
               </colgroup>
               <thead>
                 <tr className="text-left text-[11px] text-zinc-500">

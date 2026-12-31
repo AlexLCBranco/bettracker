@@ -18,14 +18,13 @@ import { views } from '@/lib/viewHistory';
 import type { Behind, BehindLine } from '@/lib/who';
 import { Amounts, netAmounts, ResultSquare, settledNet } from './Amounts';
 import { useApp } from './AppProvider';
+import { barBottom } from './narrow';
 import { NumberSwitch, type Numbering } from './Headline';
 import { GameLinkMarks } from './GameLinkMarks';
 import { useFindMatch } from './useMySlate';
 import { betsOfKey, useOpenRow } from './useOpenLadder';
 
 const GAP = 6;
-/** The top bar, which stays over the popup. */
-const BAR = 64;
 const WIDTH = 860;
 
 /** What was clicked carries `data-figure`, so the popup finds it again after a step back to the page. */
@@ -37,10 +36,12 @@ function place(box: HTMLElement, figure: string) {
   if (!at) return;
   // the body: the page keeps a strip free for the scroll bar
   const vw = document.body.clientWidth;
+  // the top bar stays over the popup: one line high, or two (BT-351)
+  const bar = barBottom() + 7;
   box.style.width = `${Math.min(WIDTH, vw - 16)}px`;
   box.style.maxHeight = '';
   const under = window.innerHeight - at.bottom - GAP - 8;
-  const over = at.top - BAR - GAP;
+  const over = at.top - bar - GAP;
   const below = under >= Math.min(box.scrollHeight, 360) || under >= over;
   box.style.maxHeight = `${Math.max(220, below ? under : over)}px`;
   box.style.left = `${Math.max(8, Math.min(at.left, vw - box.offsetWidth - 8)) + window.scrollX}px`;

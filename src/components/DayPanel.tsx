@@ -111,7 +111,7 @@ export function DayPanel({ date, day, bets, fmt, close, step, canStep, open }: P
   const narrow = look === 'cards' && columns === 1;
 
   return (
-    <aside ref={ref} className="fixed inset-y-0 right-0 z-40 flex flex-col border-l border-zinc-700 bg-zinc-950 shadow-2xl shadow-black" style={{ width }} data-columns={look === 'cards' ? columns : undefined} data-look={look} aria-label={`Bets of ${label}`} data-testid="day-panel" data-date={date}>
+    <aside ref={ref} className="fixed inset-y-0 right-0 z-40 flex max-w-full flex-col border-l border-zinc-700 bg-zinc-950 shadow-2xl shadow-black" style={{ width }} data-columns={look === 'cards' ? columns : undefined} data-look={look} aria-label={`Bets of ${label}`} data-testid="day-panel" data-date={date}>
       <div className="shrink-0 border-b border-zinc-800 px-3 py-2" data-testid="panel-header">
         <div className="flex items-center gap-1">
           <button className="btn px-2 py-0.5" onClick={() => step(-1)} disabled={!canStep.prev} aria-label="Previous day with bets" title="Previous day with bets (←)" data-testid="panel-prev">

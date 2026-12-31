@@ -65,6 +65,6 @@ describe('the day panel as rows', () => {
   it('what is not kept, or not known, is rows by start time; the width leaves the calendar in view', () => {
     expect([readLook(null), readLook('x'), readLook('cards')]).toEqual(['rows', 'rows', 'cards']);
     expect([readOrder(null, 'start'), readOrder('wins', 'start')]).toEqual(['start', 'wins']);
-    expect([1920, 1366, 1100, 700].map(rowsWidth)).toEqual([1040, 966, 760, 700]);
+    expect([1920, 1366, 1100, 700].map(rowsWidth)).toEqual([1040, 966, 880, 700]);
   });
 });

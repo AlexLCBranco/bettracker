@@ -61,7 +61,7 @@ export function SpotsTab({ bets, range, today }: { bets: Bet[]; range: DateRange
       ) : (
         <>
           <div className="overflow-x-auto">
-            <table className="w-full text-sm" aria-label={SPOTS}>
+            <table className="spots-table w-full text-sm" aria-label={SPOTS}>
               <thead>
                 <tr className="border-b border-zinc-800 text-xs text-zinc-400">
                   <th className="py-2 pr-3 text-left font-medium">Spot</th>

@@ -469,7 +469,7 @@ function Body() {
           <PartChips football={isFootball(d.sport)} part={d.part} timeLeft={d.timeLeft} onChange={(part, timeLeft) => setD((x) => ({ ...x, part, timeLeft, partHeld: true }))} />
         </div>
 
-        <table className="w-full text-sm" aria-label="Bets to log">
+        <table className="dutch-table w-full text-sm" aria-label="Bets to log">
           <thead>
             <tr className="border-b border-zinc-800 text-left text-xs text-zinc-400">
               <th className="py-2 pr-3 font-medium">Selection</th>

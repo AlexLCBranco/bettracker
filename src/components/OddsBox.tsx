@@ -74,10 +74,10 @@ export function OddsBox() {
     if (path !== '/') router.push('/');
   };
   return (
-    <div ref={wrap} className="relative shrink-0">
+    <div ref={wrap} className="relative shrink-0 small:order-2">
       <input
         ref={ref}
-        className="field h-8 w-24 py-0 text-xs"
+        className="field h-8 w-24 py-0 text-xs slim:w-20"
         value={text}
         onChange={(e) => {
           setText(e.target.value);

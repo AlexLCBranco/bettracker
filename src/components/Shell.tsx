@@ -170,25 +170,28 @@ function Frame({ children, onTyping }: { children: ReactNode; onTyping(on: boole
     <div className="flex min-h-screen flex-col">
       <header className="sticky top-0 z-30 border-b border-zinc-800 bg-black/90 backdrop-blur">
         {/* BT-174: closer together on a narrower window, so the quick-add box keeps its room */}
-        <div className="flex h-14 items-center gap-5 px-4 max-[1700px]:gap-3">
+        {/* BT-351: two lines on a small monitor and in half a screen: the pages and the money, then the odds box and quick add */}
+        <div className="flex h-14 items-center gap-5 px-4 max-[1700px]:gap-3 small:h-auto small:min-h-(--bar) small:flex-wrap small:content-center small:gap-y-1.5 slim:gap-x-2 slim:px-2" data-testid="top-bar">
           <Link href="/" className="flex items-center gap-2 font-bold">
             <span className="grid h-8 w-8 place-items-center rounded-lg bg-white text-black">↗</span>
             {/* BT-163: on a narrower window the arrows take the name's place, so the quick-add box keeps its room */}
             <span className="max-[1700px]:sr-only">BetTracker</span>
           </Link>
           <PageArrows />
-          <div className="flex-1">
+          <span aria-hidden className="order-1 hidden h-0 basis-full small:block" />
+          <div className="flex-1 small:order-3 small:min-w-0">
             <QuickAdd />
           </div>
           {/* BT-77: odds in any format → decimal, as you type */}
           <OddsBox />
           {/* BT-26: one money scope for every page; BT-60: it and the units view live in one menu */}
+          <span aria-hidden className="hidden small:ml-auto small:block slim:hidden" />
           <ViewMenu scope={scope} onScope={setScope} units={unitsView} onUnits={setUnitsView} />
           {/* BT-33: what you have now, per money type; BT-55: a tile on the Bets page instead */}
           {path !== '/' && <BankrollBar />}
           {/* money won and banked, waiting for its next bet */}
           <BankedBar />
-          <nav className="flex items-center gap-4 text-sm max-[1700px]:gap-3">
+          <nav className="flex items-center gap-4 whitespace-nowrap text-sm max-[1700px]:gap-3 slim:mr-auto">
             {LINKS.map((l) => (
               <span key={l.href} className="inline-flex items-center">
                 <Link href={l.href} className={onPage(l.href) ? 'font-semibold text-white' : 'text-zinc-400 hover:text-white'}>
@@ -216,7 +219,7 @@ function Frame({ children, onTyping }: { children: ReactNode; onTyping(on: boole
           <SettingsGear active={onPage('/settings')} />
         </div>
       </header>
-      <main className="w-full flex-1 px-4 pb-8 pt-3">
+      <main className="w-full flex-1 px-4 pb-8 pt-3 slim:px-2">
         {loadError ? <p className="rounded-md border border-red-800 bg-red-950 p-4 text-sm text-red-300">Could not load bets: {loadError}</p> : children}
       </main>
       <BetFormModal />

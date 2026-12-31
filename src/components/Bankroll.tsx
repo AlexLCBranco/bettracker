@@ -38,7 +38,7 @@ export function BankrollBar({ tile = false }: { tile?: boolean }) {
   }, [open]);
   if (!loaded) return null;
   return (
-    <div ref={box} className="relative">
+    <div ref={box} className={`relative ${tile ? '' : 'slim:order-4'}`}>
       <button
         className={tile ? 'flex items-start gap-5 rounded-md text-left hover:bg-zinc-900' : 'flex items-start gap-3 rounded-md border border-zinc-800 px-2 py-0.5 text-left hover:border-zinc-600'}
         aria-label="Bankroll"
@@ -48,11 +48,11 @@ export function BankrollBar({ tile = false }: { tile?: boolean }) {
         data-testid="bankroll"
       >
         {shown.map((m) => (
-          <Figure key={m} t={bankroll[m]} bonus={m === 'hypothetical' ? bankroll.hypoBonus : undefined} big={tile} />
+          <Figure key={m} t={bankroll[m]} bar={!tile} bonus={m === 'hypothetical' ? bankroll.hypoBonus : undefined} big={tile} />
         ))}
       </button>
       {open && (
-        <div role="dialog" aria-label="Bankroll by book" className={`absolute ${tile ? 'left-0' : 'right-0'} top-full z-40 mt-1 w-[460px] rounded-md border border-zinc-700 bg-zinc-900 p-3 text-xs shadow-xl`} data-testid="bankroll-panel">
+        <div role="dialog" aria-label="Bankroll by book" className={`absolute ${tile ? 'left-0' : 'right-0 half:left-0 half:right-auto slim:left-auto slim:right-0'} top-full z-40 mt-1 w-[460px] max-w-[calc(100vw-1rem)] rounded-md border border-zinc-700 bg-zinc-900 p-3 text-xs shadow-xl`} data-testid="bankroll-panel">
           <Breakdown />
           <div className="mt-3 flex items-center justify-between border-t border-zinc-800 pt-2">
             <Link href="/bankroll" className="text-zinc-400 hover:text-white" onClick={() => setOpen(false)}>
@@ -91,9 +91,9 @@ export function useBankrollSet(): boolean {
 const SHORT: Record<Money, string> = { real: 'R$', bonus: 'Bonus', hypothetical: 'H$' };
 
 /** `bonus`: BT-354: hypothetical bonus, a line of its own under the H$: never added to it. */
-function Figure({ t, bonus, big = false }: { t: TypeBalance; bonus?: TypeBalance; big?: boolean }) {
+function Figure({ t, bonus, big = false, bar }: { t: TypeBalance; bonus?: TypeBalance; big?: boolean; /** BT-351: in the top bar: only the amount in half a screen, real money alone in the smallest half; the list under it has the rest. */ bar?: boolean }) {
   return (
-    <span className="flex flex-col leading-tight" data-testid={`bankroll-${t.money}`}>
+    <span className={`flex flex-col leading-tight ${bar && t.money !== 'real' ? 'slim:hidden' : ''}`} data-testid={`bankroll-${t.money}`}>
       <span className="text-[10px] text-zinc-500">{SHORT[t.money]}</span>
       <span className={`whitespace-nowrap ${big ? 'text-2xl font-bold' : 'text-xs font-semibold'} tabular-nums ${t.total == null ? 'text-zinc-500' : MONEY_TEXT[t.money] || (t.total < 0 ? 'text-red-400' : 'text-zinc-100')}`} data-testid={`bankroll-${t.money}-total`}>
         {t.total == null ? '-' : formatMoney(t.total, t.money)}
@@ -104,7 +104,7 @@ function Figure({ t, bonus, big = false }: { t: TypeBalance; bonus?: TypeBalance
         </span>
       )}
       {t.pending > 0 && (
-        <span className="whitespace-nowrap text-[10px] tabular-nums text-zinc-500" data-testid={`bankroll-${t.money}-pending`} title="In pending bets, and in ladders waiting for their first bet">
+        <span className={`whitespace-nowrap text-[10px] tabular-nums text-zinc-500 ${bar ? 'half:hidden' : ''}`} data-testid={`bankroll-${t.money}-pending`} title="In pending bets, and in ladders waiting for their first bet">
           {formatMoney(t.pending, t.money)} pending
         </span>
       )}

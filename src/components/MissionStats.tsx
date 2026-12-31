@@ -97,12 +97,12 @@ function MoneyTable<R extends Row>({ rows, first, columns, view, mark, testId }:
   const [order, setOrder] = useView<Order>(view, { key: 'plus', desc: true });
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-sm" data-testid={testId}>
+      <table className="mission-table w-full text-sm" data-testid={testId}>
         <thead>
           <tr className="text-left text-[11px] text-zinc-500">
             <th className="px-2 py-1.5 font-medium">{first}</th>
             {columns.map((c) => (
-              <th key={c.key} className="px-2 py-1.5 text-right font-medium" title={c.title} aria-sort={order.key !== c.key ? undefined : order.desc ? 'descending' : 'ascending'}>
+              <th key={c.key} className="px-2 py-1.5 text-right font-medium" title={c.title} data-col={c.key} aria-sort={order.key !== c.key ? undefined : order.desc ? 'descending' : 'ascending'}>
                 <button className={`hover:text-white ${order.key === c.key ? 'text-zinc-200' : ''}`} onClick={() => setOrder((o) => ({ key: c.key, desc: o.key !== c.key || !o.desc }))}>
                   {c.label}
                   {order.key === c.key && <span aria-hidden>{order.desc ? ' ↓' : ' ↑'}</span>}

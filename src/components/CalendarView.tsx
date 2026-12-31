@@ -5,8 +5,9 @@
 // BT-92: the grid fills the window (its weeks share the height) and each day has small buttons at its bottom.
 // BT-91: a click on a day opens its panel on the right (src/components/DayPanel.tsx; BT-119: a drawer over the grid).
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { OnlyTag } from './OnlySituation';
+import { barBottom } from './narrow';
 import { useApp } from './AppProvider';
 import { BankedLine, BankedList } from './BankedDay';
 import { BigDayChip } from './BigDay';
@@ -97,7 +98,7 @@ export function CalendarView({ bets, units, month, today, setMonth, fmt, openHre
 
   return (
     // BT-92: the calendar fills the window: little room below it, and a right gutter wide enough for the version mark
-    <section className="card -mb-7 pb-1.5 pl-5 pr-12 pt-5" data-testid="calendar">
+    <section className="calendar card -mb-7 pb-1.5 pl-5 pr-12 pt-5" data-testid="calendar">
       <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-2">
         <div className="flex items-center gap-1">
           <button className="btn px-2" onClick={() => go(-1)} aria-label="Previous month" title="Previous month (←)" data-testid="cal-prev">
@@ -129,26 +130,26 @@ export function CalendarView({ bets, units, month, today, setMonth, fmt, openHre
         )}
       </div>
 
-      <div ref={body} className="flex gap-3" style={{ height }} data-testid="cal-body">
+      <div ref={body} className="cal-body flex gap-3" style={{ height, ...({ '--weeks': cal.weeks.length } as CSSProperties) }} data-testid="cal-body">
         {/* BT-92: the weeks share the height evenly */}
         <div
-          className="grid min-w-0 flex-1 gap-1"
+          className="cal-grid grid min-w-0 flex-1 gap-1"
           style={{ gridTemplateColumns: 'repeat(7, minmax(0, 1fr)) 8.5rem', gridTemplateRows: `auto repeat(${cal.weeks.length}, minmax(0, 1fr))` }}
           role="grid"
           aria-label={`Calendar ${monthTitle(month)}`}
           data-testid="cal-grid"
         >
           {[...WEEKDAYS, 'Week'].map((d) => (
-            <div key={d} className={`pb-0.5 text-center text-xs text-zinc-500 ${d === 'Week' ? 'pl-2' : ''}`}>
+            <div key={d} className={`pb-0.5 text-center text-xs text-zinc-500 ${d === 'Week' ? 'cal-week-head pl-2' : ''}`}>
               {d}
             </div>
           ))}
-          {cal.weeks.map((w, wi) => {
+          {cal.weeks.map((w) => {
             const weekNet = w.net == null ? '' : fmt(w.net, true);
             return (
             <div key={w.from} className="contents" role="row">
               {w.days.map((d, di) => (
-                <DayCell key={d.date} d={d} fmt={fmt} open={() => toggleDay(d.date)} show={() => setOpen(d.date)} note={dayNotes[d.date] ?? ''} isOpen={d.date === open} tipUp={wi >= cal.weeks.length - 2} listUp={wi >= cal.weeks.length / 2} first={di === 0} />
+                <DayCell key={d.date} d={d} fmt={fmt} open={() => toggleDay(d.date)} show={() => setOpen(d.date)} note={dayNotes[d.date] ?? ''} isOpen={d.date === open} col={di} />
               ))}
               <button
                 className={`ml-1 flex min-h-0 flex-col items-end justify-center rounded-md border border-zinc-800 bg-zinc-950 px-1.5 text-right ${w.bets + w.ladders ? 'hover:border-zinc-600' : 'cursor-default'}`}
@@ -230,19 +231,24 @@ interface CellProps {
   /** BT-93: the day's note, '' when none. */
   note: string;
   isOpen: boolean;
-  /** The bottom weeks show the hover tip above the day, so it never runs past the window. */
-  tipUp: boolean;
-  /** The list of banked wins is taller: it opens above from the middle of the month on. */
-  listUp: boolean;
-  /** Monday: the list starts at the day's own edge, or it would run off the page. */
-  first: boolean;
+  /** The day of the week, 0 = Monday: what opens on a day at the side starts at its own edge, or it would run off the page. */
+  col: number;
 }
 
-function DayCell({ d, fmt, open, show, note, isOpen, tipUp, listUp, first }: CellProps) {
+function DayCell({ d, fmt, open, show, note, isOpen, col }: CellProps) {
   const fill = d.net == null || d.net === 0 ? '' : (d.net > 0 ? GREEN : RED)[d.strength];
   const settled = d.net != null;
   // BT-195: pointing at the banked line shows its list in place of the day's tip
   const [listing, setListing] = useState(false);
+  // BT-351: the day's tip and list open on the side with more room, as the page may be scrolled
+  const [up, setUp] = useState(false);
+  const measure = (e: { currentTarget: Element }) => {
+    const c = e.currentTarget.getBoundingClientRect();
+    setUp(c.top - barBottom() > window.innerHeight - c.bottom);
+  };
+  const upOr = up ? 'bottom-full mb-1' : 'top-full mt-1';
+  const middle = 'left-1/2 -translate-x-1/2';
+  const slimSide = col <= 1 ? 'slim:left-0 slim:translate-x-0' : col >= 5 ? 'slim:left-auto slim:right-0 slim:translate-x-0' : '';
   const label = formatDayHeader(d.date);
   const ends = endPieces(d.ends).length;
   const dm = label.replace(/^\w+, /, '');
@@ -254,7 +260,7 @@ function DayCell({ d, fmt, open, show, note, isOpen, tipUp, listUp, first }: Cel
   };
   const btn = 'pointer-events-auto grid h-5 min-w-5 place-items-center rounded px-0.5 text-zinc-500 hover:bg-zinc-800 hover:text-white';
   return (
-    <div className={`group relative min-h-0 ${d.inMonth ? '' : 'opacity-40'}`} role="gridcell" data-testid="cal-cell" data-date={d.date}>
+    <div className={`group relative min-h-0 ${d.inMonth ? '' : 'opacity-40'}`} role="gridcell" onPointerEnter={measure} data-testid="cal-cell" data-date={d.date}>
       {/* the whole day opens its panel; the buttons sit above it and never open it too */}
       <button
         className={`peer flex h-full w-full flex-col items-center justify-center rounded-md border px-1 pb-5 ${fill} ${isOpen ? 'border-sky-400 ring-1 ring-sky-400' : d.isToday ? 'border-zinc-300' : 'border-zinc-800'} hover:border-zinc-500`}
@@ -317,7 +323,7 @@ function DayCell({ d, fmt, open, show, note, isOpen, tipUp, listUp, first }: Cel
       )}
       {listing && d.banked.length > 0 && (
         <div
-          className={`pointer-events-none absolute z-20 w-80 rounded-md border border-zinc-700 bg-zinc-900 p-2 text-xs shadow-lg ${first ? 'left-0' : 'left-1/2 -translate-x-1/2'} ${listUp ? 'bottom-full mb-1' : 'top-full mt-1'}`}
+          className={`pointer-events-none absolute z-20 w-80 rounded-md border border-zinc-700 bg-zinc-900 p-2 text-xs shadow-lg ${col === 0 ? 'left-0' : `${middle} ${slimSide}`} ${upOr}`}
           role="tooltip"
           data-testid="cal-banked-list"
         >
@@ -327,7 +333,7 @@ function DayCell({ d, fmt, open, show, note, isOpen, tipUp, listUp, first }: Cel
       )}
       {d.bets + d.ladders > 0 && !listing && (
         <div
-          className={`pointer-events-none absolute left-1/2 z-20 hidden w-52 -translate-x-1/2 rounded-md border border-zinc-700 bg-zinc-900 p-2 text-xs shadow-lg peer-hover:block ${tipUp ? 'bottom-full mb-1' : 'top-full mt-1'}`}
+          className={`pointer-events-none absolute z-20 hidden w-52 rounded-md border border-zinc-700 bg-zinc-900 p-2 text-xs shadow-lg peer-hover:block ${middle} ${col === 0 ? 'half:left-0 half:translate-x-0' : slimSide} ${upOr}`}
           role="tooltip"
           data-testid="cal-tip"
         >

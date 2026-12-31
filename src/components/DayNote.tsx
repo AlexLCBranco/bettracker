@@ -99,7 +99,7 @@ export function DayNoteLine({ date, cols, open, onOpen }: { date: string; cols: 
   }, [open]);
   if (!note && !open) return null;
   return (
-    <tr ref={row} className="scroll-mt-[147px]" data-testid="day-note-line">
+    <tr ref={row} className="scroll-mt-[calc(var(--bar)+91px)]" data-testid="day-note-line">
       <td colSpan={cols} className="px-2 py-1.5">
         {open ? (
           <NoteBox date={date} initial={note} done={() => onOpen(false)} className="block min-h-12 text-sm [field-sizing:content]" />

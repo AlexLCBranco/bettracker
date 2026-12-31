@@ -81,9 +81,9 @@ export function BankedBar() {
     router.push(`/?tab=banked&sel=${encodeURIComponent(`rollover:${id}`)}`);
   };
   return (
-    <div ref={box} className="relative">
+    <div ref={box} className="relative slim:order-4">
       <button
-        className="flex flex-col rounded-md border border-sky-900 px-2 py-0.5 text-left leading-tight hover:border-sky-600"
+        className="flex flex-col whitespace-nowrap half:py-1.5 rounded-md border border-sky-900 px-2 py-0.5 text-left leading-tight hover:border-sky-600"
         aria-label={`Banked: ${items.length}`}
         aria-expanded={open}
         title="Banked: won money waiting for its next bet (click for the list)"
@@ -93,17 +93,17 @@ export function BankedBar() {
         }}
         data-testid="banked"
       >
-        <span className="text-[10px] text-sky-300">
-          ⤴ <span data-testid="banked-count">{items.length}</span> banked
+        <span className="text-[10px] text-sky-300 half:text-xs">
+          ⤴ <span data-testid="banked-count">{items.length}</span> <span className="slim:hidden">banked</span>
         </span>
-        <span className="whitespace-nowrap text-xs font-semibold tabular-nums text-sky-100" data-testid="banked-total">
+        <span className="whitespace-nowrap text-xs font-semibold tabular-nums text-sky-100 half:hidden" data-testid="banked-total">
           {totals.map((t) => (
             <span key={t.money} className={`mr-1.5 last:mr-0 ${MONEY_TEXT[t.money]}`}>
               {formatMoney(t.amount, t.money)}
             </span>
           ))}
         </span>
-        <span className="mt-0.5 flex gap-0.5" aria-hidden>
+        <span className="mt-0.5 flex gap-0.5 half:hidden" aria-hidden>
           {shown.map((it) => (
             <Gauge key={it.rolloverId} it={it} />
           ))}

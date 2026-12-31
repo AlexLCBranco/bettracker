@@ -208,7 +208,7 @@ function NetBoxesRow({ g, id, children }: { g: NetGroupOf; id: string; children?
       </span>
     );
   return (
-    <div className="grid max-w-5xl auto-rows-fr grid-cols-[repeat(auto-fill,minmax(min(12.5rem,100%),1fr))] min-[1815px]:grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-x-5 gap-y-2" data-testid="net-boxes">
+    <div className="grid max-w-5xl auto-rows-fr grid-cols-[repeat(auto-fill,minmax(min(12.5rem,100%),1fr))] min-[1815px]:grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] half:grid-cols-4 slim:grid-cols-2 gap-x-5 gap-y-2" data-testid="net-boxes">
       <div className={BOX} title="The net of the settled bets in this period" data-testid="net-settled">
         <span className={BOX_LABEL}>Settled</span>
         <span className={`${BOX_VALUE} ${tone(settled.value)}`} data-testid={`${id}-value`}>
@@ -319,7 +319,7 @@ export function Headline({ groups, betCount, totalCount, toSettle, openSettle, u
       data-units={allUnits ? 'true' : undefined}
       title={unitsView && !allUnits ? 'Shown in money: some of these bets have no unit size, or money types are mixed' : undefined}
     >
-      <Tile label="Net" testId="stat-net" className="min-w-[22rem] flex-[3] min-[1815px]:flex-[4]" right={period}>
+      <Tile label="Net" testId="stat-net" className="min-w-[22rem] flex-[3] min-[1815px]:flex-[4] half:basis-full" right={period}>
         <div className="mt-1.5 space-y-3">
           {groups.map((g, i) => (
             <NetGroup key={g.money} g={g} many={many} other={other} numbering={i ? null : numbering} />
