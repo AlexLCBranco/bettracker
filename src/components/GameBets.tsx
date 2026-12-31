@@ -91,7 +91,10 @@ function BetList({ list, onOpen }: { list: GameBet[]; onOpen(key: string): void 
             )}
             {b.legs.map((l, i) => (
               <span key={i} className={`flex items-baseline gap-1.5 text-[13px] leading-[18px] ${l.here ? 'font-semibold text-zinc-100' : 'font-normal text-zinc-500'}`} data-testid="game-bet-leg" data-here={l.here || undefined}>
-                <span className="min-w-0 [overflow-wrap:anywhere]">{l.text}</span>
+                <span className="min-w-0 [overflow-wrap:anywhere]">
+                  {l.text}
+                  {l.placed && <span className="font-normal text-zinc-400" title="When in the game you placed it" data-testid="game-bet-placed">{` · ${l.placed}`}</span>}
+                </span>
                 {b.legs.length > 1 && l.result !== 'pending' && <ResultSquare tone={resultTone(l.result)} />}
               </span>
             ))}

@@ -5,8 +5,9 @@ import type { CardPill, CardOptions } from './cards';
 import { betRungLine, dutchRungLine, rowCard } from './cards';
 import { chainDutchIds, groupRows, rowKey, withWholeGroups } from './dutch';
 import { dutchWord, isDutchIsh } from './dutchName';
-import { betLegs, gameFinder } from './gameLegs';
+import { gameFinder, legsWith } from './gameLegs';
 import { gameMatchKey } from './gamesInvolved';
+import { placedText } from './minutes';
 import { chainLegs, chainSummary, isLadder } from './rollover';
 import { splitGames } from './tidy';
 import { twinRow } from './twice';
@@ -15,6 +16,8 @@ import { watchKey } from './watched';
 
 export interface GameBetLeg {
   text: string;
+  /** BT-349: when in the game a "More" pick was placed (`placedText`); absent = not known, or another part. */
+  placed?: string;
   /** On the game asked for; also when nothing says which of the bet's legs is. */
   here: boolean;
   result: Result;
@@ -51,7 +54,10 @@ function betsOn(bets: Bet[], date: string, is: (game: string, sport: string) => 
   const inChain = chainDutchIds(whole);
   const nba = gameFinder();
   const legsOf = (group: Bet[]): GameBetLeg[] => {
-    const legs = betLegs(group, nba, o.names).map((l) => ({ text: l.text, here: is(l.game, ''), result: l.result }));
+    const legs = legsWith(group, nba, o.names).map(({ leg: l, of }): GameBetLeg => {
+      const placed = of ? placedText(of) : '';
+      return { text: l.text, here: is(l.game, ''), result: l.result, ...(placed ? { placed } : {}) };
+    });
     if (!legs.some((l) => l.here)) return legs.map((l) => ({ ...l, here: true }));
     return [...legs.filter((l) => l.here), ...legs.filter((l) => !l.here)];
   };

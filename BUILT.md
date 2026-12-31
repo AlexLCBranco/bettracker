@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-31
+- BT-349 — A "More" bet shows when in the game it was placed (v0.389.0)
+  In the pop-up of a game’s bets a "More" bet says "5 min left in 3Q" when you typed it, else "about Q3 4:12" when the app knows it, or "about 24 min played" from "Min coming in"; with none of those, nothing.
 - BT-348 — A day's list: the part of a rollover that is played that day comes first, highlighted (v0.388.0)
   In the Calendar’s day panel a rollover says the bet of that day first and bright, then its other bets in grey, each with its date; the games under it go the same way. The Bets page keeps its order.
 - BT-347 — Games list: a football match says the competition, the places and each club’s three windows (v0.387.0)

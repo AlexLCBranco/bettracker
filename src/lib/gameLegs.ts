@@ -6,6 +6,7 @@ import { knownLegResults } from './actuals';
 import { withBase } from './base';
 import { findNbaGame, NO_SCHEDULE, teamIndex, type NbaSchedule } from './boxScore';
 import { gameOf, nameOf } from './cards';
+import { ownLeg } from './extras';
 import { rowBets, type BetRow } from './dutch';
 import { formatOdds } from './money';
 import { notPlaced } from './plannedBets';
@@ -57,19 +58,22 @@ export const gameFinder = (schedule: NbaSchedule = NO_SCHEDULE): GameFinder => (
 const idsOf = (game: string, day: string, nba: GameFinder) => [...new Set(splitGames(game).flatMap((g) => findNbaGame(nba.schedule, nba.teams, g, day)?.id ?? []))];
 
 /** The bets of a dutch (also one that is a rung) or one bet: each leg once, a leg all the splits share after their own ones. */
-export function betLegs(group: Bet[], nba: GameFinder, names?: NameCasing): GameLeg[] {
-  const one = (b: Bet, leg: Pick<Leg, 'game' | 'sport'>, text: string, result: Result, odds: number | null): GameLeg => {
+export const betLegs = (group: Bet[], nba: GameFinder, names?: NameCasing): GameLeg[] => legsWith(group, nba, names).map((x) => x.leg);
+
+/** The same, each with the bet's leg it says (`of`; none on a bet saved without legs). */
+export function legsWith(group: Bet[], nba: GameFinder, names?: NameCasing): { leg: GameLeg; of?: Leg }[] {
+  const one = (b: Bet, leg: Pick<Leg, 'game' | 'sport'>, text: string, result: Result, odds: number | null, of?: Leg): { leg: GameLeg; of?: Leg } => {
     const day = b.gameDate || b.placedDate;
-    return { bet: b.id, text, game: gameOf([{ legs: [leg as Leg] }], names), gameIds: idsOf(leg.game, day, nba), day, result, odds: formatOdds(odds) };
+    return { leg: { bet: b.id, text, game: gameOf([{ legs: [leg as Leg] }], names), gameIds: idsOf(leg.game, day, nba), day, result, odds: formatOdds(odds) }, of };
   };
   const singles = singlesOf(group);
   return [
     ...group.flatMap((b) => {
-      if (b.type === 'solo' || !b.legs.length) return [one(b, b.legs[0] ?? { game: '', sport: '' }, nameOf(b, names), b.result, b.odds)];
+      if (b.type === 'solo' || !b.legs.length) return [one(b, b.legs[0] ?? { game: '', sport: '' }, nameOf(b, names), b.result, b.odds, b.type === 'solo' && b.legs[0] ? ownLeg(b, 0) : undefined)];
       const known = knownLegResults(b, group);
-      return ownIndexes(b, singles).map((i) => one(b, b.legs[i]!, tidyText(b.legs[i]!.selection.trim() || `Leg ${i + 1}`, names), known[i]!, b.legs[i]!.odds));
+      return ownIndexes(b, singles).map((i) => one(b, b.legs[i]!, tidyText(b.legs[i]!.selection.trim() || `Leg ${i + 1}`, names), known[i]!, b.legs[i]!.odds, b.legs[i]!));
     }),
-    ...singles.map((l) => one(group[0]!, l, tidyText(l.selection, names), l.result, l.odds)),
+    ...singles.map((l) => one(group[0]!, l, tidyText(l.selection, names), l.result, l.odds, l as Leg)),
   ];
 }
 

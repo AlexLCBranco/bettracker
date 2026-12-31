@@ -39,6 +39,19 @@ describe('BT-272: a game’s bets in small', () => {
     expect(said([a, b, next]).map(([tag]) => tag!.split(' ')[0])).toEqual(['Dutch', 'Rollover']);
   });
 
+  it('BT-349: a "More" pick says when it was placed: as typed, else about when it was saved, else his minutes; nothing is guessed', () => {
+    const more = (over: Partial<Bet['legs'][number]>, part: Bet['part'] = 'more') => combo({}, { ...l('Brunson 4 more pts'), part, ...over }, l('Celtics ML', 'Celtics @ Knicks'));
+    const placed = (b: Bet) => gameBets([b], DAY, KEY)[0]!.legs.map((x) => x.placed);
+    const min = { game: 36, in: 20, at: 1908 };
+    expect(placed(more({ timeLeft: '5 min left in 3q', facts: { min } }))).toEqual(['5 min left in 3q', undefined]);
+    expect(placed(more({ facts: { min }, minIn: 24 }))).toEqual(['about Q3 4:12', undefined]);
+    expect(placed(more({ minIn: 24 }))).toEqual(['about 24 min played', undefined]);
+    expect(placed(more({}))).toEqual([undefined, undefined]);
+    expect(placed(more({ facts: { min: { ...min, after: 9 } } }, '4q'))).toEqual([undefined, undefined]);
+    // a solo's are on the bet
+    expect(placed(on({ part: 'more', timeLeft: '2 min left in 4q', legs: [l('Brunson 4 more pts')] }))).toEqual(['2 min left in 4q']);
+  });
+
   it('a dutch as a rung is one block', () => {
     const d = { dutchId: 'd', rolloverId: 'l', ladder };
     expect(said([on({ ...d, legs: [l('Clippers')], ...at(0) }), on({ ...d, legs: [l('Ja 20+')], ...at(1) })])).toEqual([['Ladder rung 1 · Dutch', 'Clippers Ja 20+']]);

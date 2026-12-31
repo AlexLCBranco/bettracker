@@ -57,18 +57,6 @@ A batch from the owner (2026-12-31, Claude chat, 24 numbered notes with pictures
 **Tests:** unit: the transfer and its undo, the floor, the day totals before and after. e2e: a 0,9u cash-out covered from a 1,50 banked win gives "Even · covered 0,1u" and a banked win at 1.40.
 **Estimate:** build ~50 min · suite ~3 min
 
-### BT-349 — A "More" bet shows when in the game it was placed
-**In short:** Where a game's bets are listed, a "More" bet also says the time left it was placed at, when that was saved.
-**Batch:** E
-**Why (owner, 2026-12-31, note 13, "imma need to know the time of the more bets if its available"):** the picture showed a game's bets pop-up: "Meeting 2 of 2 this season · Wed 23 Dec · UTA @ NYK 127–114 · Brunson 4 more pts · LIVE · @ 1.94 · 1u · Won", with nothing saying when in the game the bet was made.
-**What:**
-1. Where: the list of a game's bets (`GameBets.tsx`, and `MarkPopups.tsx` where it shows the same lines).
-2. A "More" bet with a time left saved on it (the optional time of the More chip, "@more 5 min left in 3q") shows it after the bet's text: "Brunson 4 more pts · 5 min left in 3q".
-3. With no time left but a "Min coming in" or a save time during the game, it shows the point of the game the app already works out for its "played 9 min after the bet" line (a "More" bet's "Min coming in" box, or the time the bet was saved), in the same place, marked "about".
-4. With none of those, nothing is added and nothing is guessed.
-**Tests:** e2e: a More bet saved with "5 min left in 3q" shows it in the game's bets pop-up; one with no time shows nothing extra.
-**Estimate:** build ~20 min · suite ~3 min
-
 ### BT-350 — Spot note: loud for any record, not only a losing one
 **In short:** The note about the open bet's spot is as loud when the spot is winning or even as when it is losing.
 **Batch:** E

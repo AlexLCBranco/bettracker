@@ -48,6 +48,20 @@ export function placedAt(leg: Pick<Leg, 'part' | 'facts' | 'timeLeft'>): { clock
   return at == null ? null : { clock: gameClock(at), est: true };
 }
 
+/**
+ * BT-349: when in the game a "More" bet was placed, for the lists of a game's bets: the "Time left" as he typed it, else
+ * "about Q3 4:12" by when it was saved, else "about 24 min played" by its "Min coming in". '' when none is known, and on
+ * any other part, which says when by itself.
+ */
+export function placedText(leg: Timed): string {
+  if (readPart(leg.part) !== 'more') return '';
+  const typed = leg.timeLeft?.trim();
+  if (typed) return typed;
+  const at = placedAt(leg);
+  if (at) return `about ${at.clock}`;
+  return leg.minIn == null ? '' : `about ${leg.minIn} min played`;
+}
+
 /** "9 min post · at Q3 4:12 (est)": "(est)" once, at the end, when both are estimates. '' when his minutes are not known. */
 export function minutesText(leg: Timed): string {
   const m = minutesAfter(leg);
