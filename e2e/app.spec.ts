@@ -519,6 +519,8 @@ test('dutch hit count: the owner example settled three ways shows 0 of 2, 0 of 2
           odds: 4,
           stake: 50,
           book: `${tag} Book${n}`,
+          // each copy on a day of its own: on one day they are the same picks, and settle together (BT-336)
+          gameDate: `2000-01-0${n}`,
           betText: `${tag} ${own} + Celtics W`,
           legs: [
             { selection: own, odds: 3.2 },
