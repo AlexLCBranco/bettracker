@@ -12,6 +12,7 @@ import { cardHref, type PanelLine } from '@/lib/dayPanel';
 import { rowBets } from '@/lib/dutch';
 import type { LabelTones } from '@/lib/labelTone';
 import { isLadder } from '@/lib/rollover';
+import { DayGames, DayTitle } from './DayWords';
 import { GameHeadLine } from './GameHeadLine';
 import { LadderLinks } from './LadderLinks';
 import { LeadChip } from './LeadChip';
@@ -70,7 +71,7 @@ interface LineProps {
   open(href: string): void;
 }
 
-function Line({ line: { row, card, amounts }, date, tones, expanded, toggle, open }: LineProps) {
+function Line({ line: { row, card, amounts, words }, date, tones, expanded, toggle, open }: LineProps) {
   const when = useCardWhen(rowBets(row.row), date);
   const folds = card.lines.length > 0;
   return (
@@ -88,12 +89,12 @@ function Line({ line: { row, card, amounts }, date, tones, expanded, toggle, ope
         <span className="flex flex-col" data-col="when">
           <When situation={card.situation} />
         </span>
-        <BetCell of={card} card={card} tones={tones}>
+        <BetCell of={card} card={card} tones={tones} title={words?.title && <DayTitle parts={words.title} />}>
           {row.row.kind === 'rollover' && isLadder(row.row.bets) && <LadderLinks id={row.row.rolloverId} tight className="ml-1.5 align-middle" />}
           <Cashout of={card} />
         </BetCell>
         <span className="text-[11px] leading-4 text-zinc-400" data-col="game">
-          {card.game}
+          {words ? <DayGames parts={words.game} /> : card.game}
           <span className="block text-zinc-500" data-testid="panel-row-when">{when}</span>
         </span>
         <span className="text-right text-[13px] font-bold" title={card.oddsTitle} data-col="odds">{card.odds}</span>

@@ -2,6 +2,7 @@
 // of the app (no useApp, no app state), so "Copy cards" (components/CardsCopy.tsx) and the betkit (./kit.ts, the
 // gauntlet whiteboard) draw with this one design. What the cards say is src/lib/cards.ts.
 
+import type { ReactNode } from 'react';
 import { MONEY_TEXT } from '@/components/moneyStyle';
 import { LeadChip } from '@/components/LeadChip';
 import { MarkChips } from '@/components/MarkChip';
@@ -94,18 +95,19 @@ function Line({ line }: { line: CardLine }) {
 
 /**
  * `net`: BT-119, what a settled card made or lost, at the right of its stake line; `banked`: "3,4u banked", under it, at
- * the right of the tags (the day panel passes both); `when`: BT-271, "Sun 27 Dec · 17:30", after its game (day panel too).
+ * the right of the tags (the day panel passes both); `when`: BT-271, "Sun 27 Dec · 17:30", after its game (day panel too);
+ * `title`, `game`: BT-348, the name and the games drawn the day panel's way.
  * BT-196: two heights. The name always has room for two lines, the row of tags always has its place (what happened and a
  * cash-out sit in it), and a card with lines has room for two. A card with more to say grows; the cards of its row grow with
  * it (a grid stretches them).
  */
-export function Card({ card, tones, net, banked, when }: { card: BetCard; tones: LabelTones; net?: { value: number; text: string }; banked?: string; when?: string }) {
+export function Card({ card, tones, net, banked, when, title, game = card.game }: { card: BetCard; tones: LabelTones; net?: { value: number; text: string }; banked?: string; when?: string; title?: ReactNode; game?: ReactNode }) {
   return (
     <div className={`rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2.5 font-sans text-zinc-100 ${TONE_EDGE[card.pill.tone]}`} style={{ width: CARD_WIDTH }} data-testid="bet-card" data-kind={card.kind}>
       <div className="min-h-[58px]">
         <div className="flex items-start justify-between gap-2">
           <span className="text-sm font-semibold leading-5 [overflow-wrap:anywhere]">
-            {card.title}
+            {title ?? card.title}
             {card.count && <span className="ml-1 whitespace-nowrap text-[11px] font-normal leading-none text-zinc-500">{card.count}</span>}
           </span>
           <span className="flex shrink-0 items-center gap-1">
@@ -114,10 +116,10 @@ export function Card({ card, tones, net, banked, when }: { card: BetCard; tones:
             <Pill pill={card.pill} />
           </span>
         </div>
-        {(card.game || when) && (
+        {(game || when) && (
           <div className="mt-0.5 text-[11px] leading-4 text-zinc-400 [overflow-wrap:anywhere]">
-            {card.game}
-            {when && <span className="whitespace-nowrap tabular-nums text-zinc-500" data-testid="card-when">{card.game && ' · '}{when}</span>}
+            {game}
+            {when && <span className="whitespace-nowrap tabular-nums text-zinc-500" data-testid="card-when">{game && ' · '}{when}</span>}
           </div>
         )}
       </div>

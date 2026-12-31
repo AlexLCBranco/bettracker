@@ -3,12 +3,14 @@
 // and the whiteboard's betkit draw for that day (`dayRows`, src/lib/dayCards.ts). Pure: the panel only draws this.
 
 import { CARD_GAP, CARD_WIDTH } from './cardLayout';
-import { drawnCards, type BetCard, type CardOptions } from './cards';
+import { drawnCards, gameOf, type BetCard, type CardOptions } from './cards';
 import { dayRows, rowResult } from './dayCards';
 import { gameGroups, orderRows, type DayOrder, type GameHead, type OrderContext } from './dayOrder';
 import { chainDutchIds, dutchWithShots, groupRows, type BetRow } from './dutch';
+import { formatDayMonth } from './dates';
+import { rungNames } from './dutchName';
 import { formatMoney, profitMoney } from './money';
-import { bankedItems, chainsOf, type BankedItem } from './rollover';
+import { bankedItems, chainLegs, chainsOf, isLadder, type BankedItem } from './rollover';
 import { rowDate } from './table';
 import type { Bet } from './types';
 import { formatUnits } from './units';
@@ -97,11 +99,44 @@ function amountsOf({ row, settled, net }: PanelRow, all: Bet[], unitsView: boole
   return out;
 }
 
+/** BT-348: a piece of a rollover's name or games. `day`: it is of another day than the panel's, that one ("18 Dec"): drawn muted. */
+export interface DayPart {
+  text: string;
+  day?: string;
+}
+export interface DayWords {
+  /** Absent when he named the rollover himself: that name stands. */
+  title?: DayPart[];
+  game: DayPart[];
+}
+
+/**
+ * BT-348: a rollover on the panel of `date`: its bets played that day first, then the others, each with its day. Null when
+ * there is nothing to put first: any other row (a ladder too), or every bet on that day. Its lines, and the Bets page, keep
+ * the order the bets were made in (BT-89).
+ */
+export function dayWords(row: BetRow, date: string, o: CardOptions = {}): DayWords | null {
+  if (row.kind !== 'rollover' || isLadder(row.bets)) return null;
+  const names = rungNames(row.bets, o.dutchNotes, o.names);
+  const legs = chainLegs(row.bets).map((bets, i) => ({ bets, name: names[i]!, days: bets.map((b) => b.gameDate || b.placedDate).sort() }));
+  const here = legs.filter((l) => l.days.includes(date));
+  const rest = legs.filter((l) => !here.includes(l));
+  if (!here.length || !rest.length) return null;
+  const game: DayPart[] = [];
+  const add = (p: DayPart) => p.text && !game.some((g) => g.text === p.text && g.day === p.day) && game.push(p);
+  add({ text: gameOf(here.flatMap((l) => l.bets), o.names) });
+  for (const l of rest) add({ text: gameOf(l.bets, o.names), day: formatDayMonth(l.days[0]!) });
+  if (o.dutchNotes?.[row.rolloverId]?.name?.trim()) return { game };
+  return { title: [...here.map((l) => ({ text: l.name })), ...rest.map((l) => ({ text: l.name, day: formatDayMonth(l.days[0]!) }))], game };
+}
+
 /** BT-314: a bet as a row of the panel: what its card says and the card's amounts. */
 export interface PanelLine {
   row: PanelRow;
   card: BetCard;
   amounts: CardAmounts;
+  /** BT-348: a rollover's words with this day's bets first; null: the card's own. */
+  words: DayWords | null;
   /** The line over a game's first bet, with the order on "By game". */
   head?: GameHead;
 }
@@ -113,7 +148,7 @@ export function panelLines(rows: PanelRow[], date: string, all: Bet[], order: Da
   return groups.flatMap((g) =>
     drawnCards(g.rows, { ...o, all }).map(({ row: drawn, card }, i) => {
       const row = rows.find((r) => r.row === drawn)!;
-      return { row, card, amounts: cardAmounts(row, all, !!o.unitsView, card.times), ...(i === 0 && g.head ? { head: g.head } : {}) };
+      return { row, card, words: dayWords(drawn, date, o), amounts: cardAmounts(row, all, !!o.unitsView, card.times), ...(i === 0 && g.head ? { head: g.head } : {}) };
     }),
   );
 }

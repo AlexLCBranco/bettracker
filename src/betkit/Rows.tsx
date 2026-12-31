@@ -40,12 +40,12 @@ const Cashout = ({ c }: { c: CardCashout }) => (
   </span>
 );
 
-/** What was bet, what happened, the tags and marks: a row's own cell, the Calendar's day panel's too (BT-314, PanelRows.tsx; `children`: what it adds). */
-export function BetCell({ of, card, tones, children }: { of: BetCard | CardLine; card: BetCard; tones: LabelTones; children?: ReactNode }) {
+/** What was bet, what happened, the tags and marks: a row's own cell, the Calendar's day panel's too (BT-314, PanelRows.tsx; `children`: what it adds, `title`: BT-348, the name drawn its way). */
+export function BetCell({ of, card, tones, title, children }: { of: BetCard | CardLine; card: BetCard; tones: LabelTones; title?: ReactNode; children?: ReactNode }) {
   const whole = of === card;
   return (
     <span className={whole ? 'text-[13px] font-semibold' : `${(of as CardLine).split ? 'ml-6' : 'ml-2'} border-l border-zinc-600 pl-3 text-zinc-300`} data-col="bet">
-      {whole ? card.title : (of as CardLine).text}
+      {whole ? (title ?? card.title) : (of as CardLine).text}
       {whole && card.count && <span className="ml-1 whitespace-nowrap text-[11px] font-normal text-zinc-500">{card.count}</span>}
       {of.actual && <span className="font-normal text-zinc-400">{` ${afterPick(of.actual, '· ')}`}</span>}
       <Extras of={of} />

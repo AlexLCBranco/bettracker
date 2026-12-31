@@ -16,6 +16,7 @@ import { DayNoteBlock } from './DayNote';
 import { useUnitsView } from './Money';
 import { Card } from '@/betkit/Cards';
 import { DayOrderButton, usePanelOrder } from './DayOrder';
+import { DayGames, DayTitle } from './DayWords';
 import { PanelRows } from './PanelRows';
 import { useCardWhen } from './useGameStart';
 import { useKeptView } from './useKeptView';
@@ -25,7 +26,7 @@ import type { CalendarDay } from '@/lib/calendar';
 import { pickMarks } from '@/lib/pickMarks';
 import { CARD_GAP, CARD_WIDTH, drawnCards } from '@/lib/cards';
 import { tallFirst } from '@/lib/cardLayout';
-import { betCountText, cardAmounts, cardHref, panelColumns, panelLines, panelRows, panelWidth, PANEL_LOOKS, PANEL_PAD, readLook, rowsWidth } from '@/lib/dayPanel';
+import { betCountText, cardAmounts, cardHref, dayWords, panelColumns, panelLines, panelRows, panelWidth, PANEL_LOOKS, PANEL_PAD, readLook, rowsWidth } from '@/lib/dayPanel';
 import { LadderLinks } from './LadderLinks';
 import { LadderEnds } from './LadderEnds';
 import { footballDayUrl, nbaSlateUrl, whiteboardDayUrl } from '@/lib/dayLinks';
@@ -69,8 +70,8 @@ export function DayPanel({ date, day, bets, fmt, close, step, canStep, open }: P
   const cards = useMemo(() => {
     if (look === 'rows') return [];
     const drawn = drawnCards(rows.map((r) => r.row), { unitsView, names, dutchNotes, all, marks });
-    return tallFirst(drawn.map((x) => ({ row: rows.find((r) => r.row === x.row)!, card: x.card })), (x) => x.card);
-  }, [look, rows, all, unitsView, names, dutchNotes, marks]);
+    return tallFirst(drawn.map((x) => ({ row: rows.find((r) => r.row === x.row)!, card: x.card, words: dayWords(x.row, date, { names, dutchNotes }) })), (x) => x.card);
+  }, [look, rows, date, all, unitsView, names, dutchNotes, marks]);
   // as many columns of cards as the window fits (2 or 3)
   const [winWidth, setWinWidth] = useState(1920);
   useEffect(() => {
@@ -172,7 +173,7 @@ export function DayPanel({ date, day, bets, fmt, close, step, canStep, open }: P
           <PanelRows lines={lines} date={date} tones={labelTones} open={open} />
         ) : (
           <div className="grid" style={{ gridTemplateColumns: `repeat(${columns}, ${CARD_WIDTH}px)`, columnGap: CARD_GAP, rowGap: CARD_GAP / 2 }} data-testid="panel-cards">
-            {cards.map(({ row, card: c }) => (
+            {cards.map(({ row, card: c, words }) => (
               <div key={c.key} className="relative flex">
               <button
                 type="button"
@@ -182,7 +183,7 @@ export function DayPanel({ date, day, bets, fmt, close, step, canStep, open }: P
                 data-testid="panel-card"
                 data-key={c.key}
               >
-                <DayCard card={c} bets={rowBets(row.row)} date={date} tones={labelTones} {...cardAmounts(row, all, unitsView, c.times)} />
+                <DayCard card={c} {...(words ? { title: words.title && <DayTitle parts={words.title} />, game: words.game.length > 0 && <DayGames parts={words.game} /> } : {})} bets={rowBets(row.row)} date={date} tones={labelTones} {...cardAmounts(row, all, unitsView, c.times)} />
               </button>
               {/* BT-245: in the gap under the card, so no card grows and nothing is covered */}
               {row.row.kind === 'rollover' && isLadder(row.row.bets) && <LadderLinks id={row.row.rolloverId} tight className="absolute right-1 top-full" />}

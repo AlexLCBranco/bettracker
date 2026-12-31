@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-31
+- BT-348 — A day's list: the part of a rollover that is played that day comes first, highlighted (v0.388.0)
+  In the Calendar’s day panel a rollover says the bet of that day first and bright, then its other bets in grey, each with its date; the games under it go the same way. The Bets page keeps its order.
 - BT-347 — Games list: a football match says the competition, the places and each club’s three windows (v0.387.0)
   In the panel’s list each football club has its league place and three squares: its match in the window before (with a green, grey or red tab once played), this match’s competition, and its next one; point at a square for the match, click it to open it on Sofascore.
 - BT-346 — Day panel: where the TV tag sits (v0.386.0)

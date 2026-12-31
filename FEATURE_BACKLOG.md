@@ -57,19 +57,6 @@ A batch from the owner (2026-12-31, Claude chat, 24 numbered notes with pictures
 **Tests:** unit: the transfer and its undo, the floor, the day totals before and after. e2e: a 0,9u cash-out covered from a 1,50 banked win gives "Even · covered 0,1u" and a banked win at 1.40.
 **Estimate:** build ~50 min · suite ~3 min
 
-### BT-348 — A day's list: the part of a rollover that is played that day comes first, highlighted
-**In short:** On a day's list of bets, a rollover shows the bet that is actually on that day first and bright, and its other bets after it, muted.
-**Batch:** E
-**Why (owner, 2026-12-31, note 10, "actual bets happening that day on rollovers should be highlighted and placed first"):** the picture showed the day list of Tue 29 Dec ("Open in Bets"): "Brunson 6 4q pts + Brighton G ×2 · ROLLOVER · Knicks @ Wizards · Tottenham x Brighton · Tue 29 Dec" and "Flemings 2 4q pts + Man City 2h G", each written first bet first, though only one of the two was played that day (the Brunson bet was from 18 Dec).
-**What:**
-1. Where: the day's list in `DayPanel.tsx` (the one with "Open in Bets") and the day cards that show the same rows.
-2. In a rollover's title, the bets whose game is on that day come first, in the normal bright text; the bets from other days follow, muted, each with its date ("+ Brunson 6 4q pts · 18 Dec").
-3. The game line under it lists that day's game first, in the same way.
-4. The rollover's odds, stake and result do not change, and the Bets page keeps its own order (BT-89).
-**Chosen in Claude chat, not yet confirmed by the owner:** that "placed first" means first inside the rollover's own line (not rollover rows moved to the top of the day); the muted look and the date on the other bets.
-**Tests:** e2e: on the fixture day the rollover reads "Brighton G + Brunson 6 4q pts · 18 Dec" with the second part muted; on the Bets page it still reads in its saved order.
-**Estimate:** build ~25 min · suite ~3 min
-
 ### BT-349 — A "More" bet shows when in the game it was placed
 **In short:** Where a game's bets are listed, a "More" bet also says the time left it was placed at, when that was saved.
 **Batch:** E
