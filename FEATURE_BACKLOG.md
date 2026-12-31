@@ -57,18 +57,6 @@ A batch from the owner (2026-12-31, Claude chat, 24 numbered notes with pictures
 **Tests:** unit: the transfer and its undo, the floor, the day totals before and after. e2e: a 0,9u cash-out covered from a 1,50 banked win gives "Even · covered 0,1u" and a banked win at 1.40.
 **Estimate:** build ~50 min · suite ~3 min
 
-### BT-346 — Day panel: where the TV tag sits
-**In short:** The TV tag moves up beside the game's time when that keeps every column where it is; if it cannot, the game gets a green left edge and the tag goes to the right.
-**Batch:** D
-**Why (owner, 2026-12-31, note 24, "the tv placement is weird here gimme some different options for that label"; shown three drawings, he said "if u can find a way of making the A option not insanely disaligned with everything go with A if not go with B+C"):** the picture showed "22:00 · Heat [2d]" over "[TV] [G2/2] @ Mavericks [3d] · 5 bets": the tag sits under the time beside "G2/2", on the home team's line, where it reads as the Mavericks' own.
-**What:**
-1. A, the one to try first: the tag sits on the first line, right after the time ("22:00 TV"), in a slot of fixed width that every game has, empty when the game is not on TV. "G2/2" stays alone under the time.
-2. A is kept only if all of this holds at the panel's narrowest width: every time starts at the same x, every team name starts at the same x as today, no line wraps, and no game's height changes.
-3. If A fails any of those: B + C together. B: a 3 px green line down the left edge of the game's two lines, no tag at the left. C: the "TV" tag at the right end of the first line, above the "n bets" mark.
-4. Hovering the tag (or the edge) keeps today's text with the channels. The report says which of the two was built and shows a picture of it.
-**Tests:** e2e: with A, the x of the time and of the team names is equal on a TV game and a non-TV game and equal to the stored values; the fallback has its own check.
-**Estimate:** build ~25 min · suite ~3 min
-
 ### BT-347 — Games list: a football match says the competition, the places and each club's three windows
 **In short:** Each club's line in the games list gets its league place and three squares (past window, this one, next), and the competition stands where the "x" was.
 **Batch:** D

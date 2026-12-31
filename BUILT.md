@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-31
+- BT-346 — Day panel: where the TV tag sits (v0.386.0)
+  The TV tag is right after the game’s time now, on the first line, and “G2/2” stands alone under the time; no time, name or line moved for it.
 - BT-345 — Day panel: final scores on a day that is over (v0.385.0)
   On a past day each finished game in the panel’s list shows its final score, the winner’s brighter; a click on it opens the game on Hoops Junkie or Sofascore.
 - The "had" question no longer promises that the WRONG INFO mark goes away by itself (v0.384.1)

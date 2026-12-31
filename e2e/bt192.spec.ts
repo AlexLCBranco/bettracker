@@ -23,12 +23,13 @@ test('BT-192: the marks on two lines, the bet count once across both', async ({ 
   // across both lines: in the middle of the row
   const middle = (r: { y: number; height: number }) => r.y + r.height / 2;
   expect(Math.abs(middle((await game.getByTestId('rail-game-bets').boundingBox())!) - middle(all))).toBeLessThanOrEqual(1.5);
-  // BT-315: the time on the first line, the TV mark under it on the second, their left edges the same; in no team's chips
+  // BT-315, BT-346: the time on the first line, the TV mark right after it; in no team's chips
   const [time, tv] = [(await game.getByTestId('rail-time').boundingBox())!, (await game.getByTestId('rail-tv').boundingBox())!];
   await expect(game.getByTestId('rail-time')).toHaveText('20:30');
   expect(Math.abs(middle(time) - middle(a))).toBeLessThanOrEqual(1);
-  expect(Math.abs(middle(tv) - middle(b))).toBeLessThanOrEqual(1);
-  expect(tv.x).toBeCloseTo(time.x, 0);
+  expect(Math.abs(middle(tv) - middle(a))).toBeLessThanOrEqual(1);
+  expect(tv.x).toBeGreaterThanOrEqual(time.x + time.width);
+  expect(tv.x + tv.width).toBeLessThanOrEqual(a.x);
   await expect(page.getByTestId('rail-team').getByTestId('rail-tv')).toHaveCount(0);
   await expect(page.getByTestId('rail-tv')).toHaveCount(1);
   const football = page.getByTestId('rail-game').filter({ hasText: 'Wolverhampton' });
