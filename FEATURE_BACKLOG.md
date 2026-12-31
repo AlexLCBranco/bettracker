@@ -30,6 +30,55 @@ A batch from the owner (2026-12-29, Claude chat, 27 numbered notes with pictures
 
 A batch from the owner (2026-12-31, Claude chat, 24 numbered notes with pictures of his live apps; the bettracker ones are below, each with its number in that list). His words are in quotes. Pictures are not in the repo: what they showed is written in each item. Choices he made in the chat are written as decided; what Claude chat chose alone is under "Chosen in Claude chat, not yet confirmed by the owner" in the item.
 
+A batch from the owner (2026-12-31, Claude chat, afternoon): he was logging bets already played onto an H$ mission ("Old Book", 29/12 to 05/01, "bet H$ 2000 on any sport for a H$ 1000 bonus", six bets) and said what was missing as he went. His words are in quotes. Pictures are not in the repo: what they showed is written in each item. Read against `main` at v0.391.0. He builds BT-354 first: "i need the hypothetical bonus to make the pps so ill build these before continuing".
+
+### BT-354 — Hypothetical bonus: an H$ mission can pay in bonus, to make PPs with
+**In short:** A hypothetical mission's reward can be hypothetical bonus instead of H$ cash, with its own balance inside the H$ wallet, and an H$ PP batch can be played on it.
+**Batch:** G
+**Why (owner, 2026-12-31, Claude chat, "i was supposed to get the prize in hypothetical bonuses"):** he claimed the mission and H$ 1.000,00 went into the H$ wallet as plain money (picture: the wallet box, "R$ – · Bonus – · H$ 1.000,00"). A book pays this kind of mission in bonus, and he plays that bonus on PPs. Today there is no such money: `MONEY` is real, bonus, hypothetical; the mission window locks the reward of a hypothetical mission to H$ (`MissionForm.tsx`, "A hypothetical mission pays in H$") and `src/lib/missions.ts` forces it on save; everything a claimed bonus can do (`src/lib/missionBonus.ts`, `paidBonus`) asks for `rewardMoney === 'bonus'`.
+**What:**
+1. The mission window, on a hypothetical mission: "Reward money" is no longer locked. Two choices: H$ and Hypothetical bonus. Missions already saved stay on H$.
+2. Claim puts the reward in as hypothetical bonus at the mission's book; "Undo claim" takes it out. A mission already claimed in H$ (his is) is moved by: Undo claim, edit the reward money, Claim. That path must work and is in the tests.
+3. It behaves as B$ does, in H$: a bet or PP played on it pays without the stake (BT-33's rules), "only on this game" (BT-311) is offered, and in the mission Stats it is "not yet played" until played, then worth what it paid, never its face value (BT-309).
+4. PPs: on an H$ batch, "Bonus from mission…" offers the claimed hypothetical bonuses at that book, and the batch is then paid from that balance. An H$ batch with a bonus typed by hand and no mission stays the rehearsal it is today and touches no balance.
+5. Where the balance shows (owner: "inside the hypothetical thing"): in the H$ column of the wallet box and of the Bankroll page, as a second line under the H$ amount, "H$ 1.000,00 bonus". Never a fourth column.
+6. Hypothetical bonus is never in an R$ or B$ balance, total, record or CSV, exactly as H$ is apart today (BT-14); the JSON backup carries it both ways.
+7. How it is stored (a fourth money type, or a mark on H$ money) is the builder's choice, as long as point 6 holds and old data reads unchanged.
+**Chosen in Claude chat, not yet confirmed by the owner:** the name "Hypothetical bonus" and the line's wording; that single bets, not only PPs, can be played on it; that a hand-typed bonus on an H$ batch stays a rehearsal; the Undo claim route of point 2 instead of an automatic move.
+**Tests:** unit: the claim's entry and its undo; the balance apart from H$, R$ and B$; a bonus bet's pay without the stake; `bonusChoices` offers it to an H$ batch only. e2e: an H$ mission set to Hypothetical bonus, claimed, shows "H$ 1.000,00 bonus" under the H$ amount; a mission claimed in H$ moved by Undo claim, edit, Claim; an H$ PP batch takes it from "Bonus from mission…" and the balance goes down.
+
+### BT-355 — Settings: show or hide the hypothetical wallet
+**In short:** A switch in Settings; off, as it starts, the wallet box shows only R$ and Bonus.
+**Batch:** G
+**Why (owner, 2026-12-31, Claude chat, "the hyothetical wallet shouldnt even show here normally so put that in settings as like a hide/show a hypothetical wallet"):** same picture as BT-354: the box at the top of every page has an H$ column beside R$ and Bonus. Settings has nothing about hypothetical money today.
+**What:**
+1. Settings: "Show the hypothetical wallet", off for him from the day it ships.
+2. Off: the H$ column, with BT-354's bonus line, is not in the wallet box (`BankrollBar`, in the header and as the home tile). On: as today.
+3. It only hides that column. H$ bets, missions, PPs, the Bankroll page and every figure stay as they are, and nothing is deleted.
+**Chosen in Claude chat, not yet confirmed by the owner:** that it hides the wallet box only, not the H$ section of the Bankroll page.
+**Tests:** e2e: off, the box has no H$ column on any page; on, it is back with the same amounts.
+
+### BT-356 — A mission's own plus/minus on its card
+**In short:** Each mission card says what its bets made, and what that is with the bonus.
+**Batch:** H
+**Why (owner, 2026-12-31, Claude chat, "wheres the +- of the mision"):** picture: the "Old Book" card, Done, six bets, each with its own result (+434,29, −225,13, −151,97, −348,03, +415,00, +490,00) and no sum. The figures exist only in the Stats block at the bottom of the page, as totals and by system and book ("Bets' net", "Plus/minus with the bonus").
+**What:**
+1. Where: `MissionCard` in `src/app/(app)/missions/page.tsx`, on the line with the progress. For his card: "Bets +H$ 614,16" and, once claimed, "with the bonus +H$ 1.614,16".
+2. The same figures as the Stats block, from the same code (`src/lib/missionStats.ts`), so the two never disagree: settled bets only, a bonus not yet played is not added and is said as there.
+3. Green above zero, red below, as the rows are.
+**Tests:** unit: his six bets give +614,16, and +1.614,16 with an H$ 1.000 reward claimed. e2e: the card shows both, and only the first before the claim.
+
+### BT-357 — A mission's bets say the game and what happened
+**In short:** Each bet on a mission card shows its game and the real number, "Jenkins 20 pts · had 15".
+**Batch:** H
+**Why (owner, 2026-12-31, Claude chat, "these gotta have more detail like the game and the result like oh jenkins had 15 pts"):** picture: the six rows, "30/12 · Jenkins 6 ass", "Jenkins 20 pts", "Hart 8 ass", "Brunson 8 ass", "Dybantsa 10 2h pts", "Maxey 3 2h ass", with nothing else. Every leg already has `game` and `actual` (BT-27); the row (`row` in `src/components/MissionBets.tsx`) prints only the bet's name.
+**What:**
+1. Under the name, a grey line: the game, then what happened ("76ers vs Suns · had 4"). A score for a bet on a game ("111-112"). A part left empty is left out; both empty, no line.
+2. A combination: one such line per leg.
+3. A settled bet with nothing in `actual`: a small "+ result" on the row opens the box the bet window already has for it, so it is typed there without opening the bet.
+**Chosen in Claude chat, not yet confirmed by the owner:** point 3, and the line's wording.
+**Tests:** e2e: a settled bet with a game and "15" shows both; one with neither shows no line; "+ result" saves and the line appears.
+
 ### BT-343 — "STAT CHANGED": the scorer corrected a number after the bet
 **In short:** A bet whose starting number was true when it was placed and was corrected later gets a STAT CHANGED chip, the corrected need, and its own line in "Bad information".
 **Batch:** C
