@@ -57,19 +57,6 @@ A batch from the owner (2026-12-31, Claude chat, 24 numbered notes with pictures
 **Tests:** unit: the transfer and its undo, the floor, the day totals before and after. e2e: a 0,9u cash-out covered from a 1,50 banked win gives "Even · covered 0,1u" and a banked win at 1.40.
 **Estimate:** build ~50 min · suite ~3 min
 
-### BT-350 — Spot note: loud for any record, not only a losing one
-**In short:** The note about the open bet's spot is as loud when the spot is winning or even as when it is losing.
-**Batch:** E
-**Why (owner, 2026-12-31, note 6, "not just if im losing but any record really like from 0-10 5-5 and 10-0"):** the picture was the backlog line "BT-335: loud warning on a spot you keep losing". BT-335 turns the note red with "You fall for it every time. STOP." only when the spot wins less than its odds need.
-**What:**
-1. Where: the spot note of BT-335, in the right-hand panel and in the bet window.
-2. Three loud states from the same start as today (5 settled picks in the last 30 days), each with the record in big figures: red when the spot wins less than its odds need ("0–10 · You fall for it every time. STOP."); green when it wins more ("10–0 · This spot pays."); amber when it is about level ("5–5 · Coin flip.").
-3. Under 5 settled picks the record still shows, quietly, as today.
-4. It never stops a save.
-**Chosen in Claude chat, not yet confirmed by the owner:** the green and amber wording; "about level" = within 5 points of the win rate the odds need.
-**Tests:** unit: the three states at 0–10, 5–5 and 10–0 for given odds, and "about level". e2e: a winning spot shows the green note in the bet window.
-**Estimate:** build ~20 min · suite ~3 min
-
 ### BT-351 — Narrow windows and split screen
 **In short:** Every page of bettracker stays usable in a half-screen window.
 **Batch:** F

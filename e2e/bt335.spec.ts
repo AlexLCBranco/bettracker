@@ -13,18 +13,19 @@ test('BT-335: 1–7 on a spot is said in red in the rail and in the bet window, 
   for (const [i, r] of ['won', 'lost', 'lost', 'lost', 'lost', 'lost', 'lost', 'lost'].entries()) await make(i + 1, r, bad);
   for (let i = 1; i <= 4; i++) await make(i, 'lost', fine);
   const open = await make(9, 'pending', bad, DAY);
-  const said = 'You are 1–7 on this in the last 30 days at average odds 1.20. You fall for it every time. STOP.';
+  const said = '1–7 · You fall for it every time. STOP.';
 
   await page.goto('/');
   await page.locator(`tr[data-key="bet:${open.id}"] [data-col=profit]`).click();
   const line = page.locator('[data-testid=rail-record][data-kind=spot]');
-  await expect(line).toHaveAttribute('data-bad', 'true');
+  await expect(line).toHaveAttribute('data-state', 'bad');
   await expect(line).toContainText('last 30 days');
   await expect(line.getByTestId('rail-record-bets')).toHaveText('8 picks');
   await expect(line).toContainText('1–7');
   await expect(line).toContainText('12.5%');
   await expect(line.getByTestId('rail-record-bet')).toHaveCount(5);
-  await expect(line.getByTestId('spot-warning')).toHaveText(said);
+  await expect(line.getByTestId('spot-says')).toHaveText(said);
+  await expect(line.getByTestId('spot-warning')).toContainText('at average odds 1.20');
   if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-335-rail.png` });
   await line.getByTestId('rail-record-bets').click();
   await expect(page.getByTestId('bets-popup-line')).toHaveCount(8);

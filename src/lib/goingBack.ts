@@ -193,7 +193,7 @@ export interface GoingNote {
   /** "Sengun 2 pts and Sengun 4 pts". */
   won: string;
   record: { won: number; lost: number; nets: RecordNet[] } | null;
-  /** A losing record, by the spot warning's own rule (BT-335): enough of them, won less often than their odds need. */
+  /** A losing record: enough of them (BT-335's number), won less often than their odds need (`isBadSpot`; no "level", unlike a spot's note). */
   bad: boolean;
 }
 

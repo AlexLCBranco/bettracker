@@ -8,7 +8,7 @@ import { formatMoney, formatOdds, MONEY_SYMBOL } from '@/lib/money';
 import { MONEY_SCOPE_LABEL } from '@/lib/scope';
 import { formatDate, todayISO } from '@/lib/dates';
 import { pickName, picksBehind, pickTone, RECENT_DAYS, spotPicks } from '@/lib/spotRecord';
-import { spotsNow, warningText } from '@/lib/spotWarning';
+import { spotsNow } from '@/lib/spotWarning';
 import { formatPercent } from '@/lib/stats';
 import type { Tone } from '@/lib/tone';
 import type { Bet } from '@/lib/types';
@@ -19,7 +19,7 @@ import { BetsPopup } from './BetsPopup';
 import { useMoneyScope } from './Money';
 import { MONEY_TEXT } from './moneyStyle';
 import { useJudged } from './BadInfo';
-import { WARNING } from './SpotWarning';
+import { SPOT_TEXT, SpotNote } from './SpotWarning';
 import { betsOfKey, useOpenRow } from './useOpenLadder';
 import { useView } from './useView';
 
@@ -60,14 +60,14 @@ export function MarketRecords({ row, bets: shown, onOpen }: { row: BetRow; bets:
       {spots.map((s) => {
         const some = s.picks.length > 0;
         const toggle = () => setPicked(spot === s ? null : { row: on, line: s.key });
-        const tone = s.bad ? 'text-red-400' : '';
+        const tone = s.state ? SPOT_TEXT[s.state] : '';
         return (
           <div
             key={s.key}
             className={some ? `cursor-pointer rounded hover:bg-zinc-800/60 ${spot === s ? 'bg-zinc-800/60' : ''}` : undefined}
             data-testid="rail-record"
             data-kind="spot"
-            data-bad={s.bad || undefined}
+            data-state={s.state ?? undefined}
             data-figure={some ? `rail|${s.key}` : undefined}
             onClick={some ? (e) => !(e.target as HTMLElement).closest('a, button') && toggle() : undefined}
           >
@@ -81,18 +81,17 @@ export function MarketRecords({ row, bets: shown, onOpen }: { row: BetRow; bets:
                 <button type="button" title="Show the picks behind it" aria-haspopup="dialog" aria-expanded={spot === s} onClick={toggle} data-testid="rail-record-bets">
                   {count(s.picks.length)}
                 </button>
-                <span className={tone || 'text-zinc-200'} title="Won – lost">
-                  {s.record.won}–{s.record.lost}
-                </span>
+                {/* said in big under it once it is said out loud */}
+                {!s.state && (
+                  <span className="text-zinc-200" title="Won – lost">
+                    {s.record.won}–{s.record.lost}
+                  </span>
+                )}
                 <span title="Won / (won + lost)">{formatPercent(s.record.winRate)}</span>
                 <Squares last={s.picks.slice(0, LAST).map((p) => ({ key: p.row, tone: pickTone(p), name: pickName(p, names), odds: p.leg.odds ?? 0, date: p.date }))} open={open} />
               </div>
             )}
-            {s.bad && (
-              <p className={`mt-0.5 ${WARNING}`} data-testid="spot-warning">
-                {warningText(s.record)}
-              </p>
-            )}
+            <SpotNote of={s} className="mt-1" />
           </div>
         );
       })}

@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-31
+- BT-350 — Spot note: loud for any record, not only a losing one (v0.390.0)
+  From 5 settled picks in 30 days the note on a bet’s spot has the record in big figures: red "You fall for it every time. STOP.", green "This spot pays." or amber "Coin flip." (within 5 points of what the odds need).
 - BT-349 — A "More" bet shows when in the game it was placed (v0.389.0)
   In the pop-up of a game’s bets a "More" bet says "5 min left in 3Q" when you typed it, else "about Q3 4:12" when the app knows it, or "about 24 min played" from "Min coming in"; with none of those, nothing.
 - BT-348 — A day's list: the part of a rollover that is played that day comes first, highlighted (v0.388.0)
