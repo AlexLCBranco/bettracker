@@ -22,6 +22,8 @@ test('BT-312: a bet saved "For mission…" leaves the Bets page as it was, fills
   await (await viewMenu(page)).getByRole('radio', { name: 'Hypothetical H$' }).click();
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('stats')).toBeVisible();
+  // the bets are loaded, or the figures read are the empty page's
+  await expect(page.getByTestId("bet-row")).toHaveCount(1);
   const before = await header(page);
 
   await page.keyboard.press('n');
