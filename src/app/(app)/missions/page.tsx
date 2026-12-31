@@ -18,7 +18,7 @@ import { formatDate, todayISO } from '@/lib/dates';
 import { betLabel } from '@/lib/dutch';
 import { byDue, conditionsText, notCounting, countsText, dueText, lossBackText, missionProgress, onlyText, ownDeposits, progressText, rewardOf, rewardText, STATE_LABEL, timeLeftText, type Mission, type MissionInput, type MissionProgress, type MissionState } from '@/lib/missions';
 import { TIER_LABEL, type BuildDraft, type System } from '@/lib/missionBuild';
-import { cardSystems, isFinished } from '@/lib/missionStats';
+import { cardMoney, cardSystems, isFinished, missionRuns, type CardAmount, type MissionRun } from '@/lib/missionStats';
 import { systemText } from '@/lib/missionSystem';
 import { formatMoney, formatOdds, ownProfit, profitMoney } from '@/lib/money';
 import { RESULT_LABEL, type Bet } from '@/lib/types';
@@ -34,7 +34,7 @@ const STATE_STYLE: Record<MissionState, string> = {
 const STATE_ORDER: MissionState[] = ['done', 'waiting', 'active'];
 
 export default function MissionsPage() {
-  const { missions, allBets: bets, entries, loaded, saveMission, notify } = useApp();
+  const { missions, allBets: bets, entries, batches, loaded, saveMission, notify } = useApp();
   const [form, setForm] = useState<{ edit?: Mission; key: number } | null>(null);
   // BT-306: the mission whose bets are being built, and the picks as each builder was left (the server has them a moment later)
   const [building, setBuilding] = useState<string | null>(null);
@@ -57,6 +57,8 @@ export default function MissionsPage() {
         .sort((a, b) => STATE_ORDER.indexOf(a.p.state) - STATE_ORDER.indexOf(b.p.state) || (a.p.state === 'active' ? byDue(a.p, b.p) : b.p.daysLeft - a.p.daysLeft)),
     [missions, bets, today, deposits, now],
   );
+  // BT-356: the runs of the Stats tab, so that a card and the Stats say the same
+  const runs = useMemo(() => new Map(missionRuns(missions, bets, today, entries, missions, batches, now).map((r) => [r.mission.id, r])), [missions, bets, today, entries, batches, now]);
   const going = rows.filter((r) => !isFinished(r.p.state));
   const over = rows.filter((r) => isFinished(r.p.state)).sort((a, b) => b.m.endDate.localeCompare(a.m.endDate) || b.m.createdAt.localeCompare(a.m.createdAt));
   const openCard = (id: string) => {
@@ -67,7 +69,7 @@ export default function MissionsPage() {
   const cards = (list: typeof rows, testId: string) => (
     <div className="grid gap-3 xl:grid-cols-2" data-testid={testId}>
       {list.map(({ m, p }) => (
-        <MissionCard key={m.id} m={m} p={p} today={today} found={found === m.id} onEdit={() => setForm({ edit: m, key: Date.now() })} onBuild={() => setBuilding(m.id)} />
+        <MissionCard key={m.id} m={m} p={p} run={runs.get(m.id)} today={today} found={found === m.id} onEdit={() => setForm({ edit: m, key: Date.now() })} onBuild={() => setBuilding(m.id)} />
       ))}
     </div>
   );
@@ -136,7 +138,37 @@ export default function MissionsPage() {
 
 const betLine = (b: Bet) => `${formatDate(b.placedDate).slice(0, 5)} · ${(b.betText || betLabel(b) || 'bet').slice(0, 70)}`;
 
-function MissionCard({ m, p, today, found, onEdit, onBuild }: { m: Mission; p: MissionProgress<Bet>; today: string; found: boolean; onEdit(): void; onBuild(): void }) {
+const Signed = ({ of }: { of: CardAmount[] }) =>
+  of.map(({ money, amount }) => (
+    <b key={money} className={`ml-1 whitespace-nowrap ${amount > 0 ? 'text-emerald-400' : amount < 0 ? 'text-red-400' : 'text-zinc-100'}`}>
+      {formatMoney(amount, money, true)}
+    </b>
+  ));
+
+/** BT-356: "Bets +H$ 614,16 · with the bonus +H$ 1.614,16". A bonus not played yet is said by the bonus's own line. */
+function CardMoney({ run }: { run: MissionRun }) {
+  const { net, plus } = cardMoney(run);
+  if (!net && !plus) return null;
+  return (
+    <span className="tabular-nums text-zinc-400" title="What its settled bets made, as in the Stats. A bet that counts for two missions is added once, on one of them." data-testid="mission-net">
+      {net && (
+        <span data-testid="mission-net-bets">
+          Bets
+          <Signed of={net} />
+        </span>
+      )}
+      {net && plus && ' · '}
+      {plus && (
+        <span data-testid="mission-net-plus">
+          with the bonus
+          <Signed of={plus} />
+        </span>
+      )}
+    </span>
+  );
+}
+
+function MissionCard({ m, p, run: stats, today, found, onEdit, onBuild }: { m: Mission; p: MissionProgress<Bet>; run: MissionRun | undefined; today: string; found: boolean; onEdit(): void; onBuild(): void }) {
   const { allBets: bets, saveMission, removeMission, claimMission, unclaimMission, remove, undoGroup, notify } = useApp();
   // BT-312: its bets are nowhere else, so the list is open
   const hypo = m.counts === 'hypothetical';
@@ -271,6 +303,7 @@ function MissionCard({ m, p, today, found, onEdit, onBuild }: { m: Mission; p: M
             {p.keepToday && <span className="text-amber-300"> · bet today to keep it</span>}
             {p.state !== 'claimed' && ` · ${timeLeftText(p, m, today)}`}
           </span>
+          {stats && m.targetKind !== 'deposit' && <CardMoney run={stats} />}
           {m.targetKind !== 'deposit' && (
             <button className="text-zinc-400 hover:text-white" aria-expanded={open} onClick={() => setOpen((o) => !o)} data-testid="mission-bets-toggle">
               {open ? '▾' : '▸'} {p.bets.length} {p.bets.length === 1 ? 'bet counts' : 'bets count'}

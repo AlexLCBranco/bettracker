@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { comboKey, type LoggedSystem, type MissionPick, type PickTier, type System } from '@/lib/missionBuild';
 import { combosOf } from '@/lib/missionSystem';
 import { validateMission, type Mission } from '@/lib/missions';
-import { bestAndWorst, cardSystems, isFinished, missionBooks, missionLostByOne, missionPoints, missionRuns, missionsBetween, missionTiers, missionTotal, orderRows, systemStats } from '@/lib/missionStats';
+import { bestAndWorst, cardMoney, cardSystems, isFinished, missionBooks, missionLostByOne, missionPoints, missionRuns, missionsBetween, missionTiers, missionTotal, orderRows, systemStats } from '@/lib/missionStats';
 import type { Bet, Result } from '@/lib/types';
 import { validateBatch, type PPBatch } from '@/lib/pp';
 import { bet, leg } from './helpers';
@@ -56,6 +56,25 @@ describe('the money', () => {
     expect(missionTotal(missionRuns([m1], [], TODAY))).toMatchObject({ unplayed: 25, plus: null });
     // a reward in real money is itself
     expect(missionTotal(missionRuns([mission('A', { claimEntryId: 'e', rewardMoney: 'real' })], [], TODAY))).toMatchObject({ paid: { real: 25 }, unplayed: 0, plus: { real: 25 } });
+  });
+
+  it("BT-356: a card's own plus/minus is the Stats' line of that mission alone", () => {
+    const hypo = (over: Record<string, unknown> = {}) => mission('H', { counts: 'hypothetical', rewardMoney: 'hypothetical', rewardAmount: 1000, ...over });
+    // his six bets on the "Old Book" card
+    const six = ([['won', 434.29], ['lost', 225.13], ['lost', 151.97], ['lost', 348.03], ['won', 415], ['won', 490]] as const).map(([result, x], i) =>
+      bet({ id: `h${i}`, money: 'hypothetical', stake: x, odds: 2, result, placedDate: '2026-12-02', source: { kind: 'mission', mission: 'H' } }),
+    );
+    const said = (m: Mission, bets: Bet[], batches: PPBatch[] = []) => cardMoney(missionRuns([m], bets, TODAY, [], [m], batches)[0]!);
+    const net = [{ money: 'hypothetical', amount: 614.16 }];
+    expect(said(hypo(), six)).toEqual({ net, plus: null });
+    expect(said(hypo({ claimEntryId: 'e' }), six)).toEqual({ net, plus: [{ money: 'hypothetical', amount: 1614.16 }] });
+    // a bonus counts once it is played
+    expect(said(hypo({ claimEntryId: 'e', hypoBonus: true }), six)).toEqual({ net, plus: null });
+    expect(said(m1, b1)).toEqual({ net: [{ money: 'real', amount: 20 }], plus: null });
+    expect(said(m1, b1, [batch('A', 'won')])).toEqual({ net: [{ money: 'real', amount: 20 }], plus: [{ money: 'real', amount: 70 }] });
+    // open bets say nothing yet; even is 0 in the mission's own money
+    expect(said(hypo(), six.map((b) => ({ ...b, result: 'pending' as const })))).toEqual({ net: null, plus: null });
+    expect(said(hypo(), [six[4]!, { ...six[4]!, id: 'x', result: 'lost' }])).toEqual({ net: [{ money: 'hypothetical', amount: 0 }], plus: null });
   });
 
   it('per system, best plus/minus first; a heading orders by it', () => {

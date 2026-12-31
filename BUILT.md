@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-31
+- BT-356 — A mission's own plus/minus on its card (v0.395.0)
+  Each mission card says "Bets +H$ 614,16" and, once the reward is claimed, "with the bonus +H$ 1.614,16", the same figures as the Stats tab.
 - BT-355 — Settings: show or hide the hypothetical wallet (v0.394.0)
   Settings has "Show the hypothetical wallet", off as it starts: the wallet box shows only R$ and Bonus, and your H$ balance stays on the Bankroll page.
 - BT-354 — Hypothetical bonus: an H$ mission can pay in bonus, to make PPs with (v0.393.0)

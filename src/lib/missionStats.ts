@@ -133,6 +133,23 @@ function figures(parts: Part[]): MissionFigures {
 
 export const missionTotal = (runs: MissionRun[]): MissionFigures => figures(runs.map(whole));
 
+/** A plus/minus as a card says it: one amount per kind of money, never added up; the mission's own kind when it is 0. */
+export interface CardAmount {
+  money: NetMoney;
+  amount: number;
+}
+
+/** BT-356: a mission's own line of the Stats, for its card. `net` null: no bet settled; `plus` null: no reward claimed, or a bonus not played yet. */
+export function cardMoney(run: MissionRun): { net: CardAmount[] | null; plus: CardAmount[] | null } {
+  const f = missionTotal([run]);
+  const own: NetMoney = run.mission.counts === 'hypothetical' ? 'hypothetical' : 'real';
+  const amounts = (of: Record<NetMoney, number>): CardAmount[] => {
+    const some = (['real', 'hypothetical'] as const).filter((m) => of[m]);
+    return (some.length ? some : [own]).map((money) => ({ money, amount: of[money] }));
+  };
+  return { net: f.net && amounts(f.net), plus: f.paid && f.plus && amounts(f.plus) };
+}
+
 export interface SystemRow extends MissionFigures {
   key: System | 'none';
   label: string;

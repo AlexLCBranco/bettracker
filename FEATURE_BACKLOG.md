@@ -32,16 +32,6 @@ A batch from the owner (2026-12-31, Claude chat, 24 numbered notes with pictures
 
 A batch from the owner (2026-12-31, Claude chat, afternoon): he was logging bets already played onto an H$ mission ("Old Book", 29/12 to 05/01, "bet H$ 2000 on any sport for a H$ 1000 bonus", six bets) and said what was missing as he went. His words are in quotes. Pictures are not in the repo: what they showed is written in each item. Read against `main` at v0.391.0. He builds BT-354 first: "i need the hypothetical bonus to make the pps so ill build these before continuing".
 
-### BT-356 — A mission's own plus/minus on its card
-**In short:** Each mission card says what its bets made, and what that is with the bonus.
-**Batch:** H
-**Why (owner, 2026-12-31, Claude chat, "wheres the +- of the mision"):** picture: the "Old Book" card, Done, six bets, each with its own result (+434,29, −225,13, −151,97, −348,03, +415,00, +490,00) and no sum. The figures exist only in the Stats block at the bottom of the page, as totals and by system and book ("Bets' net", "Plus/minus with the bonus").
-**What:**
-1. Where: `MissionCard` in `src/app/(app)/missions/page.tsx`, on the line with the progress. For his card: "Bets +H$ 614,16" and, once claimed, "with the bonus +H$ 1.614,16".
-2. The same figures as the Stats block, from the same code (`src/lib/missionStats.ts`), so the two never disagree: settled bets only, a bonus not yet played is not added and is said as there.
-3. Green above zero, red below, as the rows are.
-**Tests:** unit: his six bets give +614,16, and +1.614,16 with an H$ 1.000 reward claimed. e2e: the card shows both, and only the first before the claim.
-
 ### BT-357 — A mission's bets say the game and what happened
 **In short:** Each bet on a mission card shows its game and the real number, "Jenkins 20 pts · had 15".
 **Batch:** H
