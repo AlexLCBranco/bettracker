@@ -49,6 +49,8 @@ import { pairInputs, tied } from '@/lib/twice';
 import { ladderSource } from '@/lib/ladderStart';
 import { dutchOnRung, firstSplitPatch } from '@/lib/ladderDutch';
 import { betLabel } from '@/lib/dutch';
+import { missionsFor } from '@/lib/missions';
+import { ForMission } from './ForMission';
 
 /** Logs a dutch as linked bets in one go: shared fields once, a book per selection, a game and market per leg. */
 export function DutchFormModal() {
@@ -60,7 +62,7 @@ export function DutchFormModal() {
 const CHIPS: Record<PickField, 'games' | 'markets'> = { game: 'games', market: 'markets' };
 
 function Body() {
-  const { dutchForm, bets, defaults, units, appSettings, suggestFor, listFor, createMany, update, remove, closeDutch, notify, notifySaved, undoGroup, shareActuals, nba, saveDutchNote } = useApp();
+  const { dutchForm, bets, allBets, missions, defaults, units, appSettings, suggestFor, listFor, createMany, update, remove, closeDutch, notify, notifySaved, undoGroup, shareActuals, nba, saveDutchNote } = useApp();
   /** BT-12: editing a logged dutch: selections, odds and stakes become editable, splits can be added and removed. */
   const edit = dutchForm!.edit;
   // BT-232: the market is written from the selections until one is typed
@@ -121,6 +123,11 @@ function Body() {
   const [twicePick, setTwicePick] = useState<boolean>();
   const canTwice = !edit && !d.rolloverId && !!d.noBrainer;
   const twiceOn = canTwice && (twicePick ?? true);
+  // BT-352: the mission it is made for, as in the bet window (BT-312); not for a shot's or a ladder's dutch
+  const [forMission, setForMission] = useState('');
+  const offered = !edit && !d.rolloverId && !d.source ? missionsFor(missions, allBets, d.money, todayISO()) : [];
+  const mission = offered.find((m) => m.id === forMission);
+  const apart = mission?.counts === 'hypothetical';
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const first = useRef<HTMLInputElement>(null);
@@ -168,10 +175,10 @@ function Body() {
   const total = numbersOk ? rowsNow.reduce((s, r) => s + r.stake, 0) : NaN;
   const combined = numbersOk ? 1 / d.rows.reduce((s, r) => s + 1 / r.odds, 0) : NaN;
   // BT-116: only a dutch below solo level (1.80) can bank itself when one selection wins; hidden, the tick is off
-  const bankShown = numbersOk && dutchBankable({ combined, money: d.money, rolloverId: d.rolloverId });
+  const bankShown = !apart && numbersOk && dutchBankable({ combined, money: d.money, rolloverId: d.rolloverId });
   // BT-174: a new dutch's tick starts as the setting says until it is clicked
   const bankOn = tickStarts(d.bankOnWin, !edit && appSettings.bankWins);
-  const toSave = { ...d, rows: rowsNow, bankOnWin: bankShown && bankOn };
+  const toSave = { ...d, rows: rowsNow, bankOnWin: bankShown && bankOn, ...(mission ? { source: { kind: 'mission' as const, mission: mission.id } } : {}) };
   const outcomes = !numbersOk ? [] : outcomeTable(
     Math.round(total * 100) / 100,
     stakes,
@@ -211,6 +218,9 @@ function Body() {
     setSaving(true);
     // BT-212: its twin gets the same splits added and removed (an edit of one reaches it by itself)
     const twins = twice.twins(e.bets);
+    // BT-352: a split added to a dutch made for a mission is made for it too
+    const made = e.bets[0]?.source;
+    if (made?.kind === 'mission') for (const c of v.plan.creates) c.source = made;
     const twinOf = (id: string) => twins?.[e.bets.findIndex((b) => b.id === id)]?.id;
     try {
       await shareActuals('Dutch edited', `dutch:${e.dutchId}`, async () => {
@@ -248,7 +258,8 @@ function Body() {
     const after = dutchForm!.onSaved;
     const said = offPlan.said('Dutch added');
     const onSaved = (made: Bet[]) => {
-      notifySaved(made, drop ? 'The original is deleted.' : undefined, said);
+      if (apart) notify(`${said ?? 'Dutch added'}: on the mission's card, not in the bet log`, 'ok', true);
+      else notifySaved(made, drop ? 'The original is deleted.' : undefined, said);
       after?.(made);
     };
     const rung = d.rung;
@@ -413,6 +424,8 @@ function Body() {
             <SituationSelect value={draftOnlyLive(d) ? 'live' : d.situation} onlyLive={draftOnlyLive(d)} onChange={(s) => set('situation', s)} label="Situation" />
           </L>
         </div>
+
+        <ForMission offered={offered} mission={mission} onPick={setForMission} />
 
         <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
           <label className="flex w-fit items-center gap-1.5 text-sm text-zinc-300" title="Marks the whole dutch as a no brainer: its bet cell is highlighted in the table">

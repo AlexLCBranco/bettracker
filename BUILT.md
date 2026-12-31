@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-31
+- BT-352 — Put bets already logged on a mission, from the Missions page (v0.391.0)
+  An H$ mission’s card has "Add logged bets…": tick bets and dutches from your log, type what each has on the mission (or share it evenly), and they are on it already settled, your log untouched; the dutch window has "For mission…" too.
 - BT-350 — Spot note: loud for any record, not only a losing one (v0.390.0)
   From 5 settled picks in 30 days the note on a bet’s spot has the record in big figures: red "You fall for it every time. STOP.", green "This spot pays." or amber "Coin flip." (within 5 points of what the odds need).
 - BT-349 — A "More" bet shows when in the game it was placed (v0.389.0)

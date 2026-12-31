@@ -8,6 +8,7 @@ import { useApp } from '@/components/AppProvider';
 import { BonusReminders, MissionBonusLine } from '@/components/MissionBonus';
 import { HypoMissionBets } from '@/components/MissionBets';
 import { MissionBuilder } from '@/components/MissionBuilder';
+import { MissionCopy } from '@/components/MissionCopy';
 import { MissionForm } from '@/components/MissionForm';
 import { MissionStats } from '@/components/MissionStats';
 import { MONEY_TEXT } from '@/components/moneyStyle';
@@ -146,6 +147,7 @@ function MissionCard({ m, p, today, found, onEdit, onBuild }: { m: Mission; p: M
   const systems = useMemo(() => cardSystems(m, bets), [m, bets]);
   const [shown, setShown] = useState<System | null>(found ? (systems[0]?.system ?? null) : null);
   const [pick, setPick] = useState('');
+  const [copying, setCopying] = useState(false);
   const [busy, setBusy] = useState(false);
   const conditions = conditionsText(m);
   const reward = formatMoney(rewardOf(m, p), m.rewardMoney);
@@ -216,6 +218,12 @@ function MissionCard({ m, p, today, found, onEdit, onBuild }: { m: Mission; p: M
               Build
             </button>
           )}
+          {/* BT-352: an H$ mission only: a copy of a real or bonus bet would be in the log twice */}
+          {hypo && p.state !== 'claimed' && m.targetKind !== 'deposit' && (
+            <button className="btn text-xs" onClick={() => setCopying(true)} title="Put bets and dutches you already logged on this mission, each with its own stake">
+              Add logged bets…
+            </button>
+          )}
           {p.state === 'done' && (
             <button className="btn btn-primary" disabled={busy} onClick={() => void run(() => claimMission(m), `Claimed: ${reward} into the bankroll at ${m.book}`)} title="Put the reward into the bankroll (once; Ctrl+Z undoes)">
               Claim
@@ -234,6 +242,7 @@ function MissionCard({ m, p, today, found, onEdit, onBuild }: { m: Mission; p: M
           </button>
         </div>
       </div>
+      {copying && <MissionCopy mission={m} left={p.left} onClose={() => setCopying(false)} />}
       {deleting && (
         <div className="flex flex-wrap items-center gap-2 rounded border border-red-400/40 px-2 py-1.5 text-xs" role="group" aria-label="Delete mission: its bets" data-testid="mission-ask-delete">
           <span className="text-zinc-200">

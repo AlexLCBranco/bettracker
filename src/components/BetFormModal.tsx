@@ -57,6 +57,7 @@ import { stakeNote, winInfo } from '@/lib/ladderStart';
 import { isWinSource } from '@/lib/betSource';
 import { canGoApart } from '@/lib/missionLog';
 import { missionsFor } from '@/lib/missions';
+import { ForMission } from './ForMission';
 import { useWinNames } from './LadderMoney';
 import { useRouter } from 'next/navigation';
 import { dutchLadderPath, useHiddenLadder } from './useOpenLadder';
@@ -1053,26 +1054,7 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
           </div>
         )}
 
-        {offered.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 text-sm" data-testid="for-mission">
-            <label className="flex min-w-0 items-center gap-2 text-zinc-300">
-              For mission…
-              <select className="field w-80 py-0.5 text-xs" value={mission?.id ?? ''} onChange={(e) => setForMission(e.target.value)} aria-label="For mission">
-                <option value="">None</option>
-                {offered.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {`${m.book} · ${m.task}`}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {apart && (
-              <span className="text-xs text-amber-200" data-testid="for-mission-apart">
-                Kept on the mission&apos;s card: not in the bet log or any total
-              </span>
-            )}
-          </div>
-        )}
+        <ForMission offered={offered} mission={mission} onPick={setForMission} />
 
         <div className="flex flex-wrap items-center gap-x-5 gap-y-1" data-testid="tick-line">
           <label className="flex w-fit items-center gap-1.5 text-sm text-zinc-300" title="Marks the bet as a no brainer: its bet cell is highlighted in the table (X on a selected row)">

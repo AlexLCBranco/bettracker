@@ -103,7 +103,7 @@ export function HypoMissionBets({ mission: m, counting }: { mission: Mission; co
 
   return (
     <div className="space-y-2 border-t border-zinc-800 pt-2 text-xs" data-testid="mission-bets">
-      {counting.length + others.length === 0 && <p className="text-zinc-500">No bet made for it yet: &quot;Build&quot;, or &quot;For mission…&quot; in the bet window.</p>}
+      {counting.length + others.length === 0 && <p className="text-zinc-500">No bet made for it yet: &quot;Add logged bets…&quot;, &quot;Build&quot;, or &quot;For mission…&quot; in the bet or dutch window.</p>}
       <ul className="space-y-0.5">
         {counting.map((b) => row(b, []))}
         {others.map((x) => row(x.bet, x.why))}
