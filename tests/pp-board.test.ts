@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { teamIndex, type NbaSchedule } from '@/lib/boxScore';
 import { DEFAULT_TIERS, validateBatch, type PPTicket } from '@/lib/pp';
-import { addCards, boardState, combineCards, editCard, findGame, gamesOn, learnTeams, MAYBE, moveCards, newBoard, parseCard, parseLines, restoreCard, sameSnapshot, SMALL, splitCard, TRASH, trashCards, unpack, whyLocked, writeGame, type BoardState } from '@/lib/ppBoard';
+import { addCards, boardState, combineCards, editCard, findGame, gamesOn, learnTeams, MAYBE, moveCards, newBoard, parseCard, parseLines, parseTyped, restoreCard, sameSnapshot, SMALL, splitCard, TRASH, trashCards, unpack, whyLocked, writeGame, type BoardState } from '@/lib/ppBoard';
 import { startingScheme } from '@/lib/ppBuilder';
 import { drawSetup, findSetups, pairSmall } from '@/lib/ppSetups';
 
@@ -31,7 +31,13 @@ describe('typing a pick', () => {
     expect(parseLines('Majors 2\nWemby 30 pts @1,87\n\nShots\nAyo 4 ass -136\nMaybe:\nGreen 7 ass', 'shot', T).map((x) => [x.col, x.selection])).toEqual([['major', 'Wemby 30 pts'], ['shot', 'Ayo 4 ass'], [MAYBE, 'Green 7 ass']]);
   });
 
-  it('a card with odds in a tier is a leg; Maybe, a small pick and one with no odds are not', () => {
+  it('"mulling" or "maybe" typed in front of a pick, or alone on a line, is the Mulling column (BT-358)', () => {
+    expect(parseTyped('mulling Maxey 25 pts 2.10', 'shot')).toEqual({ col: MAYBE, selection: 'Maxey 25 pts', odds: 2.1 });
+    expect(parseTyped('Maybe Maxey 25 pts @2.1', 'shot')).toEqual({ col: MAYBE, selection: 'Maxey 25 pts', odds: 2.1 });
+    expect(parseTyped('Maxey 25 pts', 'shot').col).toBe('shot');
+    expect(parseLines('mulling Maxey 25 pts 2.10\nAyo 4 ass\nMulling\nGreen 7 ass', 'shot', T).map((x) => [x.col, x.selection])).toEqual([[MAYBE, 'Maxey 25 pts'], ['shot', 'Ayo 4 ass'], [MAYBE, 'Green 7 ass']]);
+  });
+  it('a card with odds in a tier is a leg; Mulling, a small pick and one with no odds are not', () => {
     const s = add(add(empty, 'shot', ['Ayo 4 ass -136'], ['Bam 8 reb @1.4'], ['Curry 5 threes']), MAYBE, ['Green 7 ass @1.3']);
     expect(s.legs.map((l) => [l.selection, l.tier])).toEqual([['Ayo 4 ass', 'shot']]);
     expect(cols(s)).toEqual(['shot:Ayo 4 ass', 'small:Bam 8 reb', 'shot:Curry 5 threes', 'maybe:Green 7 ass']);

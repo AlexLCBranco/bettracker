@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-31
+- BT-358 — The PP board: "Maybe" becomes "Mulling" and goes first (v0.400.0)
+  The board starts with Mulling (the old Maybe, with its cards), then Small picks, then the tiers; typing "maybe" or "mulling" in front of a pick puts it there. The keys 1, 2, 3 follow the new order.
 - The top bar stays at two lines in half a screen with long balances (v0.399.1)
   In half of the big screen it now shows only your R$ balance and the number of banked wins; click either for the rest.
 - BT-351 — Every page fits a smaller window and split screen (v0.399.0)

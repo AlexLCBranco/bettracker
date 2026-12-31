@@ -51,6 +51,9 @@ test('a new batch opens on its board; picks are typed once and are the legs', as
   await nb.getByRole('button', { name: 'Create' }).click();
   await expect(page).toHaveURL(/\/pp\/[^/?]+\?tab=board/);
 
+  // BT-358: picks are thought over first
+  await expect.poll(() => page.getByTestId('board-col').evaluateAll((all) => all.map((x) => x.getAttribute('aria-label')))).toEqual(['Mulling', 'Small picks', 'Major-major', 'Major', 'PP shot']);
+
   await type(page, 'Major', 'Wemby 30 pts @1,87');
   await type(page, 'PP shot', 'Davion 8 ass -136', 'Cavs ML', 'Bam 8 reb @1.4');
   // the small one waits by itself, and the one with no odds says so
@@ -80,7 +83,7 @@ test('the game is filled in from the schedule; pasted lines follow their heading
   });
   await expect.poll(() => texts(page, 'Major')).toEqual(['Wemby 30 pts @1.87', 'Castle 8 ass @2']);
   expect(await texts(page, 'PP shot')).toEqual(['Cavs ML @1.9', 'Ayo 4 ass @1.74']);
-  expect(await texts(page, 'Maybe')).toEqual(['Green 7 ass @1.89']);
+  expect(await texts(page, 'Mulling')).toEqual(['Green 7 ass @1.89']);
   // typed another way it is written as the schedule does, so both are one game
   await card(page, 'Ayo 4 ass').click({ position: { x: 20, y: 10 } });
   const ed = page.getByTestId('card-editor');
@@ -100,6 +103,16 @@ test('the game is filled in from the schedule; pasted lines follow their heading
   await expect(col(page, 'PP shot').getByTestId('board-game')).toContainText('Cavaliers @ 76ers 2');
 });
 
+test('BT-358: a board saved with cards in Maybe shows them under Mulling; "maybe" in front of a pick sends it there', async ({ page, request, tag }) => {
+  const parked = [{ id: 'p-1', sport: '', game: '', market: '', selection: 'Old 7 ass', odds: 1.9, note: '', parts: [], pile: 'maybe' }];
+  const b = await make(request, tag, [], { board: { parked, tints: {}, line: 1.7 } });
+  await open(page, b.id);
+  await expect.poll(() => texts(page, 'Mulling')).toEqual(['Old 7 ass @1.9']);
+  await type(page, 'PP shot', 'maybe Maxey 25 pts 2.10', 'mulling Ayo 4 ass 1.90');
+  await expect.poll(() => texts(page, 'Mulling')).toEqual(['Old 7 ass @1.9', 'Maxey 25 pts @2.1', 'Ayo 4 ass @1.9']);
+  expect(await texts(page, 'PP shot')).toEqual([]);
+});
+
 test('dragging: to another column, above a card, and onto one to combine; undo and redo', async ({ page, request, tag }) => {
   const b = await make(request, tag, [
     { id: 'l-a', selection: 'Aaa 1', odds: 1.8, tier: 'shot' },
@@ -109,8 +122,8 @@ test('dragging: to another column, above a card, and onto one to combine; undo a
   await open(page, b.id);
   await drag(page, card(page, 'Ccc 1'), card(page, 'Aaa 1'), 0.1);
   await expect.poll(() => texts(page, 'PP shot')).toEqual(['Ccc 1 @2', 'Aaa 1 @1.8', 'Bbb 1 @1.9']);
-  await drag(page, card(page, 'Aaa 1'), col(page, 'Maybe'), 0.8);
-  await expect.poll(() => texts(page, 'Maybe')).toEqual(['Aaa 1 @1.8']);
+  await drag(page, card(page, 'Aaa 1'), col(page, 'Mulling'), 0.8);
+  await expect.poll(() => texts(page, 'Mulling')).toEqual(['Aaa 1 @1.8']);
   await drag(page, card(page, 'Bbb 1'), card(page, 'Ccc 1'), 0.5);
   await expect.poll(() => texts(page, 'PP shot')).toEqual(['Ccc 1 + Bbb 1 @3.8']);
   // the book's own price
@@ -197,11 +210,11 @@ test("the owner's own board: full games are flagged, a setup that works is one c
   await expect(says).toContainText('Nuggets @ Warriors needs 16 of 12 PPs');
   await expect(page.getByText('game too full')).toHaveCount(8);
   await expect(page.getByRole('button', { name: 'Make the PPs' })).toBeDisabled();
-  const setup = page.getByTestId('setup').filter({ hasText: 'to Maybe' }).first();
+  const setup = page.getByTestId('setup').filter({ hasText: 'to Mulling' }).first();
   await expect(setup).toBeVisible({ timeout: 15_000 });
   await setup.click();
   await expect(says).toHaveAttribute('data-ok', 'true');
-  await expect.poll(async () => (await texts(page, 'Maybe')).length).toBeGreaterThan(0);
+  await expect.poll(async () => (await texts(page, 'Mulling')).length).toBeGreaterThan(0);
   await page.screenshot({ path: 'test-results/pp-board.png', fullPage: true });
   const make12 = page.getByRole('button', { name: /^Make \d+ PPs$/ });
   const n = Number((await make12.textContent())!.match(/\d+/)![0]);

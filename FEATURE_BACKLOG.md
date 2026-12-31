@@ -34,18 +34,6 @@ A batch from the owner (2026-12-31, Claude chat, afternoon): he was logging bets
 
 A batch from the owner (2026-12-31, Claude chat, 16:36 to 16:46): he was starting an H$ PP batch on the hypothetical bonus of his "Old Book" mission (BT-354) and said what was missing on the New batch form and the board. His words are in quotes. Pictures are not in the repo: what they showed is written in each item. Read against `main` at v0.396.0.
 
-### BT-358 — The PP board: "Maybe" becomes "Mulling" and goes first
-**In short:** The board's columns start with Mulling (today's Maybe, renamed), then Small picks, then the tiers.
-**Batch:** I
-**Why (owner, 2026-12-31, Claude chat, "small picks deserve that spot so change the maybe to mulling or something and make that the first one and then the small picks is the second"):** picture: the board of an empty batch, columns Small picks, Maybe, Major-major, Major, PP shot. He first wanted the first column called "big board", then settled on this: the first column is where picks are thought over.
-**What:**
-1. The column's name on screen is "Mulling" everywhere it is said (its title, `nameOf`'s fallback, the Plan's "to Maybe", notices, the "?" help, a pick typed with "maybe" in front). Its hint and "does not count" stay.
-2. Order: Mulling, Small picks, then the tiers as now (`columns` in `src/components/pp/Board.tsx`).
-3. Nothing saved changes: the column's id stays `maybe` (`MAYBE` in `src/lib/ppBoard.ts`), so every board already saved reads as before. Typing "maybe …" still lands a pick there, and "mulling …" does too.
-4. `CLAUDE.md`'s PP board rule says "Mulling" where it says "Maybe".
-**Chosen in Claude chat, not yet confirmed by the owner:** the word "Mulling" is his "mulling or something"; that "maybe" stays understood when typed.
-**Tests:** unit: "mulling Maxey 25 pts 2.1" and "maybe …" both land in that column. e2e: a new batch's board shows Mulling, Small picks, Major-major, Major, PP shot in that order; a board saved before with cards in Maybe shows them under Mulling.
-
 ### BT-359 — The PP board takes the pending bets of the bet log
 **In short:** A button on the board lists your pending bets, all ticked, and puts their picks on the board as cards.
 **Batch:** I

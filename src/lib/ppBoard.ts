@@ -1,5 +1,5 @@
 // PP board: the board of a PP batch: every pick is a card in a column, typed once. A card in a tier's column with odds IS a
-// leg of the batch (`legs`); everything else (Maybe, small picks, the trash, a card with no odds yet) is parked in
+// leg of the batch (`legs`); everything else (Mulling, small picks, the trash, a card with no odds yet) is parked in
 // `board.parked` and counts nowhere. `unpack` / `pack` are the one way between the two, so a card is never in both.
 // Which column a pick goes in is the owner's confidence: nothing here decides or suggests it.
 
@@ -12,7 +12,9 @@ import type { SameNames } from './sameNames';
 import { gameTeams, showGame, splitGames } from './tidy';
 import type { Bet } from './types';
 
+/** The first column, "Mulling" on screen (BT-358); its id is the name it had, which every board already saved has. */
 export const MAYBE = 'maybe';
+export const MULLING = 'Mulling';
 export const SMALL = 'small';
 export const TRASH = 'trash';
 /** Under these odds a typed pick waits in Small picks, to be combined (owner, 2026-12-25: "picks are gonna be like 1,7 and up"). */
@@ -65,18 +67,26 @@ export function parseCard(text: string): { selection: string; odds: number } {
 
 export const cardText = (c: Pick<Card, 'selection' | 'odds'>) => [c.selection, c.odds > 1 ? `@${c.odds}` : ''].filter(Boolean).join(' ');
 
+export type TypedPick = { col: string; selection: string; odds: number };
+
+/** A pick typed in a column; "mulling" or "maybe" in front of it sends it to Mulling. */
+export function parseTyped(text: string, col: string): TypedPick {
+  const m = /^\s*(?:mulling|maybe)\b[\s:,-]*(\S.*)$/i.exec(text);
+  return m ? { col: MAYBE, ...parseCard(m[1]!) } : { col, ...parseCard(text) };
+}
+
 /** Lines pasted into a column; a line that is a column's name ("Majors", "Shots 12") sends the ones after it there. */
-export function parseLines(text: string, col: string, tiers: PPTier[]): { col: string; selection: string; odds: number }[] {
+export function parseLines(text: string, col: string, tiers: PPTier[]): TypedPick[] {
   const plain = (s: string) => normalize(s).replace(/[^a-z0-9]+/g, ' ').trim().replace(/s$/, '');
-  const names = new Map<string, string>([['maybe', MAYBE], ['small pick', SMALL], ['small', SMALL]]);
+  const names = new Map<string, string>([['mulling', MAYBE], ['maybe', MAYBE], ['small pick', SMALL], ['small', SMALL]]);
   for (const t of tiers) names.set(plain(t.name), t.id);
   if (tiers.length >= 3) names.set('shot', tiers.at(-1)!.id);
   let to = col;
-  const out: ReturnType<typeof parseLines> = [];
+  const out: TypedPick[] = [];
   for (const line of text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)) {
     const head = names.get(plain(line)) ?? names.get(plain(line.replace(/[\s:(]*\d+\)?\s*$/, '')));
     if (head) to = head;
-    else out.push({ col: to, ...parseCard(line) });
+    else out.push(parseTyped(line, to));
   }
   return out;
 }
@@ -111,7 +121,7 @@ export function trashCards(s: BoardState, tiers: PPTier[], ids: string[]): Board
   });
 }
 
-/** Back to the column it was in; that tier gone since: Maybe. */
+/** Back to the column it was in; that tier gone since: Mulling. */
 export function restoreCard(s: BoardState, tiers: PPTier[], id: string): BoardState {
   return change(s, tiers, (all) => {
     const c = all.find((x) => x.id === id);

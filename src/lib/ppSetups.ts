@@ -47,7 +47,7 @@ export interface Setup {
   seed: number;
   /** The minimum odds it needs, when lower than his. */
   min?: number;
-  /** Shots that would go to Maybe. */
+  /** Shots that would go to Mulling. */
   drop: string[];
 }
 

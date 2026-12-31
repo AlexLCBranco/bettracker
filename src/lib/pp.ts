@@ -104,7 +104,7 @@ export interface PPTicket {
 
 /** PP board: a pick on the board that is not a leg: it counts nowhere. `odds` 0 = none typed yet. */
 export interface ParkedLeg extends Pick<PPLeg, 'id' | 'sport' | 'game' | 'market' | 'selection' | 'odds' | 'note' | 'parts'> {
-  /** "maybe", "small", "trash", or the tier whose column it stands in while it has no odds. */
+  /** "maybe" (Mulling on screen), "small", "trash", or the tier whose column it stands in while it has no odds. */
   pile: string;
   /** In the trash: the column it was in. */
   from?: string;

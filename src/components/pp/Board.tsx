@@ -1,6 +1,6 @@
 'use client';
 
-// PP board: the board of a PP batch: the picks as cards in columns (the batch's tiers, Small picks, Maybe), typed once and
+// PP board: the board of a PP batch: the picks as cards in columns (Mulling, Small picks, the batch's tiers), typed once and
 // dragged about, with the plan on top saying at once whether they make even PPs. The rules are in src/lib/ppBoard.ts and
 // src/lib/ppSetups.ts; a card in a tier's column IS a leg of the batch, so Legs, Build and Tickets have it at once.
 
@@ -28,8 +28,10 @@ import {
   learnTeams,
   MAYBE,
   moveCards,
+  MULLING,
   parseCard,
   parseLines,
+  parseTyped,
   pastLegs,
   restoreCard,
   sameSnapshot,
@@ -132,9 +134,9 @@ export function Board({ batch, save, scheme: outer, steps, setSteps, showPPs }: 
   const searchBox = useRef<HTMLInputElement>(null);
 
   const shot = tiers.at(-1)!;
-  const columns = useMemo(() => [{ id: SMALL, name: 'Small picks' }, { id: MAYBE, name: 'Maybe' }, ...tiers], [tiers]);
-  const nameOf = (col: string) => columns.find((c) => c.id === col)?.name ?? 'Maybe';
-  // a card left in a tier that is gone stands in Maybe
+  const columns = useMemo(() => [{ id: MAYBE, name: MULLING }, { id: SMALL, name: 'Small picks' }, ...tiers], [tiers]);
+  const nameOf = (col: string) => columns.find((c) => c.id === col)?.name ?? MULLING;
+  // a card left in a tier that is gone stands in Mulling
   const colOf = (c: Card) => (c.col === TRASH || columns.some((x) => x.id === c.col) ? c.col : MAYBE);
   const live = cards.filter((c) => c.col !== TRASH);
   const trash = cards.filter((c) => c.col === TRASH);
@@ -615,7 +617,7 @@ export function Board({ batch, save, scheme: outer, steps, setSteps, showPPs }: 
 
   return (
     <div ref={root} className="space-y-3" data-testid="board">
-      <Plan batch={batch} drawn={drawn} scheme={scheme} made={made} showPPs={showPPs} clearPPs={clearPPs} toMaybe={(ids) => !locked(ids) && commit(moveCards(state, tiers, ids, MAYBE), `${plural(ids.length, 'shot')} to Maybe`)} />
+      <Plan batch={batch} drawn={drawn} scheme={scheme} made={made} showPPs={showPPs} clearPPs={clearPPs} toMulling={(ids) => !locked(ids) && commit(moveCards(state, tiers, ids, MAYBE), `${plural(ids.length, 'shot')} to ${MULLING}`)} />
 
       <div className="flex flex-wrap items-center gap-2 text-xs">
         <input
@@ -739,7 +741,7 @@ export function Board({ batch, save, scheme: outer, steps, setSteps, showPPs }: 
                 name={col.name}
                 open={adding === col.id}
                 setOpen={(on) => setAdding((was) => (on ? col.id : was === col.id ? null : was))}
-                onAdd={(text) => add([{ col: col.id, ...parseCard(text) }])}
+                onAdd={(text) => add([parseTyped(text, col.id)])}
                 onLines={(text) => add(parseLines(text, col.id, tiers))}
               />
             </section>
@@ -1005,7 +1007,7 @@ function CardEditor({ card, tint: tintNow, onPP, games, sport, write, find, onSa
 }
 
 /** The plan on top: his numbers, whether the picks make even PPs with them, and the setups that do. */
-function Plan({ batch, drawn: d, scheme, made, showPPs, clearPPs, toMaybe }: { batch: PPBatch; drawn: Drawn; scheme: BatchScheme; made(p: Partial<BatchInput>, used: PPScheme): void; showPPs(): void; clearPPs(): void; toMaybe(ids: string[]): unknown }) {
+function Plan({ batch, drawn: d, scheme, made, showPPs, clearPPs, toMulling }: { batch: PPBatch; drawn: Drawn; scheme: BatchScheme; made(p: Partial<BatchInput>, used: PPScheme): void; showPPs(): void; clearPPs(): void; toMulling(ids: string[]): unknown }) {
   const { notify } = useApp();
   const { s } = scheme;
   const shot = batch.tiers.at(-1)!;
@@ -1033,7 +1035,7 @@ function Plan({ batch, drawn: d, scheme, made, showPPs, clearPPs, toMaybe }: { b
   }
   const use = (x: Setup) => {
     scheme.setS((y) => ({ ...y, count: x.count, shotsPerPPAuto: false, shotsPerPP: x.per, seed: x.seed, ...(x.min != null ? { bandMin: x.min } : {}) }));
-    if (x.drop.length) toMaybe(x.drop);
+    if (x.drop.length) toMulling(x.drop);
   };
   const go = () => {
     const repeats = gen.shotRepeats ? shotPairRepeats({ legs: batch.legs, tiers: batch.tiers, tickets: gen.tickets }) : [];
@@ -1100,10 +1102,10 @@ function Plan({ batch, drawn: d, scheme, made, showPPs, clearPPs, toMaybe }: { b
             setups
               .filter((x) => !now(x))
               .map((x) => (
-                <button key={`${x.count}-${x.per}-${x.min}-${x.drop.length}`} className="chip text-left" data-testid="setup" onClick={() => use(x)} title={x.drop.length ? `To Maybe (the lowest cards of the fullest games): ${x.drop.map((id) => batch.legs.find((l) => l.id === id)?.selection).join(', ')}` : undefined}>
+                <button key={`${x.count}-${x.per}-${x.min}-${x.drop.length}`} className="chip text-left" data-testid="setup" onClick={() => use(x)} title={x.drop.length ? `To ${MULLING} (the lowest cards of the fullest games): ${x.drop.map((id) => batch.legs.find((l) => l.id === id)?.selection).join(', ')}` : undefined}>
                   <b>{x.count} PPs</b> × {x.per} shots, odds {odds2(x.low)}–{odds2(x.high)}
                   {x.min != null && <span className="text-amber-200"> · minimum {x.min}</span>}
-                  {x.drop.length > 0 && <span className="text-amber-200"> · {plural(x.drop.length, 'shot')} to Maybe</span>}
+                  {x.drop.length > 0 && <span className="text-amber-200"> · {plural(x.drop.length, 'shot')} to {MULLING}</span>}
                 </button>
               ))}
         </div>
