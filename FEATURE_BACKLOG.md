@@ -32,6 +32,45 @@ A batch from the owner (2026-12-31, Claude chat, 24 numbered notes with pictures
 
 A batch from the owner (2026-12-31, Claude chat, afternoon): he was logging bets already played onto an H$ mission ("Old Book", 29/12 to 05/01, "bet H$ 2000 on any sport for a H$ 1000 bonus", six bets) and said what was missing as he went. His words are in quotes. Pictures are not in the repo: what they showed is written in each item. Read against `main` at v0.391.0. He builds BT-354 first: "i need the hypothetical bonus to make the pps so ill build these before continuing".
 
+A batch from the owner (2026-12-31, Claude chat, 16:36 to 16:46): he was starting an H$ PP batch on the hypothetical bonus of his "Old Book" mission (BT-354) and said what was missing on the New batch form and the board. His words are in quotes. Pictures are not in the repo: what they showed is written in each item. Read against `main` at v0.396.0.
+
+### BT-358 — The PP board: "Maybe" becomes "Mulling" and goes first
+**In short:** The board's columns start with Mulling (today's Maybe, renamed), then Small picks, then the tiers.
+**Batch:** I
+**Why (owner, 2026-12-31, Claude chat, "small picks deserve that spot so change the maybe to mulling or something and make that the first one and then the small picks is the second"):** picture: the board of an empty batch, columns Small picks, Maybe, Major-major, Major, PP shot. He first wanted the first column called "big board", then settled on this: the first column is where picks are thought over.
+**What:**
+1. The column's name on screen is "Mulling" everywhere it is said (its title, `nameOf`'s fallback, the Plan's "to Maybe", notices, the "?" help, a pick typed with "maybe" in front). Its hint and "does not count" stay.
+2. Order: Mulling, Small picks, then the tiers as now (`columns` in `src/components/pp/Board.tsx`).
+3. Nothing saved changes: the column's id stays `maybe` (`MAYBE` in `src/lib/ppBoard.ts`), so every board already saved reads as before. Typing "maybe …" still lands a pick there, and "mulling …" does too.
+4. `CLAUDE.md`'s PP board rule says "Mulling" where it says "Maybe".
+**Chosen in Claude chat, not yet confirmed by the owner:** the word "Mulling" is his "mulling or something"; that "maybe" stays understood when typed.
+**Tests:** unit: "mulling Maxey 25 pts 2.1" and "maybe …" both land in that column. e2e: a new batch's board shows Mulling, Small picks, Major-major, Major, PP shot in that order; a board saved before with cards in Maybe shows them under Mulling.
+
+### BT-359 — The PP board takes the pending bets of the bet log
+**In short:** A button on the board lists your pending bets, all ticked, and puts their picks on the board as cards.
+**Batch:** I
+**Why (owner, 2026-12-31, Claude chat, "i should get the option of getting all my pending bets on the normal bet log to the board"):** same picture: every column empty, each with "+ Add a pick". Today a pick gets on the board only by typing it; the picks he already bet on are in the log and are typed again.
+**What:**
+1. Where: the board's own bar (beside Undo / Redo / Trash), "From pending bets…". It opens a window listing the pending bets of the log (`bets` of AppProvider: never a mission's own H$ bets, never a planned or skipped bet), every kind of money, newest game day first, each with a tick, all ticked; "All" / "None" on top.
+2. "Add" makes one card per pick: its selection, odds and game, as if typed. A combination is one card per leg (a leg with no odds of its own comes as a card with no odds, which the board already parks). A dutch is one card per split's own pick; a ladder or rollover gives its bets still pending.
+3. Where they land: Mulling (BT-358), since the app never chooses a tier; a pick under the board's line (`board.line`) goes to Small picks, as a typed one does. He drags them from there.
+4. A pick already on the board (same pick by `readPick`: player or team, stat, line, part, game) is listed greyed, unticked, "already on the board", and is not added twice.
+5. Copies only: the bets are not changed, tied or settled from the board, and nothing is saved on them. One undo step of the board takes all the cards off again.
+6. The game is the bet's own text; the board's "only when sure" rule (`findGame`) stays for picks that name none.
+**Chosen in Claude chat:** the list with ticks (owner: "ok"). Not yet confirmed by the owner: every kind of money in the list; one card per leg of a combination; what a dutch and a ladder give.
+**Tests:** unit: the cards made from a solo, a combination, a dutch; a pick on the board is left out; a small one goes to Small picks. e2e: two pending bets and one settled in the log, the window lists the two, one unticked, Add puts one card in Mulling; Ctrl+Z takes it off; the bet is unchanged.
+
+### BT-360 — A new PP batch on a mission's bonus is named after it
+**In short:** Picking a mission in "Bonus from mission" fills the batch's name with it, "Old Book mission bonus 31/12".
+**Batch:** I
+**Why (owner, 2026-12-31, Claude chat, "name of the batch should be something involvbing the mision bonus"):** picture: the New batch form's Name box, empty, showing "Batch 31/12" in grey. The name is always `defaultBatchName` (`src/lib/pp.ts`), whatever pays the batch.
+**What:**
+1. Where: `NewBatch` in `src/app/(app)/pp/page.tsx`. While the Name box was not typed in and a mission is picked in "Bonus from mission", the name shown in grey and saved is "<the mission's book> mission bonus <dd/mm>"; with "none" picked it is "Batch <dd/mm>" again.
+2. A name he typed is never replaced. A batch already made is never renamed, by this or by tying a mission to it later in Build.
+3. Real bonus (B$) and hypothetical bonus alike.
+**Chosen in Claude chat, not yet confirmed by the owner:** the words "<book> mission bonus <date>" (he said only "something involving the mission bonus").
+**Tests:** e2e: New batch at Old Book, Hypothetical, the mission picked: the saved batch is "Old Book mission bonus 31/12"; with a name typed first it keeps the typed one.
+
 ### BT-343 — "STAT CHANGED": the scorer corrected a number after the bet
 **In short:** A bet whose starting number was true when it was placed and was corrected later gets a STAT CHANGED chip, the corrected need, and its own line in "Bad information".
 **Batch:** C
