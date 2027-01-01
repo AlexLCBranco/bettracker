@@ -366,7 +366,7 @@ function Climb({ item, typed, plot, like, action }: { item: LadderItem; typed: R
                   )}
                   {/* BT-280: too many rungs for words: the one pointed at is drawn beside its step */}
                   {!named && draws[i] && (
-                    <span aria-hidden className={`pointer-events-none absolute top-0 z-20 mx-2 hidden w-max max-w-72 rounded-md border border-zinc-600 bg-zinc-950 p-2 ${like ? 'text-lg leading-7' : 'text-xs leading-5'} text-zinc-300 shadow-xl [overflow-wrap:anywhere] group-focus-within:block group-hover:block ${i < n / 2 ? 'left-full' : 'right-full'}`} data-testid="climb-popup">
+                    <span aria-hidden className={`pointer-events-none absolute top-0 z-20 mx-2 hidden w-max max-w-72 rounded-md border border-zinc-600 bg-zinc-950 p-2 ${like ? 'text-lg leading-7' : 'text-xs leading-5'} text-zinc-300 shadow-xl [overflow-wrap:anywhere] [animation:rested_0s_300ms_both] group-focus-within:block group-hover:block ${i < n / 2 ? 'left-full' : 'right-full'}`} data-testid="climb-popup">
                       <span className="mb-1 block text-center">{stepTitle(s)}</span>
                       <RungDrawing draw={draws[i]} />
                       {words?.game && <span className="mt-1 block text-center text-zinc-400">{words.game}</span>}

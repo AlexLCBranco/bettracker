@@ -5,9 +5,9 @@
 // BT-92: the grid fills the window (its weeks share the height) and each day has small buttons at its bottom.
 // BT-91: a click on a day opens its panel on the right (src/components/DayPanel.tsx; BT-119: a drawer over the grid).
 
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, type CSSProperties, type ReactNode } from 'react';
 import { OnlyTag } from './OnlySituation';
-import { barBottom } from './narrow';
+import { clearTop, useRest } from './hoverRule';
 import { useApp } from './AppProvider';
 import { BankedLine, BankedList } from './BankedDay';
 import { BigDayChip } from './BigDay';
@@ -148,8 +148,8 @@ export function CalendarView({ bets, units, month, today, setMonth, fmt, openHre
             const weekNet = w.net == null ? '' : fmt(w.net, true);
             return (
             <div key={w.from} className="contents" role="row">
-              {w.days.map((d, di) => (
-                <DayCell key={d.date} d={d} fmt={fmt} open={() => toggleDay(d.date)} show={() => setOpen(d.date)} note={dayNotes[d.date] ?? ''} isOpen={d.date === open} col={di} />
+              {w.days.map((d) => (
+                <DayCell key={d.date} d={d} fmt={fmt} open={() => toggleDay(d.date)} show={() => setOpen(d.date)} note={dayNotes[d.date] ?? ''} isOpen={d.date === open} />
               ))}
               <button
                 className={`ml-1 flex min-h-0 flex-col items-end justify-center rounded-md border border-zinc-800 bg-zinc-950 px-1.5 text-right ${w.bets + w.ladders ? 'hover:border-zinc-600' : 'cursor-default'}`}
@@ -231,24 +231,14 @@ interface CellProps {
   /** BT-93: the day's note, '' when none. */
   note: string;
   isOpen: boolean;
-  /** The day of the week, 0 = Monday: what opens on a day at the side starts at its own edge, or it would run off the page. */
-  col: number;
 }
 
-function DayCell({ d, fmt, open, show, note, isOpen, col }: CellProps) {
+function DayCell({ d, fmt, open, show, note, isOpen }: CellProps) {
   const fill = d.net == null || d.net === 0 ? '' : (d.net > 0 ? GREEN : RED)[d.strength];
   const settled = d.net != null;
-  // BT-195: pointing at the banked line shows its list in place of the day's tip
-  const [listing, setListing] = useState(false);
-  // BT-351: the day's tip and list open on the side with more room, as the page may be scrolled
-  const [up, setUp] = useState(false);
-  const measure = (e: { currentTarget: Element }) => {
-    const c = e.currentTarget.getBoundingClientRect();
-    setUp(c.top - barBottom() > window.innerHeight - c.bottom);
-  };
-  const upOr = up ? 'bottom-full mb-1' : 'top-full mt-1';
-  const middle = 'left-1/2 -translate-x-1/2';
-  const slimSide = col <= 1 ? 'slim:left-0 slim:translate-x-0' : col >= 5 ? 'slim:left-auto slim:right-0 slim:translate-x-0' : '';
+  // BT-371: the day's figures open from its net and its "4 bets", never from the rest of the day; the banked wins (BT-195) from their own line
+  const { shown: tip, rest, off } = useRest<'day' | 'banked'>();
+  const figures = { onMouseEnter: () => rest('day'), onMouseLeave: off };
   const label = formatDayHeader(d.date);
   const ends = endPieces(d.ends).length;
   const dm = label.replace(/^\w+, /, '');
@@ -260,10 +250,10 @@ function DayCell({ d, fmt, open, show, note, isOpen, col }: CellProps) {
   };
   const btn = 'pointer-events-auto grid h-5 min-w-5 place-items-center rounded px-0.5 text-zinc-500 hover:bg-zinc-800 hover:text-white';
   return (
-    <div className={`group relative min-h-0 ${d.inMonth ? '' : 'opacity-40'}`} role="gridcell" onPointerEnter={measure} data-testid="cal-cell" data-date={d.date}>
+    <div className={`relative min-h-0 ${d.inMonth ? '' : 'opacity-40'}`} role="gridcell" data-testid="cal-cell" data-date={d.date}>
       {/* the whole day opens its panel; the buttons sit above it and never open it too */}
       <button
-        className={`peer flex h-full w-full flex-col items-center justify-center rounded-md border px-1 pb-5 ${fill} ${isOpen ? 'border-sky-400 ring-1 ring-sky-400' : d.isToday ? 'border-zinc-300' : 'border-zinc-800'} hover:border-zinc-500`}
+        className={`flex h-full w-full flex-col items-center justify-center rounded-md border px-1 pb-5 ${fill} ${isOpen ? 'border-sky-400 ring-1 ring-sky-400' : d.isToday ? 'border-zinc-300' : 'border-zinc-800'} hover:border-zinc-500`}
         onClick={open}
         aria-pressed={isOpen}
         aria-label={label}
@@ -287,7 +277,7 @@ function DayCell({ d, fmt, open, show, note, isOpen, col }: CellProps) {
         {ends > 0 && <span className="min-h-0 shrink" style={{ height: ends * 14 }} aria-hidden />}
         {settled && (
           <>
-            <span className={`shrink-0 text-xl font-semibold leading-[22px] tabular-nums ${netTone(d.net)}`} data-testid="cal-net">
+            <span className={`shrink-0 text-xl font-semibold leading-[22px] tabular-nums ${netTone(d.net)}`} {...figures} data-testid="cal-net">
               {fmt(d.net!, true)}
             </span>
           </>
@@ -299,14 +289,14 @@ function DayCell({ d, fmt, open, show, note, isOpen, col }: CellProps) {
               {record(d.wins, d.losses)}
             </span>
           )}{' '}
-          <BankedLine wins={d.banked} className="text-[11px]" testId="cal-banked" onPoint={setListing} />
+          <BankedLine wins={d.banked} className="text-[11px]" testId="cal-banked" onPoint={(on) => (on ? rest('banked') : off())} />
         </span>
       </button>
       {buttons.length > 0 && (
         <div className="pointer-events-none absolute inset-x-1 bottom-1 flex items-center gap-0.5 overflow-hidden" data-testid="cal-buttons">
           {buttons.map((b) =>
             b === 'bets' ? (
-              <button key={b} type="button" className={`${btn} ml-auto text-[11px] tabular-nums`} onClick={open} title={`Show the cards of ${dm}`} aria-label={`${betCountText(d.bets, d.ladders)}, ${dm}: show the cards`} data-testid="cal-btn-bets">
+              <button key={b} type="button" className={`${btn} ml-auto text-[11px] tabular-nums`} onClick={open} {...figures} aria-label={`${betCountText(d.bets, d.ladders)}, ${dm}: show the cards`} data-testid="cal-btn-bets">
                 {betCountText(d.bets, d.ladders)}
               </button>
             ) : b === 'note' ? (
@@ -321,29 +311,42 @@ function DayCell({ d, fmt, open, show, note, isOpen, col }: CellProps) {
           )}
         </div>
       )}
-      {listing && d.banked.length > 0 && (
-        <div
-          className={`pointer-events-none absolute z-20 w-80 rounded-md border border-zinc-700 bg-zinc-900 p-2 text-xs shadow-lg ${col === 0 ? 'left-0' : `${middle} ${slimSide}`} ${upOr}`}
-          role="tooltip"
-          data-testid="cal-banked-list"
-        >
+      {tip === 'banked' && d.banked.length > 0 && (
+        <CellTip className="w-80" testId="cal-banked-list">
           <div className="mb-1 font-medium text-zinc-200">Banked on {label}</div>
           <BankedList wins={d.banked} fmt={fmt} />
-        </div>
+        </CellTip>
       )}
-      {d.bets + d.ladders > 0 && !listing && (
-        <div
-          className={`pointer-events-none absolute z-20 hidden w-52 rounded-md border border-zinc-700 bg-zinc-900 p-2 text-xs shadow-lg peer-hover:block ${middle} ${col === 0 ? 'half:left-0 half:translate-x-0' : slimSide} ${upOr}`}
-          role="tooltip"
-          data-testid="cal-tip"
-        >
+      {tip === 'day' && (
+        <CellTip className="w-52" testId="cal-tip">
           <div className="mb-1 font-medium text-zinc-200">{label}</div>
           <Line k="Wagered" v={fmt(d.wagered)} />
           <Line k="Net" v={settled ? fmt(d.net!, true) : '-'} />
           <Line k="ROI" v={formatPercent(d.roi, true)} />
           <Line k="Bets" v={`${d.bets}${d.pending ? ` (${d.pending} pending)` : ''}`} />
-        </div>
+        </CellTip>
       )}
+    </div>
+  );
+}
+
+/** What opens on a day: the calendar fills the window, so clear of the day and of the ones next to it, where there is room. */
+function CellTip({ className, testId, children }: { className: string; testId: string; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = box.current!;
+    const put = () => {
+      const day = el.parentElement!.getBoundingClientRect();
+      el.style.left = `${Math.max(8, Math.min(day.left + (day.width - el.offsetWidth) / 2, document.documentElement.clientWidth - el.offsetWidth - 8))}px`;
+      el.style.top = `${clearTop(el.parentElement!, el.offsetHeight)}px`;
+    };
+    put();
+    window.addEventListener('scroll', put, true);
+    return () => window.removeEventListener('scroll', put, true);
+  });
+  return (
+    <div ref={box} className={`pointer-events-none fixed z-20 rounded-md border border-zinc-700 bg-zinc-900 p-2 text-xs shadow-lg ${className}`} role="tooltip" data-testid={testId}>
+      {children}
     </div>
   );
 }

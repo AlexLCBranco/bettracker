@@ -146,7 +146,7 @@ test('BT-351: what opens on a day of the calendar stays inside the window, at th
     for (const date of ['2026-10-17', '2026-10-18', '2026-10-19', '2026-10-20']) {
       const day = page.locator(`[data-testid=cal-cell][data-date="${date}"]`);
       await day.scrollIntoViewIfNeeded();
-      await day.hover({ position: { x: 8, y: 30 } });
+      await day.getByTestId('cal-btn-bets').hover();
       const tip = day.getByTestId('cal-tip');
       await expect(tip).toBeVisible();
       const b = (await tip.boundingBox())!;

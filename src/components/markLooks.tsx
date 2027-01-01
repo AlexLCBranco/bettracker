@@ -45,6 +45,12 @@ export const stretchLook = (dates: string[], nth = 0): Look => ({
 });
 export const TV_LOOK: Look = { className: 'rounded-[3px] border border-[#3fb68b] font-semibold text-[#3fb68b]', text: 'TV' };
 
+/** BT-371: the games around this one: three faint dots, which are no text of the line. */
+export const AROUND_LOOK: Look = {
+  className: 'h-[13px] gap-[2px] rounded-[3px] text-zinc-500 hover:bg-zinc-700 hover:text-zinc-100',
+  text: [0, 1, 2].map((i) => <i key={i} className="h-[2px] w-[2px] rounded-full bg-current" />),
+};
+
 /** BT-326: calendarkit's "G2/4" (its .ck-series), and a dot on its corner when he bet an earlier meeting. */
 export const meetingLook = ({ n, of, bet }: { n: number; of: number; bet: boolean }): Look => ({
   className: 'relative rounded-[3px] border border-[#2a2f3a] font-semibold tabular-nums text-[#8b93a3]',

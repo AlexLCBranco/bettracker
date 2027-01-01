@@ -36,9 +36,9 @@ test('BT-272: hover or focus shows the bets, this game’s leg first; a click op
   await expect(popup.locator(`[data-row="bet:${solo.id}"]`)).toContainText('Won');
   if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-272.png` });
 
-  // clear of the chip, no line moved, and it stays under the pointer
-  const [c, p] = [(await chip.boundingBox())!, (await popup.boundingBox())!];
-  expect(p.y >= c.y + c.height || p.y + p.height <= c.y).toBe(true);
+  // beside the panel, no line moved, and it stays under the pointer
+  const [c, p] = [(await page.getByTestId('day-rail').boundingBox())!, (await popup.boundingBox())!];
+  expect(p.x + p.width).toBeLessThanOrEqual(c.x);
   expect(await tops()).toEqual(before);
   await first.hover();
   await page.waitForTimeout(500);

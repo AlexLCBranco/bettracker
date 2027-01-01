@@ -245,7 +245,7 @@ function Day({ bets: saved, date, onDate, game, onGame }: { bets: Bet[]; date: s
                     // BT-272: the keyboard's way to the chip's pop-up, and with ↓ into it
                     onFocus={(e) => {
                       const chip = e.currentTarget.querySelector<HTMLElement>('[data-testid=rail-game-bets]');
-                      if (chip && e.currentTarget.matches(':focus-visible')) popups?.show(chip, { game: g.key, team: '', kind: 'bets' });
+                      if (chip && e.currentTarget.matches(':focus-visible')) popups?.show(chip, { game: g.key, team: '', kind: 'bets' }, true);
                     }}
                     onBlur={() => popups?.leave()}
                     onKeyDown={intoList}
@@ -315,20 +315,12 @@ function DayButton({ href, title, testId, children }: { href: string | undefined
   );
 }
 
-/** `list` (BT-323): pointing at the line, or its number with the keyboard, lists the bets behind it; a click keeps the list. */
+/** `list` (BT-323): resting on the number (never on the line, BT-371), or reaching it with the keyboard, lists the bets behind it; a click keeps the list. */
 function Line({ label, title, testId, list, children }: { label: string; title?: string; testId: string; list?: { kind: ListKind; money: Money }; children: ReactNode }) {
   const popups = useContext(MarkContext);
-  const row = useRef<HTMLDivElement>(null);
   const of = list && { game: list.money, team: '', kind: list.kind };
   return (
-    <div
-      ref={row}
-      className={`col-span-2 grid grid-cols-subgrid ${of ? '-mx-1.5 cursor-help rounded px-1.5 hover:bg-zinc-800' : ''}`}
-      data-mark={of && ''}
-      onMouseEnter={of && ((e) => popups?.show(e.currentTarget, of))}
-      onMouseLeave={of && (() => popups?.leave())}
-      onClick={of && ((e) => popups?.pin(e.currentTarget, of))}
-    >
+    <div className="col-span-2 grid grid-cols-subgrid">
       <dt className="text-zinc-400 [overflow-wrap:anywhere]" title={title}>
         {label}
       </dt>
@@ -336,9 +328,13 @@ function Line({ label, title, testId, list, children }: { label: string; title?:
         {of ? (
           <button
             type="button"
-            className="cursor-help rounded text-right outline-none focus-visible:ring-1 focus-visible:ring-emerald-500"
+            className="-mx-1.5 cursor-help rounded px-1.5 text-right outline-none hover:bg-zinc-800 focus-visible:ring-1 focus-visible:ring-emerald-500"
             aria-haspopup="dialog"
-            onFocus={(e) => e.currentTarget.matches(':focus-visible') && row.current && popups?.show(row.current, of)}
+            data-mark=""
+            onMouseEnter={(e) => popups?.show(e.currentTarget, of)}
+            onMouseLeave={() => popups?.leave()}
+            onClick={(e) => popups?.pin(e.currentTarget, of)}
+            onFocus={(e) => e.currentTarget.matches(':focus-visible') && popups?.show(e.currentTarget, of, true)}
             onBlur={() => popups?.leave()}
             onKeyDown={intoList}
           >

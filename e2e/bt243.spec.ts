@@ -9,7 +9,7 @@ const schedule = {
   games: [at('01', '2026-10-13', 'POR', 'DAL', '90-100'), at('02', '2026-10-15', 'POR', 'SAS', '110-101'), at('03', '2026-10-17', 'POR', 'UTA', '99-90'), at('04', '2026-10-18', 'DEN', 'POR', '99-90'), at('05', DAY, 'POR', 'MIN'), at('06', '2026-10-24', 'LAL', 'POR'), at('07', '2026-10-25', 'POR', 'LAC'), at('08', '2026-10-28', 'POR', 'GSW'), at('09', '2026-10-30', 'POR', 'PHX')],
 };
 
-test('BT-243: a team name shows its games around this one, a break has its chip, "Slate" opens the private calendar', async ({ page, context }) => {
+test('BT-243: a team shows its games around this one, a break has its chip, "Slate" opens the private calendar', async ({ page, context }) => {
   test.skip(!!process.env.E2E_BASE_URL, 'the live schedule and the live day are not the test’s');
   await page.route('**/api/nba-schedule', (r) => r.fulfill({ json: schedule }));
   await context.route('https://gauntlet-home.vercel.app/**', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '<title>calendarkit stub</title>' }));
@@ -19,7 +19,8 @@ test('BT-243: a team name shows its games around this one, a break has its chip,
 
   const por = page.locator('[data-testid=rail-team][data-team=POR]');
   const popup = page.getByTestId('mark-popup');
-  await por.getByTestId('rail-team-name').hover();
+  // BT-371: the dots after the name, never the name
+  await por.getByTestId('rail-around').hover();
   const games = popup.getByTestId('around-game');
   await expect(games).toHaveCount(7);
   await expect(popup.locator('[aria-current=true]')).toHaveAttribute('data-date', DAY);

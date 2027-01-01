@@ -1,18 +1,17 @@
 'use client';
 
 // BT-293: pointing at odds (or reaching them with Tab) says them both ways, "1.76 · -132", in a small pop-up over the page:
-// nothing on the row moves. One pop-up for the whole app (`OddsTips`, in Shell.tsx): a number only carries `oddsTip`.
+// nothing on the row moves. BT-371: once the mouse rests on the number, and clear of its row and the rows next to it. One pop-up for the whole app (`OddsTips`, in Shell.tsx): a number only carries `oddsTip`.
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { bothOdds } from '@/lib/oddsReadout';
+import { clearTop, REST_MS } from './hoverRule';
 import { barBottom } from './narrow';
-
-const GAP = 4;
 
 /**
  * What odds on screen carry to get the pop-up. `text`: the number as shown; `hint`: what its tooltip said, now the
- * pop-up's second line; `under`: open under it (a number stands right over this one).
+ * pop-up's second line; `under`: open under it (out of a table, where a number stands right over this one).
  */
 export function oddsTip(text: string, hint?: string, under?: boolean) {
   if (!bothOdds(text)) return hint ? { title: hint } : {};
@@ -42,18 +41,28 @@ export function OddsTips() {
   const box = useRef<HTMLDivElement>(null);
   const id = useId();
   useEffect(() => {
-    const over = (e: MouseEvent) => {
-      const el = oddsAt(e.target);
-      setTip((t) => (el ? (t?.el === el ? t : { el, by: 'pointer' }) : t?.by === 'pointer' ? null : t));
+    /** The number the mouse is on, its pop-up open or still to come. */
+    let on: HTMLElement | null = null;
+    let rest: ReturnType<typeof setTimeout> | undefined;
+    const point = (el: HTMLElement | null) => {
+      if (el === on) return;
+      on = el;
+      clearTimeout(rest);
+      setTip((t) => (t?.by === 'pointer' ? null : t));
+      if (el) rest = setTimeout(() => setTip({ el, by: 'pointer' }), REST_MS);
     };
+    const over = (e: MouseEvent) => point(oddsAt(e.target));
     const focus = (e: FocusEvent) => {
       const el = oddsAt(e.target);
       if (!el) setTip(null);
       else if (el.matches(':focus-visible')) setTip({ el, by: 'focus' });
     };
     const blur = () => setTip((t) => (t?.by === 'focus' ? null : t));
-    const leave = () => setTip((t) => (t?.by === 'pointer' ? null : t));
-    const out = () => setTip(null);
+    const leave = () => point(null);
+    const out = () => {
+      clearTimeout(rest);
+      setTip(null);
+    };
     // it follows its number
     const moved = () => setTip((t) => t && { ...t });
     document.addEventListener('mouseover', over);
@@ -64,6 +73,7 @@ export function OddsTips() {
     window.addEventListener('scroll', moved, true);
     window.addEventListener('resize', moved);
     return () => {
+      clearTimeout(rest);
       document.removeEventListener('mouseover', over);
       document.documentElement.removeEventListener('mouseleave', leave);
       document.removeEventListener('focusin', focus);
@@ -78,11 +88,8 @@ export function OddsTips() {
     const { el } = tip;
     const at = el.getBoundingClientRect();
     const { offsetWidth: w, offsetHeight: h } = box.current;
-    const over = at.top - GAP - h;
-    const under = at.bottom + GAP;
-    const down = over < barBottom() + 3 || (el.dataset.oddsUnder != null && under + h <= window.innerHeight);
     box.current.style.left = `${Math.max(8, at.right - w)}px`;
-    box.current.style.top = `${down ? under : over}px`;
+    box.current.style.top = `${clearTop(el, h, el.dataset.oddsUnder != null && !el.closest('tr') ? 'under' : 'over')}px`;
     box.current.style.visibility = el.isConnected && at.bottom > barBottom() + 3 && at.top < window.innerHeight ? 'visible' : 'hidden';
     el.setAttribute('aria-describedby', id);
     return () => el.removeAttribute('aria-describedby');

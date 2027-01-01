@@ -37,7 +37,7 @@ test('BT-143: a banked bet, a rollover of two and a dutch split each show their 
 
   const one = item(/R\$\s1\.501,50/);
   await expect(one).not.toHaveAttribute('title');
-  await one.hover();
+  await one.getByTestId('banked-odds').hover();
   await expect(lines).toHaveCount(1);
   await expect(lines).toContainText(long);
   await expect(lines).toContainText(/@ 1\.50 · R\$\s1\.001,00 → R\$\s1\.501,50 · 1 Jan 2000/);
@@ -47,13 +47,13 @@ test('BT-143: a banked bet, a rollover of two and a dutch split each show their 
   await page.screenshot({ path: 'test-results/bt143-single.png' });
 
   const pair = item(/R\$\s1\.803,60/);
-  await pair.hover();
+  await pair.getByTestId('banked-odds').hover();
   await expect(lines).toHaveCount(2);
   await expect(lines.nth(0)).toContainText(new RegExp(`${tag} first @ 1\\.50 · R\\$\\s1\\.002,00 → R\\$\\s1\\.503,00 · 1 Jan 2000`));
   await expect(lines.nth(1)).toContainText(new RegExp(`${tag} second @ 1\\.20 · R\\$\\s1\\.503,00 → R\\$\\s1\\.803,60 · 2 Jan 2000`));
   await wellPlaced(page, card, pair);
 
-  await item(/R\$\s1\.398,60/).hover();
+  await item(/R\$\s1\.398,60/).getByTestId('banked-odds').hover();
   await expect(lines).toHaveCount(1);
   await expect(lines).toContainText(`won: ${tag} home`);
   await expect(lines).toContainText(/R\$\s1\.000,00 → R\$\s1\.398,60/);
@@ -73,16 +73,16 @@ test('BT-143: a banked bet, a rollover of two and a dutch split each show their 
   await expect(toggle).toHaveAttribute('title', /What if/);
   await toggle.click();
   await expect(li.getByTestId('whatif-input')).toBeVisible();
-  await pair.hover();
+  await pair.getByTestId('banked-odds').hover();
   await expect(card).toHaveCount(0);
-  await one.hover();
+  await one.getByTestId('banked-odds').hover();
   await expect(card).toBeVisible();
   await toggle.click();
 
   // a narrow window has no room beside the list: still inside it and off the item
   await page.setViewportSize({ width: 700, height: 700 });
   await page.mouse.move(5, 690);
-  await one.hover();
+  await one.getByTestId('banked-odds').hover();
   await expect(card).toBeVisible();
   await wellPlaced(page, card, one);
   await page.setViewportSize({ width: 1600, height: 900 });

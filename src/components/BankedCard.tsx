@@ -8,12 +8,13 @@ import { formatDayMonth } from '@/lib/dates';
 import { TONE_CHIP, toneOf } from '@/lib/labelTone';
 import { formatMoney, formatOdds } from '@/lib/money';
 import { useApp } from './AppProvider';
+import { clearTop } from './hoverRule';
 import { MONEY_TEXT } from './moneyStyle';
 
 const WIDTH = 320;
 const GAP = 8;
 
-/** Beside the list when there is room (left first), else under or over the item; always inside the window, never on the item. */
+/** Beside the list when there is room (left first), else clear of the item and the ones next to it (BT-371); always inside the window. */
 function place(card: HTMLElement, item: HTMLElement, list: HTMLElement) {
   const at = item.getBoundingClientRect();
   const box = list.getBoundingClientRect();
@@ -37,9 +38,8 @@ function place(card: HTMLElement, item: HTMLElement, list: HTMLElement) {
     card.style.left = `${left >= WIDTH ? box.left - GAP - w : box.right + GAP}px`;
     card.style.top = `${inside(at.top, h, vh)}px`;
   } else {
-    const under = vh - at.bottom >= h + GAP || vh - at.bottom >= at.top;
     card.style.left = `${inside(at.left, w, vw)}px`;
-    card.style.top = `${under ? at.bottom + 4 : at.top - 4 - h}px`;
+    card.style.top = `${clearTop(item, h)}px`;
   }
 }
 

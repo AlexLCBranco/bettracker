@@ -2,6 +2,7 @@
 
 // BT-226: the pop-up of the marks in the "Tonight" list, as on calendarkit (its src/slate/tooltip.tsx and tooltip.css,
 // whose colours these are): one at a time, over the panel and never inside it, so nothing of it is cut and no line moves.
+// BT-371: always at the panel's left, over none of its lines, once the mouse has rested on the mark (hoverRule.ts).
 // A hover shows it, a click keeps it until a click elsewhere, Escape or a second click. BT-272: a game's bets too (its
 // "1 bet" chip), never kept: a click there is the row's. BT-323: the bets behind the day's money too.
 
@@ -12,19 +13,20 @@ import { formatDayHeader } from '@/lib/dates';
 import { gamesAround, nightsTip, shortDate, tvTip, type AroundGame, type MarkTip, type TipDay } from '@/lib/markTip';
 import { shownRest } from '@/lib/teamNights';
 import { useApp } from './AppProvider';
+import { REST_MS } from './hoverRule';
 import { b2bLook, CHIP, restLook, stretchLook } from './markLooks';
 
 const GAP = 6;
 /** The top bar, which the pop-up never covers. */
 const BAR = 60;
-/** The way from the mark to the pop-up. */
+/** How long it stays once the mouse is off its mark; each step toward it, across the panel, starts this again. */
 const TRAVEL_MS = 300;
 
 /** The pop-ups that are a list of bets, each with its name: the page gives what is in them. */
 const LISTS = { bets: 'Bets on this game', meetings: 'Meetings this season', stake: 'Bets at stake', 'all-win': 'If all win' } as const;
 /** "bets": the bets on the game (BT-272). "meetings": the two teams' other games of the season (BT-326). "stake", "all-win": the bets behind the day's number (BT-323). */
 export type ListKind = keyof typeof LISTS;
-/** "around": a team's name (BT-243), its games around this one. "match": a football club's square (BT-347), whose words it brings (`lines`). */
+/** "around": the dots after a team's name (BT-243), its games around this one. "match": a football club's square (BT-347), whose words it brings (`lines`). */
 export type MarkKind = 'nights' | 'rest' | 'tv' | 'around' | 'match' | ListKind;
 const isList = (kind: MarkKind): kind is ListKind => kind in LISTS;
 /** ↓ on what has the focus goes into the list open on it. */
@@ -35,8 +37,6 @@ export function intoList(e: KeyboardEvent<HTMLElement>) {
   e.stopPropagation();
   first.focus();
 }
-/** A name is passed on the way to other things: its row waits this long. */
-const NAME_MS = 200;
 
 interface MarkOf {
   /** The NBA's id of the game the mark is on; for "bets" the list's own key of it; for "stake" and "all-win" the kind of money. */
@@ -47,7 +47,8 @@ interface MarkOf {
 }
 
 export const MarkContext = createContext<{
-  show(el: HTMLElement, of: MarkOf): void;
+  /** Once the mouse has rested on it; `now`: at once, for the keyboard. */
+  show(el: HTMLElement, of: MarkOf, now?: boolean): void;
   leave(): void;
   pin(el: HTMLElement, of: MarkOf): void;
 } | null>(null);
@@ -66,22 +67,28 @@ export function MarkPopups({ children, list }: { children: ReactNode; list(kind:
   const actions = useMemo(() => {
     const keep = () => {
       clearTimeout(closing.current);
+      closing.current = undefined;
       clearTimeout(opening.current);
+    };
+    const wait = () => {
+      clearTimeout(closing.current);
+      closing.current = setTimeout(() => setOpen((o) => (o?.pinned ? o : null)), TRAVEL_MS);
     };
     return {
       keep,
-      show(el: HTMLElement, of: MarkOf) {
+      show(el: HTMLElement, of: MarkOf, now?: boolean) {
         keep();
         // a kept one waits for its own end: a hover elsewhere opens nothing
         const open = () => setOpen((o) => (o?.pinned ? o : { el, of, pinned: false }));
-        if (of.kind !== 'around') return open();
-        // the one open closes as it would have
-        closing.current = setTimeout(() => setOpen((o) => (o?.pinned || o?.el === el ? o : null)), NAME_MS);
-        opening.current = setTimeout(open, NAME_MS);
+        if (now) open();
+        else opening.current = setTimeout(open, REST_MS);
       },
       leave() {
         keep();
-        closing.current = setTimeout(() => setOpen((o) => (o?.pinned ? o : null)), TRAVEL_MS);
+        wait();
+      },
+      toward() {
+        if (closing.current) wait();
       },
       pin(el: HTMLElement, of: MarkOf) {
         keep();
@@ -97,42 +104,24 @@ export function MarkPopups({ children, list }: { children: ReactNode; list(kind:
   return (
     <MarkContext.Provider value={actions}>
       {children}
-      {open && <Popup open={open} keep={actions.keep} leave={actions.leave} close={actions.close} list={list} />}
+      {open && <Popup open={open} keep={actions.keep} leave={actions.leave} toward={actions.toward} close={actions.close} list={list} />}
     </MarkContext.Provider>
   );
 }
 
-/** Over the mark, or under it where there is no room ("around" and the day's money: at the panel's left, so it covers no game of the list and not the other number; "bets" and "meetings": under their game's line, or over that where there is more room); false once the mark is gone or scrolled out of the panel. */
-function place(box: HTMLElement, el: HTMLElement, kind: MarkKind): boolean {
+/** At the panel's left, level with the mark: over no line of the panel (BT-371); false once the mark is gone or scrolled out of it. */
+function place(box: HTMLElement, el: HTMLElement): boolean {
   const at = el.getBoundingClientRect();
   const panel = el.closest('.rail')?.getBoundingClientRect();
-  if (!el.isConnected || (panel && (at.bottom < panel.top || at.top > panel.bottom))) return false;
-  if (kind === 'bets' || kind === 'meetings') {
-    box.style.maxHeight = '';
-    // clear of the game's whole line, not of the chip alone
-    const line = (el.closest('button') ?? el).getBoundingClientRect();
-    const under = window.innerHeight - line.bottom - 8;
-    const over = line.top - BAR;
-    const below = box.offsetHeight <= under || under >= over;
-    box.style.maxHeight = `${below ? under : over}px`;
-    box.style.left = `${Math.max(8, Math.min(kind === 'bets' ? at.right : line.right, document.body.clientWidth - 8) - box.offsetWidth)}px`;
-    box.style.top = `${below ? line.bottom : line.top - box.offsetHeight}px`;
-    return true;
-  }
-  if (isList(kind)) box.style.maxHeight = `${window.innerHeight - BAR - 8}px`;
+  if (!panel || !el.isConnected || at.bottom < panel.top || at.top > panel.bottom) return false;
+  box.style.maxHeight = `${window.innerHeight - BAR - 8}px`;
   const { offsetWidth: w, offsetHeight: h } = box;
-  if ((kind === 'around' || isList(kind)) && panel) {
-    box.style.left = `${Math.max(8, panel.left - GAP - w)}px`;
-    box.style.top = `${Math.max(BAR, Math.min(at.top + at.height / 2 - h / 2, window.innerHeight - h - 8))}px`;
-    return true;
-  }
-  const over = at.top - GAP - h;
-  box.style.left = `${Math.max(8, Math.min(at.left + at.width / 2 - w / 2, document.body.clientWidth - w - 8))}px`;
-  box.style.top = `${over >= BAR ? over : Math.max(BAR, Math.min(at.bottom + GAP, window.innerHeight - h - 8))}px`;
+  box.style.left = `${Math.max(8, panel.left - GAP - w)}px`;
+  box.style.top = `${Math.max(BAR, Math.min(at.top + at.height / 2 - h / 2, window.innerHeight - h - 8))}px`;
   return true;
 }
 
-function Popup({ open, keep, leave, close, list }: { open: Open; keep(): void; leave(): void; close(): void; list(kind: ListKind, game: string): ReactNode }) {
+function Popup({ open, keep, leave, toward, close, list }: { open: Open; keep(): void; leave(): void; toward(): void; close(): void; list(kind: ListKind, game: string): ReactNode }) {
   const { nba } = useApp();
   const box = useRef<HTMLDivElement>(null);
   const { el, of, pinned } = open;
@@ -141,14 +130,14 @@ function Popup({ open, keep, leave, close, list }: { open: Open; keep(): void; l
   const tip = useMemo(() => (of.lines ? { lines: of.lines, days: [] } : of.kind === 'around' || of.kind === 'match' || isList(of.kind) ? null : of.kind === 'tv' ? tvTip(nba.schedule, of.game) : nightsTip(nba.schedule, of.game, of.team, of.kind)), [nba.schedule, of]);
   // after every drawing: the list under it can have changed
   useLayoutEffect(() => {
-    if (box.current && !place(box.current, el, kind)) close();
+    if (box.current && !place(box.current, el)) close();
   });
   useEffect(() => {
     // a kept one follows its mark, one that is only hovered closes
     const moved = (e: Event) => {
       // a long list of bets scrolls inside it
       if (e.target instanceof Node && box.current?.contains(e.target)) return;
-      if (!pinned || !box.current || !place(box.current, el, kind)) close();
+      if (!pinned || !box.current || !place(box.current, el)) close();
     };
     const key = (e: globalThis.KeyboardEvent) => {
       if (e.key !== 'Escape') return;
@@ -157,21 +146,27 @@ function Popup({ open, keep, leave, close, list }: { open: Open; keep(): void; l
       if (box.current?.contains(document.activeElement)) (el.closest('button') ?? el.querySelector('button'))?.focus();
       close();
     };
+    // it stands at the panel's left
+    const heading = (e: MouseEvent) => {
+      if (e.movementX < 0 && box.current && e.clientX > box.current.getBoundingClientRect().right) toward();
+    };
     const away = (e: PointerEvent) => {
       const t = e.target as Element;
       if (!box.current?.contains(t) && !t.closest('[data-mark]')) close();
     };
+    document.addEventListener('mousemove', heading);
     window.addEventListener('scroll', moved, true);
     window.addEventListener('resize', moved);
     document.addEventListener('keydown', key, true);
     document.addEventListener('pointerdown', away, true);
     return () => {
+      document.removeEventListener('mousemove', heading);
       window.removeEventListener('scroll', moved, true);
       window.removeEventListener('resize', moved);
       document.removeEventListener('keydown', key, true);
       document.removeEventListener('pointerdown', away, true);
     };
-  }, [el, pinned, kind, close]);
+  }, [el, pinned, toward, close]);
   if (!tip && !around.length && !isList(kind)) return null;
   // with no squares there is nothing to click in it: the marks it lies over still take the pointer
   return createPortal(

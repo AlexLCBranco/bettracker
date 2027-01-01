@@ -6,7 +6,7 @@ import type { Meetings } from '@/lib/meetings';
 import { startTime, type RailGame, type RailLine } from '@/lib/dayRail';
 import type { RailScore } from '@/lib/railScore';
 import { b2bTitle, restWords, shownRest, stretchTitle } from '@/lib/teamNights';
-import { b2bLook, CHIP, meetingLook, restLook, stretchLook, TV_LOOK } from './markLooks';
+import { AROUND_LOOK, b2bLook, CHIP, meetingLook, restLook, stretchLook, TV_LOOK } from './markLooks';
 import { MarkContext, type MarkKind } from './MarkPopups';
 
 /**
@@ -107,7 +107,7 @@ export function ClubSquares({ clubs }: { clubs: (ClubLine | null)[] }) {
 }
 
 /**
- * BT-226: a mark opens its pop-up (MarkPopups): on hover, kept by a click, which is never a click on the game's row it
+ * BT-226: a mark opens its pop-up (MarkPopups): once the mouse rests on it, kept by a click, which is never a click on the game's row it
  * stands in. The empty title keeps the row's own hover text away from it.
  */
 function Mark({ l, kind = 'nights', label, look, testId, leg }: { l: Pick<RailLine, 'game' | 'tricode'>; kind?: MarkKind; label: string; look: { className: string; style?: CSSProperties; text: ReactNode }; testId: string; leg?: string }) {
@@ -137,7 +137,7 @@ function Mark({ l, kind = 'nights', label, look, testId, leg }: { l: Pick<RailLi
 
 /**
  * BT-179: calendarkit's marks (markLooks.tsx). A break has a chip only while the B2B's or the 3in4's place is free, as there;
- * BT-243: the name, on hover, shows the team's games around this one, and its click stays the row's. When the name and the marks do not fit, an NBA team's name is the short one ("POR");
+ * BT-243: the dots after the name show the team's games around this one (BT-371: never the name itself). When the name and the marks do not fit, an NBA team's name is the short one ("POR");
  * where even that does not fit, the line is drawn smaller, only as much as it needs (a transform: its height stays).
  */
 function TeamLine({ l, club }: { l: RailLine; club?: ClubLine | null }) {
@@ -148,7 +148,6 @@ function TeamLine({ l, club }: { l: RailLine; club?: ClubLine | null }) {
   const [scale, setScale] = useState(1);
   const short = l.tricode || club?.short;
   const canShort = !!short;
-  const marks = useContext(MarkContext);
   const rest = l.b2b.length && l.threeInFour ? null : shownRest(l.rest);
   useEffect(() => {
     const el = box.current;
@@ -171,13 +170,10 @@ function TeamLine({ l, club }: { l: RailLine; club?: ClubLine | null }) {
       <span style={scale < 1 ? { transform: `scale(${scale})` } : undefined} className="flex h-5 w-max origin-left items-center gap-1 leading-5">
         {/* BT-347: on the narrowest panel a club's three letters and its place take the room before the name, which nothing hangs in */}
         <span className={`w-4 shrink-0 text-center text-zinc-500 ${club ? '@max-[75px]:hidden' : ''}`}>{l.before && ` ${l.before} `}</span>
-        {l.game ? (
-          <span title={tight ? l.name : ''} onMouseEnter={(e) => marks?.show(e.currentTarget, { game: l.game, team: l.tricode, kind: 'around' })} onMouseLeave={() => marks?.leave()} data-testid="rail-team-name">
-            {tight ? l.tricode : l.name}
-          </span>
-        ) : (
-          <span title={tight ? l.name : undefined}>{tight ? short : l.name}</span>
-        )}
+        <span title={tight ? l.name : undefined} data-testid="rail-team-name">
+          {tight ? short : l.name}
+        </span>
+        {l.game && <Mark l={l} kind="around" look={AROUND_LOOK} label={`${l.name}: the games around this one`} testId="rail-around" />}
         {club?.place && (
           <span className="text-[10px] tabular-nums text-zinc-500" title={club.place.title} data-testid="rail-place">
             {club.place.text}

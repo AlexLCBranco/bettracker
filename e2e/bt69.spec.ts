@@ -27,7 +27,7 @@ test('BT-69: calendar days show their net and colour, open Bets, and the month f
   await expect(page.locator('[data-testid=cal-week][data-week="2000-01-03"]')).toBeVisible();
 
   // hovering shows the day's tip
-  await sat.hover();
+  await sat.getByTestId('cal-net').hover();
   await expect(page.getByTestId('cal-tip').filter({ visible: true })).toContainText('Wagered');
 
   // a day opens the Bets page filtered to that day, with a chip (BT-91: through its panel's "Open in Bets")

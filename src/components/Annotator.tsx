@@ -3,7 +3,7 @@
 // BT-27: the label chip, the line of losing legs, and the small inline editor (T, or "+ label / result") that sets a
 // bet's label and what actually happened on each leg. Enter saves, Esc closes without saving.
 
-import { forwardRef, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { forwardRef, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { distinctLegs, knownLegResults, parseSoloLine, planActuals, soloLine, soloSettle, type LegEdit, type LossEntry } from '@/lib/actuals';
 import { dutchLabel, groupLink, planDutchLabel, planRolloverLabel, rolloverLabel } from '@/lib/dutchNotes';
 import { withRungResults } from '@/lib/settle';
@@ -18,6 +18,7 @@ import { formatMoney } from '@/lib/money';
 import { nextTone, TONE_CHIP, TONE_COLOUR, toneOf, type LabelTone } from '@/lib/labelTone';
 import { useApp } from './AppProvider';
 import { Autocomplete } from './Autocomplete';
+import { clearTop, useRest } from './hoverRule';
 import { OvertimePicker } from './OvertimePicker';
 import { pickText } from '@/lib/had';
 import { ActualHint } from './PartChips';
@@ -83,27 +84,29 @@ export function InjuryChip({ bets, injury }: { bets: Bet[]; injury?: LabelInjury
   );
 }
 
-/** BT-110: shows the why under the chip while it is hovered or focused. Fixed on the page, so the row's height and the
+/** BT-110: shows the why while the chip is hovered (once the mouse rests on it, BT-371) or focused, clear of its row and the rows next to it. Fixed on the page, so the row's height and the
  *  table's clipping never change; ? marks that there is something to hover. */
 function WhyHover({ why, children }: { why: string; children: ReactNode }) {
-  const [at, setAt] = useState<{ x: number; y: number } | null>(null);
+  const { shown: at, rest, now, off } = useRest<HTMLElement>();
   const id = useId();
-  const show = (e: { currentTarget: HTMLElement }) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    setAt({ x: r.left, y: r.bottom + 4 });
-  };
+  const tip = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    if (!at || !tip.current) return;
+    tip.current.style.left = `${Math.max(8, Math.min(at.getBoundingClientRect().left, document.documentElement.clientWidth - tip.current.offsetWidth - 8))}px`;
+    tip.current.style.top = `${clearTop(at, tip.current.offsetHeight)}px`;
+  }, [at]);
   return (
-    <span className="inline whitespace-nowrap" data-testid="label-why" aria-describedby={id} onMouseEnter={show} onMouseLeave={() => setAt(null)} onFocus={show} onBlur={() => setAt(null)}>
+    <span className="inline whitespace-nowrap" data-testid="label-why" aria-describedby={id} onMouseEnter={(e) => rest(e.currentTarget)} onMouseLeave={off} onFocus={(e) => now(e.currentTarget)} onBlur={off}>
       {children}
       <span aria-hidden className="ml-px inline-block align-[1px] text-[9px] font-bold leading-4 text-zinc-400" data-testid="label-why-mark">
         ?
       </span>
       <span
+        ref={tip}
         id={id}
         role="tooltip"
         hidden={!at}
         className="pointer-events-none fixed z-50 max-w-xs rounded border border-zinc-700 bg-zinc-900 px-2 py-1 text-xs font-normal normal-case leading-snug tracking-normal whitespace-normal text-zinc-200 shadow-lg [overflow-wrap:anywhere]"
-        style={at ? { left: at.x, top: at.y } : undefined}
         data-testid="label-why-text"
       >
         {why}

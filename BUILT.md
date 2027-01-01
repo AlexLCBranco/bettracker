@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2027-01-01
+- BT-371 — Popups open beside the list, after a pause (v0.414.0)
+  A hover popup opens only after the mouse rests 0.3 s on its own chip, and never over the row you are on or the ones next to it; in the Games list they all open at the left of the panel. A team's games now open from the three dots after its name, the day's money from the amount, a Calendar day from its net or "4 bets", a banked shot from its odds.
 - BT-370 — A smaller nights popup (v0.413.0)
   The popup of a team's back-to-back or "6in9" is one line and nine small squares with the opponent, coloured by result; the date, score, TV and the team's record are in each square's hover.
 - BT-369 — The bets chip no longer sits on the score (v0.412.1)

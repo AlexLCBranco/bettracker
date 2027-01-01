@@ -11,6 +11,7 @@ import { bankedItems, bankedTotals, needsText, tierOf, type BankedItem } from '@
 import { useApp } from './AppProvider';
 import { splitOffered } from '@/lib/splitShot';
 import { BankedCard } from './BankedCard';
+import { useRest } from './hoverRule';
 import { PartChip } from './SplitShot';
 import { MONEY_TEXT } from './moneyStyle';
 import { WhatIfPanel } from './WhatIf';
@@ -30,8 +31,8 @@ export function BankedBar() {
   const { bets, loaded, units, splitShot } = useApp();
   // BT-49: the shot whose "what if" box is open in the list
   const [whatIf, setWhatIf] = useState<string | null>(null);
-  // BT-143: the item pointed at (or focused), whose bets the card shows
-  const [card, setCard] = useState<{ id: string; at: HTMLElement; list: HTMLElement } | null>(null);
+  // BT-143: the item focused, or whose "@ 1.50 · 2 bets" the mouse rests on (BT-371), and whose bets the card shows
+  const { shown: card, rest, now, off } = useRest<{ id: string; at: HTMLElement; list: HTMLElement }>();
   const router = useRouter();
   const items = useMemo(() => bankedItems(bets), [bets]);
   const totals = useMemo(() => bankedTotals(items), [items]);
@@ -72,10 +73,7 @@ export function BankedBar() {
   if (!loaded || !items.length) return null;
   const shown = items.slice(0, 8);
   const canSplit = new Set(open ? items.filter((it) => splitOffered(it.rolloverId, bets, units.unitSizes[it.money])).map((it) => it.rolloverId) : []);
-  const point = (id: string) => (e: { currentTarget: HTMLElement }) => {
-    const list = e.currentTarget.closest<HTMLElement>('[role=dialog]');
-    if (list) setCard({ id, at: e.currentTarget, list });
-  };
+  const of = (id: string, at: HTMLElement) => ({ id, at, list: at.closest<HTMLElement>('[role=dialog]')! });
   const go = (id: string) => {
     setOpen(false);
     router.push(`/?tab=banked&sel=${encodeURIComponent(`rollover:${id}`)}`);
@@ -88,7 +86,7 @@ export function BankedBar() {
         aria-expanded={open}
         title="Banked: won money waiting for its next bet (click for the list)"
         onClick={() => {
-          setCard(null);
+          off();
           setOpen((o) => !o);
         }}
         data-testid="banked"
@@ -125,15 +123,18 @@ export function BankedBar() {
                     <button
                       className="col-span-full grid grid-cols-subgrid items-baseline whitespace-nowrap rounded px-1.5 py-1 text-left group-hover:bg-zinc-800"
                       onClick={() => go(it.rolloverId)}
-                      onMouseEnter={point(it.rolloverId)}
-                      onMouseLeave={() => setCard(null)}
-                      onFocus={point(it.rolloverId)}
-                      onBlur={() => setCard(null)}
+                      onFocus={(e) => now(of(it.rolloverId, e.currentTarget))}
+                      onBlur={off}
                       aria-describedby={card?.id === it.rolloverId && whatIf !== it.rolloverId ? 'banked-card' : undefined}
                       data-testid="banked-item"
                     >
                       <span className={`font-semibold tabular-nums ${MONEY_TEXT[it.money] || 'text-zinc-100'}`}>{formatMoney(it.amount, it.money)}</span>
-                      <span className="text-zinc-400">
+                      <span
+                        className="-mx-1 rounded px-1 text-zinc-400 hover:bg-zinc-700 hover:text-zinc-200"
+                        onMouseEnter={(e) => rest(of(it.rolloverId, e.currentTarget.closest('button')!))}
+                        onMouseLeave={off}
+                        data-testid="banked-odds"
+                      >
                         {`@ ${formatOdds(it.odds, 2)}${tier ? ` ${tier}` : ''}${it.legs > 1 ? ` · ${it.legs} bets` : ''}`}
                         <PartChip bets={bets.filter((b) => b.rolloverId === it.rolloverId)} />
                       </span>
@@ -155,7 +156,7 @@ export function BankedBar() {
                           className="rounded px-1 text-[10px] font-bold leading-4 text-sky-400 hover:bg-sky-500/20 hover:text-sky-100"
                           title="Split in half: two banked shots, each with its own next bet"
                           onClick={() => {
-                            setCard(null);
+                            off();
                             setWhatIf(null);
                             void splitShot(it.rolloverId);
                           }}

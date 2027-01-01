@@ -95,6 +95,11 @@ body {
   }
 }
 
+/* BT-371: a pop-up drawn by CSS alone opens once the mouse has rested (REST_MS in src/components/hoverRule.ts) */
+@keyframes rested {
+  from { visibility: hidden; }
+}
+
 /* The injury chip: its bandage wobbles on hover, and the chip winces when clicked. */
 @keyframes injury-wince {
   0%, 100% { transform: translateX(0) rotate(0); }
