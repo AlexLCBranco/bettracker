@@ -35,6 +35,20 @@ describe('the cards', () => {
   });
 });
 
+describe("a day's bets, settled ones too", () => {
+  const of = (bets: Bet[], day: string) => pendingPicks(bets, [], teams, {}, day).map((p) => [p.selection, p.result]);
+  it('won, lost and pending of that day only, each with how it went', () => {
+    const bets = [solo('Jokic 25 pts', 1.9, { result: 'won' }), solo('Curry 30 pts', 2, { result: 'lost' }), solo('Green 7 ass', 2), solo('Old 5 ass', 2, { result: 'won', gameDate: '2026-12-30' })];
+    expect(of(bets, '2026-12-31').sort()).toEqual([['Curry 30 pts', 'lost'], ['Green 7 ass', 'pending'], ['Jokic 25 pts', 'won']]);
+  });
+  it("a combination's settled leg, by its own result", () => {
+    expect(of([combo([{ selection: 'Jokic 25 pts', odds: 1.9, result: 'won' }, { selection: 'Curry 30 pts', odds: 2, result: 'lost' }], { result: 'lost' })], '2026-12-31')).toEqual([['Jokic 25 pts', 'won'], ['Curry 30 pts', 'lost']]);
+  });
+  it('the card has no result', () => {
+    expect(pendingCards(pendingPicks([solo('Jokic 25 pts', 1.9, { result: 'won' })], [], teams, {}, '2026-12-31'), newBoard())[0]).not.toHaveProperty('result');
+  });
+});
+
 describe('one pick, one line', () => {
   it('a no brainer logged twice', () => {
     const two = [solo('Giannis 25 pts', 1.8, { pair: { id: 'p', n: 1 } }), solo('Giannis 25 pts', 1.8, { pair: { id: 'p', n: 2 } })];

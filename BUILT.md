@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2026-12-31
+- The PP board takes bets already settled, not only pending ones (v0.404.0)
+  "From the bet log…" (was "From pending bets…") opens on the batch's day with every bet of it, won and lost too, each with its result; another day or "All pending" is one click away.
 - BT-361 — The PP board finds the game of a player you never bet on (v0.403.0)
   A pick typed on the board gets its game by itself from the NBA rosters when your past bets do not know the player; a surname two players share still says "game?". Planned picks on the whiteboard and the results that come in by themselves use the same lookup.
 - BT-360 — A new PP batch on a mission's bonus is named after it (v0.402.0)

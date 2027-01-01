@@ -1,15 +1,22 @@
 'use client';
 
-// BT-359: "From pending bets…" on a PP board: the picks of the log's pending bets, all ticked, put on the board as cards. What is
-// listed, and what a card has: src/lib/ppPending.ts.
+// BT-359: "From the bet log…" on a PP board: the picks of a day's bets, settled or not, or of every pending bet, all ticked, put on
+// the board as cards. It opens on the batch's own day. What is listed, and what a card has: src/lib/ppPending.ts.
 
-import { useEffect, useEffectEvent, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo, useState } from 'react';
+import { DateField } from '@/components/DateField';
 import { FORM_WINDOW, FormBar } from '@/components/FormBar';
-import { formatDate } from '@/lib/dates';
+import { formatDate, parseDateInput } from '@/lib/dates';
 import { formatOdds } from '@/lib/money';
 import type { PendingPick } from '@/lib/ppPending';
+import { RESULT_LABEL } from '@/lib/types';
 
-export function FromPending({ picks, line, onAdd, onClose }: { picks: PendingPick[]; line: number; onAdd(picks: PendingPick[]): void; onClose(): void }) {
+/** `picksOf`: a day's picks, or with null those of every pending bet. */
+export function FromPending({ day, picksOf, line, onAdd, onClose }: { day: string; picksOf(day: string | null): PendingPick[]; line: number; onAdd(picks: PendingPick[]): void; onClose(): void }) {
+  const [typed, setTyped] = useState(() => formatDate(day));
+  const [byDay, setByDay] = useState(true);
+  const date = parseDateInput(typed);
+  const picks = useMemo(() => (byDay && !date ? [] : picksOf(byDay ? date : null)), [byDay, date, picksOf]);
   const [off, setOff] = useState<ReadonlySet<string>>(new Set());
   const onEscape = useEffectEvent(onClose);
   useEffect(() => {
@@ -28,12 +35,25 @@ export function FromPending({ picks, line, onAdd, onClose }: { picks: PendingPic
     });
   return (
     <div className={FORM_WINDOW} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-modal="true" aria-label="From pending bets" className="card w-full max-w-2xl space-y-3 p-5">
+      <div role="dialog" aria-modal="true" aria-label="From the bet log" className="card w-full max-w-2xl space-y-3 p-5">
         <div>
-          <h2 className="text-lg font-semibold">From pending bets</h2>
+          <h2 className="text-lg font-semibold">From the bet log</h2>
           <p className="text-xs text-zinc-500">
             Each ticked pick becomes a card in Mulling, or in Small picks when it is under {formatOdds(line, 2)}. Your bets stay as they are.
           </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 text-xs" role="group" aria-label="Which bets">
+          <button type="button" className={`chip ${byDay ? 'border-emerald-500 text-white' : ''}`} aria-pressed={byDay} onClick={() => setByDay(true)}>
+            One day
+          </button>
+          <button type="button" className={`chip ${byDay ? '' : 'border-emerald-500 text-white'}`} aria-pressed={!byDay} onClick={() => setByDay(false)}>
+            All pending
+          </button>
+          {byDay && (
+            <span className="w-36">
+              <DateField small value={typed} onChange={setTyped} aria-label="Day of the bets" />
+            </span>
+          )}
         </div>
         {free.length > 0 && (
           <div className="flex items-center gap-2 text-xs">
@@ -45,7 +65,7 @@ export function FromPending({ picks, line, onAdd, onClose }: { picks: PendingPic
             </button>
           </div>
         )}
-        <ul aria-label="Pending picks" className="divide-y divide-zinc-800 rounded-md border border-zinc-800">
+        <ul aria-label="Picks" className="divide-y divide-zinc-800 rounded-md border border-zinc-800">
           {picks.map((p) => (
             <li key={p.key} data-testid="pending-pick">
               <label className={`flex items-start gap-3 px-3 py-1.5 text-sm ${p.onBoard ? 'text-zinc-500' : 'cursor-pointer text-zinc-200'}`}>
@@ -56,11 +76,12 @@ export function FromPending({ picks, line, onAdd, onClose }: { picks: PendingPic
                   {p.onBoard && <span className="ml-2 text-xs">already on the board</span>}
                   <span className="block text-xs text-zinc-500">{[p.date && formatDate(p.date), p.game].filter(Boolean).join(' · ')}</span>
                 </span>
+                {p.result !== 'pending' && <span className={`text-xs ${p.result === 'won' ? 'text-emerald-300' : p.result === 'lost' ? 'text-red-300' : 'text-zinc-400'}`}>{RESULT_LABEL[p.result]}</span>}
                 {p.odds > 1 ? <b className="tabular-nums">{formatOdds(p.odds, 2)}</b> : <span className="text-xs text-zinc-500">no odds</span>}
               </label>
             </li>
           ))}
-          {!picks.length && <li className="px-3 py-4 text-center text-sm text-zinc-500">No pending bets in your log.</li>}
+          {!picks.length && <li className="px-3 py-4 text-center text-sm text-zinc-500">{byDay ? (date ? 'No bets on that day.' : 'Type a day, like 31/12/2026.') : 'No pending bets in your log.'}</li>}
         </ul>
         <FormBar>
           <div className="flex items-center justify-end gap-2">

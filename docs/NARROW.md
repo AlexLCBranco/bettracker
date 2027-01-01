@@ -54,7 +54,7 @@ never a number. `useSlim()` (`src/components/narrow.ts`) is for the few things C
 | Log / Edit dutch | nothing | nothing | the table's boxes are narrower |
 | PP, Legs | nothing | a narrower "on n PPs" | "on n PPs" and the buttons take two lines |
 | PP, Tickets | nothing | nothing | narrower columns, nothing hidden |
-| PP, Board (its "From pending bets…" window too), Build, Stats | nothing | nothing | nothing |
+| PP, Board (its "From the bet log…" window too), Build, Stats | nothing | nothing | nothing |
 | Missions | nothing | nothing | nothing |
 | Missions, Stats | nothing | nothing | the claimed, expired and number-of-missions columns |
 | Bankroll, Settings, the other windows | nothing | nothing | nothing |

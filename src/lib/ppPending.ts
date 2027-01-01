@@ -1,5 +1,6 @@
-// BT-359: the picks of the log's pending bets, to be put on a PP board as cards. Copies only: no bet is changed, tied or settled
-// from there. One pick is one line, however many pending bets hold it (a no brainer logged twice, a single and a combination).
+// BT-359: the picks of the log's bets, to be put on a PP board as cards: a day's, settled or not (most bets are logged after the
+// game), or every pending one. A card never takes the result with it. Copies only: no bet is changed, tied or settled
+// from there. One pick is one line, however many bets hold it (a no brainer logged twice, a single and a combination).
 // Whether two are the same pick is `readPick`'s (src/lib/samePick.ts), as everywhere. Where a card lands is the board's rule.
 
 import { sidesOf } from './bigSwings';
@@ -10,7 +11,7 @@ import { MAYBE, SMALL, type Card, type NewCard } from './ppBoard';
 import type { PPBoard } from './pp';
 import { readPick, sameNight, samePick, type PickLeg, type ReadPick } from './samePick';
 import type { SameNames } from './sameNames';
-import type { Bet } from './types';
+import type { Bet, Result } from './types';
 
 export interface PendingPick {
   key: string;
@@ -25,6 +26,8 @@ export interface PendingPick {
   date: string;
   /** "×2" (a no brainer logged twice), "in 3 bets"; '' in one. */
   held: string;
+  /** How it went on its bet; "pending" while that is not known. */
+  result: Result;
   onBoard: boolean;
 }
 
@@ -36,6 +39,7 @@ interface Found {
   leg: Pick<PickLeg, 'sport' | 'market' | 'game'>;
   text: string;
   odds: number;
+  result: Result;
   read: ReadPick | null;
 }
 
@@ -54,23 +58,23 @@ function heldText(all: Found[]): string {
   return n === 2 && !pairs.has(undefined) && pairs.size * 2 === bets ? '×2' : `in ${n} bets`;
 }
 
-/** `bets`: the log. `cards`: the board's, without the trash. Newest game day first. */
-export function pendingPicks(bets: Bet[], cards: Pick<Card, 'sport' | 'game' | 'market' | 'selection' | 'odds' | 'parts'>[], teams: Map<string, string>, same: SameNames = {}): PendingPick[] {
+/** `bets`: the log. `cards`: the board's, without the trash. `day`: that day's bets, settled ones too; null: every pending one. Newest game day first. */
+export function pendingPicks(bets: Bet[], cards: Pick<Card, 'sport' | 'game' | 'market' | 'selection' | 'odds' | 'parts'>[], teams: Map<string, string>, same: SameNames = {}, day: string | null = null): PendingPick[] {
   const sides = sidesOf(bets);
   const found = bets
-    .filter((b) => b.result === 'pending')
+    .filter((b) => (day == null ? b.result === 'pending' : (b.gameDate || b.placedDate) === day))
     .flatMap((b): Found[] => {
       const solo = b.type === 'solo' || !b.legs.length;
       const legs: PickLeg[] = b.legs.length ? b.legs : [{ sport: '', game: '', market: '', selection: b.betText, odds: b.odds, result: 'pending', actual: '' }];
       const date = b.gameDate || b.placedDate;
       return legs.flatMap((l, i) => {
         // a combination's leg that is over already is no pick to think over
-        if (!solo && l.result !== 'pending') return [];
+        if (day == null && !solo && l.result !== 'pending') return [];
         const said = (solo ? pickText(l.selection, b.betText) : l.selection).trim().replace(/\s+/g, ' ');
         if (!said) return [];
         const on = solo ? b : l;
         const tag = readPart(on.part) === 'full' || guessPart(`${said} ${l.market}`) ? null : partTag(on.part, on.timeLeft);
-        return [{ b, i, date, leg: l, text: [said, tag].filter(Boolean).join(' '), odds: (solo ? b.odds : l.odds) ?? 0, read: readPick(b, l, teams, sides, same) }];
+        return [{ b, i, date, leg: l, text: [said, tag].filter(Boolean).join(' '), odds: (solo ? b.odds : l.odds) ?? 0, result: solo ? b.result : l.result, read: readPick(b, l, teams, sides, same) }];
       });
     })
     .sort((x, y) => (x.date !== y.date ? (x.date < y.date ? 1 : -1) : y.b.createdAt.localeCompare(x.b.createdAt) || x.i - y.i));
@@ -109,6 +113,7 @@ export function pendingPicks(bets: Bet[], cards: Pick<Card, 'sport' | 'game' | '
       game: has('game'),
       date: first.date,
       held: heldText(g),
+      result: g.find((x) => x.result !== 'pending')?.result ?? 'pending',
       onBoard: g.some((x) => board(x.leg.sport, x.date).some((c) => isSame(x, c))),
     };
   });

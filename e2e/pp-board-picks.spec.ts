@@ -1,4 +1,4 @@
-// The PP board's picks from elsewhere: the pending bets of the log (BT-359), and the game of a player never bet on (BT-361).
+// The PP board's picks from elsewhere: the bets of the log (BT-359), and the game of a player never bet on (BT-361).
 import type { APIRequestContext, Page } from '@playwright/test';
 import type { PPBatch } from '../src/lib/pp';
 import { listBatches } from './cleanup';
@@ -18,7 +18,7 @@ const open = async (page: Page, id: string) => {
 const col = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
 const texts = (page: Page, name: string) => col(page, name).getByTestId('board-card').evaluateAll((all) => all.map((x) => x.getAttribute('aria-label')));
 
-test('BT-359: the pending bets, all ticked, become cards in one step that Ctrl+Z takes back; the bets stay as they are', async ({ page, request, tag }) => {
+test('BT-359: the bets of a day, settled ones too, or every pending one, all ticked, become cards in one step that Ctrl+Z takes back; the bets stay as they are', async ({ page, request, tag }) => {
   const solo = (selection: string, odds: number, over: Record<string, unknown> = {}) =>
     ({ type: 'solo', stake: 10, result: 'pending', betText: selection, odds, placedDate: DAY, gameDate: DAY, book: tag, legs: [{ sport: 'NBA', game: 'cle vs phi', market: '', selection, odds, result: over.result ?? 'pending', actual: '' }], ...over });
   const twice = [1, 2].map((n) => solo('Maxey 25 pts', 1.9, { pair: { id: `${tag}-p`, n } }));
@@ -27,9 +27,16 @@ test('BT-359: the pending bets, all ticked, become cards in one step that Ctrl+Z
   const before = await betsTagged(request, tag);
   const b = await make(request, tag);
   await open(page, b.id);
-  await page.getByRole('button', { name: 'From pending bets…' }).click();
-  const win = page.getByRole('dialog', { name: 'From pending bets' });
+  await page.getByRole('button', { name: 'From the bet log…' }).click();
+  const win = page.getByRole('dialog', { name: 'From the bet log' });
   const rows = win.getByTestId('pending-pick');
+  // it opens on the batch's day, settled bets too
+  await expect(rows).toHaveCount(3);
+  await expect(rows.filter({ hasText: 'Garland 7 ass' })).toContainText('Won');
+  await expect(win.getByRole('button', { name: 'Add 3 picks' })).toBeVisible();
+  await win.getByRole('button', { name: 'Day before' }).click();
+  await expect(rows).toHaveCount(0);
+  await win.getByRole('button', { name: 'All pending' }).click();
   await expect(rows).toHaveCount(2);
   await expect(rows.filter({ hasText: 'Maxey 25 pts' })).toContainText('×2');
   await expect(win.getByRole('checkbox', { name: 'Mobley 9 reb' })).toBeChecked();
@@ -37,17 +44,20 @@ test('BT-359: the pending bets, all ticked, become cards in one step that Ctrl+Z
   await win.getByRole('button', { name: 'None' }).click();
   await expect(win.getByRole('button', { name: 'Add', exact: true })).toBeDisabled();
   await win.getByRole('button', { name: 'All', exact: true }).click();
+  await win.getByRole('button', { name: 'One day' }).click();
+  await win.getByRole('button', { name: 'Day after' }).click();
   await win.getByRole('checkbox', { name: 'Mobley 9 reb' }).uncheck();
-  await win.getByRole('button', { name: 'Add 1 pick' }).click();
+  await win.getByRole('button', { name: 'Add 2 picks' }).click();
   await expect(win).toHaveCount(0);
-  await expect.poll(() => texts(page, 'Mulling')).toEqual(['Maxey 25 pts @1.9']);
+  await expect.poll(() => texts(page, 'Mulling')).toHaveLength(2);
+  expect((await texts(page, 'Mulling')).sort()).toEqual(['Garland 7 ass @2', 'Maxey 25 pts @1.9']);
   // the bet's own game, written as the board writes it
-  await expect(col(page, 'Mulling').getByTestId('board-card')).toContainText('Cavaliers @ 76ers');
+  await expect(col(page, 'Mulling').getByTestId('board-card').filter({ hasText: 'Maxey' })).toContainText('Cavaliers @ 76ers');
   await saved(page);
-  expect((await listBatches(request)).find((x) => x.id === b.id)).toMatchObject({ legs: [], board: { parked: [{ selection: 'Maxey 25 pts', pile: 'maybe', sport: 'NBA' }] } });
+  expect((await listBatches(request)).find((x) => x.id === b.id)).toMatchObject({ legs: [], board: { parked: expect.arrayContaining([expect.objectContaining({ selection: 'Maxey 25 pts', pile: 'maybe', sport: 'NBA' })]) } });
 
   // it is not offered twice
-  await page.getByRole('button', { name: 'From pending bets…' }).click();
+  await page.getByRole('button', { name: 'From the bet log…' }).click();
   await expect(rows.filter({ hasText: 'Maxey 25 pts' })).toContainText('already on the board');
   await expect(win.getByRole('checkbox', { name: 'Maxey 25 pts' })).toBeDisabled();
   await page.keyboard.press('Escape');
