@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2027-01-01
+- BT-369 — The bets chip no longer sits on the score (v0.412.1)
+  In the Games list the green "2 bets" chip has a place of its own after the scores; on a narrow panel it is the number alone, with "2 bets" on hover.
 - BT-368 — The swing list leaves out bets that were already decided (v0.412.0)
   "Murray 1 4q ass" placed with 6 coming in no longer counts the 6-assist bets already won: it ranks by its own size, and those keep a swing of their own.
 - BT-367 — A dutch that won on every side says so (v0.411.0)

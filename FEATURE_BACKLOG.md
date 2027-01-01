@@ -36,18 +36,6 @@ A batch from the owner (2026-12-31, Claude chat, 16:36 to 16:46): he was startin
 
 A batch from the owner (2027-01-01, Claude chat, 22 numbered notes with pictures of his live apps; the bettracker ones are below, each with its number in that list). His words are in quotes. Pictures are not in the repo: what they showed is written in each item. Choices he made in the chat are written as decided; what Claude chat chose alone is under "Chosen in Claude chat, not yet confirmed by the owner" in the item.
 
-### BT-369 — Games list: the bets chip no longer sits on the score
-**In short:** In the Games list the green "2 bets" chip has a place of its own and never covers the score.
-**Batch:** C
-**Why (owner, 2027-01-01, note 3, "this looks terrible"):** the picture showed the Games list on a football game, Ipswich 0 Chelsea 4, with the "2 bets" chip drawn over the two scores.
-**What:**
-1. Where: the Games list (`src/components/RailTeams.tsx` and what lays out its rows).
-2. The chip has its own column, after the scores and before the eyes, on NBA and football rows alike. Nothing in a row overlaps anything at the list's narrowest width.
-3. When the row is too narrow for the words, the chip is the number alone ("2"), with "2 bets" in its hover text.
-**Chosen in Claude chat, not yet confirmed by the owner:** the owner did not say what was terrible; Claude chat read it as the overlap.
-**Tests:** e2e: a football row with a score and bets: the chip's box and the score's box do not meet, at the full and the narrow width.
-**Estimate:** build ~20 min · suite ~3 min
-
 ### BT-370 — A smaller nights popup
 **In short:** The popup of a team's back-to-back and "6in9" stretch is about a third of its size: one header line and small squares with the opponent.
 **Batch:** C

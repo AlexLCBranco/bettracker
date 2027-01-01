@@ -48,7 +48,7 @@ export function RailTime({ g, teams, meeting }: { g: Pick<RailGame, 'start' | 'n
   );
 }
 
-/** BT-345: a finished game's two scores, each on its team's line, one link; the winner's brighter. Its place is the 22px left free before the bets' 40. */
+/** BT-345: a finished game's two scores, each on its team's line, one link; the winner's brighter. Its place is the 22px left free before the bets' column (--bets, DayRail). */
 export function FinalScore({ s }: { s: RailScore }) {
   return (
     <a
@@ -57,7 +57,7 @@ export function FinalScore({ s }: { s: RailScore }) {
       rel="noopener noreferrer"
       title={s.title}
       aria-label={s.title}
-      className="absolute right-[52px] top-1/2 flex min-w-[22px] -translate-y-1/2 flex-col rounded text-right text-xs leading-5 tabular-nums hover:bg-zinc-700 hover:underline"
+      className="absolute right-[calc(var(--bets)+12px)] top-1/2 flex min-w-[22px] -translate-y-1/2 flex-col rounded text-right text-xs leading-5 tabular-nums hover:bg-zinc-700 hover:underline"
       data-testid="rail-score"
     >
       {s.points.map((n, i) => (
@@ -78,7 +78,7 @@ const TAB = { won: 'bg-[#37c47a]', drawn: 'bg-[#9aa3b2]', lost: 'bg-[#e5534b]' }
 export function ClubSquares({ clubs }: { clubs: (ClubLine | null)[] }) {
   const marks = useContext(MarkContext);
   return (
-    <span className="absolute right-[78px] top-1/2 flex -translate-y-1/2 flex-col">
+    <span className="absolute right-[calc(var(--bets)+38px)] top-1/2 flex -translate-y-1/2 flex-col">
       {clubs.map((c, i) => (
         <span key={i} className="flex h-5 items-center gap-0.5" data-testid="club-squares">
           {c?.squares.map((q, at) => {

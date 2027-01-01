@@ -226,7 +226,8 @@ function Day({ bets: saved, date, onDate, game, onGame }: { bets: Bet[]; date: s
           ))}
         </div>
         {every.length === 0 && <p className="mt-1 text-xs text-zinc-500">{now ? 'No games today.' : 'No games on this day.'}</p>}
-        <ul className="-mx-1.5 mt-1">
+        {/* BT-369: the column of the "2 bets" chip (--bets), its own: on a narrow panel the number alone */}
+        <ul className="@container/games -mx-1.5 mt-1">
           {games.map((g) => {
             const on = game === g.key;
             const lines = railLines(g);
@@ -234,7 +235,7 @@ function Day({ bets: saved, date, onDate, game, onGame }: { bets: Bet[]; date: s
             const two = clubs.get(g.key);
             return (
               <li key={g.key} className="flex items-center">
-                <div className="relative flex min-w-0 flex-1">
+                <div className="relative flex min-w-0 flex-1 [--bets:28px] @min-[340px]/games:[--bets:60px]">
                   <button
                     type="button"
                     className={`flex min-w-0 flex-1 items-center gap-2 rounded px-1.5 py-1 text-left ${on ? 'bg-sky-500/25 text-sky-100' : 'hover:bg-zinc-800'}`}
@@ -254,10 +255,12 @@ function Day({ bets: saved, date, onDate, game, onGame }: { bets: Bet[]; date: s
                     <RailTime g={g} teams={lines.length > 0} meeting={meetings.get(g.key)} />
                     <RailTeams lines={lines} name={g.name} clubs={two} className={g.bets ? 'text-zinc-100' : 'text-zinc-400'} />
                     {/* BT-345: the score's column (its link lies over it: a link cannot be in a button), then the bets'; both kept on every line */}
-                    <span className="-ml-1 flex w-[68px] shrink-0 justify-end">
+                    <span className="-ml-1 flex w-[calc(var(--bets)+28px)] shrink-0 justify-end">
                       {g.bets > 0 && (
-                        <span className="shrink-0 rounded-full bg-emerald-500/20 px-1.5 text-xs font-semibold text-emerald-200" title="" data-mark="" onMouseEnter={(e) => popups?.show(e.currentTarget, { game: g.key, team: '', kind: 'bets' })} onMouseLeave={() => popups?.leave()} data-testid="rail-game-bets">
-                          {g.bets} {g.bets === 1 ? 'bet' : 'bets'}
+                        <span className="relative shrink-0 whitespace-nowrap rounded-full bg-emerald-500/20 px-1.5 text-xs font-semibold text-emerald-200" title="" data-mark="" onMouseEnter={(e) => popups?.show(e.currentTarget, { game: g.key, team: '', kind: 'bets' })} onMouseLeave={() => popups?.leave()} data-testid="rail-game-bets">
+                          {g.bets}
+                          <span className="hidden @min-[340px]/games:inline"> {g.bets === 1 ? 'bet' : 'bets'}</span>
+                          <i className="absolute inset-0 @min-[340px]/games:hidden" title={`${g.bets} ${g.bets === 1 ? 'bet' : 'bets'}`} />
                         </span>
                       )}
                     </span>
