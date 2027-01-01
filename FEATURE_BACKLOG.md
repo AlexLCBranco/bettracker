@@ -36,19 +36,6 @@ A batch from the owner (2026-12-31, Claude chat, 16:36 to 16:46): he was startin
 
 A batch from the owner (2027-01-01, Claude chat, 22 numbered notes with pictures of his live apps; the bettracker ones are below, each with its number in that list). His words are in quotes. Pictures are not in the repo: what they showed is written in each item. Choices he made in the chat are written as decided; what Claude chat chose alone is under "Chosen in Claude chat, not yet confirmed by the owner" in the item.
 
-### BT-372 — Watched games and the Slate's eyes are one thing
-**In short:** Marking a game watched here shows on the Slate's eyes, and a watched mark on the Slate shows here.
-**Batch:** D
-**Why (owner, 2027-01-01, note 22, "if i click the watch button here is that information getting displayed on the slate on the gauntlet and vice versa"):** the picture showed a Games list row, Celtics @ Jazz, with the eye and the crossed eye. Read on 2027-01-01: they are not shared. The eye here saves to this app's database (BT-223, `/api/watched`); the Slate's marks are saved in the browser with the game's note (calendarkit `src/slate/marks.ts`).
-**What:**
-1. This app is where the answer lives. It gives "watched: true / false / not said" for a day's games, and takes a change, through the same door the gauntlet's Bets widget already uses to read this app. Find that door; do not make a second one.
-2. What goes across: watched (true), not watched (false), nothing. The Slate's finer marks (planned, recorded, a half, stay away, the one bet) stay on the Slate.
-3. The newest change wins; each side shows the other's change the next time it loads the day.
-4. The other half is calendarkit CK-206, then gauntlet GT-173.
-**Chosen in Claude chat, not yet confirmed by the owner:** this app holds the answer; only watched / not watched crosses.
-**Tests:** unit: the answer for a day; a change from outside is stored. e2e: a change sent through the door shows on the row's eye.
-**Estimate:** build ~45 min · suite ~3 min
-
 ### BT-373 — databallr links on a bet's row
 **In short:** A player bet gets a link to his last games on databallr, and a live bet a link to databallr's live page.
 **Batch:** D
