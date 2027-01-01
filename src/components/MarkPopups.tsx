@@ -191,9 +191,9 @@ function Popup({ open, keep, leave, close, list }: { open: Open; keep(): void; l
       {tip && <Words tip={tip} />}
       {around.length > 0 && <Around games={around} />}
       {!!tip?.days.length && (
-        <div className="mb-0.5 mt-1.5 flex gap-1 whitespace-nowrap">
+        <div className="mb-0.5 mt-1 flex gap-[3px] whitespace-nowrap">
           {tip.days.map((d, i) => (
-            <Day key={d.date} d={d} before={tip.days[i - 1]} />
+            <Day key={d.date} d={d} dated={!i || i === tip.days.length - 1 || d.kind === 'tonight'} />
           ))}
         </div>
       )}
@@ -251,51 +251,39 @@ function AroundBox({ g }: { g: AroundGame }) {
   );
 }
 
-const SQUARE = 'relative flex h-12 w-14 flex-col items-center justify-center gap-0.5 rounded-[5px] border';
+/** BT-370: 38 × 24, so a stretch of nine days is under 400px wide. */
+const SQUARE = 'flex h-6 w-[38px] items-center justify-center rounded-[4px] border text-[10px] font-bold leading-none';
 const FILL = {
   win: 'border-[#4cc38a] bg-[color-mix(in_srgb,#4cc38a_45%,#05070a)] hover:bg-[#2f9d68]',
   loss: 'border-[#e5736d] bg-[color-mix(in_srgb,#e5736d_45%,#05070a)] hover:bg-[#c4524c]',
   none: 'border-[#7c4dcc] bg-[color-mix(in_srgb,#7c4dcc_55%,#05070a)] hover:bg-[#7c4dcc]',
 };
 
-/** A day: a game (a link to it) or a day off, its date under it; this game ringed, a back-to-back's nights on one yellow band. */
-function Day({ d, before }: { d: TipDay; before?: TipDay }) {
-  if (d.kind === 'cut')
-    return (
-      <span className="flex h-12 items-center px-1 text-[11px] text-[#8b93a3]" data-testid="mark-cut">
-        … {d.off} days off
-      </span>
-    );
+/** A day: a game (the opponent alone, a link to it), a day off, or the days off left out; this game ringed. Its hover says the rest. `dated`: its date under it. */
+function Day({ d, dated }: { d: TipDay; dated: boolean }) {
   const g = d.game;
   const tonight = d.kind === 'tonight';
-  const day = Number(d.date.slice(8));
-  const band = d.b2b ? `self-stretch rounded-[3px] bg-[#f5e042] py-px font-bold text-[#111] ${before?.b2b ? '-ml-2 pl-2' : ''}` : tonight ? 'font-bold' : 'text-[#8b93a3]';
   return (
-    <span className="flex flex-col items-center gap-[3px]" data-testid="mark-day" data-date={d.date} data-kind={d.kind} data-b2b={d.b2b || undefined}>
+    <span className="flex flex-col items-center gap-[3px]" data-testid="mark-day" data-date={d.date} data-kind={d.kind}>
       {g ? (
         <a
           href={g.url}
           target="_blank"
           rel="noopener noreferrer"
-          title="Open the game on Hoops Junkie"
-          className={`${SQUARE} ${FILL[g.result ?? 'none']} ${g.tv ? 'pt-2' : ''} ${tonight ? 'outline-2 outline-offset-1 outline-[#f5e042]' : ''}`}
+          title={`${d.title}\nOpen the game on Hoops Junkie`}
+          className={`${SQUARE} ${FILL[g.result ?? 'none']} ${tonight ? 'outline-2 outline-[#f5e042]' : ''}`}
           data-result={g.result ?? undefined}
           data-testid="mark-game"
         >
-          <span className="text-[11px] font-bold leading-[1.1]">
-            {g.home ? 'vs' : '@'} {g.opponent}
-          </span>
-          {g.score && <span className={`text-[10px] font-bold leading-[1.1] tabular-nums ${g.result === 'win' ? 'text-[#7fe3b4]' : 'text-[#ffaaa5]'}`}>{g.score}</span>}
-          {g.tv && (
-            <span className="absolute right-0.5 top-0.5 rounded-[3px] border border-[#3fb68b] bg-[#05070a] px-0.5 text-[8px] font-extrabold leading-[9px] text-[#3fb68b]" title={`National TV: ${g.tv}`}>
-              TV
-            </span>
-          )}
+          {!g.home && <span className="text-[9px] font-normal">@</span>}
+          {g.opponent}
         </a>
       ) : (
-        <span className={`${SQUARE} border-dashed border-[#4c3d75]`} role="img" aria-label="rest day" />
+        <span className={`${SQUARE} border-dashed border-[#4c3d75] font-normal text-[#8b93a3]`} role="img" aria-label={d.title} title={d.title}>
+          {d.kind === 'cut' && `…${d.off}d`}
+        </span>
       )}
-      <span className={`text-center text-[10px] leading-[1.1] ${band}`}>{!before || day === 1 || before.kind === 'cut' ? shortDate(d.date) : day}</span>
+      {dated && <span className={`text-[10px] leading-[1.1] ${tonight ? 'font-bold' : 'text-[#8b93a3]'}`} data-testid="mark-date">{shortDate(d.date)}</span>}
     </span>
   );
 }

@@ -36,19 +36,6 @@ A batch from the owner (2026-12-31, Claude chat, 16:36 to 16:46): he was startin
 
 A batch from the owner (2027-01-01, Claude chat, 22 numbered notes with pictures of his live apps; the bettracker ones are below, each with its number in that list). His words are in quotes. Pictures are not in the repo: what they showed is written in each item. Choices he made in the chat are written as decided; what Claude chat chose alone is under "Chosen in Claude chat, not yet confirmed by the owner" in the item.
 
-### BT-370 — A smaller nights popup
-**In short:** The popup of a team's back-to-back and "6in9" stretch is about a third of its size: one header line and small squares with the opponent.
-**Batch:** C
-**Why (owner, 2027-01-01, note 16, "gimme smaller popup designs for this thing on bettracker gimme visuals"; he chose option A of three drawn in the chat):** the picture showed the popup over the Games list: two header lines ("LAC — 2/2 · AA (2nd night of a back-to-back)", "6in9: 5th of 6 games in 9 days (Dec 26 – Jan 3)") and nine large squares with opponent and score.
-**What:**
-1. Where: the popup built from `src/lib/teamNights.ts` and `src/lib/markTip.ts`.
-2. One header line: "LAC · B2B 2/2 AA · 6in9, 5th of 6".
-3. One square a day, about 38 × 24 px: the opponent alone ("MEM", "@IND"), coloured by result as today (lost, won, still to play), today outlined, a day off dashed and empty. No scores.
-4. Under the squares, the date of the first day, "today's" date and the last day only.
-5. A square's hover text gives what was cut: the date and the score.
-**Tests:** e2e: the popup of a 9-day stretch is at most 400 px wide and 90 px tall and shows nine squares.
-**Estimate:** build ~30 min · suite ~3 min
-
 ### BT-371 — Popups open beside the list, after a pause
 **In short:** A hover popup never covers the row under the mouse, opens only after the mouse rests, and only from the chip that owns it.
 **Batch:** C

@@ -34,18 +34,24 @@ const squares = (id: string, team: string, from = schedule) => nightsTip(from, `
 describe('the pop-up of a B2B or 3in4 mark', () => {
   it('a 3 in 4: its three games, the day off between them, this game marked, the score once played', () => {
     const tip = nightsTip(schedule, '0022600002', 'PHI')!;
-    expect(tip.lines).toEqual(['PHI — 2/2 · AH (2nd night of a back-to-back)', '3in4: 2nd of 3 games in 4 days (Dec 13 – Dec 16)', 'Record going in: 1-0']);
+    expect(tip.lines).toEqual(['PHI · B2B 2/2 AH · 3in4, 2nd of 3']);
+    // BT-370: what the small squares have no room for is in their hover
+    expect(tip.days.map((d) => d.title)).toEqual([
+      expect.stringMatching(/^Sun 13 Dec.* · W 101-99$/),
+      expect.stringMatching(/^Mon 14 Dec.* · \d\d:30 · National TV: ESPN · ABC · Record going in: 1-0$/),
+      expect.stringMatching(/^Tue 15 Dec.* · no game$/),
+      expect.stringMatching(/^Wed 16 Dec.* · \d\d:30$/),
+    ]);
     expect(squares('02', 'PHI')).toEqual([['12-13', 'game', '@ NYK'], ['12-14', 'tonight', 'vs ORL'], ['12-15', 'rest', 0], ['12-16', 'game', '@ MIA']]);
     expect(tip.days[0]!.game).toMatchObject({ result: 'win', score: '101-99', url: 'https://hoopsjunkie.io/games/2026-12-13/phi-vs-nyk' });
     expect(tip.days[1]!.game).toMatchObject({ result: null, score: '', tv: 'ESPN · ABC' });
   });
 
-  it('a B2B: both nights on the band, the code by where each is played; long breaks are cut to nine places', () => {
+  it('a B2B: the code by where each night is played; long breaks are cut to nine places', () => {
     const tip = nightsTip(schedule, '0022600005', 'PHI')!;
-    expect(tip.lines).toEqual(['PHI — 2/2 · HH (2nd night of a back-to-back)']);
-    expect(tip.days.filter((d) => d.b2b).map((d) => d.date)).toEqual(['2026-12-30', '2026-12-31']);
+    expect(tip.lines).toEqual(['PHI · B2B 2/2 HH']);
     const first = nightsTip(schedule, '0022600004', 'PHI')!;
-    expect(first.lines).toEqual(['PHI — 1/2 · HH (1st night of a back-to-back)']);
+    expect(first.lines).toEqual(['PHI · B2B 1/2 HH']);
     expect(first.days.filter((d) => d.kind === 'cut').map((d) => d.off)).toEqual([7]);
     expect(first.days.filter((d) => d.kind === 'rest')).toHaveLength(6);
   });
@@ -58,8 +64,7 @@ describe('the pop-up of a B2B or 3in4 mark', () => {
   it('three days in a row: both back-to-backs', () => {
     const three = saved([feed('01', '2026-12-13', 'PHI', 'NYK'), feed('02', '2026-12-14', 'ORL', 'PHI'), feed('03', '2026-12-15', 'PHI', 'MIA')]);
     const tip = nightsTip(three, '0022600002', 'PHI')!;
-    expect(tip.lines.slice(0, 2)).toEqual(['PHI — 2/2 · AH (2nd night of a back-to-back)', 'PHI — 1/2 · HA (1st night of a back-to-back)']);
-    expect(tip.days.every((d) => d.b2b)).toBe(true);
+    expect(tip.lines).toEqual(['PHI · B2B 2/2 AH, 1/2 HA · 3in3, 2nd of 3']);
   });
 
   it('sets that share a game are one stretch: "4in6"; two apart stay two', () => {
@@ -70,16 +75,16 @@ describe('the pop-up of a B2B or 3in4 mark', () => {
     expect(dates.map((_, i) => teamNights(long, `002260001${i}`, 'PHI').nth)).toEqual([1, 2, 3, 4, 1, 2, 3]);
     for (const i of [4, 5, 6]) expect(teamNights(long, `002260001${i}`, 'PHI').threeInFour).toEqual(dates.slice(4));
     expect(stretchLabel(dates.slice(0, 4))).toBe('4in6');
-    expect(nightsTip(long, '0022600010', 'PHI')!.lines).toEqual(['PHI — 4in6 · 1st', '4in6: 1st of 4 games in 6 days (Dec 1 – Dec 6)', 'Record going in: 0-0']);
+    expect(nightsTip(long, '0022600010', 'PHI')!.lines).toEqual(['PHI · 4in6, 1st of 4']);
     expect(squares('10', 'PHI', long).filter(([, k]) => k !== 'rest')).toHaveLength(4);
   });
 
   it('BT-243: a break’s own words over the same squares; the record only while every game before is known', () => {
     const tip = nightsTip(schedule, '0022600003', 'PHI', 'rest')!;
-    expect(tip.lines).toEqual(['2 days since the last game', '14 days until the next game']);
+    expect(tip.lines).toEqual(['PHI · 2 days since the last game · 14 days until the next game']);
     expect(tip.days.find((d) => d.kind === 'tonight')!.date).toBe('2026-12-16');
-    expect(nightsTip(schedule, '0022600001', 'PHI')!.lines.at(-1)).toBe('Record after the game: 1-0');
-    expect(nightsTip(schedule, '0022600003', 'PHI')!.lines.join()).not.toContain('Record');
+    expect(nightsTip(schedule, '0022600001', 'PHI')!.days.find((d) => d.kind === 'tonight')!.title).toMatch(/ · Record after the game: 1-0$/);
+    expect(tip.days.map((d) => d.title).join()).not.toContain('Record');
   });
 
   it('a game that is gone: none', () => expect(nightsTip(schedule, '0022600099', 'PHI')).toBeNull());

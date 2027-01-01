@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2027-01-01
+- BT-370 — A smaller nights popup (v0.413.0)
+  The popup of a team's back-to-back or "6in9" is one line and nine small squares with the opponent, coloured by result; the date, score, TV and the team's record are in each square's hover.
 - BT-369 — The bets chip no longer sits on the score (v0.412.1)
   In the Games list the green "2 bets" chip has a place of its own after the scores; on a narrow panel it is the number alone, with "2 bets" on hover.
 - BT-368 — The swing list leaves out bets that were already decided (v0.412.0)

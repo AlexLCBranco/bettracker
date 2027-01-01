@@ -38,5 +38,5 @@ test('BT-325: the badge says the game’s place, off the chip’s text and in th
   expect(got.over).toBeLessThanOrEqual(0.5);
 
   await chip.hover();
-  await expect(page.getByTestId('mark-popup')).toContainText('3rd of 4 games in 6 days');
+  await expect(page.getByTestId('mark-popup')).toContainText('4in6, 3rd of 4');
 });

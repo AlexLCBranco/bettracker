@@ -1,10 +1,12 @@
 // BT-226: what the pop-up of a mark in the "Tonight" list says (B2B, 3in4 and longer stretches, breaks, TV), and (BT-243)
 // a team's seven games, shown over its name. Its rules and words are the private calendarkit's (its src/data/fatigue.ts,
-// rest.ts, dayRow.ts, scheduleTags.ts, teamAround.ts, src/slate/tooltip.tsx and teamAround.tsx): change them there first. Worked out when a pop-up opens, from the schedule already loaded.
+// rest.ts, dayRow.ts, scheduleTags.ts, teamAround.ts, src/slate/tooltip.tsx and teamAround.tsx): change them there first
+// (BT-370: the nights' pop-up is the app's own look, one line and small squares). Worked out when a pop-up opens, from the schedule already loaded.
 
 import { hoopsJunkieUrl, type NbaSchedule } from './boxScore';
-import { addDays } from './dates';
-import { daysBetween, restWords, ordinal, slateTv, stretchLabel, stretchPlace, teamGames, teamNights, type TeamNights } from './teamNights';
+import { addDays, formatGameDay } from './dates';
+import { startTime } from './dayRail';
+import { daysBetween, restWords, ordinal, slateTv, stretchLabel, teamGames, teamNights, type TeamNights } from './teamNights';
 
 type Game = NbaSchedule['games'][number];
 
@@ -14,6 +16,8 @@ export interface TipGame {
   opponent: string;
   /** The game on Hoops Junkie: where calendarkit's squares lead, and the "HJ" mark of a bet's games in the panel. */
   url: string;
+  /** The start (UTC ISO); '' while it is not known. */
+  start: string;
   /** From the team's side, once played. */
   result: 'win' | 'loss' | null;
   score: string;
@@ -25,9 +29,9 @@ export interface TipDay {
   /** "tonight" is the game the mark is on; "cut": `off` days off left out, this one the first. */
   kind: 'game' | 'tonight' | 'rest' | 'cut';
   off: number;
-  /** A night of the back-to-back the mark's game is in. */
-  b2b: boolean;
   game: TipGame | null;
+  /** What its square has no room for: the day, the score or the start, the TV, the record on the mark's own game. */
+  title: string;
 }
 
 export interface MarkTip {
@@ -42,7 +46,7 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 /** "Oct 21". */
 export const shortDate = (iso: string) => `${MONTHS[Number(iso.slice(5, 7)) - 1]} ${Number(iso.slice(8, 10))}`;
 
-function gameOf([id, date, away, home, , tv, score]: Game, team: string): TipGame {
+function gameOf([id, date, away, home, start, tv, score]: Game, team: string): TipGame {
   const atHome = home === team;
   const [a, h] = (score ?? '').split('-').map(Number) as [number, number?];
   const [mine, theirs] = atHome ? [h ?? 0, a] : [a, h ?? 0];
@@ -50,6 +54,7 @@ function gameOf([id, date, away, home, , tv, score]: Game, team: string): TipGam
     home: atHome,
     opponent: atHome ? away : home,
     url: hoopsJunkieUrl({ id, date, away, home }),
+    start: start ?? '',
     result: score ? (mine > theirs ? 'win' : 'loss') : null,
     score: score ? `${mine}-${theirs}` : '',
     tv: slateTv(tv).replaceAll(', ', ' · '),
@@ -57,7 +62,7 @@ function gameOf([id, date, away, home, , tv, score]: Game, team: string): TipGam
 }
 
 /** The days from the team's game before `at` to the one after it, and over the whole stretch it is in. */
-function dayRow(games: Game[], at: number, team: string, stretch: string[] | null, nights: string[]): TipDay[] {
+function dayRow(games: Game[], at: number, team: string, stretch: string[] | null): TipDay[] {
   let a = Math.max(0, at - 1);
   let b = Math.min(games.length - 1, at + 1);
   if (stretch) {
@@ -75,7 +80,7 @@ function dayRow(games: Game[], at: number, team: string, stretch: string[] | nul
     out[i] = Math.min(Math.max(2, over), off[i]! - 1);
     over -= out[i]!;
   }
-  const free = (date: string, cut = 0): TipDay => ({ date, kind: cut ? 'cut' : 'rest', off: cut, b2b: false, game: null });
+  const free = (date: string, cut = 0): TipDay => ({ date, kind: cut ? 'cut' : 'rest', off: cut, game: null, title: cut ? `${cut} days off` : `${formatGameDay(date)} · no game` });
   return shown.flatMap((g, i) => {
     const first = addDays(g[1], -off[i]!);
     const before = Math.ceil((off[i]! - out[i]!) / 2);
@@ -86,7 +91,10 @@ function dayRow(games: Game[], at: number, team: string, stretch: string[] | nul
         d += out[i]! - 1;
       } else cells.push(free(addDays(first, d)));
     }
-    return [...cells, { date: g[1], kind: g === games[at] ? 'tonight' : 'game', off: 0, b2b: nights.includes(g[1]), game: gameOf(g, team) }];
+    const game = gameOf(g, team);
+    const tonight = g === games[at];
+    const title = [formatGameDay(g[1]), game.result ? `${game.result === 'win' ? 'W' : 'L'} ${game.score}` : startTime(game.start), game.tv && `National TV: ${game.tv}`, tonight && recordLine(games, at, team)].filter(Boolean).join(' · ');
+    return [...cells, { date: g[1], kind: tonight ? 'tonight' : 'game', off: 0, game, title }];
   });
 }
 
@@ -101,7 +109,7 @@ function recordLine(games: Game[], at: number, team: string): string {
   return `${final ? 'Record after the game' : 'Record going in'}: ${wins}-${counted.length - wins}`;
 }
 
-/** The pop-up of a team's B2B or 3in4 mark in a game (`mark`: "rest" for its break's): its words, then the team's days as squares; null when the game is gone. */
+/** The pop-up of a team's B2B or 3in4 mark in a game (`mark`: "rest" for its break's): one line ("LAC · B2B 2/2 AA · 6in9, 5th of 6"), then the team's days as squares; null when the game is gone. */
 export function nightsTip(schedule: NbaSchedule, gameId: string, team: string, mark: 'nights' | 'rest' = 'nights'): MarkTip | null {
   const games = teamGames(schedule, team);
   const at = games.findIndex((g) => g[0] === gameId);
@@ -110,25 +118,16 @@ export function nightsTip(schedule: NbaSchedule, gameId: string, team: string, m
   const side = (i: number) => (games[i]![3] === team ? 'H' : 'A');
   const words = b2b.map((night) => {
     const first = night === 2 ? at - 1 : at;
-    return `${team} — ${night}/2 · ${side(first)}${side(first + 1)} (${ordinal(night)} night of a back-to-back)`;
+    return `${night}/2 ${side(first)}${side(first + 1)}`;
   });
-  if (threeInFour) {
-    if (!words.length) words.push(`${team} — ${stretchLabel(threeInFour)} · ${ordinal(nth)}`);
-    words.push(`${stretchLabel(threeInFour)}: ${stretchPlace(threeInFour, nth)} (${shortDate(threeInFour[0]!)} – ${shortDate(threeInFour.at(-1)!)})`);
-  }
-  const record = recordLine(games, at, team);
-  if (record) words.push(record);
-  const lines = mark === 'rest' ? restWords(rest) : words;
-  const nights = b2b.flatMap((night) => (night === 2 ? [games[at - 1]![1], games[at]![1]] : [games[at]![1], games[at + 1]![1]]));
-  return { lines, days: dayRow(games, at, team, threeInFour, nights) };
+  const nightWords = [...(words.length ? [`B2B ${words.join(', ')}`] : []), ...(threeInFour ? [`${stretchLabel(threeInFour)}, ${ordinal(nth)} of ${threeInFour.length}`] : [])];
+  return { lines: [[team, ...(mark === 'rest' ? restWords(rest) : nightWords)].join(' · ')], days: dayRow(games, at, team, threeInFour) };
 }
 
 /** One of a team's games around the one its name was pointed at. */
 export interface AroundGame extends TipGame {
   id: string;
   date: string;
-  /** The start (UTC ISO); '' while it is not known. */
-  start: string;
   current: boolean;
   /** Days without a game since the one before it in the row. */
   restBefore: number;
@@ -144,7 +143,6 @@ export function gamesAround(schedule: NbaSchedule, gameId: string, team: string,
     ...gameOf(g, team),
     id: g[0],
     date: g[1],
-    start: g[4] ?? '',
     current: g[0] === gameId,
     restBefore: i ? Math.max(0, daysBetween(shown[i - 1]![1], g[1]) - 1) : 0,
     nights: teamNights(schedule, g[0], team),

@@ -38,11 +38,9 @@ test('BT-226: hover shows it, a click keeps it, Escape or a click elsewhere clos
   const before = await tops();
 
   await chip.hover();
-  await expect(popup).toContainText('4in6: 3rd of 4 games in 6 days (Oct 19 – Oct 24)');
-  await expect(popup).toContainText('POR — 2/2 · AA (2nd night of a back-to-back)');
-  await expect(popup.getByTestId('mark-game')).toHaveText(['@ DAL90-100', '@ SAS110-101TV', '@ MINTV', 'vs LAL']);
+  await expect(popup.locator('p')).toHaveText(['POR · B2B 2/2 AA · 4in6, 3rd of 4']);
+  await expect(popup.getByTestId('mark-game')).toHaveText(['@DAL', '@SAS', '@MIN', 'LAL']);
   await expect(popup.locator('[data-kind=tonight]')).toHaveAttribute('data-date', DAY);
-  await expect(popup.locator('[data-b2b]')).toHaveCount(2);
   expect(await popup.getByTestId('mark-game').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.result ?? ''))).toEqual(['loss', 'win', '', '']);
   expect(await inside(page)).toBe(true);
   expect(await tops()).toEqual(before);
@@ -72,7 +70,7 @@ test('BT-226: hover shows it, a click keeps it, Escape or a click elsewhere clos
   await page.getByTestId('rail-tv').click();
   await expect(popup).toHaveText('National TV: ESPN');
   await por.getByTestId('rail-b2b').click();
-  await expect(popup).toContainText('2nd night');
+  await expect(popup).toContainText('B2B 2/2');
   await page.mouse.click(400, 700);
   await expect(popup).toHaveCount(0);
 
