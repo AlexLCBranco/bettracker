@@ -349,13 +349,13 @@ function Line({ label, title, testId, list, children }: { label: string; title?:
 }
 
 function BetDetail({ row, bets: shown, onClose, onOpen }: { row: BetRow; bets: Bet[]; onClose(): void; onOpen(key: string): void }) {
-  const { bets: all, names, dutchNotes, gameLinks, nba, update, saveDutchNote, undoGroup } = useApp();
+  const { bets: all, names, dutchNotes, gameLinks, nba, pickMark, update, saveDutchNote, undoGroup } = useApp();
   const [unitsView] = useUnitsView();
   const bets = rowBets(row);
   const card = rowCard(row, { names, dutchNotes, all, unitsView });
   const games = betGames(bets, nba.schedule, nba.teams, names);
   const watching = watchGames(bets, names);
-  const marks = gameMarks(linksForBets(gameLinks, bets), bets, nba.schedule, nba.teams, useFindMatch(bets));
+  const marks = gameMarks(linksForBets(gameLinks, bets), bets, nba.schedule, nba.teams, useFindMatch(bets), pickMark);
   // a link pasted by hand is the whole row's
   const pasted = marks.filter((m) => !m.game);
   const money = profitMoney(card.money);

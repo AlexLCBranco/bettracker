@@ -166,7 +166,7 @@ export function BetsPopup({ figure, of, roi, numbering, close, onOpen }: { figur
 const Stakes = ({ of }: { of: Behind['stake'] }) => <Amounts of={of.map((s) => ({ ...s, paid: s.money }))} small />;
 
 function PopupLine({ l, numbered, close, onOpen }: { l: BehindLine; numbered: boolean; close(): void; onOpen?(key: string): void }) {
-  const { bets: all, names, gameLinks, nba } = useApp();
+  const { bets: all, names, gameLinks, nba, pickMark } = useApp();
   const openRow = useOpenRow();
   const router = useRouter();
   const here = usePathname() === '/';
@@ -189,9 +189,9 @@ function PopupLine({ l, numbered, close, onOpen }: { l: BehindLine; numbered: bo
   }, [l, all]);
   const findMatch = useFindMatch(bets);
   const { games, pasted } = useMemo(() => {
-    const marks = gameMarks(linksForBets(gameLinks, bets), bets, nba.schedule, nba.teams, findMatch);
+    const marks = gameMarks(linksForBets(gameLinks, bets), bets, nba.schedule, nba.teams, findMatch, pickMark);
     return { games: betGames(bets, nba.schedule, nba.teams, names).map((g) => ({ ...g, marks: marks.filter((m) => m.game === g.key) })), pasted: marks.filter((m) => !m.game) };
-  }, [bets, gameLinks, nba, names, findMatch]);
+  }, [bets, gameLinks, nba, names, findMatch, pickMark]);
   const cell = 'px-2 py-1.5 text-right align-top tabular-nums';
   return (
     <tr className="border-t border-zinc-800 hover:bg-zinc-800/50" data-testid="bets-popup-line" data-row={l.key}>

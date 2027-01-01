@@ -36,18 +36,6 @@ A batch from the owner (2026-12-31, Claude chat, 16:36 to 16:46): he was startin
 
 A batch from the owner (2027-01-01, Claude chat, 22 numbered notes with pictures of his live apps; the bettracker ones are below, each with its number in that list). His words are in quotes. Pictures are not in the repo: what they showed is written in each item. Choices he made in the chat are written as decided; what Claude chat chose alone is under "Chosen in Claude chat, not yet confirmed by the owner" in the item.
 
-### BT-373 — databallr links on a bet's row
-**In short:** A player bet gets a link to his last games on databallr, and a live bet a link to databallr's live page.
-**Batch:** D
-**Why (owner, 2027-01-01, note 11, "incorporate databallr to everything thats relevant lets talk about it really cool website"; in the chat he said "im fine with ur suggestions": links first, its data later as an idea):** databallr (https://databallr.com, free) has tools the owner wants one click away. Read on 2027-01-01: its home page and llms.txt list only tool addresses (`/wowy`, `/StatLineShift`, `/last-games`, `/matchups`, `/dashboard`, `/live`), no address that opens a tool on one player, pair or game. So step 1 of this item is to find out, in a browser, whether a tool's address changes when a player (or pair, or game) is picked. Where it does, the link opens the tool already on him; where it does not, the link opens the tool and its hover text says "pick the player there". Never guess an address pattern.
-**What:**
-1. Where: the link chips of a bet's row (BOX, HJ, HR, CAL, BOARD).
-2. A chip "DB" on a player pick: databallr's Last X Games for that player.
-3. On a live bet, "DB" opens databallr's Live page for the game instead.
-4. NBA only.
-**Tests:** unit: which link a pick gets. e2e: the chip is on a player prop's row and not on a football bet's.
-**Estimate:** build ~30 min · suite ~3 min
-
 ## Held (needs the owner's "go"; never built from "build the backlog")
 
 ### BT-294 — A mission's target and reward in units

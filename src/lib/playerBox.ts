@@ -203,7 +203,7 @@ export function slimBox(raw: unknown, live = false): BoxScore | null {
 /** Between two periods. */
 const atBreak = (name = '', last?: EspnPlay) => /HALFTIME|END_PERIOD/.test(name) || /^end period$/i.test(last?.type?.text ?? '');
 
-const wordsOf = (name: string) =>
+export const wordsOf = (name: string) =>
   normalize(name)
     .replace(/['’.]/g, '')
     .split(/[\s-]+/)

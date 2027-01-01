@@ -54,7 +54,7 @@ import { groupTags, occasionTags } from '@/lib/occasion';
 import { MissionMark } from './MissionMark';
 import { linksForBets } from '@/lib/gameLinks';
 import { GameLinkMarks } from './GameLinkMarks';
-import { boardMark, gameMarks, markGameKey, pasted, type GameMark } from '@/lib/boxScore';
+import { gameMarks, legMarks, markGameKey, pasted, type GameMark } from '@/lib/boxScore';
 import { betTone, groupTone, resultTone, type Tone } from '@/lib/tone';
 import { TONE_BADGE, TONE_EDGE, TONE_INNER, TONE_RAIL, TONE_TEXT } from './tone';
 import { dayGames, type DayGame } from '@/lib/gamesInvolved';
@@ -1180,7 +1180,7 @@ export function AllWinOdds({ bets }: { bets: Bet[] }) {
 }
 
 function DutchGroup({ bets, dutchId, twin, was, day, folds, selected, multi, desc, select, settle, annotating, annotate, rollover }: { bets: Bet[]; dutchId: string } & HalfProps & RowProps) {
-  const { removeDutch, openDutch, ungroupDutch, names: nameCasing, gameLinks, dutchNotes, nba, saveDutchNote, ladderWins, dutchLadders, startedLadders } = useApp();
+  const { removeDutch, openDutch, ungroupDutch, names: nameCasing, gameLinks, dutchNotes, nba, pickMark, saveDutchNote, ladderWins, dutchLadders, startedLadders } = useApp();
   const findMatch = useFindMatch(bets);
   // BT-138: the ladder its extra win started, or the win to start one with
   const extraLadder = dutchLadders.get(dutchId);
@@ -1308,7 +1308,7 @@ function DutchGroup({ bets, dutchId, twin, was, day, folds, selected, multi, des
           </div>
           <SubLine
             parts={[
-              gamePart(bets, nameCasing, gameMarks(linksForBets(gameLinks, bets), bets, nba.schedule, nba.teams, findMatch)),
+              gamePart(bets, nameCasing, gameMarks(linksForBets(gameLinks, bets), bets, nba.schedule, nba.teams, findMatch, pickMark)),
               sport && { text: sport, node: sport },
               marketsPart(legMarkets(legs)),
               books.length > 0 && { text: books.join(', '), node: books.join(', ') },
@@ -2245,7 +2245,7 @@ function StakeText({ b, twin }: { b: Bet; twin?: Bet }) {
 
 /** BT-197: a single leg next to a ladder's dutch: it is on every split, so what is changed here is changed on all of them. */
 function SingleLegRow({ leg: l, n, splits, groupTone: rail, last, selected, onSelect, settle }: { leg: Leg; n: number; splits: Bet[]; groupTone: Tone; last: boolean; selected: boolean; onSelect(quiet?: boolean): void; settle: Settler }) {
-  const { names, nba, update, undoGroup } = useApp();
+  const { names, nba, pickMark, update, undoGroup } = useApp();
   const findMatch = useFindMatch(splits);
   const [hadOpen, setHadOpen] = useState(false);
   const watchItems = useWatchItems();
@@ -2256,7 +2256,7 @@ function SingleLegRow({ leg: l, n, splits, groupTone: rail, last, selected, onSe
   const toggleNB = () => undoGroup(l.noBrainer ? 'No brainer removed from a leg' : 'Leg marked no brainer', `rollover:${first.rolloverId}`, () => Promise.all(splits.map((b) => update(b.id, markLeg(b, at(b), !l.noBrainer), {}).catch(() => undefined))));
   const onPick = (r: Result) => settle.settleLeg(splits, first, at(first), r);
   const tone = resultTone(l.result);
-  const board = boardMark(l, first.gameDate, nba.schedule, nba.teams, findMatch);
+  const links = legMarks(l, first, nba.schedule, nba.teams, findMatch, pickMark);
   const lead = leadOf(first, at(first));
   // lost on another leg, it can still be marked: the "?" is for a bet that is over
   const over = splits.every((b) => b.result !== 'pending') ? first : { ...first, result: 'pending' as const };
@@ -2274,7 +2274,7 @@ function SingleLegRow({ leg: l, n, splits, groupTone: rail, last, selected, onSe
             <Cell bare flow kind="text" field="selection" sport={l.sport} game={l.game} value={l.selection} display={tidyText(l.selection, names)} label={`Single leg ${n} selection`} extraClass={TEXT} onSave={(v) => v.trim() && save({ selection: v })} />
             <HadNote leg={l} />
             <Actual leg={l} at={{ bet: first.id, i: at(first) }} />
-            {board && <GameLinkMarks links={[board]} />}
+            {links.length > 0 && <GameLinkMarks links={links} />}
             <SpotChip spot={l.spot} />
             {l.noBrainer && <NoBrainerMarks leg={l} />}
           </div>
@@ -2374,7 +2374,7 @@ interface Split {
 }
 
 function BetRow({ b, twin, was, folds, selected, multi, desc, select, settle, split, link, shot, annotating, annotate, rollover }: { b: Bet; twin?: Bet; was?: string; split?: Split; link?: ChainLink; shot?: OnlyBet } & RowProps) {
-  const { update, checkHad, undoGroup, remove, openEdit, openNew, names, bets: allBets, gameLinks, units, nba, batches } = useApp();
+  const { update, checkHad, undoGroup, remove, openEdit, openNew, names, bets: allBets, gameLinks, units, nba, pickMark, batches } = useApp();
   const findMatch = useFindMatch([b]);
   const start = useGameStart([b]);
   const gameDay = start?.day ?? (b.gameDate || b.placedDate);
@@ -2563,8 +2563,8 @@ function BetRow({ b, twin, was, folds, selected, multi, desc, select, settle, sp
           {hadOpen != null && soloLeg && <HadEditor leg={soloLeg} onSave={(is) => saveHad(0, is)} onClose={() => setHadOpen(null)} />}
           <SubLine
             parts={[
-              // a dutch's marks are on its own row: a split has its game's board only (BT-242)
-              gamePart([b], names, gameMarks(split ? [] : linksForBets(gameLinks, [b]), [b], nba.schedule, nba.teams, findMatch).filter((m) => !split || m.site === 'gameboard')),
+              // a dutch's marks are on its own row: a split has its game's board (BT-242) and its player's databallr (BT-373) only
+              gamePart([b], names, gameMarks(split ? [] : linksForBets(gameLinks, [b]), [b], nba.schedule, nba.teams, findMatch, pickMark).filter((m) => !split || m.site === 'gameboard' || m.site === 'databallr')),
               solo
                 ? leg0?.sport && { text: leg0.sport, node: <Cell bare inline kind="text" field="sport" value={leg0.sport} label="Sport" onSave={(v) => saveLeg(0, { sport: v })} /> }
                 : (() => {
@@ -2801,8 +2801,8 @@ function BetRow({ b, twin, was, folds, selected, multi, desc, select, settle, sp
           if (singles.length && !ownLegs.has(i)) return null;
           const lt = resultTone(l.result);
           const legLost = l.result === 'lost' || l.result === 'half-lost';
-          // BT-170, BT-242: the leg's game on the whiteboard (its name stays the box that is edited)
-          const board = boardMark(l, b.gameDate, nba.schedule, nba.teams, findMatch);
+          // BT-170, BT-242: the leg's game on the whiteboard (its name stays the box that is edited); BT-373: its player on databallr
+          const links = legMarks(l, b, nba.schedule, nba.teams, findMatch, pickMark);
           const legLead = leadOf(b, i);
           return (
             <tr key={l.id} className={`group ${ROW} text-xs`} data-no-brainer={(combo && l.noBrainer && !nested) || undefined} data-testid="leg-row" data-leg-of={b.id} data-lost={legLost || undefined} data-tone={lt}>
@@ -2813,10 +2813,10 @@ function BetRow({ b, twin, was, folds, selected, multi, desc, select, settle, sp
                 <div className="flex items-start gap-1.5">
                   <span className="mt-px shrink-0 text-[10px] leading-4 text-zinc-500">Leg {i + 1}</span>
                   <div className="min-w-0 flex-1 [overflow-wrap:anywhere]" data-testid="bet-text">
-                    <Cell bare flow={!!l.actual || l.had != null || !!l.scoreIn || !!board} kind="text" field="selection" sport={l.sport} game={l.game} value={l.selection} display={tidyText(l.selection, names)} label={`Leg ${i + 1} selection`} extraClass="text-zinc-200" onSave={(v) => saveLeg(i, { selection: v })} />
+                    <Cell bare flow={!!l.actual || l.had != null || !!l.scoreIn || links.length > 0} kind="text" field="selection" sport={l.sport} game={l.game} value={l.selection} display={tidyText(l.selection, names)} label={`Leg ${i + 1} selection`} extraClass="text-zinc-200" onSave={(v) => saveLeg(i, { selection: v })} />
                     <HadNote leg={l} />
                     <Actual leg={l} at={{ bet: b.id, i }} />
-                    {board && <GameLinkMarks links={[board]} />}
+                    {links.length > 0 && <GameLinkMarks links={links} />}
                     {!rowSpot && !groupSpot && <SpotChip spot={l.spot} />}
                     {combo && l.noBrainer && !nested && <NoBrainerMarks leg={l} />}
                   </div>

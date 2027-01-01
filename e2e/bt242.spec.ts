@@ -25,8 +25,8 @@ test("BT-242: a player bet's BOARD opens its game's board; a combination's legs 
   await expect(marks).toHaveText(['BOX', 'HJ', 'HR', 'CAL', 'BOARD']);
   const legs = page.locator(`[data-leg-of="${combo.id}"]`);
   await page.locator(`[data-bet-id="${combo.id}"]`).getByTestId('chevron').click();
-  await expect(legs.first().getByTestId('game-link')).toHaveText(['BOARD']);
-  await expect(legs.first().getByTestId('game-link')).toHaveAttribute('href', BOARD);
+  await expect(legs.first().getByTestId('game-link')).toHaveText(['BOARD', 'DB']);
+  await expect(legs.first().getByTestId('game-link').first()).toHaveAttribute('href', BOARD);
   await expect(legs.nth(1).getByTestId('game-link')).toHaveCount(0);
 
   const [tab] = await Promise.all([context.waitForEvent('page'), marks.last().click()]);

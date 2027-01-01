@@ -2,6 +2,7 @@
 // rewrites): calendarkit's NBA Slate and footykit's games of that day. The two base addresses live here only.
 
 import { todayISO } from './dates';
+import { normalize } from './normalize';
 
 /** BT-243: always the private calendarkit, never the public Hoops Calendar (tests/private-calendar.test.ts holds it). */
 export const CALENDARKIT_URL = 'https://gauntlet-home.vercel.app/calendar';
@@ -29,6 +30,16 @@ export const ladderBoardUrl = (id: string) => `${GAUNTLET_URL}?ladder=${encodeUR
 
 /** BT-318: StatMuse Builder's Team leaders for one team (its `src/domain/url.ts`), by the team's name ("Kings"); it still says "Timberwolves". */
 export const teamLeadersUrl = (team: string) => `https://statmuse-builder.vercel.app/?mode=leaders&team=${encodeURIComponent(team === 'Wolves' ? 'Timberwolves' : team)}`;
+
+/**
+ * BT-373: databallr. Its addresses as its own pages write them when a player or a day is picked (checked 2027-01-01): a player goes by the
+ * NBA's id, and the name after it is only the page's title. A game goes by an id of its own, so a live link ends at the day.
+ */
+const DATABALLR_URL = 'https://databallr.com';
+export const lastGamesUrl = (player?: { id: string; name: string } | null) =>
+  `${DATABALLR_URL}/last-games${player ? `/${encodeURIComponent(player.id)}/${normalize(player.name).replace(/['’.]/g, '').replace(/[^a-z0-9]+/g, '-')}` : ''}`;
+/** The NBA (US Eastern) date. */
+export const liveDayUrl = (date: string) => `${DATABALLR_URL}/live/${date}`;
 
 /** BT-210: NBA Nightly, the night's games. It has no address for another day, so only the app's today (it ends at 5h) has the link. */
 const NIGHTLY_URL = 'https://nba-nightly.vercel.app/';

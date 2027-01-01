@@ -24,7 +24,12 @@ export interface NbaSchedule {
   games: [string, string, string, string, string?, string?, string?, string?][];
   /** BT-199: the season's big dates (src/lib/bigDay.ts). */
   days?: SeasonDay[];
+  /** BT-373: the NBA's players (src/lib/databallr.ts), with the schedule as the browser gets it only. */
+  players?: NbaPlayer[];
 }
+
+/** BT-373: the NBA's id ('' = not known), his name, his team now ('' = none). */
+export type NbaPlayer = [id: string, name: string, team: string];
 
 export interface NbaTeam {
   tricode: string;
@@ -39,7 +44,7 @@ export const NO_SCHEDULE: NbaSchedule = { teams: [], games: [] };
 export interface GameMark {
   site: string;
   url: string;
-  /** What the mark says ("BOX", "HJ", "HR", "CAL", "BOARD", "SS", "FM"). */
+  /** What the mark says ("BOX", "HJ", "HR", "CAL", "BOARD", "DB", "SS", "FM"). */
   mark: string;
   title: string;
   /** The one game it was worked out for (`markGameKey`); a pasted link has none: it belongs to the whole game text. */
@@ -169,6 +174,9 @@ const boardOf = (g: NbaGame): GameMark => ({ site: 'gameboard', url: gameBoardUr
 /** BT-279: the same of a football match. */
 const matchBoardOf = (m: FootballMatch): GameMark => ({ site: 'gameboard', url: matchBoardUrl(m.id), mark: 'BOARD', title: `Open the match's board on the whiteboard: ${m.name}` });
 
+/** BT-373: a pick's link to databallr (`databallrMarks`, src/lib/databallr.ts), its NBA game known; null when it gets none. */
+export type PickMark = (leg: Pick<Leg, 'game' | 'sport' | 'market' | 'selection'>, bet: Partial<Pick<Bet, 'type' | 'betText' | 'situation'>>, game: NbaGame) => GameMark | null;
+
 /** BT-170: the board of a leg's game (the first one found, when its text holds two); null when it is no NBA game the schedule has, nor (BT-279) a football match `football` finds. */
 export function boardMark(leg: Pick<Leg, 'game' | 'sport'>, gameDate: string, schedule: NbaSchedule, index: Map<string, string>, football?: FindMatch): GameMark | null {
   for (const game of splitGames(leg.game)) {
@@ -178,6 +186,12 @@ export function boardMark(leg: Pick<Leg, 'game' | 'sport'>, gameDate: string, sc
     if (match) return matchBoardOf(match);
   }
   return null;
+}
+
+/** What a leg's own line has after its pick: its game's board, and (BT-373) its databallr link. */
+export function legMarks(leg: Leg, bet: Pick<Bet, 'gameDate' | 'type' | 'betText' | 'situation'>, schedule: NbaSchedule, index: Map<string, string>, football?: FindMatch, pickMark?: PickMark): GameMark[] {
+  const nba = splitGames(leg.game).flatMap((game) => findNbaGame(schedule, index, game, bet.gameDate) ?? [])[0];
+  return [boardMark(leg, bet.gameDate, schedule, index, football), nba && pickMark?.(leg, bet, nba)].filter((m) => !!m);
 }
 
 /** The game's Hoops Junkie page, by calendarkit's rule (src/slate/links.ts): /games/<NBA date>/<away>-vs-<home>. */
@@ -203,8 +217,9 @@ export const pasted = (l: GameLink): GameMark => ({ site: l.site, url: l.url, ma
  * The marks of a row: its pasted links first, then the ones worked out for each of its games (each game once; a site
  * pasted by hand is not added again). Nothing for a game that cannot be found. A leg whose game text holds two games
  * ("Celtics @ Warriors / Nuggets @ Bulls") gets the marks of each. `football`: finds a football match's board (BT-279).
+ * `pickMark` (BT-373): a game's picks all on one player get his databallr link here; on several, each has it on its own line only.
  */
-export function gameMarks(links: GameLink[], bets: Pick<Bet, 'legs' | 'gameDate'>[], schedule: NbaSchedule, index: Map<string, string>, football?: FindMatch): GameMark[] {
+export function gameMarks(links: GameLink[], bets: (Pick<Bet, 'legs' | 'gameDate'> & Partial<Pick<Bet, 'type' | 'betText' | 'situation'>>)[], schedule: NbaSchedule, index: Map<string, string>, football?: FindMatch, pickMark?: PickMark): GameMark[] {
   const out = links.map(pasted);
   const have = new Set(out.map((m) => m.site));
   const seen = new Set<string>();
@@ -213,8 +228,9 @@ export function gameMarks(links: GameLink[], bets: Pick<Bet, 'legs' | 'gameDate'
     seen.add(`${m.site}|${id}`);
     out.push({ ...m, game: markGameKey(game) });
   };
+  const picks = new Map<string, { game: string; marks: Map<string, GameMark> }>();
   for (const b of bets)
-    for (const l of b.legs.flatMap((x) => splitGames(x.game).map((game) => ({ game, sport: x.sport })))) {
+    for (const l of b.legs.flatMap((x) => splitGames(x.game).map((game) => ({ ...x, game })))) {
       const nba = findNbaGame(schedule, index, l.game, b.gameDate);
       if (nba) {
         const what = `${nba.away} @ ${nba.home}`;
@@ -223,6 +239,11 @@ export function gameMarks(links: GameLink[], bets: Pick<Bet, 'legs' | 'gameDate'
         add({ site: 'rotationkit', url: hoopRotationsUrl(nba), mark: 'HR', title: `Open ${what} in Hoop Rotations` }, nba.id, l.game);
         add({ site: 'calendarkit', url: calendarkitMatchupUrl(nba), mark: 'CAL', title: "Open both teams' schedules in calendarkit" }, nba.id, l.game);
         add(boardOf(nba), nba.id, l.game);
+        const pick = pickMark?.(l, b, nba);
+        if (pick) {
+          if (!picks.has(nba.id)) picks.set(nba.id, { game: l.game, marks: new Map() });
+          picks.get(nba.id)!.marks.set(pick.title, pick);
+        }
         continue;
       }
       const sides = gameTeams(l.game);
@@ -232,6 +253,7 @@ export function gameMarks(links: GameLink[], bets: Pick<Bet, 'legs' | 'gameDate'
       const match = football?.(l.game, b.gameDate);
       if (match) add(matchBoardOf(match), match.id, l.game);
     }
+  for (const [id, { game, marks }] of picks) if (marks.size === 1) add([...marks.values()][0]!, id, game);
   return out;
 }
 

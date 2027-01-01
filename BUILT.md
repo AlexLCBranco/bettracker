@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2027-01-01
+- BT-373 — databallr links on a bet's row (v0.416.0)
+  A "DB" chip after BOARD opens an NBA player's last games on databallr, on him already; on a live bet it opens that day's live page. When the app is not sure who the player is, it opens the tool and its hover says "pick the player there".
 - BT-372 — Watched games can be shared with the Slate (v0.415.0)
   This app now tells the Slate which of a day's games are marked watched or not watched, and takes a mark made there; it shows on both once calendarkit's CK-206 and the gauntlet's GT-173 are built.
 - BT-371 — Popups open beside the list, after a pause (v0.414.0)

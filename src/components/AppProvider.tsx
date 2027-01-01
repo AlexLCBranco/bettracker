@@ -30,7 +30,8 @@ import { applyDutchPatch, revertDutchPatch, toDutchNotes, type DutchNote, type D
 import { cleanNote, toDayNotes, withNote, type DayNote, type DayNotes } from '@/lib/dayNotes';
 import { normalize } from '@/lib/autocomplete';
 import { withAgain } from '@/lib/goingBack';
-import { NO_SCHEDULE, teamIndex, type NbaSchedule } from '@/lib/boxScore';
+import { NO_SCHEDULE, teamIndex, type NbaSchedule, type PickMark } from '@/lib/boxScore';
+import { databallrMarks } from '@/lib/databallr';
 import { splitLog } from '@/lib/missionLog';
 import { missionMarks as computeMissionMarks, type Mission, type MissionInput } from '@/lib/missions';
 import { useMissionTurn } from './useNow';
@@ -331,6 +332,8 @@ interface AppCtx {
   removeGameLink(link: GameLink): Promise<void>;
   /** BT-74: the NBA schedule (empty until it loads, or when the feed is down) and every way a team is typed. */
   nba: { schedule: NbaSchedule; teams: Map<string, string> };
+  /** BT-373: a pick's databallr link (src/lib/databallr.ts). */
+  pickMark: PickMark;
   /** BT-361: every NBA player with his team, once `askRoster` was called and answered (it asks again only after a failure). */
   roster: RosterPlayer[] | undefined;
   askRoster(): Promise<RosterPlayer[] | undefined>;
@@ -552,6 +555,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [dutchNotes, setDutchNotes] = useState<DutchNotes>({});
   const dutchNotesRef = useRef(dutchNotes);
   const [sameNames, setSameNames] = useState<SameNames>({});
+  const pickMark = useMemo(() => databallrMarks(nba.schedule.players ?? [], nba.teams, sameNames, todayISO()), [nba, sameNames]);
   const [watched, setWatched] = useState<Watched>({});
   const [resultNotes, setResultNotes] = useState<ResultNote[]>([]);
   const [labelTones, setLabelTones] = useState<LabelTones>({});
@@ -1943,6 +1947,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     removePicture,
     exportPictures,
     nba,
+    pickMark,
     roster,
     askRoster,
     dutchNotes,

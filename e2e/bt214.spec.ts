@@ -78,7 +78,7 @@ test('BT-214: a team’s "Bets in its games" figures open too, and a game keeps 
   const popup = page.getByTestId('bets-popup');
   await expect(popup.getByTestId('bets-popup-title')).toHaveText('Nuggets · Bets in its games: Won–lost · 2 bets');
   await expect(popup.getByTestId('bets-popup-line')).toHaveCount(2);
-  if (!process.env.E2E_BASE_URL) await expect(popup.getByTestId('bets-popup-line').filter({ hasText: 'Acuff' }).getByTestId('game-link')).toHaveText(['BOX', 'HJ', 'HR', 'CAL', 'BOARD']);
+  if (!process.env.E2E_BASE_URL) await expect(popup.getByTestId('bets-popup-line').filter({ hasText: 'Acuff' }).getByTestId('game-link')).toHaveText(['BOX', 'HJ', 'HR', 'CAL', 'BOARD', 'DB']);
   expect(await popup.evaluate((x) => x.getBoundingClientRect().right <= document.body.clientWidth)).toBe(true);
   if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-214-team.png` });
 });
