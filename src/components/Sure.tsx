@@ -7,15 +7,16 @@ import type { Bet, BetInput } from '@/lib/types';
 import { useApp } from './AppProvider';
 
 /**
- * Asked before these are saved when one is a no brainer on what another open one is on already; true: go on. `without`: bets
- * that go with the save (an original deleted); `was`: the bet it is an edit of: what was so before the edit is not asked again.
+ * Asked before these are saved when one is a no brainer on another number of what an open one is on, or takes a pick to four
+ * bets (BT-363); true: go on. `without`: bets
+ * that go with the save (an original deleted); `was`: the bet it is an edit of: what was so before the edit is not asked again. `times`: how many bets the save makes of each.
  */
 export function useSure() {
   const { bets, nba, sameNames, names, askSure } = useApp();
-  return async (inputs: (BetInput & { id?: string })[], { without = [], was }: { without?: string[]; was?: Bet } = {}): Promise<boolean> => {
+  return async (inputs: (BetInput & { id?: string })[], { without = [], was, times = 1 }: { without?: string[]; was?: Bet; times?: number } = {}): Promise<boolean> => {
     const twin = was?.pair && bets.filter((b) => b.pair?.id === was.pair!.id).map((b) => b.id);
     const not = new Set([...without, ...(was ? [was.id] : []), ...(twin ?? [])]);
-    const said = (of: typeof inputs) => stackWarnings(of.filter((b) => b.result === 'pending'), bets, nba.teams, sameNames, names, not);
+    const said = (of: typeof inputs) => stackWarnings(of.filter((b) => b.result === 'pending'), bets, nba.teams, sameNames, names, not, twin && twin.length > 1 ? 2 : times);
     const before = new Set(was ? said([was]) : []);
     const lines = said(inputs).filter((l) => !before.has(l));
     return !lines.length || askSure(lines);

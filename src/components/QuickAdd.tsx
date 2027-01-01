@@ -127,7 +127,7 @@ export function QuickAdd() {
       notify(v.error, 'error');
       return;
     }
-    if (!(await sure([v.value]))) return;
+    if (!(await sure([v.value], { times: twiceOn ? 2 : 1 }))) return;
     setBusy(true);
     try {
       // BT-35: "ladder" on the line: rung 1 of a new ladder

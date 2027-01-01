@@ -449,7 +449,7 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
       setError(`This ${win.what} already has a ladder`);
       return;
     }
-    if (!(await sure([v.value], editing ? { was: editing } : { without: original.going }))) return;
+    if (!(await sure([v.value], editing ? { was: editing } : { without: original.going, times: shots ? shots.length : rollover?.twin || twiceOn || secondOn ? 2 : 1 }))) return;
     // BT-342: a new bet is held against the box score as it is made
     if (editing) v.value = (await checkHad([v.value], editing))[0]!;
     const drop = await original.ask();

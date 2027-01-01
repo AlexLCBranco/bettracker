@@ -36,20 +36,6 @@ A batch from the owner (2026-12-31, Claude chat, 16:36 to 16:46): he was startin
 
 A batch from the owner (2027-01-01, Claude chat, 22 numbered notes with pictures of his live apps; the bettracker ones are below, each with its number in that list). His words are in quotes. Pictures are not in the repo: what they showed is written in each item. Choices he made in the chat are written as decided; what Claude chat chose alone is under "Chosen in Claude chat, not yet confirmed by the owner" in the item.
 
-### BT-363 — Double no brainer only at four bets
-**In short:** DOUBLE NO BRAINER shows only when the same pick is on four bets or more; on two or three it stays a plain NO BRAINER.
-**Batch:** A
-**Why (owner, 2027-01-01, notes 2 and 5, "the double no brainer thing is wrong its supposed to be for 4 bets or spurs live ml is only on2 bets so its a regular no brainer", and on another row "also not a double no brainer"):** picture 2 showed two rollovers, "Maxey 2 4q pts + Spurs Live ML" and "Maxey 4 4q pts + Spurs Live ML", with DOUBLE NO BRAINER on the rollovers and on every leg; Spurs Live ML is in those two bets only. Picture 5 showed the leg "Murray 1 4q ass" with NO BRAINER, DOUBLE NO BRAINER and AGAIN ×2.
-**What:**
-1. Where: `src/lib/stacked.ts` (BT-339). Today the same pick saved at two different moments is a double.
-2. New rule: count the bets that hold the pick (same player or team, stat, number, game and part of the game, by `readPick`). A "×2" save counts as two bets; a rollover or a dutch that holds the pick counts as one. Four or more: DOUBLE NO BRAINER. Fewer: no extra label.
-3. STACKED (another number on the same stat, both open) is not changed.
-4. The "Are you sure?" question of BT-339 is asked only by the save that takes a pick to four or more.
-5. The labels are worked out from the bets each time, so old rows correct themselves.
-**Chosen in Claude chat, not yet confirmed by the owner:** how a rollover and a "×2" count (point 2), and when the question is asked (point 4).
-**Tests:** unit: two rollovers sharing a leg give no double; two "×2" saves of one pick give a double; STACKED unchanged.
-**Estimate:** build ~30 min · suite ~3 min
-
 ### BT-364 — A "×2" row says 2u
 **In short:** A bet logged twice shows its stake as "2u" and its result as "−2u", not "1u" and "−1u ×2".
 **Batch:** A

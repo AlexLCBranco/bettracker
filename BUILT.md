@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2027-01-01
+- BT-363 — Double no brainer only at four bets (v0.407.0)
+  DOUBLE NO BRAINER shows from four bets on the same pick ("×2" is two, a rollover or a dutch is one); on two or three it is a plain NO BRAINER, and "Are you sure?" is asked only by the save that makes it four. STACKED and its question are as before.
 - BT-362 — A team bet asks for the score coming in (v0.406.0)
   A live bet on a team (Live ML, a spread, a total) has "Score coming in" on every sport, away team first ("48-52"), and no minutes; an NBA one is held against the box score at the save.
 - Picks from the bet log bring their result to the PP board (v0.405.0)

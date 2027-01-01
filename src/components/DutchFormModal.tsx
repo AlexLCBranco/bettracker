@@ -256,7 +256,7 @@ function Body() {
     if (!to) return;
     // a draft that does not read says so below; the rung's own bet becomes a split of this one
     const read = draftToBets(toSave, defaults.book, 'new');
-    if (read.ok && !(await sure(read.value, { without: [...original.going, ...(d.rung ? [d.rung.id, ...(d.rung.pair ? bets.filter((b) => b.pair?.id === d.rung!.pair!.id).map((b) => b.id) : [])] : [])] }))) return;
+    if (read.ok && !(await sure(read.value, { without: [...original.going, ...(d.rung ? [d.rung.id, ...(d.rung.pair ? bets.filter((b) => b.pair?.id === d.rung!.pair!.id).map((b) => b.id) : [])] : [])], times: twiceOn || to.twins ? 2 : 1 }))) return;
     const drop = await original.ask();
     if (drop === false) return;
     setSaving(true);
