@@ -71,8 +71,13 @@ describe('what a card made, lost or has banked', () => {
   it('a dutch with a split banked: what the other split made, and what is banked', () => {
     expect(amounts(dutch)).toEqual({ dutch: { net: { value: 250, text: '+2,5u' }, banked: '3,4u banked' }, rollover: { banked: '3,4u banked' } });
   });
-  it('once that shot closes, the dutch has all of it and the shot says so', () => {
+  const NOTE = { text: 'in its dutch', title: 'Counted in the dutch it started from' };
+  it('once that shot closes, the dutch has all of it; BT-366: the shot says its own net, and where it is counted', () => {
     const closed = [...dutch, on({ rolloverId: 'r', result: 'lost', stake: 340, createdAt: '2026-12-02T10:00:00Z' })];
-    expect(amounts(closed)).toEqual({ dutch: { net: { value: 150, text: '+1,5u' } }, rollover: { net: { value: 0, text: 'in its dutch' } } });
+    expect(amounts(closed)).toEqual({ dutch: { net: { value: 150, text: '+1,5u' } }, rollover: { net: { value: -100, text: '-1u', note: NOTE } } });
+    const won = [...dutch, on({ rolloverId: 'r', result: 'won', odds: 2, stake: 340, createdAt: '2026-12-02T10:00:00Z' })];
+    expect(amounts(won)).toEqual({ dutch: { net: { value: 830, text: '+8,3u' } }, rollover: { net: { value: 580, text: '+5,8u', note: NOTE } } });
+    // what the day adds up has that money once, in the dutch
+    expect(panelRows(won, D, won).map((r) => [r.row.kind, r.net])).toEqual(expect.arrayContaining([['dutch', 830], ['rollover', 0]]));
   });
 });

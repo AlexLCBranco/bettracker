@@ -101,6 +101,7 @@ function Line({ line: { row, card, amounts, words }, date, tones, expanded, togg
         <span className={`text-right font-semibold ${MONEY_TEXT[card.money] || 'text-zinc-300'}`} data-col="stake">{card.stake}</span>
         <span className="text-right font-semibold" data-col="net">
           {amounts.net && <span className={`block ${signTone(amounts.net.value)}`} data-testid="card-net">{amounts.net.text}</span>}
+          {amounts.net?.note && <span className="block text-[11px] font-normal leading-4 text-zinc-500" title={amounts.net.note.title} data-testid="card-net-note">{amounts.net.note.text}</span>}
           {amounts.banked && <span className="block text-sky-300" data-testid="card-banked">{amounts.banked}</span>}
         </span>
         <button

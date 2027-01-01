@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2027-01-01
+- BT-366 — A rollover started from a dutch shows what it won (v0.410.0)
+  On the Calendar's day its result column says its own money ("+0,55u") with a small grey "in its dutch" under it; the day's total still counts that money once.
 - BT-365 — A rollover's odds after a cash-out (v0.409.0)
   A rollover with a cashed-out leg shows the odds it really paid (1.86, not 2.59), on its row, its card and in Analytics; pointing at them says "1.60 cashed out at 1,15u × 1.62".
 - BT-364 — A "×2" row says 2u (v0.408.0)

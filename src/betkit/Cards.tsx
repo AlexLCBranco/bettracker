@@ -94,14 +94,14 @@ function Line({ line }: { line: CardLine }) {
 }
 
 /**
- * `net`: BT-119, what a settled card made or lost, at the right of its stake line; `banked`: "3,4u banked", under it, at
+ * `net`: BT-119, what a settled card made or lost, at the right of its stake line (BT-366: its note where `banked` goes); `banked`: "3,4u banked", under it, at
  * the right of the tags (the day panel passes both); `when`: BT-271, "Sun 27 Dec · 17:30", after its game (day panel too);
  * `title`, `game`: BT-348, the name and the games drawn the day panel's way.
  * BT-196: two heights. The name always has room for two lines, the row of tags always has its place (what happened and a
  * cash-out sit in it), and a card with lines has room for two. A card with more to say grows; the cards of its row grow with
  * it (a grid stretches them).
  */
-export function Card({ card, tones, net, banked, when, title, game = card.game }: { card: BetCard; tones: LabelTones; net?: { value: number; text: string }; banked?: string; when?: string; title?: ReactNode; game?: ReactNode }) {
+export function Card({ card, tones, net, banked, when, title, game = card.game }: { card: BetCard; tones: LabelTones; net?: { value: number; text: string; note?: { text: string; title: string } }; banked?: string; when?: string; title?: ReactNode; game?: ReactNode }) {
   return (
     <div className={`rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2.5 font-sans text-zinc-100 ${TONE_EDGE[card.pill.tone]}`} style={{ width: CARD_WIDTH }} data-testid="bet-card" data-kind={card.kind}>
       <div className="min-h-[58px]">
@@ -137,6 +137,7 @@ export function Card({ card, tones, net, banked, when, title, game = card.game }
         {card.cashout && <CashoutLine c={card.cashout} />}
         {card.actual && <span className="text-xs leading-4 text-zinc-300 [overflow-wrap:anywhere]">{afterPick(card.actual)}</span>}
         <Extras of={card} />
+        {net?.note && <span className="ml-auto whitespace-nowrap text-[11px] leading-4 text-zinc-500" title={net.note.title} data-testid="card-net-note">{net.note.text}</span>}
         {banked && <span className="ml-auto whitespace-nowrap text-xs font-semibold leading-4 text-sky-300" data-testid="card-banked">{banked}</span>}
       </div>
       {card.lines.length > 0 && <ul className="mt-2 min-h-[82px]">{drawnLines(card).map((l, i) => <Line key={i} line={l} />)}</ul>}

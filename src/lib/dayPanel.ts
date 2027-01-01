@@ -10,7 +10,7 @@ import { chainDutchIds, dutchWithShots, groupRows, type BetRow } from './dutch';
 import { formatDayMonth } from './dates';
 import { rungNames } from './dutchName';
 import { formatMoney, profitMoney } from './money';
-import { bankedItems, chainLegs, chainsOf, isLadder, type BankedItem } from './rollover';
+import { bankedItems, chainLegs, chainsOf, chainSummary, isLadder, type BankedItem } from './rollover';
 import { rowDate } from './table';
 import type { Bet } from './types';
 import { formatUnits } from './units';
@@ -64,24 +64,29 @@ export function netText(row: BetRow, net: number, unitsView: boolean): string {
 
 /** What a card says at the right of its stake: what it made or lost, and what is banked for its next bet. */
 export interface CardAmounts {
-  net?: { value: number; text: string };
+  /** `note` (BT-366): where that money is counted, when it is not on this row; `title`: on its hover. */
+  net?: { value: number; text: string; note?: { text: string; title: string } };
   /** "3,4u banked": the money waiting, stake included, so never signed. */
   banked?: string;
 }
+
+/** BT-366: under the net of a shot that started from a dutch split. */
+const IN_DUTCH = { text: 'in its dutch', title: 'Counted in the dutch it started from' };
 
 const bankedText = (items: BankedItem[], unitsView: boolean) =>
   items.map((it) => (unitsView && it.unitSize ? formatUnits(it.amount / it.unitSize) : formatMoney(it.amount, it.money))).join(' + ') + ' banked';
 
 /**
- * A card's amounts. Settled: its net; a closed shot that started from a dutch split says where its money is counted (its
- * dutch's card, `rowResult`). An open shot: what is banked. A dutch whose own bets are all settled but whose shot is not:
+ * A card's amounts. Settled: its net; a closed shot that started from a dutch split has its own net too, and says where
+ * that money is counted (its dutch's card: `rowResult`, whose 0 is what every total adds). An open shot: what is banked. A dutch whose own bets are all settled but whose shot is not:
  * the net of the splits that did not roll, as the day's net counts them, and what the shot has banked. A bet, dutch or shot
  * still to settle, and a ladder between two rungs: nothing. `times` (BT-364): two identical bets drawn as one: both added up.
  */
 export function cardAmounts({ row, settled, net }: PanelRow, all: Bet[], unitsView: boolean, times = 1): CardAmounts {
   if (settled) {
     const inDutch = row.kind === 'rollover' && row.bets.some((b) => b.dutchId && !chainDutchIds(all).has(b.dutchId));
-    return { net: { value: net * times, text: inDutch ? 'in its dutch' : netText(row, net * times, unitsView) } };
+    const value = (inDutch ? chainSummary(row.bets, all).profit : net) * times;
+    return { net: { value, text: netText(row, value, unitsView), ...(inDutch ? { note: IN_DUTCH } : {}) } };
   }
   if (row.kind === 'bet' || row.bets.some((b) => b.result === 'pending')) return {};
   const shots = row.kind === 'rollover' ? [row.bets] : [...chainsOf(all).values()].filter((c) => c.some((b) => b.dutchId === row.dutchId));

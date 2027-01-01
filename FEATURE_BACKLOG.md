@@ -36,18 +36,6 @@ A batch from the owner (2026-12-31, Claude chat, 16:36 to 16:46): he was startin
 
 A batch from the owner (2027-01-01, Claude chat, 22 numbered notes with pictures of his live apps; the bettracker ones are below, each with its number in that list). His words are in quotes. Pictures are not in the repo: what they showed is written in each item. Choices he made in the chat are written as decided; what Claude chat chose alone is under "Chosen in Claude chat, not yet confirmed by the owner" in the item.
 
-### BT-366 — A rollover started from a dutch shows what it won
-**In short:** A won rollover that began from a dutch shows its money in the result column, with "in its dutch" as a small note.
-**Batch:** B
-**Why (owner, 2027-01-01, note 9, "i already set the thing as won here", then in the chat: "its cause on the colluymn that should say the money won says in its dutch"):** the picture showed the row "Murray 1 4q ass + Jenkins 6 ass · 30 Dec ×2", Won, 2.00, stake 0,55u, and "in its dutch" where the money goes.
-**What:**
-1. Where: `src/lib/dayPanel.ts` (the `inDutch` branch that writes "in its dutch").
-2. The result column shows the row's own net, in the usual colour (here +0,55u), and under it, small and grey, "in its dutch".
-3. The totals do not change: the money is still counted once, in the dutch's card (`src/lib/dayCards.ts`). The grey note is what says so; its hover text: "Counted in the dutch it started from".
-**Chosen in Claude chat, not yet confirmed by the owner:** keeping the grey "in its dutch" note under the number.
-**Tests:** unit: the row's net text and note; the day's total is the same before and after.
-**Estimate:** build ~20 min · suite ~3 min
-
 ### BT-367 — A dutch that won on every side says so
 **In short:** A dutch whose sides all won carries a "DOUBLE WIN" label, also when one side's money went on into a ladder or a rollover.
 **Batch:** B
