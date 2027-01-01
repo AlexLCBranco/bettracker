@@ -19,7 +19,7 @@ import { saysWin } from './margin';
 import { subjectOf, whoId } from './marketRecord';
 import { ownProfit } from './money';
 import { normalize } from './normalize';
-import { partTag } from './part';
+import { partTag, type GamePart } from './part';
 import { partLine, type Line } from './line';
 import { asRung, chainLegs, chainPending, chainsOf, chainSummary, isLadder, ridesOn } from './rollover';
 import type { SameNames } from './sameNames';
@@ -122,6 +122,7 @@ interface Said {
   /** The game total it needs is known: `line` is that; else the part's own. */
   whole: boolean;
   stat: string;
+  part: GamePart | undefined;
   who: { key: string; name: string };
   team: boolean;
   text: string;
@@ -167,6 +168,7 @@ export function readLeg(b: Pick<Bet, 'type' | 'betText' | 'part' | 'timeLeft' | 
     text,
     game: leg.game.trim(),
     sport: leg.sport.trim(),
+    part: on.part,
     had: on.had ?? null,
   };
   if (team && won) return { ...said, pick: `${won.pick}|${on.part ?? 'full'}|${normalize((solo ? b.timeLeft : leg.timeLeft) ?? '')}`, label: [won.label, tag].filter(Boolean).join(' · '), line: { side: 'over', needed: 0 }, whole: false, stat: 'result', got: null };

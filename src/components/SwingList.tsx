@@ -80,7 +80,7 @@ export function SwingList() {
     <section className="card p-5" data-testid="swing-list">
       <h2 className="font-semibold">Swing list</h2>
       <p className="mb-3 max-w-3xl text-sm text-zinc-400">
-        The {TOP} things the most ever hung on: every bet you had on one stat of a player, or on a team&apos;s result, in the same game, added up whatever the line. The size is all that is between every line hitting and every line missing. All time, whatever the period above says; one still open shows where it would rank.
+        The {TOP} things the most ever hung on: every bet you had on one stat of a player, or on a team&apos;s result, in the same game, added up whatever the line. The size is all that is between every line hitting and every line missing. A line already won or lost when a later bet was placed is not in that bet&apos;s swing. All time, whatever the period above says; one still open shows where it would rank.
       </p>
       {!lists.length && <p className="py-6 text-center text-sm text-zinc-500">No bet on a player&apos;s number or a team&apos;s result yet.</p>}
       {lists.map(({ money, per, swings }) => {

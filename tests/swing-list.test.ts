@@ -67,6 +67,50 @@ describe('one swing', () => {
   });
 });
 
+describe('BT-368: what was already decided when a later bet was placed', () => {
+  const ass = (selection: string, over: Partial<Bet> = {}, l: Partial<Leg> = {}) => one(selection, over, { market: 'Assists', ...l });
+  const sets = (bets: Bet[]) => list(bets).map((s) => [s.size, s.open, s.bets.map((b) => bets.indexOf(b.bet)).sort()]);
+  const at = (h: number) => `2026-12-25T${h}:00:00.000Z`;
+
+  it('6 assists won, then "1 more in the 4q" with 6 coming in: two swings, the second only the new bet', () => {
+    const bets = [ass('Murray 6 ass', { stake: 300, result: 'won' }), ass('Murray 6 ass', { stake: 200, result: 'won' }), ass('Murray 1 4q ass', { stake: 50, part: '4q', had: 6, situation: 'live' })];
+    expect(sets(bets)).toEqual([[1000, false, [0, 1]], [100, true, [2]]]);
+    // the rank on its row is its own size's
+    const rank = swingsByBet(swingLists([past(0, 500), ...bets], teams));
+    expect(rank.get(bets[2]!.id)!.map(rankText)).toEqual(['would rank #3 on the swing list']);
+    expect(rank.get(bets[0]!.id)!.map((s) => s.rank)).toEqual([1]);
+    // the same whichever was logged first, and while 6 assists is still not settled
+    expect(sets([bets[2]!, bets[0]!])).toEqual([[600, false, [1]], [100, true, [0]]]);
+    expect(list([{ ...bets[0]!, result: 'pending' }, bets[2]!])).toHaveLength(2);
+  });
+  it('a line still to play for is in both: with what was open before, and with the new bet', () => {
+    const bets = [ass('Murray 6 ass', { stake: 300 }), ass('Murray 8 ass', { stake: 100 }), ass('Murray 1 4q ass', { stake: 50, part: '4q', had: 6 })];
+    const got = list(bets);
+    expect(sets(bets)).toEqual([[800, true, [0, 1]], [300, true, [1, 2]]]);
+    expect(new Set(got.map((s) => s.key)).size).toBe(2);
+  });
+  it('with fewer coming in they are one swing; an under is lost once passed, not once reached', () => {
+    expect(list([ass('Murray 6 ass'), ass('Murray 1 4q ass', { part: '4q', had: 5 })])).toHaveLength(1);
+    const under = (had: number) => list([ass('Murray under 6.5 ass'), ass('Murray under 2.5 4q ass', { part: '4q', had })]);
+    expect([under(6).length, under(7).length]).toEqual([1, 2]);
+  });
+  it('without it: settled before the live bet was placed', () => {
+    const was = (over: Partial<Bet> = {}) => ass('Murray 6 ass', { result: 'won', createdAt: at(18), settledAt: at(20), ...over });
+    const next = (over: Partial<Bet> = {}, pick = 'Murray 9 ass') => ass(pick, { situation: 'live', createdAt: at(21), ...over });
+    expect(list([was(), next()])).toHaveLength(2);
+    expect(list([was(), next({ result: 'lost', settledAt: at(22) })])).toHaveLength(2);
+    expect(list([was({ part: '1h', result: 'lost' }), next({ part: '4q' }, 'Murray 2 4q ass')])).toHaveLength(2);
+    // settled after it, or not known when
+    expect(list([was({ settledAt: at(22) }), next()])).toHaveLength(1);
+    expect(list([was({ settledAt: null }), next()])).toHaveLength(1);
+    // logged after the game: a pregame bet, one logged with its result, a line that was won by then too, a loss the game's end made
+    expect(list([was(), next({ situation: 'pregame' })])).toHaveLength(1);
+    expect(list([was(), next({ result: 'won', settledAt: at(21) })])).toHaveLength(1);
+    expect(list([was(), next({}, 'Murray 6 ass')])).toHaveLength(1);
+    expect(list([was({ result: 'lost' }), next()])).toHaveLength(1);
+  });
+});
+
 describe('the ranks', () => {
   it('an open one is ranked among the settled ones and moves none of them', () => {
     const open = one('Wemby 30 pts', { stake: 100, odds: 2.5 });

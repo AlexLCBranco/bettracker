@@ -30,6 +30,7 @@ import { readPart } from '../part';
 import { nbMark, settleMarks } from '../noBrainer';
 import { angleJSON, readAngle } from '../angle';
 import { confidenceTime, readConfidence } from '../confidence';
+import { settledMark, settledTime } from '../settledAt';
 import { isOvertimeMark, legMark } from '../overtime';
 import { readPlanned, withPlanned } from '../ladderPlan';
 import { readSpecial, specialJSON } from '../occasion';
@@ -102,6 +103,7 @@ const SCHEMA = [
     source TEXT,
     confidence INTEGER,
     confidence_at TEXT,
+    settled_at TEXT,
     angle TEXT,
     pair TEXT,
     label_reasons TEXT,
@@ -387,6 +389,8 @@ export async function migrate(c: Client): Promise<void> {
   // BT-157: how sure he was, and when that was set (NULL = none, as every bet from before)
   if (!cols.has('confidence')) await addColumn(c, 'ALTER TABLE bets ADD COLUMN confidence INTEGER');
   if (!cols.has('confidence_at')) await addColumn(c, 'ALTER TABLE bets ADD COLUMN confidence_at TEXT');
+  // BT-368: when it was settled (NULL = open, or from before this was kept)
+  if (!cols.has('settled_at')) await addColumn(c, 'ALTER TABLE bets ADD COLUMN settled_at TEXT');
   if (!cols.has('angle')) await addColumn(c, 'ALTER TABLE bets ADD COLUMN angle TEXT');
   // BT-212: the tie to its twin, as JSON (NULL = a bet by itself)
   if (!cols.has('pair')) await addColumn(c, 'ALTER TABLE bets ADD COLUMN pair TEXT');
@@ -766,6 +770,7 @@ function rowToBet(r: Row, legs: Leg[]): Bet {
     bankOnWin: Number(r.bank_on_win ?? 0) === 1,
     confidence: readConfidence(n(r.confidence)) ?? null,
     confidenceAt: r.confidence_at == null ? null : s(r.confidence_at),
+    ...settledMark(r.settled_at),
     tvGame: Number(r.tv_game ?? 0) === 1,
     special: readSpecial(r.special),
     part: readPart(r.part),
@@ -1005,9 +1010,9 @@ function writeStatements(bet: Bet): InStatement[] {
   return [
     {
       sql: `INSERT OR REPLACE INTO bets (id, book, placed_date, game_date, type, situation, stake, odds, result, cashout,
-            pre_analysis, live_analysis, post_analysis, bet_text, dutch_id, money, label, rollover_id, banked, ladder, would_have, unit_size, no_brainer, created_at, updated_at, label_link, bank_on_win, part, time_left, had, overtime, label_why, tv_game, special, source, full_odds, split_from, confidence, confidence_at, angle, pair, label_reasons, cancelled, label_injury, again, hypo_bonus, cover) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+            pre_analysis, live_analysis, post_analysis, bet_text, dutch_id, money, label, rollover_id, banked, ladder, would_have, unit_size, no_brainer, created_at, updated_at, label_link, bank_on_win, part, time_left, had, overtime, label_why, tv_game, special, source, full_odds, split_from, confidence, confidence_at, angle, pair, label_reasons, cancelled, label_injury, again, hypo_bonus, cover, settled_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       args: [bet.id, bet.book, bet.placedDate, bet.gameDate, bet.type, bet.situation, bet.stake, bet.odds, bet.result, bet.cashout,
-        bet.preAnalysis, bet.liveAnalysis ?? '', bet.postAnalysis, bet.betText, bet.dutchId, bet.money, bet.label, bet.rolloverId, bet.banked ? 1 : 0, bet.ladder ? JSON.stringify(bet.ladder) : null, bet.wouldHave ?? null, bet.unitSize ?? null, bet.noBrainer ? 1 : 0, bet.createdAt, bet.updatedAt, bet.labelLink ?? '', bet.bankOnWin ? 1 : 0, readPart(bet.part), bet.timeLeft ?? '', bet.had ?? null, bet.overtime ?? null, bet.labelWhy ?? '', bet.tvGame ? 1 : 0, specialJSON(bet.special), sourceJSON(bet.source), bet.fullOdds ?? null, splitFromJSON(bet.splitFrom), bet.confidence ?? null, bet.confidenceAt ?? null, angleJSON(bet.angle), pairJSON(bet.pair), reasonsJSON(bet.labelReasons), cancelledJSON(bet.cancelled), injuryJSON(bet.labelInjury), againJSON(bet.again), bet.hypoBonus ? 1 : null, coverJSON(bet.cover)],
+        bet.preAnalysis, bet.liveAnalysis ?? '', bet.postAnalysis, bet.betText, bet.dutchId, bet.money, bet.label, bet.rolloverId, bet.banked ? 1 : 0, bet.ladder ? JSON.stringify(bet.ladder) : null, bet.wouldHave ?? null, bet.unitSize ?? null, bet.noBrainer ? 1 : 0, bet.createdAt, bet.updatedAt, bet.labelLink ?? '', bet.bankOnWin ? 1 : 0, readPart(bet.part), bet.timeLeft ?? '', bet.had ?? null, bet.overtime ?? null, bet.labelWhy ?? '', bet.tvGame ? 1 : 0, specialJSON(bet.special), sourceJSON(bet.source), bet.fullOdds ?? null, splitFromJSON(bet.splitFrom), bet.confidence ?? null, bet.confidenceAt ?? null, angleJSON(bet.angle), pairJSON(bet.pair), reasonsJSON(bet.labelReasons), cancelledJSON(bet.cancelled), injuryJSON(bet.labelInjury), againJSON(bet.again), bet.hypoBonus ? 1 : null, coverJSON(bet.cover), bet.settledAt ?? null],
     },
     { sql: 'DELETE FROM legs WHERE bet_id = ?', args: [bet.id] },
     ...bet.legs.map((l, i) => ({
@@ -1029,7 +1034,7 @@ export async function createBets(inputs: BetInput[]): Promise<Bet[]> {
   const t = Date.now();
   const bets: Bet[] = inputs.map((input, i) => {
     const at = new Date(t + i).toISOString();
-    return { ...input, confidenceAt: confidenceTime(null, input, at), id: crypto.randomUUID(), legs: withLegIds(input.legs), createdAt: at, updatedAt: at };
+    return { ...input, confidenceAt: confidenceTime(null, input, at), ...settledMark(settledTime(null, input, at)), id: crypto.randomUUID(), legs: withLegIds(input.legs), createdAt: at, updatedAt: at };
   });
   await (await db()).batch(bets.flatMap(writeStatements), 'write');
   return bets;
@@ -1037,7 +1042,7 @@ export async function createBets(inputs: BetInput[]): Promise<Bet[]> {
 
 const COLUMNS = {
   book: 'book', placedDate: 'placed_date', gameDate: 'game_date', type: 'type', situation: 'situation', stake: 'stake',
-  odds: 'odds', result: 'result', cashout: 'cashout', preAnalysis: 'pre_analysis', liveAnalysis: 'live_analysis', postAnalysis: 'post_analysis', betText: 'bet_text', dutchId: 'dutch_id', money: 'money', label: 'label', rolloverId: 'rollover_id', banked: 'banked', ladder: 'ladder', wouldHave: 'would_have', unitSize: 'unit_size', noBrainer: 'no_brainer', labelLink: 'label_link', bankOnWin: 'bank_on_win', part: 'part', timeLeft: 'time_left', had: 'had', overtime: 'overtime', labelWhy: 'label_why', tvGame: 'tv_game', special: 'special', source: 'source', fullOdds: 'full_odds', confidence: 'confidence', confidenceAt: 'confidence_at',
+  odds: 'odds', result: 'result', cashout: 'cashout', preAnalysis: 'pre_analysis', liveAnalysis: 'live_analysis', postAnalysis: 'post_analysis', betText: 'bet_text', dutchId: 'dutch_id', money: 'money', label: 'label', rolloverId: 'rollover_id', banked: 'banked', ladder: 'ladder', wouldHave: 'would_have', unitSize: 'unit_size', noBrainer: 'no_brainer', labelLink: 'label_link', bankOnWin: 'bank_on_win', part: 'part', timeLeft: 'time_left', had: 'had', overtime: 'overtime', labelWhy: 'label_why', tvGame: 'tv_game', special: 'special', source: 'source', fullOdds: 'full_odds', confidence: 'confidence', confidenceAt: 'confidence_at', settledAt: 'settled_at',
 } as const satisfies Partial<Record<keyof Bet, string>>;
 
 const sameLegs = (a: BetInput['legs'], b: Leg[]) =>
@@ -1049,13 +1054,14 @@ const sameLegs = (a: BetInput['legs'], b: Leg[]) =>
  * writing every column would let the second put the first one's field back.
  */
 export async function updateBet(existing: Bet, given: BetInput): Promise<Bet> {
-  const input: BetInput = { ...given, confidence: given.confidence ?? null, confidenceAt: confidenceTime(existing, given, new Date().toISOString()) };
+  const now = new Date().toISOString();
+  const input: BetInput = { ...given, confidence: given.confidence ?? null, confidenceAt: confidenceTime(existing, given, now), settledAt: settledTime(existing, given, now) };
   const sets: string[] = [];
   const args: (string | number | null)[] = [];
   for (const [key, col] of Object.entries(COLUMNS) as [keyof typeof COLUMNS, string][]) {
     // BT-35: the ladder is an object, stored as JSON; BT-120: so is the special list
     const a = key === 'ladder' ? (input.ladder ? JSON.stringify(input.ladder) : null) : key === 'special' ? specialJSON(input.special) : key === 'source' ? sourceJSON(input.source) : key === 'fullOdds' || key === 'had' ? (input[key] ?? null) : key === 'tvGame' ? !!input.tvGame : input[key];
-    const b = key === 'ladder' ? (existing.ladder ? JSON.stringify(existing.ladder) : null) : key === 'special' ? specialJSON(existing.special) : key === 'source' ? sourceJSON(existing.source) : key === 'fullOdds' || key === 'had' ? (existing[key] ?? null) : key === 'tvGame' ? !!existing.tvGame : key === 'confidence' || key === 'confidenceAt' ? (existing[key] ?? null) : existing[key];
+    const b = key === 'ladder' ? (existing.ladder ? JSON.stringify(existing.ladder) : null) : key === 'special' ? specialJSON(existing.special) : key === 'source' ? sourceJSON(existing.source) : key === 'fullOdds' || key === 'had' ? (existing[key] ?? null) : key === 'tvGame' ? !!existing.tvGame : key === 'confidence' || key === 'confidenceAt' || key === 'settledAt' ? (existing[key] ?? null) : existing[key];
     if (a !== b) {
       sets.push(`${col} = ?`);
       args.push(typeof a === 'boolean' ? (a ? 1 : 0) : (a as string | number | null));

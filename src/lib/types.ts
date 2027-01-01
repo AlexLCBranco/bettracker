@@ -188,6 +188,8 @@ export interface Bet {
   /** BT-157: how sure he was, 1 to 5 (src/lib/confidence.ts), and when that was last set (ISO); null / missing = none. */
   confidence?: number | null;
   confidenceAt?: string | null;
+  /** BT-368: when it was settled (ISO; the server sets it, `settledTime` in src/lib/settledAt.ts); missing = open, or settled before this was kept. */
+  settledAt?: string | null;
   /** BT-120: the game is on (US national) TV; false / missing = off. */
   tvGame?: boolean;
   /** BT-120: the "Special game" mark and its occasions ("Christmas Day", "NBA Cup"); null / missing = not ticked, [] = ticked with none chosen. */

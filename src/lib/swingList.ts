@@ -4,13 +4,15 @@
 // A pick, and its money in one bet, are what "Biggest swings" says they are (src/lib/bigSwings.ts); here a bet still open
 // has a size too: what it makes with the pick in, its other legs won, against what it loses with it out. BT-341: every line on
 // that stat is the same swing ("Maxey 2 4q pts", "Maxey 4 4q pts"), overs and unders apart, since they go opposite ways: its size
-// is all of them in against all of them out. Always over every bet there is, one kind of money at a time.
+// is all of them in against all of them out. BT-368: but only the lines that were open together: one already won or lost when a later
+// bet was placed is not in that bet's swing (`decidedBefore`). Always over every bet there is, one kind of money at a time.
 
 import { knownLegResults } from './actuals';
 import { byGame, flipped, isWon, readLeg, sidesOf, type Found } from './bigSwings';
 import { whoId } from './marketRecord';
 import { ownProfit } from './money';
 import type { SameNames } from './sameNames';
+import { readPart } from './part';
 import { type NameCasing } from './tidy';
 import { MONEY, type Bet, type Money, type Result } from './types';
 import { asUnitBets } from './units';
@@ -70,8 +72,49 @@ function bothWays(b: Bet, legs: Result[], at: number[]): { hit: number; miss: nu
 }
 
 interface Part extends Found {
+  /** What each of its legs on the stat says: `said` is one of them. */
+  lines: Found['said'][];
   hit: number;
   miss: number;
+}
+
+/** A line he was already past: an over is won by then, an under lost. */
+const passed = ({ line }: Found['said'], had: number) => (line.side === 'over' ? had >= line.needed : had > line.needed);
+
+/** Whether this line can have been settled while the game went on, and the other one placed on it after that. */
+function wentOn(line: Found['said'], won: boolean, next: Found['said'], of: { part: string; nextPart: string }): boolean {
+  // settled by being passed; any other way it ends with its part of the game
+  const early = won === (line.line.side === 'over') && line.stat !== 'result';
+  // on the same part only a line further up was still to play for
+  if (of.part === of.nextPart) return early && line.whole === next.whole && next.line.needed > line.line.needed;
+  return of.part !== 'full' || early;
+}
+
+/**
+ * BT-368: whether `e` was won or lost already when `l`, on the same stat in the same game, was placed. Read from what `l` had coming in;
+ * without that (or with a line of `e` whose game total is not known), from `e` being settled before `l` was logged. Bets are often logged
+ * after the game, so that is believed only of a live bet, logged open, on a line that was still to play for. Not known = no.
+ */
+function decidedBefore(e: Part, l: Part): boolean {
+  const had = Math.max(...l.lines.map((s) => s.had ?? -1));
+  if (had >= 0 && e.lines.every((s) => s.whole)) return e.lines.every((s) => passed(s, had));
+  const [a, b] = [e.bet, l.bet];
+  if (a.result === 'pending' || !a.settledAt || a.settledAt >= b.createdAt || b.situation !== 'live') return false;
+  if (b.result !== 'pending' && b.settledAt && b.settledAt <= b.createdAt) return false;
+  return e.lines.every((x) => l.lines.every((y) => wentOn(x, e.won, y, { part: readPart(x.part), nextPart: readPart(y.part) })));
+}
+
+/** The bets on one stat as the swings they made: every largest set of them that was open at one time. One set when none was decided before another. */
+function openTogether(of: Part[]): Part[][] {
+  let sets = [of];
+  for (const e of of)
+    for (const l of of) {
+      if (e === l || !sets.some((s) => s.includes(e) && s.includes(l)) || !decidedBefore(e, l)) continue;
+      const cut = sets.flatMap((s) => (s.includes(e) && s.includes(l) ? [s.filter((x) => x !== l), s.filter((x) => x !== e)] : [s]));
+      // one inside another says nothing of its own
+      sets = cut.filter((s, i) => !cut.some((o, j) => j !== i && s.every((x) => o.includes(x)) && (o.length > s.length || j < i)));
+    }
+  return sets;
 }
 
 /**
@@ -87,7 +130,7 @@ export function swingList(bets: Bet[], all: Bet[], teams: Map<string, string>, n
   for (const b of bets) {
     if (b.result === 'void' || b.result === 'cash-out') continue;
     const results = b.type === 'solo' ? [b.result] : knownLegResults(b, b.dutchId ? dutches.get(b.dutchId) : []);
-    const at = new Map<string, { said: Found['said']; legs: number[] }>();
+    const at = new Map<string, { said: Found['said']; lines: Found['said'][]; legs: number[] }>();
     b.legs.forEach((l, i) => {
       if (results[i] === 'void') return;
       const said = readLeg(b, l, results[i]!, teams, sides, names);
@@ -95,20 +138,20 @@ export function swingList(bets: Bet[], all: Bet[], teams: Map<string, string>, n
       const joined = same[whoId(l.sport, said.who.key)];
       if (joined) said.who = { ...said.who, key: joined.slice(joined.indexOf('|') + 1) };
       const k = `${said.who.key}|${stackOf(said)}`;
-      at.set(k, { said, legs: [...(at.get(k)?.legs ?? []), i] });
+      at.set(k, { said, lines: [...(at.get(k)?.lines ?? []), said], legs: [...(at.get(k)?.legs ?? []), i] });
     });
-    for (const { said, legs } of at.values()) {
+    for (const { said, lines, legs } of at.values()) {
       const both = bothWays(b, results, legs);
       if (!both || both.hit === both.miss) continue;
       const k = `${said.who.key}|${b.gameDate || b.placedDate}`;
-      days.set(k, [...(days.get(k) ?? []), { said, won: legs.every((i) => isWon(results[i]!)), bet: b, swing: both.hit - both.miss, ...both }]);
+      days.set(k, [...(days.get(k) ?? []), { said, lines, won: legs.every((i) => isWon(results[i]!)), bet: b, swing: both.hit - both.miss, ...both }]);
     }
   }
   const swings = [...days].flatMap(([day, found]) =>
     byGame(found, teams).flatMap((game, g) => {
       const picks = new Map<string, Part[]>();
       for (const f of game) picks.set(stackOf(f.said), [...(picks.get(stackOf(f.said)) ?? []), f]);
-      return [...picks].map(([pick, of]) => swingOf(`${day}|${g}|${pick}`, of, game));
+      return [...picks].flatMap(([pick, of]) => openTogether(of).map((set, i) => swingOf(`${day}|${g}|${pick}${i ? `|${i + 1}` : ''}`, set, game)));
     }),
   );
   swings.sort((a, b) => b.size - a.size || b.date.localeCompare(a.date) || a.key.localeCompare(b.key));

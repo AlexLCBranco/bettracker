@@ -36,19 +36,6 @@ A batch from the owner (2026-12-31, Claude chat, 16:36 to 16:46): he was startin
 
 A batch from the owner (2027-01-01, Claude chat, 22 numbered notes with pictures of his live apps; the bettracker ones are below, each with its number in that list). His words are in quotes. Pictures are not in the repo: what they showed is written in each item. Choices he made in the chat are written as decided; what Claude chat chose alone is under "Chosen in Claude chat, not yet confirmed by the owner" in the item.
 
-### BT-368 — The swing list leaves out bets that were already decided
-**In short:** An open bet's swing counts only the bets that were undecided together with it, not earlier lines that had already won.
-**Batch:** B
-**Why (owner, 2027-01-01, note 4, "i made this bet when murray already had 6 ass so the swing isnt that high cause the bets for 6 assist were already won"):** the picture showed the leg "Murray 1 4q ass · needs 1 · has 6", Pending, with "would rank #10 on the swing list".
-**What:**
-1. Where: `src/lib/swingList.ts` (BT-221; BT-341 put every line on one stat in one game into one swing).
-2. A line that was already won or lost when a later bet on the same stat was placed is not in that later bet's swing. "Already" is read from what the later bet had coming in (its "Had coming in" number reaches or passes the earlier line) or, without that, from the earlier bet being settled before the later one was placed.
-3. The earlier lines keep a swing of their own, as they had before the later bet existed.
-4. "would rank #n" on the row follows the new size.
-**Chosen in Claude chat, not yet confirmed by the owner:** the two ways "already decided" is read (point 2).
-**Tests:** unit: lines on 6 assists won, then a "1 more in the 4q" bet placed with 6 coming in: two swings, the second one only the new bet's size.
-**Estimate:** build ~40 min · suite ~3 min
-
 ### BT-369 — Games list: the bets chip no longer sits on the score
 **In short:** In the Games list the green "2 bets" chip has a place of its own and never covers the score.
 **Batch:** C
