@@ -79,8 +79,12 @@ test('BT-354: claimed as hypothetical bonus, a line of its own under the H$; an 
 
   // a bet on it, from the form: pays without the stake
   await page.goto('/');
-  await page.keyboard.press('n');
   const bet = page.getByRole('dialog', { name: 'New bet' });
+  // a page still loading does not hear the key
+  await expect(async () => {
+    await page.keyboard.press('n');
+    await expect(bet).toBeVisible({ timeout: 1000 });
+  }).toPass();
   await bet.getByLabel('Money').selectOption('hypoBonus');
   await bet.getByLabel('Stake', { exact: true }).fill('100');
   await bet.getByLabel('Odds', { exact: true }).fill('3');
