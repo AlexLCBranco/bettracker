@@ -8,6 +8,7 @@ import { LeadChip } from '@/components/LeadChip';
 import { MarkChips } from '@/components/MarkChip';
 import { OvertimeChip } from '@/components/OvertimeChip';
 import { SpotChip } from '@/components/SpotChip';
+import { WinChip } from '@/components/WinChip';
 import { TONE_BADGE, TONE_EDGE } from '@/components/tone';
 import { cardColumns, CARD_GAP, CARD_WIDTH, tallFirst } from '@/lib/cardLayout';
 import type { BetCard, CardCashout, CardLine, CardPill } from '@/lib/cards';
@@ -27,9 +28,10 @@ export const CardTag = ({ text }: { text: string }) => (
   <span className="inline-block whitespace-nowrap rounded border border-sky-400/40 bg-sky-400/10 px-1 align-[1px] text-[10px] font-bold uppercase leading-4 tracking-wide text-sky-300" data-testid="card-tag">{text}</span>
 );
 
-/** The bet's marks: two of the same (BT-212), no brainer, TV and special games (BT-120), its label. */
-export const Marks = ({ card, tones }: { card: Pick<BetCard, 'noBrainer' | 'marks' | 'tags' | 'label' | 'times' | 'twice' | 'spot'>; tones: LabelTones }) => (
+/** The bet's marks: a dutch's double win (BT-367), two of the same (BT-212), no brainer, TV and special games (BT-120), its label. */
+export const Marks = ({ card, tones }: { card: Pick<BetCard, 'win' | 'noBrainer' | 'marks' | 'tags' | 'label' | 'times' | 'twice' | 'spot'>; tones: LabelTones }) => (
   <>
+    <WinChip text={card.win} className="" />
     <SpotChip spot={card.spot} className="" />
     {(card.times || card.twice) && <span className="whitespace-nowrap rounded bg-yellow-400/25 px-1 text-[10px] font-bold uppercase leading-4 tracking-wide text-yellow-200" title={card.twice ? 'Logged twice: this is one of the two' : '2 identical bets: the amounts are both together'} data-testid="card-times">×2</span>}
     {card.noBrainer && <span className="whitespace-nowrap rounded bg-yellow-400/25 px-1 text-[10px] font-bold uppercase leading-4 tracking-wide text-yellow-200">No brainer</span>}

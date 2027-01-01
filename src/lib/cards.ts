@@ -10,6 +10,7 @@ import { betLabel, dutchSummary, rowBets, type BetRow, type GroupOutcome } from 
 import { dutchLabel, rolloverLabel, type DutchNotes } from './dutchNotes';
 import { dutchName, dutchTag, dutchType, dutchWord, isDutchIsh, rolloverName } from './dutchName';
 import { betResultLabel, cashoutPercent, formatPct } from './cashout';
+import { multiWinLabel } from './hits';
 import { formatMoney, formatOdds, ownProfit, profitMoney, winReturn } from './money';
 import { ownText, singlesOf, splitView, voidedOdds } from './rungParts';
 import { asRung, bankableResult, cashedLegs, couldPay, chainLegs, chainPending, chainSummary, chainTotalOdds, chainWouldPay, dutchRungOf, isDead, isLadder, legReturned, ridesNow, ridesOn, type ChainOutcome, type ChainSummary } from './rollover';
@@ -92,6 +93,8 @@ export interface BetCard {
   title: string;
   /** BT-88: the tag before the title ("Dutch · Single player"); absent on a single bet and a ladder. */
   tag?: string;
+  /** BT-367: "Double win" on a dutch with two sides or more won, as in the Bets table, whatever a side's money did next; absent on every other card. */
+  win?: string;
   /** BT-84: a dutch's split count beside its name ("×2"), a rollover's leg count (BT-89); absent on the other kinds. */
   count?: string;
   /** The game(s), "A @ B"; '' when none was entered. */
@@ -309,10 +312,12 @@ export function rowCard(r: BetRow, o: CardOptions = {}): BetCard {
   const nb = groupNoBrainer(r.bets, r.kind === 'rollover');
   if (r.kind === 'dutch') {
     const s = dutchSummary(r.bets);
+    const win = multiWinLabel(r.bets);
     return {
       key: `dutch:${r.dutchId}`,
       kind: 'dutch',
       tag: dutchTag(dutchType(o.dutchNotes?.[r.dutchId], r.bets), isDutchIsh(r.bets)),
+      ...(win ? { win } : {}),
       title: dutchName(o.dutchNotes?.[r.dutchId], r.bets, o.names),
       count: `×${r.bets.length}`,
       game: gameOf(r.bets, o.names),

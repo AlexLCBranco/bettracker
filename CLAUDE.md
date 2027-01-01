@@ -352,6 +352,7 @@ the whole website, but a redesign wider than a backlog item asks for is talked t
   bets is pending. Money figures (net profit, ROI, wagered, pending amount) stay bet by bet, with one exception: what a double win
   put on a ladder is the ladder's, not the dutch's (BT-138, next line).
   No settled bets → "-", never NaN.
+- "Double win" (BT-367): `multiWinLabel` (`src/lib/hits.ts`: two sides or more won, by the sides' own results, whatever a side's money did next), `win` on a card, drawn everywhere by `src/components/WinChip.tsx`. "Won on every side" on the Dutches tab is `everySide` of `dutchStats`: every one of them.
 - A dutch's odds if every split wins (BT-286): `allWinOdds` (`src/lib/dutchIfs.ts`), there only while the "Both win" line is (the same case), drawn by `AllWinOdds` (`BetTable.tsx`). At the books' prices, so a bonus dutch compares with its combined odds.
 - Odds both ways (BT-293, `src/components/OddsTips.tsx`): one pop-up for the app, drawn in `Shell`; odds on a page only carry `oddsTip` (a box to edit) or are drawn with `Odds`. What their tooltip would say goes in `hint`, the pop-up's second line, never a `title` on the number. New odds in the Bets table use them.
 - A units total (BT-190): never divide bets by their unit size and add those up. `asUnitBets` (`src/lib/units.ts`) gives `{ bets, per }`: run the money function on `bets`, then divide what it gives by `per` once (`perUnit`, `summarizeUnits`).

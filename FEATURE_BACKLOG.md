@@ -36,19 +36,6 @@ A batch from the owner (2026-12-31, Claude chat, 16:36 to 16:46): he was startin
 
 A batch from the owner (2027-01-01, Claude chat, 22 numbered notes with pictures of his live apps; the bettracker ones are below, each with its number in that list). His words are in quotes. Pictures are not in the repo: what they showed is written in each item. Choices he made in the chat are written as decided; what Claude chat chose alone is under "Chosen in Claude chat, not yet confirmed by the owner" in the item.
 
-### BT-367 — A dutch that won on every side says so
-**In short:** A dutch whose sides all won carries a "DOUBLE WIN" label, also when one side's money went on into a ladder or a rollover.
-**Batch:** B
-**Why (owner, 2027-01-01, note 10, "here this jenkins bet was a double utch win its has to be displayed here somehow even though it started a ladder and the money went there"):** the picture showed the day's rows "Jenkins 20 pts or 6 ass ×2 · DUTCH · SINGLE PLAYER", Won, 1.50, 1u, +2u, above two lost dutches. Nothing on the row says both sides hit.
-**What:**
-1. Where: a dutch's row in the day's list, its header in the Bets table and its card.
-2. When every side of a dutch won, the row gets a label "DOUBLE WIN" ("TRIPLE WIN" on three sides), beside DUTCH.
-3. A side whose win was carried into a ladder, a shot or a rollover still counts as won for this label, whatever that later bet did.
-4. Analytics, Dutches: one more line, "Won on every side: n of m".
-**Chosen in Claude chat, not yet confirmed by the owner:** the words "DOUBLE WIN", and the Analytics line.
-**Tests:** unit: a two-sided dutch with both sides won, one of them carried on, is a double win; one side won is not.
-**Estimate:** build ~30 min · suite ~3 min
-
 ### BT-368 — The swing list leaves out bets that were already decided
 **In short:** An open bet's swing counts only the bets that were undecided together with it, not earlier lines that had already won.
 **Batch:** B

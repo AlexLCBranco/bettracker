@@ -60,6 +60,7 @@ describe('dutchStats', () => {
       ['2 splits', 2, 1, 120, 20, 1, 0],
       ['3 splits', 1, 0, 120, -100, 0, 1],
     ]);
+    expect(s.everySide).toEqual({ won: 0, of: 2 });
     // combined odds 1.33, 1.15 and 1.00: one range
     expect(s.byOdds.map((r) => [r.label, r.bets])).toEqual([['1.01–1.49', 3]]);
   });

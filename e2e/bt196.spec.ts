@@ -69,7 +69,7 @@ test('BT-196: neither the name, the tags, a cash-out nor what happened changes t
   await one('combo without odds', [{ type: 'combination', legs: legs(2, null) }]);
   await one('dutch', [1, 2].map((n) => ({ dutchId: `${tag}-d`, betText: `${tag} ${n}` })));
   await one('one-bet shot', [{ rolloverId: `${tag}-r`, banked: true, odds: 1.5 }]);
-  await one('dutch with a long name', [1, 2].map((n) => ({ dutchId: `${tag}-l`, betText: `Player ${n} over 25`, label: 'bad beat' })));
+  await one('dutch with a long name', [1, 2].map((n) => ({ dutchId: `${tag}-l`, betText: `Player ${n} over 25`, label: 'bad beat', result: n === 1 ? 'won' : 'lost' })));
   await one('three', [{ type: 'combination', legs: legs(3, 1.5) }]);
   const { bare, long, cashed, actual, three, ...tall } = heights;
   expect([long, cashed, actual]).toEqual([bare, bare, bare]);

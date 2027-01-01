@@ -64,6 +64,7 @@ export const SECTIONS: Section[] = [
   on('dutches', 'ROI', byId('dutches-roi'), { also: 'dutches' }),
   on('dutches', 'Win rate', byId('dutches-winrate'), { also: 'dutches' }),
   on('dutches', 'Splits hit', byId('dutches-splits')),
+  on('dutches', 'Won on every side', byId('dutches-every-side'), { also: 'double triple win both' }),
   on('dutches', 'Wagered', byId('dutches-wagered'), { also: 'dutches', more: true }),
   on('dutches', 'Average combined odds', byId('dutches-odds'), { more: true }),
   on('dutches', 'All hit', byId('hits-all'), { also: 'splits', more: true }),

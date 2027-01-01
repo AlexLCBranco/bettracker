@@ -475,6 +475,11 @@ function Analytics() {
                   </button>
                 </div>
 
+                {/* BT-367 */}
+                <p className="text-sm text-zinc-400" title="Double wins and better: every side of the dutch won, whatever its money went on to" data-testid="dutches-every-side">
+                  Won on every side: <span className="font-semibold tabular-nums text-zinc-100">{dutches.everySide.won} of {dutches.everySide.of}</span>
+                </p>
+
                 {dutchMore && (
                   <div className="grid gap-4 sm:grid-cols-3 xl:grid-cols-6" data-testid="dutch-hits">
                     <Tile label="Wagered" value={dutchFmt(dutches.wagered)} sub={`settled ${said}dutches`} testId="dutches-wagered" />

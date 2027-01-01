@@ -97,6 +97,7 @@ import { hasMinutes, MIN_ERROR, MIN_TITLE, minutesText, minutesTitle, readMinIn 
 import { cameIn, PartTag } from './PartChips';
 import { readScoreIn, readScoreline, scoreInError } from '@/lib/footballScore';
 import { useWatchItems, WatchedMark } from './Watched';
+import { WinChip } from './WinChip';
 import { AgainChip } from './GoingBack';
 import { SwingRank, SwingRanksProvider } from './SwingList';
 import { SwingContext, SwingLine, SwingSwitch, SwingTotal, type SwingControl } from './Swing';
@@ -1235,8 +1236,6 @@ function DutchGroup({ bets, dutchId, twin, was, day, folds, selected, multi, des
   const flipKind = () => void saveDutchNote(dutchId, { type: kind === 'single' ? 'multi' : 'single' });
   // BT-73: the dutch's own label (a dutch labelled before it: the one every split shares)
   const label = dutchLabel(dutchNotes[dutchId], bets);
-  // two or more splits hit: "Double win"
-  const multiWin = multiWinLabel(bets);
   // BT-44: the whole dutch is a no brainer
   const nb = isNoBrainer(bets);
   const toggleNB = useToggleNoBrainer();
@@ -1290,11 +1289,7 @@ function DutchGroup({ bets, dutchId, twin, was, day, folds, selected, multi, des
                 ×{bets.length}
               </span>
             </span>
-            {multiWin && (
-              <span className="ml-1.5 inline-block whitespace-nowrap rounded bg-emerald-400/20 px-1 align-[1px] text-[10px] font-bold uppercase leading-4 tracking-wide text-emerald-200" title={`${dutchHits(bets).hits} splits of this dutch won`} data-testid="multi-win-chip">
-                {multiWin}
-              </span>
-            )}
+            <WinChip text={multiWinLabel(bets)} />
             <SpotChip spot={spotOfBets(bets)} />
             {nb && <NoBrainerMarks bets={bets} />}
             <AgainChip bets={bets} />
@@ -2104,7 +2099,6 @@ function DutchRungRow({ goesOn, splits, n, groupTone: rail, current, selected, o
   const ish = isDutchIsh(splits);
   const oddsHint = mixed ? "The dutch's combined odds times the single legs'" : 'Combined odds: 1 / Σ(1/odds)';
   const profitOf = (bets: Bet[]) => bets.reduce((t, b) => t + ownProfit(b), 0);
-  const multiWin = multiWinLabel(splits);
   // BT-201: marked as a whole, as a dutch outside a ladder
   const nb = isNoBrainer(splits);
   const toggleNB = useToggleNoBrainer();
@@ -2133,7 +2127,7 @@ function DutchRungRow({ goesOn, splits, n, groupTone: rail, current, selected, o
             </span>
             <span data-testid="dutch-name">{dutchName(dutchNotes[id], splits, names)}</span>
             <span className="ml-1 whitespace-nowrap text-xs font-normal text-zinc-500">×{splits.length}</span>
-            {multiWin && <span className="ml-1.5 inline-block whitespace-nowrap rounded bg-emerald-400/20 px-1 align-[1px] text-[10px] font-bold uppercase leading-4 tracking-wide text-emerald-200">{multiWin}</span>}
+            <WinChip text={multiWinLabel(splits)} />
             <SpotChip spot={commonSpot(ownLegsOf(splits))} />
             {nb && <NoBrainerMarks bets={splits} />}
             <AgainChip bets={splits} />

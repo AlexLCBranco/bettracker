@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2027-01-01
+- BT-367 — A dutch that won on every side says so (v0.411.0)
+  "DOUBLE WIN" ("TRIPLE WIN" on three) is beside DUTCH on the Calendar's day and on its card too, not only in the Bets table, also when a side's money went on into a ladder or a rollover; Analytics, Dutches has "Won on every side: n of m".
 - BT-366 — A rollover started from a dutch shows what it won (v0.410.0)
   On the Calendar's day its result column says its own money ("+0,55u") with a small grey "in its dutch" under it; the day's total still counts that money once.
 - BT-365 — A rollover's odds after a cash-out (v0.409.0)

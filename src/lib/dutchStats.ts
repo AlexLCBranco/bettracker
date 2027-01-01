@@ -62,6 +62,8 @@ export interface DutchStats {
   splitHits: number;
   splitMisses: number;
   splitHitRate: number | null;
+  /** BT-367: dutches whose every side won, of the ones whose sides are all in: by the sides' own results, a shot one of them started may still be open. */
+  everySide: { won: number; of: number };
   positions: PositionRow[];
   /** A row per number of splits (BT-330); pending dutches count in bets and wagered, as in the page's breakdown table. */
   bySplits: Row[];
@@ -253,6 +255,9 @@ export function dutchStats(bets: Bet[]): DutchStats {
       return { key: k, label: POSITION_LABEL[k], splits: r.splits, hit: r.hit, hitRate: r.splits ? r.hit / r.splits : null, averageOdds: r.splits ? r.oddsSum / r.splits : null, profitWhenHit: round2(r.profit) };
     });
 
+  const sidesIn = dutches.map((d) => d.splits.map(splitMark)).filter((marks) => !marks.includes('pending'));
+  const everySide = { won: sidesIn.filter((marks) => marks.every((m) => m === 'hit')).length, of: sidesIn.length };
+
   const sizes = new Map<string, Row>();
   const ranges = new Map<string, Row>();
   const levels = new Map<string, Row>();
@@ -282,6 +287,7 @@ export function dutchStats(bets: Bet[]): DutchStats {
     splitHits,
     splitMisses,
     splitHitRate: splitHits + splitMisses ? splitHits / (splitHits + splitMisses) : null,
+    everySide,
     positions,
     bySplits: [...sizes.values()].map(finish).sort((a, b) => Number(a.key) - Number(b.key)),
     byOdds: [...ranges.values()].map(finish).sort((a, b) => oddsOrder.indexOf(a.key) - oddsOrder.indexOf(b.key)),
