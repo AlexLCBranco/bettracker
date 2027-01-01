@@ -12,7 +12,7 @@ import { dutchName, dutchTag, dutchType, dutchWord, isDutchIsh, rolloverName } f
 import { betResultLabel, cashoutPercent, formatPct } from './cashout';
 import { formatMoney, formatOdds, ownProfit, profitMoney, winReturn } from './money';
 import { ownText, singlesOf, splitView, voidedOdds } from './rungParts';
-import { asRung, bankableResult, chainLegs, chainPending, chainSummary, chainTotalOdds, chainWouldPay, dutchRungOf, isDead, isLadder, ridesNow, ridesOn, type ChainOutcome, type ChainSummary } from './rollover';
+import { asRung, bankableResult, cashedLegs, couldPay, chainLegs, chainPending, chainSummary, chainTotalOdds, chainWouldPay, dutchRungOf, isDead, isLadder, legReturned, ridesNow, ridesOn, type ChainOutcome, type ChainSummary } from './rollover';
 import { legGames, mergeTwins, twiceRows, type DrawnRow } from './table';
 import { tidyText, type NameCasing } from './tidy';
 import { betTone, groupTone, resultTone, type Tone } from './tone';
@@ -99,7 +99,7 @@ export interface BetCard {
   /** BT-144: placed live or pregame; "mixed" on a dutch, rollover or ladder with both (each line has its own). */
   situation: Situation | 'mixed';
   odds: string;
-  /** BT-118: on hover of a lost rollover's or ladder's odds: "would have paid R$ ..."; absent otherwise. */
+  /** BT-118: on hover of a lost rollover's or ladder's odds: "would have paid R$ ..."; BT-365: of a rollover with a cash-out in it, how they came about; absent otherwise. */
   oddsTitle?: string;
   stake: string;
   money: Money;
@@ -267,6 +267,18 @@ const tagsOf = (bets: Bet[]) => {
   return tags.length ? { tags } : {};
 };
 
+/** BT-365: how a rollover with a cash-out in it came to its odds: "1.60 cashed out at 1,15u × 1.62"; '' for any other. `say`: an amount of a bet, in units or money. */
+export function cashedSteps(raw: Bet[], say: (n: number, b: Bet) => string): string {
+  const cashed = cashedLegs(raw);
+  if (!cashed.length) return '';
+  return chainLegs(raw)
+    .map((l) => {
+      const odds = l.length > 1 ? formatOdds(voidedOdds(l) ?? dutchSummary(l).combinedOdds, 2) : l[0]!.result === 'void' ? 'void' : formatOdds(l[0]!.odds);
+      return cashed.some((c) => c[0]!.id === l[0]!.id) ? `${odds} cashed out at ${say(legReturned(l), l[0]!)}` : odds;
+    })
+    .join(' × ');
+}
+
 /** One row as one card: a dutch, a shot or a ladder is ONE card with its bets listed inside. */
 export function rowCard(r: BetRow, o: CardOptions = {}): BetCard {
   if (r.kind === 'bet') {
@@ -320,6 +332,7 @@ export function rowCard(r: BetRow, o: CardOptions = {}): BetCard {
   }
   const s = chainSummary(r.bets, o.all ?? r.bets);
   const ladder = isLadder(r.bets);
+  const oddsTitle = [cashedSteps(r.bets, (n, b) => amountText(n * (o.copies ?? 1), b, !!o.unitsView)), couldPay(r.bets, s) && `would have paid ${formatMoney(chainWouldPay(r.bets, o.all ?? r.bets) * (o.copies ?? 1), profitMoney(s.bets[0]!.money))}`].filter(Boolean).join(' · ');
   const labels = [...new Set(s.bets.map((b) => b.label.trim()).filter(Boolean))];
   return {
     key: `rollover:${r.rolloverId}`,
@@ -328,9 +341,9 @@ export function rowCard(r: BetRow, o: CardOptions = {}): BetCard {
     ...(ladder ? { title: `Ladder ×${s.rungs.length}` } : { tag: 'Rollover', title: rolloverName(o.dutchNotes?.[r.rolloverId], r.bets, o.dutchNotes, o.names), count: `×${chainLegs(r.bets).length}` }),
     game: gameOf(s.bets, o.names),
     situation: situationOf(s.bets),
-    // BT-118: the legs' odds multiplied, whatever the result (never the 0.00 a dead dutch leg returned)
+    // BT-118: the legs' odds multiplied, whatever the result (never the 0.00 a dead dutch leg returned); BT-365: what a cash-out in it made of them
     odds: formatOdds(chainTotalOdds(r.bets, o.all ?? r.bets), 2),
-    ...(s.outcome === 'lost' ? { oddsTitle: `would have paid ${formatMoney(chainWouldPay(r.bets, o.all ?? r.bets) * (o.copies ?? 1), profitMoney(s.bets[0]!.money))}` } : {}),
+    ...(oddsTitle ? { oddsTitle } : {}),
     // the money put in: the first bet's stake, and what was added to a ladder since (BT-180)
     stake: stakeText([{ ...s.rungs[0]!, stake: s.stake }], o),
     money: s.bets[0]!.money,

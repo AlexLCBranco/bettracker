@@ -330,17 +330,33 @@ export function chainSummary(raw: Bet[], all: Bet[] = raw): ChainSummary {
   return { ...base, outcome: cents > 0 ? 'won' : cents < 0 ? 'lost' : 'even', profit: net };
 }
 
+/** BT-365: a rollover of two legs or more with a cash-out in it: its odds are what it paid, not its legs' multiplied. A ladder's are never. */
+export function cashedLegs(raw: Bet[]): Bet[][] {
+  const legs = chainLegs(raw);
+  return isLadder(raw) || legs.length < 2 ? [] : legs.filter((l) => l.some((b) => b.result === 'cash-out') && !legPending(l) && !legLost(l));
+}
+
+/** BT-365: what a settled rollover with a cash-out in it really paid: what came back ÷ what went in. Null for any other, and for one that lost. */
+function paidOdds(raw: Bet[], s: ChainSummary): number | null {
+  if (chainPending(s.outcome) || !(s.baseStake > 0) || !cashedLegs(raw).length || chainLegs(raw).some(legLost)) return null;
+  return round2(s.stake + s.profit) / s.baseStake;
+}
+
 /**
  * BT-118: a chain's total odds as shown (card, Bets row): its legs' odds multiplied, a dutch leg counting as its
- * combined odds, whatever the result (a lost, cashed-out or open chain shows what it was going for; a void counts
- * 1.00). A shot banked from a dutch split counts that split on the whole dutch's stake (BT-39). Display only: money
+ * combined odds, whatever the result (a lost or open chain shows what it was going for; a void counts 1.00). BT-365: in
+ * a rollover a leg that was cashed out counts what it paid, and once settled the whole is what it paid (`paidOdds`). A shot banked from a dutch split counts that split on the whole dutch's stake (BT-39). Display only: money
  * (profit, Analytics) uses `chainSummary`'s odds, which follow what each leg really returned.
  */
 export function chainTotalOdds(raw: Bet[], all: Bet[] = raw): number {
   const nominal = (b: Bet) => (b.result === 'void' ? 1 : b.gave ? factor(b) : b.odds);
   const ordered = chainOrder(raw);
   if (isLadder(ordered) && ordered[0]!.money === 'bonus') return bonusLadderOdds(rungsOf(ordered), nominal);
+  const cashed = new Set(cashedLegs(raw).map((l) => l[0]!.id));
+  const paid = cashed.size ? paidOdds(raw, chainSummary(raw, all)) : null;
+  if (paid != null) return paid;
   return chainLegs(raw).reduce((p, l, i) => {
+    if (cashed.has(l[0]!.id)) return p * (i === 0 && l.length === 1 ? firstFactor(l[0]!, all) : legFactor(l));
     if (l.length > 1) {
       const back = voidedOdds(l);
       if (back != null) return p * back;
@@ -366,6 +382,9 @@ export const chainWouldPay = (raw: Bet[], all: Bet[] = raw) => {
   }
   return round2(baseStakeOf(first, all) * (chainTotalOdds(raw, all) - (first.money === 'bonus' ? 1 : 0)));
 };
+
+/** A lost chain whose odds say what it was going for: not one a cash-out ended below its stake (BT-365), whose odds are what it paid. */
+export const couldPay = (raw: Bet[], s: ChainSummary) => s.outcome === 'lost' && paidOdds(raw, s) == null;
 
 /** BT-228: a ladder with a lost rung. */
 export const isDead = (s: Pick<ChainSummary, 'rungs'>) => s.rungs.some((b) => b.result === 'lost');
@@ -429,7 +448,7 @@ export function chainAsBet(raw: Bet[], all: Bet[] = raw): Bet {
   // won at exactly its odds: a plain win; anything else (void, cash-out, half results inside) as the amount returned
   const payout = round2(s.stake + s.profit - s.given);
   if (s.outcome === 'won' && !s.given && s.baseStake === s.stake && round2(s.stake * s.odds) === payout) return { ...shown, result: 'won' };
-  return { ...shown, result: 'cash-out', cashout: payout };
+  return { ...shown, odds: paidOdds(raw, s) ?? s.odds, result: 'cash-out', cashout: payout };
 }
 
 /** A fresh chain id. */

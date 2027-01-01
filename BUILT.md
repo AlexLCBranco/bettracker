@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2027-01-01
+- BT-365 — A rollover's odds after a cash-out (v0.409.0)
+  A rollover with a cashed-out leg shows the odds it really paid (1.86, not 2.59), on its row, its card and in Analytics; pointing at them says "1.60 cashed out at 1,15u × 1.62".
 - BT-364 — A "×2" row says 2u (v0.408.0)
   On a day of the Calendar a bet logged twice shows both bets together: stake "2u", result "-2u", in units and in money; its card and "Copy card" say the same.
 - BT-363 — Double no brainer only at four bets (v0.407.0)

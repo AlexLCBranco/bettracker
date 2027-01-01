@@ -28,11 +28,13 @@ describe('rollover total odds', () => {
     expect(card.odds).toBe('2.00');
     expect(card.oddsTitle).toBe('would have paid H$ 1.995,24');
   });
-  it('lost at the first step, won, cashed out, still open: the same number', () => {
-    for (const bets of [chain('lost', 'pending', 'pending'), chain('won', 'won', 'lost'), chain('won', 'pending', 'pending'), chain('cash-out', 'pending', 'pending', 600)]) {
+  it('lost at the first step, won, still open: the same number', () => {
+    for (const bets of [chain('lost', 'pending', 'pending'), chain('won', 'won', 'lost'), chain('won', 'pending', 'pending')]) {
       expect(chainTotalOdds(bets)).toBeCloseTo(total, 6);
       expect(chainTotalOdds(bets)).toBeGreaterThan(0);
     }
+    // BT-365: a leg cashed out counts what it paid (tests/cashed-rollover-odds.test.ts)
+    expect(chainTotalOdds(chain('cash-out', 'pending', 'pending', 600))).toBeCloseTo(0.6 * combined, 6);
   });
   it('only a lost chain says what it would have paid', () => {
     expect(rowCard({ kind: 'rollover', rolloverId: 'r', bets: chain('won', 'pending', 'pending') }).oddsTitle).toBeUndefined();

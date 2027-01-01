@@ -25,7 +25,7 @@ import { skipsByRung, type SkipDay } from '@/lib/skippedBets';
 import { formatMoney, formatOdds, MONEY_SYMBOL, oddsFromText, parseNumber, ownProfit, profitMoney, winReturn, type MoneyScope } from '@/lib/money';
 import { HYPO_BONUS_TITLE, MONEY_TEXT, MONEY_TITLE } from './moneyStyle';
 import { SITUATION_TAG, SITUATION_TEXT, SITUATION_TONE } from './situationStyle';
-import { chainPill, rungWord } from '@/lib/cards';
+import { cashedSteps, chainPill, rungWord } from '@/lib/cards';
 import { betResultLabel, cashoutLabel, cashoutLine, readCashout, type CashoutMode } from '@/lib/cashout';
 import { useCashoutMode } from './useCashoutMode';
 import { Odds, oddsTip } from './OddsTips';
@@ -87,7 +87,7 @@ import { commonSpot, spotOfBets } from '@/lib/spot';
 import { useTwice } from './useTwice';
 import { halvesLine, shotLine, shotRows } from '@/lib/shotRow';
 import { dutchWaiting, ownIndexes, ownText, singlesOdds, singlesOf, splitView, voidedOdds } from '@/lib/rungParts';
-import { asRung, canBeRungOne, chainLegs, chainPending, chainSummary, chainTotalOdds, chainWouldPay, firstFactor, goalText, isLadder, ladderOf, ladderProgress, ladderStrip, tierOf, type ChainOutcome, ridesNow } from '@/lib/rollover';
+import { asRung, canBeRungOne, chainLegs, chainPending, chainSummary, chainTotalOdds, chainWouldPay, couldPay, firstFactor, goalText, isLadder, ladderOf, ladderProgress, ladderStrip, tierOf, type ChainOutcome, ridesNow } from '@/lib/rollover';
 import type { Rollover } from './useRollover';
 import { CopyCardsButton, useCopyCards } from './CardsCopy';
 import { partTag, type GamePart } from '@/lib/part';
@@ -1492,7 +1492,8 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, folds, selected,
   // BT-228: a ladder's own words; the row's rail keeps the usual colours
   const pill = chainPill(s, unitsView);
   const money = bets[0]!.money;
-  const oddsHint = [s.baseStake !== s.stake ? `The bets' odds multiplied, the dutch split counted on the whole dutch's stake (${formatMoney(s.baseStake, money)})` : "The bets' odds multiplied (a dutch leg at its combined odds, a void counts 1.00)", s.outcome === 'lost' && `would have paid ${formatMoney(chainWouldPay(raw, allBets), profitMoney(money))}`].filter(Boolean).join(' · ');
+  const steps = cashedSteps(raw, (n, b) => ((unitsView || b.money === 'hypothetical') && b.unitSize ? formatUnits(n / b.unitSize) : formatMoney(n, b.money)));
+  const oddsHint = [steps || (s.baseStake !== s.stake ? `The bets' odds multiplied, the dutch split counted on the whole dutch's stake (${formatMoney(s.baseStake, money)})` : "The bets' odds multiplied (a dutch leg at its combined odds, a void counts 1.00)"), couldPay(raw, s) && `would have paid ${formatMoney(chainWouldPay(raw, allBets), profitMoney(money))}`].filter(Boolean).join(' · ');
   const key = `rollover:${rolloverId}`;
   // BT-200: "Hide legs" folds a ladder's rungs, not the ladder
   const unfolded = folds.isOpen(key, true, isLadder(raw));
@@ -1842,7 +1843,7 @@ function RolloverGroup({ bets: raw, rolloverId, twin, was, day, folds, selected,
           <span className={MONEY_TEXT[money] || 'text-zinc-200'}>{ts ? <Halves one={{ value: s.stake, units: us && us.stake }} two={{ value: ts.stake, units: tus && tus.stake }} money={money} /> : us && money === 'hypothetical' ? <UnitsAndMoney units={us.stake} money={s.stake} type={money} /> : us ? formatUnits(us.stake) : formatMoney(s.stake, money)}</span>
         </td>
         <td className={`${NUM} text-zinc-200`} data-testid="rollover-odds" data-col="odds" title={oddsHint}>
-          {/* BT-118: what it was going for, whatever the result */}
+          {/* BT-118: what it was going for, whatever the result; BT-365: what it paid, with a cash-out in it */}
           <Odds text={formatOdds(chainTotalOdds(raw, allBets), 2)} hint={oddsHint} />
         </td>
         <td className={NUM} data-testid="profit" data-col="profit">

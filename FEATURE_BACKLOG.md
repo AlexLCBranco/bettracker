@@ -36,19 +36,6 @@ A batch from the owner (2026-12-31, Claude chat, 16:36 to 16:46): he was startin
 
 A batch from the owner (2027-01-01, Claude chat, 22 numbered notes with pictures of his live apps; the bettracker ones are below, each with its number in that list). His words are in quotes. Pictures are not in the repo: what they showed is written in each item. Choices he made in the chat are written as decided; what Claude chat chose alone is under "Chosen in Claude chat, not yet confirmed by the owner" in the item.
 
-### BT-365 — A rollover's odds after a cash-out
-**In short:** A rollover whose first leg was cashed out shows the odds it really paid, not its legs' odds multiplied.
-**Batch:** A
-**Why (owner, 2027-01-01, note 7, "odds are being counted wrong here its because of the cash out"):** the picture showed two won rollovers, "Spurs Live ML + Maxey 2 4q pts" at 2.59 and "Spurs Live ML + Maxey 4 4q pts" at 3.05, each 1u for +0,86u. Picture 2 showed why: the Maxey legs (1.60 and 1.88) ended "Even-ish cash-out 1,15u", and the Spurs leg (1.62) was played with 1,15u.
-**What:**
-1. Where: the odds of a rollover, on its row in the day's list and on its header in the Bets table.
-2. A rollover's odds are what came back over what went in: (first stake + net) / first stake. Here 1,86 on both, not 2.59 and 3.05.
-3. A rollover with no cash-out gives the same number as today.
-4. The legs keep their own odds. Hovering the rollover's odds says "1.60 cashed out at 1,15u × 1.62".
-5. Everything that reads a rollover's odds (Analytics by odds, the swing list) takes the new number.
-**Tests:** unit: the two rollovers of the picture give 1.86; a rollover without a cash-out is unchanged.
-**Estimate:** build ~30 min · suite ~3 min
-
 ### BT-366 — A rollover started from a dutch shows what it won
 **In short:** A won rollover that began from a dutch shows its money in the result column, with "in its dutch" as a small note.
 **Batch:** B
