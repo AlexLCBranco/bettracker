@@ -8,7 +8,7 @@ import { whoOf } from './marketRecord';
 import { oddsFromText } from './money';
 import { namesOf } from './nicknames';
 import { normalize } from './normalize';
-import { partsOdds, ppId, type ParkedLeg, type PPBatch, type PPBoard, type PPLeg, type PPLegPart, type PPTicket, type PPTier } from './pp';
+import { partsOdds, ppId, type ParkedLeg, type PPBatch, type PPBoard, type PPLeg, type PPLegPart, type PPLegResult, type PPTicket, type PPTier } from './pp';
 import { findBio, type RosterPlayer } from './playerBio';
 import type { SameNames } from './sameNames';
 import { gameTeams, showGame, splitGames } from './tidy';
@@ -35,7 +35,7 @@ export const newBoard = (line = SMALL_LINE): PPBoard => ({ parked: [], tints: {}
 export const boardState = (b: Pick<PPBatch, 'legs' | 'board'>): BoardState => ({ legs: b.legs, board: b.board ?? newBoard() });
 
 export function unpack({ legs, board }: BoardState): Card[] {
-  return [...legs.map(({ tier, ...l }): Card => ({ ...l, col: tier })), ...board.parked.map(({ pile, ...p }): Card => ({ ...p, col: pile, result: 'pending', actual: '' }))];
+  return [...legs.map(({ tier, ...l }): Card => ({ ...l, col: tier })), ...board.parked.map(({ pile, ...p }): Card => ({ result: 'pending', actual: '', ...p, col: pile }))];
 }
 
 export function pack(cards: Card[], board: PPBoard, tiers: PPTier[]): BoardState {
@@ -49,7 +49,7 @@ export function pack(cards: Card[], board: PPBoard, tiers: PPTier[]): BoardState
     else {
       // the newest are put first
       if (col === TRASH && ++trashed > TRASH_MAX) continue;
-      parked.push({ id: c.id, sport: c.sport, game: c.game, market: c.market, selection: c.selection, odds: c.odds, note: c.note, parts: c.parts, pile: col, ...(col === TRASH && from ? { from } : {}) });
+      parked.push({ id: c.id, sport: c.sport, game: c.game, market: c.market, selection: c.selection, odds: c.odds, note: c.note, parts: c.parts, pile: col, ...(col === TRASH && from ? { from } : {}), ...(c.result !== 'pending' ? { result: c.result, ...(c.actual ? { actual: c.actual } : {}) } : {}) });
     }
     kept.add(c.id);
   }
@@ -99,7 +99,7 @@ export const landsIn = (col: string, odds: number, board: Pick<PPBoard, 'line'>)
 export type NewCard = Partial<Omit<Card, 'id' | 'col'>> & { col: string; selection: string; odds: number };
 
 export function addCards(s: BoardState, tiers: PPTier[], cards: NewCard[]): BoardState {
-  const made = cards.map((c): Card => ({ sport: '', game: '', market: '', note: '', parts: [], ...c, result: 'pending', actual: '', id: ppId('leg'), col: landsIn(c.col, c.odds, s.board) }));
+  const made = cards.map((c): Card => ({ sport: '', game: '', market: '', note: '', parts: [], result: 'pending', actual: '', ...c, id: ppId('leg'), col: landsIn(c.col, c.odds, s.board) }));
   return change(s, tiers, (all) => [...all, ...made]);
 }
 
@@ -124,7 +124,14 @@ export function moveCards(s: BoardState, tiers: PPTier[], ids: string[], col: st
   });
 }
 
-export const editCard = (s: BoardState, tiers: PPTier[], id: string, patch: Partial<Omit<Card, 'id'>>): BoardState => change(s, tiers, (all) => all.map((c) => (c.id === id ? { ...c, ...patch } : c)));
+/** A card whose pick is another one now has no result any more: it was the old pick's. */
+export const losesResult = (c: Card, patch: Partial<Card>) => c.result !== 'pending' && patch.selection != null && normalize(patch.selection) !== normalize(c.selection);
+export const editCard = (s: BoardState, tiers: PPTier[], id: string, patch: Partial<Omit<Card, 'id'>>): BoardState =>
+  change(s, tiers, (all) => all.map((c) => (c.id === id ? { ...c, ...patch, ...(losesResult(c, patch) ? { result: 'pending' as const, actual: '' } : {}) } : c)));
+
+/** Results from the bet log on cards still pending; one settled by now keeps its own. */
+export const settleCards = (s: BoardState, tiers: PPTier[], results: ReadonlyMap<string, PPLegResult>): BoardState =>
+  change(s, tiers, (all) => all.map((c) => (c.result === 'pending' && results.has(c.id) ? { ...c, result: results.get(c.id)! } : c)));
 
 export function trashCards(s: BoardState, tiers: PPTier[], ids: string[]): BoardState {
   return change(s, tiers, (all) => {
@@ -164,9 +171,13 @@ export const comboFields = (parts: PPLegPart[]) => ({
 export function whyNoCombo(cards: Card[]): string | null {
   if (cards.length < 2) return 'Pick two cards or more to combine';
   if (cards.some((c) => !(c.odds > 1))) return 'Every card needs its odds first';
+  if (cards.some((c) => c.result === 'void')) return 'A void pick cannot be combined';
   if (cards.reduce((n, c) => n + Math.max(1, c.parts.length), 0) > 20) return 'That is too many picks for one card';
   return null;
 }
+
+/** How a combo of these went: one lost is enough, won needs them all. */
+const comboResult = (cards: Card[]): PPLegResult => (cards.some((c) => c.result === 'lost') ? 'lost' : cards.every((c) => c.result === 'won') ? 'won' : 'pending');
 
 /**
  * Cards made one, at their odds multiplied (the book's price can be typed over it). It takes the place of `into`; out of
@@ -180,7 +191,7 @@ export function combineCards(s: BoardState, tiers: PPTier[], into: string, ids: 
   const fields = comboFields([target, ...others].flatMap(asParts));
   const shot = tiers.at(-1);
   const col = target.col === SMALL && fields.odds >= s.board.line && shot ? shot.id : target.col;
-  const made: Card = { id: ppId('leg'), ...fields, col, result: 'pending', actual: '', note: [target, ...others].map((c) => c.note).filter(Boolean).join(' · ').slice(0, 300) };
+  const made: Card = { id: ppId('leg'), ...fields, col, result: comboResult([target, ...others]), actual: '', note: [target, ...others].map((c) => c.note).filter(Boolean).join(' · ').slice(0, 300) };
   const gone = new Set(others.map((c) => c.id));
   const next = all.filter((c) => !gone.has(c.id)).map((c) => (c.id === into ? made : c));
   const tint = s.board.tints[into];
@@ -191,18 +202,21 @@ export function combineCards(s: BoardState, tiers: PPTier[], into: string, ids: 
 export function splitCard(s: BoardState, tiers: PPTier[], id: string): BoardState {
   return change(s, tiers, (all) =>
     all.flatMap((c) =>
-      c.id !== id || !c.parts.length ? [c] : c.parts.map((x): Card => ({ id: ppId('leg'), sport: x.sport, game: x.game, market: x.market, selection: x.selection, odds: x.odds, parts: [], note: '', result: 'pending', actual: '', col: landsIn(c.col, x.odds, s.board) })),
+      c.id !== id || !c.parts.length ? [c] : c.parts.map((x): Card => ({ id: ppId('leg'), sport: x.sport, game: x.game, market: x.market, selection: x.selection, odds: x.odds, parts: [], note: '', result: x.void ? 'void' : c.result === 'won' ? 'won' : 'pending', actual: '', col: landsIn(c.col, x.odds, s.board) })),
     ),
   );
 }
 
-/** Why these cards must stay legs as they are: on a PP already, or settled. Null when they are free. */
+/** Why a combo cannot be split up: which of its picks lost is not kept. */
+export const whyNoSplit = (c: Card): string | null => (c.result === 'lost' || c.result === 'void' ? `${c.selection} is already settled` : null);
+
+/** Why these cards must stay legs as they are: on a PP already, or with void parts priced out (a parked card has no full price). A result goes with its card. Null when they are free. */
 export function whyLocked(b: Pick<PPBatch, 'legs' | 'tickets'>, ids: string[]): string | null {
   for (const id of ids) {
     const n = b.tickets.filter((t) => t.legIds.includes(id)).length;
     const leg = b.legs.find((l) => l.id === id);
     if (n) return `${leg?.selection || 'That card'} is on ${n} ${n === 1 ? 'PP' : 'PPs'}: clear the PPs first`;
-    if (leg && leg.result !== 'pending') return `${leg.selection || 'That card'} is already settled`;
+    if (leg?.fullOdds != null) return `${leg.selection || 'That card'} has void parts: take them back on the Legs tab first`;
   }
   return null;
 }

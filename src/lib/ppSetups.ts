@@ -151,7 +151,7 @@ const shuffled = <T,>(xs: T[], rand: () => number): T[] => {
  * system still splits evenly with. `made`: the new cards' ids.
  */
 export function pairSmall(state: BoardState, tiers: PPTier[], s: PPScheme, seed: number): { state: BoardState; made: string[]; left: number } {
-  const small = unpack(state).filter((c) => c.col === SMALL && c.odds > 1);
+  const small = unpack(state).filter((c) => c.col === SMALL && c.odds > 1 && c.result !== 'void');
   const rand = rng(seed);
   let best: { state: BoardState; made: string[]; left: number; score: number } | null = null;
   for (let i = 0; i < 12; i++) {

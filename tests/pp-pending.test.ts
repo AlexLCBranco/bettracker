@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { teamIndex } from '@/lib/boxScore';
 import { DEFAULT_TIERS } from '@/lib/pp';
-import { addCards, newBoard, unpack, type BoardState } from '@/lib/ppBoard';
+import { addCards, moveCards, newBoard, settleCards, unpack, type BoardState } from '@/lib/ppBoard';
 import { pendingCards, pendingPicks } from '@/lib/ppPending';
 import type { Bet, Leg } from '@/lib/types';
 import { bet, dutchBets, leg } from './helpers';
@@ -44,8 +44,28 @@ describe("a day's bets, settled ones too", () => {
   it("a combination's settled leg, by its own result", () => {
     expect(of([combo([{ selection: 'Jokic 25 pts', odds: 1.9, result: 'won' }, { selection: 'Curry 30 pts', odds: 2, result: 'lost' }], { result: 'lost' })], '2026-12-31')).toEqual([['Jokic 25 pts', 'won'], ['Curry 30 pts', 'lost']]);
   });
-  it('the card has no result', () => {
-    expect(pendingCards(pendingPicks([solo('Jokic 25 pts', 1.9, { result: 'won' })], [], teams, {}, '2026-12-31'), newBoard())[0]).not.toHaveProperty('result');
+  const D = '2026-12-31';
+  const picks = (bets: Bet[], s = empty) => pendingPicks(bets, unpack(s), teams, {}, D, D);
+  it('the card has the result, parked and then as a leg; a cash-out gives none', () => {
+    const made = (r: Bet['result']) => addCards(empty, DEFAULT_TIERS, pendingCards(picks([solo('Jokic 25 pts', 1.9, { result: r })]), newBoard()));
+    const won = made('won');
+    expect(won.board.parked).toMatchObject([{ result: 'won' }]);
+    expect(moveCards(won, DEFAULT_TIERS, [won.board.parked[0]!.id], 'major').legs).toMatchObject([{ tier: 'major', result: 'won' }]);
+    expect(unpack(made('void'))[0]!.result).toBe('void');
+    expect(unpack(made('cash-out'))[0]!.result).toBe('pending');
+  });
+  it('two bets that say otherwise give none; a cash-out beside a win does not hide it', () => {
+    expect(picks([solo('Jokic 25 pts', 1.9, { result: 'won' }), solo('Jokic 25 pts', 1.9, { result: 'lost' })])).toMatchObject([{ result: 'pending' }]);
+    expect(picks([solo('Jokic 25 pts', 1.9, { result: 'cash-out' }), solo('Jokic 25 pts', 1.9, { result: 'won' })])).toMatchObject([{ result: 'won' }]);
+  });
+  it("a pending card there already can take it: on the batch's day only, never one settled, in a combo, or that could be two picks", () => {
+    const s = addCards(empty, DEFAULT_TIERS, [{ col: 'shot', selection: 'Jokic 25 pts', odds: 2 }, { col: 'shot', selection: 'Curry 30 pts', odds: 2, result: 'lost' }, { col: 'shot', selection: 'over 220.5', odds: 2 }]);
+    const bets = [solo('Jokic 25 pts', 1.9, { result: 'won' }), solo('Curry 30 pts', 2, { result: 'won' }), solo('over 220.5', 1.9, { result: 'won' }), solo('over 220.5', 1.9, { result: 'lost' }, { game: '76ers @ Lakers' })];
+    const got = picks(bets, s);
+    expect(got.map((p) => [p.selection, p.settles.length]).sort()).toEqual([['Curry 30 pts', 0], ['Jokic 25 pts', 1], ['over 220.5', 0], ['over 220.5', 0]]);
+    expect(pendingPicks(bets, unpack(s), teams, {}, D, '2027-01-01').flatMap((p) => p.settles)).toEqual([]);
+    const after = settleCards(s, DEFAULT_TIERS, new Map([[s.legs[0]!.id, 'won'], [s.legs[1]!.id, 'won']]));
+    expect(after.legs.map((l) => l.result)).toEqual(['won', 'lost', 'pending']);
   });
 });
 

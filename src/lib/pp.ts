@@ -108,6 +108,9 @@ export interface ParkedLeg extends Pick<PPLeg, 'id' | 'sport' | 'game' | 'market
   pile: string;
   /** In the trash: the column it was in. */
   from?: string;
+  /** How it went, when that is known (it came from a settled bet, or was a settled leg); absent = pending. */
+  result?: Exclude<PPLegResult, 'pending'>;
+  actual?: string;
 }
 
 /** PP board: what the board has that the legs do not (src/lib/ppBoard.ts). */
@@ -608,7 +611,9 @@ export function readBoard(raw: unknown, legIds: Set<string>): PPBoard | undefine
     });
     const from = str(c.from, 100);
     const odds = oddsOf(c.odds);
-    parked.push({ id, sport: str(c.sport), game: str(c.game), market: str(c.market), selection: str(c.selection), odds: odds > 1 ? odds : 0, note: str(c.note, 300), parts: parts.length > 1 ? parts : [], pile, ...(from ? { from } : {}) });
+    const result = PP_LEG_RESULTS.find((x) => x === c.result && x !== 'pending') as ParkedLeg['result'];
+    const actual = result ? str(c.actual) : '';
+    parked.push({ id, sport: str(c.sport), game: str(c.game), market: str(c.market), selection: str(c.selection), odds: odds > 1 ? odds : 0, note: str(c.note, 300), parts: parts.length > 1 ? parts : [], pile, ...(from ? { from } : {}), ...(result ? { result } : {}), ...(actual ? { actual } : {}) });
   }
   const tints: Record<string, number> = {};
   for (const [id, v] of Object.entries(r.tints && typeof r.tints === 'object' ? r.tints : {})) if (seen.has(id) && Number.isInteger(v) && (v as number) > 0 && (v as number) < 20) tints[id] = v as number;

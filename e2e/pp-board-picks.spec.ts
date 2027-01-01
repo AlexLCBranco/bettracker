@@ -69,6 +69,33 @@ test('BT-359: the bets of a day, settled ones too, or every pending one, all tic
   expect(await betsTagged(request, tag)).toEqual(before);
 });
 
+test('the result comes with a pick, stays on its card into a tier, and goes on a pending card already there; one Ctrl+Z each', async ({ page, request, tag }) => {
+  const won = (selection: string, result: string) => ({ type: 'solo', stake: 10, result, betText: selection, odds: 2, placedDate: DAY, gameDate: DAY, book: tag, legs: [{ sport: 'NBA', game: 'cle vs phi', market: '', selection, odds: 2, result, actual: '' }] });
+  const res = await request.post('/api/bets', { data: [won('Garland 7 ass', 'won'), won('Maxey 25 pts', 'lost')] });
+  expect(res.status(), await res.text()).toBe(201);
+  const b = await make(request, tag, { legs: [{ id: 'l-1', sport: '', game: '', market: '', selection: 'Maxey 25 pts', odds: 2, tier: 'shot', result: 'pending', actual: '', note: '', parts: [] }] });
+  await open(page, b.id);
+  await page.getByRole('button', { name: 'From the bet log…' }).click();
+  const win = page.getByRole('dialog', { name: 'From the bet log' });
+  await expect(win.getByTestId('pending-pick').filter({ hasText: 'Maxey' })).toContainText('on the board: sets its result');
+  await win.getByRole('button', { name: 'Add 1 pick, set 1 result' }).click();
+  const card = (name: string, text: string) => col(page, name).getByTestId('board-card').filter({ hasText: text });
+  await expect(card('Mulling', 'Garland')).toContainText('won');
+  await expect(card('PP shot', 'Maxey')).toContainText('lost');
+  await card('Mulling', 'Garland').click({ modifiers: ['Control'] });
+  await page.keyboard.press('4');
+  await expect(card('Major', 'Garland')).toContainText('won');
+  await saved(page);
+  const legs = async () => ((await listBatches(request)).find((x) => x.id === b.id) as unknown as PPBatch).legs.map((l) => [l.selection, l.tier, l.result]).sort();
+  expect(await legs()).toEqual([['Garland 7 ass', 'major', 'won'], ['Maxey 25 pts', 'shot', 'lost']]);
+  await page.keyboard.press('Control+z');
+  await expect(card('Mulling', 'Garland')).toContainText('won');
+  await page.keyboard.press('Control+z');
+  await expect(page.getByTestId('board-card')).toHaveCount(1);
+  await saved(page);
+  expect(await legs()).toEqual([['Maxey 25 pts', 'shot', 'pending']]);
+});
+
 test('BT-361: a player never bet on gets his game from the rosters, by itself; a shared surname is asked, and a game taken off by hand stays off', async ({ page, request, tag }) => {
   // the saved players file: LeBron James is a 76er, Jokic a Nugget, and there are two Edwards. One card was on the board already
   const b = await make(request, tag, { board: { parked: [{ id: 'p-1', sport: '', game: '', market: '', selection: 'Jokic 25 pts', odds: 1.9, note: '', parts: [], pile: 'maybe' }], tints: {}, line: 1.7 } });

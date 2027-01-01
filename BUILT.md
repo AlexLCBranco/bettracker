@@ -2,6 +2,10 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
+## 2027-01-01
+- Picks from the bet log bring their result to the PP board (v0.405.0)
+  Won, Lost and Void come with the card and stay on it in every column; a pending card already on the board gets its result from the same window. A settled card can now be moved, trashed and combined.
+
 ## 2026-12-31
 - The PP board takes bets already settled, not only pending ones (v0.404.0)
   "From the bet log…" (was "From pending bets…") opens on the batch's day with every bet of it, won and lost too, each with its result; another day or "All pending" is one click away.

@@ -1,8 +1,8 @@
 // The PP board: typing a pick once, the columns, combining small picks, finding the game, and the setups that work.
 import { describe, expect, it } from 'vitest';
 import { teamIndex, type NbaSchedule } from '@/lib/boxScore';
-import { DEFAULT_TIERS, validateBatch, type PPTicket } from '@/lib/pp';
-import { addCards, boardState, combineCards, editCard, findGame, gamesOn, learnTeams, MAYBE, moveCards, newBoard, parseCard, parseLines, parseTyped, restoreCard, sameSnapshot, SMALL, splitCard, TRASH, trashCards, unpack, whyLocked, withGames, writeGame, type BoardState } from '@/lib/ppBoard';
+import { DEFAULT_TIERS, validateBatch, type PPLegResult, type PPTicket } from '@/lib/pp';
+import { addCards, boardState, combineCards, editCard, findGame, gamesOn, learnTeams, MAYBE, moveCards, newBoard, parseCard, parseLines, parseTyped, restoreCard, sameSnapshot, SMALL, splitCard, TRASH, trashCards, unpack, whyLocked, whyNoSplit, withGames, writeGame, type BoardState } from '@/lib/ppBoard';
 import { startingScheme } from '@/lib/ppBuilder';
 import { drawSetup, findSetups, pairSmall } from '@/lib/ppSetups';
 
@@ -59,11 +59,35 @@ describe('moving, trash, undo', () => {
     expect(gone.board.parked).toMatchObject([{ pile: TRASH, from: 'shot' }]);
     expect(cols(restoreCard(gone, T, id(s, 'B 1')))).toEqual(['shot:A 1', 'shot:C 1', 'shot:B 1']);
   });
-  it('a card on a PP, or settled, is locked', () => {
+  it('a card on a PP is locked; a settled one is not: its result goes with it', () => {
     const t: PPTicket = { id: 't', number: 1, legIds: [s.legs[0]!.id], placed: true, oddsOverride: null, stake: null };
     expect(whyLocked({ legs: s.legs, tickets: [t] }, [s.legs[0]!.id])).toBe('A 1 is on 1 PP: clear the PPs first');
     expect(whyLocked({ legs: s.legs, tickets: [t] }, [s.legs[1]!.id])).toBeNull();
-    expect(whyLocked({ legs: [{ ...s.legs[1]!, result: 'won' }], tickets: [] }, [s.legs[1]!.id])).toBe('B 1 is already settled');
+    const b = { ...s.legs[1]!, result: 'won' as const, actual: '11' };
+    expect(whyLocked({ legs: [b], tickets: [] }, [b.id])).toBeNull();
+    expect(whyLocked({ legs: [{ ...b, fullOdds: 3 }], tickets: [] }, [b.id])).toContain('void parts');
+    const out = moveCards({ ...s, legs: [b] }, T, [b.id], MAYBE);
+    const v = validateBatch(JSON.parse(JSON.stringify({ placedDate: '2026-12-25', stake: 1, legs: [], board: out.board })));
+    if (!v.ok) throw new Error(v.error);
+    expect(moveCards(boardState(v.value), T, [b.id], 'shot').legs).toMatchObject([{ result: 'won', actual: '11' }]);
+    expect(restoreCard(trashCards({ ...s, legs: [b] }, T, [b.id]), T, b.id).legs).toMatchObject([{ result: 'won' }]);
+  });
+  it('settled cards combined, split and changed', () => {
+    const of = (...r: PPLegResult[]) => addCards(empty, T, r.map((result, i) => ({ col: SMALL, selection: `P ${i}`, odds: 1.4, result })));
+    const comb = (...r: PPLegResult[]) => {
+      const x = of(...r);
+      const ids = unpack(x).map((c) => c.id);
+      return unpack(combineCards(x, T, ids[0]!, ids));
+    };
+    expect([comb('won', 'won'), comb('won', 'lost'), comb('won', 'pending')].map((c) => c.map((x) => x.result))).toEqual([['won'], ['lost'], ['pending']]);
+    expect(comb('won', 'void')).toHaveLength(2);
+    const ww = of('won', 'won');
+    const one = combineCards(ww, T, unpack(ww)[0]!.id, unpack(ww).map((c) => c.id));
+    expect(unpack(splitCard(one, T, unpack(one)[0]!.id)).map((c) => c.result)).toEqual(['won', 'won']);
+    expect(whyNoSplit(comb('won', 'lost')[0]!)).toContain('already settled');
+    const p = unpack(ww)[0]!.id;
+    expect(unpack(editCard(ww, T, p, { odds: 1.5 }))[0]!.result).toBe('won');
+    expect(unpack(editCard(ww, T, p, { selection: 'Q 9' }))[0]!.result).toBe('pending');
   });
   it('what the server gives back is the same board', () => {
     const full = add(trashCards(s, T, [id(s, 'B 1')]), MAYBE, ['X 2 @1.5', 'Nuggets @ Pacers']);

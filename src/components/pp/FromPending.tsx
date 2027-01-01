@@ -24,8 +24,12 @@ export function FromPending({ day, picksOf, line, onAdd, onClose }: { day: strin
     document.addEventListener('keydown', esc);
     return () => document.removeEventListener('keydown', esc);
   }, []);
-  const free = picks.filter((p) => !p.onBoard);
+  const canTick = (p: PendingPick) => !p.onBoard || p.settles.length > 0;
+  const free = picks.filter(canTick);
   const ticked = free.filter((p) => !off.has(p.key));
+  const adds = ticked.filter((p) => !p.onBoard).length;
+  const settles = ticked.length - adds;
+  const label = [adds && `Add ${adds} ${adds === 1 ? 'pick' : 'picks'}`, settles && `${adds ? 'set' : 'Set'} ${settles} ${settles === 1 ? 'result' : 'results'}`].filter(Boolean).join(', ');
   const tick = (key: string, on: boolean) =>
     setOff((was) => {
       const next = new Set(was);
@@ -39,7 +43,7 @@ export function FromPending({ day, picksOf, line, onAdd, onClose }: { day: strin
         <div>
           <h2 className="text-lg font-semibold">From the bet log</h2>
           <p className="text-xs text-zinc-500">
-            Each ticked pick becomes a card in Mulling, or in Small picks when it is under {formatOdds(line, 2)}. Your bets stay as they are.
+            Each ticked pick becomes a card in Mulling, or in Small picks when it is under {formatOdds(line, 2)}. Won, Lost and Void come with it, also for a card already on the board. Your bets stay as they are.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-xs" role="group" aria-label="Which bets">
@@ -68,12 +72,12 @@ export function FromPending({ day, picksOf, line, onAdd, onClose }: { day: strin
         <ul aria-label="Picks" className="divide-y divide-zinc-800 rounded-md border border-zinc-800">
           {picks.map((p) => (
             <li key={p.key} data-testid="pending-pick">
-              <label className={`flex items-start gap-3 px-3 py-1.5 text-sm ${p.onBoard ? 'text-zinc-500' : 'cursor-pointer text-zinc-200'}`}>
-                <input type="checkbox" className="mt-1 accent-emerald-500" checked={!p.onBoard && !off.has(p.key)} disabled={p.onBoard} onChange={(e) => tick(p.key, e.target.checked)} aria-label={p.selection} />
+              <label className={`flex items-start gap-3 px-3 py-1.5 text-sm ${!canTick(p) ? 'text-zinc-500' : 'cursor-pointer text-zinc-200'}`}>
+                <input type="checkbox" className="mt-1 accent-emerald-500" checked={canTick(p) && !off.has(p.key)} disabled={!canTick(p)} onChange={(e) => tick(p.key, e.target.checked)} aria-label={p.selection} />
                 <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                   {p.selection}
                   {p.held && <span className="ml-2 whitespace-nowrap text-xs font-semibold text-zinc-400">{p.held}</span>}
-                  {p.onBoard && <span className="ml-2 text-xs">already on the board</span>}
+                  {p.onBoard && <span className="ml-2 text-xs">{canTick(p) ? 'on the board: sets its result' : 'already on the board'}</span>}
                   <span className="block text-xs text-zinc-500">{[p.date && formatDate(p.date), p.game].filter(Boolean).join(' · ')}</span>
                 </span>
                 {p.result !== 'pending' && <span className={`text-xs ${p.result === 'won' ? 'text-emerald-300' : p.result === 'lost' ? 'text-red-300' : 'text-zinc-400'}`}>{RESULT_LABEL[p.result]}</span>}
@@ -89,7 +93,7 @@ export function FromPending({ day, picksOf, line, onAdd, onClose }: { day: strin
               Cancel
             </button>
             <button type="button" className="btn btn-primary" disabled={!ticked.length} onClick={() => onAdd(ticked)}>
-              {ticked.length ? `Add ${ticked.length} ${ticked.length === 1 ? 'pick' : 'picks'}` : 'Add'}
+              {label || 'Add'}
             </button>
           </div>
         </FormBar>

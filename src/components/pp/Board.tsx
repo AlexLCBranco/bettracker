@@ -24,6 +24,7 @@ import {
   comboFields,
   duplicateCard,
   editCard,
+  losesResult,
   findGame,
   gamesOn,
   learnTeams,
@@ -35,6 +36,7 @@ import {
   parseTyped,
   pastLegs,
   restoreCard,
+  settleCards,
   sameSnapshot,
   SMALL,
   splitCard,
@@ -43,6 +45,7 @@ import {
   unpack,
   whyLocked,
   whyNoCombo,
+  whyNoSplit,
   withGames,
   writeGame,
   type BoardState,
@@ -52,7 +55,7 @@ import {
 } from '@/lib/ppBoard';
 import { mostPaid } from '@/lib/ppBonus';
 import { effectiveScheme, fullGameText, gameKeys, generate, majorLevels, preview, repeatText, shotPairRepeats, type PPScheme } from '@/lib/ppBuilder';
-import { pendingCards, pendingPicks, type PendingPick } from '@/lib/ppPending';
+import { cardResult, pendingCards, pendingPicks, type PendingPick } from '@/lib/ppPending';
 import { drawSetup, pairSmall, searchSetups, type Drawn, type Setup } from '@/lib/ppSetups';
 import { tierBorder } from '@/lib/ppTierColor';
 import { FromPending } from './FromPending';
@@ -279,17 +282,21 @@ export function Board({ batch, save, scheme: outer, steps, setSteps, showPPs }: 
     const small = made.filter((m) => m.col !== SMALL && m.col !== MAYBE && m.odds > 1 && m.odds < state.board.line);
     if (small.length) notify(`${small.length === 1 ? `${small[0]!.selection} is` : `${small.length} picks are`} under ${odds2(state.board.line)}: in Small picks`);
   };
-  const picksOf = useCallback((day: string | null) => pendingPicks(bets, cards.filter((c) => c.col !== TRASH), nba.teams, sameNames, day), [bets, cards, nba.teams, sameNames]);
-  const addPending = (picks: PendingPick[]) => {
+  const picksOf = useCallback((day: string | null) => pendingPicks(bets, cards.filter((c) => c.col !== TRASH), nba.teams, sameNames, day, batch.placedDate), [bets, cards, nba.teams, sameNames, batch.placedDate]);
+  const addPending = (all: PendingPick[]) => {
     setPending(false);
+    const picks = all.filter((p) => !p.onBoard);
+    const results = new Map(all.flatMap((p) => (p.onBoard ? p.settles.map((id) => [id, cardResult(p.result)] as const) : [])));
     // a bet's own game, written as the board writes it; one that names none is looked for on the bet's own day
     const made = pendingCards(picks, state.board).map((c, i): NewCard => ({ ...c, game: c.game ? writeGame(c.game, nba, picks[i]!.date) : gameOf(c.selection, [], picks[i]!.date) }));
-    const next = addCards(state, tiers, made);
+    const next = addCards(settleCards(state, tiers, results), tiers, made);
     // all of them are parked, in their order; one of another day is not looked for on this board's
-    next.board.parked.slice(-made.length).forEach((c, i) => picks[i]!.date !== batch.placedDate && leave.current.add(c.id));
-    commit(next, `added ${plural(made.length, 'pick')} from the bet log`);
+    if (made.length) next.board.parked.slice(-made.length).forEach((c, i) => picks[i]!.date !== batch.placedDate && leave.current.add(c.id));
+    const set = results.size ? `${plural(results.size, 'result')} set` : '';
+    commit(next, [made.length ? `added ${plural(made.length, 'pick')}` : '', set].filter(Boolean).join(', ') + ' from the bet log');
     const small = made.filter((m) => m.col === SMALL).length;
-    notify(`${plural(made.length, 'pick')} on the board${small ? `, ${small} in Small picks` : ''}: Ctrl+Z takes ${made.length === 1 ? 'it' : 'them'} off`);
+    const done = [made.length ? `${plural(made.length, 'pick')} on the board${small ? `, ${small} in Small picks` : ''}` : '', set].filter(Boolean).join(', ');
+    notify(`${done}: Ctrl+Z ${results.size ? 'undoes it' : `takes ${made.length === 1 ? 'it' : 'them'} off`}`);
   };
   const move = (ids: string[], col: string, before: string | null = null) => {
     if (col === TRASH) return drop(ids);
@@ -313,6 +320,8 @@ export function Board({ batch, save, scheme: outer, steps, setSteps, showPPs }: 
   };
   const split = (id: string) => {
     if (locked([id])) return;
+    const why = whyNoSplit(cards.find((c) => c.id === id)!);
+    if (why) return notify(why, 'error');
     commit(splitCard(state, tiers, id), 'split up a card');
   };
   const paint = (ids: string[], tint: number) => {
@@ -338,6 +347,7 @@ export function Board({ batch, save, scheme: outer, steps, setSteps, showPPs }: 
     else delete tints[card.id];
     s = { ...s, board: { ...s.board, tints } };
     commit(s, `changed ${card.selection}`);
+    if (patch && losesResult(card, patch)) notify(`It is another pick now, so its result (${card.result}) is off`);
   };
   const pair = (again: boolean) => {
     const from = again && paired ? paired.from : state;
@@ -358,7 +368,8 @@ export function Board({ batch, save, scheme: outer, steps, setSteps, showPPs }: 
   const open = (id: string) => {
     const c = cards.find((x) => x.id === id);
     if (!c) return;
-    if (c.result !== 'pending') return notify('Already settled: change it on the Legs tab', 'error');
+    // a settled card that is no leg yet (no odds, or parked) is on no other tab
+    if (c.result !== 'pending' && state.legs.some((l) => l.id === id)) return notify('Already settled: change it on the Legs tab', 'error');
     setAdding(null);
     setEditing(id);
   };
@@ -884,7 +895,7 @@ function CardBox({ card: c, tint, border, picked, dragged, into, crowded, onPPs,
           ))}
         {crowded && <span className="font-semibold text-red-300" title="Too many picks from this game for this number of PPs">game too full</span>}
         {onPPs > 0 && <span className="text-sky-300">on {plural(onPPs, 'PP')}</span>}
-        {c.result !== 'pending' && <span className="capitalize text-zinc-300">{c.result}</span>}
+        {c.result !== 'pending' && <span className={`font-semibold capitalize ${c.result === 'won' ? 'text-emerald-300' : c.result === 'lost' ? 'text-red-300' : 'text-zinc-300'}`}>{c.result}</span>}
       </div>
       {c.note && <p className="text-xs italic text-zinc-400 [overflow-wrap:anywhere]">{c.note}</p>}
     </div>
