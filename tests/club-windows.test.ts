@@ -1,8 +1,12 @@
 // BT-347: a football club's place and three squares: the window before a match, the match, the window after.
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { clubLines, LEAGUE_COLOR, windowAfter, windowBefore, windowStart } from '@/lib/clubWindows';
 import { competitionText } from '@/lib/footballRound';
 import type { FootballSnapshot, SnapshotMatch } from '@/lib/mySlate';
+
+// a day of another year is shown with its year: the clock stays in the year of these matches
+beforeAll(() => void vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-13T12:00:00Z') }));
+afterAll(() => void vi.useRealTimers());
 
 const T: [string, string][] = [['Aston Villa', 'AVL'], ['Liverpool', 'LIV'], ['Leeds', 'LEE'], ['PSG', 'PSG'], ['Lyon', 'LYON'], ['Bristol Rovers', 'BRR']];
 const teams = Object.fromEntries(T.map(([name, abbr], i) => [String(i), { name, short: name, abbr }]));

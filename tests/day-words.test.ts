@@ -1,10 +1,14 @@
 // BT-348: a rollover on a day's list: the bets played that day first, the others after them with their day.
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { dayWords } from '@/lib/dayPanel';
 import { rowCard } from '@/lib/cards';
 import type { BetRow } from '@/lib/dutch';
 import type { Bet } from '@/lib/types';
 import { bet, leg } from './helpers';
+
+// a day of another year is shown with its year: the clock stays in the year of these matches
+beforeAll(() => void vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-29T12:00:00Z') }));
+afterAll(() => void vi.useRealTimers());
 
 const DAY = '2026-12-29';
 let n = 0;
