@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2027-01-01
+- BT-364 — A "×2" row says 2u (v0.408.0)
+  On a day of the Calendar a bet logged twice shows both bets together: stake "2u", result "-2u", in units and in money; its card and "Copy card" say the same.
 - BT-363 — Double no brainer only at four bets (v0.407.0)
   DOUBLE NO BRAINER shows from four bets on the same pick ("×2" is two, a rollover or a dutch is one); on two or three it is a plain NO BRAINER, and "Are you sure?" is asked only by the save that makes it four. STACKED and its question are as before.
 - BT-362 — A team bet asks for the score coming in (v0.406.0)

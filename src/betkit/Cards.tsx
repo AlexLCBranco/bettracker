@@ -31,7 +31,7 @@ export const CardTag = ({ text }: { text: string }) => (
 export const Marks = ({ card, tones }: { card: Pick<BetCard, 'noBrainer' | 'marks' | 'tags' | 'label' | 'times' | 'twice' | 'spot'>; tones: LabelTones }) => (
   <>
     <SpotChip spot={card.spot} className="" />
-    {(card.times || card.twice) && <span className="whitespace-nowrap rounded bg-yellow-400/25 px-1 text-[10px] font-bold uppercase leading-4 tracking-wide text-yellow-200" title={card.twice ? 'Logged twice: this is one of the two' : "2 identical bets: the amounts are one bet's"} data-testid="card-times">×2</span>}
+    {(card.times || card.twice) && <span className="whitespace-nowrap rounded bg-yellow-400/25 px-1 text-[10px] font-bold uppercase leading-4 tracking-wide text-yellow-200" title={card.twice ? 'Logged twice: this is one of the two' : '2 identical bets: the amounts are both together'} data-testid="card-times">×2</span>}
     {card.noBrainer && <span className="whitespace-nowrap rounded bg-yellow-400/25 px-1 text-[10px] font-bold uppercase leading-4 tracking-wide text-yellow-200">No brainer</span>}
     <MarkChips marks={card.marks} className="" />
     {card.tags?.map((t) => <span key={t} className="whitespace-nowrap rounded bg-sky-400/20 px-1 text-[10px] font-bold uppercase leading-4 tracking-wide text-sky-200" data-testid="card-occasion">{t}</span>)}

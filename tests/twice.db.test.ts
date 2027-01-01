@@ -168,9 +168,21 @@ describe('cards', () => {
   it('one card with ×2 in the app', () => {
     const all = made(pairInputs([input(nb({ result: 'won', gameDate: '2026-12-24' }))]));
     const cards = betCards(groupRows(all), { all });
-    expect(cards).toMatchObject([{ times: 2, stake: formatMoney(100, 'real') }]);
+    expect(cards).toMatchObject([{ times: 2, stake: formatMoney(200, 'real') }]);
     const row = panelRows(all, '2026-12-24', all)[0]!;
-    expect(cardAmounts(row, all, false, 2).net!.text.replace(/ /g, ' ')).toBe('+R$ 60,00 ×2');
+    expect(cardAmounts(row, all, false, 2).net!.text.replace(/ /g, ' ')).toBe('+R$ 120,00');
+  });
+  it('BT-364: every amount on it is both bets\' added up, in units and in money', () => {
+    const say = (over: Partial<Bet>, unitsView = true) => {
+      const all = made(pairInputs([input(nb({ gameDate: '2026-12-24', unitSize: 100, ...over }))]));
+      const [card] = betCards(groupRows(all), { all, unitsView });
+      return [card!.stake, cardAmounts(panelRows(all, '2026-12-24', all)[0]!, all, unitsView, card!.times).net?.text, card!.cashout?.text, card!.cashout?.netText, card!.cashout?.title].map((t) => t?.replace(/\s/g, ' '));
+    };
+    expect(say({ result: 'lost' })).toEqual(['2u', '-2u', undefined, undefined, undefined]);
+    expect(say({ result: 'won', odds: 1.86 })).toEqual(['2u', '+1,72u', undefined, undefined, undefined]);
+    // how much of the stake came back is the same for both
+    expect(say({ result: 'cash-out', cashout: 80, odds: 2 })).toEqual(['2u', '-0,4u', 'Cashed out 1,6u', '-0,4u', '80% of the stake · 40% of full payout']);
+    expect(say({ result: 'lost' }, false).slice(0, 2)).toEqual(['R$ 200,00', '-R$ 200,00']);
   });
   it('BT-278: two in the day’s answer, each with its own key, amounts, result and legs', () => {
     const all = made(pairInputs([input(nb({ result: 'won', gameDate: '2026-12-24' }))]));

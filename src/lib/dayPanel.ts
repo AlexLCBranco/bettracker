@@ -76,24 +76,19 @@ const bankedText = (items: BankedItem[], unitsView: boolean) =>
  * A card's amounts. Settled: its net; a closed shot that started from a dutch split says where its money is counted (its
  * dutch's card, `rowResult`). An open shot: what is banked. A dutch whose own bets are all settled but whose shot is not:
  * the net of the splits that did not roll, as the day's net counts them, and what the shot has banked. A bet, dutch or shot
- * still to settle, and a ladder between two rungs: nothing.
+ * still to settle, and a ladder between two rungs: nothing. `times` (BT-364): two identical bets drawn as one: both added up.
  */
-export function cardAmounts(of: PanelRow, all: Bet[], unitsView: boolean, times?: number): CardAmounts {
-  const a = amountsOf(of, all, unitsView);
-  // BT-212: two identical bets: one's amount, "+1u ×2", never added up
-  return times ? { ...(a.net ? { net: { ...a.net, text: `${a.net.text} ×${times}` } } : {}), ...(a.banked ? { banked: `${a.banked} ×${times}` } : {}) } : a;
-}
-function amountsOf({ row, settled, net }: PanelRow, all: Bet[], unitsView: boolean): CardAmounts {
+export function cardAmounts({ row, settled, net }: PanelRow, all: Bet[], unitsView: boolean, times = 1): CardAmounts {
   if (settled) {
     const inDutch = row.kind === 'rollover' && row.bets.some((b) => b.dutchId && !chainDutchIds(all).has(b.dutchId));
-    return { net: { value: net, text: inDutch ? 'in its dutch' : netText(row, net, unitsView) } };
+    return { net: { value: net * times, text: inDutch ? 'in its dutch' : netText(row, net * times, unitsView) } };
   }
   if (row.kind === 'bet' || row.bets.some((b) => b.result === 'pending')) return {};
   const shots = row.kind === 'rollover' ? [row.bets] : [...chainsOf(all).values()].filter((c) => c.some((b) => b.dutchId === row.dutchId));
-  const items = bankedItems(shots.flat());
+  const items = bankedItems(shots.flat()).map((it) => ({ ...it, amount: it.amount * times }));
   const out: CardAmounts = items.length ? { banked: bankedText(items, unitsView) } : {};
   if (row.kind === 'dutch' && row.bets.some((b) => !b.rolloverId)) {
-    const value = dutchWithShots(row.bets, shots).profit;
+    const value = dutchWithShots(row.bets, shots).profit * times;
     out.net = { value, text: netText(row, value, unitsView) };
   }
   return out;

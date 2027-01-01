@@ -124,13 +124,15 @@ export interface BetCard {
   /** BT-117: a single cashed-out bet's cash-out; absent otherwise (a dutch or rollover carries it per line). */
   cashout?: CardCashout;
   lines: CardLine[];
-  /** BT-212: the card is two identical bets: 2, drawn as "×2" (its stake is one bet's); absent on every other card. */
+  /** BT-212: the card is two identical bets: 2, drawn as "×2" (BT-364: every amount on it is both bets' added up); absent on every other card. */
   times?: 2;
   /** BT-278: in the day's answer, where each of two identical bets has a card: this is one of them, drawn as "×2" too; absent on every other card. */
   twice?: true;
 }
 
 export interface CardOptions {
+  /** BT-364: the card stands for this many identical bets: every amount on it is theirs added up. */
+  copies?: number;
   /** The units view: stakes as "1u" where every bet of the card has a unit size. */
   unitsView?: boolean;
   names?: NameCasing;
@@ -149,15 +151,15 @@ const whole = (amount: string) => amount.replace(/\s/g, '\u00a0');
 const CHAIN_LABEL: Record<ChainOutcome, string> = { pending: 'Pending', open: 'Open', won: 'Won', lost: 'Lost', even: 'Even' };
 
 /** How a chain as a whole stands. BT-228, BT-239: a ladder is "Alive H$ 850,00" (what rides) while it is played, "Dead" once a rung lost and "Cashed H$ 850,00" when a cash-out ended it; ended any other way, and a rollover, the usual words. */
-export function chainPill(s: ChainSummary, unitsView = false): CardPill {
+export function chainPill(s: ChainSummary, unitsView = false, copies = 1): CardPill {
   const tone = groupTone(chainPending(s.outcome) ? 'pending' : (s.outcome as GroupOutcome));
   if (isLadder(s.bets)) {
     if (chainPending(s.outcome)) {
       const now = ridesNow(s)!;
-      return { label: `Alive ${whole(amountText(now.amount, s.rungs.at(-1)!, unitsView, false, now.money))}`, tone: 'alive' };
+      return { label: `Alive ${whole(amountText(now.amount * copies, s.rungs.at(-1)!, unitsView, false, now.money))}`, tone: 'alive' };
     }
     if (isDead(s)) return { label: 'Dead', tone };
-    if (s.cashed) return { label: `Cashed ${whole(amountText(ridesOn(s.rungs.at(-1)!).amount, s.rungs.at(-1)!, unitsView, false, s.bankedMoney))}`, tone };
+    if (s.cashed) return { label: `Cashed ${whole(amountText(ridesOn(s.rungs.at(-1)!).amount * copies, s.rungs.at(-1)!, unitsView, false, s.bankedMoney))}`, tone };
   }
   return { label: CHAIN_LABEL[s.outcome], tone };
 }
@@ -170,13 +172,10 @@ export const betRungLine = (b: Bet, s: ChainSummary, o: CardOptions): CardLine =
 export const dutchRungLine = (splits: Bet[], s: ChainSummary, o: CardOptions): CardLine => rungLine(dutchLine(splits, o), dutchSummary(splits).outcome === 'won', s);
 
 /** A stake as the card shows it: units when the view is on and the bets all have a unit size, else money. */
-function stakeText(bets: Pick<Bet, 'stake' | 'unitSize' | 'money'>[], unitsView: boolean): string {
+function stakeText(bets: Pick<Bet, 'stake' | 'unitSize' | 'money'>[], { unitsView, copies = 1 }: CardOptions): string {
   const money = bets[0]!.money;
-  if (unitsView && bets.every((b) => b.unitSize && b.unitSize > 0 && b.money === money)) return formatUnits(bets.reduce((s, b) => s + b.stake / b.unitSize!, 0));
-  return formatMoney(
-    bets.reduce((s, b) => s + b.stake, 0),
-    money,
-  );
+  if (unitsView && bets.every((b) => b.unitSize && b.unitSize > 0 && b.money === money)) return formatUnits(copies * bets.reduce((s, b) => s + b.stake / b.unitSize!, 0));
+  return formatMoney(copies * bets.reduce((s, b) => s + b.stake, 0), money);
 }
 
 /** An amount of one bet as the card writes it: units when the view is on and the bet has a unit size, else money. */
@@ -186,20 +185,20 @@ function amountText(n: number, b: Pick<Bet, 'unitSize' | 'money'>, unitsView: bo
 }
 
 /** BT-117: the cash-out line of a cashed-out bet; null for any other result. */
-export function cardCashout(b: Bet, unitsView = false): CardCashout | null {
+export function cardCashout(b: Bet, unitsView = false, copies = 1): CardCashout | null {
   if (b.result !== 'cash-out') return null;
-  const amount = b.cashout ?? 0;
-  const net = ownProfit(b);
-  const ofStake = b.stake > 0 ? `${formatPct((amount / b.stake) * 100)} of the stake` : '';
-  const full = cashoutPercent(amount, b.stake, b.odds);
+  const one = b.cashout ?? 0;
+  const [amount, net] = [one * copies, ownProfit(b) * copies];
+  const ofStake = b.stake > 0 ? `${formatPct((one / b.stake) * 100)} of the stake` : '';
+  const full = cashoutPercent(one, b.stake, b.odds);
   const title = [ofStake, full == null ? '' : `${formatPct(full)} of full payout`].filter(Boolean).join(' · ');
   const out: CardCashout = { amount, net, text: `Cashed out ${amountText(amount, b, unitsView)}`, netText: amountText(net, b, unitsView, true, profitMoney(b.money)), title };
   if (b.wouldHave) out.woulda = b.wouldHave;
-  if (b.wouldHave === 'won') out.wouldaTitle = `would have paid ${amountText(winReturn(b), b, unitsView, false, profitMoney(b.money))}`;
+  if (b.wouldHave === 'won') out.wouldaTitle = `would have paid ${amountText(winReturn(b) * copies, b, unitsView, false, profitMoney(b.money))}`;
   return out;
 }
-const co = (b: Bet, unitsView: boolean) => {
-  const c = cardCashout(b, unitsView);
+const co = (b: Bet, o: CardOptions) => {
+  const c = cardCashout(b, !!o.unitsView, o.copies);
   return c ? { cashout: c } : {};
 };
 
@@ -221,7 +220,7 @@ function actualOf(b: Bet, names?: NameCasing): string {
 export const isBankedWin = (b: Bet, banked: ReadonlySet<string>) => !!b.rolloverId && banked.has(b.rolloverId) && (bankableResult(b) || b.result === 'half-won');
 
 /** A whole bet as a line (a dutch's split, a shot's bet). */
-export const betLine = (b: Bet, o: CardOptions): CardLine => ({ text: nameOf(b, o.names), ...spotMark(commonSpot(b.legs)), game: gameOf([b], o.names), situation: b.situation, result: b.result, ...(o.bankedChains ? { banked: isBankedWin(b, o.bankedChains) } : {}), odds: formatOdds(b.odds), stake: stakeText([b], !!o.unitsView), pill: betPill(b), actual: actualOf(b, o.names), ...ex(b.type === 'solo' ? b.legs[0] : undefined), ...ot(overtimeOf(b)), ...ld(betLead(b)), ...co(b, !!o.unitsView) });
+export const betLine = (b: Bet, o: CardOptions): CardLine => ({ text: nameOf(b, o.names), ...spotMark(commonSpot(b.legs)), game: gameOf([b], o.names), situation: b.situation, result: b.result, ...(o.bankedChains ? { banked: isBankedWin(b, o.bankedChains) } : {}), odds: formatOdds(b.odds), stake: stakeText([b], o), pill: betPill(b), actual: actualOf(b, o.names), ...ex(b.type === 'solo' ? b.legs[0] : undefined), ...ot(overtimeOf(b)), ...ld(betLead(b)), ...co(b, o) });
 /** BT-186: a ladder's dutch rung as one line: "Dutch ×2 · its name", the whole stake, the combined odds, what became of it. */
 export function dutchLine(splits: Bet[], o: CardOptions): CardLine {
   const s = dutchSummary(splits);
@@ -233,7 +232,7 @@ export function dutchLine(splits: Bet[], o: CardOptions): CardLine {
     situation: splits.find((b) => b.situation === 'live')?.situation ?? splits[0]!.situation,
     result,
     odds: formatOdds(voidedOdds(splits) ?? s.combinedOdds, 2),
-    stake: stakeText(splits, !!o.unitsView),
+    stake: stakeText(splits, o),
     pill: { label: OUTCOME_LABEL[s.outcome], tone: groupTone(s.outcome) },
     actual: '',
   };
@@ -270,7 +269,6 @@ const tagsOf = (bets: Bet[]) => {
 
 /** One row as one card: a dutch, a shot or a ladder is ONE card with its bets listed inside. */
 export function rowCard(r: BetRow, o: CardOptions = {}): BetCard {
-  const units = !!o.unitsView;
   if (r.kind === 'bet') {
     const b = r.bet;
     return {
@@ -280,7 +278,7 @@ export function rowCard(r: BetRow, o: CardOptions = {}): BetCard {
       game: gameOf([b], o.names),
       situation: b.situation,
       odds: formatOdds(b.odds),
-      stake: stakeText([b], units),
+      stake: stakeText([b], o),
       money: b.money,
       pill: betPill(b),
       label: b.label.trim(),
@@ -292,7 +290,7 @@ export function rowCard(r: BetRow, o: CardOptions = {}): BetCard {
       ...ex(b.type === 'solo' ? b.legs[0] : undefined),
       ...ot(b.overtime),
       ...ld(betLead(b)),
-      ...co(b, units),
+      ...co(b, o),
       lines: once(b.legs, legLines(b, o.names)).map((l, i) => ({ ...l, ...marksOf(!!l.noBrainer, [{ legs: [b.legs[i]!] }], o) })),
     };
   }
@@ -308,7 +306,7 @@ export function rowCard(r: BetRow, o: CardOptions = {}): BetCard {
       game: gameOf(r.bets, o.names),
       situation: situationOf(r.bets),
       odds: formatOdds(s.combinedOdds, 2),
-      stake: stakeText(r.bets, units),
+      stake: stakeText(r.bets, o),
       money: r.bets[0]!.money,
       pill: { label: OUTCOME_LABEL[s.outcome], tone: groupTone(s.outcome) },
       label: dutchLabel(o.dutchNotes?.[r.dutchId], r.bets).trim(),
@@ -332,11 +330,11 @@ export function rowCard(r: BetRow, o: CardOptions = {}): BetCard {
     situation: situationOf(s.bets),
     // BT-118: the legs' odds multiplied, whatever the result (never the 0.00 a dead dutch leg returned)
     odds: formatOdds(chainTotalOdds(r.bets, o.all ?? r.bets), 2),
-    ...(s.outcome === 'lost' ? { oddsTitle: `would have paid ${formatMoney(chainWouldPay(r.bets, o.all ?? r.bets), profitMoney(s.bets[0]!.money))}` } : {}),
+    ...(s.outcome === 'lost' ? { oddsTitle: `would have paid ${formatMoney(chainWouldPay(r.bets, o.all ?? r.bets) * (o.copies ?? 1), profitMoney(s.bets[0]!.money))}` } : {}),
     // the money put in: the first bet's stake, and what was added to a ladder since (BT-180)
-    stake: stakeText([{ ...s.rungs[0]!, stake: s.stake }], units),
+    stake: stakeText([{ ...s.rungs[0]!, stake: s.stake }], o),
     money: s.bets[0]!.money,
-    pill: chainPill(s, units),
+    pill: chainPill(s, !!o.unitsView, o.copies),
     // its own label, else the one label its bets carry
     label: rolloverLabel(o.dutchNotes?.[r.rolloverId]).trim() || (labels.length === 1 ? labels[0]! : ''),
     noBrainer: nb,
@@ -353,7 +351,7 @@ export function rowCard(r: BetRow, o: CardOptions = {}): BetCard {
 
 /** The cards of these rows, in their order, each with the row it says (and its twin's, BT-212). */
 export const drawnCards = (rows: BetRow[], o: CardOptions = {}): (DrawnRow & { card: BetCard })[] =>
-  mergeTwins(rows, o.all ?? rows.flatMap(rowBets), o.dutchNotes).map((x) => ({ ...x, card: { ...rowCard(x.row, o), ...(x.twin ? { times: 2 as const } : {}) } }));
+  mergeTwins(rows, o.all ?? rows.flatMap(rowBets), o.dutchNotes).map((x) => ({ ...x, card: x.twin ? { ...rowCard(x.row, { ...o, copies: 2 }), times: 2 as const } : rowCard(x.row, o) }));
 /** BT-278: a card per row, for the day's answer: a bet logged twice is two, as in the Bets table, each marked `twice`. */
 export function rowCards(rows: BetRow[], o: CardOptions = {}): { row: BetRow; card: BetCard }[] {
   const twice = twiceRows(rows, o.all ?? rows.flatMap(rowBets), o.dutchNotes);

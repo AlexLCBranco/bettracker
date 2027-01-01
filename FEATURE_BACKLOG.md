@@ -36,18 +36,6 @@ A batch from the owner (2026-12-31, Claude chat, 16:36 to 16:46): he was startin
 
 A batch from the owner (2027-01-01, Claude chat, 22 numbered notes with pictures of his live apps; the bettracker ones are below, each with its number in that list). His words are in quotes. Pictures are not in the repo: what they showed is written in each item. Choices he made in the chat are written as decided; what Claude chat chose alone is under "Chosen in Claude chat, not yet confirmed by the owner" in the item.
 
-### BT-364 — A "×2" row says 2u
-**In short:** A bet logged twice shows its stake as "2u" and its result as "−2u", not "1u" and "−1u ×2".
-**Batch:** A
-**Why (owner, 2027-01-01, note 8, "here say 2u inestad of 1u and 1ux2"):** the picture showed a day's row "Jokic 25 pts ×2", Lost, stake "1u", result "−1u ×2".
-**What:**
-1. Where: the rows of a day's list (the Bets page's collapsed rows; `src/lib/dayPanel.ts` and what draws it).
-2. The stake column shows the sum of the bets in the row (2u), the result column the sum of their results (−2u, +1,72u). The "×2" stays beside the name, where it is.
-3. The money under or beside it (H$, R$) is summed the same way.
-4. A row of one bet is not changed.
-**Tests:** unit: a "×2" row's stake and net texts. e2e: the row shows "2u" and "−2u".
-**Estimate:** build ~20 min · suite ~3 min
-
 ### BT-365 — A rollover's odds after a cash-out
 **In short:** A rollover whose first leg was cashed out shows the odds it really paid, not its legs' odds multiplied.
 **Batch:** A

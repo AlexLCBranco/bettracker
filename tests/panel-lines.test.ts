@@ -40,7 +40,7 @@ describe('the day panel as rows', () => {
   it('a twin is one row with ×2, a dutch and a ladder one row each with what is in them, a banked shot says what waits', () => {
     const of = (key: string) => lines('start').find((l) => l.card.key === key)!;
     const twin = lines('start').find((l) => l.card.title === 'twin')!;
-    expect([twin.card.times, twin.card.pill.label, twin.card.stake.replace(/\s/g, ' '), nb(twin.amounts.net?.text)]).toEqual([2, 'Won', 'R$ 100,00', '+R$ 100,00 ×2']);
+    expect([twin.card.times, twin.card.pill.label, twin.card.stake.replace(/\s/g, ' '), nb(twin.amounts.net?.text)]).toEqual([2, 'Won', 'R$ 200,00', '+R$ 200,00']);
     const d = of('dutch:d');
     expect([d.card.pill.label, d.card.count, d.card.lines.map((l) => `${l.text} ${l.pill.label}`).sort(), nb(d.amounts.net?.text)]).toEqual(['Won', '×2', ['split a Won', 'split b Lost'], '+R$ 100,00']);
     const l = of('rollover:l');
