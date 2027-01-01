@@ -1,12 +1,15 @@
 // BT-342: "Had coming in" held against the box score when a live NBA bet is saved. Asked only where the box score's number is for the
 // very same point of the game: a bet on a part of it counts from the end of the period before; a "More" bet only between two periods
-// (or with a "Time left" that says so), since in the middle of a quarter nobody can tell which play he had seen. Pure.
+// (or with a "Time left" that says so), since in the middle of a quarter nobody can tell which play he had seen. BT-362: a team's pick is held against the score in the same way. Pure.
 
-import { readHad } from './had';
+import { nbaTeamName } from './boxScore';
+import { readScoreIn } from './footballScore';
+import { pickText, readHad } from './had';
 import { typedClock } from './minutes';
 import { readPart } from './part';
-import { hadAfter, type BoxScore, type BoxScores, type PlayerLine } from './playerBox';
-import { canChange, hadFound, playerOn, sharedOf, type FactFound, type ResultsContext } from './results';
+import { hadAfter, scoreAfter, type BoxScore, type BoxScores, type PlayerLine } from './playerBox';
+import { canChange, hadFound, playerOn, sharedOf, teamGames, type FactFound, type ResultsContext } from './results';
+import { onTeam } from './teamPick';
 import type { Bet, BetInput, Leg } from './types';
 
 type Input = Omit<BetInput, 'legs'> & { legs: (Omit<Leg, 'id'> & { id?: string })[] };
@@ -29,7 +32,8 @@ interface Spot {
   names: string[];
   who: string;
   stat: string;
-  had: number;
+  /** What he typed: a player's number, or (BT-362) the score, "48-52". */
+  had: number | string;
   games: string[];
 }
 
@@ -39,16 +43,22 @@ export const MAX_NOW = 6;
 /** The picks that can be held against a box score: of live bets still open, on games that have started and are not over. `was`: the bet an edit is of; a number not changed is not asked about again. */
 export function hadPicks(inputs: Input[], all: Bet[], c: ResultsContext, now: number, was?: Bet): Spot[] {
   const bets = inputs.map((b) => ({ createdAt: '', updatedAt: '', id: '', ...b }) as unknown as Bet);
-  if (!bets.some((b) => b.situation === 'live' && b.result === 'pending' && b.legs.some((l) => hadOf(b, l) != null))) return [];
+  if (!bets.some((b) => b.situation === 'live' && b.result === 'pending' && b.legs.some((l) => typedOf(b, l) != null))) return [];
   const shared = sharedOf([...all, ...bets], c);
   const on = playing(c, now);
   return bets.flatMap((b, input) =>
     b.situation !== 'live' || b.result !== 'pending'
       ? []
       : b.legs.flatMap((l, leg): Spot[] => {
-          const had = hadOf(b, l);
+          const had = typedOf(b, l);
           const before = was?.legs[leg];
-          if (had == null || (was && before && hadOf(was, before) === had)) return [];
+          if (had == null || (was && before && typedOf(was, before) === had)) return [];
+          if (typeof had === 'string') {
+            if (!onTeam({ ...l, selection: b.type === 'solo' ? pickText(l.selection, b.betText) : l.selection })) return [];
+            const games = [...new Set(teamGames(b, leg, c, shared))].filter((id) => on.has(id));
+            const g = games.length === 1 && c.schedule.games.find((x) => x[0] === games[0]);
+            return g ? [{ input, leg, names: [], who: `${nbaTeamName(g[2])} @ ${nbaTeamName(g[3])}`, stat: SCORE, had, games }] : [];
+          }
           const p = playerOn(b, leg, c, shared);
           const games = p?.ids.filter((id) => on.has(id)) ?? [];
           return p && games.length && games.length <= MAX_NOW ? [{ input, leg, names: p.line.names, who: p.name, stat: p.line.stat, had, games }] : [];
@@ -57,19 +67,20 @@ export function hadPicks(inputs: Input[], all: Bet[], c: ResultsContext, now: nu
 }
 /** The games that have started and have no final score. */
 const playing = (c: ResultsContext, now: number) => new Set(c.schedule.games.filter((g) => !g[6] && (!g[4] || Date.parse(g[4]) <= now)).map((g) => g[0]));
-const hadOf = (b: Pick<Bet, 'type' | 'had'>, l: Pick<Leg, 'had'>) => readHad(b.type === 'solo' ? b.had : l.had);
+const SCORE = 'score';
+const typedOf = (b: Pick<Bet, 'type' | 'had'>, l: Pick<Leg, 'had' | 'scoreIn'>) => readHad(b.type === 'solo' ? b.had : l.had) ?? readScoreIn(l.scoreIn);
 
 /** What the box score has for one of them. */
 interface Said {
   of: Spot;
-  box: number;
+  box: number | string;
   at: number;
 }
 
 export interface HadQuestion {
   who: string;
-  typed: number;
-  box: number;
+  typed: number | string;
+  box: number | string;
 }
 
 /** What the box scores say of the picks; the ones they say nothing sure of are left out. */
@@ -80,7 +91,7 @@ export function saidNow(picks: Spot[], inputs: Input[], boxes: BoxScores): Said[
     const found = of.games.flatMap((id) => {
       const box: BoxScore | undefined = boxes[id];
       const at = box?.now && periodsBefore(b.type === 'solo' ? b.part : l.part, b.type === 'solo' ? b.timeLeft : l.timeLeft, box.now);
-      const had = at ? hadAfter(of, box!, at) : null;
+      const had = !at ? null : of.stat === SCORE ? scoreAfter(box!, at) : hadAfter({ names: of.names, stat: of.stat }, box!, at);
       return had == null ? [] : [{ of, box: had, at: at! }];
     });
     return found.length === 1 ? found : [];
@@ -98,12 +109,17 @@ export function withSaid<T extends Input>(inputs: T[], said: Said[], use: boolea
     const mine = said.filter((s) => s.of.input === input);
     if (!mine.length) return b;
     const solo = b.type === 'solo';
+    const first = mine[0]!.box;
     return {
       ...b,
-      ...(solo ? { had: mine[0]!.box } : {}),
+      ...(solo && typeof first === 'number' ? { had: first } : {}),
       legs: b.legs.map((l, i) => {
         const s = mine.find((x) => x.of.leg === i);
-        return s ? { ...l, ...(solo ? {} : { had: s.box }), facts: { ...l.facts, had: { typed: s.of.had, box: s.box, at: s.at, ...(answers.get(keyOf(s)) === false ? { kept: true as const } : {}) } } } : l;
+        if (!s) return l;
+        const { box, at, of } = s;
+        const kept = answers.get(keyOf(s)) === false ? { kept: true as const } : {};
+        if (typeof box === 'string' || typeof of.had === 'string') return { ...l, scoreIn: String(box), facts: { ...l.facts, score: { typed: String(of.had), box: String(box), at, ...kept } } };
+        return { ...l, ...(solo ? {} : { had: box }), facts: { ...l.facts, had: { typed: of.had, box, at, ...kept } } };
       }),
     };
   });
@@ -126,4 +142,4 @@ export function openHad(bets: Bet[], c: ResultsContext, now: number): { b: Bet; 
 const resultOf = (b: Bet, l: Leg) => (b.type === 'solo' ? b.result : l.result);
 export const correctedNow = (picks: ReturnType<typeof openHad>, boxes: BoxScores): FactFound[] => picks.flatMap((p) => hadFound(p.b, p.i, p.line, p.games, boxes));
 
-export const questionText = (q: HadQuestion) => `You typed had ${q.typed} · box score says ${q.box}`;
+export const questionText = (q: HadQuestion) => `You typed ${typeof q.typed === 'string' ? '' : 'had '}${q.typed} · box score says ${q.box}`;

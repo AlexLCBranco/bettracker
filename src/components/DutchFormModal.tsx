@@ -36,6 +36,7 @@ import { useDropOriginal } from './DropOriginal';
 import { OvertimePicker } from './OvertimePicker';
 import { MIN_TITLE } from '@/lib/minutes';
 import { cameIn, PartChips } from './PartChips';
+import { takesScore } from '@/lib/teamPick';
 import { isFootball } from '@/lib/tidy';
 import { pickedPart, withDraftKnown, withDraftParts } from '@/lib/formReads';
 import { KnownLine, useDraftKnown } from './useKnown';
@@ -336,6 +337,7 @@ function Body() {
         own={!!l.part}
         had={l.had}
         football={isFootball(l.sport || d.sport)}
+        score={takesScore({ sport: l.sport || d.sport, game: l.game || d.games[0], market: of.value ?? '', selection: l.selection || d.rows.find((r) => r.legs.length === 1 && r.legs[0] === l)?.selection })}
         minIn={l.minIn}
         onMin={(minIn) => onPick({ minIn })}
         label={label}
@@ -819,8 +821,9 @@ function ChipsField({ chips, filled, onChange, suggest, openList, label, noun }:
 }
 
 /** BT-231: a split's part of the game (grey while it is the dutch's), and what the player had coming in. */
-function PartCell(props: { football: boolean; part: GamePart; timeLeft: string; own: boolean; had?: string; minIn?: string; onMin(m: string): void; label: string; onPart(p: GamePart): void; onTimeLeft(t: string): void; onHad(h: string): void }) {
+function PartCell(props: { football: boolean; score: boolean; part: GamePart; timeLeft: string; own: boolean; had?: string; minIn?: string; onMin(m: string): void; label: string; onPart(p: GamePart): void; onTimeLeft(t: string): void; onHad(h: string): void }) {
   const { part, label } = props;
+  const box = cameIn(props.score, props.football);
   return (
     <span className="flex flex-wrap items-center gap-1">
       <select className={`field w-20 py-0.5 text-xs ${props.own ? '' : 'text-zinc-500'}`} value={part} onChange={(e) => props.onPart(e.target.value as GamePart)} aria-label={`${label} part of game`} title={props.own ? 'Its own part of the game' : 'Follows the part of game above'}>
@@ -831,8 +834,8 @@ function PartCell(props: { football: boolean; part: GamePart; timeLeft: string; 
         ))}
       </select>
       {part === 'more' && <input className="field py-0.5 text-xs" value={props.timeLeft} onChange={(e) => props.onTimeLeft(e.target.value)} placeholder={props.football ? '20 min left in 2H' : '5 min left in 3Q'} aria-label={`${label} time left`} maxLength={60} />}
-      {part !== 'full' && <input className="field w-12 py-0.5 text-xs" inputMode={cameIn(props.football).inputMode} value={props.had ?? ''} onChange={(e) => props.onHad(e.target.value)} placeholder={props.football ? '0-0' : 'had'} title={`${cameIn(props.football).name}: ${cameIn(props.football).title}`} aria-label={`${label} ${cameIn(props.football).name.toLowerCase()}`} maxLength={7} />}
-      {part === 'more' && <input className="field w-12 py-0.5 text-xs" inputMode="decimal" value={props.minIn ?? ''} onChange={(e) => props.onMin(e.target.value)} placeholder="min" title={`Min coming in: ${MIN_TITLE}`} aria-label={`${label} min coming in`} maxLength={4} />}
+      {part !== 'full' && <input className="field w-12 py-0.5 text-xs" inputMode={box.inputMode} value={props.had ?? ''} onChange={(e) => props.onHad(e.target.value)} placeholder={props.score ? box.placeholder : 'had'} title={`${box.name}: ${box.title}`} aria-label={`${label} ${box.name.toLowerCase()}`} maxLength={7} />}
+      {part === 'more' && !props.score && <input className="field w-12 py-0.5 text-xs" inputMode="decimal" value={props.minIn ?? ''} onChange={(e) => props.onMin(e.target.value)} placeholder="min" title={`Min coming in: ${MIN_TITLE}`} aria-label={`${label} min coming in`} maxLength={4} />}
     </span>
   );
 }

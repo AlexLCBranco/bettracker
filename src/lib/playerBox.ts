@@ -347,6 +347,16 @@ export function hadAfter(line: Pick<PlayerLine, 'names' | 'stat'>, box: BoxScore
   return by.every((b) => !!b) ? sum(by.map((b) => sum(b!.slice(0, periods)))) : null;
 }
 
+/** BT-362: the score when so many periods were over, "48-52", away first: every player's points added up. Null when one's side or quarters are not sure. */
+export function scoreAfter(box: BoxScore, periods: number): string | null {
+  const played = box.players.filter((p) => p.game);
+  const of = (side: 0 | 1) => played.filter((p) => p.side === side).map((p) => p.periods[0]);
+  const [away, home] = [of(0), of(1)];
+  if (!away.length || !home.length || away.length + home.length !== played.length || ![...away, ...home].every((by) => !!by)) return null;
+  const points = (all: typeof away) => sum(all.map((by) => sum(by!.slice(0, periods))));
+  return `${points(away)}-${points(home)}`;
+}
+
 /** The number he typed himself is not the box score's. */
 export function typedOther(leg: Pick<Leg, 'selection' | 'actual' | 'part' | 'had' | 'result' | 'facts'>, value: number): boolean {
   const typed = countsOf(leg)?.part;

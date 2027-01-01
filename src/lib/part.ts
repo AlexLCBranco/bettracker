@@ -78,11 +78,11 @@ export const offTheirLegs = <T extends WithLegs>(bets: T[]): PartFix<T>[] =>
 /**
  * The `@` ending of a typed text: "Shai 12 pts @2h" → "Shai 12 pts" + 2H; "Jokic 5 pts @more 5 min left in 3q" →
  * "Jokic 5 pts" + More, "5 min left in 3Q". BT-207: "@4q had 26" also says what he had coming in.
- * BT-337: on a football match "@2h had 0-1", the score.
+ * BT-337: on a football match "@2h had 0-1", the score; BT-362: a team's pick "@4q had 78-81" too.
  * BT-281: after "@more", "min 24" at the very end is the minutes he had played ("5 min left" is the time left: its number comes first). Only at the end of the text; null when there is none.
  */
 export function cutPartEnding(text: string): { text: string; part: GamePart; timeLeft: string; had?: number; scoreIn?: string; minIn?: number } | null {
-  const m = /(^|\s)@(?:(1h|2h|1q|2q|3q|4q|ot|et|full)(?:,?\s+had\s+(\d{1,2}-\d{1,2}|\d{1,4}(?:[.,]\d+)?))?|more(?:\s+(?!(?:had|min)\s+\d)(.*?))?(?:,?\s+had\s+(\d{1,2}-\d{1,2}|\d{1,4}(?:[.,]\d+)?)(?:,?\s+min\s+(\d{1,2}))?|(?<!\d),?\s+min\s+(\d{1,2}))?)\s*$/i.exec(text);
+  const m = /(^|\s)@(?:(1h|2h|1q|2q|3q|4q|ot|et|full)(?:,?\s+had\s+(\d{1,3}-\d{1,3}|\d{1,4}(?:[.,]\d+)?))?|more(?:\s+(?!(?:had|min)\s+\d)(.*?))?(?:,?\s+had\s+(\d{1,3}-\d{1,3}|\d{1,4}(?:[.,]\d+)?)(?:,?\s+min\s+(\d{1,2}))?|(?<!\d),?\s+min\s+(\d{1,2}))?)\s*$/i.exec(text);
   if (!m) return null;
   const rest = text.slice(0, m.index).trim();
   const [count, min] = [m[3] ?? m[5], m[6] ?? m[7]];

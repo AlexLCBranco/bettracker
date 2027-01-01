@@ -4,21 +4,15 @@
 
 import { teamIndex, teamOf } from './boxScore';
 import { pickText } from './had';
-import { isMoneyline } from './labelStarters';
-import { normalize } from './normalize';
 import { guessPart, readPart } from './part';
+import { saysWin } from './teamPick';
 import { isFootball } from './tidy';
 import type { Bet, Leg, Result } from './types';
 
 /** A game decided by this many points or fewer was close (owner, 2026-12-26). */
 export const CLOSE_BY = 8;
 
-const WINS = new Set(['ml', 'moneyline', 'money line', 'w', 'win', 'wins', 'to win']);
-/** The words after a team's name say that it wins: "ML", "to win", or nothing at all on a moneyline market. */
-export function saysWin(rest: string, market: string): boolean {
-  const words = normalize(rest).replace(/\s+/g, ' ');
-  return WINS.has(words) || (!words && isMoneyline(market));
-}
+export { saysWin };
 
 // the 30 teams never change with the schedule
 const TEAMS = teamIndex();

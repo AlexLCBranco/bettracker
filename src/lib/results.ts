@@ -11,7 +11,7 @@
 
 import { inferLeg } from './actuals';
 import { readLeg, sidesOf } from './bigSwings';
-import { findNbaGame, nbaTeamName, type NbaSchedule } from './boxScore';
+import { findNbaGame, nbaTeamName, teamOf, type NbaSchedule } from './boxScore';
 import { earlyRule, leadOf } from './earlyLead';
 import { boxCheck, checkText, ownLeg } from './extras';
 import { partLine } from './line';
@@ -32,6 +32,7 @@ import type { RosterPlayer } from './playerBio';
 import type { SameNames } from './sameNames';
 import { sameTyped } from './sameActual';
 import { applyChange, betResultChanges, leadChanges, legResultChanges, type SettleChange } from './settle';
+import { teamIn } from './teamPick';
 import { splitGames, tidyText, type NameCasing } from './tidy';
 import { type HadFact, type LegFacts, type MinutesFact, RESULT_LABEL, RESULTS, type Bet, type Leg, type BetInput, type Result } from './types';
 
@@ -396,6 +397,15 @@ export function playerGames(b: Bet, i: number, c: ResultsContext, shared: Shared
   const sure = findGame(pickOf(b, i).text, day, c, shared.known(), c.sameNames ?? {});
   if (sure) return [idOf(sure)].flat();
   return leg.sport.trim() ? c.schedule.games.flatMap((g) => (g[1] === day ? [g[0]] : [])) : [];
+}
+
+/** BT-362: the NBA games a pick on a team can be on: the leg's own, else its team's that day. */
+export function teamGames(b: Bet, i: number, c: ResultsContext, shared: Shared): string[] {
+  const leg = b.legs[i]!;
+  if (!isBasketball(leg.sport)) return [];
+  const team = splitGames(leg.game).length ? null : teamOf(c.teams, teamIn({ ...leg, selection: pickOf(b, i).text })?.name ?? '');
+  const day = b.gameDate || b.placedDate;
+  return team ? c.schedule.games.flatMap((g) => (g[1] === day && (g[2] === team || g[3] === team) ? [g[0]] : [])) : splitGames(leg.game).length ? playerGames(b, i, c, shared) : [];
 }
 
 /** BT-289: the one player these bets are about (of the lost picks, when only they name one), and the finished NBA games they are on. */

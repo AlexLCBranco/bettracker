@@ -4,7 +4,7 @@
 
 import { normalize } from './normalize';
 import { readPart } from './part';
-import type { Bet, HadFact, Leg, LegFacts, MinutesFact } from './types';
+import type { Bet, HadFact, Leg, LegFacts, MinutesFact, ScoreFact } from './types';
 import { toWolves } from './wolves';
 
 const count = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 999;
@@ -21,6 +21,13 @@ function hadFact(v: unknown): Pick<LegFacts, 'had'> {
   const h = v as Partial<HadFact> | null | undefined;
   if (!h || typeof h !== 'object' || !count(h.typed) || !count(h.box)) return {};
   return { had: { typed: h.typed, box: h.box, ...(Number.isInteger(h.at) && h.at! > 0 && h.at! < 20 ? { at: h.at } : {}), ...(h.kept === true ? { kept: true as const } : {}), ...(count(h.now) ? { now: h.now, ...(h.offer === true ? { offer: true as const } : {}) } : {}) } };
+}
+
+const scoreline = (v: unknown): v is string => typeof v === 'string' && /^\d{1,3}-\d{1,3}$/.test(v);
+function scoreFact(v: unknown): Pick<LegFacts, 'score'> {
+  const s = v as Partial<ScoreFact> | null | undefined;
+  if (!s || typeof s !== 'object' || !scoreline(s.typed) || !scoreline(s.box)) return {};
+  return { score: { typed: s.typed, box: s.box, ...(Number.isInteger(s.at) && s.at! > 0 && s.at! < 20 ? { at: s.at } : {}), ...(s.kept === true ? { kept: true as const } : {}) } };
 }
 
 /** Facts as sent or stored; undefined for none. */
@@ -44,6 +51,7 @@ export function readFacts(v: unknown): LegFacts | undefined {
     ...(count(f.pot) ? { pot: f.pot } : {}),
     ...minutesFact(f.min),
     ...hadFact(f.had),
+    ...scoreFact(f.score),
     ...(typeof f.wrong === 'string' ? { wrong: f.wrong.trim().slice(0, 200) } : {}),
   };
   return Object.keys(out).length ? out : undefined;

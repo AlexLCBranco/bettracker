@@ -12,8 +12,8 @@ import { isReallySolo } from './quickadd';
 import { everyLeg, nbMark, settleMarks } from './noBrainer';
 import { legMark, type OvertimeMark } from './overtime';
 import { readHad } from './had';
-import { readScoreIn, readScoreline, SCORE_IN_ERROR } from './footballScore';
-import { isFootball } from './tidy';
+import { readScoreIn, readScoreline, scoreInError } from './footballScore';
+import { takesScore, type PickOn } from './teamPick';
 import { leagueMark } from './league';
 import { spotMark } from './spot';
 import { MIN_ERROR, readMinIn } from './minutes';
@@ -121,10 +121,13 @@ export interface BetForm {
 }
 
 const hadBox = (had: number | null | undefined, scoreIn?: string | null) => scoreIn || (had == null ? '' : String(had));
-/** BT-337: on football the box takes the score; a number saved before that stays one. */
-const scoreOf = (x: { had?: string; sport?: string }) => (isFootball(x.sport ?? '') ? readScoreIn(x.had) : null);
-const hadOf = (x: { had?: string; sport?: string }) => (x.had?.trim() && !scoreOf(x) ? parseNumber(x.had) : null);
-const badHad = (x: { part?: GamePart; had?: string; sport?: string }) => readPart(x.part) !== 'full' && !!x.had?.trim() && !scoreOf(x) && (readScoreline(x.had) != null || readHad(hadOf(x)) == null);
+type HadBox = PickOn & { had?: string; betText?: string; part?: GamePart };
+/** BT-362: the pick's box takes the score; a quick bet has its words in the bet text only. */
+export const scoreBox = (x: HadBox) => takesScore({ ...x, selection: x.selection?.trim() ? x.selection : x.betText });
+/** BT-337: on football (BT-362: on any team) the box takes the score; a number saved before that stays one. */
+const scoreOf = (x: HadBox) => (scoreBox(x) ? readScoreIn(x.had) : null);
+const hadOf = (x: HadBox) => (x.had?.trim() && !scoreOf(x) ? parseNumber(x.had) : null);
+const badHad = (x: HadBox) => readPart(x.part) !== 'full' && !!x.had?.trim() && !scoreOf(x) && (readScoreline(x.had) != null || readHad(hadOf(x)) == null);
 const minOf = (x: { part?: GamePart; minIn?: string }) => (readPart(x.part) === 'more' && x.minIn?.trim() ? parseNumber(x.minIn) : null);
 
 /** The bet is one pick, so "Had coming in" is on it: a solo, or a "combination" that will be saved as one (no legs, its text not "a + b"). */
@@ -420,7 +423,7 @@ export function formToBet(form: BetForm, today = todayISO(), sizes: UnitSizes = 
   const only = fromLegs && typed.length === 1 ? typed[0]! : null;
   const counts = [...(onePick(f) ? [f] : []), ...(f.type === 'solo' ? [] : typed)];
   const wrong = counts.find(badHad);
-  if (wrong) return { ok: false, error: isFootball(wrong.sport ?? '') ? SCORE_IN_ERROR : 'Had coming in must be a number (0 or more)' };
+  if (wrong) return { ok: false, error: scoreBox(wrong) ? scoreInError(wrong.sport ?? '') : 'Had coming in must be a number (0 or more)' };
   if (counts.some((x) => readPart(x.part) === 'more' && x.minIn?.trim() && readMinIn(minOf(x)) == null)) return { ok: false, error: MIN_ERROR };
   const legs =
     f.type === 'solo'

@@ -36,20 +36,6 @@ A batch from the owner (2026-12-31, Claude chat, 16:36 to 16:46): he was startin
 
 A batch from the owner (2027-01-01, Claude chat, 22 numbered notes with pictures of his live apps; the bettracker ones are below, each with its number in that list). His words are in quotes. Pictures are not in the repo: what they showed is written in each item. Choices he made in the chat are written as decided; what Claude chat chose alone is under "Chosen in Claude chat, not yet confirmed by the owner" in the item.
 
-### BT-362 — A team bet asks for the score coming in
-**In short:** A live bet on a team (Live ML, a spread, a total) asks for "Score coming in", not for what a player had.
-**Batch:** A
-**Why (owner, 2027-01-01, note 1, "live mls should get a scoreline coming in instead of had coming in cause its a team bet"):** the picture showed the bet form on Spurs @ Hornets, market Live ML, part "More · 9:47 left 2q", with the boxes "Had coming in" and "Min coming in".
-**What:**
-1. Where: `src/components/PartChips.tsx` (today football gets "Score coming in", every other sport "Had coming in") and the row menu's box in `src/components/BetTable.tsx` (BT-207, BT-281).
-2. A pick that is on a team and not on a player gets the "Score coming in" box on every sport, written away team first for the NBA ("48-52" on Spurs @ Hornets is Spurs 48), as the game is written. Football keeps its home-first rule.
-3. "Min coming in" is not shown on a team pick.
-4. BT-342's check against the box score runs on the score the same way it runs on a player's number.
-5. Bets already saved are not changed.
-**Chosen in Claude chat, not yet confirmed by the owner:** the NBA score is typed away team first.
-**Tests:** unit: which box a pick gets, by market and sport. e2e: a Live ML bet shows "Score coming in" and no "Min coming in"; a player prop still shows both.
-**Estimate:** build ~30 min · suite ~3 min
-
 ### BT-363 — Double no brainer only at four bets
 **In short:** DOUBLE NO BRAINER shows only when the same pick is on four bets or more; on two or three it stays a plain NO BRAINER.
 **Batch:** A

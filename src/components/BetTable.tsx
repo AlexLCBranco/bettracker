@@ -41,6 +41,7 @@ import { earlierKey, earlierRungs, earlierText, foundEarlier, type Found } from 
 import { Autocomplete } from './Autocomplete';
 import { OddsInput } from './OddsInput';
 import { comboHits, dutchHits, missesTitle, multiWinLabel } from '@/lib/hits';
+import { takesScore, type PickOn } from '@/lib/teamPick';
 import { isFootball, splitGames, tidyText } from '@/lib/tidy';
 import { DutchSettleButtons } from './DutchSettle';
 import { LadderLinks } from './LadderLinks';
@@ -94,7 +95,7 @@ import { badInfo, withoutHad } from '@/lib/badInfo';
 import { gotText, hadText, otherCount, pickText, readHad, restOfActual } from '@/lib/had';
 import { hasMinutes, MIN_ERROR, MIN_TITLE, minutesText, minutesTitle, readMinIn } from '@/lib/minutes';
 import { cameIn, PartTag } from './PartChips';
-import { readScoreIn, readScoreline, SCORE_IN_ERROR } from '@/lib/footballScore';
+import { readScoreIn, readScoreline, scoreInError } from '@/lib/footballScore';
 import { useWatchItems, WatchedMark } from './Watched';
 import { AgainChip } from './GoingBack';
 import { SwingRank, SwingRanksProvider } from './SwingList';
@@ -382,10 +383,10 @@ type CameIn = { had: number | null; minIn: number | null; scoreIn: string | null
 /** BT-207: "Had coming in…" from a row's menu; BT-281: on a "More" bet his minutes too. Enter saves, Esc closes; an empty box takes the number off. */
 function HadEditor({ leg, onSave, onClose }: { leg: Leg; onSave(is: CameIn): void; onClose(): void }) {
   const [text, setText] = useState(leg.scoreIn ?? (leg.had == null ? '' : String(leg.had)));
-  // BT-337: football has the score there
-  const football = isFootball(leg.sport);
-  const box = cameIn(football);
-  const scoreIn = football ? readScoreIn(text) : null;
+  // BT-337, BT-362: football, and any pick on a team, has the score there
+  const score = takesScore(leg);
+  const box = cameIn(score, isFootball(leg.sport));
+  const scoreIn = score ? readScoreIn(text) : null;
   const had = scoreIn || readScoreline(text) ? null : readHad(parseNumber(text));
   const [minText, setMinText] = useState(leg.minIn == null ? '' : String(leg.minIn));
   const minIn = readMinIn(parseNumber(minText));
@@ -423,13 +424,13 @@ function HadEditor({ leg, onSave, onClose }: { leg: Leg; onSave(is: CameIn): voi
       <button type="submit" className="btn py-0.5 text-xs">
         Save
       </button>
-      <span className={bad ? 'text-amber-300' : 'text-zinc-500'}>{badMin ? MIN_ERROR : bad ? (football ? SCORE_IN_ERROR : 'A number, 0 or more') : [hadText({ ...leg, had, scoreIn }), minutesText({ ...leg, minIn })].filter(Boolean).join(' · ')}</span>
+      <span className={bad ? 'text-amber-300' : 'text-zinc-500'}>{badMin ? MIN_ERROR : bad ? (score ? scoreInError(leg.sport) : 'A number, 0 or more') : [hadText({ ...leg, had, scoreIn }), minutesText({ ...leg, minIn })].filter(Boolean).join(' · ')}</span>
     </form>
   );
 }
 
 /** The menu's way in, on a pick that is on part of a game. */
-const hadItem = (on: { part?: GamePart }, sport: string | undefined, open: () => void): MenuItem[] => (partTag(on.part) ? [{ label: `${cameIn(isFootball(sport ?? '')).name}…`, icon: '+', onClick: open }] : []);
+const hadItem = (on: { part?: GamePart }, leg: PickOn | null | undefined, open: () => void): MenuItem[] => (partTag(on.part) ? [{ label: `${cameIn(takesScore(leg ?? {})).name}…`, icon: '+', onClick: open }] : []);
 
 /**
  * BT-26: the Bet cell's second line, "game · sport · market · book" plus tags and the result sub-line.
@@ -2303,7 +2304,7 @@ function SingleLegRow({ leg: l, n, splits, groupTone: rail, last, selected, onSe
         {l.overtime && <OvertimeChip mark={l.overtime} className="ml-1 align-middle" />}
       </td>
       <td className={ACTIONS}>
-        <RowMenu bare label={`Single leg ${n} actions`} onPoint={() => onSelect(true)} items={[...legItems(l, over, onPick), ...leadItem(first, at(first), () => settle.settleLead(splits, first, at(first))), ...hadItem(l, l.sport, () => setHadOpen(true)), ...pickItems(splits, [l]), ...watchItems([first], l), { label: l.noBrainer ? 'Remove no brainer' : 'Mark no brainer', icon: '★', onClick: () => void toggleNB() }]} />
+        <RowMenu bare label={`Single leg ${n} actions`} onPoint={() => onSelect(true)} items={[...legItems(l, over, onPick), ...leadItem(first, at(first), () => settle.settleLead(splits, first, at(first))), ...hadItem(l, l, () => setHadOpen(true)), ...pickItems(splits, [l]), ...watchItems([first], l), { label: l.noBrainer ? 'Remove no brainer' : 'Mark no brainer', icon: '★', onClick: () => void toggleNB() }]} />
       </td>
     </tr>
   );
@@ -2459,7 +2460,7 @@ function BetRow({ b, twin, was, folds, selected, multi, desc, select, settle, sp
   // the same pick on the other splits of its dutch is the same count
   const saveHad = (i: number, is: CameIn) => {
     // BT-342: a number typed over takes what was believed off, and is held against the box score like a new bet's
-    const over = (l: Leg, was: number | null | undefined): Leg => ({ ...l, ...is, ...(is.had === (was ?? null) ? {} : { facts: withoutHad(l) }) });
+    const over = (l: Leg, was: number | null | undefined): Leg => ({ ...l, ...is, ...(is.had === (was ?? null) && is.scoreIn === (l.scoreIn ?? null) ? {} : { facts: withoutHad(l) }) });
     if (solo) return void checkHad([{ ...b, had: is.had, legs: b.legs.map((l) => over(l, b.had)) }], b).then(([x]) => save({ had: x!.had, legs: x!.legs }));
     const same = legKey(b.legs[i]!);
     const on = (group.some((x) => x.id === b.id) ? group : [b]).filter((x) => x.type === 'combination' && x.legs.some((l) => legKey(l) === same && partTag(l.part)));
@@ -2672,7 +2673,7 @@ function BetRow({ b, twin, was, folds, selected, multi, desc, select, settle, sp
                   ...settleItems(b, settle, group),
                   ...(bankable ? [{ label: 'Bank for rollover', icon: '⤴', onClick: () => rollover.bank(b) }] : []),
                   { label: 'Label / result', icon: '#', onClick: annotateHere },
-                  ...(solo ? hadItem(b, leg0?.sport, () => setHadOpen(0)) : []),
+                  ...(solo ? hadItem(b, soloLeg, () => setHadOpen(0)) : []),
                   ...(ppBatch ? [{ label: 'Open the PP batch', icon: '↗', onClick: openBatch }] : []),
                   { label: 'Edit', icon: '✎', onClick: () => openEdit(b) },
                   ...pickItems([b], mineLegs),
@@ -2763,7 +2764,7 @@ function BetRow({ b, twin, was, folds, selected, multi, desc, select, settle, sp
                       ...(bankable && !shot ? [{ label: 'Bank for rollover', icon: '⤴', onClick: () => rollover.bank(b) }] : []),
                       ...cover.items(b),
                       ...(b.rolloverId && !nested ? [{ label: `Remove from ${link?.ladder ? 'ladder' : 'rollover'}`, icon: '⤓', onClick: () => rollover.detach(b) }] : []),
-                      ...(solo ? hadItem(b, leg0?.sport, () => setHadOpen(0)) : []),
+                      ...(solo ? hadItem(b, soloLeg, () => setHadOpen(0)) : []),
                       ...(ppBatch ? [{ label: 'Open the PP batch', icon: '↗', onClick: openBatch }] : []),
                       { label: 'Duplicate', icon: '⧉', onClick: () => openNew(duplicateForm(b)) },
                       ...(!indent && !shot ? twinItem([b], rowId) : []),
@@ -2858,7 +2859,7 @@ function BetRow({ b, twin, was, folds, selected, multi, desc, select, settle, sp
                   items={[
                     ...legItems(l, b, (r) => settle.settleLeg(group, b, i, r)),
                     ...(combo ? leadItem(b, i, () => settle.settleLead(group, b, i)) : []),
-                    ...hadItem(l, l.sport, () => setHadOpen(i)),
+                    ...hadItem(l, l, () => setHadOpen(i)),
                     ...(combo && !nested ? [{ label: l.noBrainer ? 'Remove no brainer' : 'Mark no brainer', icon: '★', onClick: () => toggleLegNB(b, i) }] : []),
                     { label: 'Edit bet', icon: '✎', onClick: () => openEdit(b) },
                     ...pickItems(group.some((x) => x.id === b.id) ? group : [b], [l]),

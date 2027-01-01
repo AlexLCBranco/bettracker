@@ -40,7 +40,7 @@ export interface Leg {
   timeLeft?: string;
   /** BT-207: what the player had when a bet on part of a game was placed, in the line's stat (src/lib/had.ts); missing / null = not given. */
   had?: number | null;
-  /** BT-337: the score when a football bet on part of a match was placed, "1-0", home first (src/lib/footballScore.ts); a solo's is here too; missing / null = not given. */
+  /** BT-337: the score when a football bet on part of a match was placed, "1-0", home first (src/lib/footballScore.ts); BT-362: on any sport for a pick on a team, away first outside football; a solo's is here too; missing / null = not given. */
   scoreIn?: string | null;
   /** BT-281: with part More, the minutes the player had played when it was placed, as typed (src/lib/minutes.ts); a solo's is here too; missing / null = not given. */
   minIn?: number | null;
@@ -74,8 +74,17 @@ export interface LegFacts {
   min?: MinutesFact;
   /** BT-342: what he had when the bet was placed, as typed and as the box score had it then (src/lib/badInfo.ts); the leg's own `had` is the true number. */
   had?: HadFact;
+  score?: ScoreFact;
   /** BT-342: marked WRONG INFO by hand, with his words for it ('' = none). */
   wrong?: string;
+}
+
+/** BT-362: the same of the score coming in, for a pick on a team: "48-52", away first. */
+export interface ScoreFact {
+  typed: string;
+  box: string;
+  at?: number;
+  kept?: true;
 }
 
 export interface HadFact {

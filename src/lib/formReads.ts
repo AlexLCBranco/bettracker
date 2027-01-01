@@ -7,7 +7,7 @@ import { parseDateInput } from './dates';
 import { resultOf as resultOfLegs } from './dutchCopy';
 import { sidesOf } from './bigSwings';
 import { readScoreIn } from './footballScore';
-import { typedLegs, type BetForm, type LegForm } from './form';
+import { scoreBox, typedLegs, type BetForm, type LegForm } from './form';
 import { countsOf, pickText, readHad } from './had';
 import { oddsFromText, parseNumber } from './money';
 import { normalize } from './normalize';
@@ -15,7 +15,6 @@ import { guessPart, readPart } from './part';
 import { carried } from './sameActual';
 import type { SameNames } from './sameNames';
 import { readPick, samePick, TRAVELS, type PickBet, type PickLeg } from './samePick';
-import { isFootball } from './tidy';
 import { RESULT_LABEL, type Bet, type Leg, type Result } from './types';
 import { reducedOdds } from './voidLegs';
 
@@ -110,7 +109,7 @@ export function formPicks(f: BetForm): PickBet | null {
   if (!day) return null;
   const solo = f.type === 'solo';
   const leg = (l: BetForm | LegForm): PickLeg => {
-    const scoreIn = isFootball(l.sport) ? readScoreIn(l.had) : null;
+    const scoreIn = scoreBox(l) ? readScoreIn(l.had) : null;
     return { sport: l.sport, game: l.game, market: l.market, selection: l.selection, odds: null, result: 'pending', actual: '', part: l.part, timeLeft: l.timeLeft, had: scoreIn ? null : readHad(parseNumber(l.had ?? '')), ...(scoreIn ? { scoreIn } : {}) };
   };
   const legs = (solo ? [f] : f.legs).map(leg);

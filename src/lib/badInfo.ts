@@ -15,12 +15,15 @@ export type BadKind = 'wrong' | 'changed';
 export const BAD_LABEL: Record<BadKind, string> = { wrong: 'Wrong info', changed: 'Stat changed' };
 export const BAD_TITLE = 'Bad information';
 
-type Known = Partial<Pick<Leg, 'facts' | 'had'>>;
+type Known = Partial<Pick<Leg, 'facts' | 'had' | 'scoreIn'>>;
+
+/** BT-362: placed thinking the score was another; the leg's `scoreIn` is the true one. */
+export const wrongScore = ({ facts, scoreIn }: Partial<Pick<Leg, 'facts' | 'scoreIn'>>): boolean => !!facts?.score && facts.score.typed !== facts.score.box && scoreIn === facts.score.box;
 
 /** What was wrong with the number a leg was placed on; null when nothing is known to be. `leg`: a solo's with its bet's `had`. */
 export function badInfo(leg: Known): BadKind | null {
   const { had, wrong } = leg.facts ?? {};
-  if (wrong != null) return 'wrong';
+  if (wrong != null || wrongScore(leg)) return 'wrong';
   if (wasChanged(leg)) return 'changed';
   if (!had || leg.had == null || had.typed === had.box || (had.kept && leg.had === had.typed)) return null;
   return 'wrong';
@@ -59,11 +62,11 @@ export function judged(bets: Bet[], count = false): Bet[] {
   return bets.filter((b) => !ids.has(b.id) && !dutches.has(b.dutchId ?? '') && !chains.has(b.rolloverId ?? ''));
 }
 
-/** A leg's facts without what was believed, for a number he types over. */
+/** A leg's facts without what was believed, for a number or a score he types over. */
 export const withoutHad = (l: Pick<Leg, 'facts'>): Leg['facts'] => {
-  if (!l.facts?.had) return l.facts;
-  const { had: _had, ...rest } = l.facts;
-  void _had;
+  if (!l.facts?.had && !l.facts?.score) return l.facts;
+  const { had: _had, score: _score, ...rest } = l.facts;
+  void [_had, _score];
   return rest;
 };
 
@@ -99,9 +102,11 @@ export function markWrong(b: Bet, on: (l: Leg) => boolean, why: string | null): 
     if (why != null) return { ...l, facts: { ...facts, wrong: why.trim() } };
     // BT-343: a number the scorer corrected is not one he had wrong
     const back = facts.had && facts.had.typed !== facts.had.box ? facts.had.typed : null;
-    if (back == null) return { ...l, facts };
+    const { score, ...rest } = facts;
+    const own = score && wrongScore(l) ? { ...l, scoreIn: score.typed, facts: rest } : { ...l, facts };
+    if (back == null) return own;
     if (solo) had = back;
-    return { ...l, ...(solo ? {} : { had: back }), facts: withoutHad({ facts }) };
+    return { ...own, ...(solo ? {} : { had: back }), facts: withoutHad(own) };
   });
   return changed ? { ...(had !== b.had ? { had } : {}), legs } : null;
 }

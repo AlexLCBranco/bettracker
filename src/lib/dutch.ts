@@ -11,8 +11,8 @@ import { validateBet } from './validate';
 import { legMark, type OvertimeMark } from './overtime';
 import { cutPartEnding, readPart, type GamePart } from './part';
 import { readHad } from './had';
-import { readScoreIn, readScoreline, SCORE_IN_ERROR } from './footballScore';
-import { isFootball } from './tidy';
+import { readScoreIn, readScoreline, scoreInError } from './footballScore';
+import { takesScore } from './teamPick';
 import { leagueMark, type LeagueOf } from './league';
 import { spotMark } from './spot';
 import { normalize } from './normalize';
@@ -599,14 +599,19 @@ export function draftToBets(typed: DutchDraft, lastBook: string, dutchId: string
   if (missing(games)) return { ok: false, error: 'Pick the game for each leg' };
   if (missing(markets)) return { ok: false, error: 'Pick the market for each leg' };
   // the count is there on part of a game only
+  const takes = (l: DraftLeg) => {
+    const [i, k] = [d.rows.findIndex((r) => r.legs.includes(l)), d.shared.indexOf(l)];
+    const at = (p: typeof games) => (i >= 0 ? p.rows[i]![d.rows[i]!.legs.indexOf(l)] : p.shared[k])?.value ?? '';
+    return takesScore({ sport: l.sport || d.sport, game: at(games), market: at(markets), selection: l.selection || (i >= 0 ? d.rows[i]!.selection : '') });
+  };
   const onPart = (l: DraftLeg, shared = false) => {
     const on = draftPart(d, l, shared);
-    const scoreIn = on.part !== 'full' && isFootball(l.sport || d.sport) ? readScoreIn(l.had) : null;
+    const scoreIn = on.part !== 'full' && takes(l) ? readScoreIn(l.had) : null;
     return { ...on, scoreIn, had: on.part !== 'full' && l.had?.trim() && !scoreIn ? parseNumber(l.had) : null, minIn: on.part === 'more' && l.minIn?.trim() ? parseNumber(l.minIn) : null };
   };
   const typedHad = [...d.rows.flatMap((r) => r.legs.map((l) => ({ l, shared: false }))), ...d.shared.map((l) => ({ l, shared: true }))];
   const wrong = typedHad.find(({ l, shared }) => l.had?.trim() && draftPart(d, l, shared).part !== 'full' && !onPart(l, shared).scoreIn && (readScoreline(l.had) || readHad(parseNumber(l.had)) == null));
-  if (wrong) return { ok: false, error: isFootball(wrong.l.sport || d.sport) ? SCORE_IN_ERROR : 'Had coming in must be a number (0 or more)' };
+  if (wrong) return { ok: false, error: takes(wrong.l) ? scoreInError(wrong.l.sport || d.sport) : 'Had coming in must be a number (0 or more)' };
   if (typedHad.some(({ l, shared }) => draftPart(d, l, shared).part === 'more' && l.minIn?.trim() && readMinIn(parseNumber(l.minIn)) == null)) return { ok: false, error: MIN_ERROR };
   const books = resolvedBooks(d.rows, lastBook);
   const situation = draftOnlyLive(d) ? 'live' : d.situation;

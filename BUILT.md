@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2027-01-01
+- BT-362 — A team bet asks for the score coming in (v0.406.0)
+  A live bet on a team (Live ML, a spread, a total) has "Score coming in" on every sport, away team first ("48-52"), and no minutes; an NBA one is held against the box score at the save.
 - Picks from the bet log bring their result to the PP board (v0.405.0)
   Won, Lost and Void come with the card and stay on it in every column; a pending card already on the board gets its result from the same window. A settled card can now be moved, trashed and combined.
 

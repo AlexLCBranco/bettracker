@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNod
 import { autoBankable, tickStarts } from '@/lib/autoBank';
 import { BankOnWinTick } from './BankOnWin';
 import { parseDateInput, todayISO } from '@/lib/dates';
-import { autoText, blankLeg, defaultStake, editPatch, emptyLeg, formFromBet, formOnlyLive, formToBet, legChanged, legsOdds, newForm, onePick, nextForm, typedLegs, withAutoText, withMoney, withSizes, overridesLegs, withLegs, withNoBrainer, withPartEnding, withPartOnLegs, withSoloEnding, withTextEnding, withTwoRows, withType, type BetForm, type LegForm } from '@/lib/form';
+import { autoText, blankLeg, defaultStake, editPatch, emptyLeg, formFromBet, formOnlyLive, formToBet, legChanged, legsOdds, newForm, onePick, nextForm, scoreBox, typedLegs, withAutoText, withMoney, withSizes, overridesLegs, withLegs, withNoBrainer, withPartEnding, withPartOnLegs, withSoloEnding, withTextEnding, withTwoRows, withType, type BetForm, type LegForm } from '@/lib/form';
 import { ActualHint, PartChips } from './PartChips';
 import { partOfLegs } from '@/lib/part';
 import { pickText, readHad } from '@/lib/had';
@@ -729,7 +729,7 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
         <BetsBefore list={before.get(`leg${i}`)} />
         {/* BT-94: the leg's part of the game */}
         <div className="flex flex-wrap items-center gap-2">
-          <PartChips small football={isFootball(l.sport)} part={l.part} timeLeft={l.timeLeft} label={`Leg ${i + 1} part of game`} onChange={(part, timeLeft) => setLeg(i, { part, timeLeft, partHeld: true })} had={l.had} onHad={(had) => setLeg(i, { had })} minIn={l.minIn} onMin={isFootball(l.sport) ? undefined : (minIn) => setLeg(i, { minIn })} estimated={estimated(l.selection)} />
+          <PartChips small football={isFootball(l.sport)} score={scoreBox(l)} part={l.part} timeLeft={l.timeLeft} label={`Leg ${i + 1} part of game`} onChange={(part, timeLeft) => setLeg(i, { part, timeLeft, partHeld: true })} had={l.had} onHad={(had) => setLeg(i, { had })} minIn={l.minIn} onMin={(minIn) => setLeg(i, { minIn })} estimated={estimated(l.selection)} />
           <label className="flex items-center gap-1 text-xs text-zinc-400">
             League
             <Autocomplete className="field w-36 py-0.5 text-xs" value={l.league ?? ''} onChange={(v) => setLeg(i, { league: v })} getSuggestions={(q) => suggestFor('league', q, l.sport)} aria-label={`Leg ${i + 1} league`} />
@@ -1247,7 +1247,7 @@ function FormBody({ req, rung }: { req: FormRequest; rung?: RungProps }) {
         {/* not a <label>: a click on its caption would press the first chip */}
         <div className="flex min-w-0 flex-col gap-1">
           <span className="text-xs text-zinc-400">Part of game</span>
-          <PartChips football={f.type === 'solo' || !filled.length ? isFootball(f.sport) : filled.every((l) => isFootball(l.sport))} {...(partLegs ? { ...partLegs, fromLegs: partLegs } : { part: f.part, timeLeft: f.timeLeft })} onChange={(part, timeLeft) => setF((x) => ({ ...x, part, timeLeft, partHeld: true }))} had={f.had} onHad={onePick(f) ? (had) => set('had', had) : undefined} minIn={f.minIn} onMin={onePick(f) && !isFootball(f.sport) ? (minIn) => set('minIn', minIn) : undefined} estimated={estimated(f.selection)} />
+          <PartChips football={f.type === 'solo' || !filled.length ? isFootball(f.sport) : filled.every((l) => isFootball(l.sport))} score={scoreBox(f)} {...(partLegs ? { ...partLegs, fromLegs: partLegs } : { part: f.part, timeLeft: f.timeLeft })} onChange={(part, timeLeft) => setF((x) => ({ ...x, part, timeLeft, partHeld: true }))} had={f.had} onHad={onePick(f) ? (had) => set('had', had) : undefined} minIn={f.minIn} onMin={onePick(f) ? (minIn) => set('minIn', minIn) : undefined} estimated={estimated(f.selection)} />
         </div>
 
         {/* BT-27: a label chip and what actually happened (a combination's actuals are on its legs) */}

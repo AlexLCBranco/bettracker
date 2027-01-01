@@ -5,15 +5,15 @@
 
 import { readPart } from './part';
 import { gameClock } from './stints';
-import { isFootball } from './tidy';
+import { takesScore, type PickOn } from './teamPick';
 import type { Leg } from './types';
 
 /** A stored or typed number of minutes; null for none or anything that is not one. */
 export const readMinIn = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 99 ? v : null);
 export const MIN_ERROR = 'Min coming in must be a number (0 to 99)';
 
-/** A pick that has a "Min coming in" box. */
-export const hasMinutes = (leg: { part?: Leg['part']; sport?: string }) => readPart(leg.part) === 'more' && !isFootball(leg.sport ?? '');
+/** A pick that has a "Min coming in" box: a player's. */
+export const hasMinutes = (leg: PickOn & { part?: Leg['part'] }) => readPart(leg.part) === 'more' && !takesScore(leg);
 export const MIN_TITLE = 'The minutes the player had played when you placed it. The app then says how long he played after the bet. Left empty, it is estimated from the time you saved the bet.';
 
 /** The minutes after the bet; null when they are not known. */

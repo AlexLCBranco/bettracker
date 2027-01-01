@@ -13,7 +13,9 @@ const goal = (over = {}) => leg({ sport: 'Soccer', game: 'Chelsea vs Brighton', 
 it('reads a scoreline', () => {
   for (const s of ['1-0', '1 - 0', '1x0', '1 x 0', '1–0', '1:0']) expect(readScoreIn(s), s).toBe('1-0');
   expect(readScoreline('2-1, red card')).toEqual({ home: 2, away: 1 });
-  for (const s of ['', '26', '111-112', '1-0 and', 'one', null, 3]) expect(readScoreIn(s), String(s)).toBeNull();
+  // BT-362: an NBA score is one too
+  expect(readScoreIn('111-112')).toBe('111-112');
+  for (const s of ['', '26', '1-0 and', 'one', null, 3]) expect(readScoreIn(s), String(s)).toBeNull();
 });
 
 describe('needed and got', () => {
