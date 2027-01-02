@@ -38,22 +38,6 @@ A batch from the owner (2027-01-01, Claude chat, 22 numbered notes with pictures
 
 A batch from Claude chat (2027-01-02, a deep dive on DARKO, darko.app, read in a browser). The owner's words are in quotes.
 
-### BT-375 — A pick before the game: BBall Index's projection of that game
-**In short:** A pregame NBA pick gains a "BBI" chip that opens BBall Index's page of that very game: the score and win chance it expects, who is out, and the minutes, points, rebounds and assists it expects from every player.
-**Batch:** A
-**Why (owner, 2027-01-02, Claude chat, the deep dive on BBall Index; to the two links Claude chat said it would build: "yeah whatever u suggest man"):** BBall Index (https://www.bball-index.com, BBall Index LLC, home of the LEBRON impact rating) projects every game, free and with no account: spread, total, pace, each team's points and win chance, the players listed as out, and a box score of what it expects from every player (chance he plays, minutes, points, shots, rebounds, assists, steals, blocks, turnovers). Unlike DARKO's table (BT-374), whose address cannot carry a game, this page opens straight on the game by the NBA's own game id. The page says of itself: "For informational purposes only. Not intended as advice for wagering."
-**Read in a browser (2027-01-02, Claude chat, the owner's Chrome, logged out):** `https://www.bball-index.com/nba/games/0022600486` opened "SAS @ WAS, Friday, January 1" and the address became the site's own (`/nba/games/2627-YWF3`): the NBA's game id works, so no table of the site's ids is needed (its list is at `/api/nba/ids?kind=game&season=2026-27`, read without a key, but robots.txt closes `/api/`). The game of that night still to be played, NYK @ DEN, answered whole with no lock: "SPREAD DEN -4.5 TOTAL 227.5 PACE 96.8", NYK 111.5 points and 37.1%, DEN 116.0 and 62.9%, the players out for both teams, and a line per player (Jalen Brunson: plays 100%, 39.5 minutes, 29.9 points, 3.6 rebounds, 7.6 assists). The Spurs game, a few hours after it ended, still showed what was expected and not the real box score. `https://www.bball-index.com/nba/games` is the list of the day's games. Not read: a game older than one day, and how good the projections are.
-**What:**
-1. A `PickMark` like BT-373's "DB" chip (`src/lib/databallr.ts`), given to the same places: a pregame NBA pick, on a player or on a team, gets "BBI" to `https://www.bball-index.com/nba/games/<NBA game id>`. Hover: "BBall Index: what it expects from this game. Score, win chance, who is out, and every player's minutes and points."
-2. The id is the NBA's ten-digit game id the schedule already gives (what `idsOf` in `src/lib/gameLegs.ts` reads from `findNbaGame`), never a number made up. A pick whose game is not found on the schedule gets no chip.
-3. Only when the pick's game is today or later by the app's day. Never on a live bet.
-4. Where it stands: right after "DK" (BT-374) when that one is there, else after "DB", by BT-373's own rule for rows and legs; on a pick on a team, on the row.
-5. The address goes in `src/lib/dayLinks.ts`, the one place for outside addresses.
-6. A link only: nothing of the site is read or drawn by the app (idea I-11).
-**Chosen in Claude chat, not yet confirmed by the owner:** the letters on the chip are "BBI". A played game gets no chip, because only a game of the night before was read after its end. It stands beside BT-374's chip and does not take its place (two different models).
-**Tests:** unit: a pregame pick on a player and one on a team, of a game still to play, get the chip with the game's id in its address; a live bet, a played game and a pick with no game found do not. e2e: the chip is on such a row with its address.
-**Estimate:** build ~30 min · suite ~10 min
-
 ### BT-376 — A pick after the game: how the game went, on Inpredictable
 **In short:** An NBA pick whose game is over gains a "WP" chip that opens Inpredictable's page of that very game: a line showing who was winning at every moment, and which players changed it most.
 **Batch:** A

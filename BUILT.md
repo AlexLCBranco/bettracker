@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2027-01-02
+- BT-375 — BBall Index links on a pick before the game (v0.418.0)
+  A "BBI" chip opens BBall Index's page of that very game: the score and win chance it expects, who is out, and every player's minutes and points. It is on pregame NBA picks, on a player or a team, of games still to play.
 - BT-374 — DARKO links on a player's pick (v0.417.0)
   A "DK" chip after DB opens DARKO's table of what it expects from every player in his next game; it is on pregame player picks of games still to play, and you type his name there.
 

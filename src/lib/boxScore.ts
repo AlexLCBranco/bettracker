@@ -44,11 +44,13 @@ export const NO_SCHEDULE: NbaSchedule = { teams: [], games: [] };
 export interface GameMark {
   site: string;
   url: string;
-  /** What the mark says ("BOX", "HJ", "HR", "CAL", "BOARD", "DB", "DK", "SS", "FM"). */
+  /** What the mark says ("BOX", "HJ", "HR", "CAL", "BOARD", "DB", "DK", "BBI", "SS", "FM"). */
   mark: string;
   title: string;
   /** The one game it was worked out for (`markGameKey`); a pasted link has none: it belongs to the whole game text. */
   game?: string;
+  /** BT-375: on a link that is the game's and not the player's: the player the pick is on, '' on a team. */
+  who?: string;
 }
 
 /** The key a worked-out mark's game goes by: its text however it was typed or is shown ("Celtics @ Kings", "celtics vs kings"). */
@@ -175,7 +177,7 @@ const boardOf = (g: NbaGame): GameMark => ({ site: 'gameboard', url: gameBoardUr
 const matchBoardOf = (m: FootballMatch): GameMark => ({ site: 'gameboard', url: matchBoardUrl(m.id), mark: 'BOARD', title: `Open the match's board on the whiteboard: ${m.name}` });
 
 /** The sites a pick links to by who it is on, in the order their marks stand in. */
-export const PICK_SITES = ['databallr', 'darko'];
+export const PICK_SITES = ['databallr', 'darko', 'bballindex'];
 
 /** BT-373: a pick's links to those sites (`pickLinks`, src/lib/pickLinks.ts), its NBA game known. */
 export type PickMark = (leg: Pick<Leg, 'game' | 'sport' | 'market' | 'selection'>, bet: Partial<Pick<Bet, 'type' | 'betText' | 'situation'>>, game: NbaGame) => GameMark[];
@@ -221,7 +223,8 @@ export const pasted = (l: GameLink): GameMark => ({ site: l.site, url: l.url, ma
  * The marks of a row: its pasted links first, then the ones worked out for each of its games (each game once; a site
  * pasted by hand is not added again). Nothing for a game that cannot be found. A leg whose game text holds two games
  * ("Celtics @ Warriors / Nuggets @ Bulls") gets the marks of each. `football`: finds a football match's board (BT-279).
- * `pickMark` (BT-373): a game's picks all on one player get his links here; on several, each has it on its own line only.
+ * `pickMark` (BT-373): a game's picks all on one player get his links here; on several, each has it on its own line only. A link that is
+ * the game's (`who`) is here with a pick on a team too.
  */
 export function gameMarks(links: GameLink[], bets: (Pick<Bet, 'legs' | 'gameDate'> & Partial<Pick<Bet, 'type' | 'betText' | 'situation'>>)[], schedule: NbaSchedule, index: Map<string, string>, football?: FindMatch, pickMark?: PickMark): GameMark[] {
   const out = links.map(pasted);
@@ -232,7 +235,7 @@ export function gameMarks(links: GameLink[], bets: (Pick<Bet, 'legs' | 'gameDate
     seen.add(`${m.site}|${id}`);
     out.push({ ...m, game: markGameKey(game) });
   };
-  /** By game and site: each different mark its picks have there. */
+  /** By game and site: each different mark its picks have there (a game's own link: one for each player, and one for the teams). */
   const picks = new Map<string, { id: string; game: string; site: string; marks: Map<string, GameMark> }>();
   for (const b of bets)
     for (const l of b.legs.flatMap((x) => splitGames(x.game).map((game) => ({ ...x, game })))) {
@@ -247,7 +250,7 @@ export function gameMarks(links: GameLink[], bets: (Pick<Bet, 'legs' | 'gameDate
         for (const m of pickMark?.(l, b, nba) ?? []) {
           const k = `${nba.id}|${m.site}`;
           if (!picks.has(k)) picks.set(k, { id: nba.id, game: l.game, site: m.site, marks: new Map() });
-          picks.get(k)!.marks.set(m.title, m);
+          picks.get(k)!.marks.set(m.who ?? m.title, m);
         }
         continue;
       }
@@ -258,7 +261,7 @@ export function gameMarks(links: GameLink[], bets: (Pick<Bet, 'legs' | 'gameDate
       const match = football?.(l.game, b.gameDate);
       if (match) add(matchBoardOf(match), match.id, l.game);
     }
-  for (const site of PICK_SITES) for (const p of picks.values()) if (p.site === site && p.marks.size === 1) add([...p.marks.values()][0]!, p.id, p.game);
+  for (const site of PICK_SITES) for (const p of picks.values()) if (p.site === site && (p.marks.size === 1 || p.marks.has(''))) add([...p.marks.values()][0]!, p.id, p.game);
   return out;
 }
 
