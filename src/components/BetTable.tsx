@@ -74,6 +74,7 @@ import { whyText } from '@/lib/labelReasons';
 import { Annotator, LabelChip, LossLine } from './Annotator';
 import { BankOnWinMark } from './BankOnWin';
 import { CoverLine, useCover } from './Cover';
+import { useBankItem } from './PutOnBank';
 import { ladderLegCount, playingDutch, playingRung } from '@/lib/ladderLegs';
 import { groupNoBrainer, markLeg } from '@/lib/noBrainer';
 import { ConfidenceMark } from './Confidence';
@@ -1194,6 +1195,7 @@ function DutchGroup({ bets, dutchId, twin, was, day, folds, selected, multi, des
   const start = useGameStart(bets);
   const s = dutchSummary(bets);
   const twice = useTwice();
+  const bankItem = useBankItem();
   const twinItem = useTwinItem();
   const watchItems = useWatchItems();
   const pickItems = usePickItems();
@@ -1405,6 +1407,7 @@ function DutchGroup({ bets, dutchId, twin, was, day, folds, selected, multi, des
                   ...(ladderId ? [{ label: 'View ladder', icon: '⇈', onClick: () => openLadder(ladderId) }] : []),
                   { label: 'Duplicate dutch', icon: '⧉', onClick: () => openDutch(duplicateDutchDraft(bets)) },
                   ...twinItem(bets, key),
+                  ...bankItem(bets),
                   { label: 'Ungroup dutch', icon: '⤫', onClick: () => void ungroupDutch(bets) },
                   {
                     label: 'Delete dutch',
@@ -2431,6 +2434,7 @@ function BetRow({ b, twin, was, folds, selected, multi, desc, select, settle, sp
   // BT-29: Bank on a won or positive cash-out bet or dutch split (in a shot only its last bet, once closed)
   const bankable = rollover.canBank(b);
   const cover = useCover();
+  const bankItem = useBankItem();
   // BT-35: a won plain bet can become rung 1 of a ladder
   const startable = !nested && !link && rollover.canStartLadder(b);
   // a dutch's bets are logged without bet text: its selection is the text, edited on the leg (also under its shot
@@ -2758,6 +2762,7 @@ function BetRow({ b, twin, was, folds, selected, multi, desc, select, settle, sp
                       ...(shot?.menu.filter((m) => !m.danger) ?? []),
                       ...(bankable && !shot ? [{ label: 'Bank for rollover', icon: '⤴', onClick: () => rollover.bank(b) }] : []),
                       ...cover.items(b),
+                      ...(!nested && !link && !shot ? bankItem([b]) : []),
                       ...(b.rolloverId && !nested ? [{ label: `Remove from ${link?.ladder ? 'ladder' : 'rollover'}`, icon: '⤓', onClick: () => rollover.detach(b) }] : []),
                       ...(solo ? hadItem(b, soloLeg, () => setHadOpen(0)) : []),
                       ...(ppBatch ? [{ label: 'Open the PP batch', icon: '↗', onClick: openBatch }] : []),

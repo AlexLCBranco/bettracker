@@ -11,6 +11,12 @@ export const settledMark = (v: unknown): { settledAt?: string } => {
   return at ? { settledAt: at } : {};
 };
 
+/** BT-380: the same for `joinedAt`. */
+export const joinedMark = (v: unknown): { joinedAt?: string } => {
+  const at = readTime(v);
+  return at ? { joinedAt: at } : {};
+};
+
 /** The time to save with a bet: settled just now, unless the save brings the time (an undo, a restore). One settled before this was kept has none, for good. */
 export function settledTime(was: Settled | null, next: Settled, now: string): string | null {
   if (next.result === 'pending') return null;

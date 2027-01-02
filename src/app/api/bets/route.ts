@@ -25,6 +25,8 @@ export async function POST(request: Request) {
     delete v.value.splitFrom;
     // BT-264: nor was it in a cancelled ladder
     delete v.value.cancelled;
+    // BT-380: nor put on a rollover later than it was made
+    delete v.value.joinedAt;
     // BT-87: a bet logged already won, with the tick, is banked at once
     // BT-254: whatever made it, a bet on a later part of the game is live
     inputs.push(madeLive({ ...v.value, ...autoBankPatch(null, v.value) }));

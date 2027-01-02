@@ -26,8 +26,8 @@ export function missionCopies(m: Pick<Mission, 'id'>, bets: Bet[], total: number
   const dutchId = bets.length > 1 ? newId() : null;
   return unmarked(bets).map((b, i) => {
     // what ties the original to other bets, and what is worked out or decided about it alone, stays with it; a copy never spends the hypothetical bonus again (BT-354)
-    const { pair: _p, splitFrom: _s, cancelled: _c, again: _a, angle: _g, pictures: _i, rungOf: _r, hypoBonus: _h, cover: _o, ...rest } = b;
-    void [_p, _s, _c, _a, _g, _i, _r, _h, _o];
+    const { pair: _p, splitFrom: _s, cancelled: _c, again: _a, angle: _g, pictures: _i, rungOf: _r, hypoBonus: _h, cover: _o, joinedAt: _j, ...rest } = b;
+    void [_p, _s, _c, _a, _g, _i, _r, _h, _o, _j];
     const stake = stakes[i]!;
     return {
       ...rest,

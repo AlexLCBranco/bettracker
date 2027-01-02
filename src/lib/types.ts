@@ -190,6 +190,8 @@ export interface Bet {
   confidenceAt?: string | null;
   /** BT-368: when it was settled (ISO; the server sets it, `settledTime` in src/lib/settledAt.ts); missing = open, or settled before this was kept. */
   settledAt?: string | null;
+  /** BT-380: when a bet logged on its own was put on its rollover (ISO): its place in the chain goes by it (`chainOrder`); missing / null = logged as part of it. */
+  joinedAt?: string | null;
   /** BT-120: the game is on (US national) TV; false / missing = off. */
   tvGame?: boolean;
   /** BT-120: the "Special game" mark and its occasions ("Christmas Day", "NBA Cup"); null / missing = not ticked, [] = ticked with none chosen. */

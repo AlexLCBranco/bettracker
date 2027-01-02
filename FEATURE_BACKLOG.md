@@ -40,21 +40,6 @@ A batch from Claude chat (2027-01-02, a deep dive on DARKO, darko.app, read in a
 
 A batch from the owner (2027-01-02, Claude chat, 31 numbered notes with pictures of his live apps; the bettracker ones are below, each with its number in that list). His words are in quotes. Pictures are not in the repo: what they showed is written in each item. Choices he made in the chat are written as decided; what Claude chat chose alone is under "Chosen in Claude chat, not yet confirmed by the owner" in the item.
 
-### BT-380 — Put a bet already logged on a banked win
-**In short:** A pending bet or dutch gains "Put on a banked win…" in its menu: pick a banked win and the bet becomes that rollover's next bet.
-**Batch:** B
-**Why (owner, 2027-01-02, note 7, "there should be a quick way where i can turn single bets like that into a rollover situation with a banked bet"):** the picture showed a pending dutch, "De Larrea 12 pts or 4 ass ×2", 1u at 1.50 with "banks if one wins" and its two splits (0,41u at 3.70 and 0,59u at 2.52). Today a banked win can be picked only while a NEW plain bet is typed ("Add to a banked bet…", BT-338).
-**What:**
-1. Where: the row's menu (`src/components/RowMenu.tsx`) of a pending plain bet or a pending dutch that is in no rollover and no ladder.
-2. "Put on a banked win…" opens the list of banked wins BT-338 uses (`BankList`), never a second list.
-3. Picking one makes the bet that shot's next bet, as `closerFor` does for a new bet: its stake becomes the banked money, its money and book the shot's, its odds stay. A dutch keeps its splits' shares of the new stake.
-4. One undo step. The line after it says what the bet's own stake was ("1u is free again").
-5. Refused with a plain sentence: a settled bet, a bet on bonus or hypothetical bonus, a bet already in a rollover or a ladder. A "×2" pair asks through `useTwice`, and a banked win is never given to both copies (BT-237).
-6. If today's rules do not let a dutch be a shot's next bet, build the plain bet's part and write what is missing for the dutch in a `Blocked:` line here: never a new money rule made up for it.
-**Chosen in Claude chat, not yet confirmed by the owner:** the words "Put on a banked win…"; a dutch keeping its splits' shares.
-**Tests:** unit: the bet after the pick (stake, money, book), the refusals. e2e: a pending bet put on a banked win shows as the rollover's second bet; undo puts both back.
-**Estimate:** build ~75 min · suite ~10 min
-
 ### BT-381 — "Copy picture" on a ladder's climb and on an Analytics table
 **In short:** The climb of a ladder and every table of Analytics gain a "Copy picture" button.
 **Batch:** B

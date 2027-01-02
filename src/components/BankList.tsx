@@ -7,11 +7,11 @@ import type { BankChoice } from '@/lib/bankInto';
 import { formatMoney, formatOdds } from '@/lib/money';
 import { MONEY_TEXT } from './moneyStyle';
 
-/** `next`: the bet's odds; null while they are not typed (no total is said). */
-export function BankList({ choices, next, onAdd, addTitle }: { choices: BankChoice[]; next: number | null; onAdd(rolloverIds: string[]): void; addTitle(n: number): string }) {
+/** `next`: the bet's odds; null while they are not typed (no total is said). `take` (BT-380): exactly so many can be picked, a tick too many takes the oldest off. */
+export function BankList({ choices, next, onAdd, addTitle, take }: { choices: BankChoice[]; next: number | null; onAdd(rolloverIds: string[]): void; addTitle(n: number): string; take?: number }) {
   const [ticks, setTicks] = useState<string[]>([]);
   const ticked = choices.map((c) => c.item.rolloverId).filter((id) => ticks.includes(id));
-  const tick = (id: string) => setTicks((t) => (t.includes(id) ? t.filter((x) => x !== id) : [...t, id]));
+  const tick = (id: string) => setTicks((t) => (t.includes(id) ? t.filter((x) => x !== id) : [...(take ? t.slice(Math.max(0, t.length + 1 - take)) : t), id]));
   return (
     <>
       <p className="px-1 pb-2 text-zinc-400">
@@ -22,7 +22,7 @@ export function BankList({ choices, next, onAdd, addTitle }: { choices: BankChoi
           <li key={item.rolloverId}>
             <label
               className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 focus-within:bg-zinc-800 hover:bg-zinc-800"
-              title="Tick one or several, then press the button below"
+              title={take ? `Tick ${take}, then press the button below` : 'Tick one or several, then press the button below'}
               data-testid="odds-bank-item"
               data-rollover-id={item.rolloverId}
             >
@@ -58,7 +58,7 @@ export function BankList({ choices, next, onAdd, addTitle }: { choices: BankChoi
           </li>
         ))}
       </ul>
-      {ticked.length > 0 && (
+      {ticked.length >= (take ?? 1) && (
         <button type="button" className="btn btn-primary mt-2 w-full justify-center" onClick={() => onAdd(ticked)} title={addTitle(ticked.length)} data-testid="odds-bank-many">
           Add to {ticked.length} banked {ticked.length === 1 ? 'bet' : 'bets'}
         </button>

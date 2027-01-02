@@ -114,10 +114,13 @@ export function firstFactor(first: Bet, all: Bet[]): number {
   return base > 0 ? returned(first) / base : factor(first);
 }
 
-const byCreated = (a: Bet, b: Bet) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+/** When a bet went on its chain: when it was logged, or (BT-380) put there later. */
+const onChainAt = (b: Bet) => b.joinedAt ?? b.createdAt;
+const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+const byPlace = (a: Bet, b: Bet) => cmp(onChainAt(a), onChainAt(b)) || cmp(a.createdAt, b.createdAt) || cmp(a.id, b.id);
 
 /** A chain's bets in the order they were placed. */
-export const chainOrder = (bets: Bet[]) => [...bets].sort(byCreated);
+export const chainOrder = (bets: Bet[]) => [...bets].sort(byPlace);
 
 // BT-54: a leg of a chain is one bet, or a dutch placed as one leg: two or more of the chain's bets sharing a dutch id.
 // (A shot banked from a dutch split, BT-39, has that split alone in the chain: it is a one-bet leg.)
@@ -652,7 +655,7 @@ export function ladderReport(bets: Bet[]): LadderReport {
 export function detachPlan(chain: Bet[], b: Bet): { id: string; patch: Partial<Bet> }[] {
   if (!b.rolloverId) return [];
   const gone = (isLadder(chain) && dutchRungOf(chain, b.id)) || [b];
-  const out = gone.map((x): { id: string; patch: Partial<Bet> } => ({ id: x.id, patch: { rolloverId: null, banked: false, ladder: null, ...(isWinSource(x.source) ? { source: null } : {}) } }));
+  const out = gone.map((x): { id: string; patch: Partial<Bet> } => ({ id: x.id, patch: { rolloverId: null, banked: false, ladder: null, ...(x.joinedAt ? { joinedAt: null } : {}), ...(isWinSource(x.source) ? { source: null } : {}) } }));
   const rest = chainOrder(chain.filter((x) => !gone.some((g) => g.id === x.id) && x.rolloverId === b.rolloverId));
   const last = rest.at(-1);
   if (gone.some((x) => x.ladder?.taken) && last && !rest.some((x) => x.ladder?.taken)) out.push({ id: last.id, patch: { ladder: { ...(last.ladder ?? ladderOf(chain)), taken: true } } });

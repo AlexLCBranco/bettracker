@@ -22,7 +22,7 @@ import { leagueMark } from './league';
 import { spotMark } from './spot';
 import { readMinIn } from './minutes';
 import { injuryFor } from './injuryInfo';
-import { settledMark } from './settledAt';
+import { joinedMark, settledMark } from './settledAt';
 import { reasonsFor } from './labelReasons';
 import { cleanWhy } from './labelWhy';
 import { autoBankable, dutchSplitBankable } from './autoBank';
@@ -204,6 +204,7 @@ export function validateBet(raw: unknown): Validated {
       confidence,
       confidenceAt: confidence == null ? null : readConfidenceAt(r.confidenceAt),
       ...settledMark(r.settledAt),
+      ...joinedMark(r.joinedAt),
       // BT-120: a missing mark (older files and clients) is off
       tvGame: r.tvGame === true || r.tvGame === 1,
       special: readSpecial(r.special),

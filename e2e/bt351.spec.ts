@@ -26,6 +26,11 @@ const GROUPS: Record<string, Stop[]> = {
     ['Bets, keys', '/?tab=all', 'tr[data-key]', button('Keyboard shortcuts')],
     ['Bets, several rows', '/?tab=all', 'tr[data-key]', async (page) => page.keyboard.press('Control+a')],
     ['Bets, a row’s menu', '/?tab=open', 'tr[data-key]', async (page, ids) => page.locator(`tr[data-key="bet:${ids.solo}"] [data-col=profit]`).click({ button: 'right' })],
+    ['the banked wins for a logged bet', '/?tab=open', 'tr[data-key]', async (page, ids) => {
+      await page.locator(`tr[data-key="bet:${ids.solo}"] [data-col=profit]`).click({ button: 'right' });
+      await page.getByRole('menuitem', { name: 'Put on a banked win…' }).click();
+      await expect(page.getByTestId('put-on-bank')).toBeVisible();
+    }],
     ['the money menu', '/?tab=all', 'tr[data-key]', click('[data-testid=view-menu]')],
     ['the banked list', '/?tab=all', 'tr[data-key]', click('[data-testid=banked]')],
     ['the books', '/analytics', '[data-testid=analytics-headline]', click('[data-testid=bankroll]')],

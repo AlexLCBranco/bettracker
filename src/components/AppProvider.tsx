@@ -49,6 +49,7 @@ import type { CopiedFrom } from '@/lib/copyBet';
 import { editLive } from '@/lib/onlyLive';
 import { SPOT } from '@/lib/spot';
 import { renamePlanned, renameSpot as renameIn } from '@/lib/spotEdit';
+import type { BankAsk } from '@/lib/putOnBank';
 import { mirrorPatch, twinGroup, twinRow, twinsOf } from '@/lib/twice';
 import { betWins, dutchWins, ppWins, readyWins, type ReadyWin } from '@/lib/ladderReady';
 import { addsWaiting, seedWins, waitingSeeds, waitingWins, type LadderSeed } from '@/lib/ladderSeed';
@@ -193,6 +194,9 @@ interface AppCtx {
   /** BT-344: the cash-out whose "Cover from banked" window is open. */
   coverAsk: string | null;
   askCover(id: string | null): void;
+  /** BT-380: the logged bet (or dutch) waiting for its banked win (src/components/PutOnBank.tsx). */
+  bankAsk: BankAsk | null;
+  askBank(ask: BankAsk | null): void;
   /** BT-333: the picks whose spot is being asked for (`SpotWindow`); `legs`: only these of them. */
   spotAsk: SpotAsk | null;
   askSpot(ask: SpotAsk | null): void;
@@ -592,6 +596,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [spotAsk, askSpot] = useState<SpotAsk | null>(null);
   const [wrongAsk, askWrong] = useState<BadAsk | null>(null);
   const [coverAsk, askCover] = useState<string | null>(null);
+  const [bankAsk, askBank] = useState<BankAsk | null>(null);
   const [hadAsk, setHadAsk] = useState<HadAsk | null>(null);
   const [secondCopy, setSecondCopy] = useState<SecondCopy | null>(null);
   const [bonusSaved, setBonusSaved] = useState<string[]>([]);
@@ -1934,6 +1939,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     askWrong,
     coverAsk,
     askCover,
+    bankAsk,
+    askBank,
     spotAsk,
     askSpot,
     renameSpot,

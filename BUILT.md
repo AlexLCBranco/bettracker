@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2027-01-02
+- BT-380 — Put a bet already logged on a banked win (v0.423.0)
+  The ⋯ menu of a pending bet or dutch has "Put on a banked win…": pick a banked win and the bet becomes that rollover's next bet, staking all that is banked; a dutch keeps its splits' shares, and the notice says what stake is free again.
 - BT-379 — The panel's day has a link to databallr's live page (v0.422.0)
   A "databallr" button after "Nightly" in the panel at the right opens that day's live scores there; it follows the day picked in the panel and is not there on a day with no NBA game.
 - BT-378 — The Today tab is today's games only (v0.421.0)

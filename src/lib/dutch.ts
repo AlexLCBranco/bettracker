@@ -3,7 +3,7 @@
 
 import { formatDate, parseDateInput, todayISO } from './dates';
 import { ownProfit, parseNumber, profit } from './money';
-import { chainAsBet, chainPending, chainsOf, chainSummary, isLadder } from './rollover';
+import { chainAsBet, chainOrder, chainPending, chainsOf, chainSummary, isLadder } from './rollover';
 import type { Bet, BetInput, Ladder, Leg, Money, Result, Situation, LabelInjury } from './types';
 import type { BetSource } from './betSource';
 import { NO_UNITS, type UnitSizes } from './units';
@@ -24,8 +24,6 @@ import { inRange, type DateRange } from './period';
 import { isVoid, reducedOdds } from './voidLegs';
 
 export type BetRow = { kind: 'bet'; bet: Bet } | { kind: 'dutch'; dutchId: string; bets: Bet[] } | { kind: 'rollover'; rolloverId: string; bets: Bet[] };
-
-const byCreated = (a: Bet, b: Bet) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
 /**
  * Table rows: a dutch (or a rollover shot, BT-29) becomes one row at the position of its first bet in `bets` (which
@@ -56,7 +54,7 @@ export function groupRows(bets: Bet[]): BetRow[] {
       g.push(b);
     }
   }
-  for (const g of groups.values()) g.sort(byCreated);
+  for (const g of groups.values()) g.splice(0, g.length, ...chainOrder(g));
   return rows;
 }
 
