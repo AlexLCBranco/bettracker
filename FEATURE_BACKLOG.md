@@ -38,22 +38,6 @@ A batch from the owner (2027-01-01, Claude chat, 22 numbered notes with pictures
 
 A batch from Claude chat (2027-01-02, a deep dive on DARKO, darko.app, read in a browser). The owner's words are in quotes.
 
-### BT-376 — A pick after the game: how the game went, on Inpredictable
-**In short:** An NBA pick whose game is over gains a "WP" chip that opens Inpredictable's page of that very game: a line showing who was winning at every moment, and which players changed it most.
-**Batch:** A
-**Why (owner, 2027-01-02, Claude chat, the deep dive on Inpredictable; to the three links Claude chat said it would build: "whatever u suggest"):** Inpredictable (https://www.inpredictable.com, its tools at https://stats.inpredictable.com; one person's hobby site, free, no account) draws the win probability of every NBA game since 1996-97, moment by moment, and says which player moved it most. It is the one page read in this series that shows how a finished game went, not only how it ended: whether a lost moneyline was ever close, and when a game was over. Every other link planned here is for before the game (BT-374, BT-375) or for a player's last games (BT-373).
-**Read in a browser (2027-01-02, Claude chat, the owner's Chrome, logged out; pages were loaded and read as text, not looked at):** `https://stats.inpredictable.com/nba/wpBox.php?gid=0022600489` opened "Philadelphia 76ers 113, Milwaukee Bucks 101" (played 2027-01-01, read about three hours after it ended): the win-probability line of the whole game, "Excitement 1.9", "Comeback 1.4", "MVP Tyrese Maxey (PHI): +38.9%", a table per team of each player's win probability added, points and pace by quarter, each team's on/off and the games most like it. The id in the address is the NBA's own game id. A game still to be played answered HTTP 500 with no page at all (`?gid=0022600492`, CHA v CLE, and `?gid=0022600495`, NOP v MIA, both of 2027-01-02; ids from rotationkit's schedule), so the link is for finished games only. No login, lock or price on any page opened. Not read: how soon after the end the page is there, a game during play (the site's live page answered HTTP 500 at that hour), and what each column's short name means.
-**What:**
-1. A `PickMark` like BT-373's "DB" chip (`src/lib/databallr.ts`), given to the same places: an NBA pick, on a player or on a team, whose game is over gets "WP" to `https://stats.inpredictable.com/nba/wpBox.php?gid=<NBA game id>`. Hover: "Inpredictable: who was winning at every moment of this game, and which player changed it most."
-2. The id is the NBA's ten-digit game id the schedule already gives (what `idsOf` in `src/lib/gameLegs.ts` reads from `findNbaGame`), never a number made up. A pick whose game is not found on the schedule gets no chip.
-3. Only when the schedule says that game was played to its end (the rule of BT-345's final scores, `src/lib/railScore.ts`). Never before or during the game: the page of a game not played is an error.
-4. Where it stands: after the other chips of the pick, by BT-373's own rule for rows and legs; on a pick on a team, on the row.
-5. The address goes in `src/lib/dayLinks.ts`, the one place for outside addresses.
-6. A link only: nothing of the site is read or drawn by the app.
-**Chosen in Claude chat, not yet confirmed by the owner:** the letters on the chip are "WP" (win probability). It is on settled and on still open picks alike, as long as the game is over.
-**Tests:** unit: a pick on a player and one on a team, of a game that is over, get the chip with the game's id in its address; a game still to play, a game being played and a pick with no game found do not. e2e: the chip is on such a row with its address.
-**Estimate:** build ~30 min · suite ~10 min
-
 ## Held (needs the owner's "go"; never built from "build the backlog")
 
 ### BT-294 — A mission's target and reward in units

@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2027-01-02
+- BT-376 — Inpredictable links on a pick after the game (v0.419.0)
+  A "WP" chip opens Inpredictable's page of that very game: who was winning at every moment, and which player changed it most. It is on NBA picks, on a player or a team, once the schedule has the final score.
 - BT-375 — BBall Index links on a pick before the game (v0.418.0)
   A "BBI" chip opens BBall Index's page of that very game: the score and win chance it expects, who is out, and every player's minutes and points. It is on pregame NBA picks, on a player or a team, of games still to play.
 - BT-374 — DARKO links on a player's pick (v0.417.0)

@@ -1,4 +1,4 @@
-// BT-374, BT-375: which pick gets a link to DARKO and to BBall Index.
+// BT-374 to BT-376: which pick gets a link to DARKO, to BBall Index and to Inpredictable.
 import { describe, expect, it } from 'vitest';
 import { gameMarks, legMarks, teamIndex, type NbaSchedule } from '@/lib/boxScore';
 import { pickLinks } from '@/lib/pickLinks';
@@ -77,5 +77,28 @@ describe('BBI (BT-375)', () => {
     expect([row(two, 'BBI').length, legsOf(two, 'BBI')]).toEqual([0, [1, 1]]);
     expect(row(combo(nba('Jokic 25 pts'), nba('Brunson 25 pts'), nba('Nuggets ML', { market: 'Moneyline' })), 'BBI')).toHaveLength(1);
     expect(row([solo('Nuggets ML'), solo('Knicks ML')], 'BBI')).toHaveLength(1);
+  });
+});
+
+describe('WP (BT-376)', () => {
+  const URL = 'https://stats.inpredictable.com/nba/wpBox.php?gid=0022600489';
+  const last = (s: string, over: Partial<Bet> = {}) => solo(s, { gameDate: '2027-01-01', ...over }, { game: 'Sixers @ Bucks', market: '' });
+  it('is on a pick of a game that is over, on a player or a team, open, settled or live, by the game’s id', () => {
+    for (const b of [last('Maxey 25 pts'), last('Sixers ML'), last('Maxey 25 pts', { result: 'won' }), last('Sixers ML', { situation: 'live' })]) expect(row(b, 'WP')).toMatchObject([{ url: URL }]);
+    expect(order(last('Maxey 25 pts'))).toEqual(['DB', 'WP']);
+    // one of today that is over
+    expect(order(solo('Brown 25 pts', {}, { game: 'Celtics @ Jazz' }))).toEqual(['DB', 'WP']);
+  });
+  it('is never on a game with no final score, one not found or another sport', () => {
+    expect(row(solo('Jokic 25 pts'), 'WP')).toEqual([]);
+    expect(row(solo('Jokic 25 pts', { situation: 'live' }), 'WP')).toEqual([]);
+    expect(row(solo('Hornets ML', { gameDate: '2027-01-01' }, { game: 'Hornets @ Cavs' }), 'WP')).toEqual([]);
+    expect(row(solo('Maxey 25 pts', {}, { game: 'Sixers @ Spurs' }), 'WP')).toEqual([]);
+    expect(row(solo('Liverpool ML', {}, { sport: 'Football', game: 'Liverpool vs Chelsea' }), 'WP')).toEqual([]);
+  });
+  it('with two players is on each leg, not on the row', () => {
+    const on = (selection: string) => nba(selection, { game: 'Sixers @ Bucks' });
+    const two = { ...combo(on('Maxey 25 pts'), on('Jokic 25 pts')), gameDate: '2027-01-01' };
+    expect([row(two, 'WP').length, legsOf(two, 'WP')]).toEqual([0, [1, 1]]);
   });
 });

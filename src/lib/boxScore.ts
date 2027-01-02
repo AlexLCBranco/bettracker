@@ -44,7 +44,7 @@ export const NO_SCHEDULE: NbaSchedule = { teams: [], games: [] };
 export interface GameMark {
   site: string;
   url: string;
-  /** What the mark says ("BOX", "HJ", "HR", "CAL", "BOARD", "DB", "DK", "BBI", "SS", "FM"). */
+  /** What the mark says ("BOX", "HJ", "HR", "CAL", "BOARD", "DB", "DK", "BBI", "WP", "SS", "FM"). */
   mark: string;
   title: string;
   /** The one game it was worked out for (`markGameKey`); a pasted link has none: it belongs to the whole game text. */
@@ -177,7 +177,7 @@ const boardOf = (g: NbaGame): GameMark => ({ site: 'gameboard', url: gameBoardUr
 const matchBoardOf = (m: FootballMatch): GameMark => ({ site: 'gameboard', url: matchBoardUrl(m.id), mark: 'BOARD', title: `Open the match's board on the whiteboard: ${m.name}` });
 
 /** The sites a pick links to by who it is on, in the order their marks stand in. */
-export const PICK_SITES = ['databallr', 'darko', 'bballindex'];
+export const PICK_SITES = ['databallr', 'darko', 'bballindex', 'inpredictable'];
 
 /** BT-373: a pick's links to those sites (`pickLinks`, src/lib/pickLinks.ts), its NBA game known. */
 export type PickMark = (leg: Pick<Leg, 'game' | 'sport' | 'market' | 'selection'>, bet: Partial<Pick<Bet, 'type' | 'betText' | 'situation'>>, game: NbaGame) => GameMark[];
