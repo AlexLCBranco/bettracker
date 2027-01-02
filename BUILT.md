@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2027-01-02
+- BT-378 — The Today tab is today's games only (v0.421.0)
+  A bet you log today for a game on another day is no longer on the Today tab, nor in its count; it is on All and Open as before, and on Today on the day of its game.
 - BT-377 — Watched games of several days in one answer (v0.420.0)
   Nothing changes on screen: the Slate can now ask which games you watched on up to 20 days at once, for the season series boxes of calendarkit's CK-213.
 - BT-376 — Inpredictable links on a pick after the game (v0.419.0)

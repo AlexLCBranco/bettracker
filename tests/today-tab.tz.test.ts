@@ -1,8 +1,9 @@
 // BT-108: the Today tab: every bet placed today (the app's day, ends 05:00), the one added last at the top.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { betStart, slimSchedule, teamIndex } from '@/lib/boxScore';
+import { betStart, slimSchedule, teamIndex, type NbaSchedule } from '@/lib/boxScore';
 import { todayISO } from '@/lib/dates';
+import { isOnDay } from '@/lib/dayRail';
 import { parseTab, rowKeys, tabDays, TAB_TITLE, TABS, todayDays } from '@/lib/view';
 import type { Bet } from '@/lib/types';
 
@@ -136,5 +137,50 @@ describe('BT-114: the Today tab also lists what finishes today', () => {
 
   it('the tab says so in its hover text', () => {
     expect(TAB_TITLE.today).toMatch(/Finishing today/);
+  });
+});
+
+describe('BT-378: only bets on today’s games', () => {
+  const tomorrow = todayISO(local(16, 12));
+  const keys = (bets: Bet[], day = today, isOn?: (b: Bet) => boolean) => rowKeys(tabDays(bets, 'today', day, undefined, isOn));
+
+  it('placed today for tomorrow: not in today’s rows nor its count, in tomorrow’s, and still on All and Open', () => {
+    const ahead = added(local(15, 12), { gameDate: tomorrow });
+    const tonight = added(local(15, 11));
+    expect(keys([ahead, tonight])).toEqual([`bet:${tonight.id}`]);
+    expect(keys([ahead, tonight], tomorrow)).toEqual([`bet:${ahead.id}`]);
+    for (const tab of ['all', 'open'] as const) expect(rowKeys(tabDays([ahead, tonight], tab, today))).toContain(`bet:${ahead.id}`);
+  });
+
+  it('placed today on a game of yesterday: not listed; with no game date at all: on the day it was placed', () => {
+    const bare = added(local(15, 10), { gameDate: '' });
+    expect(keys([added(local(15, 12), { gameDate: todayISO(local(14, 12)) }), bare])).toEqual([`bet:${bare.id}`]);
+  });
+
+  it('a shot whose next bet, placed today, is for tomorrow is there for its game of today only', () => {
+    const r1 = added(local(14, 12), { rolloverId: 'r', result: 'won', banked: true, gameDate: today });
+    const r2 = added(local(15, 12), { rolloverId: 'r', gameDate: tomorrow });
+    expect(todayDays([r1, r2], today).map((d) => [d.section, rowKeys([d])])).toEqual([['finishing', ['rollover:r']]]);
+    expect(keys([{ ...r1, gameDate: todayISO(local(14, 12)) }, r2])).toEqual([]);
+  });
+
+  it('goes by the day the row says: a 00:30 start is the night before’s, whatever date was saved; a bet over two nights is on both', () => {
+    const schedule: NbaSchedule = {
+      teams: [],
+      games: [
+        ['1', '2026-12-15', 'MIA', 'NOP', '2026-12-16T03:30:00Z'], // 00:30 on the 16th in Brazil
+        ['2', '2026-12-16', 'BOS', 'NYK', '2026-12-17T00:00:00Z'],
+      ],
+    };
+    const teams = new Map([['heat', 'MIA'], ['pelicans', 'NOP'], ['celtics', 'BOS'], ['knicks', 'NYK']]);
+    const leg = (game: string) => ({ id: game, sport: 'Basketball', game, market: 'Moneyline', selection: 'x', odds: 2, result: 'pending' as const, actual: '' });
+    const on = (day: string) => (b: Bet) => isOnDay(b, day, schedule, teams);
+    const late = added(local(14, 12), { gameDate: '2026-12-16', legs: [leg('Heat @ Pelicans')] });
+    const both = added(local(14, 13), { gameDate: '2026-12-16', legs: [leg('Heat @ Pelicans'), leg('Celtics @ Knicks')] });
+    const other = added(local(14, 14), { gameDate: '2026-12-16', legs: [leg('Flamengo x Palmeiras')] });
+    const at = (day: string) => keys([late, both, other], day, on(day)).sort();
+    expect(at('2026-12-15')).toEqual([`bet:${late.id}`, `bet:${both.id}`].sort());
+    expect(at('2026-12-16')).toEqual([`bet:${both.id}`, `bet:${other.id}`].sort());
+    expect(at('2026-12-17')).toEqual([]);
   });
 });

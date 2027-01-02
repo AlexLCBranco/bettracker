@@ -119,13 +119,13 @@ export type SkipDay = DayGroup & { skipped?: SkippedBet[] };
  * its own place. The days' counts, nets and records stay the bets' own. Open: the ones with no result yet; Settled:
  * the others; Today: skipped or played today; Banked, Planned: none.
  */
-export function withSkips(days: DayGroup[], skips: SkippedBet[], tab: Tab, today: string): SkipDay[] {
+export function withSkips(days: DayGroup[], skips: SkippedBet[], tab: Tab, today: string, isOn: (b: SkippedBet['bet']) => boolean = (b) => (b.gameDate || b.placedDate) === today): SkipDay[] {
   if (tab === 'banked' || tab === 'planned' || !skips.length) return days;
   const placeOf = (s: SkippedBet): { date: string; section?: OpenSection; flat?: boolean } | null => {
     const date = s.bet.gameDate || s.bet.placedDate;
     if (tab === 'open') return s.result === 'pending' ? { date, section: date <= today ? 'ready' : 'later' } : null;
     if (tab === 'settled') return s.result === 'pending' ? null : { date };
-    if (tab === 'today') return s.bet.placedDate === today ? { date: today, flat: true } : date === today ? { date: today, flat: true, section: 'finishing' } : null;
+    if (tab === 'today') return !isOn(s.bet) ? null : { date: today, flat: true, ...(s.bet.placedDate === today ? {} : { section: 'finishing' as const }) };
     return { date };
   };
   const rank = (x: { section?: OpenSection }) => (x.section === 'later' || x.section === 'finishing' ? 1 : 0);

@@ -22,5 +22,5 @@ test('BT-114: Today lists bets placed earlier with a game today; the tab count e
   await expect(rows.nth(1)).toHaveAttribute('data-bet-id', finishing.id);
   await expect(page.getByTestId('open-section')).toHaveText('Finishing today');
   await expect(page.getByTestId('today-tab-count')).toHaveText(String(await rows.count()));
-  await expect(page.getByTestId('today-tab-count')).toHaveAttribute('title', '2 placed or finishing today');
+  await expect(page.getByTestId('today-tab-count')).toHaveAttribute('title', "2 on today's games");
 });

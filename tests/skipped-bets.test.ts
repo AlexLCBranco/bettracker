@@ -60,7 +60,7 @@ describe('skipped bets (BT-146)', () => {
     expect(JSON.stringify(days)).toBe(before);
   });
 
-  it('Open holds the ones with no result, ready or later; Settled the others; Today by the day it was skipped or played; Banked none', () => {
+  it('Open holds the ones with no result, ready or later; Settled the others; Today the ones of today’s games; Banked none', () => {
     const skips = [skip({ id: 'due' }, '2026-12-20'), skip({ id: 'next' }, '2026-12-25'), skip({ id: 'done', result: 'won' }, '2026-12-20')];
     const at = (tab: Parameters<typeof withSkips>[2], list = skips, days = tabDays([], tab, today)) => withSkips(days, list, tab, today).map((d) => [d.section ?? '', d.date, (d.skipped ?? []).map((s) => s.id).join()]);
     expect(at('open')).toEqual([['ready', '2026-12-20', 'due'], ['later', '2026-12-25', 'next']]);
@@ -68,7 +68,9 @@ describe('skipped bets (BT-146)', () => {
     expect(at('banked')).toEqual([]);
     const older = skip({ id: 'older' });
     older.bet = { ...older.bet, placedDate: '2026-12-18' };
-    expect(at('today', [older, skips[0]!])).toEqual([['', today, 'due'], ['finishing', today, 'older']]);
+    expect(at('today', [older, skip({ id: 'now' })])).toEqual([['', today, 'now'], ['finishing', today, 'older']]);
+    // BT-378: skipped today, its game on another day
+    expect(at('today', skips)).toEqual([]);
   });
 
   it('the money, dates and search find it; a Result filter is about placed bets', () => {

@@ -40,19 +40,6 @@ A batch from Claude chat (2027-01-02, a deep dive on DARKO, darko.app, read in a
 
 A batch from the owner (2027-01-02, Claude chat, 31 numbered notes with pictures of his live apps; the bettracker ones are below, each with its number in that list). His words are in quotes. Pictures are not in the repo: what they showed is written in each item. Choices he made in the chat are written as decided; what Claude chat chose alone is under "Chosen in Claude chat, not yet confirmed by the owner" in the item.
 
-### BT-378 — The Today tab is today's games only
-**In short:** A bet you log today for a game tomorrow is no longer on the Today tab; it shows there on the day of its game.
-**Batch:** A
-**Why (owner, 2027-01-02, note 14, "bets i made for tomorrow shouldnt appear on the today tab cause whenever i log them doesnt really matter its a logging website shit probably already happened"):** the picture showed the Today tab, count 4, with two "Heat ML ×2" rows of Heat @ Pelicans, Sat 2 Jan 21:00, pregame: a game of the next day.
-**What:**
-1. First read how the Today tab picks its rows (`tabDays`, BT-114's "Finishing today") and say in the report which rule put those two bets there.
-2. Today holds the bets whose game is on the app's today (`gameDayOf`, so a 00:30 start is the night before's), whatever day they were logged, plus BT-114's "Finishing today".
-3. A bet logged today whose game is on another day is not on Today. It is on All and Open as before, and on Today on its game's day.
-4. The tab's count follows.
-**Chosen in Claude chat, not yet confirmed by the owner:** a bet with no game date at all stays on Today on the day it was logged.
-**Tests:** unit: a bet placed today for tomorrow is not in today's rows and is in tomorrow's; the count. e2e: log one for tomorrow, Today does not show it, Open does.
-**Estimate:** build ~30 min · suite ~10 min
-
 ### BT-379 — The panel's day has a link to databallr's live page
 **In short:** Beside "NBA Slate", "Football Slate" and "Nightly" in the panel at the right there is "databallr", which opens that day's live scores on databallr.
 **Batch:** A

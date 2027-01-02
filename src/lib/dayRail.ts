@@ -6,7 +6,7 @@ import { countRows, type BetRow } from './dutch';
 import { gameMatchKey } from './gamesInvolved';
 import { ownProfit, ownStake, profit, winReturn } from './money';
 import { matchOf, type SlateMatch } from './mySlate';
-import { formatGameDay } from './dates';
+import { addDays, formatGameDay } from './dates';
 import { appDay, rambleDay } from './ramble';
 import { chainAsBet, chainLegs, chainsOf, chainSummary, isLadder } from './rollover';
 import { ownResult, singlesOf } from './rungParts';
@@ -14,7 +14,7 @@ import { onlyBet } from './shotRow';
 import { displayGame } from './table';
 import { teamNights, slateTv, type TeamNights } from './teamNights';
 import { gameSeparator, gameTeams, isFootball, splitGames, type NameCasing } from './tidy';
-import { MONEY, type Bet, type Money } from './types';
+import { MONEY, type Bet, type Leg, type Money } from './types';
 import { asUnitBets, perUnit } from './units';
 import { tabBets, tabDays } from './view';
 
@@ -220,8 +220,11 @@ export interface BetGame {
   id: string | null;
 }
 
+/** What a bet says of when its games are; a skipped bet says it too. */
+export type Dated = Pick<Bet, 'gameDate' | 'placedDate'> & { legs: Pick<Leg, 'game' | 'sport'>[] };
+
 /** The games a row's bets are on, each once. */
-export function betGames(bets: Bet[], schedule: NbaSchedule, index: Map<string, string>, names?: NameCasing): BetGame[] {
+export function betGames(bets: Dated[], schedule: NbaSchedule, index: Map<string, string>, names?: NameCasing): BetGame[] {
   const out = new Map<string, BetGame>();
   for (const b of bets)
     for (const l of b.legs)
@@ -233,6 +236,18 @@ export function betGames(bets: Bet[], schedule: NbaSchedule, index: Map<string, 
         out.set(key, { key, name: displayGame(game, l.sport, names), start, day: gameDayOf(start, b.gameDate || b.placedDate), id: nba?.id ?? null });
       }
   return [...out.values()];
+}
+
+/**
+ * BT-378: a bet with a game on this day: the day its row says (`gameDayOf`), so a bet over two nights is on both. With no game
+ * named it goes by its game date, and with no game date by the day it was placed.
+ */
+export function isOnDay(b: Dated, date: string, schedule: NbaSchedule, index: Map<string, string>): boolean {
+  const saved = b.gameDate || b.placedDate;
+  // a game is looked for a day around the saved one at most (findNbaGame): every other bet is passed over at once
+  if (saved < addDays(date, -1) || saved > addDays(date, 1)) return false;
+  const games = betGames([b], schedule, index);
+  return games.length ? games.some((g) => g.day === date) : saved === date;
 }
 
 /** The row a key of the table names ("bet:<id>", a dutch's split too, "dutch:<id>", "rollover:<id>"); null once it is gone. */

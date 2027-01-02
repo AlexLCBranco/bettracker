@@ -10,7 +10,7 @@ test('BT-155: no tab opens with a row selected; ↓ picks the first, Esc clears,
   const picked = page.locator('tr[data-selected]');
   for (const tab of ['', 'today', 'open', 'settled', 'banked']) {
     await page.goto(tab ? `/?tab=${tab}` : '/');
-    await expect(page.getByTestId('bet-table').or(page.getByText('No bets placed or finishing today.'))).toBeVisible();
+    await expect(page.getByTestId('bet-table').or(page.getByText("No bets on today's games."))).toBeVisible();
     await expect(picked, tab).toHaveCount(0);
   }
   await page.goto('/?tab=open');

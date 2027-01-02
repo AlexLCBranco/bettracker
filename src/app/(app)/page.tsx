@@ -31,6 +31,7 @@ import { useView } from '@/components/useView';
 import { useFolds } from '@/components/useFolds';
 import { views, type How } from '@/lib/viewHistory';
 import { parseDateInput, todayISO } from '@/lib/dates';
+import { isOnDay, type Dated } from '@/lib/dayRail';
 import { canNumber, numbersByRow } from '@/lib/countNumbers';
 import { chainDutchIds, countBets, rowKey, rowKeyOf } from '@/lib/dutch';
 import { useDescriptionControl } from '@/components/Description';
@@ -129,6 +130,8 @@ function Bets() {
   const set = <K extends keyof Filters>(k: K, v: Filters[K], how?: How) => setF((x) => ({ ...x, [k]: v }), how);
 
   const today = todayISO();
+  // BT-378: what the Today tab holds
+  const isToday = useCallback((b: Dated) => isOnDay(b, today, nba.schedule, nba.teams), [today, nba]);
   const scoped = useMemo(() => byMoney(all, scope), [all, scope]);
   // BT-56: the period picks the dates; typed From / To dates override it (the switch shows Custom)
   const [period, setPeriod] = usePeriod();
@@ -197,16 +200,16 @@ function Bets() {
   const order = useDayOrder();
   const situation = useMemo(() => situationOf(all), [all]);
   const days = useMemo(() => {
-    const d = tabDays(filtered, tab, today, startOf);
+    const d = tabDays(filtered, tab, today, startOf, isToday);
     return orderDays(gameFilter ? daysWithGame(d, gameFilter.key) : d, order.order, { ...nba, names, situation });
-  }, [filtered, tab, today, gameFilter, startOf, order.order, nba, names, situation]);
+  }, [filtered, tab, today, gameFilter, startOf, isToday, order.order, nba, names, situation]);
   const shown = useMemo(() => tabBets(days), [days]);
   const allKeys = useMemo(() => rowKeys(days), [days]);
   // BT-149: the half of a split shot drawn in the other half's row: the arrows skip it, and picking that row picks both
   const hidden = useMemo(() => new Map(days.flatMap((d) => mergeHalves(d.rows, all, dutchNotes)).flatMap((x) => (x.twin ? [[rowKey(x.twin), rowKey(x.row)] as const] : []))), [days, all, dutchNotes]);
   const keys = useMemo(() => allKeys.filter((k) => !hidden.has(k)), [allKeys, hidden]);
   const withHalves = (ks: string[]) => ks.flatMap((k) => [k, ...[...hidden].flatMap(([half, row]) => (row === k ? [half] : []))]);
-  const counts = useMemo(() => ({ today: rowKeys(tabDays(filtered, 'today', today)).length, banked: rowKeys(tabDays(filtered, 'banked', today)).length, settle: settleCount(filtered, today) }), [filtered, today]);
+  const counts = useMemo(() => ({ today: rowKeys(tabDays(filtered, 'today', today, undefined, isToday)).length, banked: rowKeys(tabDays(filtered, 'banked', today)).length, settle: settleCount(filtered, today) }), [filtered, today, isToday]);
   // BT-55: the headline tiles count the period and the filters (the game filter too), never the tab
   const [unitsView] = useUnitsView();
   const headBets = useMemo(() => (gameFilter ? tabBets(daysWithGame(tabDays(filtered, 'all', today), gameFilter.key)) : filtered), [filtered, gameFilter, today]);
@@ -430,8 +433,8 @@ function Bets() {
 
   // BT-146: the skipped bets, each on its day in the table only: no tile, count or key reads them
   const tableDays = useMemo(
-    () => (gameFilter || groups.length ? days : withSkips(days, skipsShown(looseSkips(skippedBets, all), scope, { ...f, money: '', ...range }), tab, today)),
-    [days, gameFilter, groups, skippedBets, all, scope, f, range, tab, today],
+    () => (gameFilter || groups.length ? days : withSkips(days, skipsShown(looseSkips(skippedBets, all), scope, { ...f, money: '', ...range }), tab, today, isToday)),
+    [days, gameFilter, groups, skippedBets, all, scope, f, range, tab, today, isToday],
   );
 
   // BT-211: when the open bets settle, under every filter but the dates: a period never leaves a bet out of this line
@@ -636,9 +639,9 @@ function Bets() {
             title={TAB_TITLE[t]}
           >
             {TAB_LABEL[t]}
-            {/* BT-108: the rows placed today */}
+            {/* BT-108, BT-378: the rows on today's games */}
             {t === 'today' && counts.today > 0 && (
-              <span className="ml-1.5 rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-xs font-semibold text-emerald-200" data-testid="today-tab-count" title={`${counts.today} placed or finishing today`}>
+              <span className="ml-1.5 rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-xs font-semibold text-emerald-200" data-testid="today-tab-count" title={`${counts.today} on today's games`}>
                 {counts.today}
               </span>
             )}
@@ -702,7 +705,7 @@ function Bets() {
             annotating={annotating}
             annotate={setAnnotating}
             rollover={rollover}
-            empty={tab === 'today' ? 'No bets placed or finishing today.' : tab === 'open' ? 'Nothing open: every bet is settled.' : tab === 'planned' ? (planned.any ? '' : plannedBets.length ? 'No planned bets match this search.' : 'Nothing planned: write a bet down in the line above.') : tab === 'settled' ? 'Nothing settled yet.' : tab === 'banked' ? 'Nothing banked: Bank a won or cashed-out bet to roll its payout on.' : all.length ? 'No bets match these filters.' : undefined}
+            empty={tab === 'today' ? "No bets on today's games." : tab === 'open' ? 'Nothing open: every bet is settled.' : tab === 'planned' ? (planned.any ? '' : plannedBets.length ? 'No planned bets match this search.' : 'Nothing planned: write a bet down in the line above.') : tab === 'settled' ? 'Nothing settled yet.' : tab === 'banked' ? 'Nothing banked: Bank a won or cashed-out bet to roll its payout on.' : all.length ? 'No bets match these filters.' : undefined}
           />
         ) : (
           <p className="py-10 text-center text-sm text-zinc-500">Loading…</p>

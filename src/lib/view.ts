@@ -11,7 +11,7 @@ export type Tab = (typeof TABS)[number];
 export const TAB_LABEL: Record<Tab, string> = { today: 'Today', all: 'All', open: 'Open', planned: 'Planned', settled: 'Settled', banked: 'Banked' };
 /** Each tab's hover text. Open and Banked never share a row: together they are everything still in play. */
 export const TAB_TITLE: Record<Tab, string> = {
-  today: 'Every bet placed today (the day ends at 05:00), whatever its result, the one added last at the top; then, under "Finishing today", every bet placed earlier with a game today',
+  today: 'Every bet on a game of today (the day ends at 05:00), whatever its result: first the ones placed today, the one added last at the top; then, under "Finishing today", the ones placed earlier',
   all: 'Every bet',
   open: 'Every bet not settled yet: first the ones ready to settle (game today or earlier), then the later games; in a day, the one added last at the top',
   planned: 'Bets you mean to make, newest day first: they count for nothing until you place them',
@@ -55,8 +55,8 @@ const isSettledRow = (r: BetRow) => !isPendingRow(r) && !isWaitingRow(r);
  * Banked: the open shots, by game date like All. A row is in one of Open / Banked at most. BT-107: Open holds only
  * what is still in play; a cash-out goes to Settled the moment it is saved, its woulda set or not.
  */
-export function tabDays(bets: Bet[], tab: Tab, today: string, startOf?: (b: Bet) => string): DayGroup[] {
-  if (tab === 'today') return todayDays(bets, today, startOf);
+export function tabDays(bets: Bet[], tab: Tab, today: string, startOf?: (b: Bet) => string, isOn?: (b: Bet) => boolean): DayGroup[] {
+  if (tab === 'today') return todayDays(bets, today, startOf, isOn);
   // BT-164: its rows are planned picks, no bets (src/lib/plannedBets.ts)
   if (tab === 'planned') return [];
   if (tab === 'open') {
@@ -77,19 +77,21 @@ const addedAt = (r: BetRow) => rowBets(r).reduce((m, b) => (b.createdAt > m ? b.
 const newest = (a: BetRow, b: BetRow) => addedAt(b).localeCompare(addedAt(a));
 
 /**
- * BT-108: the Today tab. Every row with a bet placed today (the app's day, ends 05:00, so `today` is todayISO()),
- * whatever its result, newest added first; drawn with no day heading (`flat`) and no Ready / Later split.
- * BT-114: then, under "Finishing today", every other row with a bet whose game is today (any kind: bet, dutch,
+ * BT-378: the Today tab is the bets on today's games (`isOn`; the app's day, ends 05:00, so `today` is todayISO()), whatever
+ * their result and whenever they were logged. BT-108: first the rows with one placed today, newest added first; drawn with no day
+ * heading (`flat`) and no Ready / Later split.
+ * BT-114: then, under "Finishing today", the rows placed earlier (any kind: bet, dutch,
  * rollover or ladder, open or settled), by tip-off when `startOf` knows one (rows without one after), else newest
  * added first. A row is listed once. PPs are not bets, so never here.
  */
-export function todayDays(bets: Bet[], today: string, startOf: (b: Bet) => string = () => ''): DayGroup[] {
-  const rows = groupRows(bets);
-  const placed = rows.filter((r) => rowBets(r).some((b) => b.placedDate === today)).sort(newest);
-  const start = (r: BetRow) => rowBets(r).filter((b) => b.gameDate === today).map(startOf).filter(Boolean).sort()[0] ?? '';
+export function todayDays(bets: Bet[], today: string, startOf: (b: Bet) => string = () => '', isOn: (b: Bet) => boolean = (b) => due(b) === today): DayGroup[] {
+  const rows = groupRows(bets).map((r) => ({ r, on: rowBets(r).filter(isOn) })).filter((x) => x.on.length);
+  const isNew = (on: Bet[]) => on.some((b) => b.placedDate === today);
+  const placed = rows.filter((x) => isNew(x.on)).map((x) => x.r).sort(newest);
+  const start = (on: Bet[]) => on.map(startOf).filter(Boolean).sort()[0] ?? '';
   const finishing = rows
-    .filter((r) => !rowBets(r).some((b) => b.placedDate === today) && rowBets(r).some((b) => b.gameDate === today))
-    .map((r) => ({ r, s: start(r) }))
+    .filter((x) => !isNew(x.on))
+    .map(({ r, on }) => ({ r, s: start(on) }))
     .sort((a, b) => (a.s && b.s ? a.s.localeCompare(b.s) : a.s ? -1 : b.s ? 1 : 0) || newest(a.r, b.r))
     .map((x) => x.r);
   return [
