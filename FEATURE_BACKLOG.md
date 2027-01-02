@@ -40,17 +40,6 @@ A batch from Claude chat (2027-01-02, a deep dive on DARKO, darko.app, read in a
 
 A batch from the owner (2027-01-02, Claude chat, 31 numbered notes with pictures of his live apps; the bettracker ones are below, each with its number in that list). His words are in quotes. Pictures are not in the repo: what they showed is written in each item. Choices he made in the chat are written as decided; what Claude chat chose alone is under "Chosen in Claude chat, not yet confirmed by the owner" in the item.
 
-### BT-379 — The panel's day has a link to databallr's live page
-**In short:** Beside "NBA Slate", "Football Slate" and "Nightly" in the panel at the right there is "databallr", which opens that day's live scores on databallr.
-**Batch:** A
-**Why (owner, 2027-01-02, note 17, "i should get the option of getting directed to this page of databallr somewhere in here on bettracker to track live scores"):** the pictures showed `databallr.com/live/2027-01-01` with five games live, and the panel's "Tonight · Fri 1 Jan" box with its three link buttons.
-**What:**
-1. Where: the row of links under the panel's day (`src/components/DayRail.tsx`), after "Nightly".
-2. "databallr ↗": `https://databallr.com/live/<YYYY-MM-DD>` (the address BT-373 already has in `src/lib/dayLinks.ts`), the NBA's date of the panel's day, so it follows the day picked in the panel (BT-292).
-3. Only on a day with an NBA game on the schedule. A link only: nothing of the site is read.
-**Tests:** unit: the address of a day. e2e: the link is there on a day with games and follows the panel's day.
-**Estimate:** build ~15 min · suite ~10 min
-
 ### BT-380 — Put a bet already logged on a banked win
 **In short:** A pending bet or dutch gains "Put on a banked win…" in its menu: pick a banked win and the bet becomes that rollover's next bet.
 **Batch:** B

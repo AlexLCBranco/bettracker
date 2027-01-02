@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2027-01-02
+- BT-379 — The panel's day has a link to databallr's live page (v0.422.0)
+  A "databallr" button after "Nightly" in the panel at the right opens that day's live scores there; it follows the day picked in the panel and is not there on a day with no NBA game.
 - BT-378 — The Today tab is today's games only (v0.421.0)
   A bet you log today for a game on another day is no longer on the Today tab, nor in its count; it is on All and Open as before, and on Today on the day of its game.
 - BT-377 — Watched games of several days in one answer (v0.420.0)

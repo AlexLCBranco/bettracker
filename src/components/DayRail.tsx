@@ -9,7 +9,7 @@ import { gameMarks } from '@/lib/boxScore';
 import { rowCard } from '@/lib/cards';
 import { clubLines } from '@/lib/clubWindows';
 import { formatDate, formatDayHeader, formatGameDay, parseDateInput, todayISO } from '@/lib/dates';
-import { footballDayUrl, nbaSlateUrl, nightlyUrl } from '@/lib/dayLinks';
+import { footballDayUrl, liveDayUrl, nbaSlateUrl, nightlyUrl } from '@/lib/dayLinks';
 import { betGames, betsOfDay, dayMoney, railGames, railLines, rowOfKey, shownGames, startTime, toWin, whenText, type MoneyAmounts } from '@/lib/dayRail';
 import { notesOf, SLOT_FIELD, SLOT_LABEL, type Texts } from '@/lib/descriptions';
 import { betLabel, rowBets, type BetRow } from '@/lib/dutch';
@@ -169,6 +169,12 @@ function Day({ bets: saved, date, onDate, game, onGame }: { bets: Bet[]; date: s
           {nightly && (
             <DayButton href={nightly} title="NBA Nightly: tonight's games" testId="rail-nightly">
               Nightly
+            </DayButton>
+          )}
+          {/* BT-379: the panel's day is the NBA's date of its games */}
+          {nba.schedule.games.some(([, d]) => d === date) && (
+            <DayButton href={liveDayUrl(date)} title={`${now ? "Today's" : "This day's"} NBA games live on databallr`} testId="rail-databallr">
+              databallr
             </DayButton>
           )}
         </div>

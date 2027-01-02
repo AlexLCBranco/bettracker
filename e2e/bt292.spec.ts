@@ -24,6 +24,8 @@ test('BT-292: the day before with its games and bets, a day picked in the month,
   const table = () => page.getByTestId('bet-table').locator('tr[data-key]').evaluateAll((els) => els.map((e) => `${e.getAttribute('data-key')} ${Math.round(e.getBoundingClientRect().top)}`));
   await expect(title).toHaveText('Tonight · Fri 23 Oct');
   await expect(rail.getByTestId('rail-stake')).toContainText('70,00');
+  // BT-379: no NBA game on this day
+  await expect(rail.getByTestId('rail-databallr')).toHaveCount(0);
   await expect(back).toBeDisabled();
   // BT-316: the date in the title itself, on one line, white and as large
   const oneLine = () => title.evaluate((e) => [e.childElementCount, getComputedStyle(e).fontSize, Math.round(e.getBoundingClientRect().height)]);
@@ -40,6 +42,7 @@ test('BT-292: the day before with its games and bets, a day picked in the month,
   await expect(rail.getByTestId('rail-slate')).toHaveAttribute('href', new RegExp(`on=${DAY}$`));
   await expect(rail.getByTestId('rail-football')).toHaveAttribute('href', new RegExp(`day=${DAY}`));
   await expect(rail.getByTestId('rail-nightly')).toHaveCount(0);
+  await expect(rail.getByTestId('rail-databallr')).toHaveAttribute('href', `https://databallr.com/live/${DAY}`);
   // the chip's pop-up has that day's bet
   await page.getByTestId('rail-game-bets').hover();
   await expect(page.getByTestId('game-bet')).toContainText(`sga 30+`);
