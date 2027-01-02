@@ -1,7 +1,8 @@
 // BT-373: which databallr link a pick gets.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { gameMarks, legMarks, teamIndex, type NbaPlayer, type NbaSchedule } from '@/lib/boxScore';
-import { databallrMarks, joinPlayers } from '@/lib/databallr';
+import { joinPlayers } from '@/lib/databallr';
+import { pickLinks } from '@/lib/pickLinks';
 import type { Bet, Leg } from '@/lib/types';
 import { bet, leg } from './helpers';
 
@@ -15,7 +16,7 @@ const players: NbaPlayer[] = [
   ['203999', 'Nikola Jokić', 'DEN'],
   ['', 'Jayson Tatum', 'BOS'],
 ];
-const marks = databallrMarks(players, index, { 'nba|franchise': 'nba|maxey' }, DAY);
+const marks = pickLinks({ ...schedule, players }, index, { 'nba|franchise': 'nba|maxey' }, DAY);
 const on = (selection: string, over: Partial<Bet> = {}, l: Partial<Leg> = {}) => bet({ type: 'solo', betText: selection, gameDate: DAY, legs: [leg({ sport: 'NBA', game: 'Sixers @ Bucks', market: 'Points', selection, ...l })], ...over });
 const db = (b: Bet | Bet[]) => gameMarks([], [b].flat(), schedule, index, undefined, marks).filter((m) => m.mark === 'DB');
 const url = (b: Bet | Bet[]) => db(b).map((m) => m.url);
@@ -52,7 +53,7 @@ describe('the link of a pick', () => {
 it('a row with picks on several players of a game has none of its own: each leg has his', () => {
   const two = on('', { type: 'combination', legs: [leg({ sport: 'NBA', game: 'Sixers @ Bucks', market: 'Points', selection: 'Maxey 25+' }), leg({ sport: 'NBA', game: 'Sixers @ Bucks', market: 'Assists', selection: 'Jokic 10 ast' })] });
   expect(db(two)).toEqual([]);
-  expect(two.legs.map((l) => legMarks(l, two, schedule, index, undefined, marks).map((m) => m.mark))).toEqual([['BOARD', 'DB'], ['BOARD', 'DB']]);
+  expect(two.legs.map((l) => legMarks(l, two, schedule, index, undefined, marks).map((m) => m.mark).slice(0, 2))).toEqual([['BOARD', 'DB'], ['BOARD', 'DB']]);
   expect(url([on('Maxey 25+ pts'), on('Maxey 6 ast')])).toEqual([MAXEY]);
 });
 

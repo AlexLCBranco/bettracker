@@ -2,6 +2,10 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
+## 2027-01-02
+- BT-374 — DARKO links on a player's pick (v0.417.0)
+  A "DK" chip after DB opens DARKO's table of what it expects from every player in his next game; it is on pregame player picks of games still to play, and you type his name there.
+
 ## 2027-01-01
 - BT-373 — databallr links on a bet's row (v0.416.0)
   A "DB" chip after BOARD opens an NBA player's last games on databallr, on him already; on a live bet it opens that day's live page. When the app is not sure who the player is, it opens the tool and its hover says "pick the player there".

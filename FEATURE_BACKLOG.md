@@ -38,22 +38,6 @@ A batch from the owner (2027-01-01, Claude chat, 22 numbered notes with pictures
 
 A batch from Claude chat (2027-01-02, a deep dive on DARKO, darko.app, read in a browser). The owner's words are in quotes.
 
-### BT-374 — A player pick before the game: DARKO's projection for his next game
-**In short:** A pregame NBA pick on a player gains a "DK" chip that opens DARKO's table of what it expects from every player in his next game: minutes, points, rebounds, assists, threes, steals and blocks.
-**Batch:** A
-**Why (owner, 2027-01-02, Claude chat, the deep dive on DARKO; to the two links Claude chat said it would build: "im fine with whatever u suggest here"):** DARKO (https://www.darko.app, by @kmedved, free, no account) projects every player's next game against that opponent: minutes, points, rebounds, assists, threes made and tried, steals, blocks and points + rebounds + assists. It says of itself that these are averages if he plays, not betting lines, and that players the NBA's injury report rules out are left out. It is the free version of what Dunks & Threes sells (idea I-8).
-**Read in a browser (2027-01-02, Claude chat, the owner's Chrome, logged out):** `https://www.darko.app/props` answered a table of 409 players with no lock, "updated each morning", with a box to search a player and filters by day, game, team and position. Typing "Jokic" left one row (DEN vs NYK, Sat 5:00 PM: 34.3 minutes, 23.4 points, 10.2 rebounds, 8.6 assists). **The address does not change with a search or a filter, and `/props?team=DEN` opened the whole table**, so a link cannot open on a player, team or game: it opens the table and he types the name. A player's own page, `https://www.darko.app/player/<NBA player id>` (203999 answered Jokic), does open on him, but its projected box score is for the rest of the season, not for the next game against that opponent.
-**What:**
-1. A `PickMark` like BT-373's "DB" chip (`src/lib/databallr.ts`), given to the same places: a pregame NBA pick on a player gets "DK" to `https://www.darko.app/props`. Hover: "DARKO: what it expects from <player> in his next game. Type his name there."
-2. Only when the pick's game is today or later by the app's day: the table is of next games only, so a played game gets no chip.
-3. Never on a live bet, never on a pick on a team.
-4. Where it stands: right after "DB", by BT-373's own rule (on the row only when a game's picks are all on one player, else on each leg).
-5. The address goes in `src/lib/dayLinks.ts`, the one place for outside addresses.
-6. A link only: nothing of DARKO is read or drawn by the app (idea I-10).
-**Chosen in Claude chat, not yet confirmed by the owner:** the chip opens the Props table (next game, but he types the name), not the player's own page (opens on him, but rest-of-season numbers). The letters on the chip are "DK".
-**Tests:** unit: a pregame player pick of a game still to play gets the chip; a live bet, a team's pick and a played game do not. e2e: the chip is on such a row with its address.
-**Estimate:** build ~30 min · suite ~10 min
-
 ### BT-375 — A pick before the game: BBall Index's projection of that game
 **In short:** A pregame NBA pick gains a "BBI" chip that opens BBall Index's page of that very game: the score and win chance it expects, who is out, and the minutes, points, rebounds and assists it expects from every player.
 **Batch:** A

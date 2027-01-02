@@ -31,10 +31,10 @@ import { cleanNote, toDayNotes, withNote, type DayNote, type DayNotes } from '@/
 import { normalize } from '@/lib/autocomplete';
 import { withAgain } from '@/lib/goingBack';
 import { NO_SCHEDULE, teamIndex, type NbaSchedule, type PickMark } from '@/lib/boxScore';
-import { databallrMarks } from '@/lib/databallr';
+import { pickLinks } from '@/lib/pickLinks';
 import { splitLog } from '@/lib/missionLog';
 import { missionMarks as computeMissionMarks, type Mission, type MissionInput } from '@/lib/missions';
-import { useMissionTurn } from './useNow';
+import { useMissionTurn, useToday } from './useNow';
 import { bumpCount, pictureCount, shrinkPicture, type Picture, type PictureInput, type Shrunk } from '@/lib/pictures';
 import type { Slot } from '@/lib/descriptions';
 import { SAVED_NOTICE_MS, savedText } from '@/lib/cards';
@@ -332,7 +332,7 @@ interface AppCtx {
   removeGameLink(link: GameLink): Promise<void>;
   /** BT-74: the NBA schedule (empty until it loads, or when the feed is down) and every way a team is typed. */
   nba: { schedule: NbaSchedule; teams: Map<string, string> };
-  /** BT-373: a pick's databallr link (src/lib/databallr.ts). */
+  /** BT-373: a pick's links to other sites (src/lib/pickLinks.ts). */
   pickMark: PickMark;
   /** BT-361: every NBA player with his team, once `askRoster` was called and answered (it asks again only after a failure). */
   roster: RosterPlayer[] | undefined;
@@ -555,7 +555,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [dutchNotes, setDutchNotes] = useState<DutchNotes>({});
   const dutchNotesRef = useRef(dutchNotes);
   const [sameNames, setSameNames] = useState<SameNames>({});
-  const pickMark = useMemo(() => databallrMarks(nba.schedule.players ?? [], nba.teams, sameNames, todayISO()), [nba, sameNames]);
+  const appDay = useToday();
+  const pickMark = useMemo(() => pickLinks(nba.schedule, nba.teams, sameNames, appDay), [nba, sameNames, appDay]);
   const [watched, setWatched] = useState<Watched>({});
   const [resultNotes, setResultNotes] = useState<ResultNote[]>([]);
   const [labelTones, setLabelTones] = useState<LabelTones>({});

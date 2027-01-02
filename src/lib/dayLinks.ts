@@ -41,6 +41,9 @@ export const lastGamesUrl = (player?: { id: string; name: string } | null) =>
 /** The NBA (US Eastern) date. */
 export const liveDayUrl = (date: string) => `${DATABALLR_URL}/live/${date}`;
 
+/** BT-374: DARKO's table of every player's next game (read 2027-01-02). Its address never changes: it opens on no player, team or game. */
+export const DARKO_PROPS_URL = 'https://www.darko.app/props';
+
 /** BT-210: NBA Nightly, the night's games. It has no address for another day, so only the app's today (it ends at 5h) has the link. */
 const NIGHTLY_URL = 'https://nba-nightly.vercel.app/';
 export const nightlyUrl = (iso: string, now?: Date): string | null => (iso === todayISO(now) ? NIGHTLY_URL : null);

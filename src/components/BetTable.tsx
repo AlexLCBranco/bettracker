@@ -54,7 +54,7 @@ import { groupTags, occasionTags } from '@/lib/occasion';
 import { MissionMark } from './MissionMark';
 import { linksForBets } from '@/lib/gameLinks';
 import { GameLinkMarks } from './GameLinkMarks';
-import { gameMarks, legMarks, markGameKey, pasted, type GameMark } from '@/lib/boxScore';
+import { gameMarks, legMarks, markGameKey, pasted, PICK_SITES, type GameMark } from '@/lib/boxScore';
 import { betTone, groupTone, resultTone, type Tone } from '@/lib/tone';
 import { TONE_BADGE, TONE_EDGE, TONE_INNER, TONE_RAIL, TONE_TEXT } from './tone';
 import { dayGames, type DayGame } from '@/lib/gamesInvolved';
@@ -2563,8 +2563,8 @@ function BetRow({ b, twin, was, folds, selected, multi, desc, select, settle, sp
           {hadOpen != null && soloLeg && <HadEditor leg={soloLeg} onSave={(is) => saveHad(0, is)} onClose={() => setHadOpen(null)} />}
           <SubLine
             parts={[
-              // a dutch's marks are on its own row: a split has its game's board (BT-242) and its player's databallr (BT-373) only
-              gamePart([b], names, gameMarks(split ? [] : linksForBets(gameLinks, [b]), [b], nba.schedule, nba.teams, findMatch, pickMark).filter((m) => !split || m.site === 'gameboard' || m.site === 'databallr')),
+              // a dutch's marks are on its own row: a split has its game's board (BT-242) and its pick's own links (BT-373) only
+              gamePart([b], names, gameMarks(split ? [] : linksForBets(gameLinks, [b]), [b], nba.schedule, nba.teams, findMatch, pickMark).filter((m) => !split || m.site === 'gameboard' || PICK_SITES.includes(m.site))),
               solo
                 ? leg0?.sport && { text: leg0.sport, node: <Cell bare inline kind="text" field="sport" value={leg0.sport} label="Sport" onSave={(v) => saveLeg(0, { sport: v })} /> }
                 : (() => {
@@ -2801,7 +2801,7 @@ function BetRow({ b, twin, was, folds, selected, multi, desc, select, settle, sp
           if (singles.length && !ownLegs.has(i)) return null;
           const lt = resultTone(l.result);
           const legLost = l.result === 'lost' || l.result === 'half-lost';
-          // BT-170, BT-242: the leg's game on the whiteboard (its name stays the box that is edited); BT-373: its player on databallr
+          // BT-170, BT-242: the leg's game on the whiteboard (its name stays the box that is edited); BT-373: its pick's own links
           const links = legMarks(l, b, nba.schedule, nba.teams, findMatch, pickMark);
           const legLead = leadOf(b, i);
           return (
