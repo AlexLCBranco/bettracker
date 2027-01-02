@@ -15,9 +15,10 @@ export const PictureFilters = Filters.Provider;
 
 /**
  * `what`: the picture's title. `also`: the section's own switches. `over`: it does not follow the page's (the swing list is all time).
+ * The negative margin: a table that scrolls stands beside a float taller than its title, and would be drawn narrower.
  * The picture is of the nearest `data-picture` around it, else of its section.
  */
-export function CopyPicture({ what, also, over, className = 'float-right ml-3' }: { what: string; also?: (string | false | null | undefined)[]; over?: Partial<InForce>; className?: string }) {
+export function CopyPicture({ what, also, over, className = 'float-right -mb-2 ml-3' }: { what: string; also?: (string | false | null | undefined)[]; over?: Partial<InForce>; className?: string }) {
   const { notify } = useApp();
   const filters = useContext(Filters);
   const [busy, setBusy] = useState(false);
