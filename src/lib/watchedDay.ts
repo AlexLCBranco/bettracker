@@ -2,6 +2,7 @@
 // not watched or not said. The answer lives in this app only; the Slate's finer marks (planned, recorded, a half) never come here. Pure.
 
 import type { NbaSchedule } from './boxScore';
+import { isValidISODate } from './dates';
 import { nbaGameDay } from './ramble';
 import { watchKey, type Watched } from './watched';
 
@@ -27,6 +28,23 @@ export interface WatchedDay {
   /** 'missing': the schedule could not be read, so only the marks are here, by their keys ("2026-12-25|BOS vs UTA": the tricodes in alphabetical order). */
   nbaSchedule: 'ok' | 'missing';
   games: WatchedGame[];
+}
+
+/** BT-377: several days in one answer, one entry per day, in the order asked. */
+export interface WatchedDays {
+  api: number;
+  days: WatchedDay[];
+}
+
+/** The most days one request can ask for. */
+export const MAX_WATCHED_DAYS = 20;
+
+/** The days of `?dates=2026-11-09,2026-12-03`, each once; or why they are refused. */
+export function readDates(text: string): { dates: string[] } | { error: string } {
+  const dates = [...new Set(text.split(',').map((d) => d.trim()))];
+  if (!dates.every(isValidISODate)) return { error: 'dates must be YYYY-MM-DD, separated by commas' };
+  if (dates.length > MAX_WATCHED_DAYS) return { error: `Ask for ${MAX_WATCHED_DAYS} days at most: this asks for ${dates.length}` };
+  return { dates };
 }
 
 /** The day's NBA games in the schedule's order, then the day's other marks. */

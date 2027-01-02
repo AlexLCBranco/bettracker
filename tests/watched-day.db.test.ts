@@ -65,3 +65,23 @@ it('a change sent from outside is stored, and the newest wins', async () => {
   expect((await day()).games[0]!.watched).toBeNull();
   expect((await GET(new Request('http://x/api/watched?date=today'))).status).toBe(400);
 });
+
+it('BT-377: several days in one answer, each as ?date= gives it; more than 20 is refused', async () => {
+  const { GET, PUT } = await import('@/app/api/watched/route');
+  const get = async (q: string) => {
+    const r = await GET(new Request(`http://x/api/watched?${q}`));
+    return { status: r.status, body: await r.json() };
+  };
+  const one = (await get('date=2026-10-22')).body as ReturnType<typeof watchedDay>;
+  await PUT(new Request('http://x/api/watched', { method: 'PUT', body: JSON.stringify({ [one.games[0]!.key]: true }) }));
+  const { status, body } = await get('dates=2026-10-30,2026-10-22,2026-10-30');
+  expect(status).toBe(200);
+  expect(body).toEqual({ api: 1, days: [(await get('date=2026-10-30')).body, (await get('date=2026-10-22')).body] });
+  const days = body.days as ReturnType<typeof watchedDay>[];
+  expect(days[0]!.games.map((g) => [g.home, g.watched])).toEqual([['WAS', null]]);
+  expect(days[1]!.games.map((g) => [g.home, g.watched])).toEqual([['PHI', true], ['OKC', null]]);
+  const many = (n: number) => `dates=${Array.from({ length: n }, (_, i) => `2026-11-${String(i + 1).padStart(2, '0')}`).join()}`;
+  expect((await get(many(20))).body.days).toHaveLength(20);
+  expect(await get(many(21))).toEqual({ status: 400, body: { error: 'Ask for 20 days at most: this asks for 21' } });
+  for (const bad of ['dates=', 'dates=2026-10-22,today']) expect((await get(bad)).status).toBe(400);
+});

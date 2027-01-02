@@ -3,6 +3,8 @@
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 
 ## 2027-01-02
+- BT-377 — Watched games of several days in one answer (v0.420.0)
+  Nothing changes on screen: the Slate can now ask which games you watched on up to 20 days at once, for the season series boxes of calendarkit's CK-213.
 - BT-376 — Inpredictable links on a pick after the game (v0.419.0)
   A "WP" chip opens Inpredictable's page of that very game: who was winning at every moment, and which player changed it most. It is on NBA picks, on a player or a team, once the schedule has the final score.
 - BT-375 — BBall Index links on a pick before the game (v0.418.0)

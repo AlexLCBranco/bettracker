@@ -40,17 +40,6 @@ A batch from Claude chat (2027-01-02, a deep dive on DARKO, darko.app, read in a
 
 A batch from the owner (2027-01-02, Claude chat, 31 numbered notes with pictures of his live apps; the bettracker ones are below, each with its number in that list). His words are in quotes. Pictures are not in the repo: what they showed is written in each item. Choices he made in the chat are written as decided; what Claude chat chose alone is under "Chosen in Claude chat, not yet confirmed by the owner" in the item.
 
-### BT-377 — Watched games of several days in one answer
-**In short:** Nothing changes on screen: the whiteboard's Slate can ask which games were watched on several days at once.
-**Batch:** A
-**Why (2027-01-02, Claude chat, for calendarkit CK-213, the owner's note 30):** the Slate will show which earlier meetings of a season series he watched. Those games are on other days, and `GET /api/watched?date=` (BT-372, `src/lib/watchedDay.ts`) answers one day.
-**What:**
-1. `GET /api/watched?dates=2026-11-09,2026-12-03` answers for up to 20 days at once: the same thing `?date=` gives, one entry per day. `?date=` stays as it is.
-2. `PUT` is unchanged: a key already says its day.
-3. `WATCHED_API` is raised only if an answer older callers read changes shape.
-**Tests:** db: two days asked, each with its own games; more than 20 is refused with a sentence.
-**Estimate:** build ~20 min · suite ~10 min
-
 ### BT-378 — The Today tab is today's games only
 **In short:** A bet you log today for a game tomorrow is no longer on the Today tab; it shows there on the day of its game.
 **Batch:** A
