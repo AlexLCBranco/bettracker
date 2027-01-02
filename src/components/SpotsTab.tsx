@@ -13,6 +13,7 @@ import { formatPercent } from '@/lib/stats';
 import type { Bet } from '@/lib/types';
 import { Amounts, netAmounts } from './Amounts';
 import { useApp } from './AppProvider';
+import { CopyPicture } from './CopyPicture';
 import { BetsPopup } from './BetsPopup';
 import { OnlyTag } from './OnlySituation';
 import { SMALL_TITLE, SmallMark } from './SmallSample';
@@ -49,6 +50,7 @@ export function SpotsTab({ bets, range, today }: { bets: Bet[]; range: DateRange
   };
   return (
     <section className="card p-5" data-testid="spots">
+      <CopyPicture what={SPOTS} />
       <h2 className="font-semibold">
         {SPOTS}
         <OnlyTag />

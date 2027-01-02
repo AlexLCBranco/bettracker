@@ -3,6 +3,7 @@ import type { DateRange } from '@/lib/period';
 import { formatPercent } from '@/lib/stats';
 import type { Bet } from '@/lib/types';
 import { LadderEnds } from './LadderEnds';
+import { CopyPicture } from './CopyPicture';
 import { OnlyTag } from './OnlySituation';
 import { SMALL_TITLE, SmallMark } from './SmallSample';
 
@@ -15,6 +16,7 @@ export function AngleBets({ bets, range, fmt }: { bets: Bet[]; range: DateRange;
   if (!blocks.length) return null;
   return (
     <section className="card p-5" data-testid="angle-bets">
+      <CopyPicture what="Angle bets" />
       <h2 className="font-semibold">
         Angle bets
         <OnlyTag />

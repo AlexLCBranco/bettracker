@@ -11,6 +11,7 @@ import { onPart } from '@/lib/had';
 import { samePicks } from '@/lib/spotEdit';
 import type { Bet, Leg } from '@/lib/types';
 import { useApp } from './AppProvider';
+import { CopyPicture } from './CopyPicture';
 import { BetsPopup } from './BetsPopup';
 import { OnlyTag } from './OnlySituation';
 import { useStoredFlag } from './Period';
@@ -221,10 +222,11 @@ export function BadInfoSection({ bets, money, fmt }: { bets: Bet[]; money: Bet[]
           {BAD_TITLE}
           <OnlyTag />
         </h2>
-        <label className="flex items-center gap-2 text-xs" title="Your record by market, spot, no brainer, player and team, and the swing list. The money always counts.">
+        <label className="ml-auto flex items-center gap-2 text-xs" title="Your record by market, spot, no brainer, player and team, and the swing list. The money always counts." data-no-picture>
           <input type="checkbox" checked={count} onChange={(e) => setCount(e.target.checked)} />
           Count bad-information bets
         </label>
+        <CopyPicture what={BAD_TITLE} className="" />
       </div>
       {KINDS.map((kind) => {
         const r = badReport(kind, bets);

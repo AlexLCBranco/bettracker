@@ -15,6 +15,7 @@ import { views } from '@/lib/viewHistory';
 import { OnlyTag } from './OnlySituation';
 import { Amounts, amountTone, netAmounts, ResultSquare, settledNet } from './Amounts';
 import { useApp } from './AppProvider';
+import { CopyPicture } from './CopyPicture';
 import { BetsPopup } from './BetsPopup';
 import { BigSwings } from './BigSwings';
 import { LineHits } from './LineHits';
@@ -76,7 +77,8 @@ function Lists({ bets, people, ctx }: { bets: Bet[]; people: Map<string, Who>; c
     const sorted = sortWho(lines, sort.by, sort.flip);
     const all = whole.includes(id);
     return (
-      <div className="min-w-0" data-testid="who-list" data-kind={title.toLowerCase()}>
+      <div className="min-w-0" data-testid="who-list" data-kind={title.toLowerCase()} data-picture>
+        <CopyPicture what={`${sports.find((s) => s.key === sport)!.label}: ${title.toLowerCase()}`} also={[typed.trim() && `Search: ${typed.trim()}`]} />
         <h3 className={LIST}>{title}</h3>
         <div className="overflow-x-auto">
           <table className="w-full text-sm" aria-label={title}>
@@ -101,7 +103,7 @@ function Lists({ bets, people, ctx }: { bets: Bet[]; people: Map<string, Who>; c
           </table>
         </div>
         {sorted.length > FIRST && (
-          <button type="button" className="mt-2 text-xs text-zinc-400 underline hover:text-white" onClick={() => setWhole((was) => (all ? was.filter((x) => x !== id) : [...was, id]))}>
+          <button type="button" data-no-picture className="mt-2 text-xs text-zinc-400 underline hover:text-white" onClick={() => setWhole((was) => (all ? was.filter((x) => x !== id) : [...was, id]))}>
             {all ? `Show the first ${FIRST}` : `Show all ${sorted.length}`}
           </button>
         )}
@@ -241,7 +243,7 @@ function Page({ who, bets, everyPeriod, people, ctx, units, showAll }: { who: Wh
   return (
     <div className="space-y-6" data-testid="who-page" data-who={who.id}>
       <section className="card space-y-4 p-5">
-        <PlayerHead who={who} back={<Back />}>
+        <PlayerHead who={who} back={<div data-no-picture><Back /></div>}>
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <h2 className="text-xl font-bold" data-testid="who-name">
               {who.name}
@@ -251,7 +253,10 @@ function Page({ who, bets, everyPeriod, people, ctx, units, showAll }: { who: Wh
               {[who.sport, kind === 'team' ? 'Team' : 'Player'].filter(Boolean).join(' · ')}
               {who.aka.length > 0 && ` · also ${who.aka.map((a) => a.name).join(', ')}`}
             </span>
-            <RowMenu label={`More for ${who.name}`} items={items} />
+            <span data-no-picture>
+              <RowMenu label={`More for ${who.name}`} items={items} />
+            </span>
+            <CopyPicture what={who.name} className="" />
           </div>
         </PlayerHead>
         {joining && (
@@ -267,7 +272,7 @@ function Page({ who, bets, everyPeriod, people, ctx, units, showAll }: { who: Wh
           />
         )}
         {hidden > 0 && (
-          <p className="text-xs text-zinc-500" data-testid="who-hidden">
+          <p className="text-xs text-zinc-500" data-no-picture data-testid="who-hidden">
             {hidden} more {hidden === 1 ? 'bet' : 'bets'} outside this period.{' '}
             <button type="button" className="underline hover:text-white" onClick={showAll}>
               Show all time

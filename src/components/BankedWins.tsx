@@ -13,6 +13,7 @@ import { formatOdds } from '@/lib/money';
 import { formatPercent } from '@/lib/stats';
 import { RESULT_LABEL, type Bet, type Money } from '@/lib/types';
 import { useApp } from './AppProvider';
+import { CopyPicture } from './CopyPicture';
 import { OnlyTag } from './OnlySituation';
 import { SMALL_TITLE, SmallMark } from './SmallSample';
 import { betsOfKey, useOpenRow } from './useOpenLadder';
@@ -43,6 +44,7 @@ export function BankedWins({ bets, per, fmt }: { bets: Bet[]; /** In units: what
   const blocks = useMemo(() => bankingReport(bets, (m) => per ?? units.unitSizes[m] ?? null), [bets, per, units]);
   return (
     <section className="card p-5" data-testid="banked-wins">
+      <CopyPicture what="Banked wins" />
       <h2 className="font-semibold">
         Banked wins
         <OnlyTag />

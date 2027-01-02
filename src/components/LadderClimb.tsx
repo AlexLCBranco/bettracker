@@ -13,6 +13,7 @@ import type { RungPays } from '@/lib/nextRung';
 import { climbSizes } from '@/lib/rungDraw';
 import type { Money } from '@/lib/types';
 import { useApp } from './AppProvider';
+import { CopyPicture } from './CopyPicture';
 import { Name, RungDrawing } from './RungDrawing';
 import { useOpenRow } from './useOpenLadder';
 import { useView } from './useView';
@@ -173,9 +174,12 @@ export function LadderClimb({ item, typed = null }: { item: LadderItem; typed?: 
         typed={typed}
         plot={plot}
         action={
-          <button ref={button} type="button" className={ACTION} title="Open the climb as large as the window" aria-haspopup="dialog" onClick={() => setBig(item.id)}>
-            Bigger
-          </button>
+          <span className="flex gap-2" data-no-picture>
+            <CopyPicture what="The climb" className="" />
+            <button ref={button} type="button" className={ACTION} title="Open the climb as large as the window" aria-haspopup="dialog" onClick={() => setBig(item.id)}>
+              Bigger
+            </button>
+          </span>
         }
       />
       {big === item.id && <LargeClimb item={item} typed={typed} like={plot} close={close} />}

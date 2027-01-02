@@ -19,7 +19,7 @@ export function OnlyTag({ short, what = 'bets' }: { short?: boolean; what?: stri
   const view = useContext(View);
   if (view === 'all') return null;
   return (
-    <span className="ml-2 whitespace-nowrap text-xs font-medium normal-case tracking-normal text-sky-300" data-testid="only-situation">
+    <span className="ml-2 whitespace-nowrap text-xs font-medium normal-case tracking-normal text-sky-300" data-no-picture data-testid="only-situation">
       {SITUATION_VIEW_LABEL[view]} {short ? 'only' : `${what} only`}
     </span>
   );

@@ -6,6 +6,7 @@
 import Link from 'next/link';
 import { useMemo } from 'react';
 import { OnlyTag } from './OnlySituation';
+import { CopyPicture } from './CopyPicture';
 import { SmallMark } from './SmallSample';
 import { useView } from './useView';
 import { SMALL_SAMPLE } from '@/lib/analytics';
@@ -42,6 +43,7 @@ export function LineHits({ bets }: { bets: Bet[] }) {
 
   return (
     <section className="card p-5" data-testid="line-hits">
+      <CopyPicture what="On the line" />
       <h2 className="font-semibold">
         On the line
         <OnlyTag />

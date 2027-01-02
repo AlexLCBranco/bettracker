@@ -14,6 +14,7 @@ import { MONEY, type Bet, type Money } from '@/lib/types';
 import { asUnitBets, formatUnits } from '@/lib/units';
 import { OnlyTag } from './OnlySituation';
 import { useApp } from './AppProvider';
+import { CopyPicture } from './CopyPicture';
 import { useView } from './useView';
 import { views } from '@/lib/viewHistory';
 import { whoHref } from '@/lib/who';
@@ -60,7 +61,7 @@ export function BigSwings({ bets, units }: { bets: Bet[]; units: boolean }) {
             The most money that hung on one player&apos;s number or one team&apos;s result in a game: what your bets made, against what they would have made had the pick gone the other way. A ladder or rollover counts at the rung or bet the pick was on. Cash-outs are out: they paid the same either way.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3" data-no-picture>
           <div role="group" aria-label="Which swings" className="flex gap-1">
             {SIDES.map(([k, label]) => (
               <button key={k} type="button" className={`btn px-2 py-1 text-xs ${side === k ? 'border-emerald-600 text-white' : ''}`} aria-pressed={side === k} onClick={() => setSide(k)}>
@@ -71,6 +72,7 @@ export function BigSwings({ bets, units }: { bets: Bet[]; units: boolean }) {
           <button type="button" role="switch" aria-checked={near} className={`btn px-2 py-1 text-xs ${near ? 'border-emerald-600 text-white' : ''}`} title="Missed by 1 or 2, or won on the exact number (needs the final number typed on the bet)" onClick={() => setNear(!near)}>
             Near misses only
           </button>
+          <CopyPicture what="Biggest swings" also={[side !== 'all' && SIDES.find(([k]) => k === side)![1], near && 'Near misses only']} className="" />
         </div>
       </div>
       {shown.every((k) => !k.sports.length) && (
@@ -95,7 +97,7 @@ export function BigSwings({ bets, units }: { bets: Bet[]; units: boolean }) {
                   ))}
                 </ul>
                 {s.nights.length > FIRST && (
-                  <button type="button" className="mt-2 text-xs text-zinc-400 underline hover:text-white" onClick={() => setWhole((was) => (was.includes(id) ? was.filter((x) => x !== id) : [...was, id]))}>
+                  <button type="button" data-no-picture className="mt-2 text-xs text-zinc-400 underline hover:text-white" onClick={() => setWhole((was) => (was.includes(id) ? was.filter((x) => x !== id) : [...was, id]))}>
                     {whole.includes(id) ? `Show the first ${FIRST}` : `Show all ${s.nights.length}`}
                   </button>
                 )}

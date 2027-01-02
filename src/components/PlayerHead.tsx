@@ -48,7 +48,7 @@ export function PlayerHead({ who, back, children }: { who: Who; back: ReactNode;
     <div className="flex items-center gap-4">
       {(face || player.number) && (
         // no taller than the three lines beside it: a taller head pushes the tables down, and their popups open over the tiles
-        <div className="relative shrink-0" data-testid="who-face">
+        <div className="relative shrink-0" data-no-picture data-testid="who-face">
           {/* eslint-disable-next-line @next/next/no-img-element -- ESPN's server already sends it small */}
           {face && <img src={face} alt={player.name} width={96} height={70} referrerPolicy="no-referrer" className="h-[70px] w-24 rounded-lg bg-zinc-800 object-cover" onError={() => setBroken(face)} />}
           {player.number && <span className={`font-semibold tabular-nums text-zinc-100 ${face ? 'absolute -bottom-1 -right-1 rounded bg-zinc-950 px-1 text-xs ring-1 ring-zinc-700' : 'text-xl'}`}>#{player.number}</span>}

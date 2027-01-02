@@ -30,6 +30,7 @@ import { byMoney } from '@/lib/scope';
 import { onlyDutchSituation, onlySituation, SITUATION_VIEW_LABEL, type SituationView } from '@/lib/situation';
 import { LadderEnds } from '@/components/LadderEnds';
 import { ladderEnds } from '@/lib/ladderEnds';
+import { CopyPicture, PictureFilters } from '@/components/CopyPicture';
 import { OnlyTag, situationGroups, SituationProvider, SituationSwitch } from '@/components/OnlySituation';
 import { useMoneyScope, useUnitsView } from '@/components/Money';
 import { asUnitBets, formatUnits } from '@/lib/units';
@@ -182,6 +183,7 @@ function Analytics() {
     ...(dutchKind ? [{ kind: 'dutchType' as const, key: dutchKind }] : []),
     ...(dutchSize ? [{ kind: 'dutchSplits' as const, key: dutchSize }] : []),
   ];
+  const dutchSaid = [dutchKind && DUTCH_TYPE_LABEL[dutchKind], dutchSize && `${dutchSize} splits`];
   const said = view === 'all' ? '' : `${SITUATION_VIEW_LABEL[view].toLowerCase()} `;
   // the one picked stays, whatever the period has
   const sizes = useMemo(() => [...new Set([...splitSizes(dutchBets), ...(dutchSize ? [dutchSize] : [])])].sort((a, b) => Number(a) - Number(b)), [dutchBets, dutchSize]);
@@ -209,6 +211,9 @@ function Analytics() {
     [money, previous, scope, unitsView, dutchNotes, range, prevRange],
   );
 
+  // BT-381
+  const inForce = useMemo(() => ({ money: scope, period, situation: view, today }), [scope, period, view, today]);
+
   // BT-284: the wins or the losses clicked in the record; "Number them" goes with them, so it is off again once they are closed
   const [record, setRecord] = useView<(RecordPick & { numbered?: boolean }) | null>('record-figure', null);
   const behind = useMemo(() => {
@@ -220,6 +225,7 @@ function Analytics() {
 
   return (
     <SituationProvider value={view}>
+    <PictureFilters value={inForce}>
     <div className="space-y-6 small:space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
@@ -268,6 +274,7 @@ function Analytics() {
           {record && behind && <BetsPopup key={recordFigure(record)} figure={recordFigure(record)} of={behind} numbering={{ on: !!record.numbered, set: (on) => setRecord({ ...record, numbered: on }) }} close={() => setRecord(null)} />}
           {/* BT-26: moved here from the dashboard */}
           <section className="card p-5" data-testid="performance">
+            <CopyPicture what="Performance Over Time" />
             <h2 className="mb-3 font-semibold">
               Performance Over Time
               <OnlyTag />
@@ -304,7 +311,7 @@ function Analytics() {
           <SkippedBox skips={skips} />
 
           <section className="card p-5" data-testid="breakdown">
-            <div role="tablist" aria-label="Break down by" className="mb-4 flex flex-wrap items-center gap-2">
+            <div role="tablist" aria-label="Break down by" className="mb-4 flex flex-wrap items-center gap-2" data-no-picture>
               {DIMENSIONS.map((d) => (
                 <button
                   key={d}
@@ -320,6 +327,7 @@ function Analytics() {
                 </button>
               ))}
               <OnlyTag />
+              {rows.length > 0 && <CopyPicture what={`By ${DIMENSION_LABEL[dim].toLowerCase()}`} className="ml-auto" />}
             </div>
 
             {rows.length === 0 ? (
@@ -373,7 +381,7 @@ function Analytics() {
               </div>
             )}
             {/* BT-94: old bets whose text names a half, a quarter or "more (…)" */}
-            {dim === 'part' && <FixOldBets />}
+            {dim === 'part' && <div data-no-picture><FixOldBets /></div>}
             {dim === 'part' && bets.some(onMixedParts) && <p className="mt-3 text-xs text-zinc-500" data-testid="mixed-note">A bet with legs on different parts is in none of these lines as a bet: each leg counts in its own, won or lost, with no money.</p>}
             {dim === 'b2b' && reading && <p className="mt-3 text-xs text-zinc-400" role="status" data-testid="b2b-reading">Reading who played for whom from the box scores…</p>}
             {nightRows.length > 0 && (
@@ -418,7 +426,7 @@ function Analytics() {
                 <p className="mb-4 text-sm text-zinc-400">Each dutch is one bet: a win when its net profit is above 0. Money figures count settled dutches only.</p>
               </div>
               {/* BT-85: the block for one type of dutch */}
-              <div className="flex flex-wrap items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3" data-no-picture>
               <div role="group" aria-label="Dutch type" className="flex gap-1" data-testid="dutch-type-filter">
                 {([null, ...DUTCH_TYPES] as const).map((k) => (
                   <button key={k ?? 'all'} className={`btn px-2 py-1 text-xs ${dutchKind === k ? 'border-emerald-600 text-white' : ''}`} aria-pressed={dutchKind === k} onClick={() => setDutchKind(k)}>
@@ -439,6 +447,7 @@ function Analytics() {
               )}
               {/* BT-204: the page's own switch again, next to the types: one setting, so the two never disagree */}
               <SituationSwitch view={view} onChange={setView} label="Pregame or live dutches" />
+              <CopyPicture what="Dutches" also={dutchSaid} className="" />
               </div>
             </div>
             {dutches.settled === 0 ? (
@@ -470,7 +479,7 @@ function Analytics() {
                       testId="dutches-splits"
                     />
                   </div>
-                  <button className={`btn shrink-0 ${dutchMore ? 'border-emerald-600 text-white' : ''}`} aria-pressed={dutchMore} onClick={() => setDutchMore(!dutchMore)} data-testid="dutch-more">
+                  <button data-no-picture className={`btn shrink-0 ${dutchMore ? 'border-emerald-600 text-white' : ''}`} aria-pressed={dutchMore} onClick={() => setDutchMore(!dutchMore)} data-testid="dutch-more">
                     {dutchMore ? 'Less' : 'More'}
                   </button>
                 </div>
@@ -498,10 +507,11 @@ function Analytics() {
 
                 <div className="grid gap-6 xl:grid-cols-2">
                   {/* BT-85: full width, it has two more columns than the other tables */}
-                  <DutchTable label="By type" rows={byType} scope={scope} fmt={dutchFmt} per={dutchUnits?.per} kind="dutchType" also={dutchOnly} extra={TYPE_EXTRA} className="xl:col-span-2" />
+                  <DutchTable label="By type" rows={byType} scope={scope} fmt={dutchFmt} per={dutchUnits?.per} kind="dutchType" also={dutchOnly} said={dutchSaid} extra={TYPE_EXTRA} className="xl:col-span-2" />
                   {/* BT-204 */}
-                  <DutchTable label="By situation" rows={bySituation} kind="dutchSituation" also={dutchOnly} extra={TYPE_EXTRA} className="xl:col-span-2" scope={scope} fmt={dutchFmt} per={dutchUnits?.per} />
-                  <div>
+                  <DutchTable label="By situation" rows={bySituation} kind="dutchSituation" also={dutchOnly} said={dutchSaid} extra={TYPE_EXTRA} className="xl:col-span-2" scope={scope} fmt={dutchFmt} per={dutchUnits?.per} />
+                  <div data-picture>
+                    <CopyPicture what="Dutches: which split hits" also={dutchSaid} />
                     <h3 className="mb-2 text-sm font-medium text-zinc-300">Which split hits</h3>
                     <table className="w-full text-sm" aria-label="Which split hits">
                       <thead>
@@ -538,10 +548,10 @@ function Analytics() {
                     fmt={dutchFmt}
                     per={dutchUnits?.per}
                     kind="dutchLevel"
-                    also={dutchOnly}
+                    also={dutchOnly} said={dutchSaid}
                   />
-                  <DutchTable label="By number of splits" rows={dutches.bySplits} scope={scope} fmt={dutchFmt} per={dutchUnits?.per} kind="dutchSplits" also={dutchOnly} />
-                  <DutchTable label="By combined odds" rows={dutches.byOdds} scope={scope} fmt={dutchFmt} per={dutchUnits?.per} kind="dutchOdds" also={dutchOnly} />
+                  <DutchTable label="By number of splits" rows={dutches.bySplits} scope={scope} fmt={dutchFmt} per={dutchUnits?.per} kind="dutchSplits" also={dutchOnly} said={dutchSaid} />
+                  <DutchTable label="By combined odds" rows={dutches.byOdds} scope={scope} fmt={dutchFmt} per={dutchUnits?.per} kind="dutchOdds" also={dutchOnly} said={dutchSaid} />
                 </div>
               </div>
             )}
@@ -551,6 +561,7 @@ function Analytics() {
       {tab === 'combinations' && (
         <>
           <section className="card p-5" data-testid="combos">
+            <CopyPicture what="Combinations: which leg lost" />
             <h2 className="font-semibold">
               Combinations: which leg lost
               <OnlyTag />
@@ -608,6 +619,7 @@ function Analytics() {
         <>
           {/* BT-37: what cashing out did, by the would-haves set on cash-outs (W / L on a cashed-out bet) */}
           <section className="card p-5" data-testid="cashout-verdict">
+            <CopyPicture what="Cash-outs" />
             {verdict.wouldaWon + verdict.wouldaLost + verdict.notSet === 0 && (
               <p className="mb-3 text-sm text-zinc-500" data-testid="cashouts-empty">
                 No cash-outs yet. Press C on a pending bet to cash it out, then W or L for what it would have done.
@@ -630,6 +642,7 @@ function Analytics() {
         </>
       )}
     </div>
+    </PictureFilters>
     </SituationProvider>
   );
 }
@@ -717,11 +730,12 @@ const TYPE_EXTRA: DutchExtra = {
 
 type DutchExtra = { heads: { label: string; title: string }[]; cells(r: Row): ReactNode };
 
-function DutchTable({ label, rows, scope, fmt, per, kind, also = [], extra, className }: { label: string; rows: Row[]; scope: MoneyScope; fmt(n: number): string; per?: number; kind: GroupKind; also?: GroupFilter[]; extra?: DutchExtra; className?: string }) {
+function DutchTable({ label, rows, scope, fmt, per, kind, also = [], said, extra, className }: { label: string; rows: Row[]; scope: MoneyScope; fmt(n: number): string; per?: number; kind: GroupKind; also?: GroupFilter[]; /** The same in words, for its picture. */ said?: (string | null)[]; extra?: DutchExtra; className?: string }) {
   const router = useRouter();
   const maxAbsProfit = Math.max(...rows.map((r) => Math.abs(r.profit)), 0);
   return (
-    <div className={className}>
+    <div className={className} data-picture>
+      <CopyPicture what={`Dutches ${label.toLowerCase()}`} also={said} />
       <h3 className="mb-2 text-sm font-medium text-zinc-300">{label}</h3>
       <table className="w-full text-sm" aria-label={label}>
         <thead>
@@ -753,8 +767,11 @@ function DutchTable({ label, rows, scope, fmt, per, kind, also = [], extra, clas
 /** How the legs of some bets went: won, lost, and the rate. */
 function LegTable({ label, head, rows, testId }: { label: string; head: string; rows: LegRecord[]; testId: string }) {
   return (
-    <>
-      <h3 className="mb-2 text-sm font-medium text-zinc-300">{label}</h3>
+    <div data-picture>
+      <div className="flex max-w-2xl items-start justify-between gap-3">
+        <h3 className="mb-2 text-sm font-medium text-zinc-300">{label}</h3>
+        <CopyPicture what={label} className="" />
+      </div>
       <table className="w-full max-w-2xl text-sm" aria-label={label}>
         <thead>
           <tr className="border-b border-zinc-800 text-left text-xs text-zinc-400">
@@ -782,7 +799,7 @@ function LegTable({ label, head, rows, testId }: { label: string; head: string; 
           })}
         </tbody>
       </table>
-    </>
+    </div>
   );
 }
 

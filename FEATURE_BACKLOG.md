@@ -40,18 +40,6 @@ A batch from Claude chat (2027-01-02, a deep dive on DARKO, darko.app, read in a
 
 A batch from the owner (2027-01-02, Claude chat, 31 numbered notes with pictures of his live apps; the bettracker ones are below, each with its number in that list). His words are in quotes. Pictures are not in the repo: what they showed is written in each item. Choices he made in the chat are written as decided; what Claude chat chose alone is under "Chosen in Claude chat, not yet confirmed by the owner" in the item.
 
-### BT-381 — "Copy picture" on a ladder's climb and on an Analytics table
-**In short:** The climb of a ladder and every table of Analytics gain a "Copy picture" button.
-**Batch:** B
-**Why (owner, 2027-01-02, note 28, "actually a share option for most places makes sense make me a list with places where u think it makes sense"; Claude chat's list for bettracker was a calendar day, a ladder's climb and an Analytics table, and he took nothing off it):** read on 2027-01-02: the Calendar's day panel already has "Copy cards" and the Betting Tool has "Share" and "Copy picture", so those two stay as they are.
-**What:**
-1. The climb (`src/components/LadderClimb.tsx`): "Copy picture" beside "Bigger", the chart as drawn with its title.
-2. Analytics: each section's title row has a small "Copy picture" for that table or breakdown with its title and the filters in force in one line.
-3. Both use the app's own `copyAsImage`. A dark background, no button drawn in the picture.
-**Confirmed (owner, 2027-01-02, read the list back):** "keep all".
-**Tests:** e2e: the button is on the climb and on a table, and a click ends with "Copied".
-**Estimate:** build ~45 min · suite ~10 min
-
 ### BT-382 — Calendar day: what a dutch's lost split does to the day's number
 **In short:** A test proves a dutch is never counted twice, and the day's tile may gain a second small figure, "if banked count as wins".
 **Batch:** B

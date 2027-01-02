@@ -15,6 +15,7 @@ import { OnlyTag } from './OnlySituation';
 import { whyText } from '@/lib/labelReasons';
 import { LabelChip } from './Annotator';
 import { useApp } from './AppProvider';
+import { CopyPicture } from './CopyPicture';
 import { Autocomplete } from './Autocomplete';
 import { useUnitsView } from './Money';
 import { NoBrainerChip } from './NoBrainer';
@@ -157,6 +158,7 @@ export function SkippedBox({ skips }: { skips: SkippedBet[] }) {
   const rows = reasons.length > 1 ? [...reasons, { why: 'All', ...all }] : reasons;
   return (
     <section className="card p-5 text-sm" data-testid="skipped-box">
+      <CopyPicture what="Skipped bets" />
       <h2 className="font-semibold">
         Skipped bets
         <OnlyTag />
