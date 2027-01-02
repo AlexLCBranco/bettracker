@@ -98,19 +98,19 @@ A batch from the owner (2027-01-02, Claude chat, 31 numbered notes with pictures
 1. The climb (`src/components/LadderClimb.tsx`): "Copy picture" beside "Bigger", the chart as drawn with its title.
 2. Analytics: each section's title row has a small "Copy picture" for that table or breakdown with its title and the filters in force in one line.
 3. Both use the app's own `copyAsImage`. A dark background, no button drawn in the picture.
-**Chosen in Claude chat, not yet confirmed by the owner:** the two places (his answer to the list was silence, not a yes).
+**Confirmed (owner, 2027-01-02, read the list back):** "keep all".
 **Tests:** e2e: the button is on the climb and on a table, and a click ends with "Copied".
 **Estimate:** build ~45 min · suite ~10 min
 
 ### BT-382 — Calendar day: what a dutch's lost split does to the day's number
 **In short:** A test proves a dutch is never counted twice, and the day's tile may gain a second small figure, "if banked count as wins".
 **Batch:** B
-Blocked: add the second figure "if banked count as wins" to the day's tile and leave the money as it is?
+**Answered (2027-01-02):** add the second figure "if banked count as wins" to the day's tile and leave the money as it is? → yes ("a", of three choices: add it, leave the tile alone, or not count the lost split until the rollover ends)
 **Why (owner, 2027-01-02, note 29, "should dutch split misses count here idk maybe it does give me the reasonings for both sides here and make sure ur not double counting stuff on these dutches"):** the picture showed the Calendar's tile of Jan 1, red: "-1,59u · 0W-1L · 3 banked · 1.50 1.71 1.71 · 4 bets". Read in the code on 2027-01-02 (`chainAsBet` in `src/lib/rollover.ts`): money stays bet by bet, so a dutch's lost split costs its stake on its own day, the split that won and was banked counts 0 while it rides, and the shot it started later closes for that split's own stake only. Nothing is counted twice by that rule; it was read, not run on his bets.
 The two sides, as told to him: counting the lost split now is the money's truth (that stake is gone whatever the banked side does) and every total adds up; waiting for the shot to end treats the dutch as the one bet it is, and today's tile looks worse than the night was. Claude chat's view: keep the money, add the second figure.
 **What:**
-1. A unit test with that very shape (a 1u dutch, 0,41u at 3.70 and 0,59u at 2.52, one side won and banked, then its shot lost; and the same with the shot won): the day's net, the later day's net and the total. This part needs no answer and is built even while the item is blocked.
-2. If he says yes: the tile gains a small second line, "if banked count as wins: +0,93u", the third box of the Net header (`netBoxes`) for that day alone. The big number stays.
+1. A unit test with that very shape (a 1u dutch, 0,41u at 3.70 and 0,59u at 2.52, one side won and banked, then its shot lost; and the same with the shot won): the day's net, the later day's net and the total. 
+2. The tile gains a small second line, "if banked count as wins: +0,93u", the third box of the Net header (`netBoxes`) for that day alone. The big number stays.
 **Tests:** the unit test of step 1; e2e: the tile's second line on a day with a banked win.
 **Estimate:** build ~40 min · suite ~10 min
 
